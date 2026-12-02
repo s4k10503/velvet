@@ -38,6 +38,7 @@ namespace Velvet
         private readonly List<VisualElement> _scratch = new();
         private readonly StyleRelationalVariantManipulator.PeerSourceCache _peers = new();
         private readonly HashSet<IPanel> _needed = new();
+        private readonly HashSet<IPanel> _askedSinceSync = new();
         private readonly List<IPanel> _dropping = new();
         private IPanel? _sweeping;
         private bool _moved;
@@ -72,30 +73,51 @@ namespace Velvet
         private void OnAttached(AttachToPanelEvent evt) => SyncPanels(null);
 
         // Watches the panels the context's elements stand on and stops watching the others: the host's, the one a pass
-        // rendered into, and each Portal target's. The end of each top-level pass calls this, after its Portal drain,
-        // and so does the host joining a panel.
+        // rendered into, each Portal target's, and each one Watch was asked for since the last sync. That last set
+        // carries the panel a pass watched as it began, which is the only one known where the pass ends with no element
+        // named, as a wave's does, before V.Mount has recorded the host. The end of each top-level pass calls this, after
+        // its Portal drain, and so does the host joining a panel. Each loop is skipped where it has nothing to read, so a
+        // pass on an element on no panel enumerates nothing here.
         internal void SyncPanels(VisualElement? reconciledInto)
         {
             Need(_host?.panel);
             Need(_ctx.MainPanelRoot?.panel);
             Need(reconciledInto?.panel);
-            foreach (var info in _ctx.PortalState.Values)
+            if (_ctx.PortalState.Count > 0)
             {
-                Need(info.Target?.panel);
+                foreach (var info in _ctx.PortalState.Values)
+                {
+                    Need(info.Target?.panel);
+                }
             }
-            foreach (var panel in _needed)
+            if (_askedSinceSync.Count > 0)
             {
-                Watch(panel);
+                foreach (var panel in _askedSinceSync)
+                {
+                    _needed.Add(panel);
+                }
+                _askedSinceSync.Clear();
             }
-            foreach (var panel in _watched.Keys)
+            if (_needed.Count > 0)
             {
-                if (!_needed.Contains(panel)) _dropping.Add(panel);
+                foreach (var panel in _needed)
+                {
+                    StartWatching(panel);
+                }
             }
-            foreach (var panel in _dropping)
+            // Every needed panel is watched by now, so more watched than needed is the only way one is to be dropped.
+            if (_watched.Count > _needed.Count)
             {
-                Unwatch(panel);
+                foreach (var panel in _watched.Keys)
+                {
+                    if (!_needed.Contains(panel)) _dropping.Add(panel);
+                }
+                foreach (var panel in _dropping)
+                {
+                    Unwatch(panel);
+                }
+                _dropping.Clear();
             }
-            _dropping.Clear();
             _needed.Clear();
         }
 
@@ -122,7 +144,17 @@ namespace Velvet
 
         public void Watch(IPanel? panel)
         {
-            if (panel == null || _watched.ContainsKey(panel))
+            if (panel == null)
+            {
+                return;
+            }
+            _askedSinceSync.Add(panel);
+            StartWatching(panel);
+        }
+
+        private void StartWatching(IPanel panel)
+        {
+            if (_watched.ContainsKey(panel))
             {
                 return;
             }
@@ -156,6 +188,7 @@ namespace Velvet
                 Unwatch(panel);
             }
             _dropping.Clear();
+            _askedSinceSync.Clear();
             StopFollowingHost();
         }
 
