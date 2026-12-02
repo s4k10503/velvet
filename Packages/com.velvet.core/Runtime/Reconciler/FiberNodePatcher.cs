@@ -3481,14 +3481,10 @@ namespace Velvet
 
         // Re-derives the has- elements of ctx on panel against the tree as it stands, for a class or a value set
         // without notifying that the application wrote through a ref, which no event announces (RelationalTreeWatch's poll). A payload is written
-        // only where its match moved. False, re-deriving nothing, while ctx's pass is open, since the tree it is making
-        // is not finished.
-        internal static bool RefreshHasVariantsOn(ReconcilerContext ctx, IPanel panel)
+        // only where its match moved. The caller holds it back while ctx's pass is open (PassIsOpen), since the tree the
+        // pass is making is not finished.
+        internal static void RefreshHasVariantsOn(ReconcilerContext ctx, IPanel panel)
         {
-            if (PassIsOpen(ctx))
-            {
-                return false;
-            }
             foreach (var kv in ctx.HasClassVariants)
             {
                 if (!ReferenceEquals(kv.Key.panel, panel)) continue;
@@ -3502,7 +3498,6 @@ namespace Velvet
             {
                 if (ReferenceEquals(kv.Key.panel, panel)) kv.Value.Rescan();
             }
-            return true;
         }
 
         // A play's write of classes onto element (StyleAnimationClassUtils), with the companions it wrote beside them.
@@ -3545,7 +3540,7 @@ namespace Velvet
         }
 
         // Whether ctx's pass records, applies or is still on the stack, so the tree it is making is not finished.
-        private static bool PassIsOpen(ReconcilerContext? ctx)
+        internal static bool PassIsOpen(ReconcilerContext? ctx)
             => ctx != null && (ctx.SharedReconcileDepth > 0 || ctx.Pass.Recording || ctx.Pass.Applying);
 
         private static readonly HashSet<VisualElement> s_seedAncestors = new();

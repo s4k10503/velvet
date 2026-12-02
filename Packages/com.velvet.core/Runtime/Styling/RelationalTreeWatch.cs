@@ -10,8 +10,9 @@ namespace Velvet
     // joining or leaving a panel, or a parent reordering its children, retargets the context's relational consumers,
     // which the end of its own passes does already (StyleRelationalVariantManipulator.RetargetAll). A child list the
     // application changed re-derives the tree around it (FiberNodePatcher.RestyleTreeAround), and a poll
-    // re-derives the context's has- elements on a panel that changed since it last did (FiberNodePatcher.RefreshHasVariantsOn),
-    // since a class, or a value set without notifying, written through a ref is announced by no event. Each runs from the panel's scheduler
+    // re-derives the context's has- elements (FiberNodePatcher.RefreshHasVariantsOn) and retargets its relational
+    // consumers on a panel that changed since it last did, since a class, or a value set without notifying, written
+    // through a ref is announced by no event. Each runs from the panel's scheduler
     // rather than in the announcement, which UI Toolkit sends while the change is still under way: a removal is
     // announced before the child leaves the list, and a payload the retarget lights can itself change the tree.
     internal sealed class RelationalTreeWatch
@@ -26,7 +27,7 @@ namespace Velvet
 
         private readonly ReconcilerContext _ctx;
         private readonly Dictionary<IPanel, Watched> _watched = new();
-        private VisualElement? _awaitingPanel;
+        private VisualElement? _host;
         private readonly List<VisualElement> _restyling = new();
         private readonly EventCallback<AttachToPanelEvent> _onAttached;
         private bool _scheduled;
@@ -47,29 +48,21 @@ namespace Velvet
             public readonly HashSet<VisualElement> Containers = new();
         }
 
-        // The panel the element a tree is mounted into joins next, where it is on none yet. One it is on already is
-        // watched by the passes that render into it (Reconciler.ReconcileCatching).
+        // Each panel the element a tree is mounted into joins from now on. The passes that render into it watch the panel
+        // it is on when they run (Reconciler.ReconcileCatching); this watches one it joins, or moves to, after them.
         public void WatchPanelOf(VisualElement host)
         {
-            if (host.panel != null)
-            {
-                return;
-            }
-            StopAwaitingPanel();
-            _awaitingPanel = host;
+            StopFollowingHost();
+            _host = host;
             host.RegisterCallback(_onAttached);
         }
 
-        private void OnAttached(AttachToPanelEvent evt)
-        {
-            StopAwaitingPanel();
-            Watch(evt.destinationPanel);
-        }
+        private void OnAttached(AttachToPanelEvent evt) => Watch(evt.destinationPanel);
 
-        private void StopAwaitingPanel()
+        private void StopFollowingHost()
         {
-            _awaitingPanel?.UnregisterCallback(_onAttached);
-            _awaitingPanel = null;
+            _host?.UnregisterCallback(_onAttached);
+            _host = null;
         }
 
         public void Watch(IPanel? panel)
@@ -105,7 +98,7 @@ namespace Velvet
                 if (pair.Value.Handler != null) s_remove?.Invoke(pair.Key, new object[] { pair.Value.Handler });
             }
             _watched.Clear();
-            StopAwaitingPanel();
+            StopFollowingHost();
         }
 
         private void OnChanged(VisualElement element, bool reordered)
@@ -161,18 +154,19 @@ namespace Velvet
                 }
                 _restyling.Clear();
             }
-            if (_ctx.HasClassVariants.Count == 0 && _ctx.HasVariantManipulators.Count == 0)
+            var readsHas = _ctx.HasClassVariants.Count > 0 || _ctx.HasVariantManipulators.Count > 0;
+            var readsSources = _ctx.RelationalVariantManipulators.Count > 0 || _ctx.StackedVariantManipulators.Count > 0;
+            if (!readsHas && !readsSources)
             {
                 return;
             }
-            if (watched.Version != null && watched.Seen == watched.Version())
+            if ((watched.Version != null && watched.Seen == watched.Version()) || FiberNodePatcher.PassIsOpen(_ctx))
             {
                 return;
             }
-            if (!FiberNodePatcher.RefreshHasVariantsOn(_ctx, panel))
-            {
-                return;
-            }
+            if (readsHas) FiberNodePatcher.RefreshHasVariantsOn(_ctx, panel);
+            // A group or peer class the application wrote through a ref onto an element already in the tree.
+            if (readsSources) StyleRelationalVariantManipulator.RetargetAll(_ctx);
             // Read after the payloads written above, which move the version themselves.
             watched.Seen = watched.Version?.Invoke();
         }

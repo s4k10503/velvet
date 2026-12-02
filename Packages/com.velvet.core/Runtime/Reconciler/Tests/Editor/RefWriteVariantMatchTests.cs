@@ -7,10 +7,11 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Specifies <c>has-[…]:</c> and structural variants against a write the application makes through a ref after the
-    /// mount — a class added to a descendant, a toggle set without notifying, a child inserted ahead of a row — which no
-    /// render of the tree makes. Each holds once the schedulers of the panels involved have run, as <c>:has()</c> and the structural
-    /// pseudo-classes match the tree as it stands after a script's change.
+    /// Specifies <c>has-[…]:</c>, structural and <c>peer-</c> variants against a write the application makes through a
+    /// ref after the mount — a class added to a descendant or to a peer, a toggle set without notifying, a child inserted
+    /// ahead of a row — which no render of the tree makes. Each holds once the schedulers of the panels involved have
+    /// run, as <c>:has()</c>, the structural pseudo-classes and the sibling combinator match the tree as it stands after
+    /// a script's change.
     /// </summary>
     internal sealed class RefWriteVariantMatchTests : PanelTestBase
     {
@@ -190,6 +191,45 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(s_portalTarget.Q<VisualElement>("holder").ClassListContains("bg-mark"), Is.True);
+        }
+
+        [Test]
+        public void Given_ATreeMountedIntoAnElementOnAPanel_When_TheElementMovesToAnotherPanelAndTheApplicationAddsTheClassThroughARef_Then_ItMatchesAfterThatSchedulerRuns()
+        {
+            // Arrange — the mount renders on this window's panel, and nothing renders once the host moves to the second's.
+            _second = ScriptableObject.CreateInstance<SecondWindow>();
+            _second.Show();
+            var host = new VisualElement();
+            Root.Add(host);
+            _mounted = V.Mount(host, HasOnTree());
+            _second.rootVisualElement.Add(host);
+
+            // Act
+            s_ref.AddToClassList("on");
+            EditorPanelTestHelpers.DriveSchedulerOnce(host.panel);
+
+            // Assert
+            Assert.That(host.Q<VisualElement>("holder").ClassListContains("bg-mark"), Is.True);
+        }
+
+        [Test]
+        public void Given_APeerCheckedElementAfterACheckedToggle_When_TheApplicationAddsThePeerClassToTheToggleThroughARef_Then_ItMatchesAfterTheSchedulerRuns()
+        {
+            // Arrange
+            _mounted = V.Mount(Root, V.Div(name: "row", children: new VNode[]
+            {
+                V.Toggle(key: "toggle", value: true, refCallback: Capture),
+                V.Div(key: "consumer", name: "consumer", className: "peer-checked:bg-mark"),
+            }));
+            var consumer = Root.Q<VisualElement>("consumer");
+            var unmatchedWithoutAPeer = !consumer.ClassListContains("bg-mark");
+
+            // Act
+            s_ref.AddToClassList("peer");
+            EditorPanelTestHelpers.DriveSchedulerOnce(Root.panel);
+
+            // Assert — null where the element matched with no peer before it.
+            Assert.That(unmatchedWithoutAPeer ? consumer.ClassListContains("bg-mark") : (bool?)null, Is.True);
         }
 
         private sealed class SecondWindow : EditorWindow { }

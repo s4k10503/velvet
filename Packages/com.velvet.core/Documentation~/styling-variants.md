@@ -154,9 +154,9 @@ Four consequences worth knowing:
   too, including while Velvet keeps it off the class list for a rule that outranks it, as `:has(.foo)`
   matches a class a script adds to the element.
 - **A write through a ref is matched at a later panel update.** A class the application adds to or removes from an
-  element it holds through a ref, a toggle value it sets without notifying, and a child it adds, removes or moves
-  re-match the `has-[…]:` and structural variants that read them at a later update of the panel, as `:has()` and the
-  structural pseudo-classes match the tree after a script's change.
+  element it holds through a ref, and a child it adds, removes or moves, re-match the `has-[…]:`, structural,
+  `group-*` and `peer-*` variants that read them at a later update of the panel, and a toggle value it sets without
+  notifying re-matches `has-[:checked]:` there, as CSS selectors match the tree after a script's change.
 
 An **arbitrary-value payload** (`md:w-[320px]`, `hover:bg-[#fff]`) is applied as an inline style rather
 than a class, and the two mechanisms agree: an inline layer outranked by a higher-priority class stands
