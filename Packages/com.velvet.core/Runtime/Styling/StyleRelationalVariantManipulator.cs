@@ -234,14 +234,14 @@ namespace Velvet
         // cls for a peer, each ancestor carrying it for a group. An input box looks from its control, since
         // the box's only sibling is the control's label.
         internal static void FindSources(VisualElement element, bool isPeer, string cls, ReconcilerContext ctx,
-            List<VisualElement> into)
+            List<VisualElement> into, PeerSourceCache? peers = null)
         {
             into.Clear();
             ctx.RelationalTreeWatch.Watch(element.panel);
             element = StyleInputBoxSurface.RelationalAnchorOf(element);
             if (isPeer)
             {
-                FindPrevSiblingsWithClass(element, cls, ctx, into);
+                FindPrevSiblingsWithClass(element, cls, ctx, into, peers);
                 return;
             }
             for (var p = element.parent; p != null; p = p.parent)
@@ -258,7 +258,7 @@ namespace Velvet
         // (FiberZLayerCoordinator.TryGetLogicalPosition) — and each sibling is read through its placeholder
         // and its wrapper to the element that declared the class.
         private static void FindPrevSiblingsWithClass(VisualElement element, string cls, ReconcilerContext ctx,
-            List<VisualElement> into)
+            List<VisualElement> into, PeerSourceCache? peers)
         {
             var physicalParent = element.parent;
             var outer = physicalParent != null
@@ -270,27 +270,96 @@ namespace Velvet
                 return;
             }
 
+            if (peers != null)
+            {
+                var sources = peers.SourcesOf(parent!, cls, ctx);
+                for (var j = sources.Count - 1; j >= 0; j--)
+                {
+                    if (sources[j].Index < index) into.Add(sources[j].Source);
+                }
+                return;
+            }
             for (var i = index - 1; i >= 0; i--)
             {
-                var sibling = parent!.ElementAt(i);
-                // A relocated element is read at its placeholder; where it paints says nothing of its order.
-                if (LogicalChildSlots.IsInvisible(sibling))
-                {
-                    continue;
-                }
-                if (ctx.ZLayerPlaceholders.TryGetValue(sibling, out var relocated))
-                {
-                    sibling = relocated;
-                }
-                if (ctx.WrapperToInnerMap.TryGetValue(sibling, out var inner))
-                {
-                    sibling = inner;
-                }
-                if (sibling.ClassListContains(cls))
-                {
-                    into.Add(sibling);
-                }
+                if (SourceAt(parent!, i, cls, ctx) is { } source) into.Add(source);
             }
+        }
+
+        // The element the declared sibling at index i stands for, where it carries cls.
+        private static VisualElement? SourceAt(VisualElement parent, int i, string cls, ReconcilerContext ctx)
+        {
+            var sibling = parent.ElementAt(i);
+            // A relocated element is read at its placeholder; where it paints says nothing of its order.
+            if (LogicalChildSlots.IsInvisible(sibling))
+            {
+                return null;
+            }
+            if (ctx.ZLayerPlaceholders.TryGetValue(sibling, out var relocated))
+            {
+                sibling = relocated;
+            }
+            if (ctx.WrapperToInnerMap.TryGetValue(sibling, out var inner))
+            {
+                sibling = inner;
+            }
+            return sibling.ClassListContains(cls) ? sibling : null;
+        }
+
+        // The children of a parent carrying a class, gathered once for one sweep of RelationalTreeWatch's poll, so the
+        // peer consumers among one parent's children read them in one pass over those children rather than one each.
+        internal sealed class PeerSourceCache
+        {
+            private readonly Dictionary<(VisualElement Parent, string Class), List<(int Index, VisualElement Source)>> _found = new();
+            private readonly Stack<List<(int Index, VisualElement Source)>> _spare = new();
+
+            internal List<(int Index, VisualElement Source)> SourcesOf(VisualElement parent, string cls, ReconcilerContext ctx)
+            {
+                if (_found.TryGetValue((parent, cls), out var sources))
+                {
+                    return sources;
+                }
+                sources = _spare.Count > 0 ? _spare.Pop() : new List<(int Index, VisualElement Source)>();
+                for (var i = 0; i < parent.childCount; i++)
+                {
+                    if (SourceAt(parent, i, cls, ctx) is { } source) sources.Add((i, source));
+                }
+                _found[(parent, cls)] = sources;
+                return sources;
+            }
+
+            internal void Clear()
+            {
+                foreach (var sources in _found.Values)
+                {
+                    sources.Clear();
+                    _spare.Push(sources);
+                }
+                _found.Clear();
+            }
+        }
+
+        // Whether a binding's sources stand otherwise than it last hooked them, found without hooking or writing.
+        internal bool SourcesMoved(List<VisualElement> scratch, PeerSourceCache peers)
+        {
+            if (target?.panel == null)
+            {
+                return false;
+            }
+            foreach (var b in _bindings)
+            {
+                if (b.SourcesMoved(target, scratch, peers)) return true;
+            }
+            return false;
+        }
+
+        internal static bool SameSources(List<VisualElement> found, List<VisualElement> hooked)
+        {
+            if (found.Count != hooked.Count) return false;
+            for (var i = 0; i < found.Count; i++)
+            {
+                if (!ReferenceEquals(found[i], hooked[i])) return false;
+            }
+            return true;
         }
 
         // One relational source binding. Owns its source resolution, event subscription, and applied state, so
@@ -373,6 +442,16 @@ namespace Velvet
             public void Unhook()
             {
                 _signals?.Unhook();
+            }
+
+            public bool SourcesMoved(VisualElement target, List<VisualElement> scratch, PeerSourceCache peers)
+            {
+                if (!HasAnyState())
+                {
+                    return false;
+                }
+                FindSources(target, _isPeer, SourceClass, _owner._ctx, scratch, peers);
+                return !SameSources(scratch, _found);
             }
 
             public void SettleChecked(VisualElement source, bool value)

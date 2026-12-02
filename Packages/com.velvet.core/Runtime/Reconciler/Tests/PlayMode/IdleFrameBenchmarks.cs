@@ -25,6 +25,12 @@ namespace Velvet.Tests.Performance
     /// own on the panel's scheduler, so what its <c>Frame.TickScheduledActions</c> records above the other arm's is what
     /// those polls cost a frame in which no state changes.
     /// </para>
+    /// <para>
+    /// A third arm adds a <c>has-[.sel]:</c> rule to each row and marks one row for repaint every frame, which moves the
+    /// panel's version and nothing a variant reads. What its <c>Frame.TickScheduledActions</c> records above the first
+    /// arm's includes what RelationalTreeWatch's poll spends matching the has- rules and finding the rows' group and peer
+    /// sources again on such a frame.
+    /// </para>
     /// </summary>
     [TestFixture]
     internal sealed class IdleFrameBenchmarks
@@ -77,9 +83,13 @@ namespace Velvet.Tests.Performance
         [UnityTest, Performance]
         public IEnumerator IdleFrames_1000StyledElementsWithPolls() => Run(polling: true);
 
-        private IEnumerator Run(bool polling)
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; its tree check holds behaviour the base already has.
+        [UnityTest, Performance]
+        public IEnumerator RepaintedFrames_1000StyledElementsWithHasClassRules() => Run(polling: false, repainting: true);
+
+        private IEnumerator Run(bool polling, bool repainting = false)
         {
-            _mounted = V.Mount(_root, V.Div("flex flex-col", BuildRows(polling)));
+            _mounted = V.Mount(_root, V.Div("flex flex-col", BuildRows(polling, repainting)));
             _mounted.FlushStateForTest();
 
             // The frames that lay the mount out and paint it first, which are not idle ones.
@@ -104,6 +114,10 @@ namespace Velvet.Tests.Performance
                 yield return null;
                 for (var i = 0; i < WarmupFrames + MeasuredFrames; i++)
                 {
+                    if (repainting)
+                    {
+                        _root[0][0].MarkDirtyRepaint();
+                    }
                     yield return null;
                     frame.Capture();
                     if (!frame.RanEveryPhase)
@@ -155,9 +169,9 @@ namespace Velvet.Tests.Performance
         private const string GridClass = "grid grid-cols-3 gap-4";
         private const string LeafClass = "hover:text-red-500";
 
-        private static VNode[] BuildRows(bool polling)
+        private static VNode[] BuildRows(bool polling, bool repainting)
         {
-            var rowClass = RowClass;
+            var rowClass = repainting ? RowClass + " has-[.sel]:opacity-50" : RowClass;
             var gridClass = GridClass;
             var cellClass = LeafClass;
             var tailClass = LeafClass;

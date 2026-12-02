@@ -404,6 +404,7 @@ namespace Velvet
         internal static readonly EngineMember PanelGetUpdater = Method(UIElements, "UnityEngine.UIElements.Panel",
             "GetUpdater", "UnityEngine.UIElements.IVisualTreeUpdater", UpdatePhaseShape);
 
+        // Also RelationalTreeWatch's poll: whether the panel changed since the poll last re-derived.
         internal static readonly EngineMember PanelVersion =
             ReadProperty(UIElements, "UnityEngine.UIElements.Panel", "version", "System.UInt32");
 
@@ -795,6 +796,25 @@ namespace Velvet
         internal TGetter? ResolveGetter<TGetter>() where TGetter : Delegate => Bound<TGetter>(ResolveProperty()?.GetMethod);
 
         internal TMethod? ResolveOpenDelegate<TMethod>() where TMethod : Delegate => Bound<TMethod>(ResolveMethod());
+
+        // A delegate over the property's getter bound to target; null where the member does not resolve, target is not
+        // of the type declaring it, or the runtime refuses the bind.
+        internal TGetter? ResolveGetterOn<TGetter>(object target) where TGetter : Delegate
+        {
+            var getter = ResolveProperty()?.GetMethod;
+            if (getter == null || !getter.DeclaringType!.IsInstanceOfType(target))
+            {
+                return null;
+            }
+            try
+            {
+                return (TGetter)Delegate.CreateDelegate(typeof(TGetter), target, getter);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+        }
 
         // Any exception: one escaping here fails the static initializer of RunningStyleAnimations, which holds the
         // delegates, and with it every read of either.

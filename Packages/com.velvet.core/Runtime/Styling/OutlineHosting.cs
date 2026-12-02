@@ -47,17 +47,7 @@ namespace Velvet
             {
                 return reader;
             }
-            try
-            {
-                var getter = EngineMember.PanelHierarchyVersion.ResolveProperty()?.GetMethod;
-                reader = getter != null && getter.DeclaringType!.IsInstanceOfType(panel)
-                    ? (Func<uint>)Delegate.CreateDelegate(typeof(Func<uint>), panel, getter)
-                    : null;
-            }
-            catch (ArgumentException)
-            {
-                reader = null;
-            }
+            reader = EngineMember.PanelHierarchyVersion.ResolveGetterOn<Func<uint>>(panel);
             s_hierarchyVersions.AddOrUpdate(panel, reader);
             return reader;
         }

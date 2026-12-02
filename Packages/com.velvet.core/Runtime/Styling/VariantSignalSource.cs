@@ -37,6 +37,16 @@ namespace Velvet
         void SettleCheckedFromSource(VisualElement source, bool value);
     }
 
+    // A reader of one or more controls' checked values, which RelationalTreeWatch's poll asks for a value set without
+    // notifying: no ChangeEvent reports one, and the control is where the value lands. Control is the element the poll
+    // matches against its panel: the control itself for a signal, the has- element for StyleHasVariantManipulator.
+    internal interface ICheckedReader
+    {
+        VisualElement? Control { get; }
+
+        void PollChecked();
+    }
+
     // Enumerates every registered element-local variant consumer for one element through the shared
     // settle surface, so the reconciler-side sweeps cannot drift on WHICH registries participate.
     internal static class VariantSettleSweep
@@ -108,11 +118,14 @@ namespace Velvet
     // The callback is captured once at construction; the target and the checked-registration choice are
     // captured per Hook so one instance can be reused across hook/unhook cycles (re-pointed at a new target)
     // without reallocating. Unhook reads the captured choice, so the register/unregister pair cannot drift.
-    internal sealed class ElementLocalVariantSignals
+    internal sealed class ElementLocalVariantSignals : ICheckedReader
     {
         private readonly Action<VariantSignal, bool> _emit;
         private VisualElement? _target;    // non-null only while hooked
         private bool _registerChecked;    // captured in Hook so Unhook stays symmetric
+        // The checked value last reported, and the readers this joined in Hook, which Unhook leaves.
+        private bool _reportedChecked;
+        private ICollection<ICheckedReader>? _readers;
 
         // True when a PointerDown on this element was the immediate cause of the next FocusEvent — used to
         // suppress focus-visible for pointer focus. A one-shot flag, reset at Hook and consumed by the focus
@@ -134,11 +147,13 @@ namespace Velvet
         // mounted-true value must be read at hook time). The read admits every control that reports a bool,
         // not only Toggle: the registration above is untyped, so a narrower read would disagree with the
         // change path about which controls drive checked: — CheckedVariantBehaviorTests pins the case.
-        public void Hook(VisualElement target, bool seedChecked, bool registerChecked)
+        public void Hook(VisualElement target, bool seedChecked, bool registerChecked,
+            ICollection<ICheckedReader>? readers = null)
         {
             _target = target;
             _registerChecked = registerChecked;
             _pointerFocus = false;
+            _reportedChecked = false;
 
             target.RegisterCallback<PointerOverEvent>(OnPointerOver);
             target.RegisterCallback<PointerOutEvent>(OnPointerOut);
@@ -161,9 +176,42 @@ namespace Velvet
                 target.RegisterCallback<ChangeEvent<bool>>(OnCheckedChange);
                 if (seedChecked && target is INotifyValueChanged<bool> { value: true })
                 {
-                    _emit(VariantSignal.Checked, true);
+                    ReportChecked(true);
+                }
+                if (readers != null && target is INotifyValueChanged<bool>)
+                {
+                    _readers = readers;
+                    readers.Add(this);
                 }
             }
+        }
+
+        // Joins readers, or leaves the ones joined, for a consumer whose checked payloads came or went after Hook.
+        public void ReadCheckedFor(ICollection<ICheckedReader>? readers)
+        {
+            if (_target is not INotifyValueChanged<bool> || !_registerChecked || ReferenceEquals(readers, _readers))
+            {
+                return;
+            }
+            _readers?.Remove(this);
+            _readers = readers;
+            readers?.Add(this);
+        }
+
+        public VisualElement? Control => _target;
+
+        public void PollChecked()
+        {
+            if (_target is INotifyValueChanged<bool> control && control.value != _reportedChecked)
+            {
+                ReportChecked(control.value);
+            }
+        }
+
+        private void ReportChecked(bool value)
+        {
+            _reportedChecked = value;
+            _emit(VariantSignal.Checked, value);
         }
 
         public void Unhook()
@@ -190,6 +238,8 @@ namespace Velvet
             {
                 _target.UnregisterCallback<ChangeEvent<bool>>(OnCheckedChange);
             }
+            _readers?.Remove(this);
+            _readers = null;
 
             Unfollow();
             _target = null;
@@ -248,7 +298,7 @@ namespace Velvet
         {
             if (_target != null && _registerChecked)
             {
-                _emit(VariantSignal.Checked, value);
+                ReportChecked(value);
             }
         }
 
@@ -345,7 +395,7 @@ namespace Velvet
             {
                 return;
             }
-            _emit(VariantSignal.Checked, evt.newValue);
+            ReportChecked(evt.newValue);
         }
     }
 
@@ -417,11 +467,14 @@ namespace Velvet
     // bookkeeping. The callback is captured once; the source element and checked-registration choice are
     // captured per Hook so one instance is reused across resolves (re-pointed at a new source) without
     // reallocating, and Unhook reads the captured choice so the pair cannot drift.
-    internal sealed class RelationalVariantSignals
+    internal sealed class RelationalVariantSignals : ICheckedReader
     {
         private readonly Action<RelationalVariantSignal, bool> _emit;
         private VisualElement? _source;    // non-null only while hooked
         private bool _registerChecked;    // captured in Hook so Unhook stays symmetric
+        // As ElementLocalVariantSignals' pair.
+        private bool _reportedChecked;
+        private ICollection<ICheckedReader>? _readers;
         private DisabledVariantSignal? _disabled;
 
         public RelationalVariantSignals(Action<RelationalVariantSignal, bool> emit) => _emit = emit;
@@ -430,10 +483,12 @@ namespace Velvet
         // (ChangeEvent + the initial already-checked read via seedChecked, since ChangeEvent fires only on
         // change); group bindings pass false. The seed reads any control reporting a bool, for the reason
         // ElementLocalVariantSignals.Hook gives.
-        public void Hook(VisualElement source, bool seedChecked, bool registerChecked, bool trackDisabled)
+        public void Hook(VisualElement source, bool seedChecked, bool registerChecked, bool trackDisabled,
+            ICollection<ICheckedReader>? readers = null)
         {
             _source = source;
             _registerChecked = registerChecked;
+            _reportedChecked = false;
             if (trackDisabled)
             {
                 _disabled ??= new DisabledVariantSignal(on => _emit(RelationalVariantSignal.Disabled, on));
@@ -452,7 +507,12 @@ namespace Velvet
                 source.RegisterCallback<ChangeEvent<bool>>(OnChange);
                 if (seedChecked && source is INotifyValueChanged<bool> { value: true })
                 {
-                    _emit(RelationalVariantSignal.Checked, true);
+                    ReportChecked(true);
+                }
+                if (readers != null && source is INotifyValueChanged<bool>)
+                {
+                    _readers = readers;
+                    readers.Add(this);
                 }
             }
 
@@ -488,6 +548,8 @@ namespace Velvet
             {
                 _source.UnregisterCallback<ChangeEvent<bool>>(OnChange);
             }
+            _readers?.Remove(this);
+            _readers = null;
             _disabled?.Unhook();
 
             _source = null;
@@ -534,7 +596,23 @@ namespace Velvet
             {
                 return;
             }
-            _emit(RelationalVariantSignal.Checked, evt.newValue);
+            ReportChecked(evt.newValue);
+        }
+
+        public VisualElement? Control => _source;
+
+        public void PollChecked()
+        {
+            if (_source is INotifyValueChanged<bool> control && control.value != _reportedChecked)
+            {
+                ReportChecked(control.value);
+            }
+        }
+
+        private void ReportChecked(bool value)
+        {
+            _reportedChecked = value;
+            _emit(RelationalVariantSignal.Checked, value);
         }
 
         // Observes a synthetic checked change on a source, raised by the writer of a value the control takes
@@ -547,7 +625,7 @@ namespace Velvet
         {
             if (_registerChecked && ReferenceEquals(_source, source))
             {
-                _emit(RelationalVariantSignal.Checked, value);
+                ReportChecked(value);
             }
         }
     }
@@ -592,7 +670,7 @@ namespace Velvet
                     var source = new Source(this, element);
                     _sources.Add(source);
                     Index(element).Add(this);
-                    source.Signals.Hook(element, seedChecked, registerChecked, trackDisabled);
+                    source.Signals.Hook(element, seedChecked, registerChecked, trackDisabled, _ctx.CheckedReaders);
                 }
             }
         }

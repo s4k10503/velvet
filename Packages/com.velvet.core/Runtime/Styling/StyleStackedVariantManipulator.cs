@@ -164,7 +164,7 @@ namespace Velvet
             if (_source == StackedInnerSource.ElementLocal)
             {
                 _elementSignals ??= new ElementLocalVariantSignals(OnElementSignal);
-                _elementSignals.Hook(target, seedChecked: TracksChecked, registerChecked: TracksChecked);
+                _elementSignals.Hook(target, seedChecked: TracksChecked, registerChecked: TracksChecked, _ctx.CheckedReaders);
             }
             else if (_source == StackedInnerSource.Theme)
             {
@@ -368,6 +368,19 @@ namespace Velvet
             _relSignals ??= new RelationalSourceSet(_ctx, OnRelSignal);
             _relSignals.Retarget(_relSources, seedChecked: TracksChecked, registerChecked: TracksChecked,
                 trackDisabled: TracksRelationalDisabled);
+        }
+
+        // As StyleRelationalVariantManipulator.SourcesMoved, for a relational inner.
+        internal bool RelationalSourcesMoved(List<VisualElement> scratch,
+            StyleRelationalVariantManipulator.PeerSourceCache peers)
+        {
+            if (_relational is not { } rel || target?.panel == null)
+            {
+                return false;
+            }
+            var sourceClass = StyleRelationalVariantManipulator.SourceClassFor(rel.IsPeer, _innerName);
+            StyleRelationalVariantManipulator.FindSources(target, rel.IsPeer, sourceClass, _ctx, scratch, peers);
+            return !StyleRelationalVariantManipulator.SameSources(scratch, _relSources);
         }
 
         private void UnhookRelational()

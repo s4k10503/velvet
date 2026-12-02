@@ -962,7 +962,7 @@ namespace Velvet
         public Dictionary<VisualElement, StyleConditionalVariantManipulator> ConditionalVariantManipulators { get; } = new();
         public Dictionary<VisualElement, StyleContainerVariantManipulator> ContainerVariantManipulators { get; } = new();
         public Dictionary<VisualElement, StyleRelationalVariantManipulator> RelationalVariantManipulators { get; } = new();
-        // The panels this context's relational consumers live on, heard for a source that joins outside a pass.
+        // The panels this context renders onto, followed for the changes its own passes do not make.
         public RelationalTreeWatch RelationalTreeWatch { get; }
 
         // The RelationalSourceSets hooking each relational source element (see RelationalSourceSet).
@@ -981,14 +981,18 @@ namespace Velvet
         // here — it is a side-table (HasClassVariants) re-evaluated by the container post-children pass.
         public Dictionary<VisualElement, StyleHasVariantManipulator> HasVariantManipulators { get; } = new();
 
+        // What RelationalTreeWatch's poll asks for a checked value (ICheckedReader): the bool control of each checked:
+        // consumer, each bool control or source a stacked checked or peer-checked inner hooks, every bool source a peer
+        // binding hooks whatever its payloads, and each has-[:checked]: element whose last scan found a control under it.
+        public HashSet<ICheckedReader> CheckedReaders { get; } = new();
+
         // has-[.class]: — an element styled when one of its DESCENDANTS carries the named class. Unlike the
         // event-driven has- forms there is no signal to listen to, so each such element registers its parsed
         // (className, payload) rules here at config time; the element's own post-children pass
         // (ApplyHasClassVariants, the same hook ApplyStructuralVariants uses but with the element as subject)
         // re-derives every rule from a fresh descendant query, so a child added / removed re-derives it.
         // Cleared on element cleanup / reconciler dispose.
-        public Dictionary<VisualElement, List<(string? ClassName, string?[] Payloads, int[] Declarations)>>
-            HasClassVariants { get; } = new();
+        public Dictionary<VisualElement, List<FiberNodePatcher.HasClassRule>> HasClassVariants { get; } = new();
 
         // data-[key=value]: / data-[key]: / aria-[...]: — an element styled by its OWN carried attribute
         // values (UI Toolkit has no HTML attributes, so the element supplies them via the Data / Aria props).
