@@ -1257,9 +1257,9 @@ when the push touches its subject. The suites of the five gate checks run on a c
 sweeps — on a change under `.harness/` or `scripts/hooks/`; the remaining test-quality suites
 on the same test-quality change; the CI, pull-request, release, Unity-tooling and generator
 suites on a change under `.github/` or their own `scripts/` directory; the neuter record's
-audit on a change to the record or the package; and the two .NET SDK checks — the cohesion
-report and the deployed-DLL check — on a change to the package or the generators, which makes
-a clone without the pinned SDK unable to push such a change. An ordinary push therefore pays
+audit on a change to the record or the package; and the deployed-DLL check — the one check
+that needs a .NET SDK — on a change to the generators, work that already needs the pinned SDK
+to rebuild and redeploy the DLLs. An ordinary push therefore pays
 only for the three checks, seconds rather than minutes; when suites do run, they run in
 parallel and report every failure, where CI's sequential steps stop at the first.
 Each check keeps its owning section; this one only fixes when they run.
@@ -1275,7 +1275,8 @@ the guard stands in front of those.
 
 What stays in CI, and why: the mutation and neuter *test runs* (they run tests in a Unity
 editor; the commit-time audit above carries only their record and map validations, and the
-push-time audit the record's consistency against the fixtures), and
+push-time audit the record's consistency against the fixtures), `cohesion_report.py` (it
+needs a .NET SDK but reports rather than judges, so no push is held on it), and
 `pull_request_base_check.py` (it judges a pull request, which a local push has not made yet).
 
 This layer complements the harness rather than replacing any of it. The other `PreToolUse`

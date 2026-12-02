@@ -98,18 +98,15 @@ pre-push:
         - "scripts/generators/**"
         - "lefthook.yml"
       run: printf '%s\n' scripts/ci/test_*.py scripts/pr/test_*.py scripts/release/test_*.py scripts/unity/test_*.py scripts/generators/test_*.py | xargs -P 4 -n 1 python3 scripts/test_quality/run_suite.py
-    # The two checks that need a .NET SDK: the cohesion report over the
-    # package's assemblies, and the deployed-DLL check, which rebuilds the
-    # source generators and compares the committed DLLs. They run when the
-    # package or the generators change, and they make a clone without the
-    # pinned SDK unable to push such a change — the price of holding the line
-    # locally instead of in CI.
-    dotnet-checks:
+    # The one check that needs a .NET SDK: the deployed-DLL check, which
+    # rebuilds the source generators and compares the committed DLLs. It runs
+    # when the generators or their scripts change — work that already needs
+    # the pinned SDK to rebuild and redeploy the DLLs, so the check adds no
+    # new burden. (The cohesion report also needs the SDK, but it reports
+    # rather than judges, so it stays in CI where it is read.)
+    deployed-dll:
       glob:
-        - "Packages/com.velvet.core/**"
+        - "Packages/com.velvet.core/Generators~/**"
         - "scripts/generators/**"
-        - "scripts/test_quality/cohesion_report.py"
         - "lefthook.yml"
-      run: |
-        python3 scripts/generators/deployed_dll_check.py &&
-        python3 scripts/test_quality/cohesion_report.py
+      run: python3 scripts/generators/deployed_dll_check.py
