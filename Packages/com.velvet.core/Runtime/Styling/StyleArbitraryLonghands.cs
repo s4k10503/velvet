@@ -142,6 +142,8 @@ namespace Velvet
             Set(sets, ArbitraryProperty.SliceScale, StyleLonghand.UnitySliceScale);
             Set(sets, ArbitraryProperty.BackgroundRepeat, StyleLonghand.BackgroundRepeat);
             Set(sets, ArbitraryProperty.SliceType, StyleLonghand.UnitySliceType);
+            Set(sets, ArbitraryProperty.BackgroundPosition, StyleLonghand.BackgroundPositionX,
+                StyleLonghand.BackgroundPositionY);
 
             return sets;
         }

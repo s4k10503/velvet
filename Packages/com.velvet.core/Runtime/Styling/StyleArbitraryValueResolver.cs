@@ -371,6 +371,12 @@ namespace Velvet
                 if (slice.HasValue) return slice.Value;
             }
 
+            {
+                var position = StyleBackgroundPositionValueParser.TryParseBackgroundPositionValue(
+                    prefix, valueSpan, negate, out result);
+                if (position.HasValue) return position.Value;
+            }
+
             return TryParseLengthBracket(prefix, valueSpan, negate, hint, out result);
         }
 
@@ -4873,6 +4879,9 @@ namespace Velvet
                 case ArbitraryProperty.BackgroundRepeat:
                     WriteRepeat(element, style);
                     return;
+                case ArbitraryProperty.BackgroundPosition:
+                    WriteBackgroundPosition(element, style);
+                    return;
                 case ArbitraryProperty.SliceType:
                     WriteSliceType(element, style);
                     return;
@@ -5030,6 +5039,20 @@ namespace Velvet
             return measured;
         }
 
+        private static void WriteBackgroundPosition(VisualElement element, in ArbitraryStyle style)
+        {
+            if (style.Keyword != StyleKeyword.Undefined)
+            {
+                element.style.backgroundPositionX = new StyleBackgroundPosition(style.Keyword);
+                element.style.backgroundPositionY = new StyleBackgroundPosition(style.Keyword);
+                return;
+            }
+            element.style.backgroundPositionX = new BackgroundPosition(style.PositionXKeyword,
+                new Length(style.Value, style.Unit));
+            element.style.backgroundPositionY = new BackgroundPosition(style.PositionYKeyword,
+                new Length(style.Value2, style.Unit2));
+        }
+
         // A transform origin the element measures takes its percentages of the element's own box.
         private static void WriteTransformOrigin(VisualElement element, in ArbitraryStyle style)
         {
@@ -5159,6 +5182,10 @@ namespace Velvet
                     return true;
                 case ArbitraryProperty.TransformOrigin:
                     element.style.transformOrigin = StyleKeyword.Null;
+                    return true;
+                case ArbitraryProperty.BackgroundPosition:
+                    element.style.backgroundPositionX = StyleKeyword.Null;
+                    element.style.backgroundPositionY = StyleKeyword.Null;
                     return true;
                 case ArbitraryProperty.Opacity:
                     MotionOpacity.WriteTransitioned(element, StyleKeyword.Null);
