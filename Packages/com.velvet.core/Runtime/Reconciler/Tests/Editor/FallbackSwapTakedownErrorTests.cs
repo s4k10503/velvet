@@ -29,7 +29,10 @@ namespace Velvet.Tests
     /// the general walk alike, and so does a boundary taking down its own fallback, and one above the component rendering
     /// a <c>V.VirtualList</c> whose row an update drops, an update empties the list of, a scroll takes out, or a scroll's
     /// range that fails to render clears; what a row a scroll keeps throws as the list puts it back is thrown out of the
-    /// scroll. A removal a later drain makes under another boundary still goes to that one.
+    /// scroll. A removal a later drain makes under another boundary still goes to that one. The boundary above also takes
+    /// what the takedown threw where the swap was for an error a commit captured, and where it caught the fallback's error
+    /// in a walk, its own render's or one expanding it; the component stack of such an error starts at the component that
+    /// threw it.
     /// </summary>
     /// <remarks>
     /// The tree mounts on a real panel, which is what runs a detach callback.
@@ -1143,6 +1146,42 @@ namespace Velvet.Tests
             // Arrange
             var log = new EventLog();
             using var mounted = Mount(log, V.Component(CatchesInItsOwnWalkForABoundaryWhoseFallbackThrows, key: "a"));
+            ShowTheListsRows(mounted, scrollY: 0f, rows: 1);
+            mounted.DrainForTest();
+            var shown = _mountPoint.Q<VisualElement>("W") != null;
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Dropped").Invoke(true);
+            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+
+            // Assert — where the list never showed the row the swap had none to take down, so that reads as a sentinel
+            Assert.That(shown ? log.ToString() : "W was never shown",
+                Is.EqualTo("caught:A:render:Fallback caught:A:ref:W"));
+        }
+
+        [Component(IsErrorBoundary = true, DisplayName = "A")]
+        private static VNode CatchesForABoundaryWhoseFallbackThrowsOverADroppedRef(bool dropped)
+        {
+            Hooks.UseFallback(_ => V.Label(text: "fallback-a"));
+            return V.Component(FallsBackToAThrowerOverADroppedRefBesideAListRow, dropped, key: "b");
+        }
+
+        // Its update expands the boundary above inline, so that boundary catches in this component's walk, which leaves
+        // the swapping boundary standing as an old fiber until the walk's own deletion.
+        [Component]
+        private static VNode HandsTheBoundariesWhetherTheRefIsDropped()
+        {
+            var (dropped, _) = EventLog.UseState("Dropped", false);
+            return V.Component(CatchesForABoundaryWhoseFallbackThrowsOverADroppedRef, dropped, key: "a");
+        }
+
+        [Test]
+        public void Given_ABoundaryWhoseFallbackThrowsInsideAWalkThatExpandsTheBoundaryAbove_When_ItsSwapTakesDownAListRowWhoseRefCleanupThrows_Then_TheBoundaryAboveReportsBothErrors()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(HandsTheBoundariesWhetherTheRefIsDropped, key: "parent"));
             ShowTheListsRows(mounted, scrollY: 0f, rows: 1);
             mounted.DrainForTest();
             var shown = _mountPoint.Q<VisualElement>("W") != null;

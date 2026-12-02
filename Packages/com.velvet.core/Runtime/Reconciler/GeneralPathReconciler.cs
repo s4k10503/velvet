@@ -1484,7 +1484,6 @@ namespace Velvet
                 }
                 catch (BoundaryCaughtSignal above)
                 {
-                    above.Carry(caught);
                     FiberErrorBoundary.HandTheSwapsCapturesTo(above, _ctx, boundary, takedownFrom);
                     throw;
                 }
@@ -1508,9 +1507,14 @@ namespace Velvet
                 }
                 FiberErrorBoundary.RecordCatch(_ctx, boundary, caught.Error, caught.Info);
             }
+            catch (BoundaryCaughtSignal above) when (caught != null && !ReferenceEquals(above, caught))
+            {
+                // A catch above replaces this boundary too, so what the swaps below it took down goes on with that catch.
+                above.Carry(caught);
+                throw;
+            }
             finally
             {
-                // Where a catch above unwound this, the signal it threw took what caught carried along.
                 if (caught != null) FiberErrorBoundary.CaptureWhatItCarries(caught);
                 // MUTANT_SURVIVES(equivalent): a set not handed back is never read again, and the next rent
                 // makes a new one.

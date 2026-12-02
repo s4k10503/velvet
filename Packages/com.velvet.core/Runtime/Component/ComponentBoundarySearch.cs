@@ -51,8 +51,9 @@ namespace Velvet
 
         // A callback of an element, or one a component hands the reconciler, belongs to the component that rendered
         // it, and a boundary that is that component catches it, as React's capture of an element's error starts at
-        // the element's parent fiber, whether or not that boundary has caught. A render error is the exception: once
-        // the boundary has caught, what it renders is its fallback, and an error rendering that goes above it.
+        // the element's parent fiber, whether or not that boundary has caught. A render error still starts above an
+        // owner that has caught: an element of its fallback that fails as it is created goes to the boundary above,
+        // which BoundaryCatchScopeTests' fallback-callback case pins.
         internal static void PropagateFromOwner(ComponentFiber? owner, Exception exception, bool isRenderError = false)
             => PropagateFrom(isRenderError && owner?.CaughtError != null ? owner.Parent : owner, owner, exception,
                 isRenderError);
