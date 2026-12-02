@@ -384,6 +384,10 @@ namespace Velvet.Tests
                 Is.EqualTo(false));
         }
 
+        // GREEN_ON_BASE(characterization): the base runs the captor's cleanup in the second pass's walk, before the third
+        // pass creates its button, so no write lands after that button's patch. Have FiberElementCleaner settle each
+        // pass's returns where ReleasePendingPoolReturns runs rather than at the entry's end, and the first pass pools the
+        // button before the captor's cleanup is staged; the third pass rents it and the drain's cleanup writes into it.
         [Test]
         public void Given_OneDrainRemovingAButtonThenDeletingItsCaptorThenCreatingAButton_When_TheEffectsFlush_Then_TheCreatedButtonCarriesNoWrite()
         {
