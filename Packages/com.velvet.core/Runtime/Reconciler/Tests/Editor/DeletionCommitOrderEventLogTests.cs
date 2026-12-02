@@ -11,8 +11,8 @@ namespace Velvet.Tests
     /// Pins the order a commit takes deleted components down in, as one <see cref="EventLog"/> string per case, each
     /// the sequence react-reconciler 19.1's deletion walk (<c>commitDeletionEffectsOnFiber</c>) produces for the
     /// same tree: a component's insertion and layout destroys run, and an element's ref detaches, where its
-    /// pre-order walk reaches them. The probes register no passive effect: a deleted component's <c>UseEffect</c>
-    /// cleanup runs in that walk here, and after the commit in React. The case of Portals into a registered id's rows
+    /// pre-order walk reaches them. A deleted component's <c>UseEffect</c> cleanup runs after the commit, in the same
+    /// pre-order, which the one case whose probes register a passive effect reads. The case of Portals into a registered id's rows
     /// reads components React keeps: the children of Portals declared elsewhere into elements a deletion removes, which
     /// the walk reaches no place for and takes down after it, in the order it collected them.
     /// </summary>
@@ -41,6 +41,32 @@ namespace Velvet.Tests
                 V.Component(Probed, new Named("C1"), key: "c1"),
                 V.Component(Probed, new Named("C2"), key: "c2"),
             });
+        }
+
+        [Component]
+        private static VNode PassiveProbed(Named props)
+        {
+            EventLog.UseEffects(props.Name, Array.Empty<object>());
+            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>(props.Name));
+        }
+
+        [Component]
+        private static VNode PassiveDeletedParent()
+        {
+            EventLog.UseEffects("P", Array.Empty<object>());
+            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("P"), children: new VNode[]
+            {
+                V.Component(PassiveProbed, new Named("C1"), key: "c1"),
+                V.Component(PassiveProbed, new Named("C2"), key: "c2"),
+            });
+        }
+
+        [Component]
+        private static VNode PassiveParentHost()
+        {
+            var (shown, _) = EventLog.UseState("Shown", true);
+            EventLog.UseRender("Root");
+            return V.Fragment(shown ? V.Component(PassiveDeletedParent, key: "p") : null);
         }
 
         [Component]
@@ -506,6 +532,23 @@ namespace Velvet.Tests
             // Assert
             Assert.That(log.ToString(), Is.EqualTo(
                 "render:Root ins-x:P lay-x:P ref-x:P ins-x:C1 lay-x:C1 ref-x:C1 ins-x:C2 lay-x:C2 ref-x:C2"));
+        }
+
+        [Test]
+        public void Given_AComponentWithNestedComponentsAndPassiveEffects_When_ItsParentStopsRenderingIt_Then_TheirPassiveCleanupsRunAfterTheWalkInPreOrder()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(PassiveParentHost));
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "render:Root ins-x:P lay-x:P ref-x:P ins-x:C1 lay-x:C1 ref-x:C1 ins-x:C2 lay-x:C2 ref-x:C2"
+                + " eff-x:P eff-x:C1 eff-x:C2"));
         }
 
         [Test]

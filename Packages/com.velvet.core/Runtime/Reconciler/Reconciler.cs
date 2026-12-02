@@ -952,6 +952,8 @@ namespace Velvet
             ReleaseDragAndDrop();
             ReleaseManipulators();
             ReleaseHostsAndScopes();
+            // After ComponentRegistry.Dispose, whose disposals stage theirs too.
+            FiberEffects.RunStagedDeletions(_ctx);
         }
 
         private void ReleaseRefCallbacks()

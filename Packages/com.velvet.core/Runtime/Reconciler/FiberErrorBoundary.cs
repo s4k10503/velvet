@@ -82,7 +82,8 @@ namespace Velvet
         {
             if (throwingFiber == null) return string.Empty;
             var sb = new System.Text.StringBuilder();
-            for (var current = throwingFiber; current is { IsMountRoot: false }; current = current.Parent)
+            for (var current = throwingFiber; current is { IsMountRoot: false };
+                 current = current.Parent ?? (current.IsDisposed ? current.ParentInTheDeletion : null))
             {
                 if (sb.Length > 0) sb.Append('\n');
                 sb.Append(StackLinePrefix).Append(Hooks.ComponentName(current));

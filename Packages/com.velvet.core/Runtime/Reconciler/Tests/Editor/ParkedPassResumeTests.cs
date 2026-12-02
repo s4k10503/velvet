@@ -318,13 +318,14 @@ namespace Velvet.Tests
             Assert.That(s_panelReading ?? "the fallback never rendered", Is.EqualTo("fallback"));
         }
 
-        // GREEN_ON_BASE(characterization): the base's inner fallback reads the outer fallback's Provider here.
-        // What this pins is that once the boundary's own update has swapped the fallback in, a spine through the
-        // boundary walks the fallback rather than the output that update was reconciling.
+        // GREEN_ON_BASE(characterization): the base's inner fallback reads the outer fallback's Provider here, the cleanup
+        // having thrown in the update's walk; the flush added is where it throws now. What this pins is that once the
+        // swap to the fallback has committed, a spine through the boundary walks the fallback rather than the output
+        // the update was reconciling.
         [Test]
         public void Given_AFallbackProvidingAroundABoundaryWithAPortal_When_ItsBoundarysOwnUpdateRemovesAChildWhoseCleanupThrows_Then_TheInnerFallbackReadsTheOuterFallbacksProvider()
         {
-            // Arrange — the child's effect has run, so its cleanup runs when the update removes it.
+            // Arrange — the child's effect has run, so its cleanup runs in the passive flush after the update removes it.
             var tree = V.Provider(s_context, "app", new VNode[] { V.Component(RemovingGuardProvidingFallbackRender, key: "outer") });
             using var mounted = V.Mount(_root, tree, s_recordingErrors);
             mounted.FlushEffectsForTest();
@@ -333,6 +334,7 @@ namespace Velvet.Tests
             // Act
             s_outerFiber.ScheduleRerenderForTest(FiberUpdatePriority.Normal);
             FiberWorkLoop.FlushState(s_outerFiber);
+            mounted.FlushEffectsForTest();
 
             // Assert
             Assert.That(s_panelReading ?? "the fallback never rendered", Is.EqualTo("fallback"));
