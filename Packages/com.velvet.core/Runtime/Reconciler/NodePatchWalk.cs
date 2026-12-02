@@ -49,24 +49,7 @@ namespace Velvet
         // again: nothing about the list changed, and a row that reads a changed context is scheduled as every consumer
         // is (GeneralPathReconciler.NotifyContextValueChange). Its capture is still taken.
         private bool CapturesOnly(VNode? oldNode, VNode? newNode)
-            => newNode is VirtualListNode && ReferenceEquals(oldNode, newNode) && NothingOwedBelow();
-
-        internal bool NothingOwedBelow()
-            => _ctx.FiberStack.Current is not { PendingWorkBelow: true } && !OwesPortalRetarget(_ctx.FiberStack.Current);
-
-        // Read from the Portal entries, which clear ChildrenPending where the patch that mounts the children completes,
-        // so a parked, aborted or subsumed reconcile of the fiber keeps patching until then. A fiber none of whose
-        // Portals is pending any longer, a Portal it stopped returning included, drops the mark here.
-        private bool OwesPortalRetarget(ComponentFiber? fiber)
-        {
-            if (fiber is not { PortalRetargetOwed: true }) return false;
-            foreach (var entry in _ctx.PortalState.Stored.Values)
-            {
-                if (entry.ChildrenPending && ReferenceEquals(entry.DeclaringFiber, fiber)) return true;
-            }
-            fiber.PortalRetargetOwed = false;
-            return false;
-        }
+            => newNode is VirtualListNode && ReferenceEquals(oldNode, newNode) && _host.NothingOwedBelow();
 
         private void ReconcileChildrenOf(ref FiberNodePatcher.SelfPatch patch, bool capturesOnly)
         {

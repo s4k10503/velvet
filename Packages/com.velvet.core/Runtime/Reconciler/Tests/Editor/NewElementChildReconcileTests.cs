@@ -30,6 +30,8 @@ namespace Velvet.Tests
             public void NotifyContextValueChange(ContextProviderNode newProvider)
                 => _inner.NotifyContextValueChange(newProvider);
 
+            public bool NothingOwedBelow() => _inner.NothingOwedBelow();
+
             public void ReconcileChildren(VisualElement parent, VNode?[] oldChildren, VNode?[] newChildren, int slotStart = 0)
             {
                 ChildReconciles++;

@@ -7,9 +7,9 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Pins that a <c>V.VirtualList</c> node its owner hands back by instance renders no row where nothing below the
-    /// list has work: under a memoized owner that bails while its parent renders, and under an owner whose own output
-    /// takes the general walk.
+    /// Pins that a <c>V.VirtualList</c> node its owner hands back by instance renders no row where no component below
+    /// the owner has work: under a memoized owner that bails while its parent renders, and under an owner whose own
+    /// output takes the general walk.
     /// </summary>
     [TestFixture]
     internal sealed class VirtualListHandedBackRowRenderTests
@@ -89,7 +89,7 @@ namespace Velvet.Tests
         [Component(Compiler = false, Memoize = true)]
         private static VNode MemoizedListOwnerRender() => s_list;
 
-        // The null child sends its output through the general walk rather than the flat diff.
+        // Its output takes the general walk (GeneralPathReconciler) rather than the flat diff.
         [Component(Compiler = false)]
         private static VNode OwnerHandingBackItsListRender()
         {

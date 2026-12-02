@@ -248,7 +248,7 @@ namespace Velvet
 
         // Set on a fiber that declares a Portal standing on a host root the engine replaced. While a Portal it declares
         // has children pending, its reconciles patch every node that may hold a Portal, identical to the last render's
-        // or not (NodePatchWalk.OwesPortalRetarget, which clears it once none has).
+        // or not (ChildReconciler.OwesPortalRetarget, which clears it once none has).
         internal bool PortalRetargetOwed { get; set; }
 
         // Whether the pass SuspendedOn names was a transition's, which the retry then renders on the Transition lane.
