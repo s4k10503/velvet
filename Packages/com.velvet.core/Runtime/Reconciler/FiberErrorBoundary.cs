@@ -184,13 +184,10 @@ namespace Velvet
         // A render error below a boundary whose own render is the pass, caught inside that render's reconcile
         // (Reconciler.ReconcileCatching), as GeneralPathReconciler.ExpandBoundaryInline catches one in a walk: the fallback then replaces the rows the boundary's committed tree holds, and the catch is
         // reported once it has rendered. Where the fallback's own content failed, the original error goes on.
-        // A render that took the boundary's rows down for what a commit captured (OutputOf) passes where that takedown
-        // started, which is then where this swap's started.
-        internal static void ShowCaughtFallback(
-            ComponentFiber fiber, BoundaryCaughtSignal caught, (long Sequence, int Held)? takenDownFrom = null)
+        internal static void ShowCaughtFallback(ComponentFiber fiber, BoundaryCaughtSignal caught)
         {
             var ctx = fiber.Reconciler!.Context;
-            var takedownFrom = takenDownFrom ?? CapturesSoFar(ctx);
+            var takedownFrom = CapturesSoFar(ctx);
             fiber.IsShowingFallback = true;
             fiber.FallbackContentFailed = false;
             bool shown;
@@ -549,12 +546,11 @@ namespace Velvet
         // it caught. The body's output is discarded as an aborted render's is. A factory that gives no fallback,
         // by returning null or throwing, passes the error it was handed to the boundaries above, as it does at
         // the catch: that error is thrown from this boundary's own render.
-        internal static VNode?[] OutputOf(
-            ComponentFiber fiber, VNode?[] bodyOutput, out (long Sequence, int Held)? takenDownFrom)
+        internal static VNode?[] OutputOf(ComponentFiber fiber, VNode?[] bodyOutput)
         {
             // After the body, which reads what the boundary held before this render as the library's prevState.
             TakeQueuedReset(fiber);
-            takenDownFrom = TakeCaptures(fiber);
+            TakeCaptures(fiber);
             if (fiber.CaughtError is not var (error, info)) return bodyOutput;
             var fallback = TryInvokeFactory(fiber, error, info);
             if (fallback == null) ExceptionDispatchInfo.Capture(error).Throw();
@@ -568,23 +564,20 @@ namespace Velvet
         // where TryCatch swaps it in. A cleanup of those rows that throws in a removal that runs in the walk is taken as one of
         // the swap is, and reported after the captures; in a deferred removal it is a capture of its own. Inside a parent's walk the unmount would take rows that walk already holds, so
         // the fallback is reconciled against them instead.
-        // Where it takes the rows down, it returns where that takedown starts among what is captured.
-        private static (long Sequence, int Held)? TakeCaptures(ComponentFiber fiber)
+        private static void TakeCaptures(ComponentFiber fiber)
         {
             var captures = fiber.PendingCaptures;
-            if (captures == null || captures.Count == 0) return null;
+            if (captures == null || captures.Count == 0) return;
             var ctx = fiber.Reconciler!.Context;
-            if (ctx.InCommitPhase) return null;
+            if (ctx.InCommitPhase) return;
             // A fallback that has not committed leaves its catch unreported, and an error captured meanwhile waits for the
             // commit that shows it, as React raises the capture in that commit. ReportCarriedCatch asks for the render that
             // takes it.
-            if (fiber.CatchUnreported) return null;
+            if (fiber.CatchUnreported) return;
             var taken = captures.ToArray();
             ctx.DropCapturesOf(fiber);
-            (long Sequence, int Held)? takenDownFrom = null;
             if (ctx.SharedReconcileDepth == 0)
             {
-                takenDownFrom = CapturesSoFar(ctx);
                 fiber.IsShowingFallback = true;
                 try
                 {
@@ -605,7 +598,6 @@ namespace Velvet
             var last = taken[taken.Length - 1];
             fiber.CaughtError = (last.Error, last.Info);
             fiber.CatchUnreported = true;
-            return takenDownFrom;
         }
 
         // The catch OutputOf's fallback was rendered for, where the fallback it suspended in at the catch has now been

@@ -30,9 +30,8 @@ namespace Velvet.Tests
     /// a <c>V.VirtualList</c> whose row an update drops, an update empties the list of, a scroll takes out, or a scroll's
     /// range that fails to render clears; what a row a scroll keeps throws as the list puts it back is thrown out of the
     /// scroll. A removal a later drain makes under another boundary still goes to that one. The boundary above also takes
-    /// what the takedown threw where the swap was for an error a commit captured, and where it caught the fallback's error
-    /// in a walk, its own render's or one expanding it; the component stack of such an error starts at the component that
-    /// threw it.
+    /// what the takedown threw where it caught the fallback's error in a walk, its own render's or one expanding it; the
+    /// component stack of such an error starts at the component that threw it.
     /// </summary>
     /// <remarks>
     /// The tree mounts on a real panel, which is what runs a detach callback.
@@ -1080,40 +1079,6 @@ namespace Velvet.Tests
 
             // Assert — a cleanup error never reported leaves the stack null
             Assert.That(stack, Is.EqualTo("at FallbackSwapTakedownErrorTests.ARowWhoseEffectCleanupThrows"));
-        }
-
-        // The capture renders the boundary on its own, which takes its rows down before its fallback renders. A detach
-        // error rather than a ref cleanup's: the base already hands on a ref cleanup's error from this takedown.
-        [Component(IsErrorBoundary = true, DisplayName = "B")]
-        private static VNode FallsBackToAThrowerOverALayoutEffectThrowerBesideADetachThrower()
-        {
-            Hooks.UseFallback(_ => V.Component(ThrowsAsTheFallback, key: "fallback"));
-            return V.Fragment(
-                V.Custom<DetachThrower>(name: "T", key: "thrower"),
-                V.Component(ThrowsInALayoutEffectOnItsOwnUpdate, key: "child"));
-        }
-
-        [Component(IsErrorBoundary = true, DisplayName = "A")]
-        private static VNode CatchesForABoundaryWhoseFallbackThrowsForACapture()
-        {
-            Hooks.UseFallback(_ => V.Label(text: "fallback-a"));
-            return V.Component(FallsBackToAThrowerOverALayoutEffectThrowerBesideADetachThrower, key: "b");
-        }
-
-        [Test]
-        public void Given_ABoundaryWhoseFallbackThrowsBelowAnotherBoundary_When_ItsRenderForACapturedErrorTakesDownAnElementThatThrowsAsItDetaches_Then_TheBoundaryAboveReportsBothErrors()
-        {
-            // Arrange
-            var log = new EventLog();
-            using var mounted = Mount(log, V.Component(CatchesForABoundaryWhoseFallbackThrowsForACapture, key: "a"));
-            log.Clear();
-
-            // Act
-            log.Setter<bool>("Throws").Invoke(true);
-            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
-
-            // Assert
-            Assert.That(log.ToString(), Is.EqualTo("caught:A:render:Fallback caught:A:detach:T"));
         }
 
         private static readonly Func<VisualElement, Action> s_droppedRefCleanupThrows = _ => () =>

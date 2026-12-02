@@ -515,7 +515,7 @@ namespace Velvet.Tests
             var bodyOutput = new VNode[] { V.Label(text: "body") };
 
             // Act
-            var output = FiberErrorBoundary.OutputOf(boundary, bodyOutput, out _);
+            var output = FiberErrorBoundary.OutputOf(boundary, bodyOutput);
 
             // Assert
             Assert.That(output, Is.SameAs(bodyOutput));
@@ -531,7 +531,7 @@ namespace Velvet.Tests
             reconciler.Context.SetSuspenseFallbackShown(boundary, null, null, 0, new ReconcilerContext.SuspenseFallbackRecord(suspense, true));
 
             // Act
-            FiberErrorBoundary.OutputOf(boundary, Array.Empty<VNode>(), out _);
+            FiberErrorBoundary.OutputOf(boundary, Array.Empty<VNode>());
 
             // Assert
             Assert.That(reconciler.Context.IsBoundaryShowingFallback(boundary), Is.False);
