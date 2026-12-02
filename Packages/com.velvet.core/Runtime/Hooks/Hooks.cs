@@ -1352,6 +1352,8 @@ namespace Velvet
                     latestPriority.Current,
                     dt =>
                     {
+                        // A deleted component unsubscribes in its passive cleanup, which runs after the commit.
+                        if (!fiber.IsMounted) return;
                         try
                         {
                             latest.Current?.Invoke(dt);

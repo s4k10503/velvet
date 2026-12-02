@@ -1232,6 +1232,11 @@ namespace Velvet
 
         internal ComponentFiber? NearestAncestorOutsideTheDeletion { get; private set; }
 
+        // The parent this fiber had where it is one of a deletion's fibers below another, which a passive cleanup's
+        // component stack reads once disposal has detached it, and stops at the deletion's root, as React's does
+        // (FiberErrorBoundary.BuildComponentStack).
+        internal ComponentFiber? ParentInTheDeletion { get; private set; }
+
         private void MarkBeingDeleted() => IsBeingDeleted = true;
 
         private void RecordTheNearestAncestorOutsideTheDeletion()
@@ -1242,6 +1247,7 @@ namespace Velvet
                 ancestor = ancestor.Parent;
             }
             NearestAncestorOutsideTheDeletion = ancestor;
+            ParentInTheDeletion = Parent is { IsBeingDeleted: true } ? Parent : null;
         }
 
         // Every fiber of one deletion, marked and then given its nearest ancestor outside it.
