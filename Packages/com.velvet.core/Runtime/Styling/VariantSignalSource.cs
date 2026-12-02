@@ -185,6 +185,18 @@ namespace Velvet
             }
         }
 
+        // Joins readers, or leaves the ones joined, for a consumer whose checked payloads came or went after Hook.
+        public void ReadCheckedFor(ICollection<ICheckedReader>? readers)
+        {
+            if (_target is not INotifyValueChanged<bool> || !_registerChecked || ReferenceEquals(readers, _readers))
+            {
+                return;
+            }
+            _readers?.Remove(this);
+            _readers = readers;
+            readers?.Add(this);
+        }
+
         public VisualElement? Control => _target;
 
         public void PollChecked()
