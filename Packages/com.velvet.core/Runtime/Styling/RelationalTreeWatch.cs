@@ -6,16 +6,20 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // Follows the panels a context renders onto for changes its own passes did not make. A `group` or `peer` source
-    // joining or leaving a panel, or a parent reordering its children, retargets the context's relational consumers,
-    // which the end of its own passes does already (StyleRelationalVariantManipulator.RetargetAll). A child list the
-    // application changed re-derives the tree around it (FiberNodePatcher.RestyleTreeAround), and a poll
-    // re-derives the context's has- elements (FiberNodePatcher.RefreshHasVariantsOn), retargets its relational
-    // consumers and settles the checked state its checked: and peer-checked: consumers read
-    // (VariantSettleSweep.ResettleChecked) on a panel that changed since it last did, since a class, or a value set without notifying, written
-    // through a ref is announced by no event. Each runs from the panel's scheduler
-    // rather than in the announcement, which UI Toolkit sends while the change is still under way: a removal is
+    // Follows the panels a context renders onto for changes its own passes did not make, from each panel's scheduler
+    // rather than in an announcement, which UI Toolkit sends while the change is still under way: a removal is
     // announced before the child leaves the list, and a payload the retarget lights can itself change the tree.
+    // - A `group` or `peer` source joining or leaving a panel, or a parent reordering its children, retargets the
+    //   context's relational consumers, which the end of its own passes does already
+    //   (StyleRelationalVariantManipulator.RetargetAll).
+    // - A child list the application changed re-derives the tree around it (FiberNodePatcher.RestyleTreeAround).
+    // - The poll asks each control a checked consumer reads for its value (ICheckedReader), since a value set without
+    //   notifying raises no ChangeEvent.
+    // - A class the application wrote raises no event either. UI Toolkit's styles updater counts style-sheet changes,
+    //   which leave layout and repaint out, in a private field that FieldInfo.GetValue boxes, and this assembly
+    //   compiles no unsafe code. So once the panel's version moved since the poll last did, the has-[.class]: elements
+    //   are matched again (FiberNodePatcher.RefreshHasClassVariantsOn) and the relational sources found again; both
+    //   only read until a match or a source moved.
     internal sealed class RelationalTreeWatch
     {
         private static readonly MethodInfo? s_add = EngineMember.PanelHierarchyChangedAdd.ResolveMethod();
@@ -30,8 +34,13 @@ namespace Velvet
         private readonly Dictionary<IPanel, Watched> _watched = new();
         private VisualElement? _host;
         private readonly List<VisualElement> _restyling = new();
-        private readonly HashSet<VisualElement> _checkedControls = new();
-        private readonly List<VisualElement> _checkedSources = new();
+        private readonly List<ICheckedReader> _readers = new();
+        private readonly List<VisualElement> _scratch = new();
+        private readonly StyleRelationalVariantManipulator.PeerSourceCache _peers = new();
+        private readonly HashSet<IPanel> _needed = new();
+        private readonly List<IPanel> _dropping = new();
+        private IPanel? _sweeping;
+        private bool _moved;
         private readonly EventCallback<AttachToPanelEvent> _onAttached;
         private bool _scheduled;
 
@@ -60,7 +69,50 @@ namespace Velvet
             host.RegisterCallback(_onAttached);
         }
 
-        private void OnAttached(AttachToPanelEvent evt) => Watch(evt.destinationPanel);
+        private void OnAttached(AttachToPanelEvent evt) => SyncPanels(null);
+
+        // Watches the panels the context's elements stand on and stops watching the others: the host's, the one a pass
+        // rendered into, and each Portal target's. The end of each top-level pass calls this, after its Portal drain,
+        // and so does the host joining a panel.
+        internal void SyncPanels(VisualElement? reconciledInto)
+        {
+            Need(_host?.panel);
+            Need(_ctx.MainPanelRoot?.panel);
+            Need(reconciledInto?.panel);
+            foreach (var info in _ctx.PortalState.Values)
+            {
+                Need(info.Target?.panel);
+            }
+            foreach (var panel in _needed)
+            {
+                Watch(panel);
+            }
+            foreach (var panel in _watched.Keys)
+            {
+                if (!_needed.Contains(panel)) _dropping.Add(panel);
+            }
+            foreach (var panel in _dropping)
+            {
+                Unwatch(panel);
+            }
+            _dropping.Clear();
+            _needed.Clear();
+        }
+
+        private void Need(IPanel? panel)
+        {
+            if (panel != null) _needed.Add(panel);
+        }
+
+        private void Unwatch(IPanel panel)
+        {
+            if (!_watched.Remove(panel, out var watched))
+            {
+                return;
+            }
+            watched.Poll?.Pause();
+            if (watched.Handler != null) s_remove?.Invoke(panel, new object[] { watched.Handler });
+        }
 
         private void StopFollowingHost()
         {
@@ -95,19 +147,24 @@ namespace Velvet
 
         public void UnwatchAll()
         {
-            foreach (var pair in _watched)
+            foreach (var panel in _watched.Keys)
             {
-                pair.Value.Poll?.Pause();
-                if (pair.Value.Handler != null) s_remove?.Invoke(pair.Key, new object[] { pair.Value.Handler });
+                _dropping.Add(panel);
             }
-            _watched.Clear();
+            foreach (var panel in _dropping)
+            {
+                Unwatch(panel);
+            }
+            _dropping.Clear();
             StopFollowingHost();
         }
 
         private void OnChanged(VisualElement element, bool reordered)
         {
             ChildListWrites.NoteHierarchyChange(element);
-            if (!ChildListWrites.OwnWriteOpen && _ctx.StructuralVariants.Count > 0
+            if (!ChildListWrites.OwnWriteOpen
+                && (_ctx.StructuralVariants.Count > 0 || _ctx.HasClassVariants.Count > 0
+                    || _ctx.HasVariantManipulators.Count > 0)
                 && (reordered ? element : element.hierarchy.parent) is { } container
                 && element.panel is { } panel && _watched.TryGetValue(panel, out var watched))
             {
@@ -142,11 +199,6 @@ namespace Velvet
             {
                 return;
             }
-            // A Portal's target can sit on another panel, whose changes the has- elements and rows the Portal holds read.
-            foreach (var info in _ctx.PortalState.Values)
-            {
-                if (info.Target?.panel is { } target) Watch(target);
-            }
             if (watched.Containers.Count > 0)
             {
                 _restyling.AddRange(watched.Containers);
@@ -157,23 +209,76 @@ namespace Velvet
                 }
                 _restyling.Clear();
             }
-            var readsHas = _ctx.HasClassVariants.Count > 0 || _ctx.HasVariantManipulators.Count > 0;
-            var readsSources = _ctx.RelationalVariantManipulators.Count > 0 || _ctx.StackedVariantManipulators.Count > 0;
-            var readsChecked = readsSources || _ctx.VariantManipulators.Count > 0;
-            if (!readsHas && !readsChecked)
+            if (FiberNodePatcher.PassIsOpen(_ctx))
             {
                 return;
             }
-            if ((watched.Version != null && watched.Seen == watched.Version()) || FiberNodePatcher.PassIsOpen(_ctx))
+            if (_ctx.CheckedReaders.Count > 0)
+            {
+                PollChecked(panel);
+            }
+            var readsClasses = _ctx.HasClassVariants.Count > 0 || _ctx.RelationalVariantManipulators.Count > 0
+                || _ctx.StackedVariantManipulators.Count > 0;
+            if (!readsClasses || (watched.Version != null && watched.Seen == watched.Version()))
             {
                 return;
             }
-            if (readsHas) FiberNodePatcher.RefreshHasVariantsOn(_ctx, panel);
-            // A group or peer class the application wrote through a ref onto an element already in the tree.
-            if (readsSources) StyleRelationalVariantManipulator.RetargetAll(_ctx);
-            if (readsChecked) VariantSettleSweep.ResettleChecked(_ctx, panel, _checkedControls, _checkedSources);
+            FiberNodePatcher.RefreshHasClassVariantsOn(_ctx, panel);
+            if (RelationalSourcesMoved(panel))
+            {
+                StyleRelationalVariantManipulator.RetargetAll(_ctx);
+            }
             // Read after the payloads written above, which move the version themselves.
+            // MUTANT_SURVIVES(equivalent, line removed): with Seen never set, each run matches the has- rules and finds
+            // the sources again, and both write only where a match or a source moved.
             watched.Seen = watched.Version?.Invoke();
+        }
+
+        // Copied first: a payload a checked edge lights can add or remove a reader.
+        private void PollChecked(IPanel panel)
+        {
+            _readers.AddRange(_ctx.CheckedReaders);
+            try
+            {
+                foreach (var reader in _readers)
+                {
+                    if (ReferenceEquals(reader.Control?.panel, panel)) reader.PollChecked();
+                }
+            }
+            finally
+            {
+                _readers.Clear();
+            }
+        }
+
+        private bool RelationalSourcesMoved(IPanel panel)
+        {
+            try
+            {
+                foreach (var manipulator in _ctx.RelationalVariantManipulators.Values)
+                {
+                    if (ReferenceEquals(manipulator.target?.panel, panel) && manipulator.SourcesMoved(_scratch, _peers))
+                    {
+                        return true;
+                    }
+                }
+                _sweeping = panel;
+                _moved = false;
+                _ctx.ForEachStackedVariant(this, static (stacked, watch) =>
+                {
+                    if (!watch._moved && ReferenceEquals(stacked.target?.panel, watch._sweeping))
+                    {
+                        watch._moved = stacked.RelationalSourcesMoved(watch._scratch, watch._peers);
+                    }
+                });
+                return _moved;
+            }
+            finally
+            {
+                _peers.Clear();
+                _scratch.Clear();
+                _sweeping = null;
+            }
         }
 
         // Whether element carries a class a group or peer binding looks for (SourceClassFor), named or not.

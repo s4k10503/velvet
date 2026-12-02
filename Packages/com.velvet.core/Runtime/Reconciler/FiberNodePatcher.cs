@@ -3317,7 +3317,7 @@ namespace Velvet
             rule.Applied = on;
         }
 
-        // A has-[.class]: rule and what its payload was last applied as, which RefreshHasVariantsOn compares a fresh
+        // A has-[.class]: rule and what its payload was last applied as, which RefreshHasClassVariantsOn compares a fresh
         // match against so that a poll finding nothing changed writes nothing. Applied holds only while every write of
         // a registered rule's payload goes through ApplyHasClassRule: the clear in ApplyHasClassVariantConfig is the one
         // that does not, and it unregisters the rules it clears.
@@ -3479,11 +3479,11 @@ namespace Velvet
             ReevaluateHasOnAncestorChain(element);
         }
 
-        // Re-derives the has- elements of ctx on panel against the tree as it stands, for a class or a value set
-        // without notifying that the application wrote through a ref, which no event announces (RelationalTreeWatch's poll). A payload is written
+        // Re-derives the has-[.class]: elements of ctx on panel against the classes as they stand, for a class the
+        // application wrote through a ref, which no event announces (RelationalTreeWatch's poll). A payload is written
         // only where its match moved. The caller holds it back while ctx's pass is open (PassIsOpen), since the tree the
         // pass is making is not finished.
-        internal static void RefreshHasVariantsOn(ReconcilerContext ctx, IPanel panel)
+        internal static void RefreshHasClassVariantsOn(ReconcilerContext ctx, IPanel panel)
         {
             foreach (var kv in ctx.HasClassVariants)
             {
@@ -3493,10 +3493,6 @@ namespace Velvet
                     var on = DescendantCarriesClass(kv.Key.contentContainer, rule.ClassName);
                     if (on != rule.Applied) ApplyHasClassRule(ctx, kv.Key, rule, on);
                 }
-            }
-            foreach (var kv in ctx.HasVariantManipulators)
-            {
-                if (ReferenceEquals(kv.Key.panel, panel)) kv.Value.Rescan();
             }
         }
 

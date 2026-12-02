@@ -1,3 +1,4 @@
+using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -17,12 +18,13 @@ namespace Velvet.Tests
         private static VisualElement s_ref;
         private static StateUpdater<bool> s_setLit;
         private static VisualElement s_portalTarget;
+        private static StateUpdater<bool> s_setShown;
         private EditorWindow _second;
 
         public override void SetUp()
         {
             base.SetUp();
-            (s_ref, s_setLit, s_portalTarget, _second) = (null, default, null, null);
+            (s_ref, s_setLit, s_portalTarget, s_setShown, _second) = (null, default, null, default, null);
         }
 
         public override void TearDown()
@@ -42,6 +44,16 @@ namespace Velvet.Tests
         }
 
         private VisualElement Root => _window.rootVisualElement;
+
+        // The poll's first run on a panel matches whatever stands, so each case runs it once before the write it is
+        // about: the write has to reach a poll that has already run.
+        private static void RunScheduler(params IPanel[] panels)
+        {
+            foreach (var panel in panels)
+            {
+                EditorPanelTestHelpers.DriveSchedulerOnce(panel);
+            }
+        }
 
         private static System.Action Capture(VisualElement element)
         {
@@ -71,6 +83,7 @@ namespace Velvet.Tests
         {
             // Arrange
             _mounted = V.Mount(Root, HasOnTree());
+            RunScheduler(Root.panel);
 
             // Act
             s_ref.AddToClassList("on");
@@ -88,6 +101,7 @@ namespace Velvet.Tests
             {
                 V.Toggle(key: "toggle", value: false, refCallback: Capture),
             }));
+            RunScheduler(Root.panel);
 
             // Act
             ((Toggle)s_ref).SetValueWithoutNotify(true);
@@ -107,6 +121,7 @@ namespace Velvet.Tests
             }));
             var row = Root.Q<VisualElement>("row");
             var matchedAsFirst = row.ClassListContains("bg-mark");
+            RunScheduler(Root.panel);
 
             // Act
             s_ref.Insert(0, new VisualElement());
@@ -127,6 +142,7 @@ namespace Velvet.Tests
             }));
             var b = Root.Q<VisualElement>("b");
             var unmatchedAsSecond = !b.ClassListContains("bg-mark");
+            RunScheduler(Root.panel);
 
             // Act
             s_ref.Sort((x, y) => -string.CompareOrdinal(x.name, y.name));
@@ -139,7 +155,8 @@ namespace Velvet.Tests
         [Test]
         public void Given_AHasClassElementWhoseRenderTookTheClassOffAfterAPoll_When_TheApplicationPutsTheClassBackThroughARef_Then_ItMatchesAfterTheSchedulerRuns()
         {
-            // Arrange — the scheduler runs once while the child carries the class, then a render takes it off.
+            // Arrange — the scheduler runs once while the child carries the class, then a render takes it off, with no
+            // run between it and the write: a run there would match the render's result itself.
             _mounted = V.Mount(Root, V.Component(LitLeafHolder, key: "holder"));
             EditorPanelTestHelpers.DriveSchedulerOnce(Root.panel);
             s_setLit.Invoke(false);
@@ -162,6 +179,7 @@ namespace Velvet.Tests
             var host = new VisualElement();
             _mounted = V.Mount(host, HasOnTree());
             Root.Add(host);
+            RunScheduler(Root.panel);
 
             // Act
             s_ref.AddToClassList("on");
@@ -182,6 +200,7 @@ namespace Velvet.Tests
             {
                 V.Portal(s_portalTarget, new VNode[] { HasOnTree() }),
             }));
+            RunScheduler(Root.panel, s_portalTarget.panel);
 
             // Act — the panel the tree renders onto runs first.
             s_ref.AddToClassList("on");
@@ -202,6 +221,7 @@ namespace Velvet.Tests
             Root.Add(host);
             _mounted = V.Mount(host, HasOnTree());
             _second.rootVisualElement.Add(host);
+            RunScheduler(host.panel);
 
             // Act
             s_ref.AddToClassList("on");
@@ -222,6 +242,7 @@ namespace Velvet.Tests
             }));
             var consumer = Root.Q<VisualElement>("consumer");
             var unmatchedWithoutAPeer = !consumer.ClassListContains("bg-mark");
+            RunScheduler(Root.panel);
 
             // Act
             s_ref.AddToClassList("peer");
@@ -240,6 +261,7 @@ namespace Velvet.Tests
                 V.Toggle(key: "toggle", className: "peer", value: false, refCallback: Capture),
                 V.Div(key: "consumer", name: "consumer", className: "peer-checked:bg-mark"),
             }));
+            RunScheduler(Root.panel);
 
             // Act
             ((Toggle)s_ref).SetValueWithoutNotify(true);
@@ -254,6 +276,7 @@ namespace Velvet.Tests
         {
             // Arrange
             _mounted = V.Mount(Root, V.Toggle(key: "toggle", className: "checked:mark", value: false, refCallback: Capture));
+            RunScheduler(Root.panel);
 
             // Act
             ((Toggle)s_ref).SetValueWithoutNotify(true);
@@ -261,6 +284,62 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(s_ref.ClassListContains("mark"), Is.True);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode PortalToggle()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(name: "outside", children: shown
+                ? new VNode[] { V.Portal(s_portalTarget, new VNode[] { HasOnTree() }) }
+                : System.Array.Empty<VNode>());
+        }
+
+        private int WatchedPanels()
+        {
+            var watch = _mounted.Root.Reconciler.Context.RelationalTreeWatch;
+            var watched = (System.Collections.ICollection)typeof(RelationalTreeWatch)
+                .GetField("_watched", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(watch);
+            return watched.Count;
+        }
+
+        // GREEN_ON_BASE(characterization): the base never watches a Portal target's panel, so it holds one entry as
+        // well; deleting the loop in RelationalTreeWatch.SyncPanels that unwatches a panel no longer needed reddens it.
+        [Test]
+        public void Given_APortalOntoAnotherPanel_When_ItUnmounts_Then_OnlyTheHostsPanelStaysWatched()
+        {
+            // Arrange
+            _second = ScriptableObject.CreateInstance<SecondWindow>();
+            _second.Show();
+            s_portalTarget = _second.rootVisualElement;
+            _mounted = V.Mount(Root, V.Component(PortalToggle, key: "owner"));
+
+            // Act
+            s_setShown.Invoke(false);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(WatchedPanels(), Is.EqualTo(1));
+        }
+
+        // GREEN_ON_BASE(characterization): the base never follows a host onto another panel, so it holds one entry as
+        // well; deleting the loop in RelationalTreeWatch.SyncPanels that unwatches a panel no longer needed reddens it.
+        [Test]
+        public void Given_ATreeMountedIntoAnElementOnAPanel_When_TheElementMovesToAnotherPanel_Then_OnlyItsNewPanelStaysWatched()
+        {
+            // Arrange
+            _second = ScriptableObject.CreateInstance<SecondWindow>();
+            _second.Show();
+            var host = new VisualElement();
+            Root.Add(host);
+            _mounted = V.Mount(host, HasOnTree());
+
+            // Act
+            _second.rootVisualElement.Add(host);
+
+            // Assert
+            Assert.That(WatchedPanels(), Is.EqualTo(1));
         }
 
         private sealed class SecondWindow : EditorWindow { }

@@ -73,7 +73,7 @@ Packages/com.velvet.core/Runtime/Styling/OutlineHosting.cs	9
 Packages/com.velvet.core/Runtime/Styling/PanelScaleWatch.cs	3
 Packages/com.velvet.core/Runtime/Styling/PreflightInlineRule.cs	4
 Packages/com.velvet.core/Runtime/Styling/ProjectedCornerFace.cs	2
-Packages/com.velvet.core/Runtime/Styling/RelationalTreeWatch.cs	3
+Packages/com.velvet.core/Runtime/Styling/RelationalTreeWatch.cs	4
 Packages/com.velvet.core/Runtime/Styling/RingOverlay.cs	4
 Packages/com.velvet.core/Runtime/Styling/RunningStyleTransition.cs	6
 Packages/com.velvet.core/Runtime/Styling/SilhouetteFace.cs	2
@@ -102,7 +102,7 @@ Packages/com.velvet.core/Runtime/Styling/StyleFlexMinSizeManipulator.cs	2
 Packages/com.velvet.core/Runtime/Styling/StyleFontUnits.cs	5
 Packages/com.velvet.core/Runtime/Styling/StyleGradientClass.cs	20
 Packages/com.velvet.core/Runtime/Styling/StyleGridClass.cs	2
-Packages/com.velvet.core/Runtime/Styling/StyleHasVariantManipulator.cs	4
+Packages/com.velvet.core/Runtime/Styling/StyleHasVariantManipulator.cs	3
 Packages/com.velvet.core/Runtime/Styling/StyleInlineSheetOrder.cs	3
 Packages/com.velvet.core/Runtime/Styling/StyleInputBoxSurface.cs	2
 Packages/com.velvet.core/Runtime/Styling/StyleIntegerUtility.cs	1
@@ -114,7 +114,7 @@ Packages/com.velvet.core/Runtime/Styling/StyleRuleOrder.cs	2
 Packages/com.velvet.core/Runtime/Styling/StyleShadowClass.cs	10
 Packages/com.velvet.core/Runtime/Styling/StyleSlotRecipe.cs	1
 Packages/com.velvet.core/Runtime/Styling/StyleSpacingPrecedence.cs	2
-Packages/com.velvet.core/Runtime/Styling/StyleStackedVariantManipulator.cs	1
+Packages/com.velvet.core/Runtime/Styling/StyleStackedVariantManipulator.cs	2
 Packages/com.velvet.core/Runtime/Styling/StyleTextBalanceManipulator.cs	3
 Packages/com.velvet.core/Runtime/Styling/StyleTextEffectClass.cs	1
 Packages/com.velvet.core/Runtime/Styling/StyleTextEffectResolver.cs	4
@@ -130,7 +130,7 @@ Packages/com.velvet.core/Runtime/Styling/StyleVariantClass.cs	3
 Packages/com.velvet.core/Runtime/Styling/StyleVariantPayload.cs	6
 Packages/com.velvet.core/Runtime/Styling/StyleZIndexClass.cs	1
 Packages/com.velvet.core/Runtime/Styling/TransformOriginSparing.cs	2
-Packages/com.velvet.core/Runtime/Styling/VariantSignalSource.cs	1
+Packages/com.velvet.core/Runtime/Styling/VariantSignalSource.cs	3
 Packages/com.velvet.core/Runtime/Styling/VelvetFonts.cs	6
 Packages/com.velvet.core/Runtime/Styling/VelvetPalette.cs	1
 Packages/com.velvet.core/Runtime/Styling/VelvetStyleUtilities.cs	1

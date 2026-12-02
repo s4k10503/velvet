@@ -981,6 +981,9 @@ namespace Velvet
         // here — it is a side-table (HasClassVariants) re-evaluated by the container post-children pass.
         public Dictionary<VisualElement, StyleHasVariantManipulator> HasVariantManipulators { get; } = new();
 
+        // The controls this context's checked:, peer-checked: and has-[:checked]: consumers read (ICheckedReader).
+        public HashSet<ICheckedReader> CheckedReaders { get; } = new();
+
         // has-[.class]: — an element styled when one of its DESCENDANTS carries the named class. Unlike the
         // event-driven has- forms there is no signal to listen to, so each such element registers its parsed
         // (className, payload) rules here at config time; the element's own post-children pass
