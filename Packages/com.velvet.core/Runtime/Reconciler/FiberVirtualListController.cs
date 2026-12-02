@@ -583,10 +583,6 @@ namespace Velvet
             ByItemIndex,
         }
 
-        // The row this key was rendered under for this item index first. Failing that, the row it was
-        // rendered under for another index, so a moved item keeps its row — but only where the item at that
-        // index no longer returns the key, whether or not it is still in the range: while it does, the row
-        // is that item's, and two items sharing a key are told apart by their indices.
         private (VNode node, VisualElement element, OldRowTable table) FindOldRow(string? key, int itemIndex)
         {
             if (key != null)
@@ -598,6 +594,10 @@ namespace Velvet
                 : default;
         }
 
+        // The row this key was rendered under for this item index first. Failing that, the row it was
+        // rendered under for another index, so a moved item keeps its row — but only where the item at that
+        // index no longer returns the key, whether or not it is still in the range: while it does, the row
+        // is that item's, and two items sharing a key are told apart by their indices.
         private (VNode node, VisualElement element, OldRowTable table) FindKeyedRow(string key, int itemIndex)
         {
             var hasFirst = _oldNodesByKey.TryGetValue(key, out var first);
