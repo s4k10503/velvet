@@ -1231,6 +1231,32 @@ says is that some case exists, not that the case asks anything.
 `scripts/hooks/test_hook_verdicts.py` is the posed half: it runs each of those scripts against an
 event it decides against and a near miss it lets through, and its docstring owns how.
 
+#### Git hooks (Lefthook)
+
+The registrations above are per client: they fire only inside a client that loads them, so a
+commit made from a terminal, an editor, or a client the table does not name meets none of them.
+`lefthook.yml`, at the repository root, holds the part of that surface git itself can carry.
+[Lefthook](https://lefthook.dev) runs it on the git lifecycle events, the same way for a human
+and for every agent client, and a failing check stops the commit or the push. Run
+`lefthook install` once in each clone; the binary is a single file from the project's releases
+and is not vendored here.
+
+`pre-commit` runs, in order, `python3 scripts/harness/sync.py --check`, the one-value assertion
+check and the Assume gate ([Checking that a Python case asserts one
+value](#checking-that-a-python-case-asserts-one-value), [Checking that a case can report its own
+failure](#checking-that-a-case-can-report-its-own-failure)). `pre-push` runs the entry-sites
+check and the stranded-name check against `origin/main` ([Checking that Velvet's own code
+reaches a body, not an entry](#checking-that-velvets-own-code-reaches-a-body-not-an-entry),
+[Checking that a removal did not strand its name](#checking-that-a-removal-did-not-strand-its-name)).
+Each check keeps its owning section; this one only fixes when they run.
+
+This layer complements the harness rather than replacing any of it. The `PreToolUse` guards stay
+client-side: they judge a tool call before it runs — a merge, an edit while a pull request sits
+ready — which no git event names, and the commit-time guard (`commit_failing_fast_checks.py`)
+reads the content a specific `git commit` invocation would record, pathspecs and all, which a
+`pre-commit` hook cannot see. What Lefthook adds is that the checks above no longer depend on
+which client made the commit.
+
 ### Source generators
 
 The Roslyn source generators live under `Packages/com.velvet.core/Generators~/` and target a

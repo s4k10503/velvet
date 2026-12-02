@@ -1,0 +1,27 @@
+# Git-lifecycle gates, run by Lefthook (https://lefthook.dev). Run `lefthook install`
+# once per clone.
+#
+# This is the client-independent, deterministic layer: git fires these hooks the same
+# way for a human, a terminal, and every agent client. It complements the per-client
+# agent harness in `.harness/` (see CONTRIBUTING.md, "Agent harness") and replaces none
+# of it — the PreToolUse guards judge a tool call before it runs, which no git event
+# names. What lives here is only what a git event can carry: licence-free checks that
+# were previously reached only in CI, or only through a client that registered the
+# harness.
+pre-commit:
+  parallel: false
+  commands:
+    harness-sync:
+      run: python3 scripts/harness/sync.py --check
+    tuple-assert:
+      run: python3 scripts/test_quality/tuple_assert_check.py
+    assume-gate:
+      run: python3 scripts/test_quality/assume_gate_check.py
+
+pre-push:
+  parallel: false
+  commands:
+    entry-sites:
+      run: python3 scripts/test_quality/entry_sites_check.py
+    stranded-name:
+      run: python3 scripts/test_quality/stranded_name_check.py --base origin/main
