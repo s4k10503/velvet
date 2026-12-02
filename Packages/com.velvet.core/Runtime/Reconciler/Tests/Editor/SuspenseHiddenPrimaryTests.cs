@@ -916,11 +916,14 @@ namespace Velvet.Tests
                 "An element the boundary revealed is the anchoring's to show and hide again");
         }
 
+        // GREEN_ON_BASE(characterization): the base pools the label once the reset has dropped its record. Take the
+        // SuspenseHiddenElements.Release call out of FiberElementPoolReset and the record survives. The host holds no
+        // UseEffect cleanup, so the removal leaves none waiting and the label is pooled rather than left to the collector.
         [Test]
         public void Given_AnElementABoundaryHid_When_TheBoundaryIsRemovedAndTheElementGoesBackToThePool_Then_ItIsNoLongerRecordedHidden()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            using var mounted = V.Mount(_root, V.Component(ReaderOnlyHostRender, key: "host"));
             var reader = _root.Q<Label>("reader");
             Resuspend(mounted);
 
@@ -1153,6 +1156,20 @@ namespace Velvet.Tests
                             V.Div(name: "primary", children: new VNode[] { V.Component(CounterRender, key: "counter") }),
                             V.Component(ReaderRender, key: "reader"),
                         })
+                    : V.Label(text: "removed"),
+            });
+        }
+
+        // HostRender without the counter, whose UseEffect cleanup a removal of the boundary would leave waiting.
+        [Component]
+        private static VNode ReaderOnlyHostRender()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(name: "container", children: new VNode[]
+            {
+                shown
+                    ? V.Suspense(fallback: V.Label(text: "loading"), children: new VNode[] { V.Component(ReaderRender, key: "reader") })
                     : V.Label(text: "removed"),
             });
         }
