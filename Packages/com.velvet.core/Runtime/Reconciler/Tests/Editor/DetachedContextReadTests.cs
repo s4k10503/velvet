@@ -390,6 +390,8 @@ namespace Velvet.Tests
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(ParentOfBailingPortalOwnerRender, key: "parent"));
+            var placeholder = _root.Q<VisualElement>("parent-0")[0];
+            var captureBefore = LatestCaptureOf(placeholder);
 
             // Act
             for (var render = 1; render <= OwnerRenders; render++)
@@ -398,8 +400,34 @@ namespace Velvet.Tests
                 mounted.FlushStateForTest();
             }
 
-            // Assert — read by name, as the base has no such list.
-            Assert.That(CapturesWaitingOn(s_bailingOwner), Is.EqualTo(0));
+            // Assert — read by name, as the base has no record; NoNewCapture where the Portal's record took none in the
+            // parent's renders, and Unread where a member read by name is gone.
+            Assert.That(CapturesWaitingAfter(captureBefore, LatestCaptureOf(placeholder), s_bailingOwner), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_ARowCommittedInItsHostsPassThatDidNotReachItsPortalLater_When_ALaterRowRenderChangesTheValueAroundItAndAborts_Then_ThePortalsChildRenderingAloneReadsTheCommittedValue()
+        {
+            // Arrange — the host's second value reaches the row in the host's pass, which commits the row's render
+            // there; the row's own updates then change only a label beside its Portal, then the value, in a render
+            // that aborts.
+            using var mounted = V.Mount(_root, V.Component(HostOfPortalRowsRender, key: "host"), s_ignoringCaughtErrors);
+            RenderRange(mounted);
+            LayOutViewport(mounted);
+            s_setHostValue.Invoke("second");
+            mounted.FlushStateForTest();
+            s_setTurn.Invoke(new HostTurn(null, Aborts: false, Tick: 1));
+            mounted.FlushStateForTest();
+            s_setTurn.Invoke(new HostTurn("third", Aborts: true, Tick: 1));
+            mounted.FlushStateForTest();
+            s_reading = null;
+
+            // Act
+            s_setReader.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — null where the pass did not abort or the row kept a tree other than the one from before it.
+            Assert.That(HostKeptTheValue("second") ? s_reading : null, Is.EqualTo("second"));
         }
 
         // GREEN_ON_BASE(characterization): the base skips the list the host hands back by instance.
@@ -630,10 +658,37 @@ namespace Velvet.Tests
 
         // The viewport height a geometry pass would have left, without which the host's update renders no range
         // (FiberVirtualListController.ForceRefresh), so the rows are never handed the renderer's new node.
-        private static int CapturesWaitingOn(ComponentFiber fiber)
-            => typeof(ComponentFiber)
-                .GetProperty("CapturesAwaitingCommit", BindingFlags.NonPublic | BindingFlags.Instance)?
-                .GetValue(fiber) is System.Collections.ICollection waiting ? waiting.Count : 0;
+        private const int NoNewCapture = -1;
+        private const int Unread = -2;
+        private static readonly object s_noRecordType = new();
+        private static readonly object s_unread = new();
+
+        // The latest capture the record of the Portal at placeholder holds, read by name: s_noRecordType where the
+        // assembly has no record type, as the base has none, and s_unread where a member read here is gone.
+        private static object LatestCaptureOf(VisualElement placeholder)
+        {
+            var hostType = typeof(ComponentFiber).Assembly.GetType("Velvet.DetachedHost");
+            if (hostType == null) return s_noRecordType;
+            var table = hostType.GetField("s_ofPlaceholder", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
+            var tryGet = table?.GetType().GetMethod("TryGetValue");
+            var captures = hostType.GetField("_captures", BindingFlags.NonPublic | BindingFlags.Instance);
+            if (tryGet == null || captures == null) return s_unread;
+            var arguments = new object[] { placeholder, null };
+            if (!(bool)tryGet.Invoke(table, arguments)) return s_unread;
+            return captures.GetValue(arguments[1]) is System.Collections.IList { Count: > 0 } held ? held[^1] : s_unread;
+        }
+
+        // The captures waiting on owner, where the record took a capture between the two readings.
+        private static int CapturesWaitingAfter(object captureBefore, object captureAfter, ComponentFiber owner)
+        {
+            if (ReferenceEquals(captureAfter, s_noRecordType)) return 0;
+            if (ReferenceEquals(captureBefore, s_unread) || ReferenceEquals(captureAfter, s_unread)) return Unread;
+            if (ReferenceEquals(captureBefore, captureAfter)) return NoNewCapture;
+            var waiting = typeof(ComponentFiber)
+                .GetProperty("CapturesAwaitingCommit", BindingFlags.NonPublic | BindingFlags.Instance);
+            if (waiting == null) return Unread;
+            return waiting.GetValue(owner) is System.Collections.ICollection held ? held.Count : 0;
+        }
 
         private void LayOutViewport(MountedTree mounted) => LayOutViewport(mounted, _root.Q<ScrollView>());
 
@@ -643,6 +698,36 @@ namespace Velvet.Tests
                 .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[scrollView], 200f);
 
         #region Components
+
+        [Component(Compiler = false)]
+        private static VNode HostOfPortalRowsRender()
+        {
+            var (value, setValue) = Hooks.UseState("first");
+            s_setHostValue = setValue;
+            return RowList(item => V.Component(PortalRowRender, value, key: item));
+        }
+
+        // Its Portal node is built once, so a render that changes nothing around it hands it back by instance. The
+        // boundary comes after it in the walk, so the Portal is patched before the ref cleanup fails.
+        [Component(Compiler = false)]
+        private static VNode PortalRowRender(string given)
+        {
+            s_abortingHost = FiberAmbientStack.Current;
+            var (turn, setTurn) = Hooks.UseState(new HostTurn(null, Aborts: false, Tick: 0));
+            s_setTurn = setTurn;
+            var portal = Hooks.UseMemo(
+                () => V.Portal(s_portalTarget, new VNode[] { V.Component(ReaderRender, key: "reader") }),
+                Array.Empty<object>());
+            return V.Provider(s_theme, turn.Value ?? given, new VNode[]
+            {
+                V.Div(name: "around-portal", children: new[] { portal }),
+                V.Div(key: "boundary", children: new VNode[]
+                {
+                    V.Component(RefDroppingBoundary, turn.Aborts, key: "b"),
+                }),
+                V.Label(text: turn.Tick.ToString()),
+            });
+        }
 
         [Component(Compiler = false)]
         private static VNode ParentOfBailingPortalOwnerRender()
