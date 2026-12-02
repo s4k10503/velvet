@@ -142,7 +142,7 @@ namespace Velvet
             var logicalIndex = slot.SlotStart + slot.Index;
             if (slotExists && ReconcileKeying.CanPatch(oldNode, newNode))
             {
-                _patchWalk.PatchNode(occupants.Resolved(slot.Index)!, oldNode, newNode, CapturesOnly(oldNode, newNode));
+                _patchWalk.PatchNode(occupants.Resolved(slot.Index)!, oldNode, newNode);
                 return false;
             }
 
@@ -1017,35 +1017,13 @@ namespace Velvet
 
         // Skipping a node the parent handed back by instance leaves every component in its subtree unreached, which
         // drops the render this pass owes one with work pending. Where the reconciling fiber is marked
-        // (FiberPendingWork), or owes a Portal its retarget (OwesPortalRetarget), this reconcile skips
+        // (FiberPendingWork), or owes a Portal its retarget (NodePatchWalk.NothingOwedBelow), this reconcile skips
         // only a node nothing below can be rendered by a fiber, and patches every other. Where a Provider of this walk,
         // or of one around it, has changed value, it patches a node holding a Portal or a list too, whose capture
         // (DetachedHost.Capture) is taken only where a walk reaches it.
         private bool SkipsIdentical(VNode? node)
             => !FiberPendingWork.MayHoldFiber(node)
-                || NothingOwedBelow() && !(_ctx.ContextValueChanged && DetachedHost.HeldIn(node));
-
-        private bool NothingOwedBelow()
-            => _ctx.FiberStack.Current is not { PendingWorkBelow: true } && !OwesPortalRetarget(_ctx.FiberStack.Current);
-
-        // A list SkipsIdentical patches for its capture alone renders no row: nothing about it changed, and a row that
-        // reads the changed context is scheduled as every consumer is (GeneralPathReconciler.NotifyContextValueChange).
-        private bool CapturesOnly(VNode? oldNode, VNode? newNode)
-            => newNode is VirtualListNode && ReferenceEquals(oldNode, newNode) && NothingOwedBelow();
-
-        // Read from the Portal entries, which clear ChildrenPending where the patch that mounts the children completes,
-        // so a parked, aborted or subsumed reconcile of the fiber keeps patching until then. A fiber none of whose
-        // Portals is pending any longer, a Portal it stopped returning included, drops the mark here.
-        private bool OwesPortalRetarget(ComponentFiber? fiber)
-        {
-            if (fiber is not { PortalRetargetOwed: true }) return false;
-            foreach (var entry in _ctx.PortalState.Stored.Values)
-            {
-                if (entry.ChildrenPending && ReferenceEquals(entry.DeclaringFiber, fiber)) return true;
-            }
-            fiber.PortalRetargetOwed = false;
-            return false;
-        }
+                || _patchWalk.NothingOwedBelow() && !(_ctx.ContextValueChanged && DetachedHost.HeldIn(node));
 
         // Returns false only on a yield (this phase parked its resume point); true when the phase is done
         // with the range — including when an abort cut it short, which the dispatcher detects separately.
@@ -1418,8 +1396,7 @@ namespace Velvet
                 var oi = oldMidEnd + k;
                 var ni = newMidEnd + k;
                 if (ReferenceEquals(oldNodes[oi], newNodes[ni]) && SkipsIdentical(newNodes[ni])) continue;
-                _patchWalk.PatchNode(
-                    occupants.Resolved(oi)!, oldNodes[oi], newNodes[ni], CapturesOnly(oldNodes[oi], newNodes[ni]));
+                _patchWalk.PatchNode(occupants.Resolved(oi)!, oldNodes[oi], newNodes[ni]);
                 if (_ctx.IsAborted) return;
             }
 
@@ -2062,8 +2039,7 @@ namespace Velvet
                     // element without patching.
                     if (!ReferenceEquals(old.node, newNode) || !SkipsIdentical(newNode))
                     {
-                        existingDomElement = _patchWalk.PatchNode(
-                            occupants.Resolved(old.index)!, old.node, newNode, CapturesOnly(old.node, newNode));
+                        existingDomElement = _patchWalk.PatchNode(occupants.Resolved(old.index)!, old.node, newNode);
                         if (_ctx.IsAborted) return true;
                     }
                     newElements.Add((existingDomElement, true));

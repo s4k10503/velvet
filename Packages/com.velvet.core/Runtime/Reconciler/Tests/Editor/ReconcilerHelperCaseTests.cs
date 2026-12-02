@@ -17,9 +17,9 @@ namespace Velvet.Tests
         private static bool OwesPortalRetarget(MountedTree mounted)
         {
             var reconciler = mounted.Root.Reconciler;
-            var childPass = typeof(Reconciler).GetProperty("ChildPass", NonPublic)!.GetValue(reconciler)!;
-            return (bool)childPass.GetType().GetMethod("OwesPortalRetarget", NonPublic)!
-                .Invoke(childPass, new object?[] { mounted.Root })!;
+            var patchWalk = typeof(Reconciler).GetProperty("PatchWalk", NonPublic)!.GetValue(reconciler)!;
+            return (bool)patchWalk.GetType().GetMethod("OwesPortalRetarget", NonPublic)!
+                .Invoke(patchWalk, new object?[] { mounted.Root })!;
         }
 
         // GREEN_ON_BASE(characterization): the base reports no retarget owed by a fiber whose stored portals are all mounted.

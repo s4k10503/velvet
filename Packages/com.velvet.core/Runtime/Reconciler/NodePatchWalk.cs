@@ -37,13 +37,35 @@ namespace Velvet
         // this contract.
         // Returns what occupies the element's slot as the patch leaves it, before a z-layer relocation the pass settles
         // later (FiberNodePatcher.PatchSelfPost).
-        // A list patched with capturesOnly records what its rows read and renders none of them.
-        internal VisualElement PatchNode(VisualElement element, VNode? oldNode, VNode? newNode, bool capturesOnly = false)
+        internal VisualElement PatchNode(VisualElement element, VNode? oldNode, VNode? newNode)
         {
             var patch = new FiberNodePatcher.SelfPatch(element, oldNode, newNode);
             _patcher.PatchSelfPre(ref patch);
-            ReconcileChildrenOf(ref patch, capturesOnly);
+            ReconcileChildrenOf(ref patch, CapturesOnly(oldNode, newNode));
             return _patcher.PatchSelfPost(ref patch);
+        }
+
+        // A list handed back by instance with nothing owed below renders no row, as React bails an element it is handed
+        // again: nothing about the list changed, and a row that reads a changed context is scheduled as every consumer
+        // is (GeneralPathReconciler.NotifyContextValueChange). Its capture is still taken.
+        private bool CapturesOnly(VNode? oldNode, VNode? newNode)
+            => newNode is VirtualListNode && ReferenceEquals(oldNode, newNode) && NothingOwedBelow();
+
+        internal bool NothingOwedBelow()
+            => _ctx.FiberStack.Current is not { PendingWorkBelow: true } && !OwesPortalRetarget(_ctx.FiberStack.Current);
+
+        // Read from the Portal entries, which clear ChildrenPending where the patch that mounts the children completes,
+        // so a parked, aborted or subsumed reconcile of the fiber keeps patching until then. A fiber none of whose
+        // Portals is pending any longer, a Portal it stopped returning included, drops the mark here.
+        private bool OwesPortalRetarget(ComponentFiber? fiber)
+        {
+            if (fiber is not { PortalRetargetOwed: true }) return false;
+            foreach (var entry in _ctx.PortalState.Stored.Values)
+            {
+                if (entry.ChildrenPending && ReferenceEquals(entry.DeclaringFiber, fiber)) return true;
+            }
+            fiber.PortalRetargetOwed = false;
+            return false;
         }
 
         private void ReconcileChildrenOf(ref FiberNodePatcher.SelfPatch patch, bool capturesOnly)
