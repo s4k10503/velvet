@@ -1,0 +1,197 @@
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Velvet.TestUtilities;
+
+namespace Velvet.Tests
+{
+    /// <summary>
+    /// Specifies <c>has-[…]:</c> and structural variants against a write the application makes through a ref after the
+    /// mount — a class added to a descendant, a toggle set without notifying, a child inserted ahead of a row — which no
+    /// render of the tree makes. Each holds once the schedulers of the panels involved have run, as <c>:has()</c> and the structural
+    /// pseudo-classes match the tree as it stands after a script's change.
+    /// </summary>
+    internal sealed class RefWriteVariantMatchTests : PanelTestBase
+    {
+        private static VisualElement s_ref;
+        private static StateUpdater<bool> s_setLit;
+        private static VisualElement s_portalTarget;
+        private EditorWindow _second;
+
+        public override void SetUp()
+        {
+            base.SetUp();
+            (s_ref, s_setLit, s_portalTarget, _second) = (null, default, null, null);
+        }
+
+        public override void TearDown()
+        {
+            try
+            {
+                base.TearDown();
+            }
+            finally
+            {
+                if (_second != null)
+                {
+                    _second.Close();
+                    Object.DestroyImmediate(_second);
+                }
+            }
+        }
+
+        private VisualElement Root => _window.rootVisualElement;
+
+        private static System.Action Capture(VisualElement element)
+        {
+            s_ref = element;
+            return () => { };
+        }
+
+        private static VNode HasOnTree()
+            => V.Div(name: "holder", className: "has-[.on]:bg-mark", children: new VNode[]
+            {
+                V.Div(name: "leaf", refCallback: Capture),
+            });
+
+        [Component(Compiler = false)]
+        private static VNode LitLeafHolder()
+        {
+            var (lit, setLit) = Hooks.UseState(true);
+            s_setLit = setLit;
+            return V.Div(name: "holder", className: "has-[.on]:bg-mark", children: new VNode[]
+            {
+                V.Div(name: "leaf", className: lit ? "on" : null, refCallback: Capture),
+            });
+        }
+
+        [Test]
+        public void Given_AHasClassElement_When_TheApplicationAddsTheClassToItsChildThroughARef_Then_ItMatchesAfterTheSchedulerRuns()
+        {
+            // Arrange
+            _mounted = V.Mount(Root, HasOnTree());
+
+            // Act
+            s_ref.AddToClassList("on");
+            EditorPanelTestHelpers.DriveSchedulerOnce(Root.panel);
+
+            // Assert
+            Assert.That(Root.Q<VisualElement>("holder").ClassListContains("bg-mark"), Is.True);
+        }
+
+        [Test]
+        public void Given_AHasCheckedElement_When_TheApplicationSetsAToggleUnderItWithoutNotifying_Then_ItMatchesAfterTheSchedulerRuns()
+        {
+            // Arrange
+            _mounted = V.Mount(Root, V.Div(name: "holder", className: "has-[:checked]:bg-mark", children: new VNode[]
+            {
+                V.Toggle(key: "toggle", value: false, refCallback: Capture),
+            }));
+
+            // Act
+            ((Toggle)s_ref).SetValueWithoutNotify(true);
+            EditorPanelTestHelpers.DriveSchedulerOnce(Root.panel);
+
+            // Assert
+            Assert.That(Root.Q<VisualElement>("holder").ClassListContains("bg-mark"), Is.True);
+        }
+
+        [Test]
+        public void Given_ARowMatchingFirst_When_TheApplicationInsertsANewFirstChildThroughARef_Then_ItStopsMatchingAfterTheSchedulerRuns()
+        {
+            // Arrange
+            _mounted = V.Mount(Root, V.Div(name: "list", refCallback: Capture, children: new VNode[]
+            {
+                V.Div(key: "row", name: "row", className: "first:bg-mark"),
+            }));
+            var row = Root.Q<VisualElement>("row");
+            var matchedAsFirst = row.ClassListContains("bg-mark");
+
+            // Act
+            s_ref.Insert(0, new VisualElement());
+            EditorPanelTestHelpers.DriveSchedulerOnce(Root.panel);
+
+            // Assert — null where the row did not match first: before the insert.
+            Assert.That(matchedAsFirst ? row.ClassListContains("bg-mark") : (bool?)null, Is.False);
+        }
+
+        [Test]
+        public void Given_ASecondRowWithAFirstVariant_When_TheApplicationSortsItAheadThroughARef_Then_ItMatchesAfterTheSchedulerRuns()
+        {
+            // Arrange
+            _mounted = V.Mount(Root, V.Div(name: "list", refCallback: Capture, children: new VNode[]
+            {
+                V.Div(key: "a", name: "a"),
+                V.Div(key: "b", name: "b", className: "first:bg-mark"),
+            }));
+            var b = Root.Q<VisualElement>("b");
+            var unmatchedAsSecond = !b.ClassListContains("bg-mark");
+
+            // Act
+            s_ref.Sort((x, y) => -string.CompareOrdinal(x.name, y.name));
+            EditorPanelTestHelpers.DriveSchedulerOnce(Root.panel);
+
+            // Assert — null where the row matched first: while second.
+            Assert.That(unmatchedAsSecond ? b.ClassListContains("bg-mark") : (bool?)null, Is.True);
+        }
+
+        [Test]
+        public void Given_AHasClassElementWhoseRenderTookTheClassOffAfterAPoll_When_TheApplicationPutsTheClassBackThroughARef_Then_ItMatchesAfterTheSchedulerRuns()
+        {
+            // Arrange — the scheduler runs once while the child carries the class, then a render takes it off.
+            _mounted = V.Mount(Root, V.Component(LitLeafHolder, key: "holder"));
+            EditorPanelTestHelpers.DriveSchedulerOnce(Root.panel);
+            s_setLit.Invoke(false);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            var holder = Root.Q<VisualElement>("holder");
+            var clearedByTheRender = !holder.ClassListContains("bg-mark");
+
+            // Act
+            s_ref.AddToClassList("on");
+            EditorPanelTestHelpers.DriveSchedulerOnce(Root.panel);
+
+            // Assert — null where the render did not clear the match.
+            Assert.That(clearedByTheRender ? holder.ClassListContains("bg-mark") : (bool?)null, Is.True);
+        }
+
+        [Test]
+        public void Given_ATreeMountedIntoAnElementOnNoPanel_When_TheElementJoinsAPanelAndTheApplicationAddsTheClassThroughARef_Then_ItMatchesAfterTheSchedulerRuns()
+        {
+            // Arrange — the mount renders while its host is on no panel, and nothing renders once the host joins one.
+            var host = new VisualElement();
+            _mounted = V.Mount(host, HasOnTree());
+            Root.Add(host);
+
+            // Act
+            s_ref.AddToClassList("on");
+            EditorPanelTestHelpers.DriveSchedulerOnce(Root.panel);
+
+            // Assert
+            Assert.That(host.Q<VisualElement>("holder").ClassListContains("bg-mark"), Is.True);
+        }
+
+        [Test]
+        public void Given_AHasClassElementAPortalPutsOnAnotherPanel_When_TheApplicationAddsTheClassThroughARef_Then_ItMatchesAfterBothSchedulersRun()
+        {
+            // Arrange — the tree renders onto this window's panel and its Portal onto a second window's.
+            _second = ScriptableObject.CreateInstance<SecondWindow>();
+            _second.Show();
+            s_portalTarget = _second.rootVisualElement;
+            _mounted = V.Mount(Root, V.Div(name: "outside", children: new VNode[]
+            {
+                V.Portal(s_portalTarget, new VNode[] { HasOnTree() }),
+            }));
+
+            // Act — the panel the tree renders onto runs first.
+            s_ref.AddToClassList("on");
+            EditorPanelTestHelpers.DriveSchedulerOnce(Root.panel);
+            EditorPanelTestHelpers.DriveSchedulerOnce(s_portalTarget.panel);
+
+            // Assert
+            Assert.That(s_portalTarget.Q<VisualElement>("holder").ClassListContains("bg-mark"), Is.True);
+        }
+
+        private sealed class SecondWindow : EditorWindow { }
+    }
+}

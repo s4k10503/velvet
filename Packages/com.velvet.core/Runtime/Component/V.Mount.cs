@@ -81,6 +81,7 @@ namespace Velvet
         {
             var ctx = rootFiber.Reconciler!.Context;
             ctx.MainPanelRoot = target;
+            ctx.RelationalTreeWatch.WatchPanelOf(target);
             if (!ctx.CrossPanelRouterAttached)
             {
                 FiberCrossPanelPointerRouter.AttachToMainPanel(target, ctx);

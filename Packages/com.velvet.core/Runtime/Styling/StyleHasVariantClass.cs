@@ -33,8 +33,8 @@ namespace Velvet
     /// match a flush confined to that region can change. So a has- condition stays reactive to an INDEPENDENT
     /// nested re-render that never re-renders the has- element itself — a child component's own state toggling a
     /// descendant's class, or applying a controlled <c>:checked</c> value (which fires no event the manipulator
-    /// could catch). The reconciler is the one mutating the descendant, so it drives the re-derivation; no
-    /// UI-Toolkit descendant-mutation signal is needed.
+    /// could catch). A class, a value set without notifying or a child the application writes through a ref is re-derived by a
+    /// poll of the panel (RelationalTreeWatch), since UI Toolkit announces neither of the first two.
     /// <para/>
     /// Limitations: <c>:hover</c> is intentionally NOT supported — a reliable descendant-hover signal would
     /// need per-frame pointer-bounds hit-testing of the whole subtree, which is fragile, so

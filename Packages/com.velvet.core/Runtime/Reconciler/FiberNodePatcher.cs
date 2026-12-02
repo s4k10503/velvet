@@ -3252,7 +3252,7 @@ namespace Velvet
                 _ctx.HasClassVariants.Remove(element);
             }
 
-            List<(string? ClassName, string?[] Payloads, int[] Declarations)>? rules = null;
+            List<HasClassRule>? rules = null;
             if (classNames != null)
             {
                 for (var i = 0; i < classNames.Length; i++)
@@ -3269,8 +3269,8 @@ namespace Velvet
                         && !StyleAttributeVariantClass.IsAttribute(payload)
                         && !StyleSupportsVariantClass.IsSupports(payload))
                     {
-                        (rules ??= new List<(string? ClassName, string?[] Payloads, int[] Declarations)>())
-                            .Add((className, new[] { payload }, new[] { StyleRuleOrder.OrdinalOf(classNames, i) }));
+                        (rules ??= new List<HasClassRule>())
+                            .Add(new HasClassRule(className!, new[] { payload }, new[] { StyleRuleOrder.OrdinalOf(classNames, i) }));
                     }
                 }
             }
@@ -3298,7 +3298,7 @@ namespace Velvet
         // itself — :has() is descendant-only, and a self-match would also latch when the payload class equals
         // the queried class.
         private static void EvaluateHasClass(ReconcilerContext ctx, VisualElement element,
-            List<(string? ClassName, string?[] Payloads, int[] Declarations)> rules)
+            List<HasClassRule> rules)
         {
             foreach (var rule in rules)
             {
@@ -3307,11 +3307,33 @@ namespace Velvet
         }
 
         private static void EvaluateHasClassRule(ReconcilerContext ctx, VisualElement element,
-            (string? ClassName, string?[] Payloads, int[] Declarations) rule)
+            HasClassRule rule)
+            => ApplyHasClassRule(ctx, element, rule, DescendantCarriesClass(element.contentContainer, rule.ClassName));
+
+        private static void ApplyHasClassRule(ReconcilerContext ctx, VisualElement element, HasClassRule rule, bool on)
         {
-            var on = DescendantCarriesClass(element.contentContainer, rule.ClassName!);
             StyleVariantPayload.Apply(element, rule.Payloads, on, StyleLayerPriority.Has, ctx,
                 declarations: rule.Declarations);
+            rule.Applied = on;
+        }
+
+        // A has-[.class]: rule and what its payload was last applied as, which RefreshHasVariantsOn compares a fresh
+        // match against so that a poll finding nothing changed writes nothing. Applied holds only while every write of
+        // a registered rule's payload goes through ApplyHasClassRule: the clear in ApplyHasClassVariantConfig is the one
+        // that does not, and it unregisters the rules it clears.
+        internal sealed class HasClassRule
+        {
+            public HasClassRule(string className, string?[] payloads, int[] declarations)
+            {
+                ClassName = className;
+                Payloads = payloads;
+                Declarations = declarations;
+            }
+
+            public string ClassName { get; }
+            public string?[] Payloads { get; }
+            public int[] Declarations { get; }
+            public bool? Applied { get; set; }
         }
 
         // :has(.foo) tests the class attribute, which the cascade never edits: a class the projection took off
@@ -3457,6 +3479,32 @@ namespace Velvet
             ReevaluateHasOnAncestorChain(element);
         }
 
+        // Re-derives the has- elements of ctx on panel against the tree as it stands, for a class or a value set
+        // without notifying that the application wrote through a ref, which no event announces (RelationalTreeWatch's poll). A payload is written
+        // only where its match moved. False, re-deriving nothing, while ctx's pass is open, since the tree it is making
+        // is not finished.
+        internal static bool RefreshHasVariantsOn(ReconcilerContext ctx, IPanel panel)
+        {
+            if (PassIsOpen(ctx))
+            {
+                return false;
+            }
+            foreach (var kv in ctx.HasClassVariants)
+            {
+                if (!ReferenceEquals(kv.Key.panel, panel)) continue;
+                foreach (var rule in kv.Value)
+                {
+                    var on = DescendantCarriesClass(kv.Key.contentContainer, rule.ClassName);
+                    if (on != rule.Applied) ApplyHasClassRule(ctx, kv.Key, rule, on);
+                }
+            }
+            foreach (var kv in ctx.HasVariantManipulators)
+            {
+                if (ReferenceEquals(kv.Key.panel, panel)) kv.Value.Rescan();
+            }
+            return true;
+        }
+
         // A play's write of classes onto element (StyleAnimationClassUtils), with the companions it wrote beside them.
         // Only a has-[.class]: rule naming one of those can change its match, apart from a velvet- marker the write may
         // add, which no application rule names: the cascade's moves among the element's other classes leave each one's
@@ -3486,7 +3534,7 @@ namespace Velvet
                     foreach (var rule in rules)
                     {
                         if (Array.IndexOf(classes, rule.ClassName) < 0
-                            && !(companions != null && companions.Contains(rule.ClassName!)))
+                            && !(companions != null && companions.Contains(rule.ClassName)))
                         {
                             continue;
                         }

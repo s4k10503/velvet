@@ -6,11 +6,14 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // Retargets a context's relational consumers once a `group` or `peer` source joins or leaves a panel, or a
-    // parent reorders its children, by anything other than one of the context's own passes, whose end retargets
-    // already (StyleRelationalVariantManipulator.RetargetAll). The retarget is scheduled on the panel rather than run
-    // in the announcement, which UI Toolkit sends while the change is still under way: a removal is announced before
-    // the child leaves the list, and a payload the retarget lights can itself change the tree.
+    // Follows the panels a context renders onto for changes its own passes did not make. A `group` or `peer` source
+    // joining or leaving a panel, or a parent reordering its children, retargets the context's relational consumers,
+    // which the end of its own passes does already (StyleRelationalVariantManipulator.RetargetAll). A child list the
+    // application changed re-derives the tree around it (FiberNodePatcher.RestyleTreeAround), and a poll
+    // re-derives the context's has- elements on a panel that changed since it last did (FiberNodePatcher.RefreshHasVariantsOn),
+    // since a class, or a value set without notifying, written through a ref is announced by no event. Each runs from the panel's scheduler
+    // rather than in the announcement, which UI Toolkit sends while the change is still under way: a removal is
+    // announced before the child leaves the list, and a payload the retarget lights can itself change the tree.
     internal sealed class RelationalTreeWatch
     {
         private static readonly MethodInfo? s_add = EngineMember.PanelHierarchyChangedAdd.ResolveMethod();
@@ -22,14 +25,63 @@ namespace Velvet
             && EngineMember.HierarchyChildrenReordered.ResolveField() != null;
 
         private readonly ReconcilerContext _ctx;
-        private readonly Dictionary<IPanel, Delegate> _watched = new();
+        private readonly Dictionary<IPanel, Watched> _watched = new();
+        private VisualElement? _awaitingPanel;
+        private readonly List<VisualElement> _restyling = new();
+        private readonly EventCallback<AttachToPanelEvent> _onAttached;
         private bool _scheduled;
 
-        public RelationalTreeWatch(ReconcilerContext ctx) => _ctx = ctx;
+        public RelationalTreeWatch(ReconcilerContext ctx)
+        {
+            _ctx = ctx;
+            _onAttached = OnAttached;
+        }
+
+        private sealed class Watched
+        {
+            public Delegate? Handler;
+            public IVisualElementScheduledItem? Poll;
+            // Null where the panel's version cannot be read, and then each run of the poll re-derives.
+            public Func<uint>? Version;
+            public uint? Seen;
+            public readonly HashSet<VisualElement> Containers = new();
+        }
+
+        // The panel the element a tree is mounted into joins next, where it is on none yet. One it is on already is
+        // watched by the passes that render into it (Reconciler.ReconcileCatching).
+        public void WatchPanelOf(VisualElement host)
+        {
+            if (host.panel != null)
+            {
+                return;
+            }
+            StopAwaitingPanel();
+            _awaitingPanel = host;
+            host.RegisterCallback(_onAttached);
+        }
+
+        private void OnAttached(AttachToPanelEvent evt)
+        {
+            StopAwaitingPanel();
+            Watch(evt.destinationPanel);
+        }
+
+        private void StopAwaitingPanel()
+        {
+            _awaitingPanel?.UnregisterCallback(_onAttached);
+            _awaitingPanel = null;
+        }
 
         public void Watch(IPanel? panel)
         {
-            if (panel == null || s_add == null || s_remove == null || !s_kindsResolved || _watched.ContainsKey(panel))
+            if (panel == null || _watched.ContainsKey(panel))
+            {
+                return;
+            }
+            var watched = new Watched { Version = EngineMember.PanelVersion.ResolveGetterOn<Func<uint>>(panel) };
+            _watched[panel] = watched;
+            watched.Poll = panel.visualTree.schedule.Execute(() => Poll(panel, watched)).Every(0);
+            if (s_add == null || s_remove == null || !s_kindsResolved)
             {
                 return;
             }
@@ -42,21 +94,29 @@ namespace Velvet
             var handler = (IHandler)Activator.CreateInstance(typeof(Handler<>).MakeGenericType(changeType), this);
             var bound = handler.Bind(handlerType);
             s_add.Invoke(panel, new object[] { bound });
-            _watched[panel] = bound;
+            watched.Handler = bound;
         }
 
         public void UnwatchAll()
         {
             foreach (var pair in _watched)
             {
-                s_remove?.Invoke(pair.Key, new object[] { pair.Value });
+                pair.Value.Poll?.Pause();
+                if (pair.Value.Handler != null) s_remove?.Invoke(pair.Key, new object[] { pair.Value.Handler });
             }
             _watched.Clear();
+            StopAwaitingPanel();
         }
 
         private void OnChanged(VisualElement element, bool reordered)
         {
             ChildListWrites.NoteHierarchyChange(element);
+            if (!ChildListWrites.OwnWriteOpen && _ctx.StructuralVariants.Count > 0
+                && (reordered ? element : element.hierarchy.parent) is { } container
+                && element.panel is { } panel && _watched.TryGetValue(panel, out var watched))
+            {
+                watched.Containers.Add(container);
+            }
             if (_scheduled || _ctx.SharedReconcileDepth > 0 || _ctx.PointerEventsWalkHeld > 0)
             {
                 return;
@@ -78,6 +138,43 @@ namespace Velvet
         {
             _scheduled = false;
             StyleRelationalVariantManipulator.RetargetAll(_ctx);
+        }
+
+        private void Poll(IPanel panel, Watched watched)
+        {
+            if (_ctx.IsDisposed)
+            {
+                return;
+            }
+            // A Portal's target can sit on another panel, whose changes the has- elements and rows the Portal holds read.
+            foreach (var info in _ctx.PortalState.Values)
+            {
+                if (info.Target?.panel is { } target) Watch(target);
+            }
+            if (watched.Containers.Count > 0)
+            {
+                _restyling.AddRange(watched.Containers);
+                watched.Containers.Clear();
+                foreach (var container in _restyling)
+                {
+                    if (ReferenceEquals(container.panel, panel)) FiberNodePatcher.RestyleTreeAround(_ctx, container);
+                }
+                _restyling.Clear();
+            }
+            if (_ctx.HasClassVariants.Count == 0 && _ctx.HasVariantManipulators.Count == 0)
+            {
+                return;
+            }
+            if (watched.Version != null && watched.Seen == watched.Version())
+            {
+                return;
+            }
+            if (!FiberNodePatcher.RefreshHasVariantsOn(_ctx, panel))
+            {
+                return;
+            }
+            // Read after the payloads written above, which move the version themselves.
+            watched.Seen = watched.Version?.Invoke();
         }
 
         // Whether element carries a class a group or peer binding looks for (SourceClassFor), named or not.

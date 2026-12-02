@@ -73,6 +73,7 @@ Packages/com.velvet.core/Runtime/Styling/OutlineHosting.cs	9
 Packages/com.velvet.core/Runtime/Styling/PanelScaleWatch.cs	3
 Packages/com.velvet.core/Runtime/Styling/PreflightInlineRule.cs	4
 Packages/com.velvet.core/Runtime/Styling/ProjectedCornerFace.cs	2
+Packages/com.velvet.core/Runtime/Styling/RelationalTreeWatch.cs	3
 Packages/com.velvet.core/Runtime/Styling/RingOverlay.cs	4
 Packages/com.velvet.core/Runtime/Styling/RunningStyleTransition.cs	6
 Packages/com.velvet.core/Runtime/Styling/SilhouetteFace.cs	2
