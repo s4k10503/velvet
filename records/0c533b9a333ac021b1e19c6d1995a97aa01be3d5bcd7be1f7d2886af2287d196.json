@@ -1,0 +1,33 @@
+{
+ "detail": "EditMode: 1 failed among the 218 case(s) that ran the site: Given_APortalsPatchDrainedAParkedComponentAheadOfAnotherPortal_When_TheSecondPortalsChildRerenders_Then_ItRewritesItsOwnRow",
+ "file": "8669d6608821bb5ee16355d279c6b2bb970227def0b448c6b7e118ae011ea196",
+ "killers": [
+  {
+   "case": "Velvet.Tests.InlineSlotStartTests.Given_APortalsPatchDrainedAParkedComponentAheadOfAnotherPortal_When_TheSecondPortalsChildRerenders_Then_ItRewritesItsOwnRow",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/InlineSlotStartTests.cs": "fdc7e8bc4ccec98ace786806c05ca6f2215c6170c5d17c56804c82cd7e975943",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "46786178015",
+ "mutant": {
+  "after": "+",
+  "before": "-",
+  "column": 88,
+  "line": 1756,
+  "operator": "arithmetic",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "5f4beb487bddeb5796a216fd268dfc9e45623ae4879cc668974fb0886587e49b",
+ "verdict": "killed"
+}

@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed among the 84 case(s) that ran the site: Given_AnAnchoredElementLiftedInFrontOfAnUnpositionedRow_When_ItIsPatchedWithNoStackingClass_Then_ItStaysInFrontOfTheRow(False)",
+ "file": "8669d6608821bb5ee16355d279c6b2bb970227def0b448c6b7e118ae011ea196",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PatchReadBackTests.Given_AnAnchoredElementLiftedInFrontOfAnUnpositionedRow_When_ItIsPatchedWithNoStackingClass_Then_ItStaysInFrontOfTheRow(False)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PatchReadBackTests.cs": "c3899adf4e1d18a675511c65cabb044fa35ca635a806b1cefbe5988ed7c26ff1"
+   }
+  }
+ ],
+ "measured_by": "46786178015",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 43,
+  "line": 447,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "5f4beb487bddeb5796a216fd268dfc9e45623ae4879cc668974fb0886587e49b",
+ "verdict": "killed"
+}

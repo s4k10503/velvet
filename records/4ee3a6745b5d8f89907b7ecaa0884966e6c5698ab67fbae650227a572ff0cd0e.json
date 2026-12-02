@@ -1,0 +1,40 @@
+{
+ "detail": "EditMode: 3 failed among the 31 case(s) that ran the site: Given_ASeededRunOfWritesShiftsAndRemovals_When_EachStepIsAppliedToTheStoreAndToEveryRangeInTurn_Then_BothAnswerAlike(1), Given_ASeededRunOfWritesShiftsAndRemovals_When_EachStepIsAppliedToTheStoreAndToEveryRangeInTurn_Then_BothAnswerAlike(2), Given_ASeededRunOfWritesShiftsAndRemovals_When_EachStepIsAppliedToTheStoreAndToEveryRangeInTurn_Then_BothAnswerAlike(3)",
+ "file": "a53d7ac17d2887c67f5272eae58ec0367f3694f7a8b5b14a37a578ad88e1c448",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalRangeShiftTests.Given_ASeededRunOfWritesShiftsAndRemovals_When_EachStepIsAppliedToTheStoreAndToEveryRangeInTurn_Then_BothAnswerAlike(1)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalRangeShiftTests.cs": "6a65695c1c64a67fb703fe4501073f541611bc17a48d3ad93dd30a325dc29053"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PortalRangeShiftTests.Given_ASeededRunOfWritesShiftsAndRemovals_When_EachStepIsAppliedToTheStoreAndToEveryRangeInTurn_Then_BothAnswerAlike(2)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalRangeShiftTests.cs": "6a65695c1c64a67fb703fe4501073f541611bc17a48d3ad93dd30a325dc29053"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PortalRangeShiftTests.Given_ASeededRunOfWritesShiftsAndRemovals_When_EachStepIsAppliedToTheStoreAndToEveryRangeInTurn_Then_BothAnswerAlike(3)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalRangeShiftTests.cs": "6a65695c1c64a67fb703fe4501073f541611bc17a48d3ad93dd30a325dc29053"
+   }
+  }
+ ],
+ "measured_by": "46786178015",
+ "mutant": {
+  "after": "-",
+  "before": "+",
+  "column": 45,
+  "line": 132,
+  "operator": "arithmetic",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "5f4beb487bddeb5796a216fd268dfc9e45623ae4879cc668974fb0886587e49b",
+ "verdict": "killed"
+}

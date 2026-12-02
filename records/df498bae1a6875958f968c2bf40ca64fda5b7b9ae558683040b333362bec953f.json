@@ -1,0 +1,62 @@
+{
+ "detail": "EditMode: 5 failed among the 175 case(s) that ran the site: Given_AHorizontalList_When_ARangeIsRendered_Then_EachRowIsAsWideAsItsItem, Given_AHorizontalList_When_ARangeIsRendered_Then_ItsContainerSitsWhereItsFirstItemStartsAlongTheRow, Given_AHorizontalList_When_ScrolledToAnItem_Then_TheHorizontalScrollerTakesItsOffset",
+ "file": "12e7e8d8c226c7ba16d3daefb65665201d5ec9314158a5f08871004369cdea73",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VirtualListHorizontalTests.Given_AHorizontalList_When_ARangeIsRendered_Then_EachRowIsAsWideAsItsItem",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/VirtualListHorizontalTests.cs": "0600c23d6087b4a93e22f9ef24014d9413cdd370a9d1a2546f1d6d0ec9fdddf4",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.VirtualListHorizontalTests.Given_AHorizontalList_When_ARangeIsRendered_Then_ItsContainerSitsWhereItsFirstItemStartsAlongTheRow",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/VirtualListHorizontalTests.cs": "0600c23d6087b4a93e22f9ef24014d9413cdd370a9d1a2546f1d6d0ec9fdddf4",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.VirtualListHorizontalTests.Given_AHorizontalList_When_ScrolledToAnItem_Then_TheHorizontalScrollerTakesItsOffset",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/VirtualListHorizontalTests.cs": "0600c23d6087b4a93e22f9ef24014d9413cdd370a9d1a2546f1d6d0ec9fdddf4",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.VirtualListHorizontalTests.Given_AHorizontalList_When_TheHorizontalScrollerMoves_Then_TheRangeFollowsIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/VirtualListHorizontalTests.cs": "0600c23d6087b4a93e22f9ef24014d9413cdd370a9d1a2546f1d6d0ec9fdddf4",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.VirtualListHorizontalTests.Given_AHorizontalList_When_TheVerticalScrollerMoves_Then_TheRangeStaysPut",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/VirtualListHorizontalTests.cs": "0600c23d6087b4a93e22f9ef24014d9413cdd370a9d1a2546f1d6d0ec9fdddf4",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  }
+ ],
+ "measured_by": "46786178015",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 24,
+  "line": 829,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/Reconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "5f4beb487bddeb5796a216fd268dfc9e45623ae4879cc668974fb0886587e49b",
+ "verdict": "killed"
+}

@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "8da524f53fa4ddb61ff879da89a9ce59d8a02925476cfec1e713ed621ef9e13d",
+ "killers": [],
+ "measured_by": "46786178015",
+ "mutant": {
+  "after": ";",
+  "before": "walk.Claims.Clear();",
+  "column": 12,
+  "line": 282,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberContextSpine.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "5f4beb487bddeb5796a216fd268dfc9e45623ae4879cc668974fb0886587e49b",
+ "verdict": "survived"
+}

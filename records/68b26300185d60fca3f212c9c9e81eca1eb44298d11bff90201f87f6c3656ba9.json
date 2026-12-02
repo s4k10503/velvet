@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed among the 116 case(s) that ran the site: Given_AProviderInsideThePortal_When_TheHostReRendersAndThenTheChildReRendersAlone_Then_ItStillReadsTheInPortalValue",
+ "file": "3c92c251da14f1abcdd5beef72564c9ae1da07913a70835580304f6fa34ef256",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalContextInheritanceTests.Given_AProviderInsideThePortal_When_TheHostReRendersAndThenTheChildReRendersAlone_Then_ItStillReadsTheInPortalValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/PortalContextInheritanceTests.cs": "0239cef46d2d729c1b16bb606ecd4012d92a9f9e07b164ddb692581bab6cb5ab",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  }
+ ],
+ "measured_by": "46786178015",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 23,
+  "line": 563,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentRegistry.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "5f4beb487bddeb5796a216fd268dfc9e45623ae4879cc668974fb0886587e49b",
+ "verdict": "killed"
+}

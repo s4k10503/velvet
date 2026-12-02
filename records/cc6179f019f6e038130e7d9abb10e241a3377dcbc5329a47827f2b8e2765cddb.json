@@ -1,0 +1,40 @@
+{
+ "detail": "EditMode: 2 failed among the 8 case(s) that ran the site: Given_ConsumerInFallbackInsideMemo_When_TheConsumerReRendersAlone_Then_ItStillReadsTheFallbackProvider, Given_ConsumerInFallbackUnderKeyedFragment_When_TheConsumerReRendersAlone_Then_ItStillReadsTheFallbackProvider",
+ "file": "8da524f53fa4ddb61ff879da89a9ce59d8a02925476cfec1e713ed621ef9e13d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.IsolatedRenderBoundaryStateTests.Given_ConsumerInFallbackInsideMemo_When_TheConsumerReRendersAlone_Then_ItStillReadsTheFallbackProvider",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/IsolatedRenderBoundaryStateTests.cs": "0659a3993ddf922ccd73a8c818028eb0545ab5307dedd3c609498c597e4d9427",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.IsolatedRenderBoundaryStateTests.Given_ConsumerInFallbackUnderKeyedFragment_When_TheConsumerReRendersAlone_Then_ItStillReadsTheFallbackProvider",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/IsolatedRenderBoundaryStateTests.cs": "0659a3993ddf922ccd73a8c818028eb0545ab5307dedd3c609498c597e4d9427",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "46786178015",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 48,
+  "line": 558,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberContextSpine.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "5f4beb487bddeb5796a216fd268dfc9e45623ae4879cc668974fb0886587e49b",
+ "verdict": "killed"
+}

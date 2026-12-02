@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "429aa24cc78b2bd9d568e2cb90e68c0e298785685ab9945b17cd0da5d8d4be96",
+ "killers": [],
+ "measured_by": "46786178015",
+ "mutant": {
+  "after": ";",
+  "before": "FiberWave.RefreshHasVariants(resumeContext, fiber.MountPoint);",
+  "column": 24,
+  "line": 854,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "5f4beb487bddeb5796a216fd268dfc9e45623ae4879cc668974fb0886587e49b",
+ "verdict": "survived"
+}

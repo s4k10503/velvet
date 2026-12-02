@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "936fcdf87e54f22dccdb8ef93ccb7e1135cd5fc410e82c14b1a7400ddcb94478",
+ "killers": [],
+ "measured_by": "46786178015",
+ "mutant": {
+  "after": "",
+  "before": "if (!_captures[i].Discarded) return _captures[i];",
+  "column": 16,
+  "line": 178,
+  "operator": "guard removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DetachedHost.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "5f4beb487bddeb5796a216fd268dfc9e45623ae4879cc668974fb0886587e49b",
+ "verdict": "survived"
+}
