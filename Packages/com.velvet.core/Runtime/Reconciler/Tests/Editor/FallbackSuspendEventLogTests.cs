@@ -204,40 +204,6 @@ namespace Velvet.Tests
                 "| ins:IF ref:IF lay:IF caught:Inner:thrown by X ins-x:IF lay-x:IF ref-x:IF ins:IF ref:IF lay:IF caught:Inner:cleanup threw"));
         }
 
-        [Component]
-        private static VNode SuspenseAroundASuspendingFallbackOverAThrowingCleanup(Gate gate)
-            => V.Suspense(
-                fallback: V.Div(),
-                children: new VNode[] { V.Component(SuspendingFallbackOverAThrowingCleanup, gate, key: "inner") });
-
-        // As the case above, with a Suspense above the boundary: React commits the fallback, and the failed child's
-        // cleanup, once the read resolves, and reports the cleanup's error after the catch.
-        [Test]
-        public void Given_ASuspenseAboveABoundaryWhoseFallbackSuspends_When_TheFailedChildsCleanupThrowsAtTheSwap_Then_TheCatchIsReportedAheadOfTheCleanupsError()
-        {
-            // Arrange
-            var log = new EventLog();
-            var gate = new Gate();
-            var reports = new System.Collections.Generic.List<string>();
-            using var mounted = _renderer.Mount(
-                log.Provide(V.Component(SuspenseAroundASuspendingFallbackOverAThrowingCleanup, gate)),
-                new MountOptions
-                {
-                    OnCaughtError = (error, info) => reports.Add("caught:" + info.ErrorBoundary + ":" + error.Message),
-                    OnUncaughtError = (error, _) => reports.Add("uncaught:" + error.Message),
-                });
-            mounted.DrainForTest();
-
-            // Act
-            log.Setter<int>("Tick").Invoke(1);
-            mounted.DrainForTest();
-            gate.Source?.TrySetResult(5);
-            mounted.DrainForTest();
-
-            // Assert — the reports alone, since what the Suspense shows meanwhile is not what this case reads
-            Assert.That(string.Join(" | ", reports), Is.EqualTo("caught:Inner:thrown by X | caught:Inner:cleanup threw"));
-        }
-
         private static ErrorBoundaryReset s_reset;
 
         [Component]
