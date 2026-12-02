@@ -1082,13 +1082,14 @@ namespace Velvet.Tests
             Assert.That(stack, Is.EqualTo("at FallbackSwapTakedownErrorTests.ARowWhoseEffectCleanupThrows"));
         }
 
-        // The capture renders the boundary on its own, which takes its rows down at once before its fallback renders.
+        // The capture renders the boundary on its own, which takes its rows down before its fallback renders. A detach
+        // error rather than a ref cleanup's: the base already hands on a ref cleanup's error from this takedown.
         [Component(IsErrorBoundary = true, DisplayName = "B")]
-        private static VNode FallsBackToAThrowerOverALayoutEffectThrowerBesideARefRow()
+        private static VNode FallsBackToAThrowerOverALayoutEffectThrowerBesideADetachThrower()
         {
             Hooks.UseFallback(_ => V.Component(ThrowsAsTheFallback, key: "fallback"));
             return V.Fragment(
-                V.Div(name: "W", refCallback: s_rowRefCleanupThrows, key: "w"),
+                V.Custom<DetachThrower>(name: "T", key: "thrower"),
                 V.Component(ThrowsInALayoutEffectOnItsOwnUpdate, key: "child"));
         }
 
@@ -1096,11 +1097,11 @@ namespace Velvet.Tests
         private static VNode CatchesForABoundaryWhoseFallbackThrowsForACapture()
         {
             Hooks.UseFallback(_ => V.Label(text: "fallback-a"));
-            return V.Component(FallsBackToAThrowerOverALayoutEffectThrowerBesideARefRow, key: "b");
+            return V.Component(FallsBackToAThrowerOverALayoutEffectThrowerBesideADetachThrower, key: "b");
         }
 
         [Test]
-        public void Given_ABoundaryWhoseFallbackThrowsBelowAnotherBoundary_When_ItsRenderForACapturedErrorTakesDownAnElementWhoseRefCleanupThrows_Then_TheBoundaryAboveReportsBothErrors()
+        public void Given_ABoundaryWhoseFallbackThrowsBelowAnotherBoundary_When_ItsRenderForACapturedErrorTakesDownAnElementThatThrowsAsItDetaches_Then_TheBoundaryAboveReportsBothErrors()
         {
             // Arrange
             var log = new EventLog();
@@ -1112,7 +1113,7 @@ namespace Velvet.Tests
             RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
 
             // Assert
-            Assert.That(log.ToString(), Is.EqualTo("caught:A:render:Fallback caught:A:ref:W"));
+            Assert.That(log.ToString(), Is.EqualTo("caught:A:render:Fallback caught:A:detach:T"));
         }
 
         private static readonly Func<VisualElement, Action> s_droppedRefCleanupThrows = _ => () =>
