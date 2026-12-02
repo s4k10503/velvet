@@ -280,15 +280,20 @@ namespace Velvet
         // cancelled before the pool handed it out
         // (Given_APooledLabelTornDownBeforeTheCancelEventOfItsRunEventCancelIsSent_When_ItsNextConsumerIsRendered_Then_ThatConsumerHearsNoCancelEvent,
         // Given_APooledLabelTornDownBeforeTheCancelEventOfItsRunEventCancelIsSent_When_ANextConsumerNothingTimesIsRendered_Then_ThatConsumerHearsNoCancelEvent).
+        // An element with no trickle-down callback holds none of Watch's, and is not asked to unregister them
+        // (StyleTransitionUnwatchTests).
         private static void Forget(VisualElement element)
         {
             s_allowed.Remove(element);
-            element.UnregisterCallback(s_onRestyled, TrickleDown.TrickleDown);
-            element.UnregisterCallback(s_onRunHere, TrickleDown.TrickleDown);
-            element.UnregisterCallback(s_onStartHere, TrickleDown.TrickleDown);
-            if (!s_stopped.TryGetValue(element, out var stopped) || stopped.Count == 0)
+            if (element.HasTrickleDownHandlers())
             {
-                element.UnregisterCallback(s_onCancelHere, TrickleDown.TrickleDown);
+                element.UnregisterCallback(s_onRestyled, TrickleDown.TrickleDown);
+                element.UnregisterCallback(s_onRunHere, TrickleDown.TrickleDown);
+                element.UnregisterCallback(s_onStartHere, TrickleDown.TrickleDown);
+                if (!s_stopped.TryGetValue(element, out var stopped) || stopped.Count == 0)
+                {
+                    element.UnregisterCallback(s_onCancelHere, TrickleDown.TrickleDown);
+                }
             }
             element.RemoveFromClassList(WatchClass);
         }
