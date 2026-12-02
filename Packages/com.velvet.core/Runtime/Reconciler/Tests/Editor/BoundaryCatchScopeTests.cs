@@ -2084,9 +2084,11 @@ namespace Velvet.Tests
                 new MountOptions { OnCaughtError = (exception, _) => s_swapReports.Add(exception.Message) });
             mounted.FlushEffectsForTest();
 
-            // Act — the catch swaps the fallback in, which unmounts the child whose cleanup throws
+            // Act — the catch swaps the fallback in, which unmounts the child whose cleanup throws, and its passive
+            // cleanup runs once the commit's passive effects flush
             s_setSwapThrowerTick.Invoke(1);
             mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
 
             // Assert
             Assert.That(string.Join(",", s_swapReports), Is.EqualTo("Swap render throw,Swap cleanup throw"));
@@ -2110,6 +2112,7 @@ namespace Velvet.Tests
             // Act
             s_setListTick.Invoke(2);
             mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
 
             // Assert
             Assert.That(string.Join(",", s_swapReports), Is.EqualTo("List row child cleanup throw"));
@@ -2184,6 +2187,7 @@ namespace Velvet.Tests
             // Act
             s_setDeletedPanelTick.Invoke(1);
             mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
 
             // Assert
             Assert.That(string.Join(",", s_swapReports), Is.EqualTo("BoundaryCatchScopeTests.DeletedPanelOuterRender"));
@@ -2202,6 +2206,7 @@ namespace Velvet.Tests
             // Act
             s_setDeletedPanelTick.Invoke(1);
             mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
 
             // Assert
             Assert.That(string.Join(",", s_swapReports),

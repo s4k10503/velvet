@@ -204,12 +204,11 @@ namespace Velvet
             MotionLayoutIdDriver.ForgetParent(element, _ctx);
         }
 
-        // The pools are process-wide and a UseEffect cleanup a passive drain still owes can write into an element its
-        // setup captured, which this entry may have removed. So what an entry returns reaches the pool where the entry
-        // ends, and only where no context owes such a cleanup then; otherwise it is left to the collector, as React
-        // never reuses a host instance. Nothing is held past the entry, and the drain every entry starts with takes what
-        // a context owes off the lists FiberEffects.AnyPassiveCleanupPending reads, running it or keeping it for a hidden
-        // tree's reveal or a parked pass's commit, so neither keeps the pool from refilling.
+        // The pools are process-wide and a UseEffect cleanup still owed can write into an element its setup captured,
+        // which this entry may have removed. So what an entry returns reaches the pool where the entry ends, and only
+        // where no context owes such a cleanup then (FiberEffects.AnyPassiveCleanupPending), one held for a hidden tree's
+        // reveal or a parked pass's commit included; otherwise it is left to the collector, as React never reuses a host
+        // instance. Nothing is held past the entry, so what a long hold costs is pooling rather than memory.
         private static readonly List<(VisualElement Element, PoolKind Kind)> s_returnedInThisEntry = new();
 
         // FiberExecutionContext.End, ahead of the work it releases.

@@ -196,6 +196,43 @@ namespace Velvet.Tests
                 stage >= 2 ? V.Component(LayoutProbe, "n", key: "n") : null);
         }
 
+        // The deleted component sits in an element that P renders after an updated component, so React keeps the
+        // deletion on that element and reaches it after the updated component.
+        [Component(Compiler = false)]
+        private static VNode UpdatedAheadOfTheElementHoldingADeletion()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setFirst = setShown;
+            return V.Fragment(
+                V.Component(Updated, shown, key: "u"),
+                V.Div(key: "holder", children: new[] { shown ? V.Component(Leaf, key: "leaf") : null }));
+        }
+
+        // A component whose layout effect has its parent delete it in the commit after the one deleting its child.
+        [Component(Compiler = false)]
+        private static VNode DeletesItsChildThenAsksToGo()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setSecond = setShown;
+            Hooks.UseEffect(() => (Action)(() => s_log.Add("cleanup:inner")), Array.Empty<object>());
+            Hooks.UseLayoutEffect(() =>
+            {
+                if (!shown) s_setFirst.Invoke(false);
+                return (Action)null;
+            }, new object[] { shown });
+            return V.Div(children: new[] { shown ? V.Component(Leaf, key: "leaf") : null });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode UpdatedBesideOneThatGoes()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setFirst = setShown;
+            return V.Fragment(
+                V.Component(Updated, shown, key: "u"),
+                shown ? V.Component(DeletesItsChildThenAsksToGo, key: "inner") : null);
+        }
+
         // An effect over shown that logs its cleanup.
         [Component(Compiler = false)]
         private static VNode Updated(bool shown)
@@ -328,22 +365,23 @@ namespace Velvet.Tests
                 Is.EqualTo(false));
         }
 
-        // GREEN_ON_BASE(characterization): the base runs the captor's cleanup in the first pass, before the second pass
-        // removes the button and resets it. Have AnyPassiveCleanupPending return false and the third pass rents it.
         [Test]
-        public void Given_OneDrainDeletingACaptorThenRemovingItsButtonThenCreatingAButton_When_TheEffectsFlush_Then_TheCreatedButtonCarriesNoWrite()
+        public void Given_OneDrainDeletingACaptorThenRemovingItsButton_When_AButtonIsRentedBeforeTheEffectsFlush_Then_TheCleanupDoesNotWriteIntoIt()
         {
             // Arrange
             using var mounted = Mounted(V.Component(CaptorThenButtonThenRent));
             s_setFirst.Invoke(false);
             s_setSecond.Invoke(false);
-            s_setThird.Invoke(true);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            var ranBeforeTheRent = s_log.Count > 0;
+            var rented = VNodePool.RentButton();
 
             // Act
-            mounted.DrainForTest();
+            mounted.FlushEffectsForTest();
 
-            // Assert
-            Assert.That(s_third.ClassListContains(Written), Is.False);
+            // Assert — a string where the cleanup ran before the rent, which the case is not about
+            Assert.That(ranBeforeTheRent ? "the cleanup ran before the rent" : (object)rented.ClassListContains(Written),
+                Is.EqualTo(false));
         }
 
         [Test]
@@ -403,7 +441,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_TwoCommitsEachDeletingCaptors_When_TheSecondAlsoMountsALayoutEffect_Then_TheCleanupsRunInCommitAndPreOrderAfterIt()
+        public void Given_TwoCommitsEachDeletingCaptorsAndFlushed_When_TheSecondAlsoMountsALayoutEffect_Then_ItsCleanupsRunAfterThatLayoutEffectInPreOrder()
         {
             // Arrange
             using var mounted = Mounted(V.Component(TwoCommits));
@@ -431,6 +469,37 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(string.Join(",", s_log), Is.EqualTo("cleanup:updated,cleanup:deleted"));
+        }
+
+        [Test]
+        public void Given_AnUpdatedComponentAheadOfTheElementThatHeldADeletedOne_When_TheCommitsEffectsFlush_Then_TheUpdatedCleanupRunsFirst()
+        {
+            // Arrange
+            using var mounted = Mounted(V.Component(UpdatedAheadOfTheElementHoldingADeletion));
+
+            // Act
+            s_setFirst.Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(string.Join(",", s_log), Is.EqualTo("cleanup:updated,cleanup:deleted"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base runs each deleted component's cleanup in the walk of its commit, and
+        // the updated one's in the drain. Have FiberEffects.UpdatedComesFirst return true where the deletion's Start has
+        // unmounted, and the first commit's deletion waits behind the updated component.
+        [Test]
+        public void Given_ADeletionWhoseParentAnotherCommitOfTheDrainDeletes_When_TheEffectsFlush_Then_TheCleanupsRunInCommitOrderAheadOfTheUpdatedOne()
+        {
+            // Arrange
+            using var mounted = Mounted(V.Component(UpdatedBesideOneThatGoes));
+
+            // Act
+            s_setSecond.Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(string.Join(",", s_log), Is.EqualTo("cleanup:deleted,cleanup:inner,cleanup:updated"));
         }
 
         // GREEN_ON_BASE(characterization): the base runs the deleted component's cleanup in the walk. Run the staged

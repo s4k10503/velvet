@@ -503,7 +503,7 @@ namespace Velvet
         {
             if (!_executed)
             {
-                FiberEffects.CleanUpDeleted(fiber);
+                FiberEffects.CleanUpDeleted(fiber, _container);
                 return;
             }
             Ctx.EffectCommitDepth++;
@@ -516,7 +516,7 @@ namespace Velvet
             {
                 Ctx.EffectCommitDepth--;
             }
-            FiberEffects.StageDeletedPassiveCleanups(fiber);
+            FiberEffects.StageDeletedPassiveCleanups(fiber, _container);
         }
 
         protected override void TakeDown(VisualElement element) => _cleaner.DetachRef(element);

@@ -679,14 +679,14 @@ namespace Velvet
         // The deletion walk runs this for the fiber in the order it reached it (DeletionCommit), and the fiber's unmount calls it too
         // (FiberRenderer.Unmount). Each CleanupAll empties the lists it runs, so whichever call comes second finds
         // nothing left.
-        internal static void CleanUpDeleted(ComponentFiber fiber)
+        internal static void CleanUpDeleted(ComponentFiber fiber, VisualElement? container = null)
         {
             FiberWorkLoop.RunAsMutationOrLayoutWork(fiber, static deleted =>
             {
                 CleanupAllInsertionEffects(deleted);
                 CleanupAllLayoutEffects(deleted);
             });
-            StageDeletedPassiveCleanups(fiber);
+            StageDeletedPassiveCleanups(fiber, container);
         }
 
         // Schedules RunEffects exactly once at the next frame boundary.
@@ -906,7 +906,7 @@ namespace Velvet
             context.PendingPassiveEffectFiberSet.Clear();
             // A tree a Suspense hides runs none of the passive work its render queued, as React commits none of
             // that render; ShowLayoutEffects schedules what is held for the reveal.
-            ordered.RemoveAll(HoldWhileHidden);
+            RemoveHeldWhileHidden(context, ordered);
             RemoveHeldWhileParked(context, ordered);
             var deletions = context.PendingPassiveDeletions.Count == 0
                 ? Array.Empty<StagedDeletion>()
@@ -921,10 +921,10 @@ namespace Velvet
                 var fiber = ordered[i];
                 fiber.EffectFlushScheduled = false;
                 if (!fiber.IsMounted) continue;
-                nextDeletion = RunStagedDeletions(deletions, nextDeletion, fiber);
+                nextDeletion = RunStagedDeletions(context, deletions, nextDeletion, fiber);
                 HookEffectExecutor.RunCleanups(fiber, fiber.PendingEffects);
             }
-            RunStagedDeletions(deletions, nextDeletion, updated: null);
+            RunStagedDeletions(context, deletions, nextDeletion, updated: null);
 
             // Phase 2: all setups, post-order. Factories + the Editor-only mount double-invoke run
             // here, after every cleanup, matching the cleanup-before-setup ordering.
@@ -949,11 +949,23 @@ namespace Velvet
             }
         }
 
-        private static bool HoldWhileHidden(ComponentFiber fiber)
+        private static void RemoveHeldWhileHidden(ReconcilerContext context, List<ComponentFiber> ordered)
         {
-            if (!fiber.LayoutEffectsHidden) return false;
-            fiber.EffectFlushScheduled = false;
-            return true;
+            var kept = 0;
+            for (var i = 0; i < ordered.Count; i++)
+            {
+                var fiber = ordered[i];
+                if (!fiber.LayoutEffectsHidden)
+                {
+                    ordered[kept++] = fiber;
+                    continue;
+                }
+                fiber.EffectFlushScheduled = false;
+                if (!HoldsACleanup(fiber.PendingEffects)) continue;
+                context.PassiveCleanupsHeldWhileHidden.Add(fiber);
+                NoteHeldPassiveWork(context);
+            }
+            ordered.RemoveRange(kept, ordered.Count - kept);
         }
 
         private static void RemoveHeldWhileParked(ReconcilerContext context, List<ComponentFiber> ordered)
@@ -976,6 +988,7 @@ namespace Velvet
             {
                 if (!ReferenceEquals(entry.Fiber, fiber) || !IsHeld(entry.Pass)) continue;
                 context.PassiveEffectFibersHeldByParkedPass.Add(fiber);
+                NoteHeldPassiveWork(context);
                 return true;
             }
             return false;
@@ -1120,17 +1133,20 @@ namespace Velvet
         }
 
         // A deleted component's UseEffect cleanups, taken off it where its deletion reached it. Start is the nearest
-        // component outside the deletion, where the search for what a cleanup throws starts.
+        // component outside the deletion, where the search for what a cleanup throws starts; Container is the element
+        // whose children the deletion took the component's output out of, where one was named.
         internal readonly struct StagedDeletion
         {
             internal readonly ComponentFiber Fiber;
             internal readonly ComponentFiber? Start;
+            internal readonly VisualElement? Container;
             internal readonly Action[] Cleanups;
 
-            internal StagedDeletion(ComponentFiber fiber, ComponentFiber? start, Action[] cleanups)
+            internal StagedDeletion(ComponentFiber fiber, ComponentFiber? start, VisualElement? container, Action[] cleanups)
             {
                 Fiber = fiber;
                 Start = start;
+                Container = container;
                 Cleanups = cleanups;
             }
         }
@@ -1138,7 +1154,7 @@ namespace Velvet
         // React runs a deleted component's passive cleanups in the passive phase after the commit's layout effects,
         // so they wait for the context's next passive drain (RunStagedDeletions). The delegates leave the fiber now: a
         // remount of it builds its effect list afresh.
-        internal static void StageDeletedPassiveCleanups(ComponentFiber fiber)
+        internal static void StageDeletedPassiveCleanups(ComponentFiber fiber, VisualElement? container)
         {
             fiber.EffectFlushScheduled = false;
             fiber.PendingEffects?.Clear();
@@ -1163,8 +1179,7 @@ namespace Velvet
                 effect.Cleanup = null;
             }
             effects.Clear();
-            var staged = new StagedDeletion(
-                fiber, fiber.IsBeingDeleted ? fiber.NearestAncestorOutsideTheDeletion : fiber.Parent, cleanups);
+            var staged = new StagedDeletion(fiber, NearestAncestorLeftMounted(fiber), container, cleanups);
             var context = fiber.Reconciler?.Context;
             if (context == null)
             {
@@ -1175,29 +1190,87 @@ namespace Velvet
             ArmPassiveDrain(context);
         }
 
-        // From the first, each ahead of the first of the drain's updated fibers that does not precede its Start in tree
-        // order, as React's passive unmount walk takes a parent's deletions on entering it, ahead of its children's
-        // and its own. updated is null for the rest. Returns the index of the first left to run.
-        private static int RunStagedDeletions(StagedDeletion[] staged, int from, ComponentFiber? updated)
+        // Read now, while each fiber on the way still links to its parent: disposal detaches it, so the drain could not
+        // pass over one disposed outside a marked deletion. The mount root is not passed over, as
+        // ComponentBoundarySearch.PropagateFrom does not pass over it.
+        private static ComponentFiber? NearestAncestorLeftMounted(ComponentFiber fiber)
+        {
+            var start = fiber.IsBeingDeleted ? fiber.NearestAncestorOutsideTheDeletion : fiber.Parent;
+            while (start is { IsMountRoot: false } && (start.IsDisposed || start.IsBeingDeleted))
+            {
+                start = start.IsBeingDeleted ? start.NearestAncestorOutsideTheDeletion : start.Parent;
+            }
+            return start;
+        }
+
+        // From the first, each ahead of the first of the drain's updated fibers whose cleanup React's passive unmount
+        // walk would not reach first (UpdatedComesFirst). updated is null for the rest. Returns the index of the first
+        // left to run.
+        private static int RunStagedDeletions(
+            ReconcilerContext context, StagedDeletion[] staged, int from, ComponentFiber? updated)
         {
             for (; from < staged.Length; from++)
             {
-                var start = staged[from].Start;
-                if (updated != null && start != null && PrecedesInTreeOrder(updated, start)) break;
+                if (updated != null && UpdatedComesFirst(context, staged[from], updated)) break;
                 RunStagedDeletion(staged[from]);
             }
             return from;
         }
 
+        // React keeps a deletion on the fiber whose children lost it and takes it on reaching that fiber, ahead of its
+        // children's cleanups and its own and behind those of the subtrees before it. That fiber is the element the
+        // deletion's Container names where Start rendered it, and otherwise Start. A Start that has unmounted since is
+        // met by no fiber of the drain, so its deletion runs ahead.
+        // The tree is read afresh for each comparison, since a cleanup run between two of them can change it.
+        private static bool UpdatedComesFirst(ReconcilerContext context, in StagedDeletion deletion, ComponentFiber updated)
+        {
+            var start = deletion.Start;
+            if (start == null) return false;
+            var host = ElementStartRendered(context, deletion.Container, start);
+            if (host == null || !IsBelow(updated, start)) return PrecedesInTreeOrder(updated, start);
+            var tree = LogicalElementTree.Rent(context);
+            var place = tree.PlaceOf(updated, out var behindLast);
+            var updatedFirst = place != null && tree.PlaceComesAfter(host, atEnd: false, place, behindLast);
+            tree.Return();
+            return updatedFirst;
+        }
+
+        // The container where it lies under the element start's rows are children of and is no Portal's target: an
+        // element start rendered.
+        private static VisualElement? ElementStartRendered(
+            ReconcilerContext context, VisualElement? container, ComponentFiber start)
+        {
+            var mount = start.MountPoint;
+            if (container == null || mount == null || !start.IsMounted || ReferenceEquals(container, mount)) return null;
+            foreach (var portal in context.PortalState.Values)
+            {
+                if (ReferenceEquals(portal.Target, container)) return null;
+            }
+            for (var e = ChildListWrites.ParentOf(container); e != null; e = ChildListWrites.ParentOf(e))
+            {
+                if (ReferenceEquals(e, mount)) return container;
+            }
+            return null;
+        }
+
+        private static bool IsBelow(ComponentFiber fiber, ComponentFiber ancestor)
+        {
+            for (var f = fiber.Parent; f != null; f = f.Parent)
+            {
+                if (ReferenceEquals(f, ancestor)) return true;
+            }
+            return false;
+        }
+
         // Where the owner of a context disposes it, as React flushes the passive effects of a root's unmount as its
-        // commit ends: no drain of that context runs afterwards.
+        // commit ends, rather than at whichever entry next drains the context.
         internal static void RunStagedDeletions(ReconcilerContext context)
         {
             while (context.PendingPassiveDeletions.Count > 0)
             {
                 var staged = context.PendingPassiveDeletions.ToArray();
                 context.PendingPassiveDeletions.Clear();
-                RunStagedDeletions(staged, 0, updated: null);
+                RunStagedDeletions(context, staged, 0, updated: null);
             }
         }
 
@@ -1227,9 +1300,10 @@ namespace Velvet
             }
         }
 
-        // Whether a passive drain still owes a UseEffect cleanup anywhere: a deleted component's, or one whose deps
-        // changed. Every context holding either has staged it since an entry last took the list
-        // (FlushEveryContextsPendingPassiveWork), and the drain each entry starts with empties both lists.
+        // Whether any context owes a UseEffect cleanup: a deleted component's, or one whose deps changed, staged for the
+        // next drain or kept from it for a hidden tree's reveal or a parked pass's commit. A context staging either is
+        // on s_withPendingPassiveWork until an entry takes the list, and the drain each entry starts with empties the
+        // staged lists, keeping what it holds back in the two that NoteHeldPassiveWork registers the context for.
         internal static bool AnyPassiveCleanupPending()
         {
             foreach (var context in s_withPendingPassiveWork)
@@ -1237,13 +1311,43 @@ namespace Velvet
                 if (context.PendingPassiveDeletions.Count > 0) return true;
                 foreach (var fiber in context.PendingPassiveEffectFibers)
                 {
-                    var pending = fiber.PendingEffects;
-                    if (pending == null) continue;
-                    foreach (var effect in pending)
-                    {
-                        if (effect.Cleanup != null) return true;
-                    }
+                    if (HoldsACleanup(fiber.PendingEffects)) return true;
                 }
+            }
+            for (var i = s_withHeldPassiveWork.Count - 1; i >= 0; i--)
+            {
+                var context = s_withHeldPassiveWork[i];
+                if (!context.IsDisposed && HoldsAHeldCleanup(context)) return true;
+                s_withHeldPassiveWork.RemoveAt(i);
+            }
+            return false;
+        }
+
+        // The contexts whose drain has held a cleanup back since a check last found none held there.
+        private static readonly List<ReconcilerContext> s_withHeldPassiveWork = new();
+
+        private static void NoteHeldPassiveWork(ReconcilerContext context)
+        {
+            if (!s_withHeldPassiveWork.Contains(context)) s_withHeldPassiveWork.Add(context);
+        }
+
+        private static bool HoldsAHeldCleanup(ReconcilerContext context)
+        {
+            context.PassiveCleanupsHeldWhileHidden.RemoveWhere(static fiber => !fiber.IsMounted || !HoldsACleanup(fiber.PendingEffects));
+            if (context.PassiveCleanupsHeldWhileHidden.Count > 0) return true;
+            foreach (var fiber in context.PassiveEffectFibersHeldByParkedPass)
+            {
+                if (fiber.IsMounted && HoldsACleanup(fiber.PendingEffects)) return true;
+            }
+            return false;
+        }
+
+        private static bool HoldsACleanup(List<HookEffectSlot>? pending)
+        {
+            if (pending == null) return false;
+            foreach (var effect in pending)
+            {
+                if (effect.Cleanup != null) return true;
             }
             return false;
         }

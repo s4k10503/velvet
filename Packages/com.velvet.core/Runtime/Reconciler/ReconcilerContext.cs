@@ -2458,6 +2458,10 @@ namespace Velvet
         // (FiberEffects.StageDeletedPassiveCleanups), for the next passive drain.
         internal readonly List<FiberEffects.StagedDeletion> PendingPassiveDeletions = new();
 
+        // The fibers a drain passed over while a Suspense hides them whose pending UseEffect work holds a cleanup, which
+        // FiberEffects.AnyPassiveCleanupPending reads until the reveal's drain runs it.
+        internal readonly HashSet<ComponentFiber> PassiveCleanupsHeldWhileHidden = new();
+
         // An enter that plays nothing completes with the pass that rendered it rather than inside the walk, so a
         // boundary catching later in that pass can take it back with the rest of the failed output — in the walk
         // (GeneralPathReconciler.ExpandBoundaryInline), in its own reconcile (Reconciler.ReconcileCatching) or on
