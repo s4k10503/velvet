@@ -1203,9 +1203,8 @@ namespace Velvet
             return start;
         }
 
-        // From the first, each ahead of the first of the drain's updated fibers whose cleanup React's passive unmount
-        // walk would not reach first (UpdatedComesFirst). updated is null for the rest. Returns the index of the first
-        // left to run.
+        // From the first, each ahead of the first of the drain's updated fibers that does not come first
+        // (UpdatedComesFirst). updated is null for the rest. Returns the index of the first left to run.
         private static int RunStagedDeletions(
             ReconcilerContext context, StagedDeletion[] staged, int from, ComponentFiber? updated)
         {
@@ -1217,11 +1216,10 @@ namespace Velvet
             return from;
         }
 
-        // React keeps a deletion on the fiber whose children lost it and takes it on reaching that fiber, ahead of its
-        // children's cleanups and its own and behind those of the subtrees before it. That fiber is the element the
-        // deletion's Container names where Start rendered it, and otherwise Start. A Start that has unmounted since is
-        // met by no fiber of the drain, so its deletion runs ahead.
-        // The tree is read afresh for each comparison, since a cleanup run between two of them can change it.
+        // The deletion's place is the element its Container names where Start rendered that element, and otherwise
+        // Start. An updated fiber comes first where its output comes before that element (one below Start), or where it
+        // precedes Start in tree order. A Start that has unmounted since precedes no fiber of the drain, so its deletion
+        // runs ahead. The tree is read afresh for each comparison, since a cleanup run between two of them can change it.
         private static bool UpdatedComesFirst(ReconcilerContext context, in StagedDeletion deletion, ComponentFiber updated)
         {
             var start = deletion.Start;
@@ -1303,7 +1301,9 @@ namespace Velvet
         // Whether any context owes a UseEffect cleanup: a deleted component's, or one whose deps changed, staged for the
         // next drain or kept from it for a hidden tree's reveal or a parked pass's commit. A context staging either is
         // on s_withPendingPassiveWork until an entry takes the list, and the drain each entry starts with empties the
-        // staged lists, keeping what it holds back in the two that NoteHeldPassiveWork registers the context for.
+        // staged lists, keeping what it holds back in the two that NoteHeldPassiveWork registers the context for. A
+        // parked pass's cleanup is released only by a later layout commit of its context, so a root whose parked pass
+        // does not resume, one whose element has left its panel, keeps this true until it is attached again or disposed.
         internal static bool AnyPassiveCleanupPending()
         {
             foreach (var context in s_withPendingPassiveWork)
