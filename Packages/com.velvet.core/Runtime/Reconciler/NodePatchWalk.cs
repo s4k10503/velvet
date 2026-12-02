@@ -41,17 +41,11 @@ namespace Velvet
         {
             var patch = new FiberNodePatcher.SelfPatch(element, oldNode, newNode);
             _patcher.PatchSelfPre(ref patch);
-            ReconcileChildrenOf(ref patch, CapturesOnly(oldNode, newNode));
+            ReconcileChildrenOf(ref patch);
             return _patcher.PatchSelfPost(ref patch);
         }
 
-        // A list handed back by instance with nothing owed below renders no row, as React bails an element it is handed
-        // again: nothing about the list changed, and a row that reads a changed context is scheduled as every consumer
-        // is (GeneralPathReconciler.NotifyContextValueChange). Its capture is still taken.
-        private bool CapturesOnly(VNode? oldNode, VNode? newNode)
-            => newNode is VirtualListNode && ReferenceEquals(oldNode, newNode) && _host.NothingOwedBelow();
-
-        private void ReconcileChildrenOf(ref FiberNodePatcher.SelfPatch patch, bool capturesOnly)
+        private void ReconcileChildrenOf(ref FiberNodePatcher.SelfPatch patch)
         {
             switch (patch.Kind)
             {
@@ -73,9 +67,19 @@ namespace Velvet
                 case FiberNodePatcher.SelfPatchKind.VirtualList:
                     // Ahead of the update, whose range renders rows under it.
                     patch.VirtualList!.DetachedHost?.Capture(_ctx, null);
-                    if (!capturesOnly) patch.VirtualList!.Update((VirtualListNode)patch.NewNode!);
+                    PatchList(patch.VirtualList!, patch.OldNode, (VirtualListNode)patch.NewNode!);
                     break;
             }
+        }
+
+        // A list handed back by instance does not ask its renderer for new rows, as React bails an element it is handed
+        // again. With nothing owed below it renders no row: a row that reads a changed context is scheduled as every
+        // consumer is (GeneralPathReconciler.NotifyContextValueChange). With work owed below, its rows are patched with
+        // the nodes they were rendered from, so that a row owed a render that no flush gives it is reached.
+        private void PatchList(FiberVirtualListController list, VNode? oldNode, VirtualListNode newNode)
+        {
+            if (!ReferenceEquals(oldNode, newNode)) list.Update(newNode);
+            else if (!_host.NothingOwedBelow()) list.Revisit();
         }
 
         // BaseElementNode children are inline-expanded by both the initial CreateElement chain (which routes through

@@ -48,6 +48,8 @@ namespace Velvet
         private float? _pendingScrollTarget;
         private ValueAnimation<float>? _smoothScroll;
         private bool _writingScroll;
+        // Set while Revisit renders the range.
+        private bool _keepRenderedNodes;
         private Action? _heldRange;
         private int _scrollRequestVersion;
         private float _axisValue;
@@ -134,6 +136,26 @@ namespace Velvet
             if (_horizontal != newNode.Horizontal) FlipAxis();
             SizeSpacer();
             ForceRefresh();
+        }
+
+        // Renders the range again for a list handed back by instance: a row already rendered is patched with the node it
+        // was rendered from rather than one the renderer builds again, so only a row with work of its own renders.
+        public void Revisit()
+        {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            _keepRenderedNodes = true;
+            try
+            {
+                ForceRefresh();
+            }
+            finally
+            {
+                _keepRenderedNodes = false;
+            }
         }
 
         public void Dispose()
@@ -470,7 +492,18 @@ namespace Velvet
                         FiberLogger.LogWarning("FiberVirtualListController", $"Duplicate key detected: \"{key}\". Items sharing a key are told apart by their item index; give each item a unique key.");
                     }
 
-                    var vnode = _node.Renderer(item);
+                    // Not routed through ChildReconciler.PatchOrReplaceAtSlot despite the same CanPatch
+                    // gate: this controller lives in a separate class reached only through
+                    // IReconcilerBridge (CreateElementForController / PatchNodeForController /
+                    // CleanupElementForController), which has no access to ChildReconciler's private
+                    // _factory/_patcher/_cleaner fields the helper closes over. It also disposes the old
+                    // element AFTER creating the replacement (create-before-dispose, see below) rather
+                    // than before, so it could not reuse that helper's eager remove-then-create order
+                    // even if the class boundary were bridged.
+                    var found = FindOldRow(key, itemIndex);
+                    var vnode = _keepRenderedNodes && found.table != OldRowTable.None
+                        ? found.node
+                        : _node.Renderer(item);
                     if (vnode == null)
                     {
                         if (claimed)
@@ -481,24 +514,6 @@ namespace Velvet
                     }
                     newNodes[i] = vnode;
                     newKeys[i] = key;
-
-                    // Not routed through ChildReconciler.PatchOrReplaceAtSlot despite the same CanPatch
-                    // gate: this controller lives in a separate class reached only through
-                    // IReconcilerBridge (CreateElementForController / PatchNodeForController /
-                    // CleanupElementForController), which has no access to ChildReconciler's private
-                    // _factory/_patcher/_cleaner fields the helper closes over. It also disposes the old
-                    // element AFTER creating the replacement (create-before-dispose, see below) rather
-                    // than before, so it could not reuse that helper's eager remove-then-create order
-                    // even if the class boundary were bridged.
-                    (VNode node, VisualElement element, OldRowTable table) found = default;
-                    if (key != null)
-                    {
-                        found = FindKeyedRow(key, itemIndex);
-                    }
-                    else if (_oldNodesByItemIndex.TryGetValue(itemIndex, out var unkeyedRow))
-                    {
-                        found = (unkeyedRow.node, unkeyedRow.element, OldRowTable.ByItemIndex);
-                    }
                     var hasExisting = found.table != OldRowTable.None;
                     var existing = (node: found.node, element: found.element);
                     DetachedRow? row = null;
@@ -572,6 +587,17 @@ namespace Velvet
         // rendered under for another index, so a moved item keeps its row — but only where the item at that
         // index no longer returns the key, whether or not it is still in the range: while it does, the row
         // is that item's, and two items sharing a key are told apart by their indices.
+        private (VNode node, VisualElement element, OldRowTable table) FindOldRow(string? key, int itemIndex)
+        {
+            if (key != null)
+            {
+                return FindKeyedRow(key, itemIndex);
+            }
+            return _oldNodesByItemIndex.TryGetValue(itemIndex, out var unkeyedRow)
+                ? (unkeyedRow.node, unkeyedRow.element, OldRowTable.ByItemIndex)
+                : default;
+        }
+
         private (VNode node, VisualElement element, OldRowTable table) FindKeyedRow(string key, int itemIndex)
         {
             var hasFirst = _oldNodesByKey.TryGetValue(key, out var first);
