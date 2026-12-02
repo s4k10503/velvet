@@ -14,8 +14,8 @@ namespace Velvet.Tests
     /// fallback in a follow-up commit. A boundary that renders the element itself catches it, and one inside the walk
     /// of the component whose update the wave renders does as well, while a boundary that mounts with the element does
     /// not, so a mount's error goes to the root, which takes the tree down, unless the element sits in a Portal
-    /// rendered at or below that boundary. Here a boundary whose fallback element throws as it attaches reports its
-    /// catch and leaves that error to the boundary above it. A Portal's mount files its child's error under the
+    /// rendered at or below that boundary. A boundary whose fallback element throws as it attaches takes that error as
+    /// well, so a fallback element that throws on every attach starts a chain React's nested-update limit stops. A Portal's mount files its child's error under the
     /// component that rendered the Portal and goes on to the Portals queued behind it. The errors of two writes, or of
     /// two <c>z-*</c> placements, are both reported, as is a Portal child's beside a write's. The error of an element
     /// the wave takes off the panel again is not reported, as React commits no host of a render it discarded: here, one
@@ -722,22 +722,29 @@ namespace Velvet.Tests
             return V.Component(ThrowsInRender, new Named("Child"), key: "child");
         }
 
-        // A boundary that has caught leaves an error of its own fallback's element to the boundary above it, as
-        // react-migration.md's error-boundary row says; the base does too, and reports no catch for A.
+        // The boundary takes its fallback element's attach error and mounts that fallback again, which throws again, on
+        // every commit.
         [Test]
-        public void Given_ABoundaryWhoseFallbackElementThrowsAsItAttaches_When_ADrainHasItCatchAChildsRenderError_Then_TheBoundaryReportsItsCatchAndTheBoundaryAboveItTakesTheAttachError()
+        public void Given_ABoundaryWhoseFallbackElementThrowsOnEveryAttach_When_ADrainHasItCatchAChildsRenderError_Then_ReactsNestedUpdateLimitStopsTheChain()
         {
             // Arrange
             var log = new EventLog();
             using var mounted = Mount(log, V.Component(FallsBackToAThrower, key: "a"));
-            log.Clear();
+            log.Setter<bool>("Child").Invoke(true);
 
             // Act
-            log.Setter<bool>("Child").Invoke(true);
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            var outcome = "settled";
+            try
+            {
+                mounted.GetSchedulerForTest().DrainImmediateForTest();
+            }
+            catch (InvalidOperationException exception)
+            {
+                outcome = exception.Message.Split('.')[0];
+            }
 
             // Assert
-            Assert.That(log.ToString(), Is.EqualTo("render:Child caught:A:render:Child uncaught:attach:F"));
+            Assert.That(outcome, Is.EqualTo("Maximum update depth exceeded"));
         }
 
         // Throws from its first DetachFromPanelEvent alone, so the removal that takes it down again at the end of a case
