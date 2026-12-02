@@ -641,8 +641,8 @@ namespace Velvet
                 }
                 return false;
             }
-            // MUTANT_SURVIVES(unreachable, literal): every fiber a batch orders is mounted, and mounted fibers of one
-            // context descend from its root fiber, so two of them always meet under a common parent above.
+            // Reached where b is a staged deletion's Start that has unmounted since, which a drain's fiber never meets, so
+            // that deletion runs ahead of it (RunStagedDeletions).
             return false;
         }
 
@@ -686,8 +686,7 @@ namespace Velvet
                 CleanupAllInsertionEffects(deleted);
                 CleanupAllLayoutEffects(deleted);
             });
-            // Outside the mutation work, as React runs a deleted component's passive cleanups in its passive phase.
-            CleanupAllEffects(fiber);
+            StageDeletedPassiveCleanups(fiber);
         }
 
         // Schedules RunEffects exactly once at the next frame boundary.
@@ -834,7 +833,7 @@ namespace Velvet
             // Snapshot and clear the staged set before running: an effect setup can synchronously
             // stage further passive effects (setState in a UseEffect), which must enqueue a NEW drain
             // rather than mutate the list we are iterating.
-            if (context.PendingPassiveEffectFibers.Count == 0 && context.PendingPassiveCompletions.Count == 0) return;
+            if (!HasPassiveWork(context)) return;
             context.EffectCommitDepth++;
             context.PassiveDrainDepth++;
             FiberWorkLoop.SetTransitionsAside();
@@ -883,6 +882,10 @@ namespace Velvet
             }
         }
 
+        private static bool HasPassiveWork(ReconcilerContext context)
+            => context.PendingPassiveEffectFibers.Count > 0 || context.PendingPassiveDeletions.Count > 0
+                || context.PendingPassiveCompletions.Count > 0;
+
         private static void RunPassivePhases(ReconcilerContext context)
         {
             var ordered = context.BufferPool.RentFiberList();
@@ -905,15 +908,23 @@ namespace Velvet
             // that render; ShowLayoutEffects schedules what is held for the reveal.
             ordered.RemoveAll(HoldWhileHidden);
             RemoveHeldWhileParked(context, ordered);
+            var deletions = context.PendingPassiveDeletions.Count == 0
+                ? Array.Empty<StagedDeletion>()
+                : context.PendingPassiveDeletions.ToArray();
+            context.PendingPassiveDeletions.Clear();
 
-            // Phase 1: all cleanups, post-order. Clear EffectFlushScheduled here so a cleanup that
-            // re-stages the same fiber re-arms scheduling cleanly.
+            // Phase 1: all cleanups, post-order, the deleted components' among them. Clear EffectFlushScheduled here
+            // so a cleanup that re-stages the same fiber re-arms scheduling cleanly.
+            var nextDeletion = 0;
             for (var i = 0; i < ordered.Count; i++)
             {
                 var fiber = ordered[i];
                 fiber.EffectFlushScheduled = false;
-                if (fiber.IsMounted) HookEffectExecutor.RunCleanups(fiber, fiber.PendingEffects);
+                if (!fiber.IsMounted) continue;
+                nextDeletion = RunStagedDeletions(deletions, nextDeletion, fiber);
+                HookEffectExecutor.RunCleanups(fiber, fiber.PendingEffects);
             }
+            RunStagedDeletions(deletions, nextDeletion, updated: null);
 
             // Phase 2: all setups, post-order. Factories + the Editor-only mount double-invoke run
             // here, after every cleanup, matching the cleanup-before-setup ordering.
@@ -1093,7 +1104,7 @@ namespace Velvet
 
         // Runs async effects in 2-pass order (all cleanup → all effect) for a single fiber. Retained
         // for the no-shared-context fallback in ScheduleRunEffects and for the test
-        // flush helper. Does nothing if already unmounted (Cleanup runs from CleanupAllEffects).
+        // flush helper. Does nothing if already unmounted (a deleted fiber's cleanups run from StageDeletedPassiveCleanups).
         private static void RunEffects(ComponentFiber fiber)
         {
             UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A passive flush ran with no entry on the stack.");
@@ -1108,19 +1119,133 @@ namespace Velvet
 #endif
         }
 
-        // Run for a deleted component, whose passive cleanups React's passive flush runs with no transition current.
-        internal static void CleanupAllEffects(ComponentFiber fiber)
+        // A deleted component's UseEffect cleanups, taken off it where its deletion reached it. Start is the nearest
+        // component outside the deletion, where the search for what a cleanup throws starts.
+        internal readonly struct StagedDeletion
+        {
+            internal readonly ComponentFiber Fiber;
+            internal readonly ComponentFiber? Start;
+            internal readonly Action[] Cleanups;
+
+            internal StagedDeletion(ComponentFiber fiber, ComponentFiber? start, Action[] cleanups)
+            {
+                Fiber = fiber;
+                Start = start;
+                Cleanups = cleanups;
+            }
+        }
+
+        // React runs a deleted component's passive cleanups in the passive phase after the commit's layout effects,
+        // so they wait for the context's next passive drain (RunStagedDeletions). The delegates leave the fiber now: a
+        // remount of it builds its effect list afresh.
+        internal static void StageDeletedPassiveCleanups(ComponentFiber fiber)
+        {
+            fiber.EffectFlushScheduled = false;
+            fiber.PendingEffects?.Clear();
+            var effects = fiber.Effects;
+            if (effects == null) return;
+            var count = 0;
+            foreach (var effect in effects)
+            {
+                if (effect.Cleanup != null) count++;
+            }
+            if (count == 0)
+            {
+                effects.Clear();
+                return;
+            }
+            var cleanups = new Action[count];
+            var next = 0;
+            foreach (var effect in effects)
+            {
+                if (effect.Cleanup == null) continue;
+                cleanups[next++] = effect.Cleanup;
+                effect.Cleanup = null;
+            }
+            effects.Clear();
+            var staged = new StagedDeletion(
+                fiber, fiber.IsBeingDeleted ? fiber.NearestAncestorOutsideTheDeletion : fiber.Parent, cleanups);
+            var context = fiber.Reconciler?.Context;
+            if (context == null)
+            {
+                RunStagedDeletion(staged);
+                return;
+            }
+            context.PendingPassiveDeletions.Add(staged);
+            ArmPassiveDrain(context);
+        }
+
+        // From the first, each ahead of the first of the drain's updated fibers that does not precede its Start in tree
+        // order, as React's passive unmount walk takes a parent's deletions on entering it, ahead of its children's
+        // and its own. updated is null for the rest. Returns the index of the first left to run.
+        private static int RunStagedDeletions(StagedDeletion[] staged, int from, ComponentFiber? updated)
+        {
+            for (; from < staged.Length; from++)
+            {
+                var start = staged[from].Start;
+                if (updated != null && start != null && PrecedesInTreeOrder(updated, start)) break;
+                RunStagedDeletion(staged[from]);
+            }
+            return from;
+        }
+
+        // Where the owner of a context disposes it, as React flushes the passive effects of a root's unmount as its
+        // commit ends: no drain of that context runs afterwards.
+        internal static void RunStagedDeletions(ReconcilerContext context)
+        {
+            while (context.PendingPassiveDeletions.Count > 0)
+            {
+                var staged = context.PendingPassiveDeletions.ToArray();
+                context.PendingPassiveDeletions.Clear();
+                RunStagedDeletions(staged, 0, updated: null);
+            }
+        }
+
+        // With no transition current, as React's passive flush runs them. What one throws is captured from Start, as
+        // React's captureCommitPhaseError starts from the deletion's nearest mounted ancestor; a Start since deleted
+        // passes the search on to the nearest component outside that deletion (ComponentBoundarySearch.PropagateFrom).
+        private static void RunStagedDeletion(StagedDeletion staged)
         {
             FiberWorkLoop.SetTransitionsAside();
             try
             {
-                HookEffectExecutor.CleanupAll(fiber, fiber.Effects, fiber.PendingEffects);
+                foreach (var cleanup in staged.Cleanups)
+                {
+                    try
+                    {
+                        cleanup();
+                    }
+                    catch (Exception ex)
+                    {
+                        ComponentBoundarySearch.CaptureAt(staged.Start, staged.Fiber, ex);
+                    }
+                }
             }
             finally
             {
                 FiberWorkLoop.HandTransitionsBack();
             }
-            fiber.EffectFlushScheduled = false;
+        }
+
+        // Whether a passive drain still owes a UseEffect cleanup anywhere: a deleted component's, or one whose deps
+        // changed. Every context holding either has staged it since an entry last took the list
+        // (FlushEveryContextsPendingPassiveWork), and the drain each entry starts with empties both lists.
+        internal static bool AnyPassiveCleanupPending()
+        {
+            foreach (var context in s_withPendingPassiveWork)
+            {
+                if (context.PendingPassiveDeletions.Count > 0) return true;
+                foreach (var fiber in context.PendingPassiveEffectFibers)
+                {
+                    var pending = fiber.PendingEffects;
+                    if (pending == null) continue;
+                    foreach (var effect in pending)
+                    {
+                        if (effect.Cleanup != null) return true;
+                    }
+                }
+            }
+            return false;
         }
 
         // Synchronously runs the 2-phase passive-effect drain (all cleanups before all setups, post-order) of the
@@ -1160,7 +1285,7 @@ namespace Velvet
             // An effect setup may setState and stage a fresh batch synchronously; drain until quiescent.
             // Bounded to surface a runaway effect-stages-effect loop as a test failure rather than a hang.
             var guard = 0;
-            while (context.PendingPassiveEffectFibers.Count > 0 || context.PendingPassiveCompletions.Count > 0)
+            while (HasPassiveWork(context))
             {
                 if (guard++ > 10000)
                 {

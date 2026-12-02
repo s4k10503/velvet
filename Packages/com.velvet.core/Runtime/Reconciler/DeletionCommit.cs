@@ -497,8 +497,8 @@ namespace Velvet
 
         protected override bool PlansTakeDowns => true;
 
-        // The insertion and layout cleanups of a deletion Teardown runs count as a commit, as a layout commit's do, and the
-        // passive ones run outside it.
+        // The insertion and layout cleanups of a deletion Teardown runs count as a commit, as a layout commit's do. The
+        // passive ones wait for the passive drain either way.
         protected override void TakeDown(ComponentFiber fiber)
         {
             if (!_executed)
@@ -516,7 +516,7 @@ namespace Velvet
             {
                 Ctx.EffectCommitDepth--;
             }
-            FiberEffects.CleanupAllEffects(fiber);
+            FiberEffects.StageDeletedPassiveCleanups(fiber);
         }
 
         protected override void TakeDown(VisualElement element) => _cleaner.DetachRef(element);

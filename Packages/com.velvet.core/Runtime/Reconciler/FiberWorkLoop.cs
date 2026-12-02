@@ -57,7 +57,7 @@ namespace Velvet
         private static int s_mutationOrLayoutDepth;
 
         // Raised by that mutation or layout work, by a passive drain (FiberEffects.DrainPassiveEffects) and by a
-        // deleted component's passive cleanups (FiberEffects.CleanupAllEffects), the last two giving no sync lane:
+        // deleted component's passive cleanups (FiberEffects.RunStagedDeletion), the last two giving no sync lane:
         // React clears the current transition for its passive flush as for its commit.
         private static int s_transitionsSetAsideDepth;
 

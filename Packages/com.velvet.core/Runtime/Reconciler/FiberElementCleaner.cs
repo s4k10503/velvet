@@ -197,7 +197,39 @@ namespace Velvet
         private void ReturnToPool(VisualElement element)
         {
             FiberPropApplier.ForgetRecordedDefaults(element);
-            switch (PoolKindOf(element))
+            var kind = PoolKindOf(element);
+            if (kind == PoolKind.None) return;
+            if (FiberExecutionContext.IsSet) s_returnedInThisEntry.Add((element, kind));
+            else if (!FiberEffects.AnyPassiveCleanupPending()) Pool(element, kind);
+            MotionLayoutIdDriver.ForgetParent(element, _ctx);
+        }
+
+        // The pools are process-wide and a UseEffect cleanup a passive drain still owes can write into an element its
+        // setup captured, which this entry may have removed. So what an entry returns reaches the pool where the entry
+        // ends, and only where no context owes such a cleanup then; otherwise it is left to the collector, as React
+        // never reuses a host instance. Nothing is held past the entry, and the drain every entry starts with takes what
+        // a context owes off the lists FiberEffects.AnyPassiveCleanupPending reads, running it or keeping it for a hidden
+        // tree's reveal or a parked pass's commit, so neither keeps the pool from refilling.
+        private static readonly List<(VisualElement Element, PoolKind Kind)> s_returnedInThisEntry = new();
+
+        // FiberExecutionContext.End, ahead of the work it releases.
+        internal static void SettleEntryReturns()
+        {
+            if (s_returnedInThisEntry.Count == 0) return;
+            try
+            {
+                if (FiberEffects.AnyPassiveCleanupPending()) return;
+                foreach (var (element, kind) in s_returnedInThisEntry) Pool(element, kind);
+            }
+            finally
+            {
+                s_returnedInThisEntry.Clear();
+            }
+        }
+
+        private static void Pool(VisualElement element, PoolKind kind)
+        {
+            switch (kind)
             {
                 case PoolKind.TextField:
                     VNodePool.ReturnTextField((TextField)element);
@@ -217,10 +249,7 @@ namespace Velvet
                 case PoolKind.Label:
                     VNodePool.ReturnLabel((Label)element);
                     break;
-                default:
-                    return;
             }
-            MotionLayoutIdDriver.ForgetParent(element, _ctx);
         }
 
         // DOM operations (RemoveAt / RemoveFromHierarchy) are performed by the caller.

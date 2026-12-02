@@ -2454,6 +2454,10 @@ namespace Velvet
         // FiberEffects.StagePassiveCompletion.
         internal readonly List<System.Action> PendingPassiveCompletions = new();
 
+        // The UseEffect cleanups of deleted components, in the order the deletion walks reached them
+        // (FiberEffects.StageDeletedPassiveCleanups), for the next passive drain.
+        internal readonly List<FiberEffects.StagedDeletion> PendingPassiveDeletions = new();
+
         // An enter that plays nothing completes with the pass that rendered it rather than inside the walk, so a
         // boundary catching later in that pass can take it back with the rest of the failed output — in the walk
         // (GeneralPathReconciler.ExpandBoundaryInline), in its own reconcile (Reconciler.ReconcileCatching) or on
