@@ -11,9 +11,9 @@ namespace Velvet.Tests
     /// as React runs it — and that no such cleanup, nor the cleanup of an effect whose deps changed, writes into a
     /// pooled element another component has rented by then. A captor's effect takes a button at setup and its cleanup
     /// adds <see cref="Written"/> to it, so a rented button carrying the class received another component's write.
-    /// Each pool case is one arrangement a deferred cleanup was found to break: a rent after the removal's entry, a
-    /// removal in one container ahead of a later container's deletion, three components rendered in one drain in
-    /// either order, a list row taken out by a range update, and a tree disposed from inside its own commit.
+    /// The pool cases arrange a rent after the removal's entry, a removal in one container ahead of a later container's
+    /// deletion, three components rendered in one drain in either order, and an effect whose deps change in the commit
+    /// that removes what it captured; one more pins that pooling resumes once the drain has run.
     /// </summary>
     [TestFixture]
     internal sealed class PassiveDeletionCleanupTests
@@ -486,7 +486,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base runs the captor's cleanup as the dispose takes it down. Drop the
-        // FiberEffects.RunStagedDeletions call from Reconciler.Dispose and nothing runs the cleanup it staged.
+        // FiberEffects.RunStagedDeletions call from Reconciler.Dispose and nothing runs the cleanup it staged before the
+        // case reads the log.
         [Test]
         public void Given_ATreeDisposedFromALayoutEffectOfItsOwnCommit_When_TheCommitReturns_Then_ItsCaptorsCleanupHasRun()
         {
