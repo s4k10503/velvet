@@ -206,8 +206,11 @@ namespace Velvet
             }
             catch (FiberSuspendSignal)
             {
-                // A suspend leaves the boundary standing, so it takes what the swaps below it took down.
-                CaptureWhatItCarries(caught);
+                // No catch is recorded here (ErrorBoundaryFallbackEventLogTests' suspending-fallback case reports it once
+                // the read resolves). What the swaps below took down waits for the boundary's next catch, behind it, as
+                // what a swap takes does (RecordCatch): captured now, it would be the error the boundary next renders its
+                // fallback for, and the one it caught would go unreported.
+                KeepWhatItCarriesForTheNextCatch(caught);
                 throw;
             }
             finally
@@ -470,6 +473,18 @@ namespace Velvet
         {
             var captured = TakeTheSwapsCaptures(ctx, boundary, from);
             if (captured != null) above.Carry(captured);
+        }
+
+        private static void KeepWhatItCarriesForTheNextCatch(BoundaryCaughtSignal caught)
+        {
+            var carried = caught.Carried;
+            if (carried == null) return;
+            caught.Carried = null;
+            var boundary = caught.Boundary;
+            foreach (var (error, info) in carried)
+            {
+                boundary.Reconciler!.Context.ErrorsDuringFallbackSwap.Add((boundary, error, InfoFor(boundary, null, info)));
+            }
         }
 
         internal static void CaptureWhatItCarries(BoundaryCaughtSignal caught)
