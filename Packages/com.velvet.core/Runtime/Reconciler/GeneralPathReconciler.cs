@@ -1441,9 +1441,9 @@ namespace Velvet
             var fibersBefore = _ctx.BufferPool.RentFiberSet();
             fibersBefore.UnionWith(walk.NewFibers);
             var claimsBefore = walk.CopyComponentKeyClaims();
+            BoundaryCaughtSignal? caught = null;
             try
             {
-                BoundaryCaughtSignal? caught = null;
                 boundary.CatchesInTheWalk = true;
                 try
                 {
@@ -1463,6 +1463,7 @@ namespace Velvet
                     return;
                 }
 
+                var takedownFrom = FiberErrorBoundary.CapturesSoFar(_ctx);
                 RollbackCommitTo(commit, preCount, fibersBefore, walk.NewFibers);
                 _ctx.PendingCompletions.RemoveRange(
                     completionsBefore, _ctx.PendingCompletions.Count - completionsBefore);
@@ -1480,6 +1481,12 @@ namespace Velvet
                 try
                 {
                     ExpandBracketedFiberTree(walk, boundary, caught.FallbackTree, component, position, nodeIndex);
+                }
+                catch (BoundaryCaughtSignal above)
+                {
+                    above.Carry(caught);
+                    FiberErrorBoundary.HandTheSwapsCapturesTo(above, _ctx, boundary, takedownFrom);
+                    throw;
                 }
                 finally
                 {
@@ -1503,6 +1510,8 @@ namespace Velvet
             }
             finally
             {
+                // Where a catch above unwound this, the signal it threw took what caught carried along.
+                if (caught != null) FiberErrorBoundary.CaptureWhatItCarries(caught);
                 // MUTANT_SURVIVES(equivalent): a set not handed back is never read again, and the next rent
                 // makes a new one.
                 _ctx.BufferPool.ReturnFiberSet(fibersBefore);

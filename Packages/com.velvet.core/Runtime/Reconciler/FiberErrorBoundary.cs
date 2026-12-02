@@ -65,8 +65,9 @@ namespace Velvet
             return TryInvokeFactory(fiber, exception, info);
         }
 
-        internal static ErrorInfo InfoFor(ComponentFiber boundary, ComponentFiber? throwingFiber)
-            => new(BuildComponentStack(throwingFiber))
+        internal static ErrorInfo InfoFor(
+            ComponentFiber boundary, ComponentFiber? throwingFiber, ErrorInfo? asCaptured = null)
+            => new(asCaptured?.ComponentStack ?? BuildComponentStack(throwingFiber))
             {
                 ErrorBoundary = boundary.IsMountRoot ? string.Empty : Hooks.ComponentName(boundary),
             };
@@ -183,16 +184,25 @@ namespace Velvet
         // A render error below a boundary whose own render is the pass, caught inside that render's reconcile
         // (Reconciler.ReconcileCatching), as GeneralPathReconciler.ExpandBoundaryInline catches one in a walk: the fallback then replaces the rows the boundary's committed tree holds, and the catch is
         // reported once it has rendered. Where the fallback's own content failed, the original error goes on.
-        internal static void ShowCaughtFallback(ComponentFiber fiber, BoundaryCaughtSignal caught)
+        // A render that took the boundary's rows down for what a commit captured (OutputOf) passes where that takedown
+        // started, which is then where this swap's started.
+        internal static void ShowCaughtFallback(
+            ComponentFiber fiber, BoundaryCaughtSignal caught, (long Sequence, int Held)? takenDownFrom = null)
         {
             var ctx = fiber.Reconciler!.Context;
-            var takedownFrom = CapturesSoFar(ctx);
+            var takedownFrom = takenDownFrom ?? CapturesSoFar(ctx);
             fiber.IsShowingFallback = true;
             fiber.FallbackContentFailed = false;
             bool shown;
             try
             {
                 shown = ShowFallbackTree(fiber, caught.FallbackTree);
+            }
+            catch (BoundaryCaughtSignal above)
+            {
+                above.Carry(caught);
+                HandTheSwapsCapturesTo(above, ctx, fiber, takedownFrom);
+                throw;
             }
             finally
             {
@@ -204,11 +214,13 @@ namespace Velvet
             if (shown && !replaced)
             {
                 RecordCatch(ctx, fiber, caught.Error, caught.Info);
+                CaptureWhatItCarries(caught);
                 return;
             }
             var captured = TakeTheSwapsCaptures(ctx, fiber, takedownFrom);
             if (!replaced) PassOnTheCaughtError(fiber, caught);
             CaptureAgain(fiber, captured);
+            CaptureWhatItCarries(caught);
         }
 
         internal static void PassOnTheCaughtError(ComponentFiber boundary, BoundaryCaughtSignal caught)
@@ -301,6 +313,11 @@ namespace Velvet
             {
                 result = TryShowFallback(fiber, throwingFiber, exception, out info);
             }
+            catch (BoundaryCaughtSignal above)
+            {
+                HandTheSwapsCapturesTo(above, ctx, fiber, takedownFrom);
+                throw;
+            }
             catch (FiberSuspendSignal) when (ctx.SuspensePrimaryDepth == 0)
             {
                 // The swap has taken the failed rows down, and the throwing fiber with them, so the pass it started
@@ -359,17 +376,17 @@ namespace Velvet
 
         // Where a takedown starts among what is captured: the sequence the next capture the boundaries take is given
         // (CommitErrors.Take), and how many a wave holds (ReconcilePass.HeldCaptures).
-        private static (long Sequence, int Held) CapturesSoFar(ReconcilerContext ctx)
+        internal static (long Sequence, int Held) CapturesSoFar(ReconcilerContext ctx)
             => (ctx.NextCaptureSequence, ctx.Pass.HeldCaptures.Count);
 
         // What the boundary took while showing its fallback (TakeDuringTheSwap), then what was captured on it since from,
         // held by a wave or taken (CommitErrors.Capture). A swap no wave owns applies its takedown before the fallback
         // renders, and a deletion that cannot wait for the writes to apply runs where it is decided, so what either
         // throws reaches the boundary before the fallback has failed (CaptureAgain owns why it is taken back).
-        private static List<Exception>? TakeTheSwapsCaptures(
+        private static List<(Exception Error, ErrorInfo Info)>? TakeTheSwapsCaptures(
             ReconcilerContext ctx, ComponentFiber boundary, (long Sequence, int Held) from)
         {
-            List<Exception>? taken = null;
+            List<(Exception Error, ErrorInfo Info)>? taken = null;
             var during = ctx.ErrorsDuringFallbackSwap;
             for (var i = 0; i < during.Count;)
             {
@@ -378,7 +395,7 @@ namespace Velvet
                     i++;
                     continue;
                 }
-                (taken ??= new List<Exception>()).Add(during[i].Error);
+                (taken ??= new()).Add((during[i].Error, during[i].Info));
                 during.RemoveAt(i);
             }
             var held = ctx.Pass.HeldCaptures;
@@ -389,7 +406,7 @@ namespace Velvet
                     i++;
                     continue;
                 }
-                (taken ??= new List<Exception>()).Add(held[i].Error);
+                (taken ??= new()).Add((held[i].Error, held[i].Info));
                 held.RemoveAt(i);
             }
             var captures = boundary.PendingCaptures;
@@ -401,7 +418,7 @@ namespace Velvet
                     i++;
                     continue;
                 }
-                (taken ??= new List<Exception>()).Add(captures[i].Error);
+                (taken ??= new()).Add((captures[i].Error, captures[i].Info));
                 captures.RemoveAt(i);
             }
             return taken;
@@ -410,11 +427,29 @@ namespace Velvet
         // Where a swap failed, React never commits it: the commit that deletes these rows is that of whichever boundary
         // replaces this one, and it captures what they throw from their nearest mounted ancestor. So what the swap
         // captured is captured again from the boundary, which the search passes over where it was replaced, and which
-        // takes it again where it stands.
-        private static void CaptureAgain(ComponentFiber boundary, List<Exception>? captured)
+        // takes it again where it stands. Each keeps the component stack it was first captured with.
+        private static void CaptureAgain(ComponentFiber boundary, List<(Exception Error, ErrorInfo Info)>? captured)
         {
             if (captured == null) return;
-            foreach (var error in captured) ComponentBoundarySearch.CaptureAt(boundary, boundary, error);
+            foreach (var (error, info) in captured) ComponentBoundarySearch.CaptureAt(boundary, boundary, error, info);
+        }
+
+        // A catch above that unwinds a swap before it has failed leaves the boundary to be replaced by the one that
+        // caught, so what the swap captured goes with the signal and is captured again once that boundary has handled it
+        // (CaptureWhatItCarries), as CaptureAgain does after a failure.
+        internal static void HandTheSwapsCapturesTo(
+            BoundaryCaughtSignal above, ReconcilerContext ctx, ComponentFiber boundary, (long Sequence, int Held) from)
+        {
+            var captured = TakeTheSwapsCaptures(ctx, boundary, from);
+            if (captured != null) above.Carry(boundary, captured);
+        }
+
+        internal static void CaptureWhatItCarries(BoundaryCaughtSignal caught)
+        {
+            var carried = caught.Carried;
+            if (carried == null) return;
+            caught.Carried = null;
+            foreach (var (boundary, captured) in carried) CaptureAgain(boundary, captured);
         }
 
         private static Exception? TakeFallbackReconcileFailure(ComponentFiber boundary)
@@ -492,11 +527,12 @@ namespace Velvet
         // it caught. The body's output is discarded as an aborted render's is. A factory that gives no fallback,
         // by returning null or throwing, passes the error it was handed to the boundaries above, as it does at
         // the catch: that error is thrown from this boundary's own render.
-        internal static VNode?[] OutputOf(ComponentFiber fiber, VNode?[] bodyOutput)
+        internal static VNode?[] OutputOf(
+            ComponentFiber fiber, VNode?[] bodyOutput, out (long Sequence, int Held)? takenDownFrom)
         {
             // After the body, which reads what the boundary held before this render as the library's prevState.
             TakeQueuedReset(fiber);
-            TakeCaptures(fiber);
+            takenDownFrom = TakeCaptures(fiber);
             if (fiber.CaughtError is not var (error, info)) return bodyOutput;
             var fallback = TryInvokeFactory(fiber, error, info);
             if (fallback == null) ExceptionDispatchInfo.Capture(error).Throw();
@@ -510,20 +546,23 @@ namespace Velvet
         // where TryCatch swaps it in. A cleanup of those rows that throws in a removal that runs in the walk is taken as one of
         // the swap is, and reported after the captures; in a deferred removal it is a capture of its own. Inside a parent's walk the unmount would take rows that walk already holds, so
         // the fallback is reconciled against them instead.
-        private static void TakeCaptures(ComponentFiber fiber)
+        // Where it takes the rows down, it returns where that takedown starts among what is captured.
+        private static (long Sequence, int Held)? TakeCaptures(ComponentFiber fiber)
         {
             var captures = fiber.PendingCaptures;
-            if (captures == null || captures.Count == 0) return;
+            if (captures == null || captures.Count == 0) return null;
             var ctx = fiber.Reconciler!.Context;
-            if (ctx.InCommitPhase) return;
+            if (ctx.InCommitPhase) return null;
             // A fallback that has not committed leaves its catch unreported, and an error captured meanwhile waits for the
             // commit that shows it, as React raises the capture in that commit. ReportCarriedCatch asks for the render that
             // takes it.
-            if (fiber.CatchUnreported) return;
+            if (fiber.CatchUnreported) return null;
             var taken = captures.ToArray();
             ctx.DropCapturesOf(fiber);
+            (long Sequence, int Held)? takenDownFrom = null;
             if (ctx.SharedReconcileDepth == 0)
             {
+                takenDownFrom = CapturesSoFar(ctx);
                 fiber.IsShowingFallback = true;
                 try
                 {
@@ -544,6 +583,7 @@ namespace Velvet
             var last = taken[taken.Length - 1];
             fiber.CaughtError = (last.Error, last.Info);
             fiber.CatchUnreported = true;
+            return takenDownFrom;
         }
 
         // The catch OutputOf's fallback was rendered for, where the fallback it suspended in at the catch has now been
@@ -676,6 +716,21 @@ namespace Velvet
         internal Exception Error { get; }
 
         internal ErrorInfo Info { get; }
+
+        // What the swaps this signal unwound had captured, each with the boundary that swapped
+        // (FiberErrorBoundary.HandTheSwapsCapturesTo).
+        internal List<(ComponentFiber Boundary, List<(Exception Error, ErrorInfo Info)> Captured)>? Carried { get; set; }
+
+        internal void Carry(ComponentFiber boundary, List<(Exception Error, ErrorInfo Info)> captured)
+            => (Carried ??= new()).Add((boundary, captured));
+
+        // What a signal for a boundary below this one carried, which this one's catch has unwound.
+        internal void Carry(BoundaryCaughtSignal below)
+        {
+            if (below.Carried == null) return;
+            (Carried ??= new()).AddRange(below.Carried);
+            below.Carried = null;
+        }
     }
 
     internal sealed class CaughtErrorReport : Exception

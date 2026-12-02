@@ -51,25 +51,22 @@ namespace Velvet
 
         // A callback of an element, or one a component hands the reconciler, belongs to the component that rendered
         // it, and a boundary that is that component catches it, as React's capture of an element's error starts at
-        // the element's parent fiber. Once that boundary has caught, its output is its fallback, so the callback is
-        // the fallback's, and its error goes above it, as an error in a fallback's content does.
+        // the element's parent fiber, whether or not that boundary has caught. A render error is the exception: once
+        // the boundary has caught, what it renders is its fallback, and an error rendering that goes above it.
         internal static void PropagateFromOwner(ComponentFiber? owner, Exception exception, bool isRenderError = false)
-            => PropagateFrom(owner?.CaughtError == null ? owner : owner.Parent, owner, exception, isRenderError);
+            => PropagateFrom(isRenderError && owner?.CaughtError != null ? owner.Parent : owner, owner, exception,
+                isRenderError);
 
-        // As PropagateFromOwner, with the search starting at start rather than at the component the error belongs to, and
-        // queued for the boundary's follow-up commit wherever it is thrown, as React's captureCommitPhaseError queues it;
-        // with no start, the error goes to ReportUncaught.
-        internal static void CaptureFrom(ComponentFiber? start, ComponentFiber owner, Exception exception)
-            => CaptureAt(start == null || start.CaughtError == null ? start : start.Parent, owner, exception);
-
-        // CaptureFrom's search, starting at start even where start has caught, as React's captureCommitPhaseError checks
-        // the nearest mounted ancestor it is handed first: what a removal throws is captured this way from the component
-        // whose output held the row (ChildListWrites.FileUnderTheOwner).
-        internal static void CaptureAt(ComponentFiber? start, ComponentFiber owner, Exception exception)
+        // Queued for the boundary's follow-up commit wherever it is thrown, as React's captureCommitPhaseError queues it,
+        // with the search starting at start, the nearest mounted ancestor React's capture is handed, even where start has
+        // caught; with no start, the error goes to ReportUncaught. asCaptured is the report of an error captured before,
+        // whose component stack a capture taken again keeps (FiberErrorBoundary.CaptureAgain).
+        internal static void CaptureAt(
+            ComponentFiber? start, ComponentFiber owner, Exception exception, ErrorInfo? asCaptured = null)
             => PropagateFrom(start, owner, exception,
                 // MUTANT_SURVIVES(equivalent, literal): isRenderError reaches only FiberErrorBoundary.TryCatch.
                 // A search queued for the commit does not call it.
-                isRenderError: false, inCommit: true);
+                isRenderError: false, inCommit: true, asCaptured);
 
         // Where the search for what placing an element threw starts, as React's commitHostPlacement starts it at the
         // return of the fiber that carries the Placement flag: the topmost fiber new in the commit, or a Portal's direct
@@ -101,7 +98,7 @@ namespace Velvet
                 inCommit: !isRenderError && first?.Reconciler?.Context.InCommitPhase == true);
 
         private static void PropagateFrom(ComponentFiber? first, ComponentFiber? throwingFiber, Exception exception,
-            bool isRenderError, bool inCommit)
+            bool isRenderError, bool inCommit, ErrorInfo? asCaptured = null)
         {
             var current = first;
             while (current != null)
@@ -122,7 +119,7 @@ namespace Velvet
                     continue;
                 }
                 if (current.CatchesErrors && (inCommit
-                        ? CommitErrors.Capture(current, throwingFiber, exception)
+                        ? CommitErrors.Capture(current, throwingFiber, exception, asCaptured)
                         : FiberErrorBoundary.TryCatch(current, throwingFiber, exception, isRenderError)))
                 {
                     return;

@@ -492,8 +492,8 @@ namespace Velvet
         // only a fallback this render swapped in has set it. A deferred render keeps its abort even so: it swaps
         // one in only in the drain of a parked pass ahead of this call, into rows the walk around it is diffing,
         // and that walk must stop.
-        private static void ReconcileRenderedTree(
-            ComponentFiber fiber, VNode?[] oldTree, VNode?[] newTree, double frameBudgetMs, bool deferReconcile)
+        private static void ReconcileRenderedTree(ComponentFiber fiber, VNode?[] oldTree, VNode?[] newTree,
+            double frameBudgetMs, bool deferReconcile, (long Sequence, int Held)? takenDownFrom)
         {
             var passContext = fiber.Reconciler?.Context;
             // A disposed fiber has nothing to reconcile into. The drain of a parked pass ahead of this call can dispose
@@ -504,7 +504,7 @@ namespace Velvet
             // A mark left from work that has since rendered would keep every identity skip of this reconcile off.
             FiberPendingWork.Below(fiber);
             var caught = FiberCommitWork.ReconcileIntoSlotRange(fiber, oldTree, newTree, frameBudgetMs, deferReconcile);
-            if (caught != null) FiberErrorBoundary.ShowCaughtFallback(fiber, caught);
+            if (caught != null) FiberErrorBoundary.ShowCaughtFallback(fiber, caught, takenDownFrom);
             if (!deferReconcile && fiber.FallbackReplacedPreviousTree) passContext!.IsAborted = false;
         }
 
@@ -589,7 +589,7 @@ namespace Velvet
                 SettleHooks(fiber, committedPendingInsertionCount, committedPendingEffectCount, deferReconcile,
                     ownedPass != null);
 
-                newTree = FiberErrorBoundary.OutputOf(fiber, FiberBeginWork.NormalizeToArray(rendered));
+                newTree = FiberErrorBoundary.OutputOf(fiber, FiberBeginWork.NormalizeToArray(rendered), out var takenDownFrom);
                 oldTree = fiber.PreviousTree ?? Array.Empty<VNode>();
 
                 if (fiber.Reconciler?.HasPendingWork == true)
@@ -605,7 +605,7 @@ namespace Velvet
                 fiber.PendingOldTree = null;
 
                 reconciling = !deferReconcile;
-                ReconcileRenderedTree(fiber, oldTree, newTree, frameBudgetMs, deferReconcile);
+                ReconcileRenderedTree(fiber, oldTree, newTree, frameBudgetMs, deferReconcile, takenDownFrom);
                 if (!deferReconcile && !fiber.IsDisposed) FiberErrorBoundary.ReportCarriedCatch(fiber);
 
                 // Reconciler can be nulled mid-render when a descendant disposes this fiber

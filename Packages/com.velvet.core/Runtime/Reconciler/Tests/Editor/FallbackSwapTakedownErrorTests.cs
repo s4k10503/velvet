@@ -1049,5 +1049,112 @@ namespace Velvet.Tests
             Assert.That(shown ? log.ToString() : "W was never shown",
                 Is.EqualTo("caught:A:render:Fallback caught:A:ref:W"));
         }
+
+        [Test]
+        public void Given_ABoundaryWhoseFallbackThrowsBelowAnotherBoundary_When_TheBoundaryAboveTakesWhatItsSwapTookDown_Then_TheReportsComponentStackStartsAtTheComponentThatThrew()
+        {
+            // Arrange — the frame callback takes its baseline on the panel's first pass, which throws nothing
+            var log = new EventLog();
+            string stack = null;
+            UseFrameFakeClockHost.Reset();
+            EditorPanelTestHelpers.SetPanelTimeFunction(_host.Panel, UseFrameFakeClockHost.ReadFakeClock);
+            using var mounted = V.Mount(_mountPoint, log.Provide(V.Component(CatchesForABoundaryWhoseFallbackThrowsBesideAListRow, key: "a")),
+                new MountOptions
+                {
+                    OnCaughtError = (error, info) =>
+                    {
+                        if (error.Message == "cleanup:W") stack = info.ComponentStack.Split('\n')[0].Trim();
+                    },
+                });
+            ShowTheListsRows(mounted, scrollY: 0f, rows: 1);
+            mounted.FlushEffectsForTest();
+            EditorPanelTestHelpers.DriveSchedulerOnce(_host.Panel);
+
+            // Act
+            UseFrameFakeClockHost.Ms += 16;
+            RecordingWhatItThrows(() => EditorPanelTestHelpers.DriveSchedulerOnce(_host.Panel), log.Add);
+            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+
+            // Assert — a cleanup error never reported leaves the stack null
+            Assert.That(stack, Is.EqualTo("at FallbackSwapTakedownErrorTests.ARowWhoseEffectCleanupThrows"));
+        }
+
+        // The capture renders the boundary on its own, which takes its rows down at once before its fallback renders.
+        [Component(IsErrorBoundary = true, DisplayName = "B")]
+        private static VNode FallsBackToAThrowerOverALayoutEffectThrowerBesideARefRow()
+        {
+            Hooks.UseFallback(_ => V.Component(ThrowsAsTheFallback, key: "fallback"));
+            return V.Fragment(
+                V.Div(name: "W", refCallback: s_rowRefCleanupThrows, key: "w"),
+                V.Component(ThrowsInALayoutEffectOnItsOwnUpdate, key: "child"));
+        }
+
+        [Component(IsErrorBoundary = true, DisplayName = "A")]
+        private static VNode CatchesForABoundaryWhoseFallbackThrowsForACapture()
+        {
+            Hooks.UseFallback(_ => V.Label(text: "fallback-a"));
+            return V.Component(FallsBackToAThrowerOverALayoutEffectThrowerBesideARefRow, key: "b");
+        }
+
+        [Test]
+        public void Given_ABoundaryWhoseFallbackThrowsBelowAnotherBoundary_When_ItsRenderForACapturedErrorTakesDownAnElementWhoseRefCleanupThrows_Then_TheBoundaryAboveReportsBothErrors()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(CatchesForABoundaryWhoseFallbackThrowsForACapture, key: "a"));
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Throws").Invoke(true);
+            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("caught:A:render:Fallback caught:A:ref:W"));
+        }
+
+        private static readonly Func<VisualElement, Action> s_droppedRefCleanupThrows = _ => () =>
+        {
+            if (s_armed) throw new InvalidOperationException("ref:D");
+        };
+
+        // A ref dropped by a patch is cleaned up as the walk patches its element, so its error swaps this boundary's
+        // fallback in inside the walk of the boundary above.
+        [Component(IsErrorBoundary = true, DisplayName = "B")]
+        private static VNode FallsBackToAThrowerOverADroppedRefBesideAListRow(bool dropped)
+        {
+            Hooks.UseFallback(_ => V.Component(ThrowsAsTheFallback, key: "fallback"));
+            return V.Fragment(
+                V.VirtualList(items: s_oneRow, keySelector: item => item, itemHeight: 50f,
+                    renderer: _ => V.Component(ARowWhoseRefCleanupThrows, key: "w"), overscan: 0, key: "list"),
+                V.Div(name: "D", refCallback: dropped ? null : s_droppedRefCleanupThrows, key: "d"));
+        }
+
+        [Component(IsErrorBoundary = true, DisplayName = "A")]
+        private static VNode CatchesInItsOwnWalkForABoundaryWhoseFallbackThrows()
+        {
+            var (dropped, _) = EventLog.UseState("Dropped", false);
+            Hooks.UseFallback(_ => V.Label(text: "fallback-a"));
+            return V.Component(FallsBackToAThrowerOverADroppedRefBesideAListRow, dropped, key: "b");
+        }
+
+        [Test]
+        public void Given_ABoundaryWhoseFallbackThrowsInsideTheWalkOfAnotherBoundary_When_ItsSwapTakesDownAListRowWhoseRefCleanupThrows_Then_TheBoundaryAboveReportsBothErrors()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(CatchesInItsOwnWalkForABoundaryWhoseFallbackThrows, key: "a"));
+            ShowTheListsRows(mounted, scrollY: 0f, rows: 1);
+            mounted.DrainForTest();
+            var shown = _mountPoint.Q<VisualElement>("W") != null;
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Dropped").Invoke(true);
+            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+
+            // Assert — where the list never showed the row the swap had none to take down, so that reads as a sentinel
+            Assert.That(shown ? log.ToString() : "W was never shown",
+                Is.EqualTo("caught:A:render:Fallback caught:A:ref:W"));
+        }
     }
 }
