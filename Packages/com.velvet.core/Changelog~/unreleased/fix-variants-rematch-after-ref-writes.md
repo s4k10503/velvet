@@ -9,3 +9,6 @@
   panel.
 - A `group-*` or `peer-*` element now follows a `group` or `peer` class the application adds to or removes from an
   element already in the tree through a ref, which it did not until a render of its tree.
+- A `checked:` element, and a `peer-checked:` element after a toggle it reads, now follow a toggle the application
+  sets with `SetValueWithoutNotify` through a ref, at a later update of the panel, which they did not until a render
+  wrote the toggle's value.

@@ -7,11 +7,10 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Specifies <c>has-[…]:</c>, structural and <c>peer-</c> variants against a write the application makes through a
-    /// ref after the mount — a class added to a descendant or to a peer, a toggle set without notifying, a child inserted
-    /// ahead of a row — which no render of the tree makes. Each holds once the schedulers of the panels involved have
-    /// run, as <c>:has()</c>, the structural pseudo-classes and the sibling combinator match the tree as it stands after
-    /// a script's change.
+    /// Specifies <c>has-[…]:</c>, structural, <c>peer-</c> and <c>checked:</c> variants against a write the application
+    /// makes through a ref after the mount — a class added to a descendant or to a peer, a toggle set without notifying,
+    /// a child inserted ahead of a row — which no render of the tree makes. Each holds once the schedulers of the panels
+    /// involved have run, as CSS selectors match the tree as it stands after a script's change.
     /// </summary>
     internal sealed class RefWriteVariantMatchTests : PanelTestBase
     {
@@ -230,6 +229,38 @@ namespace Velvet.Tests
 
             // Assert — null where the element matched with no peer before it.
             Assert.That(unmatchedWithoutAPeer ? consumer.ClassListContains("bg-mark") : (bool?)null, Is.True);
+        }
+
+        [Test]
+        public void Given_APeerCheckedElementAfterAPeerToggle_When_TheApplicationSetsTheToggleWithoutNotifying_Then_ItMatchesAfterTheSchedulerRuns()
+        {
+            // Arrange
+            _mounted = V.Mount(Root, V.Div(name: "row", children: new VNode[]
+            {
+                V.Toggle(key: "toggle", className: "peer", value: false, refCallback: Capture),
+                V.Div(key: "consumer", name: "consumer", className: "peer-checked:bg-mark"),
+            }));
+
+            // Act
+            ((Toggle)s_ref).SetValueWithoutNotify(true);
+            EditorPanelTestHelpers.DriveSchedulerOnce(Root.panel);
+
+            // Assert
+            Assert.That(Root.Q<VisualElement>("consumer").ClassListContains("bg-mark"), Is.True);
+        }
+
+        [Test]
+        public void Given_AToggleWithACheckedVariant_When_TheApplicationSetsItWithoutNotifying_Then_ItMatchesAfterTheSchedulerRuns()
+        {
+            // Arrange
+            _mounted = V.Mount(Root, V.Toggle(key: "toggle", className: "checked:mark", value: false, refCallback: Capture));
+
+            // Act
+            ((Toggle)s_ref).SetValueWithoutNotify(true);
+            EditorPanelTestHelpers.DriveSchedulerOnce(Root.panel);
+
+            // Assert
+            Assert.That(s_ref.ClassListContains("mark"), Is.True);
         }
 
         private sealed class SecondWindow : EditorWindow { }

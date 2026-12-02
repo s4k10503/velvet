@@ -82,6 +82,49 @@ namespace Velvet
             }
         }
 
+        // Settles the checked state of every bool control on panel that a checked: or peer-checked: consumer of ctx
+        // reads, stacked ones included, from the control's value as it stands, for a value the application set without
+        // notifying (RelationalTreeWatch's poll). Each consumer drops an edge that leaves its state where it was, so
+        // an unchanged control writes nothing. The controls are gathered before any is settled: a payload a settle
+        // lights can add or remove a consumer, and with it an entry of the registries read here.
+        public static void ResettleChecked(ReconcilerContext ctx, IPanel panel, HashSet<VisualElement> controls,
+            List<VisualElement> sources)
+        {
+            foreach (var element in ctx.VariantManipulators.Keys) AddControl(element, panel, controls);
+            ctx.ForEachStackedVariant((panel, controls),
+                static (stacked, state) => AddControl(stacked.target, state.panel, state.controls));
+            foreach (var element in ctx.RelationalVariantSources.Keys)
+            {
+                if (element is INotifyValueChanged<bool> && ReferenceEquals(element.panel, panel)) sources.Add(element);
+            }
+            try
+            {
+                foreach (var element in controls)
+                {
+                    ForEach(element, ctx, ((INotifyValueChanged<bool>)element).value,
+                        static (consumer, value) => consumer.SettleChecked(value));
+                }
+                foreach (var source in sources)
+                {
+                    var value = ((INotifyValueChanged<bool>)source).value;
+                    for (var i = 0; ctx.RelationalVariantSources.TryGetValue(source, out var sets) && i < sets.Count; i++)
+                    {
+                        sets[i].SettleChecked(source, value);
+                    }
+                }
+            }
+            finally
+            {
+                controls.Clear();
+                sources.Clear();
+            }
+        }
+
+        private static void AddControl(VisualElement element, IPanel panel, HashSet<VisualElement> controls)
+        {
+            if (element is INotifyValueChanged<bool> && ReferenceEquals(element.panel, panel)) controls.Add(element);
+        }
+
         // Offers a checked settle raised on source to every relational consumer in the context. Both registries
         // are keyed by the consuming element, so there is nothing to look the source up in; each consumer
         // compares it against the source it hooked, which costs one reference comparison per binding and walks

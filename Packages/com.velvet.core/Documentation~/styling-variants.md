@@ -156,7 +156,8 @@ Four consequences worth knowing:
 - **A write through a ref is matched at a later panel update.** A class the application adds to or removes from an
   element it holds through a ref, and a child it adds, removes or moves, re-match the `has-[…]:`, structural,
   `group-*` and `peer-*` variants that read them at a later update of the panel, and a toggle value it sets without
-  notifying re-matches `has-[:checked]:` there, as CSS selectors match the tree after a script's change.
+  notifying re-matches `has-[:checked]:`, `checked:` and `peer-checked:` there, as CSS selectors match the tree after
+  a script's change.
 
 An **arbitrary-value payload** (`md:w-[320px]`, `hover:bg-[#fff]`) is applied as an inline style rather
 than a class, and the two mechanisms agree: an inline layer outranked by a higher-priority class stands
