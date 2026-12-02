@@ -921,6 +921,8 @@ namespace Velvet
         void IReconcilerHost.NotifyContextValueChange(ContextProviderNode newProvider)
             => ChildPass.NotifyContextValueChange(newProvider);
 
+        bool IReconcilerHost.NothingOwedBelow() => ChildPass.NothingOwedBelow();
+
         #endregion
 
         public void Dispose()
