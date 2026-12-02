@@ -250,9 +250,10 @@ namespace Velvet
                     _ctx.Pass.Journal.RecordSubsumed(existingFiber, in committed);
                 }
             }
-            else if (propsChanged || refChanged)
+            else if (propsChanged || refChanged || existingFiber.RenderOwed)
             {
-                // Wrapper-mounted path keeps the legacy async scheduling.
+                // Wrapper-mounted path keeps the legacy async scheduling. A render owed (ComponentFiber.RenderOwed) is
+                // given only by a walk that reaches the fiber, which this is.
                 FiberWorkLoop.RequestRenderFromHook(existingFiber);
             }
             return existingFiber;
