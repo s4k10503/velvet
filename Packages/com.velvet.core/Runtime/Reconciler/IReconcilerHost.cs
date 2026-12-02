@@ -24,6 +24,9 @@ namespace Velvet
         // keyed map rather than being inline-expanded by GeneralPathReconciler.ExpandInlineRecursive).
         void NotifyContextValueChange(ContextProviderNode newProvider);
 
+        // Used by the patch walk, which renders no row of a list handed back by instance where this holds.
+        bool NothingOwedBelow();
+
         // Implementations must always invoke ChildReconciler.Reconcile with
         // frameBudgetMs=0 (the default argument). Passing frameBudgetMs > 0
         // causes the internal _stopwatch.Restart() to be invoked twice, which
