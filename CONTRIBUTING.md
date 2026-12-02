@@ -1244,11 +1244,21 @@ and is not vendored here.
 `pre-commit` runs, in order, `python3 scripts/harness/sync.py --check`, the one-value assertion
 check and the Assume gate ([Checking that a Python case asserts one
 value](#checking-that-a-python-case-asserts-one-value), [Checking that a case can report its own
-failure](#checking-that-a-case-can-report-its-own-failure)). `pre-push` runs the entry-sites
+failure](#checking-that-a-case-can-report-its-own-failure)), and the duplication check
+(`scripts/test_quality/duplication_check.py`). `pre-push` runs the entry-sites
 check and the stranded-name check against `origin/main` ([Checking that Velvet's own code
 reaches a body, not an entry](#checking-that-velvets-own-code-reaches-a-body-not-an-entry),
-[Checking that a removal did not strand its name](#checking-that-a-removal-did-not-strand-its-name)).
+[Checking that a removal did not strand its name](#checking-that-a-removal-did-not-strand-its-name)),
+and then the test suites of the five gate checks themselves, so a gate that has stopped working
+fails the push instead of passing everything put through it.
 Each check keeps its owning section; this one only fixes when they run.
+
+What stays in CI, and why: the guards' own suites under `scripts/hooks/` (41 files; at their
+measured pace they would hold a push for many minutes), the suites of the CI and release tooling
+(they test that machinery, not the tree being pushed), `cohesion_report.py` and
+`deployed_dll_check.py` (both need a .NET SDK), the mutation and neuter checks the commit-time
+guard carries (they run tests in a Unity editor), and `pull_request_base_check.py` (it judges a
+pull request, which a local push has not made yet).
 
 This layer complements the harness rather than replacing any of it. The `PreToolUse` guards stay
 client-side: they judge a tool call before it runs — a merge, an edit while a pull request sits

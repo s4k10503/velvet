@@ -17,6 +17,8 @@ pre-commit:
       run: python3 scripts/test_quality/tuple_assert_check.py
     assume-gate:
       run: python3 scripts/test_quality/assume_gate_check.py
+    duplication:
+      run: python3 scripts/test_quality/duplication_check.py
 
 pre-push:
   parallel: false
@@ -25,3 +27,12 @@ pre-push:
       run: python3 scripts/test_quality/entry_sites_check.py
     stranded-name:
       run: python3 scripts/test_quality/stranded_name_check.py --base origin/main
+    # The suites of the gates above, so a gate that has stopped working fails the
+    # push instead of passing everything put through it.
+    gate-suites:
+      run: |
+        python3 scripts/test_quality/run_suite.py scripts/test_quality/test_tuple_assert_check.py &&
+        python3 scripts/test_quality/run_suite.py scripts/test_quality/test_assume_gate_check.py &&
+        python3 scripts/test_quality/run_suite.py scripts/test_quality/test_duplication_check.py &&
+        python3 scripts/test_quality/run_suite.py scripts/test_quality/test_entry_sites_check.py &&
+        python3 scripts/test_quality/run_suite.py scripts/test_quality/test_stranded_name_check.py
