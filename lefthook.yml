@@ -33,20 +33,30 @@ pre-push:
     stranded-name:
       run: python3 scripts/test_quality/stranded_name_check.py --base origin/main
     # The suites of the gates above, so a gate that has stopped working fails the
-    # push instead of passing everything put through it.
+    # push instead of passing everything put through it. They run only when the
+    # push touches the checks or their harness: a suite's verdict depends on the
+    # checker it tests, not on the tree the checker is pointed at.
     gate-suites:
+      glob:
+        - "scripts/test_quality/**"
+        - "scripts/harness/**"
+        - "lefthook.yml"
       run: |
         python3 scripts/test_quality/run_suite.py scripts/test_quality/test_tuple_assert_check.py &&
         python3 scripts/test_quality/run_suite.py scripts/test_quality/test_assume_gate_check.py &&
         python3 scripts/test_quality/run_suite.py scripts/test_quality/test_duplication_check.py &&
         python3 scripts/test_quality/run_suite.py scripts/test_quality/test_entry_sites_check.py &&
         python3 scripts/test_quality/run_suite.py scripts/test_quality/test_stranded_name_check.py
-    # The harness guards' suites, in the form CI runs them: the guards stay
+    # The harness guards' suites — the same set CI sweeps: the guards stay
     # client-side, but whether they still work is checked before a push, not
-    # only in CI. This is the slow command here — the suites take minutes.
+    # only in CI. They run only when the push touches the harness or the hooks:
+    # a guard's suite verdict depends on the guard, not on the pushed tree.
+    # When they run they run in parallel — the suites are independent, each in
+    # its own temporary repositories — and every failure is reported, where
+    # CI's sequential sweep stops at the first.
     hook-suites:
-      run: |
-        for suite in scripts/hooks/test_*.py; do
-          echo "== $suite"
-          python3 scripts/test_quality/run_suite.py "$suite" || exit $?
-        done
+      glob:
+        - ".harness/**"
+        - "scripts/hooks/**"
+        - "lefthook.yml"
+      run: printf '%s\n' scripts/hooks/test_*.py | xargs -P 4 -n 1 python3 scripts/test_quality/run_suite.py

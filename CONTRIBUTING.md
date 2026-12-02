@@ -1252,8 +1252,13 @@ reaches a body, not an entry](#checking-that-velvets-own-code-reaches-a-body-not
 [Checking that a removal did not strand its name](#checking-that-a-removal-did-not-strand-its-name)),
 then the test suites of the five gate checks themselves, so a gate that has stopped working
 fails the push instead of passing everything put through it, and then the harness guards' own
-suites under `scripts/hooks/`, in the form CI runs them — the slow command of the set, at
-minutes rather than seconds.
+suites under `scripts/hooks/` — the same set CI sweeps. A suite's verdict depends on the code
+it tests rather than on the tree being pushed, so each suite command runs only when the push
+touches its subject: the gate suites on a change under `scripts/test_quality/` or
+`scripts/harness/`, the guards' suites on a change under `.harness/` or `scripts/hooks/`. An
+ordinary push therefore pays only for the two checks, seconds rather than minutes; when the
+guards' suites do run, they run in parallel and report every failure, where CI's sequential
+sweep stops at the first.
 Each check keeps its owning section; this one only fixes when they run.
 
 The content audit is the commit-time guard's own, reached without a client:
