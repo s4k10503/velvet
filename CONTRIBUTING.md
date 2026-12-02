@@ -1247,18 +1247,21 @@ value](#checking-that-a-python-case-asserts-one-value), [Checking that a case ca
 failure](#checking-that-a-case-can-report-its-own-failure)), the duplication check
 (`scripts/test_quality/duplication_check.py`), and the commit-time content audit described
 below. `pre-push` runs the entry-sites
-check and the stranded-name check against `origin/main` ([Checking that Velvet's own code
-reaches a body, not an entry](#checking-that-velvets-own-code-reaches-a-body-not-an-entry),
+check, the stranded-name check against `origin/main` and the asset-meta check
+([Checking that Velvet's own code reaches a body, not an entry](#checking-that-velvets-own-code-reaches-a-body-not-an-entry),
 [Checking that a removal did not strand its name](#checking-that-a-removal-did-not-strand-its-name)),
-then the test suites of the five gate checks themselves, so a gate that has stopped working
-fails the push instead of passing everything put through it, and then the harness guards' own
-suites under `scripts/hooks/` — the same set CI sweeps. A suite's verdict depends on the code
-it tests rather than on the tree being pushed, so each suite command runs only when the push
-touches its subject: the gate suites on a change under `scripts/test_quality/` or
-`scripts/harness/`, the guards' suites on a change under `.harness/` or `scripts/hooks/`. An
-ordinary push therefore pays only for the two checks, seconds rather than minutes; when the
-guards' suites do run, they run in parallel and report every failure, where CI's sequential
-sweep stops at the first.
+then every licence-free suite and SDK check CI runs, each under the same rule: a verdict
+depends on the code it tests rather than on the tree being pushed, so a command runs only
+when the push touches its subject. The suites of the five gate checks run on a change under
+`scripts/test_quality/` or `scripts/harness/`; the harness guards' suites — the same set CI
+sweeps — on a change under `.harness/` or `scripts/hooks/`; the remaining test-quality suites
+on the same test-quality change; the CI, pull-request, release, Unity-tooling and generator
+suites on a change under `.github/` or their own `scripts/` directory; the neuter record's
+audit on a change to the record or the package; and the two .NET SDK checks — the cohesion
+report and the deployed-DLL check — on a change to the package or the generators, which makes
+a clone without the pinned SDK unable to push such a change. An ordinary push therefore pays
+only for the three checks, seconds rather than minutes; when suites do run, they run in
+parallel and report every failure, where CI's sequential steps stop at the first.
 Each check keeps its owning section; this one only fixes when they run.
 
 The content audit is the commit-time guard's own, reached without a client:
@@ -1270,11 +1273,10 @@ same content. The guard itself stays, for the forms a `pre-commit` hook cannot s
 naming paths, taking `-a`, or using `--include` records content beyond the index, and only
 the guard stands in front of those.
 
-What stays in CI, and why: the suites of the CI and release tooling (they test that machinery,
-not the tree being pushed), `cohesion_report.py` and `deployed_dll_check.py` (both need a .NET
-SDK), the mutation and neuter *test runs* (they run tests in a Unity editor; the commit-time
-audit above carries only their record and map validations), and `pull_request_base_check.py`
-(it judges a pull request, which a local push has not made yet).
+What stays in CI, and why: the mutation and neuter *test runs* (they run tests in a Unity
+editor; the commit-time audit above carries only their record and map validations, and the
+push-time audit the record's consistency against the fixtures), and
+`pull_request_base_check.py` (it judges a pull request, which a local push has not made yet).
 
 This layer complements the harness rather than replacing any of it. The other `PreToolUse`
 guards stay client-side: they judge a tool call before it runs — a merge, an edit while a pull

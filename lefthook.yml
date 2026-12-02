@@ -32,6 +32,17 @@ pre-push:
       run: python3 scripts/test_quality/entry_sites_check.py
     stranded-name:
       run: python3 scripts/test_quality/stranded_name_check.py --base origin/main
+    asset-meta:
+      run: python3 scripts/unity/asset_meta_check.py
+    # The neuter record's audit against the tree: the cut map's validation runs
+    # at commit time in staged-content; the audit reads the fixtures the cuts
+    # name, which only the pushed tree settles.
+    neuter-audit:
+      glob:
+        - "scripts/test_quality/**"
+        - "Packages/com.velvet.core/**"
+        - "lefthook.yml"
+      run: python3 scripts/test_quality/neuter_check.py --audit
     # The suites of the gates above, so a gate that has stopped working fails the
     # push instead of passing everything put through it. They run only when the
     # push touches the checks or their harness: a suite's verdict depends on the
@@ -60,3 +71,45 @@ pre-push:
         - "scripts/hooks/**"
         - "lefthook.yml"
       run: printf '%s\n' scripts/hooks/test_*.py | xargs -P 4 -n 1 python3 scripts/test_quality/run_suite.py
+    # The rest of the test-quality suites — the mutation, neuter and base-red
+    # checkers' own, and the runner's. Same glob rule as the gate suites: they
+    # judge the checkers, so they run when the checkers change. The three CI
+    # shards across processes keep their `--jobs auto`.
+    quality-suites:
+      glob:
+        - "scripts/test_quality/**"
+        - "scripts/harness/**"
+        - "lefthook.yml"
+      run: |
+        printf '%s\n' scripts/test_quality/test_ci_mutation_shard.py scripts/test_quality/test_fixture_filter.py scripts/test_quality/test_kill_set_diff.py scripts/test_quality/test_neuter_check.py scripts/test_quality/test_release_sample.py scripts/test_quality/test_run_suite.py scripts/test_quality/test_unique_coverage.py | xargs -P 4 -n 1 python3 scripts/test_quality/run_suite.py &&
+        python3 scripts/test_quality/run_suite.py --jobs auto scripts/test_quality/test_mutation_check.py &&
+        python3 scripts/test_quality/run_suite.py --jobs auto scripts/test_quality/test_base_red_check.py &&
+        python3 scripts/test_quality/run_suite.py --jobs auto scripts/test_quality/test_assert_results_from_this_tree.py
+    # The CI, pull-request, release, Unity-tooling and generator suites. They
+    # test the automation rather than the tree, so they run when the automation
+    # changes — a workflow, or the scripts a workflow drives.
+    tooling-suites:
+      glob:
+        - ".github/**"
+        - "scripts/ci/**"
+        - "scripts/pr/**"
+        - "scripts/release/**"
+        - "scripts/unity/**"
+        - "scripts/generators/**"
+        - "lefthook.yml"
+      run: printf '%s\n' scripts/ci/test_*.py scripts/pr/test_*.py scripts/release/test_*.py scripts/unity/test_*.py scripts/generators/test_*.py | xargs -P 4 -n 1 python3 scripts/test_quality/run_suite.py
+    # The two checks that need a .NET SDK: the cohesion report over the
+    # package's assemblies, and the deployed-DLL check, which rebuilds the
+    # source generators and compares the committed DLLs. They run when the
+    # package or the generators change, and they make a clone without the
+    # pinned SDK unable to push such a change — the price of holding the line
+    # locally instead of in CI.
+    dotnet-checks:
+      glob:
+        - "Packages/com.velvet.core/**"
+        - "scripts/generators/**"
+        - "scripts/test_quality/cohesion_report.py"
+        - "lefthook.yml"
+      run: |
+        python3 scripts/generators/deployed_dll_check.py &&
+        python3 scripts/test_quality/cohesion_report.py
