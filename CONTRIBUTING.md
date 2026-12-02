@@ -1244,28 +1244,37 @@ and is not vendored here.
 `pre-commit` runs, in order, `python3 scripts/harness/sync.py --check`, the one-value assertion
 check and the Assume gate ([Checking that a Python case asserts one
 value](#checking-that-a-python-case-asserts-one-value), [Checking that a case can report its own
-failure](#checking-that-a-case-can-report-its-own-failure)), and the duplication check
-(`scripts/test_quality/duplication_check.py`). `pre-push` runs the entry-sites
+failure](#checking-that-a-case-can-report-its-own-failure)), the duplication check
+(`scripts/test_quality/duplication_check.py`), and the commit-time content audit described
+below. `pre-push` runs the entry-sites
 check and the stranded-name check against `origin/main` ([Checking that Velvet's own code
 reaches a body, not an entry](#checking-that-velvets-own-code-reaches-a-body-not-an-entry),
 [Checking that a removal did not strand its name](#checking-that-a-removal-did-not-strand-its-name)),
-and then the test suites of the five gate checks themselves, so a gate that has stopped working
-fails the push instead of passing everything put through it.
+then the test suites of the five gate checks themselves, so a gate that has stopped working
+fails the push instead of passing everything put through it, and then the harness guards' own
+suites under `scripts/hooks/`, in the form CI runs them — the slow command of the set, at
+minutes rather than seconds.
 Each check keeps its owning section; this one only fixes when they run.
 
-What stays in CI, and why: the guards' own suites under `scripts/hooks/` (41 files; at their
-measured pace they would hold a push for many minutes), the suites of the CI and release tooling
-(they test that machinery, not the tree being pushed), `cohesion_report.py` and
-`deployed_dll_check.py` (both need a .NET SDK), the mutation and neuter checks the commit-time
-guard carries (they run tests in a Unity editor), and `pull_request_base_check.py` (it judges a
-pull request, which a local push has not made yet).
+The content audit is the commit-time guard's own, reached without a client:
+`scripts/hooks/staged_content_check.py` calls the audit of
+`.harness/hooks/refuse/commit_failing_fast_checks.py` over the index — the staged blobs'
+syntax checks, the carried-neuter and carried-mutation refusals, and the cut-map validation
+the guard runs for a commit. For the commit that records the index the two readings are the
+same content. The guard itself stays, for the forms a `pre-commit` hook cannot see: a commit
+naming paths, taking `-a`, or using `--include` records content beyond the index, and only
+the guard stands in front of those.
 
-This layer complements the harness rather than replacing any of it. The `PreToolUse` guards stay
-client-side: they judge a tool call before it runs — a merge, an edit while a pull request sits
-ready — which no git event names, and the commit-time guard (`commit_failing_fast_checks.py`)
-reads the content a specific `git commit` invocation would record, pathspecs and all, which a
-`pre-commit` hook cannot see. What Lefthook adds is that the checks above no longer depend on
-which client made the commit.
+What stays in CI, and why: the suites of the CI and release tooling (they test that machinery,
+not the tree being pushed), `cohesion_report.py` and `deployed_dll_check.py` (both need a .NET
+SDK), the mutation and neuter *test runs* (they run tests in a Unity editor; the commit-time
+audit above carries only their record and map validations), and `pull_request_base_check.py`
+(it judges a pull request, which a local push has not made yet).
+
+This layer complements the harness rather than replacing any of it. The other `PreToolUse`
+guards stay client-side: they judge a tool call before it runs — a merge, an edit while a pull
+request sits ready — which no git event names. What Lefthook adds is that the checks above no
+longer depend on which client made the commit.
 
 ### Source generators
 

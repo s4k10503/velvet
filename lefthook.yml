@@ -19,6 +19,11 @@ pre-commit:
       run: python3 scripts/test_quality/assume_gate_check.py
     duplication:
       run: python3 scripts/test_quality/duplication_check.py
+    # The commit-time guard's own audit over the index, through the client-free
+    # entry in scripts/hooks: the staged blobs' syntax checks, the carried-neuter
+    # and carried-mutation refusals, and the cut-map validation.
+    staged-content:
+      run: python3 scripts/hooks/staged_content_check.py
 
 pre-push:
   parallel: false
@@ -36,3 +41,12 @@ pre-push:
         python3 scripts/test_quality/run_suite.py scripts/test_quality/test_duplication_check.py &&
         python3 scripts/test_quality/run_suite.py scripts/test_quality/test_entry_sites_check.py &&
         python3 scripts/test_quality/run_suite.py scripts/test_quality/test_stranded_name_check.py
+    # The harness guards' suites, in the form CI runs them: the guards stay
+    # client-side, but whether they still work is checked before a push, not
+    # only in CI. This is the slow command here — the suites take minutes.
+    hook-suites:
+      run: |
+        for suite in scripts/hooks/test_*.py; do
+          echo "== $suite"
+          python3 scripts/test_quality/run_suite.py "$suite" || exit $?
+        done
