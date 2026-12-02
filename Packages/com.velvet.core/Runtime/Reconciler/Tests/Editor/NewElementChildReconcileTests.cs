@@ -39,6 +39,7 @@ namespace Velvet.Tests
             }
         }
 
+        // GREEN_ON_BASE(refactor): its host forwards one more facade member, which the factory it wraps never calls.
         [Test]
         public void Given_ElementsWithAndWithoutChildren_When_TheyAreCreated_Then_OnlyTheOneWithChildrenHasThemReconciled()
         {
