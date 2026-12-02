@@ -37,8 +37,9 @@ namespace Velvet
         void SettleCheckedFromSource(VisualElement source, bool value);
     }
 
-    // A control a consumer reads the checked state of, which RelationalTreeWatch's poll asks for a value set
-    // without notifying: no ChangeEvent reports one, and the control is where the value lands.
+    // A reader of one or more controls' checked values, which RelationalTreeWatch's poll asks for a value set without
+    // notifying: no ChangeEvent reports one, and the control is where the value lands. Control is the element the poll
+    // matches against its panel: the control itself for a signal, the has- element for StyleHasVariantManipulator.
     internal interface ICheckedReader
     {
         VisualElement? Control { get; }

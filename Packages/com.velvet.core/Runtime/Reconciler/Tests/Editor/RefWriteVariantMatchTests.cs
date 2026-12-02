@@ -296,16 +296,26 @@ namespace Velvet.Tests
                 : System.Array.Empty<VNode>());
         }
 
-        private int WatchedPanels()
+        // The one panel the watch holds, or null where it holds none or more than one.
+        private IPanel SoleWatchedPanel()
         {
             var watch = _mounted.Root.Reconciler.Context.RelationalTreeWatch;
-            var watched = (System.Collections.ICollection)typeof(RelationalTreeWatch)
+            var watched = (System.Collections.IDictionary)typeof(RelationalTreeWatch)
                 .GetField("_watched", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(watch);
-            return watched.Count;
+            if (watched.Count != 1)
+            {
+                return null;
+            }
+            foreach (var panel in watched.Keys)
+            {
+                return (IPanel)panel;
+            }
+            return null;
         }
 
-        // GREEN_ON_BASE(characterization): the base never watches a Portal target's panel, so it holds one entry as
-        // well; deleting the loop in RelationalTreeWatch.SyncPanels that unwatches a panel no longer needed reddens it.
+        // GREEN_ON_BASE(characterization): the base never watches a Portal target's panel, so it holds this window's
+        // alone as well; deleting the loop in RelationalTreeWatch.SyncPanels that unwatches a panel no longer needed
+        // reddens it.
         [Test]
         public void Given_APortalOntoAnotherPanel_When_ItUnmounts_Then_OnlyTheHostsPanelStaysWatched()
         {
@@ -320,11 +330,9 @@ namespace Velvet.Tests
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That(WatchedPanels(), Is.EqualTo(1));
+            Assert.That(SoleWatchedPanel(), Is.SameAs(Root.panel));
         }
 
-        // GREEN_ON_BASE(characterization): the base never follows a host onto another panel, so it holds one entry as
-        // well; deleting the loop in RelationalTreeWatch.SyncPanels that unwatches a panel no longer needed reddens it.
         [Test]
         public void Given_ATreeMountedIntoAnElementOnAPanel_When_TheElementMovesToAnotherPanel_Then_OnlyItsNewPanelStaysWatched()
         {
@@ -339,7 +347,7 @@ namespace Velvet.Tests
             _second.rootVisualElement.Add(host);
 
             // Assert
-            Assert.That(WatchedPanels(), Is.EqualTo(1));
+            Assert.That(SoleWatchedPanel(), Is.SameAs(_second.rootVisualElement.panel));
         }
 
         private sealed class SecondWindow : EditorWindow { }

@@ -13,11 +13,11 @@ namespace Velvet
     //   context's relational consumers, which the end of its own passes does already
     //   (StyleRelationalVariantManipulator.RetargetAll).
     // - A child list the application changed re-derives the tree around it (FiberNodePatcher.RestyleTreeAround).
-    // - The poll asks each control a checked consumer reads for its value (ICheckedReader), since a value set without
-    //   notifying raises no ChangeEvent.
-    // - A class the application wrote raises no event either. UI Toolkit's styles updater counts style-sheet changes,
-    //   which leave layout and repaint out, in a private field that FieldInfo.GetValue boxes, and this assembly
-    //   compiles no unsafe code. So once the panel's version moved since the poll last did, the has-[.class]: elements
+    // - The poll asks each of the context's checked readers for its controls' values (ReconcilerContext.CheckedReaders),
+    //   since a value set without notifying raises no ChangeEvent.
+    // - A class the application wrote raises no event either. UI Toolkit's styles updater counts StyleSheet and
+    //   TransitionProperty changes, which leave layout and repaint out, in a private field that FieldInfo.GetValue
+    //   boxes, and this assembly compiles no unsafe code. So once the panel's version moved since the poll last did, the has-[.class]: elements
     //   are matched again (FiberNodePatcher.RefreshHasClassVariantsOn) and the relational sources found again; both
     //   only read until a match or a source moved.
     internal sealed class RelationalTreeWatch

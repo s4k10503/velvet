@@ -981,7 +981,9 @@ namespace Velvet
         // here — it is a side-table (HasClassVariants) re-evaluated by the container post-children pass.
         public Dictionary<VisualElement, StyleHasVariantManipulator> HasVariantManipulators { get; } = new();
 
-        // The controls this context's checked:, peer-checked: and has-[:checked]: consumers read (ICheckedReader).
+        // What RelationalTreeWatch's poll asks for a checked value (ICheckedReader): the bool control of each checked:
+        // consumer, each bool control or source a stacked checked or peer-checked inner hooks, every bool source a peer
+        // binding hooks whatever its payloads, and each has-[:checked]: element whose last scan found a control under it.
         public HashSet<ICheckedReader> CheckedReaders { get; } = new();
 
         // has-[.class]: — an element styled when one of its DESCENDANTS carries the named class. Unlike the
