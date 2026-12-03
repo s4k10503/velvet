@@ -246,10 +246,14 @@ namespace Velvet.Tests
             Assert.That(element.ClassListContains("opacity-100"), Is.True);
         }
 
-        // The opacity two 16 ms frames after an enter from opacity-0 replays on an element already styled at
-        // opacity-100, played with a sibling added, so the repaint's own pass updates the scheduler before it styles.
-        private float OpacityAfterAnEnterOnAStyledElement()
+        // GREEN_ON_BASE(characterization): the base waits a tick before swapping an enter on a styled element.
+        // Make the unwitnessed wait `staggerDelayMs >= 0 ? staggerDelayMs : StyleAnimateDriver.TickMs` and this
+        // reddens: the repaint's scheduler update swaps before the style pass that follows it.
+        [Test]
+        public void Given_AnEnterOnAnElementAlreadyStyled_When_TheRepaintUpdatesTheSchedulerBeforeStyling_Then_ItHasNotSwapped()
         {
+            // Arrange — a sibling added after the play changes the hierarchy, so the repaint's pass updates the
+            // scheduler before it styles.
             StartFakeClock();
             var element = Unstyled();
             element.AddToClassList("opacity-100");
@@ -257,23 +261,14 @@ namespace Velvet.Tests
             _scheduler = new StyleAnimationScheduler();
             _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, s_linearSecond);
             _window.rootVisualElement.Add(new VisualElement());
-            ForcePanelUpdate(Panel);
-            Frame(StyleAnimateDriver.TickMs);
-            Frame(StyleAnimateDriver.TickMs);
-            return element.resolvedStyle.opacity;
-        }
+            var updated = false;
+            _window.rootVisualElement.schedule.Execute(() => updated = true);
 
-        // GREEN_ON_BASE(characterization): the base waits a tick before swapping an enter on a styled element.
-        // Make the unwitnessed wait `staggerDelayMs >= 0 ? staggerDelayMs : StyleAnimateDriver.TickMs` and this
-        // reddens: the repaint's scheduler update swaps before the from-pose is styled, and nothing transitions.
-        [Test]
-        public void Given_AnEnterOnAnElementAlreadyStyled_When_TwoTicksRun_Then_ItHasNotReachedItsAnimatePose()
-        {
             // Act
-            var opacity = OpacityAfterAnEnterOnAStyledElement();
+            ForcePanelUpdate(Panel);
 
-            // Assert
-            Assert.That(opacity, Is.LessThan(1f));
+            // Assert — null where the repaint's pass ran no scheduler update.
+            Assert.That(updated ? element.ClassListContains("opacity-0") : (bool?)null, Is.EqualTo(true));
         }
 
         // GREEN_ON_BASE(characterization): the base swaps an enter on a styled element at the update a tick after it.
