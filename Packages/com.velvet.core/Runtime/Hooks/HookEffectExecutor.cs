@@ -68,7 +68,8 @@ namespace Velvet
                 if (handles != null)
                 {
                     nextHandle = FiberHookCommit.RunImperativeHandlesBefore(
-                        handles, nextHandle, fiber.LayoutEffects!.IndexOf(entry));
+                        fiber, handles, nextHandle, fiber.LayoutEffects!.IndexOf(entry));
+                    if (fiber.IsDisposed) return;
                 }
                 try
                 {
@@ -84,7 +85,7 @@ namespace Velvet
                     if (fiber.IsDisposed) return;
                 }
             }
-            if (handles != null) FiberHookCommit.RunImperativeHandlesBefore(handles, nextHandle, int.MaxValue);
+            if (handles != null) FiberHookCommit.RunImperativeHandlesBefore(fiber, handles, nextHandle, int.MaxValue);
         }
 
         internal static void RunCleanups(ComponentFiber fiber, List<HookEffectSlot>? entries)
