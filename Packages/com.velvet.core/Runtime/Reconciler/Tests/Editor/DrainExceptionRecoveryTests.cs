@@ -70,7 +70,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_AnUpdateQueuedInADrainBeforeAnExceptionLeftIt_When_TheExceptionLeaves_Then_AFrameBoundaryDrainIsRegisteredForIt()
         {
-            // Arrange — the factory updates the other component, then throws
+            // Arrange — the owner's render updates the other component, then throws
             using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
             var scheduler = mounted.GetSchedulerForTest();
             s_queueOtherBeforeThrowing = true;
@@ -187,7 +187,7 @@ namespace Velvet.Tests
         public void Given_AnImmediateDrainThatThrowsInsideATransitionTiersCallback_When_TheNextPassesRun_Then_OnlyTheTransitionItServedCommits()
         {
             // Arrange — the callback that runs serves "transition"; "second" waits for an earlier admission than the
-            // one the next pass runs; the immediate update that callback commits first is the one whose factory throws
+            // one the next pass runs; the immediate update that callback renders first is the one whose render throws
             using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
             var scheduler = mounted.GetSchedulerForTest();
             QueueTwoTransitionsAndAThrowingUpdate(scheduler);
