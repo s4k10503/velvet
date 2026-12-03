@@ -32,9 +32,9 @@ namespace Velvet.Tests
     /// scroll. A removal a later drain makes under another boundary still goes to that one. The boundary above also takes
     /// what the takedown threw where it caught the fallback's error in a walk, its own render's or one expanding it; the
     /// component stack of such an error starts at the component that threw it. Where the fallback of the boundary that
-    /// catches suspends instead, a boundary whose walk caught, its own render's or one expanding it, or one swapping for a
-    /// child's own render error with no Suspense primary open, it reports its catch once the read resolves, then what the
-    /// takedown threw.
+    /// catches suspends instead with no Suspense primary open on the walk, a boundary whose walk caught, its own render's
+    /// or one expanding it, or one swapping for a child's own render error, it reports its catch once the read resolves,
+    /// then what the takedown threw.
     /// </summary>
     /// <remarks>
     /// The tree mounts on a real panel, which is what runs a detach callback.
@@ -1346,6 +1346,98 @@ namespace Velvet.Tests
 
             // Act
             log.Setter<bool>("Throws").Invoke(true);
+            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+
+            // Assert — where the row's cleanup never threw there was nothing to leave behind, so that reads as a sentinel
+            Assert.That(thrown ? log.ToString() : "the row's cleanup never threw",
+                Is.EqualTo("caught:A:render:Child"));
+        }
+
+        private static bool s_siblingReads;
+        private static VelvetTaskCompletionSource<int> s_siblingRead;
+        private static VelvetTaskCompletionSource<int> s_doneRead;
+
+        // Reads a value already there until asked to read the pending one, under a key of its own for each.
+        [Component(Compiler = false)]
+        private static VNode ReadsAPendingValueOnceAsked()
+        {
+            Hooks.Use(() => s_siblingReads ? s_siblingRead.Task : s_doneRead.Task, s_siblingReads);
+            return V.Div();
+        }
+
+        [Component(Compiler = false)]
+        private static VNode SuspenseAroundAHoldingBoundaryAndASibling()
+            => V.Suspense(fallback: V.Div(), children: new VNode[]
+            {
+                V.Component(ResettableWithAFallbackThatSuspendsOverAListRow, key: "a"),
+                V.Component(ReadsAPendingValueOnceAsked, key: "sibling"),
+            });
+
+        [Test]
+        public void Given_ABoundaryUnderASuspenseHoldingACatchWhoseSwapTookARowsCleanupError_When_ASiblingSuspendsInTheRenderThatRevealsIt_Then_ItReportsTheCatchAndThenTheCleanupsErrorOnceTheSiblingsReadResolves()
+        {
+            // Arrange
+            var log = new EventLog();
+            s_pendingRead = new VelvetTaskCompletionSource<int>();
+            s_siblingRead = new VelvetTaskCompletionSource<int>();
+            s_doneRead = new VelvetTaskCompletionSource<int>();
+            s_doneRead.TrySetResult(0);
+            s_siblingReads = false;
+            s_rowCleanupThrown = false;
+            using var mounted = Mount(log, V.Component(SuspenseAroundAHoldingBoundaryAndASibling, key: "s"));
+            ShowTheListsRows(mounted, scrollY: 0f, rows: 1);
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Dropped").Invoke(true);
+            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+            s_siblingReads = true;
+            s_pendingRead.TrySetResult(1);
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+            log.Add("|");
+            s_siblingRead.TrySetResult(2);
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+
+            // Assert — where the row's cleanup never threw the swap took nothing, so that reads as a sentinel
+            Assert.That(s_rowCleanupThrown ? log.ToString() : "the row's cleanup never threw",
+                Is.EqualTo("| caught:A:render:Fallback caught:A:cleanup:R"));
+        }
+
+        [Component(Compiler = false, IsErrorBoundary = true, DisplayName = "A")]
+        private static VNode ResettableWithAFallbackThatSuspendsOverALayoutEffectThrower()
+        {
+            s_resetA = FiberAmbientStack.Current!.ResetHandle;
+            var (later, _) = EventLog.UseState("Later", false);
+            Hooks.UseFallback(_ => V.Component(ReadsThePendingRead, key: "fallback"));
+            return V.Fragment(
+                V.VirtualList(items: s_oneRow, keySelector: item => item, itemHeight: 50f,
+                    renderer: _ => V.Component(ARowWhoseFirstEffectCleanupThrows, key: "r"), overscan: 0, key: "list"),
+                V.Component(ThrowsInALayoutEffectOnItsOwnUpdate, key: "effect"),
+                V.Component(ThrowsInRenderWhen, later, key: "child"));
+        }
+
+        [Test]
+        public void Given_ABoundaryWhoseFallbackSuspendedForACapturedErrorAfterTakingARowsCleanupError_When_ItIsResetAndLaterCatchesAnotherError_Then_ItReportsOnlyTheLaterError()
+        {
+            // Arrange
+            var log = new EventLog();
+            s_pendingRead = new VelvetTaskCompletionSource<int>();
+            s_rowCleanupThrown = false;
+            using var mounted = Mount(log, V.Component(ResettableWithAFallbackThatSuspendsOverALayoutEffectThrower, key: "a"));
+            ShowTheListsRows(mounted, scrollY: 0f, rows: 1);
+            mounted.DrainForTest();
+            log.Setter<bool>("Throws").Invoke(true);
+            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+            s_resetA.Invoke();
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+            s_pendingRead.TrySetResult(1);
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+            var thrown = s_rowCleanupThrown;
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Later").Invoke(true);
             RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
 
             // Assert — where the row's cleanup never threw there was nothing to leave behind, so that reads as a sentinel
