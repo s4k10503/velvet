@@ -11,4 +11,6 @@
   pass and "Maximum update depth exceeded" thrown out of the update, reaching no error boundary and leaving the tree
   mounted. The update that passes the limit now throws it where it is made, as React's does, so the nearest error
   boundary takes it, and with none the whole tree unmounts and the error is reported once to
-  `MountOptions.OnUncaughtError`. The component the update was for still renders it.
+  `MountOptions.OnUncaughtError`. The component the update was for still renders it. So does a
+  `Hooks.UseSyncExternalStore` whose `getSnapshot` returns a new value on every read, whose check after each commit
+  had thrown the error out of the update at the limit.

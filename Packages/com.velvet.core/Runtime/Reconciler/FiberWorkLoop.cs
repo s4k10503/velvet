@@ -234,26 +234,28 @@ namespace Velvet
         {
             RequestRenderFromHook(fiber, joinsTransition: false, forceUrgent: true);
             if (fiber.IsDirty) fiber.Reconciler?.Context.BatchScheduler.OweExternalStoreFlush();
-            ThrowIfNestedUpdateLimitPassed(fiber);
+            ThrowIfNestedUpdateLimitPassed(fiber, syncLane: true);
         }
 
-        // An update a hook's state, a store or a library hook makes: React's getRootForUpdatedFiber checks it against the
-        // nested-update limit, which the reconciler's own requests (a boundary's capture, a resolved read) are not.
+        // An update a hook's state or a library hook makes, checked against the nested-update limit. The reconciler's
+        // own requests (a boundary's catch, a resolved read) go through RequestRenderFromHook unchecked.
         internal static void RequestUpdateRender(ComponentFiber fiber)
         {
             RequestRenderFromHook(fiber);
-            ThrowIfNestedUpdateLimitPassed(fiber);
+            ThrowIfNestedUpdateLimitPassed(fiber, syncLane: false);
         }
 
         // After the request, as React merges the update's lane into the fiber before the check throws, so a fiber outside
-        // the boundary that takes the error still renders it. Not for a passive effect's update, which React's limit only
-        // warns of, nor a render-phase update of the component rendering, which React does not schedule.
-        private static void ThrowIfNestedUpdateLimitPassed(ComponentFiber fiber)
+        // the boundary that takes the error still renders it. Exempt: an update a passive effect makes off the sync lane,
+        // which React's limit only warns of, and a render-phase update of the component rendering, which React does not
+        // schedule. A store re-render a passive effect asks for takes the sync lane, and is checked.
+        private static void ThrowIfNestedUpdateLimitPassed(ComponentFiber fiber, bool syncLane)
         {
             if (fiber.IsDisposed || !fiber.IsMounted) return;
             if (fiber.IsInRenderPhase && ReferenceEquals(FiberAmbientStack.Current, fiber)) return;
             var context = fiber.Reconciler?.Context;
-            if (context is { PassiveDrainDepth: 0 }) context.BatchScheduler.ThrowIfNestedUpdateLimitPassed();
+            if (context == null || (!syncLane && context.PassiveDrainDepth > 0)) return;
+            context.BatchScheduler.ThrowIfNestedUpdateLimitPassed();
         }
 
         private static void RequestRenderFromHook(ComponentFiber fiber, bool joinsTransition, bool forceUrgent = false)

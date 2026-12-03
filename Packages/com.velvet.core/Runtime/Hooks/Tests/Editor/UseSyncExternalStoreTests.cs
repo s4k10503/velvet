@@ -544,29 +544,47 @@ namespace Velvet.Tests
             Assert.AreEqual(2, s_counter.SubscribeCalls);
         }
 
+        private readonly List<string> _uncaughtReports = new();
+
+        private MountedTree MountTheUncachedReader()
+        {
+            _uncaughtReports.Clear();
+            s_uncached = new ExternalSource<int>(0);
+            return V.Mount(_root, V.Component(UncachedRender, key: "uncached"), new MountOptions
+            {
+                OnUncaughtError = (error, _) => _uncaughtReports.Add(error.Message.Split('.')[0]),
+            });
+        }
+
+        // React's passive flush counts the sync-lane re-render its check forces against the nested-update limit, and the
+        // check's effect throws past it, so the root takes the error and unmounts.
         [Test]
-        public void Given_GetSnapshotBuildingANewValuePerRead_When_ItsPassiveCheckRuns_Then_ItRerendersPastTheUpdateDepthLimit()
+        public void Given_GetSnapshotBuildingANewValuePerRead_When_ItsPassiveCheckRuns_Then_TheLimitIsReportedOnce()
         {
             // Arrange — the caching error is logged once however many renders follow: a second one fails the case
             // as an unexpected log
             LogAssert.Expect(LogType.Error, new Regex("getSnapshot returned a different value on two consecutive reads"));
-            s_uncached = new ExternalSource<int>(0);
-            using var mounted = V.Mount(_root, V.Component(UncachedRender, key: "uncached"));
+            using var mounted = MountTheUncachedReader();
 
             // Act — the drain finds its tier empty and runs the mount's effects first
-            var thrown = "nothing thrown";
-            try
-            {
-                mounted.GetSchedulerForTest().DrainImmediateForTest();
-            }
-            catch (InvalidOperationException exception)
-            {
-                thrown = exception.Message.Split('.')[0];
-            }
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
 
-            // Assert — more renders than the drain's nested-update cap, which only the limit ends, with React's
-            // error; a drain that left the check's re-render to its next call would stop at two
-            Assert.That((thrown, s_uncachedRenders > 50), Is.EqualTo(("Maximum update depth exceeded", true)));
+            // Assert
+            Assert.That(string.Join(" / ", _uncaughtReports), Is.EqualTo("Maximum update depth exceeded"));
+        }
+
+        [Test]
+        public void Given_GetSnapshotBuildingANewValuePerRead_When_ItsPassiveCheckRuns_Then_TheTargetHoldsNothing()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Error, new Regex("getSnapshot returned a different value on two consecutive reads"));
+            using var mounted = MountTheUncachedReader();
+
+            // Act
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(_root.childCount, Is.EqualTo(0));
         }
 
         [Test]
