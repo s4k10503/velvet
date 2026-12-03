@@ -77,9 +77,11 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   without its variant classes. Its `animate` pose applying no class leaves nothing to enter to. `enterOnMount:
   false` mounts a Motion, and the Motions below it across a presence, at their resting pose with no enter, as
   Framer's `initial={false}` does; `transition: StyleTransitionConfig.None` does the same for a single Motion.
-- A `Tween` enter swaps to its `animate` pose at the first scheduler update after the panel has styled the element
-  at its `initial` pose. An element styled before the enter began, or a panel that updates its scheduler without
-  styling the element, swaps after 16 ms of the panel's clock instead.
+- A `Tween` enter swaps to its `animate` pose, once any stagger has passed, at the first scheduler update after the
+  panel has styled the element at its `initial` pose; a `Tween` exit of an element not yet styled waits the same
+  way for its exit-from pose. A panel that updates its scheduler without styling the element swaps 16 ms of the
+  panel's clock after the stagger instead, and an enter on an element styled before it began swaps 16 ms after it
+  began, or at its stagger where it has one.
 - Inside `AnimatePresence`, the presence can withhold enters: `V.AnimatePresence(initial: false, …)`
   suppresses them for the children its first render mounts, like Framer's `<AnimatePresence initial={false}>`
   (see *Exits* below).

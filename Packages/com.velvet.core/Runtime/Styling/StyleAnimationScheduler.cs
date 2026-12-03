@@ -10,8 +10,8 @@ namespace Velvet
     // C# as the Single Source of Truth for every play's timing.
     internal sealed class StyleAnimationScheduler
     {
-        // UIToolkit's schedule.Execute runs on the next frame, so 50ms is set to absorb the
-        // 60fps (16ms) - 30fps (33ms) frame delay.
+        // The completion timeout is scheduled at the swap, and the transition the swap asks for starts at the style
+        // pass after it, so the timeout waits this much past the transition's own length: more than a frame at 30 fps.
         private const long AnimationGraceMs = 50;
         // Far above any legitimate UI transition length; catches a sec/ms unit mixup (an order-of-magnitude
         // mistake) rather than acting as a real cap.
@@ -380,17 +380,8 @@ namespace Velvet
                 var startAction = new Action(() =>
                     RunEnterStartAction(pending, host, variantMode, onComplete));
 
-                if (staggerDelayMs > 0)
-                {
-                    // With extra delay: start after staggerDelayMs.
-                    var scheduled = host.schedule.Execute(startAction);
-                    scheduled.ExecuteLater(staggerDelayMs);
-                    pending.ScheduledItem = scheduled;
-                }
-                else
-                {
-                    pending.ScheduledItem = ScheduleSwapOnceStyled(element, host, startAction);
-                }
+                pending.ScheduledItem = ScheduleSwapOnceStyled(element, host, startAction, staggerDelayMs,
+                    staggerDelayMs > 0 ? staggerDelayMs : StyleAnimateDriver.TickMs);
             }
 
             // A stable host only exists once the element is attached. Off-panel at call time is the COMMON
@@ -431,13 +422,13 @@ namespace Velvet
 
         // The swap waits for a style pass that has resolved the from-pose: on an element not yet styled, a swap ahead
         // of that pass gives it its first style at the to-pose, which starts no transition
-        // (MotionEnterStartFrameTests). An element unstyled
-        // when the wait begins already carries the from-pose, so the first pass that styles it resolves that pose,
-        // and the swap runs at the first scheduler update that finds it styled. An element styled already, or one
-        // whose flag cannot be read, waits StyleAnimateDriver.TickMs of panel time instead, which also bounds the
-        // wait on a panel that ticks its scheduler without a style pass.
+        // (MotionEnterStartFrameTests). An element unstyled when the wait begins already carries the from-pose, so the
+        // first pass that styles it resolves that pose, and once delayMs has passed the swap runs at the first
+        // scheduler update that finds it styled, or StyleAnimateDriver.TickMs past delayMs on a panel that updates its
+        // scheduler without styling it. An element styled already, or one whose flag cannot be read, swaps once
+        // unwitnessedMs has passed.
         private static IVisualElementScheduledItem ScheduleSwapOnceStyled(VisualElement element, VisualElement host,
-            Action swap)
+            Action swap, long delayMs, long unwitnessedMs)
         {
             var unstyledAtStart = StyleInitialized(element) == false;
             var waitedMs = 0L;
@@ -445,13 +436,19 @@ namespace Velvet
             polling = host.schedule.Execute((TimerState ts) =>
             {
                 waitedMs += ts.deltaTime;
-                if (!(unstyledAtStart && StyleInitialized(element) == true) && waitedMs < StyleAnimateDriver.TickMs)
+                var due = unstyledAtStart
+                    ? waitedMs >= delayMs && (StyleInitialized(element) == true
+                        || waitedMs >= delayMs + StyleAnimateDriver.TickMs)
+                    : waitedMs >= unwitnessedMs;
+                if (!due)
                 {
                     return;
                 }
                 polling!.Pause();
                 swap();
             }).Every(0);
+            // MUTANT_SURVIVES(equivalent): the due test alone decides the swap; this only skips polling through the delay.
+            polling.ExecuteLater(Math.Min(delayMs, unwitnessedMs));
             return polling;
         }
 
@@ -465,7 +462,8 @@ namespace Velvet
             // when the play was registered, so it is read back rather than threaded through the closure.
             var element = pending.AnimatingElement!;
             var toClasses = pending.ToClasses!;
-            if (!_pendingEnters.ContainsKey(element))
+            // MUTANT_SURVIVES(equivalent): every site that replaces or removes an entry pauses its scheduled swap first.
+            if (!_pendingEnters.TryGetValue(element, out var current) || !ReferenceEquals(current, pending))
             {
                 return;
             }
@@ -655,17 +653,9 @@ namespace Velvet
                 var host = panel.visualTree;
                 var startAction = new Action(() => RunExitStartAction(pending, host, onComplete));
 
-                // Delay the swap by the stagger offset (each removed child fades on its turn), else run next frame.
-                if (staggerDelayMs > 0)
-                {
-                    var scheduled = host.schedule.Execute(startAction);
-                    scheduled.ExecuteLater(staggerDelayMs);
-                    pending.ScheduledItem = scheduled;
-                }
-                else
-                {
-                    pending.ScheduledItem = host.schedule.Execute(startAction);
-                }
+                // Delayed by the stagger offset, so each removed child fades on its turn.
+                pending.ScheduledItem = ScheduleSwapOnceStyled(element, host, startAction, staggerDelayMs,
+                    staggerDelayMs);
             }
 
             // A stable host only exists once the element is attached. If it is off-panel at exit start (the
@@ -691,7 +681,8 @@ namespace Velvet
         private void RunExitStartAction(PendingAnimation pending, VisualElement host, Action? onComplete)
         {
             var element = pending.AnimatingElement!;
-            if (!_pendingExits.ContainsKey(element))
+            // MUTANT_SURVIVES(equivalent): every site that replaces or removes an entry pauses its scheduled swap first.
+            if (!_pendingExits.TryGetValue(element, out var current) || !ReferenceEquals(current, pending))
             {
                 return;
             }
