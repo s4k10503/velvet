@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Velvet
@@ -154,23 +155,23 @@ namespace Velvet
         {
             var slots = fiber.ImperativeHandleSlots;
             if (slots == null) return;
-            RunImperativeHandlesBefore(slots, 0, int.MaxValue);
+            RunImperativeHandlesBefore(fiber, slots, 0, int.MaxValue);
         }
 
         // The handles declared ahead of the layout effect at the given index, from next on: React's
         // mountImperativeHandle is a layout effect, so a handle sets up at its place among them. Returns the
         // index of the first handle not run.
         internal static int RunImperativeHandlesBefore(
-            List<HookImperativeHandleSlot> slots, int next, int layoutEffectIndex)
+            ComponentFiber fiber, List<HookImperativeHandleSlot> slots, int next, int layoutEffectIndex)
         {
-            while (next < slots.Count && slots[next].LayoutEffectsBefore <= layoutEffectIndex)
+            while (next < slots.Count && slots[next].LayoutEffectsBefore <= layoutEffectIndex && !fiber.IsDisposed)
             {
-                RunImperativeHandleSlot(slots[next++]);
+                RunImperativeHandleSlot(fiber, slots[next++]);
             }
             return next;
         }
 
-        private static void RunImperativeHandleSlot(HookImperativeHandleSlot slot)
+        private static void RunImperativeHandleSlot(ComponentFiber fiber, HookImperativeHandleSlot slot)
         {
             if (slot.NextFactory == null) return;
             // Adopt a swapped ref atomically with the write below: detach the previous parent ref,
@@ -180,14 +181,27 @@ namespace Velvet
                 slot.HandleRef?.Set(null);
                 slot.HandleRef = slot.NextHandleRef;
             }
+            var factory = slot.NextFactory;
+            slot.LastDeps = slot.NextDeps;
+            slot.Factory = factory;
+            slot.NextFactory = null;
             if (slot.NextNeedsRecompute)
             {
-                slot.Handle = slot.NextFactory();
+                try
+                {
+                    slot.Handle = factory();
+                }
+                catch (Exception exception)
+                {
+                    // Handed to the boundaries as a layout effect's error is (HookEffectExecutor). The parent ref is
+                    // emptied for the layout effects after it in this commit, as React's previous handle is destroyed
+                    // before the create that threw (ImperativeHandleErrorTests).
+                    slot.HandleRef?.Set(null);
+                    ComponentBoundarySearch.PropagateException(fiber, exception);
+                    return;
+                }
             }
             slot.HandleRef?.Set(slot.Handle);
-            slot.LastDeps = slot.NextDeps;
-            slot.Factory = slot.NextFactory;
-            slot.NextFactory = null;
         }
 
         internal static void CommitBlockerSlots(List<HookBlockerSlot>? slots)
