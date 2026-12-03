@@ -93,8 +93,8 @@ namespace Velvet
 
         private static void CommitDeferred(ReconcilerContext ctx, List<(ComponentFiber fiber, bool mountDoubleInvoke)> pending)
         {
-            // Clear in a finally so a throwing effect (e.g. an imperative-handle factory, which is unguarded
-            // user code) does not leave entries to accumulate / re-run on the next drain.
+            // Clear in a finally so an exception leaving the commit does not leave entries to accumulate / re-run on
+            // the next drain.
             var roots = ctx.BufferPool.RentCommitEntryList();
             try
             {
