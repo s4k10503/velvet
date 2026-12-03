@@ -15,7 +15,10 @@ namespace Velvet
         private readonly VisualElement _spacer;
         private readonly VisualElement _visibleContainer;
         private readonly List<VisualElement?> _slotRows = new();
-        private readonly HashSet<VisualElement> _rowsComingBack = new();
+        private readonly Dictionary<VisualElement, int> _oldSlotOf = new();
+        private readonly List<VisualElement?> _rangeOccupants = new();
+        private readonly HashSet<VisualElement> _rowsInRange = new();
+        private readonly HashSet<VisualElement> _rowsStaying = new();
         private readonly IReconcilerBridge _reconciler;
         // The fiber that rendered V.VirtualList, which the rows parent under; null where no component was rendering
         // it. DetachedHost is null only for a controller a unit test builds directly, whose rows render under no
@@ -669,30 +672,52 @@ namespace Velvet
             _lastRenderedIndex = -1;
         }
 
-        // Repopulates _visibleContainer from newElements at its new scroll offset. What holds each row's slot goes and
-        // comes back; what holds no slot of its own (LogicalChildSlots.IsInvisible) is left standing — a row
+        // Places newElements in _visibleContainer at the range's new offset as React places a list's children: a row the
+        // range keeps stays in the list, never leaving the panel, unless a row staying ahead of it in the range stood
+        // after it in the list (React's lastPlacedIndex); a row new to the range, or one that order moves, is put at its
+        // slot. What holds no slot of its own (LogicalChildSlots.IsInvisible) is left standing — a row
         // FiberZLayerCoordinator relocated, whose placeholder holds its slot, an element retired for the end of the
-        // range or of the pass it renders in to release, and a band or layer hosted beside a row, which its attach
-        // callback puts beside the row again as the row comes back onto the panel. The coordinator arranges the
-        // relocated rows again at that same end.
+        // range or of the pass it renders in to release, and a band or layer hosted beside a row. A row put at a slot
+        // lands after what the row before it hosts after itself (LogicalChildSlots.ToPhysical), and a moved row's own
+        // band and layer go back beside it from its attach callback. A backdrop layer, which stands before its row, is
+        // left ahead of a row put at that row's slot and is placed again where the range or its pass ends
+        // (BackdropFilterLayer.DrainPendingPlacements), and the coordinator arranges the relocated rows again at that
+        // same end.
         private void RebuildVisibleContainer(int newFirst, int newCount, VisualElement[] newElements)
         {
             _reconciler.BeginRowPlacementForController(_visibleContainer);
             // MUTANT_SURVIVES(unreachable, line removed): _slotRows is read and written only in this method and the Clear after the removal loop empties it on every exit but an exception out of that loop, so it enters empty, and ChildListWrites.Rows appends rather than clears.
             _slotRows.Clear();
             ChildListWrites.Rows(_visibleContainer, 0, ChildListWrites.RenderedCount(_visibleContainer), _slotRows);
-            // A row the range keeps goes and comes back below, so only one leaving the range is removed for the host
-            // (ChildListWrites.RemovalOwnerScope): what the round trip of a kept row throws is not handed to the host's
-            // boundary, which would replace the list with its fallback for a row that stays in the range.
-            _rowsComingBack.Clear();
+            _oldSlotOf.Clear();
+            for (var i = 0; i < _slotRows.Count; i++)
+            {
+                if (_slotRows[i] is { } row) _oldSlotOf[row] = i;
+            }
+            _rangeOccupants.Clear();
+            _rowsInRange.Clear();
+            _rowsStaying.Clear();
+            var lastStaying = -1;
             for (var i = 0; i < newCount; i++)
             {
-                if (newElements[i] != null) _rowsComingBack.Add(_reconciler.SlotOccupantForController(newElements[i]));
+                var occupant = newElements[i] != null ? _reconciler.SlotOccupantForController(newElements[i]) : null;
+                _rangeOccupants.Add(occupant);
+                if (occupant == null) continue;
+                _rowsInRange.Add(occupant);
+                // MUTANT_SURVIVES(equivalent, boundary): the slots _oldSlotOf maps to are distinct and none is -1, so was never equals lastStaying.
+                if (_oldSlotOf.TryGetValue(occupant, out var was) && was > lastStaying)
+                {
+                    _rowsStaying.Add(occupant);
+                    lastStaying = was;
+                }
             }
+            // Only a row leaving the range is removed with the host as its owner (ChildListWrites.RemovalOwnerScope): a
+            // moved row stays in the range.
             for (var i = _slotRows.Count - 1; i >= 0; i--)
             {
                 if (_slotRows[i] is not { } row) continue;
-                if (_rowsComingBack.Contains(row))
+                if (_rowsStaying.Contains(row)) continue;
+                if (_rowsInRange.Contains(row))
                 {
                     ChildListWrites.Remove(_visibleContainer, row);
                     continue;
@@ -709,15 +734,17 @@ namespace Velvet
             container.bottom = _horizontal ? 0 : StyleKeyword.Null;
             container.right = _horizontal ? StyleKeyword.Null : 0;
 
+            // The rows staying are what the list holds now, in the range's order, so each slot before the one a row is
+            // put at already holds the row the range gives it.
+            var slot = 0;
             for (var i = 0; i < newCount; i++)
             {
-                if (newElements[i] != null)
-                {
-                    var length = (float)(OffsetOf(newFirst + i + 1) - OffsetOf(newFirst + i));
-                    if (_horizontal) newElements[i].style.width = length;
-                    else newElements[i].style.height = length;
-                    ChildListWrites.Add(_visibleContainer, _reconciler.SlotOccupantForController(newElements[i]));
-                }
+                if (_rangeOccupants[i] is not { } occupant) continue;
+                var length = (float)(OffsetOf(newFirst + i + 1) - OffsetOf(newFirst + i));
+                if (_horizontal) newElements[i].style.width = length;
+                else newElements[i].style.height = length;
+                if (!_rowsStaying.Contains(occupant)) ChildListWrites.InsertAtSlot(_visibleContainer, slot, occupant);
+                slot++;
             }
             _reconciler.EndRowPlacementForController(_visibleContainer);
         }

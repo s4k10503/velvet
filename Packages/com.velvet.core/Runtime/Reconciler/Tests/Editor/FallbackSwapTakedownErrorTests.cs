@@ -28,8 +28,7 @@ namespace Velvet.Tests
     /// component whose update removed the element and the one that rendered it takes the error, from the flat path and
     /// the general walk alike, and so does a boundary taking down its own fallback, and one above the component rendering
     /// a <c>V.VirtualList</c> whose row an update drops, an update empties the list of, a scroll takes out, or a scroll's
-    /// range that fails to render clears; what a row a scroll keeps throws as the list puts it back is thrown out of the
-    /// scroll. A removal a later drain makes under another boundary still goes to that one. The boundary above also takes
+    /// range that fails to render clears. A removal a later drain makes under another boundary still goes to that one. The boundary above also takes
     /// what the takedown threw where it caught the fallback's error in a walk, its own render's or one expanding it; the
     /// component stack of such an error starts at the component that threw it.
     /// </summary>
@@ -755,8 +754,7 @@ namespace Velvet.Tests
 
         private sealed record Items(string[] Names);
 
-        // R1 alone throws, so which rows a range keeps decides whether a case has the thrower leave or stay:
-        // RebuildVisibleContainer takes out and puts back every row it keeps as well as removing the ones that leave.
+        // R1 alone throws, so which rows a range keeps decides whether a case has the thrower leave or stay.
         private static VNode ARowFor(string item)
             => item == "R1" ? V.Custom<DetachThrower>(name: item, key: item) : V.Div(name: item, key: item);
 
@@ -835,24 +833,23 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("caught:C:detach:R1"));
         }
 
-        // GREEN_ON_BASE(characterization): the base throws a kept row's detach error out of the range it renders,
-        // and the owner a row leaving the range is removed for must not reach a row the range keeps.
         [Test]
-        public void Given_ABoundaryAboveTheComponentRenderingAList_When_AScrollKeepsARowThatThrowsAsItDetaches_Then_TheErrorLeavesTheScroll()
+        public void Given_ABoundaryAboveTheComponentRenderingAList_When_AScrollKeepsARowThatThrowsAsItDetaches_Then_NothingIsThrownOrCaught()
         {
             // Arrange
             var log = new EventLog();
             using var mounted = Mount(log, V.Component(HoldsAListRendererOfThreeRows, key: "c"));
             ShowTheListsRows(mounted, scrollY: 0f, rows: 2);
             mounted.DrainForTest();
+            var shown = _mountPoint.Q<DetachThrower>("R1") != null;
             log.Clear();
 
             // Act
             RecordingWhatItThrows(() => ShowTheListsRows(mounted, scrollY: 0f, rows: 3), log.Add);
             RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
 
-            // Assert
-            Assert.That(log.ToString(), Is.EqualTo("threw:detach:R1"));
+            // Assert — where the list never showed the row there was nothing to keep, so that reads as a sentinel
+            Assert.That(shown ? log.ToString() : "R1 was never shown", Is.EqualTo(""));
         }
 
         [Component]
