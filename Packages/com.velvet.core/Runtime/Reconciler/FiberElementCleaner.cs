@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Runtime.ExceptionServices;
 using UnityEngine.UIElements;
 
@@ -893,13 +894,11 @@ namespace Velvet
             ExceptionDispatchInfo? first = null;
             foreach (var (real, poolable, root, owner) in retired)
             {
-                // Read ahead of ForgetRetired, which drops the note with the role.
-                var detachSent = FiberZLayerCoordinator.DetachSent(real);
                 FiberZLayerCoordinator.ForgetRetired(real);
                 // Taken off the panel with a container whose removal threw after the real's own detach went out: removing
                 // it again would send that detach a second time. One the throw stopped short of still names the panel
                 // (DisposeDetachErrorTests' engine case pins that), and is removed again, which sends it once.
-                if (detachSent && ChildListWrites.RemovalThrewAbove(real)) continue;
+                if (ChildListWrites.RemovalThrewAbove(real) && DetachBegan(real)) continue;
                 try
                 {
                     ChildListWrites.RemoveFromHierarchy(real);
@@ -915,6 +914,19 @@ namespace Velvet
             }
             first?.Throw();
         }
+
+        // Read off the flag UI Toolkit sets on an element before it sends the element's DetachFromPanelEvent and clears
+        // as the element attaches, rather than off a detach callback of Velvet's own: a callback the element's constructor
+        // registers runs ahead of any Velvet adds in the same phase, and one that throws stops the dispatch short of the
+        // rest. DisposeDetachErrorTests' case of a z-* element whose trickle-down detach callback throws fails where the
+        // reading is a callback's. False where the engine no longer has the flag, which removes the element again.
+        private static bool DetachBegan(VisualElement element)
+            => (Convert.ToInt64(s_elementFlags?.GetValue(element)) & s_detachedDataSource) != 0;
+
+        private static readonly FieldInfo? s_elementFlags = EngineMember.ElementFlags.ResolveField();
+
+        private static readonly long s_detachedDataSource =
+            EngineMember.DetachedDataSourceFlag.ResolveField()?.GetValue(null) is { } flag ? Convert.ToInt64(flag) : 0;
 
         // Recursively cleans up the descendants of an element. DOM operations are the caller's
         // responsibility. Applies the same processing order as CleanupElement to each

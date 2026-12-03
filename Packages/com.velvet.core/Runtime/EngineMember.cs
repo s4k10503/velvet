@@ -49,6 +49,14 @@ namespace Velvet
 
         internal static readonly EngineMember FocusPseudoState = Field(UIElements, PseudoStatesType, "Focus", PseudoStatesShape);
 
+        // FiberElementCleaner.DetachBegan.
+        private const string VisualElementFlagsShape = "enum:UnityEngine.UIElements.VisualElementFlags";
+
+        internal static readonly EngineMember ElementFlags = Field(UIElements, VisualElementType, "m_Flags", VisualElementFlagsShape);
+
+        internal static readonly EngineMember DetachedDataSourceFlag =
+            Field(UIElements, "UnityEngine.UIElements.VisualElementFlags", "DetachedDataSource", VisualElementFlagsShape);
+
         // DndActiveDrag's claim on a move, which a reorderable collection view's dragger and a touch ScrollView read.
         internal static readonly EngineMember PointerMoveHandledByDraggable = WrittenProperty(UIElements,
             "UnityEngine.UIElements.PointerMoveEvent", "isHandledByDraggable", "System.Boolean");
