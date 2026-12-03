@@ -1077,7 +1077,7 @@ namespace Velvet.Tests
             {
                 host.Root.Q<Button>("bump-item-1").SimulateClick();
             }
-            catch (InvalidOperationException)
+            catch (BoundaryCaughtSignal)
             {
             }
         }
@@ -1210,6 +1210,45 @@ namespace Velvet.Tests
 
             // Assert — one more on each later pass where a range handed on rendered the row again
             Assert.That(s_rowHandleRuns, Is.EqualTo(1));
+        }
+
+        // The click's commit scrolls and queues another update, whose render throws once, so the range the scroll asked
+        // for is handed to the root's next frame; the fifth row throws as that range mounts it.
+        [Component]
+        private static VNode ScrollsItsListThenItsFifthRowThrows(string item)
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            Hooks.UseLayoutEffect((Func<Action>)(() =>
+            {
+                if (tick != 1) return null!;
+                s_rowListRef.Current.ScrollToItem(1, VirtualListAlign.Start);
+                setTick.Invoke(2);
+                return null!;
+            }), new object[] { tick });
+            if (item == "item-4") throw Escape();
+            if (tick > 1 && s_rowThrows)
+            {
+                s_rowThrows = false;
+                throw Escape();
+            }
+            return V.Button(name: "bump-" + item, text: item, onClick: () => setTick.Invoke(1));
+        }
+
+        // GREEN_ON_BASE(refactor): the exceptions now leave renders, since a handle factory's reaches the root.
+        [Test]
+        public void Given_AHandedOnRangeWhoseNewRowThrowsAsItMounts_When_ThePanelRunsAPass_Then_ThePanelsOtherScheduledWorkHasRun()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Exception, new Regex("BoundaryCaughtSignal"));
+            using var host = new HeadlessEditorPanelHost();
+            using var mounted = MountARowThatScrollsItsList(host, item => V.Component(ScrollsItsListThenItsFifthRowThrows, item));
+            ClickTheSecondRowThenScheduleOtherWork(host);
+
+            // Act
+            DrivePasses(host, 1);
+
+            // Assert
+            Assert.That(s_otherWorkRan, Is.True);
         }
 
         private static VelvetTaskCompletionSource<string> s_read = null!;
