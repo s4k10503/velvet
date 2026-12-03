@@ -122,7 +122,7 @@ the stylesheet reads that spell their values ([styling-custom-properties.md](sty
 panel's hierarchy-change event with the kinds of change it announces, on which a `group-*:` or `peer-*:` consumer
 hears a source that code outside a render adds ([styling-variants.md](styling-variants.md)), a layout node's
 clear and insert of its children, which lay a relocated `z-*` or `order-*` element out at its place in flex order
-([styling-z-index.md](styling-z-index.md)), the flag that tells whether an element's detach from its panel has begun,
+([styling-z-index.md](styling-z-index.md)), the flag an element carries from the start of its detach from a panel (and before its first attach) until it attaches,
 which decides whether a relocated `z-*` element a removal that threw left standing is removed again, and the viewport, projection, clip rectangle, stencil reference and mask
 depth the renderer draws an immediate-mode element under, which place a
 [backdrop filter](styling-filters.md#backdrop-filters) on the pixels beneath its element, and whether an element clips
