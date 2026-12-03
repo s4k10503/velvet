@@ -731,9 +731,17 @@ namespace Velvet.Tests
             Assert.That(listedBefore ? OwingTheSyncLane().Contains(scheduler) : (bool?)null, Is.False);
         }
 
-        private static readonly Ref<string> s_throwingHandle = new();
         private static StateUpdater<int> s_setThrower;
 
+        // What leaves a drain here: a handle factory's exception reaches the root instead. The render that throws
+        // leaves the update it was rendering queued.
+        private static BoundaryCaughtSignal Escape()
+            => new(null!, Array.Empty<VNode>(), null, new InvalidOperationException("render failed"),
+                new ErrorInfo(string.Empty));
+
+        private static bool s_threw;
+
+        // Its first update's commit holds a mount and queues another, whose render throws once.
         [Component]
         private static VNode MountsQueuesAndThrows()
         {
@@ -741,24 +749,27 @@ namespace Velvet.Tests
             s_setThrower = setTick;
             Hooks.UseLayoutEffect((Func<Action>)(() =>
             {
-                if (tick > 0) s_mountedFromCommits.Add(V.Mount(new VisualElement(), V.Label(text: "mounted")));
+                if (tick != 1) return null!;
+                s_mountedFromCommits.Add(V.Mount(new VisualElement(), V.Label(text: "mounted")));
+                setTick.Invoke(2);
                 return null!;
             }), new object[] { tick });
-            Hooks.UseImperativeHandle(s_throwingHandle, () =>
+            if (tick > 1 && !s_threw)
             {
-                if (tick == 0) return "handle";
-                setTick.Invoke(tick + 1);
-                throw new InvalidOperationException("handle failed");
-            });
+                s_threw = true;
+                throw Escape();
+            }
             return V.Label(text: "thrower");
         }
 
         // The held mount makes the release proceed past an entry the exception is leaving, whose own root owes the sync
-        // lane for the update the factory queued.
+        // lane for the update the throw left queued.
+        // GREEN_ON_BASE(refactor): the exception now leaves a render, since a handle factory's reaches the root.
         [Test]
         public void Given_ADrainThatHoldsAMountAndThrowsAfterQueueingItsOwnUpdate_When_TheExceptionLeaves_Then_TheUpdateIsStillQueued()
         {
-            // Arrange
+            // Arrange — the update renders without throwing a second time, so a release draining the root takes it
+            s_threw = false;
             var thrower = V.Mount(new VisualElement(), V.Component(MountsQueuesAndThrows));
             _roots.Add(thrower);
             var scheduler = thrower.GetSchedulerForTest();
@@ -769,7 +780,7 @@ namespace Velvet.Tests
             {
                 scheduler.DrainImmediateForTest();
             }
-            catch (InvalidOperationException)
+            catch (BoundaryCaughtSignal)
             {
             }
 
@@ -777,6 +788,7 @@ namespace Velvet.Tests
             Assert.That(scheduler.ImmediatePendingCount, Is.EqualTo(1));
         }
 
+        // Its first commit queues an update, whose render throws every time.
         [Component]
         private static VNode QueuesAndThrowsFromItsFirstCommit()
         {
@@ -784,16 +796,18 @@ namespace Velvet.Tests
             var root = FiberAmbientStack.Current!;
             while (root.Parent != null) root = root.Parent;
             s_rootAMountThrewOutOf = root;
-            Hooks.UseImperativeHandle(s_throwingHandle, () =>
+            Hooks.UseLayoutEffect((Func<Action>)(() =>
             {
-                setTick.Invoke(tick + 1);
-                throw new InvalidOperationException("handle failed");
-            });
+                if (tick == 0) setTick.Invoke(1);
+                return null!;
+            }), new object[] { tick });
+            if (tick > 0) throw Escape();
             return V.Label(text: "thrower");
         }
 
-        // V.Mount's entry is the one an exception is leaving here: the first commit threw before the mount's own closing
-        // flush, with its update owed the sync lane.
+        // V.Mount's entry is the one an exception is leaving here: the render of the update its first commit queued
+        // threw, with that update owed the sync lane again.
+        // GREEN_ON_BASE(refactor): the exception now leaves a render, since a handle factory's reaches the root.
         [Test]
         public void Given_AMountWhoseFirstCommitThrowsAfterQueueingAnUpdate_When_TheExceptionLeavesVMount_Then_NothingIsLogged()
         {
@@ -805,7 +819,7 @@ namespace Velvet.Tests
             {
                 mount();
             }
-            catch (InvalidOperationException)
+            catch (BoundaryCaughtSignal)
             {
             }
 
@@ -816,22 +830,18 @@ namespace Velvet.Tests
         private static StateUpdater<int> s_setQueuesAndThrows;
 
         private static ComponentFiber s_queuesAndThrowsFiber = null!;
-        private static int s_queuesAndThrowsTick;
+        private static int s_queuesAndThrowsUpdateRenders;
 
+        // Every render of an update throws, leaving the update queued.
         [Component]
         private static VNode QueuesAndThrowsOnEveryUpdate()
         {
             var (tick, setTick) = Hooks.UseState(0);
             s_setQueuesAndThrows = setTick;
             s_queuesAndThrowsFiber = FiberAmbientStack.Current!;
-            s_queuesAndThrowsTick = tick;
-            Hooks.UseImperativeHandle(s_throwingHandle, () =>
-            {
-                if (tick == 0) return "handle";
-                setTick.Invoke(tick + 1);
-                throw new InvalidOperationException("handle failed");
-            });
-            return V.Label(text: "thrower");
+            if (tick == 0) return V.Label(text: "thrower");
+            s_queuesAndThrowsUpdateRenders++;
+            throw Escape();
         }
 
         private static int ThrowingDrainsOf(FiberBatchScheduler scheduler)
@@ -841,11 +851,13 @@ namespace Velvet.Tests
 
         // The held flush's own entry is the one the exception leaves, inside the release, whose root it leaves owing the
         // sync lane for the update the factory queued.
+        // GREEN_ON_BASE(refactor): the exception now leaves a render, since a handle factory's reaches the root.
         [Test]
         public void Given_AHeldFlushWhoseDrainThrowsAfterQueueingSyncLaneWork_When_ThePassEnds_Then_ItsRootHasThrownOnce()
         {
             // Arrange — the throw is logged where the release runs the held flush
-            LogAssert.Expect(LogType.Exception, new Regex("handle failed"));
+            LogAssert.Expect(LogType.Exception, new Regex("BoundaryCaughtSignal"));
+            s_queuesAndThrowsUpdateRenders = 0;
             var thrower = V.Mount(new VisualElement(), V.Component(QueuesAndThrowsOnEveryUpdate));
             _roots.Add(thrower);
             var scheduler = thrower.GetSchedulerForTest();
@@ -861,11 +873,13 @@ namespace Velvet.Tests
             Assert.That(ThrowingDrainsOf(scheduler), Is.EqualTo(1));
         }
 
+        // GREEN_ON_BASE(refactor): the exception now leaves a render, since a handle factory's reaches the root.
         [Test]
         public void Given_AHeldFlushOfARootThatThrows_When_AHeldFlushOfItsFiberFollows_Then_ThatFiberIsNotRenderedAgain()
         {
             // Arrange — the throw is logged where the release runs the held flush
-            LogAssert.Expect(LogType.Exception, new Regex("handle failed"));
+            LogAssert.Expect(LogType.Exception, new Regex("BoundaryCaughtSignal"));
+            s_queuesAndThrowsUpdateRenders = 0;
             var thrower = V.Mount(new VisualElement(), V.Component(QueuesAndThrowsOnEveryUpdate));
             _roots.Add(thrower);
             var scheduler = thrower.GetSchedulerForTest();
@@ -879,14 +893,16 @@ namespace Velvet.Tests
             });
 
             // Assert — 2 where the release rendered the fiber again
-            Assert.That(s_queuesAndThrowsTick, Is.EqualTo(1));
+            Assert.That(s_queuesAndThrowsUpdateRenders, Is.EqualTo(1));
         }
 
+        // GREEN_ON_BASE(refactor): the exception now leaves a render, since a handle factory's reaches the root.
         [Test]
         public void Given_AHeldFlushOfARootThatThrows_When_AHeldDrainOfItsTransitionTierFollows_Then_ItsFiberIsNotRenderedAgain()
         {
             // Arrange — the throw is logged where the release runs the held flush
-            LogAssert.Expect(LogType.Exception, new Regex("handle failed"));
+            LogAssert.Expect(LogType.Exception, new Regex("BoundaryCaughtSignal"));
+            s_queuesAndThrowsUpdateRenders = 0;
             var thrower = V.Mount(new VisualElement(), V.Component(QueuesAndThrowsOnEveryUpdate));
             _roots.Add(thrower);
             var scheduler = thrower.GetSchedulerForTest();
@@ -901,7 +917,7 @@ namespace Velvet.Tests
             });
 
             // Assert — 2 where the Transition tier's drain rendered the fiber again
-            Assert.That(s_queuesAndThrowsTick, Is.EqualTo(1));
+            Assert.That(s_queuesAndThrowsUpdateRenders, Is.EqualTo(1));
         }
 
         private static bool s_childsEffectRan;
@@ -926,9 +942,10 @@ namespace Velvet.Tests
         }
 
         private static StateUpdater<int> s_setChildMounter;
+        private static StateUpdater<int> s_setSiblingThrower;
 
         [Component]
-        private static VNode MountsAnEffectChildHoldsARootAndThrows()
+        private static VNode MountsAnEffectChildAndHoldsARoot()
         {
             var (tick, setTick) = Hooks.UseState(0);
             s_setChildMounter = setTick;
@@ -937,25 +954,35 @@ namespace Velvet.Tests
                 if (tick > 0) s_mountedFromCommits.Add(V.Mount(new VisualElement(), V.Component(ReadsWhetherTheChildsEffectRan)));
                 return null!;
             }), new object[] { tick });
-            Hooks.UseImperativeHandle(s_throwingHandle, () =>
-            {
-                if (tick == 0) return "handle";
-                setTick.Invoke(tick + 1);
-                throw new InvalidOperationException("handle failed");
-            });
             return V.Div(children: tick > 0 ? new VNode[] { V.Component(EffectChild, key: "child") } : Array.Empty<VNode>());
+        }
+
+        // Rendered after its sibling in the drain's pass, whose commit still runs as the exception leaves the drain.
+        [Component]
+        private static VNode ThrowsOnEveryUpdate()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_setSiblingThrower = setTick;
+            if (tick > 0) throw Escape();
+            return V.Label(text: "thrower");
         }
 
         private FiberBatchScheduler MountTheChildMounterWithAnUpdateQueued()
         {
-            var thrower = V.Mount(new VisualElement(), V.Component(MountsAnEffectChildHoldsARootAndThrows));
+            var thrower = V.Mount(new VisualElement(), V.Div(children: new VNode[]
+            {
+                V.Component(MountsAnEffectChildAndHoldsARoot, key: "mounter"),
+                V.Component(ThrowsOnEveryUpdate, key: "thrower"),
+            }));
             _roots.Add(thrower);
             s_childsEffectRan = false;
             s_mountedSaw = null;
             s_setChildMounter.Invoke(1);
+            s_setSiblingThrower.Invoke(1);
             return thrower.GetSchedulerForTest();
         }
 
+        // GREEN_ON_BASE(refactor): the exception now leaves a render, since a handle factory's reaches the root.
         [Test]
         public void Given_AThrowingDrainThatLeftAnInlineChildsEffectPending_When_ItsReleaseRunsAHeldMount_Then_ItsRootHasThrownOnce()
         {
@@ -967,7 +994,7 @@ namespace Velvet.Tests
             {
                 scheduler.DrainImmediateForTest();
             }
-            catch (InvalidOperationException)
+            catch (BoundaryCaughtSignal)
             {
             }
 
@@ -975,6 +1002,7 @@ namespace Velvet.Tests
             Assert.That(ThrowingDrainsOf(scheduler), Is.EqualTo(1));
         }
 
+        // GREEN_ON_BASE(refactor): the exception now leaves a render, since a handle factory's reaches the root.
         [Test]
         public void Given_AThrowingDrainThatLeftAnInlineChildsEffectPending_When_ItsReleaseRunsAHeldMount_Then_TheEffectRanBeforeTheMountRendered()
         {
@@ -986,7 +1014,7 @@ namespace Velvet.Tests
             {
                 scheduler.DrainImmediateForTest();
             }
-            catch (InvalidOperationException)
+            catch (BoundaryCaughtSignal)
             {
             }
 
@@ -1054,33 +1082,20 @@ namespace Velvet.Tests
             }
         }
 
+        // The root unmounts at the handle's throw, as React's does for an error no boundary catches.
         [Test]
         public void Given_ARowWhoseLayoutEffectScrollsItsListAndWhoseHandleThrows_When_ItsClickReturns_Then_TheHandleHasRunOnce()
         {
             // Arrange
+            LogAssert.Expect(LogType.Exception, new Regex("handle failed"));
             using var host = new HeadlessEditorPanelHost();
             using var mounted = MountARowThatScrollsItsList(host, item => V.Component(ScrollsItsListThenThrowsOnce, item));
 
             // Act
             ClickTheSecondRow(host);
 
-            // Assert — 2 where the release's range rendered the update the handle queued
+            // Assert — 2 where something rendered the update the handle queued
             Assert.That(s_rowHandleRuns, Is.EqualTo(1));
-        }
-
-        [Test]
-        public void Given_ARowWhoseLayoutEffectScrollsItsListAndWhoseHandleThrows_When_TheRootsNextFrameRuns_Then_TheRangeTheScrollerAsksForHasRendered()
-        {
-            // Arrange
-            using var host = new HeadlessEditorPanelHost();
-            using var mounted = MountARowThatScrollsItsList(host, item => V.Component(ScrollsItsListThenThrowsOnce, item));
-            ClickTheSecondRow(host);
-
-            // Act
-            EditorPanelTestHelpers.DriveSchedulerOnce(host.Panel);
-
-            // Assert — null where the release dropped the range rather than handing it to the frame
-            Assert.That(host.Root.Q<Button>("bump-item-4"), Is.Not.Null);
         }
 
         private static bool s_otherWorkRan;
@@ -1129,10 +1144,10 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ARowThatScrollsItsListBackAndForthAndThrowsOnEveryUpdate_When_ThePanelRunsSixPasses_Then_TheHandleHasRunThreeTimes()
+        public void Given_ARowThatScrollsItsListBackAndForthAndThrowsOnEveryUpdate_When_ThePanelRunsSixPasses_Then_TheHandleHasRunOnce()
         {
-            // Arrange — the bound on throwing drains drops the queued update once
-            LogAssert.Expect(LogType.Error, new Regex("in a row threw"));
+            // Arrange — the root unmounts at the first throw and reports it once
+            LogAssert.Expect(LogType.Exception, new Regex("handle failed"));
             using var host = new HeadlessEditorPanelHost();
             using var mounted = MountARowThatScrollsItsList(host, item => V.Component(ScrollsItsListBackAndForthThenThrows, item));
             ClickTheSecondRowThenScheduleOtherWork(host);
@@ -1140,15 +1155,15 @@ namespace Velvet.Tests
             // Act
             DrivePasses(host, 6);
 
-            // Assert — one more on each later pass where the handed-on range runs again
-            Assert.That(s_rowHandleRuns, Is.EqualTo(3));
+            // Assert — more where a later pass rendered the row again
+            Assert.That(s_rowHandleRuns, Is.EqualTo(1));
         }
 
         [Test]
         public void Given_ARowThatScrollsItsListBackAndForthAndThrowsOnEveryUpdate_When_ThePanelRunsSixPasses_Then_ThePanelsOtherScheduledWorkHasRun()
         {
-            // Arrange — the bound on throwing drains drops the queued update once
-            LogAssert.Expect(LogType.Error, new Regex("in a row threw"));
+            // Arrange — the root unmounts at the first throw and reports it once
+            LogAssert.Expect(LogType.Exception, new Regex("handle failed"));
             using var host = new HeadlessEditorPanelHost();
             using var mounted = MountARowThatScrollsItsList(host, item => V.Component(ScrollsItsListBackAndForthThenThrows, item));
             ClickTheSecondRowThenScheduleOtherWork(host);
@@ -1180,14 +1195,11 @@ namespace Velvet.Tests
             return V.Button(name: "bump-" + item, text: item, onClick: () => setTick.Invoke(1));
         }
 
-        // The handle queues nothing, so no drain of the root throws after the click's: the throws counted are the runs
-        // of the ranges handed on.
+        // The handle queues nothing: what could run it again is a range the scroll handed on.
         [Test]
-        public void Given_ARowWhoseEveryCommitScrollsItsListTheOtherWayAndThrows_When_ThePanelRunsSixPasses_Then_TheHandleHasRunFourTimes()
+        public void Given_ARowWhoseEveryCommitScrollsItsListTheOtherWayAndThrows_When_ThePanelRunsSixPasses_Then_TheHandleHasRunOnce()
         {
-            // Arrange — each of the three handed-on ranges that run logs what it throws
-            LogAssert.Expect(LogType.Exception, new Regex("handle failed"));
-            LogAssert.Expect(LogType.Exception, new Regex("handle failed"));
+            // Arrange — the root unmounts at the click's throw and reports it once
             LogAssert.Expect(LogType.Exception, new Regex("handle failed"));
             using var host = new HeadlessEditorPanelHost();
             using var mounted = MountARowThatScrollsItsList(host, item => V.Component(ScrollsItsListTheOtherWayOnEveryCommitThenThrows, item));
@@ -1196,43 +1208,8 @@ namespace Velvet.Tests
             // Act
             DrivePasses(host, 6);
 
-            // Assert — one more on each later pass where a range handed on runs again
-            Assert.That(s_rowHandleRuns, Is.EqualTo(4));
-        }
-
-        [Component]
-        private static VNode ScrollsItsListThenItsFifthRowThrows(string item)
-        {
-            var (tick, setTick) = Hooks.UseState(0);
-            Hooks.UseLayoutEffect((Func<Action>)(() =>
-            {
-                if (tick == 1) s_rowListRef.Current.ScrollToItem(1, VirtualListAlign.Start);
-                return null!;
-            }), new object[] { tick });
-            Hooks.UseImperativeHandle(s_rowHandle, () =>
-            {
-                if (item == "item-4") throw new InvalidOperationException("row 4 failed");
-                if (tick == 0 || !s_rowThrows) return item;
-                s_rowThrows = false;
-                throw new InvalidOperationException("handle failed");
-            });
-            return V.Button(name: "bump-" + item, text: item, onClick: () => setTick.Invoke(1));
-        }
-
-        [Test]
-        public void Given_AHandedOnRangeWhoseNewRowThrowsAsItMounts_When_ThePanelRunsAPass_Then_ThePanelsOtherScheduledWorkHasRun()
-        {
-            // Arrange
-            LogAssert.Expect(LogType.Exception, new Regex("row 4 failed"));
-            using var host = new HeadlessEditorPanelHost();
-            using var mounted = MountARowThatScrollsItsList(host, item => V.Component(ScrollsItsListThenItsFifthRowThrows, item));
-            ClickTheSecondRowThenScheduleOtherWork(host);
-
-            // Act
-            DrivePasses(host, 1);
-
-            // Assert
-            Assert.That(s_otherWorkRan, Is.True);
+            // Assert — one more on each later pass where a range handed on rendered the row again
+            Assert.That(s_rowHandleRuns, Is.EqualTo(1));
         }
 
         private static VelvetTaskCompletionSource<string> s_read = null!;
@@ -1251,32 +1228,31 @@ namespace Velvet.Tests
         private static VNode SuspendsOnTheRead()
             => V.Suspense(fallback: V.Label(text: "loading"), children: new VNode[] { V.Component(ReadsTheResource) });
 
+        // Its first update's commit resolves the read and queues another update, whose render throws every time.
         [Component]
-        private static VNode ResolvesTheReadThenThrows(int resolvesAt)
+        private static VNode ResolvesTheReadThenThrows()
         {
             var (tick, setTick) = Hooks.UseState(0);
             s_setResolver = setTick;
             Hooks.UseLayoutEffect((Func<Action>)(() =>
             {
-                if (tick == resolvesAt) s_read.TrySetResult("read");
+                if (tick != 1) return null!;
+                s_read.TrySetResult("read");
+                setTick.Invoke(2);
                 return null!;
-            }), new object[] { tick, resolvesAt });
-            Hooks.UseImperativeHandle(s_throwingHandle, () =>
-            {
-                if (tick == 0) return "handle";
-                setTick.Invoke(tick + 1);
-                throw new InvalidOperationException("handle failed");
-            });
+            }), new object[] { tick });
+            if (tick > 1) throw Escape();
             return V.Div(children: new VNode[] { V.Component(SuspendsOnTheRead) });
         }
 
+        // GREEN_ON_BASE(refactor): the exception now leaves a render, since a handle factory's reaches the root.
         [Test]
         public void Given_ADrainThatThrowsAfterResolvingARead_When_TheExceptionLeaves_Then_TheReaderHasNotRenderedItsValue()
         {
             // Arrange
             s_read = new VelvetTaskCompletionSource<string>();
             s_readsReturned = 0;
-            var thrower = V.Mount(new VisualElement(), V.Component(ResolvesTheReadThenThrows, 1));
+            var thrower = V.Mount(new VisualElement(), V.Component(ResolvesTheReadThenThrows));
             _roots.Add(thrower);
             var scheduler = thrower.GetSchedulerForTest();
             s_setResolver.Invoke(1);
@@ -1286,7 +1262,7 @@ namespace Velvet.Tests
             {
                 scheduler.DrainImmediateForTest();
             }
-            catch (InvalidOperationException)
+            catch (BoundaryCaughtSignal)
             {
             }
 
@@ -1294,30 +1270,31 @@ namespace Velvet.Tests
             Assert.That(s_readsReturned, Is.EqualTo(0));
         }
 
-        // The handle queues another update from every update's commit, so the drain this makes throws first and the
-        // root's frame drains go on throwing until the bound drops the update.
-        private static MountedTree MountARunawayThatResolvesTheReadAt(HeadlessEditorPanelHost host, int tick)
+        // The update the throw leaves queued throws on every render, so the drain this makes throws first and the root's
+        // frame drains go on throwing until the bound drops the update.
+        private static MountedTree MountARunawayThatResolvesTheRead(HeadlessEditorPanelHost host)
         {
             s_read = new VelvetTaskCompletionSource<string>();
-            var thrower = V.Mount(host.Root, V.Component(ResolvesTheReadThenThrows, tick));
+            var thrower = V.Mount(host.Root, V.Component(ResolvesTheReadThenThrows));
             s_setResolver.Invoke(1);
             try
             {
                 thrower.GetSchedulerForTest().DrainImmediateForTest();
             }
-            catch (InvalidOperationException)
+            catch (BoundaryCaughtSignal)
             {
             }
             return thrower;
         }
 
+        // GREEN_ON_BASE(refactor): the exception now leaves a render, since a handle factory's reaches the root.
         [Test]
         public void Given_ARunawayDrainThatResolvedARead_When_TheRootsFramesRun_Then_TheReaderShowsItsValue()
         {
             // Arrange — the bound on throwing drains drops the runaway's queued update once
             LogAssert.Expect(LogType.Error, new Regex("in a row threw"));
             using var host = new HeadlessEditorPanelHost();
-            using var thrower = MountARunawayThatResolvesTheReadAt(host, 1);
+            using var thrower = MountARunawayThatResolvesTheRead(host);
 
             // Act
             DrivePasses(host, 6);
@@ -1326,28 +1303,11 @@ namespace Velvet.Tests
             Assert.That(host.Root.Q<Label>("read")?.text, Is.EqualTo("read"));
         }
 
-        // The third throw resolves the read and reaches the bound, so the release that hands the resolve on runs with the
-        // count already there.
-        [Test]
-        public void Given_ARunawayDrainThatResolvesAReadAtTheBound_When_TheRootsFramesRun_Then_TheReaderShowsItsValue()
-        {
-            // Arrange — the bound on throwing drains drops the runaway's queued update once
-            LogAssert.Expect(LogType.Error, new Regex("in a row threw"));
-            using var host = new HeadlessEditorPanelHost();
-            using var thrower = MountARunawayThatResolvesTheReadAt(host, 3);
-
-            // Act
-            DrivePasses(host, 6);
-
-            // Assert — null where the release refused to hand the resolve on past the bound
-            Assert.That(host.Root.Q<Label>("read")?.text, Is.EqualTo("read"));
-        }
-
         private static MountedTree s_disposedFromItsCommit = null!;
         private static StateUpdater<int> s_setDisposer;
 
         [Component]
-        private static VNode DisposesItsRootThenThrows()
+        private static VNode DisposesItsRoot()
         {
             var (tick, setTick) = Hooks.UseState(0);
             s_setDisposer = setTick;
@@ -1356,31 +1316,33 @@ namespace Velvet.Tests
                 if (tick > 0) s_disposedFromItsCommit.Dispose();
                 return null!;
             }), new object[] { tick });
-            Hooks.UseImperativeHandle(s_throwingHandle, () =>
-            {
-                if (tick == 0) return "handle";
-                setTick.Invoke(tick + 1);
-                throw new InvalidOperationException("handle failed");
-            });
             return V.Label(text: "disposes");
         }
 
+        // The disposer renders first in the drain's pass and the sibling throws after it, so the disposer's commit runs as
+        // the exception leaves the drain.
+        // GREEN_ON_BASE(refactor): the exception now leaves a render, since a handle factory's reaches the root.
         [Test]
         public void Given_ADrainThatThrowsAfterDisposingItsRoot_When_TheExceptionLeaves_Then_TheRootIsUnmounted()
         {
             // Arrange
             var host = new VisualElement();
-            s_disposedFromItsCommit = V.Mount(host, V.Component(DisposesItsRootThenThrows));
+            s_disposedFromItsCommit = V.Mount(host, V.Div(children: new VNode[]
+            {
+                V.Component(DisposesItsRoot, key: "disposer"),
+                V.Component(ThrowsOnEveryUpdate, key: "thrower"),
+            }));
             _roots.Add(s_disposedFromItsCommit);
             var scheduler = s_disposedFromItsCommit.GetSchedulerForTest();
             s_setDisposer.Invoke(1);
+            s_setSiblingThrower.Invoke(1);
 
             // Act
             try
             {
                 scheduler.DrainImmediateForTest();
             }
-            catch (InvalidOperationException)
+            catch (BoundaryCaughtSignal)
             {
             }
 
@@ -1408,12 +1370,11 @@ namespace Velvet.Tests
             var (tick, setTick) = Hooks.UseState(0);
             s_setCounterReader = setTick;
             s_counterRead = Hooks.UseStore(s_counter, value => value);
-            Hooks.UseImperativeHandle(s_throwingHandle, () =>
+            if (tick > 0 && s_throwOnce)
             {
-                if (tick == 0 || !s_throwOnce) return "handle";
                 s_throwOnce = false;
-                throw new InvalidOperationException("handle failed");
-            });
+                throw Escape();
+            }
             return V.Label(text: "reader");
         }
 
@@ -1436,6 +1397,7 @@ namespace Velvet.Tests
         }
 
         // A drain that threw marks its root for the rest of the release it ended in, here one with nothing else to do.
+        // GREEN_ON_BASE(refactor): the exception now leaves a render, since a handle factory's reaches the root.
         [Test]
         public void Given_ARootWhoseOwnEntryThrew_When_ALaterEntryEndsOwingItsSyncLane_Then_ItIsFlushed()
         {
@@ -1446,7 +1408,7 @@ namespace Velvet.Tests
             {
                 reader.GetSchedulerForTest().DrainImmediateForTest();
             }
-            catch (InvalidOperationException)
+            catch (BoundaryCaughtSignal)
             {
             }
             s_counter.Set(1);
@@ -1459,11 +1421,12 @@ namespace Velvet.Tests
         }
 
         // As above, for a drain a held flush ran, inside a release that went on past it.
+        // GREEN_ON_BASE(refactor): the exception now leaves a render, since a handle factory's reaches the root.
         [Test]
         public void Given_ARootWhoseHeldFlushThrew_When_ALaterEntryEndsOwingItsSyncLane_Then_ItIsFlushed()
         {
             // Arrange — the throw is logged where the release runs the held flush
-            LogAssert.Expect(LogType.Exception, new Regex("handle failed"));
+            LogAssert.Expect(LogType.Exception, new Regex("BoundaryCaughtSignal"));
             var reader = MountTheCounterReader();
             var idle = MountAnIdleButton();
             WalkAsking(() => reader.GetSchedulerForTest().FlushImmediate());
