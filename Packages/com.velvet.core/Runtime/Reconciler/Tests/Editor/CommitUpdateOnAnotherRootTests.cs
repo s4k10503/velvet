@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using UnityEngine;
 using NUnit.Framework;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -14,7 +15,7 @@ namespace Velvet.Tests
     /// whether or not that component already has an update queued, as React gives an update made inside a commit
     /// outside a transition the sync lane whichever root it targets and renders every root's sync work as the commit
     /// ends. An update a transition or a <c>UseEffect</c> makes there takes no sync lane, nor does one made outside
-    /// every commit and handler. A click handler's update on another root
+    /// every commit and handler, after a commit whose error unmounted its root included. A click handler's update on another root
     /// renders where the click's flush ends, and two roots whose layout effects update each other stop at the
     /// nested-update bound without starting again at their next frame.
     /// </summary>
@@ -224,6 +225,40 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(s_shown, Is.Zero);
+        }
+
+        private static readonly Ref<string> s_handle = new();
+
+        // Fails in an imperative-handle factory on its first update, which with no boundary above unmounts the root.
+        [Component]
+        private static VNode ThrowsFromItsCommit()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_setWriter = setTick;
+            Hooks.UseImperativeHandle(s_handle, () =>
+            {
+                if (tick == 1) throw new InvalidOperationException("handle");
+                return "handle";
+            });
+            return V.Div();
+        }
+
+        // A commit whose error unmounted its root must not leave the sync lane given to every update after it.
+        [Test]
+        public void Given_ACommitWhoseErrorUnmountedItsRoot_When_AnotherRootsStateIsSetOutsideEveryCommit_Then_ThatRootOwesNoSyncLane()
+        {
+            // Arrange — the root's default report logs the error
+            LogAssert.Expect(LogType.Exception, "InvalidOperationException: handle");
+            var other = Mount(V.Component(ShowsItsValue));
+            var writer = Mount(V.Component(ThrowsFromItsCommit));
+            s_setWriter.Invoke(1);
+            writer.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            s_setShown.Invoke(1);
+
+            // Assert — null where the root did not take the error
+            Assert.That(writer.Root.CaughtError != null ? other.GetSchedulerForTest().OwesSyncLane : (bool?)null, Is.False);
         }
 
         // GREEN_ON_BASE(characterization): the base gives no sync lane to a second call outside commits and handlers.
