@@ -29,6 +29,15 @@ namespace Velvet
             if (fiber.IsDisposed) return;
             if (slot.Enqueue(action, FiberWorkLoop.HookUpdateLane(fiber)))
             {
+                // After the enqueue, as React's dispatchSetState enqueues the update before scheduling the root. Not
+                // for a passive effect's update, which React's limit only warns of, nor a render-phase update of the
+                // component rendering, which React does not schedule.
+                var context = fiber.Reconciler?.Context;
+                if (context is { PassiveDrainDepth: 0 }
+                    && !(fiber.IsInRenderPhase && ReferenceEquals(FiberAmbientStack.Current, fiber)))
+                {
+                    context.BatchScheduler.ThrowIfNestedUpdateLimitPassed();
+                }
                 FiberWorkLoop.RequestRenderFromHook(fiber);
             }
         }
