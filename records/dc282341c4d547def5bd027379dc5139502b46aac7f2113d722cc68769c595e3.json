@@ -1,0 +1,65 @@
+{
+ "detail": "EditMode: 4 failed in Velvet.Tests.Reconciler.Editor: Given_ADeletionDetachingAPortalWhereThePassesWritesApply_When_ItHasEnded_Then_NoPooledWalkKeepsAnOwnerOfARowItDetached, Given_ADeletedRowHoldingAPortalAheadOfAnotherOnTheTarget_When_ARowAfterBothRendersInThePass_Then_TheOthersRangeStartsWhereTheRemovalLeavesIt, Given_TwoPortalsInADeletedRowAheadOfAnotherOnTheTarget_When_ARowAfterAllRendersInThePass_Then_TheOthersRangeStartsWhereTheRemovalsLeaveIt",
+ "file": "2d868d985206dafdc1f342a2655e1df1fbcaeb23eb6b3063c0daa8f229b82ebf",
+ "killers": [
+  {
+   "case": "Velvet.Tests.DeletionCommitStateTests.Given_ADeletionDetachingAPortalWhereThePassesWritesApply_When_ItHasEnded_Then_NoPooledWalkKeepsAnOwnerOfARowItDetached",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DeletionCommitStateTests.cs": "d8050535878075dc41d5d70cc123a362724f6fad48f2ff10a56941daaa870d56",
+    "Packages/com.velvet.core/TestUtilities/DeletionCommitPool.cs": "9906a3a5111d0c9012dd0a9c09d66ad2b0ff04b7b25056cafe11b88de750ec7e",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PortalDeletionAtApplyTests.Given_ADeletedRowHoldingAPortalAheadOfAnotherOnTheTarget_When_ARowAfterBothRendersInThePass_Then_TheOthersRangeStartsWhereTheRemovalLeavesIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalDeletionAtApplyTests.cs": "db5a6c840a634a4be7e2f13329a2078e28aeb96daabd7f63ad5631643de91e83",
+    "Packages/com.velvet.core/TestUtilities/CallbackRegistryProbe.cs": "4ac8fc3f649426af994aed9c0e339fad2aeaee821bb887625c427dbc49a63792",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PortalDeletionAtApplyTests.Given_TwoPortalsInADeletedRowAheadOfAnotherOnTheTarget_When_ARowAfterAllRendersInThePass_Then_TheOthersRangeStartsWhereTheRemovalsLeaveIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalDeletionAtApplyTests.cs": "db5a6c840a634a4be7e2f13329a2078e28aeb96daabd7f63ad5631643de91e83",
+    "Packages/com.velvet.core/TestUtilities/CallbackRegistryProbe.cs": "4ac8fc3f649426af994aed9c0e339fad2aeaee821bb887625c427dbc49a63792",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.SuspenseHideCommitOrderEventLogTests(UIToolkit).Given_APortalWhoseRegisteredTargetIsMissing_When_ItsPrimarySuspendsAgain_Then_OnlyTheFallbackCommits",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspenseHideCommitOrderEventLogTests.cs": "9fb0b1f6115ec586c87961d31539aa51b964a2a145f0e50acc4516dc7e180feb",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "46964876770",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 26,
+  "line": 129,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DeletionCommit.cs",
+  "shadowed": [
+   "guard removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "verdict": "killed"
+}

@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed among the 67 case(s) that ran the site: Given_ARendererThatPutsANewValueAroundTheRow_When_AMountedRowThenReRendersAlone_Then_TheRowReadsTheNewValue",
+ "file": "325f1fde43160ccc07d1bd1a21c8684a6f3ccbb650a572c1cc28e9b32ce23a57",
+ "killers": [
+  {
+   "case": "Velvet.Tests.DetachedContextReadTests.Given_ARendererThatPutsANewValueAroundTheRow_When_AMountedRowThenReRendersAlone_Then_TheRowReadsTheNewValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DetachedContextReadTests.cs": "76c3eb100e069346a764fcffdfa0179f96040518e36b973c8ba8aad2dcbe22c0",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "46964876770",
+ "mutant": {
+  "after": ";",
+  "before": "row.Note(DetachedHost, under, vnode);",
+  "column": 28,
+  "line": 526,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberVirtualListController.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "verdict": "killed"
+}

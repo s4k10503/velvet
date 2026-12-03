@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed: Given_AnElementTheMountDidNotCreate_When_AWriteNamesItWhileChildrenAreCreated_Then_TheWriteIsRecordedBehindThePass",
+ "file": "df3f8503a2e484f4ab6894f30f3dff98f88b6d12d0882ce572d132b0da33f321",
+ "killers": [
+  {
+   "case": "Velvet.Tests.CreatedContainerHierarchyWriteTests.Given_AnElementTheMountDidNotCreate_When_AWriteNamesItWhileChildrenAreCreated_Then_TheWriteIsRecordedBehindThePass",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/CreatedContainerHierarchyWriteTests.cs": "fe85bf5f60af89bb74ea2f8462a30c5c44891a96757e1c4c0845257099caaf7c"
+   }
+  }
+ ],
+ "measured_by": "46964876770",
+ "mutant": {
+  "after": ";",
+  "before": "s_current = pass;",
+  "column": 12,
+  "line": 562,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "verdict": "killed"
+}
