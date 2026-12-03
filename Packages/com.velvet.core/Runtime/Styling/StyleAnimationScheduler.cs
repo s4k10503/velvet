@@ -389,19 +389,7 @@ namespace Velvet
                 }
                 else
                 {
-                    // No extra delay: still deferred by one nominal frame (StyleAnimateDriver.TickMs)
-                    // rather than a zero-delay schedule.Execute. This call runs from inside the same
-                    // timer tick that mounts the element (a standalone Motion's create, or an
-                    // AnimatePresence-driven enter), and a zero-delay item becomes runnable within that
-                    // very tick — before the panel has resolved the from-state's style even once. With
-                    // nothing to compare against, the CSS transition sees no property change and the
-                    // whole enter snaps straight to the end pose instead of tweening. A same-tick swap is
-                    // possible with any deferral shorter than roughly a frame, so a full nominal frame is
-                    // used instead of a token 1ms: it reliably survives the from-state's first style pass
-                    // at any practical frame rate while still landing on (about) the very next update.
-                    var scheduled = host.schedule.Execute(startAction);
-                    scheduled.ExecuteLater(StyleAnimateDriver.TickMs);
-                    pending.ScheduledItem = scheduled;
+                    pending.ScheduledItem = ScheduleSwapOnceStyled(element, host, startAction);
                 }
             }
 
@@ -419,8 +407,56 @@ namespace Velvet
             }
         }
 
-        // The deferred-swap body PlayEnterInternal's ScheduleOnHost runs once attached (immediately, or after
-        // the stagger/next-frame delay): swaps the from/to classes (firing the CSS transition), starts the
+        // Not readonly: a getter that throws is dropped, as RunningStyleAnimations drops one.
+        private static Func<VisualElement, bool>? s_styleInitialized =
+            EngineMember.ElementStyleInitialized.ResolveGetter<Func<VisualElement, bool>>();
+
+        private static bool? StyleInitialized(VisualElement element)
+        {
+            if (s_styleInitialized is not { } read)
+            {
+                return null;
+            }
+            try
+            {
+                return read(element);
+            }
+            catch (Exception)
+            {
+                // MUTANT_SURVIVES(unreachable): the getter reads a flag of the element, which throws for no element the suite plays an enter on.
+                s_styleInitialized = null;
+                return null;
+            }
+        }
+
+        // The swap waits for a style pass that has resolved the from-pose: on an element not yet styled, a swap ahead
+        // of that pass gives it its first style at the to-pose, which starts no transition
+        // (MotionEnterStartFrameTests). An element unstyled
+        // when the wait begins already carries the from-pose, so the first pass that styles it resolves that pose,
+        // and the swap runs at the first scheduler update that finds it styled. An element styled already, or one
+        // whose flag cannot be read, waits StyleAnimateDriver.TickMs of panel time instead, which also bounds the
+        // wait on a panel that ticks its scheduler without a style pass.
+        private static IVisualElementScheduledItem ScheduleSwapOnceStyled(VisualElement element, VisualElement host,
+            Action swap)
+        {
+            var unstyledAtStart = StyleInitialized(element) == false;
+            var waitedMs = 0L;
+            IVisualElementScheduledItem? polling = null;
+            polling = host.schedule.Execute((TimerState ts) =>
+            {
+                waitedMs += ts.deltaTime;
+                if (!(unstyledAtStart && StyleInitialized(element) == true) && waitedMs < StyleAnimateDriver.TickMs)
+                {
+                    return;
+                }
+                polling!.Pause();
+                swap();
+            }).Every(0);
+            return polling;
+        }
+
+        // The deferred-swap body PlayEnterInternal's ScheduleOnHost runs once attached (after the stagger delay, or
+        // once ScheduleSwapOnceStyled lets it): swaps the from/to classes (firing the CSS transition), starts the
         // shadow co-fade tick, then schedules the completion timeout.
         private void RunEnterStartAction(PendingAnimation pending, VisualElement host, bool variantMode,
             Action? onComplete)
