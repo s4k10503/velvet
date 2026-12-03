@@ -277,15 +277,27 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base swaps an enter on a styled element at the update a tick after it.
-        // Compare `waitedMs > unwitnessedMs` in ScheduleSwapOnceStyled and this reddens: the swap lands a tick later.
+        // Compare `waitedMs > unwitnessedMs` in ScheduleSwapOnceStyled and this reddens: that update waits on.
         [Test]
-        public void Given_AnEnterOnAnElementAlreadyStyled_When_TwoTicksRun_Then_ItHasLeftItsInitialPose()
+        public void Given_AnEnterOnAnElementAlreadyStyled_When_TheUpdateATickAfterItRuns_Then_ItSwaps()
         {
-            // Act
-            var opacity = OpacityAfterAnEnterOnAStyledElement();
+            // Arrange
+            StartFakeClock();
+            var element = Unstyled();
+            element.AddToClassList("opacity-100");
+            ForcePanelUpdate(Panel);
+            _scheduler = new StyleAnimationScheduler();
+            _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, s_linearSecond);
+            ForcePanelUpdate(Panel);
+            // Whether the play took its to-class off, which the swap puts back.
+            var stripped = !element.ClassListContains("opacity-100");
 
-            // Assert
-            Assert.That(opacity, Is.GreaterThan(0f));
+            // Act
+            UseFrameFakeClockHost.Ms += StyleAnimateDriver.TickMs;
+            EditorPanelTestHelpers.DriveSchedulerOnce(Panel);
+
+            // Assert — null where the play left its to-class on, so its presence would say nothing of the swap.
+            Assert.That(stripped ? element.ClassListContains("opacity-100") : (bool?)null, Is.EqualTo(true));
         }
     }
 }

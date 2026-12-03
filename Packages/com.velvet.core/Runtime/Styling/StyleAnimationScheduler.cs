@@ -100,7 +100,7 @@ namespace Velvet
             }
         }
 
-        // The next-frame class swap (EnterFromClass -> EnterToClass) is what fires the CSS transition.
+        // The deferred class swap (EnterFromClass -> EnterToClass) is what fires the CSS transition.
         // additionalDelaySec: extra delay (seconds) added on top of the StyleTransitionConfig delay, used by
         // AnimatePresenceNode.StaggerSec to sequentially delay child elements. 0 (default) means no extra delay.
         public void PlayEnter(VisualElement? element, StyleTransitionConfig? config, Action? onComplete = null, float additionalDelaySec = 0f)
@@ -326,7 +326,7 @@ namespace Velvet
             StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Animation, Context,
                 realiseInline: !variantMode);
 
-            // Step 2: swap classes on the next frame (fires the CSS transition).
+            // Step 2: swap classes once ScheduleSwapOnceStyled lets it (fires the CSS transition).
             var pending = new PendingAnimation
             {
                 FromClasses = fromClasses,
@@ -344,7 +344,7 @@ namespace Velvet
                 SwapAhead = variantMode,
                 OnComplete = onComplete,
             };
-            // Seed the ring band at the from-value (0 = invisible) NOW (synchronously, before the next-frame
+            // Seed the ring band at the from-value (0 = invisible) NOW (synchronously, before the deferred
             // swap) so there is no first-frame flash; the tick (started at the swap) then ramps it to follow
             // the caster's opacity. Released on completion / cancel.
             RingCoFadeCoordinator.BindRing(element, pending, 0f);
@@ -510,7 +510,7 @@ namespace Velvet
             pending.TimeoutItem = timeout;
         }
 
-        // The next-frame class swap (ExitFromClass -> ExitToClass) is what fires the CSS transition; onComplete
+        // The deferred class swap (ExitFromClass -> ExitToClass) is what fires the CSS transition; onComplete
         // runs after the duration (the caller removes the element).
         // restoreFromOnCancel: when true, the exit's FromClasses are the persistent resting state (a variant
         // exit's variants[animate]); cancelling the exit (the key is re-added mid-exit) re-applies them so the
@@ -603,7 +603,7 @@ namespace Velvet
             StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Exit, Context,
                 realiseInline: !restoreFromOnCancel);
 
-            // Step 2: swap classes on the next frame.
+            // Step 2: swap classes once ScheduleSwapOnceStyled lets it.
             var pending = new PendingAnimation
             {
                 FromClasses = fromClasses,
