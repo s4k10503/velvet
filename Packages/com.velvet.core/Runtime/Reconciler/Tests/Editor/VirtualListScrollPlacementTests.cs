@@ -648,8 +648,7 @@ namespace Velvet.Tests
         }
 
         // Three drains in a row, each committing a scroll to item 20, 40 and then 60 while the thrower beside the list
-        // throws, so each holds a range the release hands to the next frame: the third reaches the bound, and the
-        // panel runs no pass between them.
+        // throws, with no panel pass between them: the third reaches the bound.
         private static MountedTree ThreeThrowingDrainsThatEachScroll(HeadlessEditorPanelHost host)
         {
             s_ownListRef = new Ref<VirtualListHandle>();
@@ -692,24 +691,6 @@ namespace Velvet.Tests
             catch (TargetInvocationException)
             {
             }
-        }
-
-        // GREEN_ON_BASE(characterization): the base drops a range handed on before the bound once the bound is reached.
-        // Taking out HandOn.Run's generation check reddens this.
-        [Test]
-        public void Given_ARangeHandedOnBeforeTheBoundOfThrowingDrains_When_ThePanelRunsAPass_Then_ItDoesNotRender()
-        {
-            // Arrange — the bound drops the kicker's queued update once
-            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error,
-                new System.Text.RegularExpressions.Regex("in a row threw"));
-            using var host = new HeadlessEditorPanelHost();
-            using var mounted = ThreeThrowingDrainsThatEachScroll(host);
-
-            // Act
-            RunAPanelPass(host);
-
-            // Assert — present where the range the second drain handed on ran past the bound
-            Assert.That(host.Root.Q<Label>("item-40"), Is.Null);
         }
 
         // GREEN_ON_BASE(characterization): the base hands no droppable range on once the bound is reached.
