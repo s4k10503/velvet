@@ -10,8 +10,8 @@ namespace Velvet
     // C# as the Single Source of Truth for every play's timing.
     internal sealed class StyleAnimationScheduler
     {
-        // UIToolkit's schedule.Execute runs on the next frame, so 50ms is set to absorb the
-        // 60fps (16ms) - 30fps (33ms) frame delay.
+        // The completion timeout is scheduled at the swap, and the transition the swap asks for starts at the style
+        // pass after it, so the timeout waits this much past the transition's own length: more than a frame at 30 fps.
         private const long AnimationGraceMs = 50;
         // Far above any legitimate UI transition length; catches a sec/ms unit mixup (an order-of-magnitude
         // mistake) rather than acting as a real cap.
@@ -100,7 +100,7 @@ namespace Velvet
             }
         }
 
-        // The next-frame class swap (EnterFromClass -> EnterToClass) is what fires the CSS transition.
+        // The deferred class swap (EnterFromClass -> EnterToClass) is what fires the CSS transition.
         // additionalDelaySec: extra delay (seconds) added on top of the StyleTransitionConfig delay, used by
         // AnimatePresenceNode.StaggerSec to sequentially delay child elements. 0 (default) means no extra delay.
         public void PlayEnter(VisualElement? element, StyleTransitionConfig? config, Action? onComplete = null, float additionalDelaySec = 0f)
@@ -326,7 +326,7 @@ namespace Velvet
             StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Animation, Context,
                 realiseInline: !variantMode);
 
-            // Step 2: swap classes on the next frame (fires the CSS transition).
+            // Step 2: swap classes once ScheduleSwapOnceStyled lets it (fires the CSS transition).
             var pending = new PendingAnimation
             {
                 FromClasses = fromClasses,
@@ -344,7 +344,7 @@ namespace Velvet
                 SwapAhead = variantMode,
                 OnComplete = onComplete,
             };
-            // Seed the ring band at the from-value (0 = invisible) NOW (synchronously, before the next-frame
+            // Seed the ring band at the from-value (0 = invisible) NOW (synchronously, before the deferred
             // swap) so there is no first-frame flash; the tick (started at the swap) then ramps it to follow
             // the caster's opacity. Released on completion / cancel.
             RingCoFadeCoordinator.BindRing(element, pending, 0f);
@@ -380,29 +380,8 @@ namespace Velvet
                 var startAction = new Action(() =>
                     RunEnterStartAction(pending, host, variantMode, onComplete));
 
-                if (staggerDelayMs > 0)
-                {
-                    // With extra delay: start after staggerDelayMs.
-                    var scheduled = host.schedule.Execute(startAction);
-                    scheduled.ExecuteLater(staggerDelayMs);
-                    pending.ScheduledItem = scheduled;
-                }
-                else
-                {
-                    // No extra delay: still deferred by one nominal frame (StyleAnimateDriver.TickMs)
-                    // rather than a zero-delay schedule.Execute. This call runs from inside the same
-                    // timer tick that mounts the element (a standalone Motion's create, or an
-                    // AnimatePresence-driven enter), and a zero-delay item becomes runnable within that
-                    // very tick — before the panel has resolved the from-state's style even once. With
-                    // nothing to compare against, the CSS transition sees no property change and the
-                    // whole enter snaps straight to the end pose instead of tweening. A same-tick swap is
-                    // possible with any deferral shorter than roughly a frame, so a full nominal frame is
-                    // used instead of a token 1ms: it reliably survives the from-state's first style pass
-                    // at any practical frame rate while still landing on (about) the very next update.
-                    var scheduled = host.schedule.Execute(startAction);
-                    scheduled.ExecuteLater(StyleAnimateDriver.TickMs);
-                    pending.ScheduledItem = scheduled;
-                }
+                pending.ScheduledItem = ScheduleSwapOnceStyled(element, host, startAction, staggerDelayMs,
+                    staggerDelayMs > 0 ? staggerDelayMs : StyleAnimateDriver.TickMs);
             }
 
             // A stable host only exists once the element is attached. Off-panel at call time is the COMMON
@@ -419,8 +398,62 @@ namespace Velvet
             }
         }
 
-        // The deferred-swap body PlayEnterInternal's ScheduleOnHost runs once attached (immediately, or after
-        // the stagger/next-frame delay): swaps the from/to classes (firing the CSS transition), starts the
+        // Not readonly: a getter that throws is dropped, as RunningStyleAnimations drops one.
+        private static Func<VisualElement, bool>? s_styleInitialized =
+            EngineMember.ElementStyleInitialized.ResolveGetter<Func<VisualElement, bool>>();
+
+        private static bool? StyleInitialized(VisualElement element)
+        {
+            if (s_styleInitialized is not { } read)
+            {
+                return null;
+            }
+            try
+            {
+                return read(element);
+            }
+            catch (Exception)
+            {
+                // MUTANT_SURVIVES(unreachable): the getter reads a flag of the element, which throws for no element the suite plays an enter on.
+                s_styleInitialized = null;
+                return null;
+            }
+        }
+
+        // The swap waits for a style pass that has resolved the from-pose: on an element not yet styled, a swap ahead
+        // of that pass gives it its first style at the to-pose, which starts no transition
+        // (MotionEnterStartFrameTests). An element unstyled when the wait begins already carries the from-pose, so the
+        // first pass that styles it resolves that pose, and once delayMs has passed the swap runs at the first
+        // scheduler update that finds it styled, or StyleAnimateDriver.TickMs past delayMs on a panel that updates its
+        // scheduler without styling it. An element styled already, or one whose flag cannot be read, swaps once
+        // unwitnessedMs has passed.
+        private static IVisualElementScheduledItem ScheduleSwapOnceStyled(VisualElement element, VisualElement host,
+            Action swap, long delayMs, long unwitnessedMs)
+        {
+            var unstyledAtStart = StyleInitialized(element) == false;
+            var waitedMs = 0L;
+            IVisualElementScheduledItem? polling = null;
+            polling = host.schedule.Execute((TimerState ts) =>
+            {
+                waitedMs += ts.deltaTime;
+                var due = unstyledAtStart
+                    ? waitedMs >= delayMs && (StyleInitialized(element) == true
+                        || waitedMs >= delayMs + StyleAnimateDriver.TickMs)
+                    : waitedMs >= unwitnessedMs;
+                if (!due)
+                {
+                    return;
+                }
+                polling!.Pause();
+                swap();
+            }).Every(0);
+            // MUTANT_SURVIVES(equivalent): the due test alone decides the swap; this only skips polling through the delay.
+            polling.ExecuteLater(Math.Min(delayMs, unwitnessedMs));
+            return polling;
+        }
+
+        // The deferred-swap body PlayEnterInternal's ScheduleOnHost runs once attached (after the stagger delay, or
+        // once ScheduleSwapOnceStyled lets it): swaps the from/to classes (firing the CSS transition), starts the
         // shadow co-fade tick, then schedules the completion timeout.
         private void RunEnterStartAction(PendingAnimation pending, VisualElement host, bool variantMode,
             Action? onComplete)
@@ -429,7 +462,8 @@ namespace Velvet
             // when the play was registered, so it is read back rather than threaded through the closure.
             var element = pending.AnimatingElement!;
             var toClasses = pending.ToClasses!;
-            if (!_pendingEnters.ContainsKey(element))
+            // MUTANT_SURVIVES(equivalent): every site that replaces or removes an entry pauses its scheduled swap first.
+            if (!_pendingEnters.TryGetValue(element, out var current) || !ReferenceEquals(current, pending))
             {
                 return;
             }
@@ -476,7 +510,7 @@ namespace Velvet
             pending.TimeoutItem = timeout;
         }
 
-        // The next-frame class swap (ExitFromClass -> ExitToClass) is what fires the CSS transition; onComplete
+        // The deferred class swap (ExitFromClass -> ExitToClass) is what fires the CSS transition; onComplete
         // runs after the duration (the caller removes the element).
         // restoreFromOnCancel: when true, the exit's FromClasses are the persistent resting state (a variant
         // exit's variants[animate]); cancelling the exit (the key is re-added mid-exit) re-applies them so the
@@ -569,7 +603,7 @@ namespace Velvet
             StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Exit, Context,
                 realiseInline: !restoreFromOnCancel);
 
-            // Step 2: swap classes on the next frame.
+            // Step 2: swap classes once ScheduleSwapOnceStyled lets it.
             var pending = new PendingAnimation
             {
                 FromClasses = fromClasses,
@@ -619,17 +653,9 @@ namespace Velvet
                 var host = panel.visualTree;
                 var startAction = new Action(() => RunExitStartAction(pending, host, onComplete));
 
-                // Delay the swap by the stagger offset (each removed child fades on its turn), else run next frame.
-                if (staggerDelayMs > 0)
-                {
-                    var scheduled = host.schedule.Execute(startAction);
-                    scheduled.ExecuteLater(staggerDelayMs);
-                    pending.ScheduledItem = scheduled;
-                }
-                else
-                {
-                    pending.ScheduledItem = host.schedule.Execute(startAction);
-                }
+                // Delayed by the stagger offset, so each removed child fades on its turn.
+                pending.ScheduledItem = ScheduleSwapOnceStyled(element, host, startAction, staggerDelayMs,
+                    staggerDelayMs);
             }
 
             // A stable host only exists once the element is attached. If it is off-panel at exit start (the
@@ -655,7 +681,8 @@ namespace Velvet
         private void RunExitStartAction(PendingAnimation pending, VisualElement host, Action? onComplete)
         {
             var element = pending.AnimatingElement!;
-            if (!_pendingExits.ContainsKey(element))
+            // MUTANT_SURVIVES(equivalent): every site that replaces or removes an entry pauses its scheduled swap first.
+            if (!_pendingExits.TryGetValue(element, out var current) || !ReferenceEquals(current, pending))
             {
                 return;
             }
