@@ -45,6 +45,7 @@ namespace Velvet.Tests
             (s_otherList, s_written, s_rowRead, s_renderedInside, s_rowRenders, s_scrollTargets) =
                 (null, null, null, null, 0, new[] { 49, 50 });
             s_kicksServed = 0;
+            s_onKick = null;
         }
 
         [Component]
@@ -597,6 +598,7 @@ namespace Velvet.Tests
 
         private static StateUpdater<int> s_kick;
         private static int s_kicksServed;
+        private static Action s_onKick;
 
         // Rendered after the scroller in the drain's pass, whose commit still runs as the exception leaves the drain. A
         // render that throws leaves nothing of its own queued, so it queues itself again through the kicker.
@@ -622,9 +624,110 @@ namespace Velvet.Tests
             if (kicks > s_kicksServed)
             {
                 s_kicksServed = kicks;
-                s_setSiblingThrower.Invoke(value => value + 1);
+                if (s_onKick != null) s_onKick();
+                else s_setSiblingThrower.Invoke(value => value + 1);
             }
             return V.Label(text: "kicker");
+        }
+
+        private static StateUpdater<int> s_setStepper;
+
+        // Scrolls its list to the twentieth item past the last one on every update it commits.
+        [Component]
+        private static VNode ScrollsTwentyItemsFurtherEachUpdate()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_setStepper = setTick;
+            Hooks.UseLayoutEffect((Func<Action>)(() =>
+            {
+                if (tick > 0) s_ownListRef.Current.ScrollToItem(20 * tick, VirtualListAlign.Start);
+                return null;
+            }), new object[] { tick });
+            return V.VirtualList(HundredItems, item => item, itemHeight: 50f,
+                renderer: item => V.Label(name: item, text: item), overscan: 0, listRef: s_ownListRef, key: "list");
+        }
+
+        // Three drains in a row, each committing a scroll to item 20, 40 and then 60 while the thrower beside the list
+        // throws, so each holds a range the release hands to the next frame: the third reaches the bound, and the
+        // panel runs no pass between them.
+        private static MountedTree ThreeThrowingDrainsThatEachScroll(HeadlessEditorPanelHost host)
+        {
+            s_ownListRef = new Ref<VirtualListHandle>();
+            s_onKick = () =>
+            {
+                s_setStepper.Invoke(value => value + 1);
+                s_setSiblingThrower.Invoke(value => value + 1);
+            };
+            var mounted = V.Mount(host.Root, V.Div(children: new VNode[]
+            {
+                V.Component(ScrollsTwentyItemsFurtherEachUpdate, key: "stepper"),
+                V.Component(ThrowsOnEveryUpdate, key: "thrower"),
+                V.Component(Kicker, key: "kicker"),
+            }));
+            var scrollView = host.Root.Q<ScrollView>();
+            SetViewport(mounted, scrollView, 200f);
+            scrollView.verticalScroller.highValue = 4800f;
+            var scheduler = mounted.GetSchedulerForTest();
+            s_setStepper.Invoke(1);
+            s_setSiblingThrower.Invoke(1);
+            for (var i = 0; i < 3; i++)
+            {
+                try
+                {
+                    scheduler.DrainImmediateForTest();
+                }
+                catch (BoundaryCaughtSignal)
+                {
+                }
+            }
+            return mounted;
+        }
+
+        private static void RunAPanelPass(HeadlessEditorPanelHost host)
+        {
+            try
+            {
+                EditorPanelTestHelpers.DriveSchedulerOnce(host.Panel);
+            }
+            catch (TargetInvocationException)
+            {
+            }
+        }
+
+        // GREEN_ON_BASE(characterization): the base drops a range handed on before the bound once the bound is reached.
+        // Taking out HandOn.Run's generation check reddens this.
+        [Test]
+        public void Given_ARangeHandedOnBeforeTheBoundOfThrowingDrains_When_ThePanelRunsAPass_Then_ItDoesNotRender()
+        {
+            // Arrange — the bound drops the kicker's queued update once
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error,
+                new System.Text.RegularExpressions.Regex("in a row threw"));
+            using var host = new HeadlessEditorPanelHost();
+            using var mounted = ThreeThrowingDrainsThatEachScroll(host);
+
+            // Act
+            RunAPanelPass(host);
+
+            // Assert — present where the range the second drain handed on ran past the bound
+            Assert.That(host.Root.Q<Label>("item-40"), Is.Null);
+        }
+
+        // GREEN_ON_BASE(characterization): the base hands no droppable range on once the bound is reached.
+        // Taking out RunInNextFrame's return for droppable work at the bound reddens this.
+        [Test]
+        public void Given_ARangeAskedForByTheDrainThatReachesTheBound_When_ThePanelRunsAPass_Then_ItDoesNotRender()
+        {
+            // Arrange — the bound drops the kicker's queued update once
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error,
+                new System.Text.RegularExpressions.Regex("in a row threw"));
+            using var host = new HeadlessEditorPanelHost();
+            using var mounted = ThreeThrowingDrainsThatEachScroll(host);
+
+            // Act
+            RunAPanelPass(host);
+
+            // Assert — present where the release handed the range on at the bound
+            Assert.That(host.Root.Q<Label>("item-60"), Is.Null);
         }
 
         private static VNode ScrollerAndThrower(bool childsEffectFails)
