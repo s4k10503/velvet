@@ -128,18 +128,30 @@ namespace Velvet.Tests
         private static VNode HoldsWorkThatThrows()
             => V.ScrollView(onCreated: _ => HoldFor(s_holdIn, () => throw new InvalidOperationException("held")));
 
-        // Holds work that throws, and then a sibling's render throws a signal naming no boundary, which leaves the mount:
-        // a layout effect writing its state past the nested-update limit now reaches the root instead.
+        // Holds work that throws, and then a sibling the mount's own flush renders throws a signal naming no boundary,
+        // which leaves the mount: a layout effect writing its state past the nested-update limit now reaches the root
+        // instead. The signal comes from the sibling's own flush: the walk that creates an element reads the boundary a
+        // signal it catches names, and this one names none.
         [Component]
         private static VNode HoldsWorkThatThrowsAndThenThrows()
             => V.Div(children: new VNode[]
             {
                 V.ScrollView(onCreated: _ => HoldFor(s_holdIn, () => throw new InvalidOperationException("held"))),
-                V.Component(ThrowsAsItMounts, key: "thrower"),
+                V.Component(ThrowsOnTheUpdateItsMountQueues, key: "thrower"),
             });
 
         [Component]
-        private static VNode ThrowsAsItMounts() => throw Escape();
+        private static VNode ThrowsOnTheUpdateItsMountQueues()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            Hooks.UseLayoutEffect((Func<Action>)(() =>
+            {
+                if (tick == 0) setTick.Invoke(1);
+                return null!;
+            }), new object[] { tick });
+            if (tick > 0) throw Escape();
+            return V.Label(text: "thrower");
+        }
 
         [Test]
         public void Given_HeldWorkThatThrows_When_TheMountThatHeldItEnds_Then_VMountReturnsItsHandle()
