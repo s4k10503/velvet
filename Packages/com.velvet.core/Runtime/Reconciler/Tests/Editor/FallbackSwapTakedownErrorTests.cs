@@ -1287,5 +1287,70 @@ namespace Velvet.Tests
             Assert.That(shown ? log.ToString() : "W was never shown",
                 Is.EqualTo("| caught:B:render:Child caught:B:cleanup:W"));
         }
+
+        private static bool s_rowCleanupThrown;
+        private static ErrorBoundaryReset s_resetA;
+
+        // Throws from its first layout-effect cleanup alone, so a later takedown of a row mounted again throws nothing.
+        [Component(Compiler = false)]
+        private static VNode ARowWhoseFirstEffectCleanupThrows()
+        {
+            Hooks.UseLayoutEffect((Func<Action>)(() => () =>
+            {
+                if (!s_armed || s_rowCleanupThrown) return;
+                s_rowCleanupThrown = true;
+                throw new InvalidOperationException("cleanup:R");
+            }), Array.Empty<object>());
+            return V.Div(name: "R");
+        }
+
+        [Component(IsErrorBoundary = true, DisplayName = "B")]
+        private static VNode FallsBackToAThrowerOverADroppedRef(bool dropped)
+        {
+            Hooks.UseFallback(_ => V.Component(ThrowsAsTheFallback, key: "fallback"));
+            return V.Div(name: "D", refCallback: dropped ? null : s_droppedRefCleanupThrows, key: "d");
+        }
+
+        [Component(Compiler = false, IsErrorBoundary = true, DisplayName = "A")]
+        private static VNode ResettableWithAFallbackThatSuspendsOverAListRow()
+        {
+            s_resetA = FiberAmbientStack.Current!.ResetHandle;
+            var (dropped, _) = EventLog.UseState("Dropped", false);
+            var (throws, _) = EventLog.UseState("Throws", false);
+            Hooks.UseFallback(_ => V.Component(ReadsThePendingRead, key: "fallback"));
+            return V.Fragment(
+                V.Component(FallsBackToAThrowerOverADroppedRef, dropped, key: "b"),
+                V.VirtualList(items: s_oneRow, keySelector: item => item, itemHeight: 50f,
+                    renderer: _ => V.Component(ARowWhoseFirstEffectCleanupThrows, key: "r"), overscan: 0, key: "list"),
+                V.Component(ThrowsInRenderWhen, throws, key: "child"));
+        }
+
+        [Test]
+        public void Given_ABoundaryHoldingACatchWhoseFallbackSuspendedAfterItsSwapTookARowsCleanupError_When_ItIsResetAndLaterCatchesAnotherError_Then_ItReportsOnlyTheLaterError()
+        {
+            // Arrange
+            var log = new EventLog();
+            s_pendingRead = new VelvetTaskCompletionSource<int>();
+            s_rowCleanupThrown = false;
+            using var mounted = Mount(log, V.Component(ResettableWithAFallbackThatSuspendsOverAListRow, key: "a"));
+            ShowTheListsRows(mounted, scrollY: 0f, rows: 1);
+            mounted.DrainForTest();
+            log.Setter<bool>("Dropped").Invoke(true);
+            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+            s_resetA.Invoke();
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+            s_pendingRead.TrySetResult(1);
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+            var thrown = s_rowCleanupThrown;
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Throws").Invoke(true);
+            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+
+            // Assert — where the row's cleanup never threw there was nothing to leave behind, so that reads as a sentinel
+            Assert.That(thrown ? log.ToString() : "the row's cleanup never threw",
+                Is.EqualTo("caught:A:render:Child"));
+        }
     }
 }

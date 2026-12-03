@@ -676,12 +676,17 @@ namespace Velvet
             }
             fiber.QueuedReset = QueuedErrorBoundaryReset.None;
             // What was captured while the fallback had not committed is the error of the swap's own deletion, a commit that
-            // React never made, so the reset shows the children rather than a fallback for it.
-            if (fiber.CatchUnreported) fiber.Reconciler?.Context.DropCapturesOf(fiber);
+            // React never made, so the reset shows the children rather than a fallback for it. What the swap took while
+            // showing the fallback (TakeDuringTheSwap) goes too, or it would be reported behind the boundary's next catch.
+            var context = fiber.Reconciler?.Context;
+            if (fiber.CatchUnreported && context != null)
+            {
+                context.DropCapturesOf(fiber);
+                TakeWhatItTookDuringTheSwap(context, fiber);
+            }
             fiber.CaughtError = null;
             // The children mount afresh, as React's do after a reset: what a Suspense among them kept offscreen,
             // and the fallback recorded for it against this fiber, are not carried into the reset render.
-            var context = fiber.Reconciler?.Context;
             if (context == null) return;
             context.ComponentRegistry.DisposeOffscreenInlineChildren(fiber);
             context.PruneSuspenseBoundaryState(fiber);
