@@ -234,6 +234,26 @@ namespace Velvet
         {
             RequestRenderFromHook(fiber, joinsTransition: false, forceUrgent: true);
             if (fiber.IsDirty) fiber.Reconciler?.Context.BatchScheduler.OweExternalStoreFlush();
+            ThrowIfNestedUpdateLimitPassed(fiber);
+        }
+
+        // An update a hook's state, a store or a library hook makes: React's getRootForUpdatedFiber checks it against the
+        // nested-update limit, which the reconciler's own requests (a boundary's capture, a resolved read) are not.
+        internal static void RequestUpdateRender(ComponentFiber fiber)
+        {
+            RequestRenderFromHook(fiber);
+            ThrowIfNestedUpdateLimitPassed(fiber);
+        }
+
+        // After the request, as React merges the update's lane into the fiber before the check throws, so a fiber outside
+        // the boundary that takes the error still renders it. Not for a passive effect's update, which React's limit only
+        // warns of, nor a render-phase update of the component rendering, which React does not schedule.
+        private static void ThrowIfNestedUpdateLimitPassed(ComponentFiber fiber)
+        {
+            if (fiber.IsDisposed || !fiber.IsMounted) return;
+            if (fiber.IsInRenderPhase && ReferenceEquals(FiberAmbientStack.Current, fiber)) return;
+            var context = fiber.Reconciler?.Context;
+            if (context is { PassiveDrainDepth: 0 }) context.BatchScheduler.ThrowIfNestedUpdateLimitPassed();
         }
 
         private static void RequestRenderFromHook(ComponentFiber fiber, bool joinsTransition, bool forceUrgent = false)

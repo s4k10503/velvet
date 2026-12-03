@@ -4157,7 +4157,7 @@ namespace Velvet
 
         private static void RequestRender(ComponentFiber fiber)
         {
-            FiberWorkLoop.RequestRenderFromHook(fiber);
+            FiberWorkLoop.RequestUpdateRender(fiber);
         }
 
         private static Action? WrapDisposable(Func<IDisposable> factory)

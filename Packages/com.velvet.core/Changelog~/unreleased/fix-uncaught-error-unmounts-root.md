@@ -6,8 +6,9 @@
   boundary now takes it, as React's does for `useImperativeHandle`; with none, the whole tree unmounts and the error
   is reported once to `MountOptions.OnUncaughtError`. A parent's layout effect running later in the same commit reads
   an empty ref.
-- A layout effect or a `refCallback:` writing a new value to a `Hooks.UseState` or `Hooks.UseReducer` state on every
-  commit had its update dropped at the 51st pass and "Maximum update depth exceeded" thrown out of the update,
-  reaching no error boundary and leaving the tree mounted. The setter that passes the limit now throws it where it is
-  called, as React's `setState` does, so the nearest error boundary takes it, and with none the whole tree unmounts and
-  the error is reported once to `MountOptions.OnUncaughtError`.
+- A layout effect or a `refCallback:` writing a new value on every commit — to a `Hooks.UseState` or `Hooks.UseReducer`
+  state, or to a store a `Hooks.UseStore` or `Hooks.UseSyncExternalStore` reads — had its update dropped at the 51st
+  pass and "Maximum update depth exceeded" thrown out of the update, reaching no error boundary and leaving the tree
+  mounted. The update that passes the limit now throws it where it is made, as React's does, so the nearest error
+  boundary takes it, and with none the whole tree unmounts and the error is reported once to
+  `MountOptions.OnUncaughtError`. The component the update was for still renders it.

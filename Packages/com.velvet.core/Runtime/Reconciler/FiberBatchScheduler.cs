@@ -393,14 +393,15 @@ namespace Velvet
         }
 
         // Without the bound, work that throws and queues itself again on every drain would throw once a frame, the same
-        // reason the nested-update cap drops its runaway rather than re-arming. It is a fail-safe: an error a render or a
-        // commit raises reaches a boundary or the root, and the cap drops what is queued before it throws, so the drop
-        // below is reached by an exception that takes neither route, as the boundary signal naming none that
-        // DrainExceptionRecoveryTests throws from a render does. Reaching it does not end every such
-        // run: whatever renders the thrower afterwards folds in the dropped update, which stays in its hook's slot. So it
-        // drops the ranges and resumes handed on before it as well, since a drain that completes over the emptied tier
-        // resets the count, and a range or resume left to render the dropped update could start the run afresh. A resolve
-        // handed on is kept, because it is what retries the render waiting on its read.
+        // reason the nested-update cap drops its runaway rather than re-arming. An error a render or a commit raises
+        // reaches a boundary or the root, and the cap drops what is queued before it throws, so runs of the cap's throws
+        // reach the generation below and never the drop, which only an exception taking neither route reaches, as the
+        // boundary signal naming none that DrainExceptionRecoveryTests throws from a render does. Reaching the bound
+        // does not end every such run: whatever renders the thrower afterwards folds in the dropped update, which stays
+        // in its hook's slot. So it drops the ranges and resumes handed on before it as well, since a drain that
+        // completes over the emptied tier resets the count, and a range or resume left to render the dropped update
+        // could start the run afresh. A resolve handed on is kept, because it is what retries the render waiting on its
+        // read.
         private void CountRun(bool completed)
         {
             _consecutiveThrowingDrains = completed ? 0 : _consecutiveThrowingDrains + 1;
@@ -545,10 +546,10 @@ namespace Velvet
             DrainImmediateWork();
         }
 
-        // React's throwIfInfiniteUpdateLoopDetected, which a setState reaches as it schedules its update: past the
-        // cap, the update a state setter queues in this root's drain throws where it is made, so a layout effect's or
-        // a ref's error is captured for its boundary, and with none the root unmounts. The count restarts, as
-        // React's does, so the render that shows the boundary's fallback still runs.
+        // React's throwIfInfiniteUpdateLoopDetected, reached from FiberWorkLoop.RequestUpdateRender: past the cap, an
+        // update made in this root's drain throws where it is made, so a layout effect's or a ref's error is captured
+        // for its boundary, and with none the root unmounts. The count restarts, as React's does, so the render that
+        // shows the boundary's fallback still runs.
         internal void ThrowIfNestedUpdateLimitPassed()
         {
             if (!_inImmediateDrain || _nestedPasses <= NestedUpdateLimit) return;
@@ -563,8 +564,8 @@ namespace Velvet
             {
                 if (_nestedPasses > NestedUpdateLimit)
                 {
-                    // A runaway no state setter's update stopped (ThrowIfNestedUpdateLimitPassed stops those where
-                    // they are made): a store's forced re-render or a boundary's capture on every pass, say. It throws
+                    // A runaway no update stopped (ThrowIfNestedUpdateLimitPassed stops those where they are made):
+                    // a boundary whose fallback's commit throws back into it on every pass, say. It throws
                     // out of the drain once the runaway update is dropped, since a drain the throw leaves with that
                     // update still queued would re-arm and burn the full cap again every frame. The UI keeps the
                     // last committed state. Only the IMMEDIATE-tier
