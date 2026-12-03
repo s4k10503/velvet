@@ -19,10 +19,13 @@ namespace Velvet.Tests
     /// later pass, and leaves one waiting on another admission where it was.
     /// </summary>
     /// <remarks>
-    /// The exception is thrown by an imperative-handle factory in the drain's layout commit, which nothing between
-    /// it and the drain catches. Each assertion on the scheduler folds in that the drains did throw, so a change
-    /// that stops the exception leaving reddens those cases rather than passing them with nothing measured. The
-    /// case reading the log for an absent drop cannot fold that in, and passes vacuously under such a change.
+    /// Two exceptions leave the drain here. Where the component's update is to stay queued, its body throws a
+    /// <see cref="BoundaryCaughtSignal"/> naming no boundary, as <see cref="DrainFlushThrowTests"/> does, and the
+    /// render that threw leaves the update queued. Where nothing is to stay queued, its layout effect writes a new
+    /// value on every pass until the nested-update limit drops the queued updates and throws. Each assertion on
+    /// the scheduler folds in that the drains did throw, so a change that stops the exception leaving reddens those
+    /// cases rather than passing them with nothing measured. The case reading the log for an absent drop cannot fold
+    /// that in, and passes vacuously under such a change.
     /// </remarks>
     [TestFixture]
     internal sealed class DrainExceptionRecoveryTests
@@ -43,7 +46,6 @@ namespace Velvet.Tests
             s_queueSelfBeforeThrowing = false;
             s_selfQueuesLeft = int.MaxValue;
             s_throwsLeft = int.MaxValue;
-            s_handle.Set(null);
         }
 
         [Test]
@@ -64,10 +66,13 @@ namespace Velvet.Tests
                 "A drain that threw must not leave the immediate tier refusing to register the next one");
         }
 
+        // GREEN_ON_BASE(refactor): the exception now leaves the owner's render rather than its handle factory.
+        // A handle factory's exception reaches the root on the branch, so the device changed and this count with it:
+        // the owner's own update stays queued beside the other's.
         [Test]
         public void Given_AnUpdateQueuedInADrainBeforeAnExceptionLeftIt_When_TheExceptionLeaves_Then_AFrameBoundaryDrainIsRegisteredForIt()
         {
-            // Arrange — the factory updates the other component, then throws
+            // Arrange — the owner's render updates the other component, then throws
             using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
             var scheduler = mounted.GetSchedulerForTest();
             s_queueOtherBeforeThrowing = true;
@@ -80,7 +85,7 @@ namespace Velvet.Tests
             // Assert
             Assert.That(
                 (threw, scheduler.ImmediatePendingCount, scheduler.ScheduledCallbackCount - callbacksBefore),
-                Is.EqualTo((true, 1, 1)),
+                Is.EqualTo((true, 2, 1)),
                 "An update the drain that threw never reached is left with a drain registered to commit it");
         }
 
@@ -159,12 +164,13 @@ namespace Velvet.Tests
                 "A component whose update was dropped renders its next one");
         }
 
-        // GREEN_ON_BASE(characterization): the base drops nothing after a run of throwing drains and logs no drop.
-        // What this pins is that the bound leaves a run ending with nothing queued alone.
+        // GREEN_ON_BASE(characterization): a run ending in the nested-update limit drops nothing more, on the base too.
+        // What this pins is that the bound leaves a run ending with nothing queued alone; the last throw is now the
+        // limit's, since a handle factory's no longer leaves the drain.
         [Test]
         public void Given_TheBoundedRunOfThrowingDrainsEndingWithNothingQueued_When_TheLastOneThrows_Then_NoDropIsReported()
         {
-            // Arrange — the last drain of the run throws without queueing anything again
+            // Arrange — the last drain of the run throws at the nested-update limit, which leaves nothing queued
             using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
             var scheduler = mounted.GetSchedulerForTest();
             s_queueSelfBeforeThrowing = true;
@@ -183,7 +189,7 @@ namespace Velvet.Tests
         public void Given_AnImmediateDrainThatThrowsInsideATransitionTiersCallback_When_TheNextPassesRun_Then_OnlyTheTransitionItServedCommits()
         {
             // Arrange — the callback that runs serves "transition"; "second" waits for an earlier admission than the
-            // one the next pass runs; the immediate update that callback commits first is the one whose factory throws
+            // one the next pass runs; the immediate update that callback renders first is the one that throws
             using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
             var scheduler = mounted.GetSchedulerForTest();
             QueueTwoTransitionsAndAThrowingUpdate(scheduler);
@@ -225,6 +231,9 @@ namespace Velvet.Tests
         private static void QueueTwoTransitionsAndAThrowingUpdate(FiberBatchScheduler scheduler)
         {
             s_throwsLeft = 1;
+            // The throw leaves the owner's update queued: the nested-update limit would drop the Transition lanes its
+            // runaway promotes along with it.
+            s_queueSelfBeforeThrowing = true;
             s_startSecond.Invoke(() => s_setSecond.Invoke(1));
             scheduler.DrainImmediateForTest();
             scheduler.RunAdmitCallbackForTest();
@@ -244,7 +253,11 @@ namespace Velvet.Tests
             {
                 drain();
             }
-            catch (InvalidOperationException thrown) when (thrown.Message == HandleFailure)
+            catch (BoundaryCaughtSignal)
+            {
+                return true;
+            }
+            catch (InvalidOperationException thrown) when (thrown.Message.StartsWith(NestedUpdateLimitFailure))
             {
                 return true;
             }
@@ -255,7 +268,7 @@ namespace Velvet.Tests
         // which has no such constant, still runs these cases. The dropping case reddens when the two differ.
         private const int ThrowingDrainLimit = 3;
 
-        private const string HandleFailure = "imperative handle failed";
+        private const string NestedUpdateLimitFailure = "Maximum update depth exceeded";
 
         private static StateUpdater<int> s_setTick;
         private static StateUpdater<int> s_setOther;
@@ -267,7 +280,6 @@ namespace Velvet.Tests
         private static bool s_queueSelfBeforeThrowing;
         private static int s_selfQueuesLeft;
         private static int s_throwsLeft;
-        private static readonly Ref<string> s_handle = new();
 
         private static VNode HostRender()
             => V.Div(children: new VNode[]
@@ -298,18 +310,26 @@ namespace Velvet.Tests
             return V.Label(name: "second", text: "second:" + value);
         }
 
+        // An update throws from the render while it is to stay queued, and otherwise runs away from the layout
+        // effect until the nested-update limit throws.
         private static VNode HandleOwnerRender()
         {
             var (tick, setTick) = Hooks.UseState(0);
             s_setTick = setTick;
-            Hooks.UseImperativeHandle(s_handle, () =>
+            Hooks.UseLayoutEffect((Func<Action>)(() =>
             {
-                if (tick == 0 || s_throwsLeft == 0) return "handle";
+                if (tick > 0 && s_throwsLeft > 0) setTick.Invoke(tick + 1);
+                return null;
+            }), new object[] { tick });
+            var staysQueued = (s_queueSelfBeforeThrowing && s_selfQueuesLeft > 0) || s_queueOtherBeforeThrowing;
+            if (tick > 0 && s_throwsLeft > 0 && staysQueued)
+            {
                 s_throwsLeft--;
+                s_selfQueuesLeft--;
                 if (s_queueOtherBeforeThrowing) s_setOther.Invoke(1);
-                if (s_queueSelfBeforeThrowing && s_selfQueuesLeft-- > 0) s_setTick.Invoke(tick + 1);
-                throw new InvalidOperationException(HandleFailure);
-            });
+                throw new BoundaryCaughtSignal(null, Array.Empty<VNode>(), null,
+                    new InvalidOperationException("owner failed"), new ErrorInfo(string.Empty));
+            }
             return V.Label(text: "owner:" + tick);
         }
 
