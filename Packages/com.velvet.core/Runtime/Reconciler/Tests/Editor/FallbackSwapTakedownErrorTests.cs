@@ -28,8 +28,7 @@ namespace Velvet.Tests
     /// component whose update removed the element and the one that rendered it takes the error, from the flat path and
     /// the general walk alike, and so does a boundary taking down its own fallback, and one above the component rendering
     /// a <c>V.VirtualList</c> whose row an update drops, an update empties the list of, a scroll takes out, or a scroll's
-    /// range that fails to render clears; what a row a scroll keeps throws as the list puts it back is thrown out of the
-    /// scroll. A removal a later drain makes under another boundary still goes to that one. The boundary above also takes
+    /// range that fails to render clears. A removal a later drain makes under another boundary still goes to that one. The boundary above also takes
     /// what the takedown threw where it caught the fallback's error in a walk, its own render's or one expanding it; the
     /// component stack of such an error starts at the component that threw it.
     /// </summary>

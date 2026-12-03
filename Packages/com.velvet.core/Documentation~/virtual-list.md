@@ -83,8 +83,9 @@ does nothing when `ScrollToItem` is called.
   it keeps its state — unless the renderer now returns a different kind of node for it. A key the
   renderer put on the node it returns plays no part in that match.
 - **A row the range keeps stays on the panel**: the range change sends its element no `DetachFromPanelEvent` or
-  `AttachToPanelEvent`, as React leaves a keyed child that keeps its place. A row whose item a reorder moves
-  behind a row that stays is taken off the panel and put back at its new slot.
+  `AttachToPanelEvent`, as React leaves a keyed child that keeps its place. Where a reorder moves an item
+  behind a row that stays, the element in its row's slot is taken off the panel and put back at the new slot; for a
+  `z-*` row that element is the row's placeholder, and the row itself stays on the panel.
 - **A key is any string.** It is compared only with the other keys of the same list, so the character
   `VNode.Key` refuses is accepted here.
 - **A `null` key is no key**, the answer `V.List` gives the same selector: the row renders, and a range
