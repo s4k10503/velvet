@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 9 case(s) that ran the site: Given_AHasElementAboveAVirtualListMatchingARow_When_AResizeTakesTheRowsOfEmptiedItemsAway_Then_ItStopsMatching",
+ "file": "325f1fde43160ccc07d1bd1a21c8684a6f3ccbb650a572c1cc28e9b32ce23a57",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VirtualListHasVariantTests.Given_AHasElementAboveAVirtualListMatchingARow_When_AResizeTakesTheRowsOfEmptiedItemsAway_Then_ItStopsMatching",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListHasVariantTests.cs": "8d590da961e3069b9ab1e59b1d9088d78509d4996b6b710b850b68a6497896e6",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "47057385344",
+ "mutant": {
+  "after": ";",
+  "before": "_reconciler.RefreshHasVariantsForController(_visibleContainer);",
+  "column": 16,
+  "line": 286,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberVirtualListController.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "verdict": "killed"
+}

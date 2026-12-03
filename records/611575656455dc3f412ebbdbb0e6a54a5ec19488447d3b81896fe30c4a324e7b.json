@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed in Velvet.Tests.Reconciler.Editor: Given_AnAction_When_ItAwaitsACompletedVelvetTask_Then_ItsContinuationWaitsForTheMainThreadsNextTick",
+ "file": "00d00a4703a9219ba18dee449cde269bc1c9ba97373cacba1219d5669312a2fc",
+ "killers": [
+  {
+   "case": "Velvet.Tests.TransitionAwaitGateTests.Given_AnAction_When_ItAwaitsACompletedVelvetTask_Then_ItsContinuationWaitsForTheMainThreadsNextTick",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/TransitionAwaitGateTests.cs": "c2fd5cd007e845361d9df24d5a5c5ca26f8ee5cd7500245c958aa6cae4ff2a0f"
+   }
+  }
+ ],
+ "measured_by": "47057385344",
+ "mutant": {
+  "after": ";",
+  "before": "AwaitContinuationGate.OpenScopes = TransitionCallbacksRunning;",
+  "column": 12,
+  "line": 1172,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "verdict": "killed"
+}

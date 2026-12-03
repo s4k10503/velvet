@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "0eb7e0bef46bda623f98e5e404eb6d13472ae32509c7689bdfecbd95dba66ddf",
+ "killers": [],
+ "measured_by": "47057385344",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 31,
+  "line": 68,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentBoundarySearch.cs",
+  "shadowed": [
+   "literal"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "verdict": "survived"
+}

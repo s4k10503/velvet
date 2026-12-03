@@ -1,0 +1,38 @@
+{
+ "detail": "EditMode: 2 failed among the 5 case(s) that ran the site: Given_ACheckedVariantToggle_When_ItsValueArrivesThroughAControlledProp_Then_ThePayloadApplied, Given_ACheckedVariantToggleApplied_When_AControlledPropUnchecksIt_Then_ThePayloadRemoved",
+ "file": "8d09995a2f04ae1cc604200a4cebb05043437bba5a75a152df0ab502ec2066a3",
+ "killers": [
+  {
+   "case": "Velvet.Tests.CheckedVariantBehaviorTests.Given_ACheckedVariantToggleApplied_When_AControlledPropUnchecksIt_Then_ThePayloadRemoved",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/VariantBehaviorTests.cs": "99ffd1f48a0b55dcbe1379290dc37a21cdc852840bd6e2fd317247a605b062c1",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+   }
+  },
+  {
+   "case": "Velvet.Tests.CheckedVariantBehaviorTests.Given_ACheckedVariantToggle_When_ItsValueArrivesThroughAControlledProp_Then_ThePayloadApplied",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/VariantBehaviorTests.cs": "99ffd1f48a0b55dcbe1379290dc37a21cdc852840bd6e2fd317247a605b062c1",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+   }
+  }
+ ],
+ "measured_by": "47057385344",
+ "mutant": {
+  "after": ";",
+  "before": "ReportChecked(value);",
+  "column": 16,
+  "line": 301,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/VariantSignalSource.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "verdict": "killed"
+}

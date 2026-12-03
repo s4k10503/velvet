@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed among the 102 case(s) that ran the site: Given_AWrapperMountedFiber_When_TheRegistryRemovesItByWrapper_Then_TheWrapperNoLongerIndexesIt",
+ "file": "2d2a372c184ab6d55b543767516a146b71189e544f519528480cbb2372d50f70",
+ "killers": [
+  {
+   "case": "Velvet.Tests.HiddenFiberPairingTests.Given_AWrapperMountedFiber_When_TheRegistryRemovesItByWrapper_Then_TheWrapperNoLongerIndexesIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HiddenFiberPairingTests.cs": "2b330843929beccf7d0791518ebdc69aa706cbb1c1efb25a078dc7fe4d9888ed"
+   }
+  }
+ ],
+ "measured_by": "47057385344",
+ "mutant": {
+  "after": ";",
+  "before": "Hide(wrapperFiber);",
+  "column": 16,
+  "line": 889,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentRegistry.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "verdict": "killed"
+}

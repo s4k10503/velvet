@@ -1,0 +1,40 @@
+{
+ "detail": "EditMode: 3 failed among the 720 case(s) that ran the site: Given_AChildAppendedAfterAMarkAndThenRemoved_When_AppendedSinceIsRead_Then_ItIsNotReturned, Given_ChildrenAppendedBeforeAndAfterAMark_When_AppendedSinceIsRead_Then_OnlyTheOnesAfterItAreReturned, Given_TwoReadersOnOneParent_When_TheInnerOneCloses_Then_TheOuterOneStillReadsItsChildren",
+ "file": "6b7ecc21850de57859b43310ca4d830bccdacfae2c90c825e7dfe96ac4aeb712",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ComponentFiberAppendLogTests.Given_AChildAppendedAfterAMarkAndThenRemoved_When_AppendedSinceIsRead_Then_ItIsNotReturned",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAppendLogTests.cs": "b9c9f1477d5fc5cc9d70eb3a1d361cd0f5d8185c94999e456657a47361d573fe"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ComponentFiberAppendLogTests.Given_ChildrenAppendedBeforeAndAfterAMark_When_AppendedSinceIsRead_Then_OnlyTheOnesAfterItAreReturned",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAppendLogTests.cs": "b9c9f1477d5fc5cc9d70eb3a1d361cd0f5d8185c94999e456657a47361d573fe"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ComponentFiberAppendLogTests.Given_TwoReadersOnOneParent_When_TheInnerOneCloses_Then_TheOuterOneStillReadsItsChildren",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentFiberAppendLogTests.cs": "b9c9f1477d5fc5cc9d70eb3a1d361cd0f5d8185c94999e456657a47361d573fe"
+   }
+  }
+ ],
+ "measured_by": "47057385344",
+ "mutant": {
+  "after": "<=",
+  "before": "<",
+  "column": 32,
+  "line": 1436,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentFiber.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "verdict": "killed"
+}

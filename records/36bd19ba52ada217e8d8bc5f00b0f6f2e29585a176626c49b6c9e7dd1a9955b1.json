@@ -1,0 +1,64 @@
+{
+ "detail": "EditMode: 5 failed: Given_AProviderValueChangedAfterMount_When_TheConsumerReRendersOnItsOwnSetState_Then_ItReadsTheChangedValue, Given_DeepProvider_When_ConsumerReRendersOnOwnSetState_Then_ReadsAncestorValueAcrossElementScopes, Given_DirectProvider_When_ConsumerReRendersOnOwnSetState_Then_StillReadsProvidedValue",
+ "file": "8da524f53fa4ddb61ff879da89a9ce59d8a02925476cfec1e713ed621ef9e13d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ContextReRenderTests.Given_AProviderValueChangedAfterMount_When_TheConsumerReRendersOnItsOwnSetState_Then_ItReadsTheChangedValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ContextReRenderTests.cs": "a8e592ad368aae851d9506384c141645bb3f1afd9cea8306375c0638cb055c8b",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ContextReRenderTests.Given_DeepProvider_When_ConsumerReRendersOnOwnSetState_Then_ReadsAncestorValueAcrossElementScopes",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ContextReRenderTests.cs": "a8e592ad368aae851d9506384c141645bb3f1afd9cea8306375c0638cb055c8b",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ContextReRenderTests.Given_DirectProvider_When_ConsumerReRendersOnOwnSetState_Then_StillReadsProvidedValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ContextReRenderTests.cs": "a8e592ad368aae851d9506384c141645bb3f1afd9cea8306375c0638cb055c8b",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ContextReRenderTests.Given_MaskingProviders_When_ConsumerReRendersOnOwnSetState_Then_ReadsNearestValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ContextReRenderTests.cs": "a8e592ad368aae851d9506384c141645bb3f1afd9cea8306375c0638cb055c8b",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ContextReRenderTests.Given_StackedDistinctContexts_When_ConsumerReRendersOnOwnSetState_Then_ReadsBothLiveValues",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ContextReRenderTests.cs": "a8e592ad368aae851d9506384c141645bb3f1afd9cea8306375c0638cb055c8b",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "47057385344",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 36,
+  "line": 171,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberContextSpine.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "verdict": "killed"
+}

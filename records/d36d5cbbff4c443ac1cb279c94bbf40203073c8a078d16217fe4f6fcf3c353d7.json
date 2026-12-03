@@ -1,0 +1,49 @@
+{
+ "detail": "EditMode: 3 failed among the 5 case(s) that ran the site: Given_AMemoizedOwnerReturningAVirtualListWhoseRowHasAnUpdate_When_ItsParentReRendersAndTheOwnerBails_Then_OnlyThatRowRendersAgain, Given_AnOwnerHandingBackItsVirtualListWhileAComponentInARowIsOwedARender_When_ItReRenders_Then_OnlyThatComponentRendersAgain, Given_AnOwnerHandingBackItsVirtualListWhileAComponentRowIsOwedARender_When_ItReRenders_Then_OnlyThatRowRendersAgain",
+ "file": "325f1fde43160ccc07d1bd1a21c8684a6f3ccbb650a572c1cc28e9b32ce23a57",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VirtualListHandedBackRowRenderTests.Given_AMemoizedOwnerReturningAVirtualListWhoseRowHasAnUpdate_When_ItsParentReRendersAndTheOwnerBails_Then_OnlyThatRowRendersAgain",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListHandedBackRowRenderTests.cs": "df1a79fb079ec0e2123e5d337715b4df85cb61836e73880577939d9d149684ab",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.VirtualListHandedBackRowRenderTests.Given_AnOwnerHandingBackItsVirtualListWhileAComponentInARowIsOwedARender_When_ItReRenders_Then_OnlyThatComponentRendersAgain",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListHandedBackRowRenderTests.cs": "df1a79fb079ec0e2123e5d337715b4df85cb61836e73880577939d9d149684ab",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.VirtualListHandedBackRowRenderTests.Given_AnOwnerHandingBackItsVirtualListWhileAComponentRowIsOwedARender_When_ItReRenders_Then_OnlyThatRowRendersAgain",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListHandedBackRowRenderTests.cs": "df1a79fb079ec0e2123e5d337715b4df85cb61836e73880577939d9d149684ab",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "47057385344",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 65,
+  "line": 504,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberVirtualListController.cs",
+  "shadowed": [
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "verdict": "killed"
+}

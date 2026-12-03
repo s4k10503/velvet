@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed: Given_WorldSpacePanelsMounted_When_TheirTreeIsDisposedAndItsPanelTicks_Then_TheirHostRootsCanBeCollected",
+ "file": "8a935bd29c24d35322351bcc280598b555bf4665bf9c99b67601fa3af47a9de0",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalHostCarryTests.Given_WorldSpacePanelsMounted_When_TheirTreeIsDisposedAndItsPanelTicks_Then_TheirHostRootsCanBeCollected",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PortalHostCarryTests.cs": "b97cc2140e8e5445a0ffb19c142b28ffe97bfb159bcec1f10d9263dc7935bf78",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
+   }
+  }
+ ],
+ "measured_by": "47057385344",
+ "mutant": {
+  "after": ";",
+  "before": "ChildListWrites.VerifyTouched();",
+  "column": 16,
+  "line": 359,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/Reconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "verdict": "killed"
+}
