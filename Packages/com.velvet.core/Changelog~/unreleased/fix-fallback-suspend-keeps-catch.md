@@ -6,3 +6,5 @@
   its fallback once the read resolves, and reports the error it caught and then what that takedown threw.
 - Where a boundary's fallback suspended after its swap had taken down a `V.VirtualList` component row whose effect
   cleanup threw, that error was dropped. The boundary now reports it after its catch once the read resolves.
+- A reset of a boundary whose fallback had suspended after a catch, made before the read resolved, left what the
+  boundary's own swap had taken down, and it was reported behind the boundary's next catch. The reset now drops it.
