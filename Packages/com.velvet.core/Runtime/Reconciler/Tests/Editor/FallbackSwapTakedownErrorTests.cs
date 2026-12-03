@@ -31,7 +31,10 @@ namespace Velvet.Tests
     /// range that fails to render clears; what a row a scroll keeps throws as the list puts it back is thrown out of the
     /// scroll. A removal a later drain makes under another boundary still goes to that one. The boundary above also takes
     /// what the takedown threw where it caught the fallback's error in a walk, its own render's or one expanding it; the
-    /// component stack of such an error starts at the component that threw it.
+    /// component stack of such an error starts at the component that threw it. Where the fallback of the boundary that
+    /// catches suspends instead, a boundary whose walk caught, its own render's or one expanding it, or one swapping for a
+    /// child's own render error with no Suspense primary open, it reports its catch once the read resolves, then what the
+    /// takedown threw.
     /// </summary>
     /// <remarks>
     /// The tree mounts on a real panel, which is what runs a detach callback.
@@ -1160,6 +1163,129 @@ namespace Velvet.Tests
             // Assert — where the list never showed the row the swap had none to take down, so that reads as a sentinel
             Assert.That(shown ? log.ToString() : "W was never shown",
                 Is.EqualTo("caught:A:render:Fallback caught:A:ref:W"));
+        }
+
+        private static VelvetTaskCompletionSource<int> s_pendingRead;
+
+        [Component]
+        private static VNode ReadsThePendingRead()
+        {
+            Hooks.Use(() => s_pendingRead.Task, "read");
+            return V.Label(text: "fallback-a");
+        }
+
+        [Component(Compiler = false, IsErrorBoundary = true, DisplayName = "A")]
+        private static VNode CatchesInItsOwnWalkWithAFallbackThatSuspends()
+        {
+            var (dropped, _) = EventLog.UseState("Dropped", false);
+            Hooks.UseFallback(_ => V.Component(ReadsThePendingRead, key: "fallback"));
+            return V.Component(FallsBackToAThrowerOverADroppedRefBesideAListRow, dropped, key: "b");
+        }
+
+        [Component]
+        private static VNode SuspenseAroundABoundaryCatchingInItsOwnWalk()
+            => V.Suspense(fallback: V.Div(),
+                children: new VNode[] { V.Component(CatchesInItsOwnWalkWithAFallbackThatSuspends, key: "a") });
+
+        [Test]
+        public void Given_ABoundaryUnderASuspenseWhoseOwnWalkCatchesTheErrorOfAFallbackBelow_When_ItsOwnFallbackSuspendsAndTheReadResolves_Then_ItReportsTheCatchAndThenWhatTheSwapBelowTookDown()
+        {
+            // Arrange
+            var log = new EventLog();
+            s_pendingRead = new VelvetTaskCompletionSource<int>();
+            using var mounted = Mount(log, V.Component(SuspenseAroundABoundaryCatchingInItsOwnWalk, key: "s"));
+            ShowTheListsRows(mounted, scrollY: 0f, rows: 1);
+            mounted.DrainForTest();
+            var shown = _mountPoint.Q<VisualElement>("W") != null;
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Dropped").Invoke(true);
+            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+            log.Add("|");
+            s_pendingRead.TrySetResult(1);
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+
+            // Assert — where the list never showed the row the swap had none to take down, so that reads as a sentinel
+            Assert.That(shown ? log.ToString() : "W was never shown",
+                Is.EqualTo("| caught:A:render:Fallback caught:A:ref:W"));
+        }
+
+        [Component(Compiler = false, IsErrorBoundary = true, DisplayName = "A")]
+        private static VNode FallsBackToAPendingReadOverABoundaryOverADroppedRef(bool dropped)
+        {
+            Hooks.UseFallback(_ => V.Component(ReadsThePendingRead, key: "fallback"));
+            return V.Component(FallsBackToAThrowerOverADroppedRefBesideAListRow, dropped, key: "b");
+        }
+
+        [Component]
+        private static VNode HandsWhetherTheRefIsDroppedToABoundaryWhoseFallbackSuspends()
+        {
+            var (dropped, _) = EventLog.UseState("Dropped", false);
+            return V.Component(FallsBackToAPendingReadOverABoundaryOverADroppedRef, dropped, key: "a");
+        }
+
+        [Component]
+        private static VNode SuspenseAroundAWalkExpandingABoundary()
+            => V.Suspense(fallback: V.Div(),
+                children: new VNode[] { V.Component(HandsWhetherTheRefIsDroppedToABoundaryWhoseFallbackSuspends, key: "parent") });
+
+        [Test]
+        public void Given_ABoundaryUnderASuspenseThatCatchesTheErrorOfAFallbackBelowInItsParentsWalk_When_ItsOwnFallbackSuspendsAndTheReadResolves_Then_ItReportsTheCatchAndThenWhatTheSwapBelowTookDown()
+        {
+            // Arrange
+            var log = new EventLog();
+            s_pendingRead = new VelvetTaskCompletionSource<int>();
+            using var mounted = Mount(log, V.Component(SuspenseAroundAWalkExpandingABoundary, key: "s"));
+            ShowTheListsRows(mounted, scrollY: 0f, rows: 1);
+            mounted.DrainForTest();
+            var shown = _mountPoint.Q<VisualElement>("W") != null;
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Dropped").Invoke(true);
+            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+            log.Add("|");
+            s_pendingRead.TrySetResult(1);
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+
+            // Assert — where the list never showed the row the swap had none to take down, so that reads as a sentinel
+            Assert.That(shown ? log.ToString() : "W was never shown",
+                Is.EqualTo("| caught:A:render:Fallback caught:A:ref:W"));
+        }
+
+        [Component(Compiler = false, IsErrorBoundary = true, DisplayName = "B")]
+        private static VNode FallsBackToAPendingReadOverAnUpdatingChildBesideAListRow()
+        {
+            Hooks.UseFallback(_ => V.Component(ReadsThePendingRead, key: "fallback"));
+            return V.Fragment(
+                V.VirtualList(items: s_oneRow, keySelector: item => item, itemHeight: 50f,
+                    renderer: _ => V.Component(ARowWhoseEffectCleanupThrows, key: "w"), overscan: 0, key: "list"),
+                V.Component(ThrowsOnItsOwnUpdate, key: "child"));
+        }
+
+        [Test]
+        public void Given_ABoundaryWhoseFallbackSuspendsWithNoSuspenseAbove_When_ItsSwapForAChildsOwnRenderErrorTakesDownAListRowWhoseEffectCleanupThrowsAndTheReadResolves_Then_ItReportsTheCatchAndThenTheCleanupsError()
+        {
+            // Arrange
+            var log = new EventLog();
+            s_pendingRead = new VelvetTaskCompletionSource<int>();
+            using var mounted = Mount(log, V.Component(FallsBackToAPendingReadOverAnUpdatingChildBesideAListRow, key: "b"));
+            ShowTheListsRows(mounted, scrollY: 0f, rows: 1);
+            mounted.DrainForTest();
+            var shown = _mountPoint.Q<VisualElement>("W") != null;
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Throws").Invoke(true);
+            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+            log.Add("|");
+            s_pendingRead.TrySetResult(1);
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+
+            // Assert — where the list never showed the row the swap had none to take down, so that reads as a sentinel
+            Assert.That(shown ? log.ToString() : "W was never shown",
+                Is.EqualTo("| caught:B:render:Child caught:B:cleanup:W"));
         }
     }
 }

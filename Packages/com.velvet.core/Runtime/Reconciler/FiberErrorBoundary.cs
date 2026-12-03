@@ -202,6 +202,11 @@ namespace Velvet
                 HandTheSwapsCapturesTo(above, ctx, fiber, takedownFrom);
                 throw;
             }
+            catch (FiberSuspendSignal) when (ctx.SuspensePrimaryDepth == 0)
+            {
+                HoldTheCatch(fiber, caught);
+                throw;
+            }
             finally
             {
                 fiber.IsShowingFallback = false;
@@ -338,7 +343,10 @@ namespace Velvet
                 fiber.CatchUnreported = true;
                 // MUTANT_SURVIVES(equivalent, line removed): result is true when this catch ends, so the if (result) block below drops the same entries; nothing on the way there reads PendingCompletions, and SuspendPassOwner queues the renders it asks for rather than running them.
                 ctx.DropCompletions(failedCompletions);
-                DropTheSwapsErrors(fiber);
+                // What the swap took (TakeDuringTheSwap) waits for the held catch to be reported (TakeCaptures), and a reset
+                // drops it with that catch (TakeQueuedReset); left where it is, it would go out behind whichever catch the
+                // boundary makes next (RecordCatch).
+                CaptureAgain(fiber, TakeWhatItTookDuringTheSwap(ctx, fiber));
                 FiberRenderer.SuspendPassOwner(fiber, FiberWorkLoop.IsRenderingTransitionLane);
                 if (ctx.SharedReconcileDepth > ctx.RangeBracketDepth) fiber.Reconciler?.SetAborted();
                 info = null;
@@ -404,18 +412,7 @@ namespace Velvet
         private static List<(Exception Error, ErrorInfo Info)>? TakeTheSwapsCaptures(
             ReconcilerContext ctx, ComponentFiber boundary, (long Sequence, int Held) from)
         {
-            List<(Exception Error, ErrorInfo Info)>? taken = null;
-            var during = ctx.ErrorsDuringFallbackSwap;
-            for (var i = 0; i < during.Count;)
-            {
-                if (!ReferenceEquals(during[i].Boundary, boundary))
-                {
-                    i++;
-                    continue;
-                }
-                (taken ??= new()).Add((during[i].Error, during[i].Info));
-                during.RemoveAt(i);
-            }
+            var taken = TakeWhatItTookDuringTheSwap(ctx, boundary);
             var held = ctx.Pass.HeldCaptures;
             for (var i = from.Held; i < held.Count;)
             {
@@ -440,6 +437,35 @@ namespace Velvet
                 captures.RemoveAt(i);
             }
             return taken;
+        }
+
+        private static List<(Exception Error, ErrorInfo Info)>? TakeWhatItTookDuringTheSwap(
+            ReconcilerContext ctx, ComponentFiber boundary)
+        {
+            List<(Exception Error, ErrorInfo Info)>? taken = null;
+            var during = ctx.ErrorsDuringFallbackSwap;
+            for (var i = 0; i < during.Count;)
+            {
+                if (!ReferenceEquals(during[i].Boundary, boundary))
+                {
+                    i++;
+                    continue;
+                }
+                (taken ??= new()).Add((during[i].Error, during[i].Info));
+                during.RemoveAt(i);
+            }
+            return taken;
+        }
+
+        // A catch whose fallback suspended where no Suspense primary is open is held, as SwapInTheFallback's own suspend
+        // holds one, rather than left for a retry that renders the children again to make again: an error that does not
+        // recur there, as one that swapped a boundary below during the walk need not, would never be caught. React retries
+        // the update that made the catch instead. What the swaps the signal unwound took waits with the held catch.
+        internal static void HoldTheCatch(ComponentFiber boundary, BoundaryCaughtSignal caught)
+        {
+            boundary.CaughtError = (caught.Error, caught.Info);
+            boundary.CatchUnreported = true;
+            CaptureWhatItCarries(caught);
         }
 
         // Where a swap failed, React never commits it: the commit that deletes these rows is that of whichever boundary

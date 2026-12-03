@@ -1487,6 +1487,11 @@ namespace Velvet
                     FiberErrorBoundary.HandTheSwapsCapturesTo(above, _ctx, boundary, takedownFrom);
                     throw;
                 }
+                catch (FiberSuspendSignal) when (_ctx.SuspensePrimaryDepth == 0)
+                {
+                    FiberErrorBoundary.HoldTheCatch(boundary, caught);
+                    throw;
+                }
                 finally
                 {
                     boundary.IsShowingFallback = false;
