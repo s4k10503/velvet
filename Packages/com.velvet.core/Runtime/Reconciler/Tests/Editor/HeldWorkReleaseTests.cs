@@ -1136,14 +1136,23 @@ namespace Velvet.Tests
             return mounted;
         }
 
+        // Set where the row's handle exception left the click rather than reaching the root, which the row cases fold
+        // into what they assert, so a click it leaves fails the comparison rather than the case's Act.
+        private static bool s_clickEscaped;
+
         private static void ClickTheSecondRow(HeadlessEditorPanelHost host)
         {
+            s_clickEscaped = false;
             try
             {
                 host.Root.Q<Button>("bump-item-1").SimulateClick();
             }
             catch (BoundaryCaughtSignal)
             {
+            }
+            catch (InvalidOperationException exception) when (exception.Message == "handle failed")
+            {
+                s_clickEscaped = true;
             }
         }
 
@@ -1159,8 +1168,8 @@ namespace Velvet.Tests
             // Act
             ClickTheSecondRow(host);
 
-            // Assert — 2 where something rendered the update the handle queued
-            Assert.That(s_rowHandleRuns, Is.EqualTo(1));
+            // Assert — 2 where something rendered the update the handle queued, -1 where the exception left the click
+            Assert.That(s_clickEscaped ? -1 : s_rowHandleRuns, Is.EqualTo(1));
         }
 
         private static bool s_otherWorkRan;
@@ -1220,8 +1229,8 @@ namespace Velvet.Tests
             // Act
             DrivePasses(host, 6);
 
-            // Assert — more where a later pass rendered the row again
-            Assert.That(s_rowHandleRuns, Is.EqualTo(1));
+            // Assert — more where a later pass rendered the row again, -1 where the exception left the click
+            Assert.That(s_clickEscaped ? -1 : s_rowHandleRuns, Is.EqualTo(1));
         }
 
         [Test]
@@ -1236,8 +1245,8 @@ namespace Velvet.Tests
             // Act
             DrivePasses(host, 6);
 
-            // Assert
-            Assert.That(s_otherWorkRan, Is.True);
+            // Assert — null where the exception left the click
+            Assert.That(s_clickEscaped ? (bool?)null : s_otherWorkRan, Is.True);
         }
 
         private static int s_scrolls;
@@ -1273,8 +1282,8 @@ namespace Velvet.Tests
             // Act
             DrivePasses(host, 6);
 
-            // Assert — more where a range the scroll handed on rendered the row again
-            Assert.That(s_rowHandleRuns, Is.EqualTo(1));
+            // Assert — more where a range the scroll handed on rendered the row again, -1 where the exception left the click
+            Assert.That(s_clickEscaped ? -1 : s_rowHandleRuns, Is.EqualTo(1));
         }
 
         private static VelvetTaskCompletionSource<string> s_read = null!;

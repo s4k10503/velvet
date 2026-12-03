@@ -44,10 +44,20 @@ namespace Velvet.Tests
             OnUncaughtError = (error, _) => _reports.Add(error.Message),
         };
 
-        private static void UpdateAndDrain(MountedTree mounted)
+        // True where the factory's exception left the drain rather than reaching a boundary, which each case folds into
+        // the value it asserts, so a drain it leaves fails the comparison rather than the case's Act.
+        private static bool UpdateAndDrainEscapes(MountedTree mounted)
         {
             s_setTick.Invoke(1);
-            mounted.FlushStateForTest();
+            try
+            {
+                mounted.FlushStateForTest();
+            }
+            catch (InvalidOperationException exception) when (exception.Message == HandleMessage)
+            {
+                return true;
+            }
+            return false;
         }
 
         [Test]
@@ -57,10 +67,10 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, V.Component(ParentRender), Reporting());
 
             // Act
-            UpdateAndDrain(mounted);
+            var escaped = UpdateAndDrainEscapes(mounted);
 
-            // Assert
-            Assert.That(_root.childCount, Is.EqualTo(0));
+            // Assert — -1 where the exception left the drain
+            Assert.That(escaped ? -1 : _root.childCount, Is.EqualTo(0));
         }
 
         [Test]
@@ -76,8 +86,8 @@ namespace Velvet.Tests
             {
                 try
                 {
-                    if (i == 0) UpdateAndDrain(mounted);
-                    else scheduler.DrainImmediateForTest();
+                    if (i == 0 && UpdateAndDrainEscapes(mounted)) _reports.Add("escaped");
+                    if (i > 0) scheduler.DrainImmediateForTest();
                     mounted.FlushEffectsForTest();
                 }
                 catch (InvalidOperationException exception) when (exception.Message == HandleMessage)
@@ -97,10 +107,10 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, V.Component(BoundaryAroundTheParentRender), Reporting());
 
             // Act
-            UpdateAndDrain(mounted);
+            var escaped = UpdateAndDrainEscapes(mounted);
 
-            // Assert
-            Assert.That(_root.Q<Label>("fallback")?.text, Is.EqualTo("fallback:" + HandleMessage));
+            // Assert — "escaped" where the exception left the drain
+            Assert.That(escaped ? "escaped" : _root.Q<Label>("fallback")?.text, Is.EqualTo("fallback:" + HandleMessage));
         }
 
         [Test]
@@ -110,10 +120,11 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, V.Component(ParentRender), Reporting());
 
             // Act
-            UpdateAndDrain(mounted);
+            var escaped = UpdateAndDrainEscapes(mounted);
 
-            // Assert — "unread" where the parent's layout effect did not run, "handle" where the ref kept the old handle
-            Assert.That(s_refSeenByTheParent, Is.Null);
+            // Assert — "unread" where the parent's layout effect did not run, "handle" where the ref kept the old handle,
+            // "escaped" where the exception left the drain
+            Assert.That(escaped ? "escaped" : s_refSeenByTheParent, Is.Null);
         }
 
         // GREEN_ON_BASE(characterization): the base's mount root already takes a passive effect's error.

@@ -252,13 +252,22 @@ namespace Velvet.Tests
             var other = Mount(V.Component(ShowsItsValue));
             var writer = Mount(V.Component(ThrowsFromItsCommit));
             s_setWriter.Invoke(1);
-            writer.GetSchedulerForTest().DrainImmediateForTest();
+            var escaped = false;
+            try
+            {
+                writer.GetSchedulerForTest().DrainImmediateForTest();
+            }
+            catch (InvalidOperationException exception) when (exception.Message == "handle")
+            {
+                escaped = true;
+            }
 
             // Act
             s_setShown.Invoke(1);
 
-            // Assert — null where the root did not take the error
-            Assert.That(writer.Root.CaughtError != null ? other.GetSchedulerForTest().OwesSyncLane : (bool?)null, Is.False);
+            // Assert — null where the error left the drain or the root did not take it
+            Assert.That(!escaped && writer.Root.CaughtError != null ? other.GetSchedulerForTest().OwesSyncLane : (bool?)null,
+                Is.False);
         }
 
         // GREEN_ON_BASE(characterization): the base gives no sync lane to a second call outside commits and handlers.
