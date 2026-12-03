@@ -1208,7 +1208,7 @@ namespace Velvet.Tests
             // Act
             DrivePasses(host, 6);
 
-            // Assert — one more on each later pass where a range handed on rendered the row again
+            // Assert — more where a range the scroll handed on rendered the row again
             Assert.That(s_rowHandleRuns, Is.EqualTo(1));
         }
 
