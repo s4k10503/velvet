@@ -44,6 +44,7 @@ namespace Velvet.Tests
                 (new VisualElement(), 0, new VelvetTaskCompletionSource<string>(), null, new[] { "a" }, false);
             (s_otherList, s_written, s_rowRead, s_renderedInside, s_rowRenders, s_scrollTargets) =
                 (null, null, null, null, 0, new[] { 49, 50 });
+            s_kicksServed = 0;
         }
 
         [Component]
@@ -594,14 +595,36 @@ namespace Velvet.Tests
             return V.Div(children: tick > 0 ? new VNode[] { child, list } : new VNode[] { list });
         }
 
-        // Rendered after the scroller in the drain's pass, whose commit still runs as the exception leaves the drain.
+        private static StateUpdater<int> s_kick;
+        private static int s_kicksServed;
+
+        // Rendered after the scroller in the drain's pass, whose commit still runs as the exception leaves the drain. A
+        // render that throws leaves nothing of its own queued, so it queues itself again through the kicker.
         [Component]
         private static VNode ThrowsOnEveryUpdate()
         {
             var (tick, setTick) = Hooks.UseState(0);
             s_setSiblingThrower = setTick;
-            if (tick > 0) throw Escape();
+            if (tick > 0)
+            {
+                s_kick.Invoke(s_kicksServed + 1);
+                throw Escape();
+            }
             return V.Label(text: "thrower");
+        }
+
+        // Each kick it renders updates the thrower once, in the drain after the one the thrower's render threw in.
+        [Component]
+        private static VNode Kicker()
+        {
+            var (kicks, setKicks) = Hooks.UseState(0);
+            s_kick = setKicks;
+            if (kicks > s_kicksServed)
+            {
+                s_kicksServed = kicks;
+                s_setSiblingThrower.Invoke(value => value + 1);
+            }
+            return V.Label(text: "kicker");
         }
 
         private static VNode ScrollerAndThrower(bool childsEffectFails)
@@ -609,6 +632,7 @@ namespace Velvet.Tests
             {
                 V.Component(ScrollsItsList, childsEffectFails, key: "scroller"),
                 V.Component(ThrowsOnEveryUpdate, key: "thrower"),
+                V.Component(Kicker, key: "kicker"),
             });
 
         private static int ThrowingDrainsOf(FiberBatchScheduler scheduler)
