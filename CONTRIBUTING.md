@@ -1231,6 +1231,59 @@ says is that some case exists, not that the case asks anything.
 `scripts/hooks/test_hook_verdicts.py` is the posed half: it runs each of those scripts against an
 event it decides against and a near miss it lets through, and its docstring owns how.
 
+#### Git hooks (Lefthook)
+
+The registrations above are per client: they fire only inside a client that loads them, so a
+commit made from a terminal, an editor, or a client the table does not name meets none of them.
+`lefthook.yml`, at the repository root, holds the part of that surface git itself can carry.
+[Lefthook](https://lefthook.dev) runs it on the git lifecycle events, the same way for a human
+and for every agent client, and a failing check stops the commit or the push. Run
+`lefthook install` once in each clone; the binary is a single file from the project's releases
+and is not vendored here.
+
+`pre-commit` runs, in order, `python3 scripts/harness/sync.py --check`, the one-value assertion
+check and the Assume gate ([Checking that a Python case asserts one
+value](#checking-that-a-python-case-asserts-one-value), [Checking that a case can report its own
+failure](#checking-that-a-case-can-report-its-own-failure)), the duplication check
+(`scripts/test_quality/duplication_check.py`), and the commit-time content audit described
+below. `pre-push` runs the entry-sites
+check, the stranded-name check against `origin/main` and the asset-meta check
+([Checking that Velvet's own code reaches a body, not an entry](#checking-that-velvets-own-code-reaches-a-body-not-an-entry),
+[Checking that a removal did not strand its name](#checking-that-a-removal-did-not-strand-its-name)),
+then every licence-free suite and SDK check CI runs, each under the same rule: a verdict
+depends on the code it tests rather than on the tree being pushed, so a command runs only
+when the push touches its subject. The suites of the five gate checks run on a change under
+`scripts/test_quality/` or `scripts/harness/`; the harness guards' suites — the same set CI
+sweeps — on a change under `.harness/` or `scripts/hooks/`; the remaining test-quality suites
+on the same test-quality change; the CI, pull-request, release, Unity-tooling and generator
+suites on a change under `.github/` or their own `scripts/` directory; the neuter record's
+audit on a change to the record or the package; and the deployed-DLL check — the one check
+that needs a .NET SDK — on a change to the generators, work that already needs the pinned SDK
+to rebuild and redeploy the DLLs. An ordinary push therefore pays
+only for the three checks, seconds rather than minutes; when suites do run, they run in
+parallel and report every failure, where CI's sequential steps stop at the first.
+Each check keeps its owning section; this one only fixes when they run.
+
+The content audit is the commit-time guard's own, reached without a client:
+`scripts/hooks/staged_content_check.py` calls the audit of
+`.harness/hooks/refuse/commit_failing_fast_checks.py` over the index — the staged blobs'
+syntax checks, the carried-neuter and carried-mutation refusals, and the cut-map validation
+the guard runs for a commit. For the commit that records the index the two readings are the
+same content. The guard itself stays, for the forms a `pre-commit` hook cannot see: a commit
+naming paths, taking `-a`, or using `--include` records content beyond the index, and only
+the guard stands in front of those.
+
+What stays in CI, and why: the mutation and neuter *test runs* (they run tests in a Unity
+editor; the commit-time audit above carries only their record and map validations, and the
+push-time audit the record's consistency against the fixtures), `cohesion_report.py` (it
+needs a .NET SDK but reports rather than judges, so no push is held on it), and
+`pull_request_base_check.py` (it judges a pull request, which a local push has not made yet).
+
+This layer complements the harness rather than replacing any of it. The other `PreToolUse`
+guards stay client-side: they judge a tool call before it runs — a merge, an edit while a pull
+request sits ready — which no git event names. What Lefthook adds is that the checks above no
+longer depend on which client made the commit.
+
 ### Source generators
 
 The Roslyn source generators live under `Packages/com.velvet.core/Generators~/` and target a
