@@ -21,7 +21,9 @@
 1349ca426eea	Runtime/Async/VelvetTaskSources.cs,Runtime/Async/VelvetTaskStateMachineRunners.cs
 14d8804b2217	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 17d8196799c6	Runtime/Styling/StyleGapManipulator.cs,Runtime/Styling/StyleGridManipulator.cs
+18d0dcec6c88	Runtime/Styling/StyleArbitraryValueResolver.cs,Runtime/Styling/StyleBackgroundPositionValueParser.cs
 19ad1a865b42	Runtime/Component/DndContextHost.cs,Runtime/Component/SortableHosts.cs
+19cbd751e508	Runtime/Styling/StyleArbitraryValueResolver.cs,Runtime/Styling/StyleBackgroundPositionValueParser.cs
 1c01d7fdfaaf	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 1c0696a5e4d4	Runtime/Reconciler/FiberFilterTransitionApplier.cs,Runtime/Styling/StyleBackgroundImageResolver.cs,Runtime/Styling/StyleFilterValueParser.cs,Runtime/Styling/StyleFontClass.cs,Runtime/Styling/StyleVariantPayload.cs
 1c4c21ad1aa2	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Editor/PlayerBuild/BundledStyleSheetBuildInclusion.cs
