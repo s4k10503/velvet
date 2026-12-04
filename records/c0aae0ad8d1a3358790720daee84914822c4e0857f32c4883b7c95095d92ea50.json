@@ -1,11 +1,11 @@
 {
- "detail": "EditMode: 5 failed among the 113 case(s) that ran the site: Given_ARootOwingTheSyncLaneWhoseFlushTheBoundRefused_When_ThePassEnds_Then_ItsQueuedUpdateIsDroppedUnrendered, Given_HeldWorkThatAsksForMoreWhileItIsMade_When_ThePassEnds_Then_TheMoreRunsAfterWhatWasAheadOfIt, Given_HeldWorkThatRunsAnEntryOfItsOwn_When_ThatEntryEnds_Then_TheWorkBehindItWaitsForItToReturn",
+ "detail": "EditMode: 5 failed among the 112 case(s) that ran the site: Given_ARootOwingTheSyncLaneWhoseFlushTheBoundRefused_When_ThePassEnds_Then_ItsQueuedUpdateIsDroppedUnrendered, Given_HeldWorkThatAsksForMoreWhileItIsMade_When_ThePassEnds_Then_TheMoreRunsAfterWhatWasAheadOfIt, Given_HeldWorkThatRunsAnEntryOfItsOwn_When_ThatEntryEnds_Then_TheWorkBehindItWaitsForItToReturn",
  "file": "04a46f5fd881a2959d85ed14bea2d0b711ff24167bb0cfdcf2b9490122db154f",
  "killers": [
   {
    "case": "Velvet.Tests.HeldWorkReleaseTests.Given_ARootOwingTheSyncLaneWhoseFlushTheBoundRefused_When_ThePassEnds_Then_ItsQueuedUpdateIsDroppedUnrendered",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldWorkReleaseTests.cs": "1b84bf462c5959e59f412468ebb717ad4ef2e18d866963b60b6fc93fa77e81cf",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldWorkReleaseTests.cs": "d45a6dcce5f68ce72f469c76c8a1502562473f49a196b739e933438068fb9810",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
     "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
@@ -17,7 +17,7 @@
   {
    "case": "Velvet.Tests.HeldWorkReleaseTests.Given_HeldWorkThatAsksForMoreWhileItIsMade_When_ThePassEnds_Then_TheMoreRunsAfterWhatWasAheadOfIt",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldWorkReleaseTests.cs": "1b84bf462c5959e59f412468ebb717ad4ef2e18d866963b60b6fc93fa77e81cf",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldWorkReleaseTests.cs": "d45a6dcce5f68ce72f469c76c8a1502562473f49a196b739e933438068fb9810",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
     "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
@@ -29,7 +29,7 @@
   {
    "case": "Velvet.Tests.HeldWorkReleaseTests.Given_HeldWorkThatRunsAnEntryOfItsOwn_When_ThatEntryEnds_Then_TheWorkBehindItWaitsForItToReturn",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldWorkReleaseTests.cs": "1b84bf462c5959e59f412468ebb717ad4ef2e18d866963b60b6fc93fa77e81cf",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldWorkReleaseTests.cs": "d45a6dcce5f68ce72f469c76c8a1502562473f49a196b739e933438068fb9810",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
     "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
@@ -41,7 +41,7 @@
   {
    "case": "Velvet.Tests.HeldWorkReleaseTests.Given_SixtyRequestsOfOneRootWithNoKey_When_ThePassEnds_Then_EveryOneRuns",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldWorkReleaseTests.cs": "1b84bf462c5959e59f412468ebb717ad4ef2e18d866963b60b6fc93fa77e81cf",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldWorkReleaseTests.cs": "d45a6dcce5f68ce72f469c76c8a1502562473f49a196b739e933438068fb9810",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
     "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
@@ -53,7 +53,7 @@
   {
    "case": "Velvet.Tests.HeldWorkReleaseTests.Given_TwoBareReconcilesAskedForInsideAWalk_When_ThePassEnds_Then_BothHaveRendered",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldWorkReleaseTests.cs": "1b84bf462c5959e59f412468ebb717ad4ef2e18d866963b60b6fc93fa77e81cf",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldWorkReleaseTests.cs": "d45a6dcce5f68ce72f469c76c8a1502562473f49a196b739e933438068fb9810",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
     "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
@@ -63,7 +63,7 @@
    }
   }
  ],
- "measured_by": "46964876770",
+ "measured_by": "47268109329",
  "mutant": {
   "after": "==",
   "before": "!=",
@@ -81,6 +81,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
  "verdict": "killed"
 }

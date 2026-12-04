@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "71235f7d1b9d9993168f70a423fb32223fb4789801fc132d052b4ad9ae774003",
+ "killers": [],
+ "measured_by": "47268109329",
+ "mutant": {
+  "after": ";",
+  "before": "FlushPendingPassiveEffectsWork();",
+  "column": 16,
+  "line": 711,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberBatchScheduler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "survived"
+}

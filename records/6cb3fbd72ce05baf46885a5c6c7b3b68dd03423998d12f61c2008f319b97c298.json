@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "dfc84009050a55c13e314ef854a7127924fec0866b0cb37676283d1a26d62595",
+ "killers": [],
+ "measured_by": "47268109329",
+ "mutant": {
+  "after": ";",
+  "before": "FiberErrorBoundary.HandTheSwapsCapturesTo(above, _ctx, boundary, takedownFrom);",
+  "column": 20,
+  "line": 1487,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "survived"
+}
