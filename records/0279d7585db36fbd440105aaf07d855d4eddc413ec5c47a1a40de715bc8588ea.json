@@ -5,7 +5,7 @@
   {
    "case": "Velvet.Tests.ExecutionContextEntryTests.Given_ADisposedRoot_When_ItsTargetIsAskedForItsThemeScope_Then_ItHasNone",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ExecutionContextEntryTests.cs": "f82991ea5901feae788486d19a940f3783e5c5b8b9d283e254eb3b38e54cea4d",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ExecutionContextEntryTests.cs": "5ee0b9b4bea7fc003ef4d9ff3cae5b2a83e33c61f402458d8d6f6e0078f30c39",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
     "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
@@ -13,7 +13,7 @@
    }
   }
  ],
- "measured_by": "47057385344",
+ "measured_by": "47356934713",
  "mutant": {
   "after": ";",
   "before": "StyleThemeTokens.Release(state.Context);",
@@ -27,6 +27,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
  "verdict": "killed"
 }

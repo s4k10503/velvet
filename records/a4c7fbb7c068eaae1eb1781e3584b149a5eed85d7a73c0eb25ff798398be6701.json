@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed among the 17 case(s) that ran the site: Given_ABoundaryWhoseFallbackElementThrowsAsItAttaches_When_ItCatchesAChildsRenderError_Then_TheBoundaryReportsBothErrors",
+ "file": "df3f8503a2e484f4ab6894f30f3dff98f88b6d12d0882ce572d132b0da33f321",
+ "killers": [
+  {
+   "case": "Velvet.Tests.FallbackElementCommitErrorTests.Given_ABoundaryWhoseFallbackElementThrowsAsItAttaches_When_ItCatchesAChildsRenderError_Then_TheBoundaryReportsBothErrors",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FallbackElementCommitErrorTests.cs": "f04ea71f3866269bd846fe8e0ea3f87d9a2da13cb2352644ee78f3f8cc8919c9",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "47356934713",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 27,
+  "line": 865,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}

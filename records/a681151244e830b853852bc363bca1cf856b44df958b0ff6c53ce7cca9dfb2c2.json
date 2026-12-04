@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed among the 2212 case(s) that ran the site: Given_AnUnreadEntryWithARequestInFlight_When_ItLandsAfterTheGcTime_Then_ItIsRemovedAWholeGcTimeLater_EntryCount",
+ "file": "2b6adf343d9bad7c9f9bb5fb16d32429500190a9c1f5ef716fce42d2a603880e",
+ "killers": [
+  {
+   "case": "Velvet.Tests.QueryClientGcTimerTests.Given_AnUnreadEntryWithARequestInFlight_When_ItLandsAfterTheGcTime_Then_ItIsRemovedAWholeGcTimeLater_EntryCount",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/QueryClientGcTimerTests.cs": "37296051e560b6e23961932d08c555de5e8fceed609d2ddb7748e03479260746",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VelvetTaskFrameDriverTestExtensions.cs": "0e6fdaecfb53c37e3943edddc49923eddecd4a9cb293d2bd2a77fc06e81a3e75"
+   }
+  }
+ ],
+ "measured_by": "47356934713",
+ "mutant": {
+  "after": ";",
+  "before": "RunStagedDeletions(context, deletions, nextDeletion, updated: null);",
+  "column": 12,
+  "line": 927,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberEffects.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}

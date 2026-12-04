@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode: 1 failed among the 84 case(s) that ran the site: Given_ExitInProgress_When_ReconcilerDisposed_Then_OnExitCompleteRunsOnce",
+ "file": "971298ff9d16ce618dfcdaea5cbef498f19f454431078466fcd173802cd893aa",
+ "killers": [
+  {
+   "case": "Velvet.Tests.AnimatePresenceTests.Given_ExitInProgress_When_ReconcilerDisposed_Then_OnExitCompleteRunsOnce",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/AnimatePresenceTests.cs": "d68149d8e0f54e7a243f0b25f02b8add378a811d56dc3e6d820bd9b1a3cd8c2a",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  }
+ ],
+ "measured_by": "47356934713",
+ "mutant": {
+  "after": ";",
+  "before": "SettleExitsOf(state);",
+  "column": 16,
+  "line": 4022,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}

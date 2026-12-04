@@ -2,7 +2,7 @@
  "detail": "EditMode: StackOverflowException: The requested operation caused a stack overflow.",
  "file": "8a935bd29c24d35322351bcc280598b555bf4665bf9c99b67601fa3af47a9de0",
  "killers": [],
- "measured_by": "47109061800",
+ "measured_by": "47356934713",
  "mutant": {
   "after": ";",
   "before": "stack.ExitFrame(scope.EnclosingFrame);",
@@ -16,6 +16,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "905a2a3fd6eec95e6250366640af46bcfacea88747693817d3c7311019a4359b",
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
  "verdict": "killed (the editor crashed)"
 }

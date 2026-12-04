@@ -1,0 +1,24 @@
+{
+ "detail": "EditMode: the editor was killed at 1129s, 1.5 times the baseline's 749s plus 5s, with no readable result",
+ "file": "04a46f5fd881a2959d85ed14bea2d0b711ff24167bb0cfdcf2b9490122db154f",
+ "killers": [],
+ "measured_by": "47356934713",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 19,
+  "line": 262,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberExecutionContext.cs",
+  "shadowed": [
+   "guard removed",
+   "literal"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed (timed out)"
+}

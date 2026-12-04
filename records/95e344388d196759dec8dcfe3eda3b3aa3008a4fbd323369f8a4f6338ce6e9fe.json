@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed among the 268 case(s) that ran the site: Given_HeightsByIndex_When_TheRangeIsRendered_Then_EachRowTakesItsOwnItemsHeight",
+ "file": "e5a46bc79a63b46abaf84c98b0aa9d61cacef4a1a3d4f561a3573d98b6816c59",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VirtualListSizingAndScrollTests.Given_HeightsByIndex_When_TheRangeIsRendered_Then_EachRowTakesItsOwnItemsHeight",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/VirtualListSizingAndScrollTests.cs": "6186c8e24efef62edab1e4571b6d85fe01759869ce31e5fa2de9691d4fc6cb87",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+   }
+  }
+ ],
+ "measured_by": "47356934713",
+ "mutant": {
+  "after": "-",
+  "before": "+",
+  "column": 54,
+  "line": 743,
+  "operator": "arithmetic",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberVirtualListController.cs",
+  "shadowed": [
+   "arithmetic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}

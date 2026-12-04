@@ -2,7 +2,7 @@
  "detail": "EditMode: 2 failed among the 195 case(s) that ran the site: Given_MountedMotion_When_NextFrameRuns_Then_EnterToClassReplacesEnterFromClass, Given_MountedMotion_When_NextFrameRuns_Then_EnterFromClassIsRemoved",
  "file": "45c0c2dcd231ed5768ee3e268a3c836f2d2204fd383004177dd4a6130f3f2bd1",
  "killers": [],
- "measured_by": "47109061800",
+ "measured_by": "47356934713",
  "mutant": {
   "after": ">",
   "before": ">=",
@@ -19,6 +19,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "905a2a3fd6eec95e6250366640af46bcfacea88747693817d3c7311019a4359b",
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
  "verdict": "killed"
 }

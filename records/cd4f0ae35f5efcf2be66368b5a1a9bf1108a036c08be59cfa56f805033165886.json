@@ -1,0 +1,38 @@
+{
+ "detail": "EditMode: 2 failed among the 248 case(s) that ran the site: Given_AParentThatForwardsItsChildren_When_AChildIsAddedThroughItsHierarchy_Then_ItIsTheParentsOwnChild, Given_AScrollViewWrittenThroughItsHierarchy_When_ThePlacedChildIsLookedUp_Then_ItsHierarchyIndexIsAnswered",
+ "file": "df3f8503a2e484f4ab6894f30f3dff98f88b6d12d0882ce572d132b0da33f321",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ContainerRowsTests.Given_AParentThatForwardsItsChildren_When_AChildIsAddedThroughItsHierarchy_Then_ItIsTheParentsOwnChild",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContainerRowsTests.cs": "2fed29c68b879f55293f95667cfed193691e8cdf98a29d08786239a9a4c8cae9",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowModelAccess.cs": "c9281ca1bc8930756e7b643acf56772495143054fc02c02792727059325b4674",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ContainerRowsTests.Given_AScrollViewWrittenThroughItsHierarchy_When_ThePlacedChildIsLookedUp_Then_ItsHierarchyIndexIsAnswered",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContainerRowsTests.cs": "2fed29c68b879f55293f95667cfed193691e8cdf98a29d08786239a9a4c8cae9",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowModelAccess.cs": "c9281ca1bc8930756e7b643acf56772495143054fc02c02792727059325b4674",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  }
+ ],
+ "measured_by": "47356934713",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 72,
+  "line": 303,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}
