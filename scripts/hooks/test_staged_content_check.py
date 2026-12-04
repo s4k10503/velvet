@@ -64,8 +64,10 @@ class StagedContentCheckTests(unittest.TestCase):
         # Act
         done = self.run_entry()
 
-        # Assert
-        self.assertEqual(done.returncode, 2)
+        # Assert — as with the JSON case, the code counts only where the refusal names the
+        # file: an entry that cannot be run at all also exits 2, and that reading must not
+        # pass for a refusal.
+        self.assertEqual(done.returncode if "broken.py" in done.stderr else None, 2)
 
     def test_Given_SoundContentStaged_When_TheEntryRuns_Then_ItAllows(self):
         # Arrange
