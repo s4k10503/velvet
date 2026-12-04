@@ -8,17 +8,11 @@
 .bg-repeat-x { background-repeat: repeat-x; }
 .bg-repeat-y { background-repeat: repeat-y; }
 
-/* Tailwind's bg-<position> family; the arbitrary bg-position-[…] form is resolved in C#
-   (StyleBackgroundPositionValueParser), as slice-[…] is. */
-.bg-bottom { background-position: bottom; }
-.bg-center { background-position: center; }
-.bg-left { background-position: left; }
-.bg-left-bottom { background-position: left bottom; }
-.bg-left-top { background-position: left top; }
-.bg-right { background-position: right; }
-.bg-right-bottom { background-position: right bottom; }
-.bg-right-top { background-position: right top; }
-.bg-top { background-position: top; }
+/* Tailwind's bg-<position> family is declared in _effects.uss, after the object-fit utilities: its
+   property set is contained in object-contain / object-cover's, and Tailwind's property order puts
+   background-size before background-position, so both order guards require the later declaration.
+   The arbitrary bg-position-[…] form is resolved in C# (StyleBackgroundPositionValueParser), as
+   slice-[…] is. */
 
 /* The nine-slice fill mode. The insets and their scale are arbitrary values resolved in C#
    (slice-[12], slice-scale-[2]); Documentation~/styling-backgrounds.md owns the family. */

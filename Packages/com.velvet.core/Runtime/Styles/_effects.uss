@@ -108,3 +108,17 @@
 .object-contain { background-size: contain; background-position: center; }
 .object-cover { background-size: cover; background-position: center; }
 .object-fill { background-size: 100% 100%; }
+
+/* Tailwind's bg-<position> family, declared here rather than in _backgrounds.uss so it follows the
+   object-fit utilities above: an explicit position must win over the centering they declare, and
+   both order guards (the property-set containment rule and Tailwind's property order, which puts
+   background-size before background-position) require the position utilities to be declared later. */
+.bg-bottom { background-position: bottom; }
+.bg-center { background-position: center; }
+.bg-left { background-position: left; }
+.bg-left-bottom { background-position: left bottom; }
+.bg-left-top { background-position: left top; }
+.bg-right { background-position: right; }
+.bg-right-bottom { background-position: right bottom; }
+.bg-right-top { background-position: right top; }
+.bg-top { background-position: top; }
