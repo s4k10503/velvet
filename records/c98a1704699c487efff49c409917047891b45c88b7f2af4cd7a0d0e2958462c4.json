@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "00d00a4703a9219ba18dee449cde269bc1c9ba97373cacba1219d5669312a2fc",
+ "killers": [],
+ "measured_by": "47109061800",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 84,
+  "line": 454,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "905a2a3fd6eec95e6250366640af46bcfacea88747693817d3c7311019a4359b",
+ "verdict": "survived"
+}

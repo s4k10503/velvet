@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 2 failed: Given_TheEnginesRunningAnimationFlag_When_ItsGetterIsBoundAsAnOpenInstanceDelegate_Then_ItBinds, Given_TheEnginesRunningAnimationTest_When_BoundOverTheIntItsPropertyIdIsHeldAs_Then_ItBinds",
+ "file": "e11fa53730d8395291d973f0e61e592f0dae1e6046ea658639a76ed5426d2650",
+ "killers": [
+  {
+   "case": "Velvet.Tests.EngineMemberResolutionTests.Given_TheEnginesRunningAnimationFlag_When_ItsGetterIsBoundAsAnOpenInstanceDelegate_Then_ItBinds",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/EngineMemberResolutionTests.cs": "5e09d065ab193c714931f5122a76e221e4d4e6f2ba7ef148b7d24b5d289a1239"
+   }
+  },
+  {
+   "case": "Velvet.Tests.EngineMemberResolutionTests.Given_TheEnginesRunningAnimationTest_When_BoundOverTheIntItsPropertyIdIsHeldAs_Then_ItBinds",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/EngineMemberResolutionTests.cs": "5e09d065ab193c714931f5122a76e221e4d4e6f2ba7ef148b7d24b5d289a1239"
+   }
+  }
+ ],
+ "measured_by": "47109061800",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 29,
+  "line": 829,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/EngineMember.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "905a2a3fd6eec95e6250366640af46bcfacea88747693817d3c7311019a4359b",
+ "verdict": "killed"
+}

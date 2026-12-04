@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed in Velvet.Tests.Reconciler.Editor: Given_ComponentRowsCarryingNth2_When_AScrollPlacesTheRangeAgain_Then_TheNewSecondMatchesNth2",
+ "file": "99a6f9edc35ecb8d865d3bdc9af6ccc9966b5160d71a846e4e8a5cb00ac2908c",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VirtualListStructuralVariantTests.Given_ComponentRowsCarryingNth2_When_AScrollPlacesTheRangeAgain_Then_TheNewSecondMatchesNth2",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListStructuralVariantTests.cs": "b1ba13b2d4bd7a2e759ce46318b3f9f35803f5f9203c7ebeaf838d72a4924314",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "47109061800",
+ "mutant": {
+  "after": ";",
+  "before": "expanded.Clear();",
+  "column": 12,
+  "line": 3961,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "905a2a3fd6eec95e6250366640af46bcfacea88747693817d3c7311019a4359b",
+ "verdict": "killed"
+}

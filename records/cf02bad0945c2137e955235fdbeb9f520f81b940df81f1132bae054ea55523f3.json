@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode: the editor was killed at 1424s, 1.5 times the baseline's 946s plus 5s, with no readable result",
+ "file": "c31e0cc941789a859ff6df564f2c745f43b7597bb0aa15a8d649e7567caa8ed3",
+ "killers": [],
+ "measured_by": "47109061800",
+ "mutant": {
+  "after": ";",
+  "before": "start = start.IsBeingDeleted ? start.NearestAncestorOutsideTheDeletion : start.Parent;",
+  "column": 16,
+  "line": 1201,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberEffects.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "905a2a3fd6eec95e6250366640af46bcfacea88747693817d3c7311019a4359b",
+ "verdict": "killed (timed out)"
+}
