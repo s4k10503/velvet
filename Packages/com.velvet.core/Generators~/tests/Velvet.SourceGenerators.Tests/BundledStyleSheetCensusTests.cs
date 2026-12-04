@@ -24,10 +24,10 @@ namespace Velvet.SourceGenerators.Tests
     /// </remarks>
     public sealed class BundledStyleSheetCensusTests
     {
-        private const int SurveyedRuleCount = 2413;
-        private const int SurveyedSingleClassRuleCount = 2375;
+        private const int SurveyedRuleCount = 2422;
+        private const int SurveyedSingleClassRuleCount = 2384;
         private const int SurveyedDistinctPropertyNameCount = 65;
-        private const int SurveyedUtilityClassCount = 2299;
+        private const int SurveyedUtilityClassCount = 2308;
         private const int SurveyedTransitionUtilityCount = 36;
 
         private static readonly Census Surveyed = Census.OfBundledStyleSheets();
@@ -296,7 +296,7 @@ namespace Velvet.SourceGenerators.Tests
             // Arrange
             var expected = new Dictionary<SelectorShape, int>
             {
-                [SelectorShape.SingleClass] = 2375,
+                [SelectorShape.SingleClass] = 2384,
                 [SelectorShape.ClassWithPseudoClass] = 32,
                 [SelectorShape.ClassWithStateMarker] = 3,
                 [SelectorShape.Root] = 2,

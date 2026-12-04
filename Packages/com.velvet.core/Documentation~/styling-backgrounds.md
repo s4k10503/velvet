@@ -1,8 +1,8 @@
-# Styling notes: background repeat and nine-slice
+# Styling notes: background repeat, position and nine-slice
 
 A background image reaches an element through `StyleOverrides.BackgroundImage` (the `styles:` parameter of
-the element factories) or through the `bg-[addr:<key>]` class. Two utility families say how that image fills
-the element: whether it repeats, and how it is nine-sliced.
+the element factories) or through the `bg-[addr:<key>]` class. Three utility families say how that image
+fills the element: whether it repeats, where it is anchored, and how it is nine-sliced.
 
 ## Repeat: `bg-repeat-*`
 
@@ -17,6 +17,37 @@ Tailwind's `bg-repeat` family, declared in the bundled stylesheet, so it needs
 | `bg-repeat-y` | `repeat-y` |
 | `bg-repeat-round` | `round` |
 | `bg-repeat-space` | `space` |
+
+## Position: `bg-<position>` and `bg-position-[…]`
+
+Tailwind's background-position family. The named utilities are declared in the bundled stylesheet, so
+they need `VelvetStyleUtilities.AttachTo` like the repeat family:
+
+| Class | `background-position` |
+|-------|-----------------------|
+| `bg-top` | `top` |
+| `bg-bottom` | `bottom` |
+| `bg-left` | `left` |
+| `bg-right` | `right` |
+| `bg-center` | `center` |
+| `bg-left-top` | `left top` |
+| `bg-right-top` | `right top` |
+| `bg-left-bottom` | `left bottom` |
+| `bg-right-bottom` | `right bottom` |
+
+`bg-position-[<value>]` takes CSS `background-position`'s one- and two-value forms, with `_` for the
+space between them: each value is a keyword (`left`, `right`, `top`, `bottom`, `center`) or a length in
+pixels or a percentage, so `bg-position-[10px_20%]` writes a 10px offset on x and a 20% offset on y. A
+lone value leaves the other axis at `center`, and a keyword-only pair may come in either order
+(`bg-position-[bottom_right]`). The value is resolved in C# and written inline, so it works without the
+stylesheet, and it takes variants and the `!` modifier like the other bracket families. A length or
+percentage on an axis is written as an offset from that axis's near-edge keyword (`left` on x, `top`
+on y), the same shape the engine's own writers use for a panned or clipped background.
+
+Two forms are declined, and a declined class writes nothing: the three- and four-value forms that give a
+keyword its own offset (`right 10px bottom 20px`), and a value in a unit the element would have to
+measure, such as `em`. Tailwind's custom-property forms, `bg-position-(<custom-property>)` and
+`bg-position-[var(…)]`, are not read yet.
 
 ## Nine-slice: `slice-*`
 
