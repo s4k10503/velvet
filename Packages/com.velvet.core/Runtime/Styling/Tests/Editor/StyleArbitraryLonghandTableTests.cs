@@ -114,7 +114,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the vocabulary reaches every inline slot one-to-one on the base as well.
-        // The case reads no ArbitraryProperty member, so the TransitionTimingFunction member this branch adds, like the
+        // The case reads no ArbitraryProperty member, so the BackgroundPosition member this branch adds, like the
         // ScaleBoth member and the both-axis Translate before it, leaves it as it was; it keeps a later gap or a mis-aimed accessor from reading as
         // agreement.
         [Test]
