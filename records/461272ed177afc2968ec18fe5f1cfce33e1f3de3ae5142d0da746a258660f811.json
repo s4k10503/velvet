@@ -1,0 +1,49 @@
+{
+ "detail": "EditMode: 3 failed among the 377 case(s) that ran the site: Given_AProviderInsideThePortal_When_TheHostReRendersAndThenTheChildReRendersAlone_Then_ItStillReadsTheInPortalValue, Given_MotionContextAbovePortal_When_ChildReRendersInIsolation_Then_StillReadsActiveLabel, Given_ProviderAbovePortal_When_ChildReRendersInIsolation_Then_StillReadsProvidedValue",
+ "file": "936fcdf87e54f22dccdb8ef93ccb7e1135cd5fc410e82c14b1a7400ddcb94478",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalContextInheritanceTests.Given_AProviderInsideThePortal_When_TheHostReRendersAndThenTheChildReRendersAlone_Then_ItStillReadsTheInPortalValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/PortalContextInheritanceTests.cs": "0239cef46d2d729c1b16bb606ecd4012d92a9f9e07b164ddb692581bab6cb5ab",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PortalContextInheritanceTests.Given_MotionContextAbovePortal_When_ChildReRendersInIsolation_Then_StillReadsActiveLabel",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/PortalContextInheritanceTests.cs": "0239cef46d2d729c1b16bb606ecd4012d92a9f9e07b164ddb692581bab6cb5ab",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PortalContextInheritanceTests.Given_ProviderAbovePortal_When_ChildReRendersInIsolation_Then_StillReadsProvidedValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/PortalContextInheritanceTests.cs": "0239cef46d2d729c1b16bb606ecd4012d92a9f9e07b164ddb692581bab6cb5ab",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  }
+ ],
+ "measured_by": "47516964592",
+ "mutant": {
+  "after": ";",
+  "before": "EnclosingSnapshot = MotionContext.OutlivingPass(stack.SnapshotTops())!;",
+  "column": 12,
+  "line": 344,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DetachedHost.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}

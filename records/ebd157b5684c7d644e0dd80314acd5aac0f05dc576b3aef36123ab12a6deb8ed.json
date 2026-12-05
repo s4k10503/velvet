@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed among the 193 case(s) that ran the site: Given_ARangeOnATargetBelowARoot_When_TheRootIsAsked_Then_ATargetIsBelowIt",
+ "file": "971298ff9d16ce618dfcdaea5cbef498f19f454431078466fcd173802cd893aa",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalRangeStoreTests.Given_ARangeOnATargetBelowARoot_When_TheRootIsAsked_Then_ATargetIsBelowIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalRangeStoreTests.cs": "afba00d1374923abeb02c1983f4836485c731914fb2c0ffe9a12cf827bcff9b6"
+   }
+  }
+ ],
+ "measured_by": "47516964592",
+ "mutant": {
+  "after": "",
+  "before": " || HasTargetBelow(child)",
+  "column": 48,
+  "line": 204,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": [
+   "guard removed",
+   "literal",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}
