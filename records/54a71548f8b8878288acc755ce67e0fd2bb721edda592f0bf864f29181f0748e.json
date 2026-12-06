@@ -1,0 +1,52 @@
+{
+ "detail": "EditMode: 3 failed among the 52 case(s) that ran the site: Given_OneDeclarerNodePlacedUnderTwoProviders_When_ThePortalChildOfTheSecondRendersAlone_Then_ItReadsTheSecondsProvider, Given_OneListHostNodePlacedUnderTwoProviders_When_ARowOfTheSecondRendersAlone_Then_ItReadsTheSecondsProvider, Given_TwoNodesEachPlacedTwiceOneUnderTheOther_When_ThePortalChildOfTheLastRendersAlone_Then_ItReadsTheProviderAroundTheLast",
+ "file": "8da524f53fa4ddb61ff879da89a9ce59d8a02925476cfec1e713ed621ef9e13d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.DetachedContextReadTests.Given_OneDeclarerNodePlacedUnderTwoProviders_When_ThePortalChildOfTheSecondRendersAlone_Then_ItReadsTheSecondsProvider",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DetachedContextReadTests.cs": "76c3eb100e069346a764fcffdfa0179f96040518e36b973c8ba8aad2dcbe22c0",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DetachedContextReadTests.Given_OneListHostNodePlacedUnderTwoProviders_When_ARowOfTheSecondRendersAlone_Then_ItReadsTheSecondsProvider",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DetachedContextReadTests.cs": "76c3eb100e069346a764fcffdfa0179f96040518e36b973c8ba8aad2dcbe22c0",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DetachedContextReadTests.Given_TwoNodesEachPlacedTwiceOneUnderTheOther_When_ThePortalChildOfTheLastRendersAlone_Then_ItReadsTheProviderAroundTheLast",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DetachedContextReadTests.cs": "76c3eb100e069346a764fcffdfa0179f96040518e36b973c8ba8aad2dcbe22c0",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "47559243220",
+ "mutant": {
+  "after": ";",
+  "before": "if (walk.CanFallBack) PushStamp(walk.Stack, stamp!, ref rawPushedKeys);",
+  "column": 12,
+  "line": 257,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberContextSpine.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}

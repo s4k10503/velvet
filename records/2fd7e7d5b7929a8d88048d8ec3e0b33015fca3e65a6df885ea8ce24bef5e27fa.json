@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed among the 22 case(s) that ran the site: Given_ARangeAheadHoldingTheLastEnd_When_TheRangesBehindMovePastIt_Then_TheLastEndIsTheirs",
+ "file": "971298ff9d16ce618dfcdaea5cbef498f19f454431078466fcd173802cd893aa",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalRangeShiftTests.Given_ARangeAheadHoldingTheLastEnd_When_TheRangesBehindMovePastIt_Then_TheLastEndIsTheirs",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalRangeShiftTests.cs": "6a65695c1c64a67fb703fe4501073f541611bc17a48d3ad93dd30a325dc29053"
+   }
+  }
+ ],
+ "measured_by": "47559243220",
+ "mutant": {
+  "after": ";",
+  "before": "offsetMoved = delta;",
+  "column": 16,
+  "line": 322,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}

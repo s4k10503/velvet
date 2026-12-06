@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed among the 199 case(s) that ran the site: Given_AnActionThatMountsARootWhoseLayoutEffectStartsATransition_When_ItThenAwaitsACompletedVelvetTask_Then_ItsContinuationWaitsForTheMainThreadsNextTick",
+ "file": "9d2bc30f9bf3dcd6973c72687504d95757c4d02049c2ac7749c34621849b524e",
+ "killers": [
+  {
+   "case": "Velvet.Tests.TransitionAwaitGateTests.Given_AnActionThatMountsARootWhoseLayoutEffectStartsATransition_When_ItThenAwaitsACompletedVelvetTask_Then_ItsContinuationWaitsForTheMainThreadsNextTick",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/TransitionAwaitGateTests.cs": "c2fd5cd007e845361d9df24d5a5c5ca26f8ee5cd7500245c958aa6cae4ff2a0f"
+   }
+  }
+ ],
+ "measured_by": "47559243220",
+ "mutant": {
+  "after": "-",
+  "before": "+",
+  "column": 83,
+  "line": 73,
+  "operator": "arithmetic",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}
