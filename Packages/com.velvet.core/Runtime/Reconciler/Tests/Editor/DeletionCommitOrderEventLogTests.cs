@@ -708,6 +708,8 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("ins-x:D lay-x:D ref-x:D"));
         }
 
+        // GREEN_ON_BASE(characterization): the apply step the render/commit split added already runs an earlier
+        // sibling's turn-end insertion effects ahead of a deletion's teardown; this case keeps that order from regressing.
         [Test]
         public void Given_AnUpdatingSiblingAheadOfAnElementHoldingAComponent_When_TheSiblingUpdatesAndTheComponentIsDeletedInTheSameRender_Then_TheSiblingsInsertionDestroyAndCreateRunBeforeTheDeletedComponentsDestroys()
         {
@@ -723,6 +725,8 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("ins-x:U ins:U ins-x:D lay-x:D ref-x:D"));
         }
 
+        // GREEN_ON_BASE(characterization): the apply step the render/commit split added already runs an outer
+        // container's deletion ahead of a nested container's deletion; this case keeps that order from regressing.
         [Test]
         public void Given_AComponentOfAnOuterContainerAndAComponentOfANestedElement_When_BothAreDeletedInTheSameRender_Then_TheOuterContainersDeletionRunsBeforeTheNestedOnes()
         {
