@@ -381,6 +381,12 @@ namespace Velvet
         SliceScale,   // slice-scale-[2]  -> -unity-slice-scale (Value = unitless factor)
         #endregion
 
+        // bg-position-[10px_20%] -> background-position-x + background-position-y. One class carries both
+        // axes, so like TransformOrigin it is one property with a pair payload (Value/Unit + Value2/Unit2);
+        // each axis also carries its keyword (PositionXKeyword / PositionYKeyword), which no percentage
+        // stands for: right anchors the axis and the offset is measured from it.
+        BackgroundPosition,
+
         // The StyleOverrides members only stylesheet rules also write, layered so an important rule outranks them
         // as it does the other members. No class parses to either.
         BackgroundRepeat, // background-repeat (Value = the x Repeat, Value2 = the y Repeat)
@@ -427,6 +433,12 @@ namespace Velvet
         public StyleLengthExpression? Expression { get; }
         // TransformOrigin's y where the element has to measure it, as Expression is its x; null otherwise.
         public StyleLengthExpression? Expression2 { get; }
+        // BackgroundPosition's x keyword, the anchor Value/Unit is an offset from. Read only for
+        // BackgroundPosition, whose constructor always sets it.
+        public BackgroundPositionKeyword PositionXKeyword { get; }
+        // BackgroundPosition's y keyword, the anchor Value2/Unit2 is an offset from. Read only for
+        // BackgroundPosition, whose constructor always sets it.
+        public BackgroundPositionKeyword PositionYKeyword { get; }
         // True for the `auto` keyword of a length property; Value and Unit then carry nothing.
         public bool Auto { get; }
         // A StyleOverrides member's keyword value (Initial, None, …), written as the keyword in place of the
@@ -627,6 +639,15 @@ namespace Velvet
         {
             Expression = x;
             Expression2 = y;
+        }
+
+        // Creates a BackgroundPosition result: each axis is the keyword it anchors to and the offset from
+        // that keyword, in the BackgroundPosition the parser built.
+        public ArbitraryStyle(ArbitraryProperty property, BackgroundPosition x, BackgroundPosition y)
+            : this(property, x.offset.value, x.offset.unit, y.offset.value, y.offset.unit)
+        {
+            PositionXKeyword = x.keyword;
+            PositionYKeyword = y.keyword;
         }
     }
 

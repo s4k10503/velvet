@@ -593,19 +593,24 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(construction): this pins the source sets that share the mapped background-position index;
         // adding BackgroundPositionX to `StyleArbitraryLonghands.Of(ArbitraryProperty.Padding)` invalidates it.
+        // The position utilities write position alone beside the object-fit set; a comparison against the
+        // object-fit set resolves at the background-size index, before the shared position index, so the
+        // duplicate-index equivalence the sort rests on is untouched.
         [Test]
-        public void Given_TheReachablePropertySets_When_ASetWritesBackgroundPosition_Then_ItWritesTheSharedObjectFitSet()
+        public void Given_TheReachablePropertySets_When_ASetWritesBackgroundPosition_Then_ItWritesTheObjectFitSetOrPositionAlone()
         {
             // Arrange
-            var expected = StyleLonghandSet.Of(StyleLonghand.BackgroundSize)
+            var objectFit = StyleLonghandSet.Of(StyleLonghand.BackgroundSize)
                 .Union(StyleLonghandSet.Of(StyleLonghand.BackgroundPositionX))
+                .Union(StyleLonghandSet.Of(StyleLonghand.BackgroundPositionY));
+            var positionAlone = StyleLonghandSet.Of(StyleLonghand.BackgroundPositionX)
                 .Union(StyleLonghandSet.Of(StyleLonghand.BackgroundPositionY));
             var violations = new List<StyleLonghandSet>();
 
             // Act
             foreach (var set in ReachablePropertySets())
                 if ((set.Contains(StyleLonghand.BackgroundPositionX) || set.Contains(StyleLonghand.BackgroundPositionY))
-                    && set != expected) violations.Add(set);
+                    && set != objectFit && set != positionAlone) violations.Add(set);
 
             // Assert
             Assert.That(violations, Is.Empty);
