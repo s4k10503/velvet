@@ -108,6 +108,34 @@ namespace Velvet.Tests
             return V.Fragment(shown ? V.Component(Probed, new Named("D"), key: "d") : null);
         }
 
+        private sealed record Versioned(string Name, int Version);
+
+        [Component]
+        private static VNode InsertionProbed(Versioned props)
+        {
+            var log = EventLog.UseLog();
+            Hooks.UseInsertionEffect(() =>
+            {
+                log.Add("ins:" + props.Name);
+                return () => log.Add("ins-x:" + props.Name);
+            }, new object[] { props.Version });
+            return V.Div();
+        }
+
+        // An updating sibling ahead of an element holding the component the same render deletes, both driven by
+        // the one state so the update and the deletion land in a single commit.
+        [Component]
+        private static VNode UpdatingSiblingBeforeADeletion()
+        {
+            var (phase, _) = EventLog.UseState("Phase", 0);
+            return V.Fragment(
+                V.Component(InsertionProbed, new Versioned("U", phase), key: "u"),
+                V.Div(children: new VNode[]
+                {
+                    phase == 0 ? V.Component(Probed, new Named("D"), key: "d") : null,
+                }));
+        }
+
         // The deleted child's parent is a component whose rows follow a sibling's.
         [Component]
         private static VNode SiblingBeforeTheParent()
@@ -664,6 +692,21 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("ins-x:D lay-x:D ref-x:D"));
+        }
+
+        [Test]
+        public void Given_AnUpdatingSiblingAheadOfAnElementHoldingAComponent_When_TheSiblingUpdatesAndTheComponentIsDeletedInTheSameRender_Then_TheSiblingsInsertionDestroyAndCreateRunBeforeTheDeletedComponentsDestroys()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(UpdatingSiblingBeforeADeletion));
+
+            // Act
+            log.Setter<int>("Phase").Invoke(1);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("ins-x:U ins:U ins-x:D lay-x:D ref-x:D"));
         }
 
         [Test]
