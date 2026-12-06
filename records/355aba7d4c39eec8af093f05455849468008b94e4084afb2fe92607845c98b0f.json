@@ -1,0 +1,48 @@
+{
+ "detail": "EditMode: 3 failed in Velvet.Tests.Reconciler.Editor: Given_AReaderUnderAProviderInsideAnAnimatePresence_When_ItRendersOnItsOwnState_Then_ItReadsTheProvidersValue, Given_AFragmentChildOfAPresence_When_ItsComponentRendersAlone_Then_ItReadsTheProvidedValue, Given_AnUnkeyedFragmentAheadOfAPresenceChild_When_TheChildRendersAlone_Then_ItReadsTheProvidedValue",
+ "file": "8da524f53fa4ddb61ff879da89a9ce59d8a02925476cfec1e713ed621ef9e13d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ContextSpineThroughPresenceTests.Given_AReaderUnderAProviderInsideAnAnimatePresence_When_ItRendersOnItsOwnState_Then_ItReadsTheProvidersValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSpineThroughPresenceTests.cs": "7e3ddcf69d0454d732b9d54510c8be00b9016aec785d0a009bfb766bd303edee",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RepeatedComponentKeyReconcileTests.Given_AFragmentChildOfAPresence_When_ItsComponentRendersAlone_Then_ItReadsTheProvidedValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RepeatedComponentKeyReconcileTests.cs": "4833adfa280117d49019fa26959dfc01b46e7803505cdab3c21956c06d9368f2",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RepeatedComponentKeyReconcileTests.Given_AnUnkeyedFragmentAheadOfAPresenceChild_When_TheChildRendersAlone_Then_ItReadsTheProvidedValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RepeatedComponentKeyReconcileTests.cs": "4833adfa280117d49019fa26959dfc01b46e7803505cdab3c21956c06d9368f2",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "47597839091",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 31,
+  "line": 649,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberContextSpine.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}

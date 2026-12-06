@@ -1,0 +1,38 @@
+{
+ "detail": "EditMode: 2 failed among the 765 case(s) that ran the site: Given_AVerticalListShowingRows_When_ARenderTurnsItHorizontal_Then_TheRowsKeepNoHeightOfItsWriting(False), Given_AVerticalListShowingRows_When_ARenderTurnsItHorizontal_Then_TheRowsKeepNoHeightOfItsWriting(True)",
+ "file": "936fcdf87e54f22dccdb8ef93ccb7e1135cd5fc410e82c14b1a7400ddcb94478",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VirtualListHorizontalTests.Given_AVerticalListShowingRows_When_ARenderTurnsItHorizontal_Then_TheRowsKeepNoHeightOfItsWriting(False)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/VirtualListHorizontalTests.cs": "0600c23d6087b4a93e22f9ef24014d9413cdd370a9d1a2546f1d6d0ec9fdddf4",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.VirtualListHorizontalTests.Given_AVerticalListShowingRows_When_ARenderTurnsItHorizontal_Then_TheRowsKeepNoHeightOfItsWriting(True)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/VirtualListHorizontalTests.cs": "0600c23d6087b4a93e22f9ef24014d9413cdd370a9d1a2546f1d6d0ec9fdddf4",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  }
+ ],
+ "measured_by": "47597839091",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 40,
+  "line": 249,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DetachedHost.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}

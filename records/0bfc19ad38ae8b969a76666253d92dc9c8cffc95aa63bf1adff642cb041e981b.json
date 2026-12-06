@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed among the 10 case(s) that ran the site: Given_AContainerWithARecordedRemoval_When_AnotherElementIsRemovedFromIt_Then_ItThrows",
+ "file": "df3f8503a2e484f4ab6894f30f3dff98f88b6d12d0882ce572d132b0da33f321",
+ "killers": [
+  {
+   "case": "Velvet.Tests.RecordedWritesOutsideTheQueueTests.Given_AContainerWithARecordedRemoval_When_AnotherElementIsRemovedFromIt_Then_ItThrows",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RecordedWritesOutsideTheQueueTests.cs": "903bfd2a8ff4446972b99b0f265cfa52984d5d7bf4277defa5d649e7cc5ff67b"
+   }
+  }
+ ],
+ "measured_by": "47597839091",
+ "mutant": {
+  "after": ";",
+  "before": "if (!ReferenceEquals(ParentOf(child), container)) throw new ArgumentException(\"This VisualElement is not my child\", nameof(child));",
+  "column": 12,
+  "line": 704,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}

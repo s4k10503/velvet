@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 218 case(s) that ran the site: Given_APortalInsideAnotherOnOneTarget_When_TheInnersRowsGrowInThePassPatchingTheOuter_Then_TheOuterRecordsOnlyItsOwnRows",
+ "file": "99a6f9edc35ecb8d865d3bdc9af6ccc9966b5160d71a846e4e8a5cb00ac2908c",
+ "killers": [
+  {
+   "case": "Velvet.Tests.NestedPortalRangeTests.Given_APortalInsideAnotherOnOneTarget_When_TheInnersRowsGrowInThePassPatchingTheOuter_Then_TheOuterRecordsOnlyItsOwnRows",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/NestedPortalRangeTests.cs": "c8ea207a15e2e0eb661ccb5b948ea00b90dcdf01c2cd4f197cd89c09c0105165",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "47597839091",
+ "mutant": {
+  "after": ";",
+  "before": "_ctx.PortalState.Stored.AddGrowth(target, delta);",
+  "column": 12,
+  "line": 1754,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}

@@ -1,0 +1,40 @@
+{
+ "detail": "EditMode: 2 failed among the 168 case(s) that ran the site: Given_ALayoutCleanupInASuspensesChildrenThatSetsAnotherRootsState_When_TheBoundaryHidesThem_Then_TheOtherRootHasRenderedTheUpdate, Given_ARefInASuspensesChildrenWhoseCleanupSetsAnotherRootsState_When_TheBoundaryHidesThem_Then_TheOtherRootHasRenderedTheUpdate",
+ "file": "dfc84009050a55c13e314ef854a7127924fec0866b0cb37676283d1a26d62595",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MutationPhaseUpdateOnAnotherRootTests.Given_ALayoutCleanupInASuspensesChildrenThatSetsAnotherRootsState_When_TheBoundaryHidesThem_Then_TheOtherRootHasRenderedTheUpdate",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MutationPhaseUpdateOnAnotherRootTests.cs": "0dd1268c24dd63f259572a5a1cefdc4feaacdec87a336db9e385138508ef47e4",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MutationPhaseUpdateOnAnotherRootTests.Given_ARefInASuspensesChildrenWhoseCleanupSetsAnotherRootsState_When_TheBoundaryHidesThem_Then_TheOtherRootHasRenderedTheUpdate",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MutationPhaseUpdateOnAnotherRootTests.cs": "0dd1268c24dd63f259572a5a1cefdc4feaacdec87a336db9e385138508ef47e4",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  }
+ ],
+ "measured_by": "47597839091",
+ "mutant": {
+  "after": ";",
+  "before": "AddWithPortalChildren(row, i, commit, walk, hidden, portals);",
+  "column": 16,
+  "line": 2026,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}

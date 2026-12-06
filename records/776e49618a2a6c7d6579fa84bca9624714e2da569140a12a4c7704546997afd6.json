@@ -1,0 +1,35 @@
+{
+ "detail": "EditMode: 1 failed: Given_APanelRootCarryingADurationUtility_When_ALayerPortalMounts_Then_TheHostRootIsMarkedForItsStylePasses",
+ "file": "6151b6698c4d0c674c80d239d01c86136ca53af443a94a1587ef8f4aca896d52",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalHostCarryTests.Given_APanelRootCarryingADurationUtility_When_ALayerPortalMounts_Then_TheHostRootIsMarkedForItsStylePasses",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PortalHostCarryTests.cs": "b97cc2140e8e5445a0ffb19c142b28ffe97bfb159bcec1f10d9263dc7935bf78",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
+   }
+  }
+ ],
+ "measured_by": "47597839091",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 24,
+  "line": 110,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleTransitionBehavior.cs",
+  "shadowed": [
+   "clause removed",
+   "equality",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}
