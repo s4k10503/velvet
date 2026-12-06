@@ -136,6 +136,20 @@ namespace Velvet.Tests
                 }));
         }
 
+        // One switch deletes a component of the outer container and a component of a nested element's
+        // container in the same render.
+        [Component]
+        private static VNode TwoContainersHost()
+        {
+            var (shown, _) = EventLog.UseState("Shown", true);
+            return V.Fragment(
+                shown ? V.Component(Probed, new Named("A"), key: "a") : null,
+                V.Div(children: new VNode[]
+                {
+                    shown ? V.Component(Probed, new Named("C"), key: "c") : null,
+                }));
+        }
+
         // The deleted child's parent is a component whose rows follow a sibling's.
         [Component]
         private static VNode SiblingBeforeTheParent()
@@ -707,6 +721,21 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("ins-x:U ins:U ins-x:D lay-x:D ref-x:D"));
+        }
+
+        [Test]
+        public void Given_AComponentOfAnOuterContainerAndAComponentOfANestedElement_When_BothAreDeletedInTheSameRender_Then_TheOuterContainersDeletionRunsBeforeTheNestedOnes()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(TwoContainersHost));
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("ins-x:A lay-x:A ref-x:A ins-x:C lay-x:C ref-x:C"));
         }
 
         [Test]
