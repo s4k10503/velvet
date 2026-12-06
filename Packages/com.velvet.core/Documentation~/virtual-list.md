@@ -33,7 +33,9 @@ The rendered range is the items the viewport overlaps at the current scroll offs
 `overscan` on each side and clamped to the collection. An item ending at the viewport's near edge, or
 starting at its far edge, is outside the visible range. It is recomputed when the scroll offset changes,
 when the `ScrollView`'s geometry changes, and when the component holding the list renders it again —
-which renders the range from the new `items` and `renderer`. A range asked for while a root renders, commits or runs
+which renders the range from the new `items` and `renderer`. A list node that component hands back by instance does
+not call the `renderer` again for a row already rendered, so only a row with work of its own renders again, as React
+skips an element it is handed back. A range asked for while a root renders, commits or runs
 its `UseEffect`s — a `ScrollToItem` from an `onCreated` callback or a layout effect, the list's own root's included —
 renders once that work has ended, from where the scroller is then, so a layout effect that reads the rows right after
 `ScrollToItem` reads them as they were.
@@ -80,6 +82,10 @@ does nothing when `ScrollToItem` is called.
 - **A row whose key is still in the range is patched rather than remounted**, wherever its item moved, so
   it keeps its state — unless the renderer now returns a different kind of node for it. A key the
   renderer put on the node it returns plays no part in that match.
+- **A row the range keeps stays on the panel**: the range change sends its element no `DetachFromPanelEvent` or
+  `AttachToPanelEvent`, as React leaves a keyed child that keeps its place. Where a reorder moves an item
+  behind a row that stays, the element in its row's slot is taken off the panel and put back at the new slot; for a
+  `z-*` row that element is the row's placeholder, and the row itself stays on the panel.
 - **A key is any string.** It is compared only with the other keys of the same list, so the character
   `VNode.Key` refuses is accepted here.
 - **A `null` key is no key**, the answer `V.List` gives the same selector: the row renders, and a range

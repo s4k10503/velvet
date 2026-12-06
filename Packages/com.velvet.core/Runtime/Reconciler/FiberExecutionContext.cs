@@ -110,7 +110,14 @@ namespace Velvet
             s_set = false;
             // Ahead of the release, which returns at once where this entry is an item of one already running.
             if (!completed && owner != null) s_threw.Add(owner);
-            Release();
+            try
+            {
+                FiberElementCleaner.SettleEntryReturns();
+            }
+            finally
+            {
+                Release();
+            }
         }
 
         // run reaches the door again, which the release enters with the flag clear.

@@ -1441,9 +1441,9 @@ namespace Velvet
             var fibersBefore = _ctx.BufferPool.RentFiberSet();
             fibersBefore.UnionWith(walk.NewFibers);
             var claimsBefore = walk.CopyComponentKeyClaims();
+            BoundaryCaughtSignal? caught = null;
             try
             {
-                BoundaryCaughtSignal? caught = null;
                 boundary.CatchesInTheWalk = true;
                 try
                 {
@@ -1463,6 +1463,7 @@ namespace Velvet
                     return;
                 }
 
+                var takedownFrom = FiberErrorBoundary.CapturesSoFar(_ctx);
                 RollbackCommitTo(commit, preCount, fibersBefore, walk.NewFibers);
                 _ctx.PendingCompletions.RemoveRange(
                     completionsBefore, _ctx.PendingCompletions.Count - completionsBefore);
@@ -1480,6 +1481,16 @@ namespace Velvet
                 try
                 {
                     ExpandBracketedFiberTree(walk, boundary, caught.FallbackTree, component, position, nodeIndex);
+                }
+                catch (BoundaryCaughtSignal above)
+                {
+                    FiberErrorBoundary.HandTheSwapsCapturesTo(above, _ctx, boundary, takedownFrom);
+                    throw;
+                }
+                catch (FiberSuspendSignal) when (_ctx.SuspensePrimaryDepth == 0)
+                {
+                    FiberErrorBoundary.HoldTheCatch(boundary, caught);
+                    throw;
                 }
                 finally
                 {
@@ -1501,8 +1512,15 @@ namespace Velvet
                 }
                 FiberErrorBoundary.RecordCatch(_ctx, boundary, caught.Error, caught.Info);
             }
+            catch (BoundaryCaughtSignal above) when (caught != null && !ReferenceEquals(above, caught))
+            {
+                // A catch above replaces this boundary too, so what the swaps below it took down goes on with that catch.
+                above.Carry(caught);
+                throw;
+            }
             finally
             {
+                if (caught != null) FiberErrorBoundary.CaptureWhatItCarries(caught);
                 // MUTANT_SURVIVES(equivalent): a set not handed back is never read again, and the next rent
                 // makes a new one.
                 _ctx.BufferPool.ReturnFiberSet(fibersBefore);

@@ -550,6 +550,8 @@ namespace Velvet
                 // Same reason: an inherited family is read off the final parent chain (FiberFontScope).
                 _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor);
                 _ctx.SyncPortalRowFamilies();
+                // After the portal drain, which mounts and unmounts Portals onto other panels.
+                _ctx.RelationalTreeWatch.SyncPanels(reconciledInto);
                 // Last, so a ref setup sees the element where the pass finally put it and every cleanup
                 // this pass owed has already run — the portal drain above included, which reconciles a
                 // Portal's children through ChildReconciler directly and so reaches no boundary of its
@@ -919,6 +921,8 @@ namespace Velvet
         void IReconcilerHost.NotifyContextValueChange(ContextProviderNode newProvider)
             => ChildPass.NotifyContextValueChange(newProvider);
 
+        bool IReconcilerHost.NothingOwedBelow() => ChildPass.NothingOwedBelow();
+
         #endregion
 
         public void Dispose()
@@ -950,6 +954,8 @@ namespace Velvet
             ReleaseDragAndDrop();
             ReleaseManipulators();
             ReleaseHostsAndScopes();
+            // After ComponentRegistry.Dispose, whose disposals stage theirs too.
+            FiberEffects.RunStagedDeletions(_ctx);
         }
 
         private void ReleaseRefCallbacks()

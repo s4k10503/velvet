@@ -317,10 +317,9 @@ namespace Velvet.Tests
         // --- A drain that throws, and a root's own handler fired in its drain ---
 
         private static StateUpdater<int> s_setThrower;
-        private static readonly Ref<string> s_handle = new();
 
-        // On its first update mounts a root from its layout effect, then fails in an imperative-handle factory, which
-        // leaves the drain.
+        // On its first update mounts a root from its layout effect and queues another update, whose render throws a
+        // signal naming no boundary, which leaves the drain: a handle factory's exception reaches the root instead.
         [Component]
         private static VNode MountsThenThrows(VisualElement target)
         {
@@ -328,20 +327,23 @@ namespace Velvet.Tests
             s_setThrower = setTick;
             Hooks.UseLayoutEffect((Func<Action>)(() =>
             {
-                if (tick == 1) MountAPopup(target);
+                if (tick != 1) return null;
+                MountAPopup(target);
+                setTick.Invoke(2);
                 return null;
             }), new object[] { tick });
-            Hooks.UseImperativeHandle(s_handle, () =>
+            if (tick > 1)
             {
-                if (tick == 1) throw new InvalidOperationException("handle");
-                return "handle";
-            });
+                throw new BoundaryCaughtSignal(null, Array.Empty<VNode>(), null, new InvalidOperationException("render"),
+                    new ErrorInfo(string.Empty));
+            }
             return V.Div();
         }
 
-        // GREEN_ON_BASE(characterization): the base rendered the root inside the layout effect, ahead of the throw.
+        // GREEN_ON_BASE(characterization): the base renders the held root by the time the exception leaves its drain.
+        // The exception now leaves a render of the same drain, since a handle factory's reaches the root.
         [Test]
-        public void Given_ADrainWhoseLayoutCommitThrows_When_ItHeldAMount_Then_TheRootHasRenderedWhenTheExceptionLeaves()
+        public void Given_ADrainThatThrowsAfterItsLayoutCommit_When_ItHeldAMount_Then_TheRootHasRenderedWhenTheExceptionLeaves()
         {
             // Arrange
             var owner = Mount(V.Component(MountsThenThrows, new VisualElement()));
@@ -352,7 +354,7 @@ namespace Velvet.Tests
             {
                 owner.GetSchedulerForTest().DrainImmediateForTest();
             }
-            catch (InvalidOperationException)
+            catch (BoundaryCaughtSignal)
             {
             }
 

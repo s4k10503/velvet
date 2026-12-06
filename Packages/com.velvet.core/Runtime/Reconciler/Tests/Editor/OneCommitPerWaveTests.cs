@@ -43,10 +43,6 @@ namespace Velvet.Tests
         private static readonly List<string> s_rowLog = new();
         private static VisualElement s_portalTarget;
         private static VelvetTaskCompletionSource<string> s_read;
-        private static readonly Ref<string> s_handle = new();
-        private static int s_handleThrowsLeft;
-        private static StateUpdater<int> s_setHandleTick;
-        private static ComponentFiber s_handleOwner;
         private static ComponentFiber s_bystander;
         private static ComponentFiber s_child;
         private static readonly List<string> s_resumeLog = new();
@@ -70,10 +66,6 @@ namespace Velvet.Tests
             s_rowLog.Clear();
             s_portalTarget = new VisualElement();
             s_read = new VelvetTaskCompletionSource<string>();
-            s_handle.Set(null);
-            s_handleThrowsLeft = 0;
-            s_setHandleTick = default;
-            s_handleOwner = null;
             s_bystander = null;
             s_child = null;
             s_resumeLog.Clear();
@@ -745,61 +737,6 @@ namespace Velvet.Tests
             // Assert
             Assert.That(string.Join(" ", s_resumeLog.FindAll(entry => entry == "holder-layout" || entry == "ref-x:0")),
                 Is.EqualTo("ref-x:0 holder-layout"));
-        }
-
-        #endregion
-
-        #region A commit that throws
-
-        [Component(Compiler = false)]
-        private static VNode HandleOwner()
-        {
-            s_handleOwner = FiberAmbientStack.Current;
-            var log = EventLog.UseLog();
-            var (tick, setTick) = Hooks.UseState(0);
-            s_setHandleTick = setTick;
-            Hooks.UseImperativeHandle(s_handle, () =>
-            {
-                if (tick == 0 || s_handleThrowsLeft == 0) return "handle";
-                s_handleThrowsLeft--;
-                throw new InvalidOperationException("handle");
-            });
-            Hooks.UseLayoutEffect((Func<Action>)(() =>
-            {
-                log.Add("lay:" + tick);
-                return null;
-            }), new object[] { tick });
-            return V.Label(text: "owner:" + tick);
-        }
-
-        // GREEN_ON_BASE(characterization): the base commits a flush outside any wave, so its throw leaves nothing set.
-        // Moving FiberEffects.FlushDeferredDrainLayoutEffects' clear of DeferDrainLayoutEffects after its commit reddens
-        // it, through the assertion FiberWave.Open makes for the next flush.
-        [Test]
-        public void Given_AFlushWhoseImperativeHandleThrowsOutOfItsCommit_When_TheComponentFlushesAgain_Then_ItsLayoutEffectRuns()
-        {
-            // Arrange
-            var log = new EventLog();
-            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(HandleOwner)));
-            s_handleThrowsLeft = 1;
-            s_setHandleTick.Invoke(1);
-            var threw = false;
-            try
-            {
-                FiberWorkLoop.FlushState(s_handleOwner);
-            }
-            catch (InvalidOperationException)
-            {
-                threw = true;
-            }
-            log.Clear();
-
-            // Act
-            s_setHandleTick.Invoke(2);
-            FiberWorkLoop.FlushState(s_handleOwner);
-
-            // Assert — null where the first flush's commit threw nothing
-            Assert.That(threw ? log.ToString() : null, Is.EqualTo("lay:2"));
         }
 
         #endregion

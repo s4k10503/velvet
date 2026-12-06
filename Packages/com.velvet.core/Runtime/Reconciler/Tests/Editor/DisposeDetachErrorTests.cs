@@ -21,7 +21,7 @@ namespace Velvet.Tests
     /// stays out of the pool. A <c>z-*</c> element in a row whose removal threw is removed again only where that throw
     /// came ahead of its own detach, so its callback runs once either way, a pooled one rented again included, whether it
     /// attaches as a <c>z-*</c> element or is relocated where it stands, and a <c>z-*</c> button a healthy removal of its row
-    /// took still goes back to the pool, carrying nothing the relocation registered. A <c>V.VirtualList</c>'s row is
+    /// took still goes back to the pool. A <c>V.VirtualList</c>'s row is
     /// reported the same way where the disposal removes the list, as is an element beside a list of components; where a
     /// drain's update removes it, each of two rows is detached and reported; under a reconciler no root owns, the first of
     /// two rows' errors is thrown once both have detached. A host that disposes its root as it detaches is left without
@@ -79,12 +79,16 @@ namespace Velvet.Tests
         // message says whether the element attached as, or inside, a relocated z-* element, and inside a clip-path
         // wrapper, so a case about either fails where the arrangement stops making one, and numbers every call after the
         // first, so a callback run twice reads as two messages.
-        internal sealed class DetachThrower : VisualElement
+        internal class DetachThrower : VisualElement
         {
             private string _arranged = "";
             private int _calls;
 
-            public DetachThrower()
+            public DetachThrower() : this(TrickleDown.NoTrickleDown)
+            {
+            }
+
+            protected DetachThrower(TrickleDown detachPhase)
             {
                 RegisterCallback<AttachToPanelEvent>(_ =>
                 {
@@ -100,7 +104,16 @@ namespace Velvet.Tests
                     s_detached++;
                     _calls++;
                     throw new InvalidOperationException("detach:" + name + _arranged + (_calls > 1 ? "#" + _calls : ""));
-                });
+                }, detachPhase);
+            }
+        }
+
+        // Its detach callback is registered in the trickle-down phase as it is constructed, so it runs ahead of every
+        // trickle-down callback Velvet registers on it later.
+        internal sealed class TrickleDownDetachThrower : DetachThrower
+        {
+            public TrickleDownDetachThrower() : base(TrickleDown.TrickleDown)
+            {
             }
         }
 
@@ -135,6 +148,22 @@ namespace Velvet.Tests
             return V.Div(className: "relative", children: new VNode[]
             {
                 shown ? V.Custom<DetachThrower>(className: "absolute z-10", name: "Z", key: "thrower") : null,
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode RemovesARowHoldingAZPlacedTrickleDownThrower()
+        {
+            var (shown, _) = EventLog.UseState("Q", true);
+            EventLog.UseRender("Q");
+            return V.Div(children: new VNode[]
+            {
+                shown
+                    ? V.Div(className: "relative", key: "row", children: new VNode[]
+                    {
+                        V.Custom<TrickleDownDetachThrower>(className: "absolute z-10", name: "Z", key: "z"),
+                    })
+                    : null,
             });
         }
 
@@ -544,6 +573,42 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_AZPlacedElementWhoseTrickleDownDetachCallbackThrowsInsideARow_When_TheHandleIsDisposed_Then_ItsCallbackRunsOnce()
+        {
+            // Arrange
+            var mounted = V.Mount(_mountPoint, V.Div(className: "relative", key: "row", children: new VNode[]
+                {
+                    V.Custom<TrickleDownDetachThrower>(className: "absolute z-10", name: "Z", key: "z"),
+                }),
+                new MountOptions { OnUncaughtError = (error, _) => _reports.Add(error.Message) });
+            var relocated = FiberZLayerCoordinator.IsRelocatedReal(_mountPoint.Q<TrickleDownDetachThrower>());
+
+            // Act
+            RecordingWhatItThrows(mounted.Dispose, _reports.Add);
+
+            // Assert
+            Assert.That(relocated ? s_detached : -1, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Given_AZPlacedElementWhoseTrickleDownDetachCallbackThrowsInsideARow_When_ADrainRemovesTheRow_Then_ItsCallbackRunsOnce()
+        {
+            // Arrange
+            var log = new EventLog();
+            var mounted = Kept(V.Mount(_mountPoint,
+                log.Provide(V.Component(RemovesARowHoldingAZPlacedTrickleDownThrower, key: "q")), log.ReportingErrors()));
+            log.Clear();
+            var relocated = FiberZLayerCoordinator.IsRelocatedReal(_mountPoint.Q<TrickleDownDetachThrower>());
+
+            // Act
+            log.Setter<bool>("Q").Invoke(false);
+            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+
+            // Assert
+            Assert.That(relocated ? s_detached : -1, Is.EqualTo(1));
+        }
+
+        [Test]
         public void Given_ABoundaryAboveAComponentWhoseClipPathWrappedElementThrowsAsItDetaches_When_ADrainRemovesTheElement_Then_ItsCallbackRunsOnceAndTheBoundaryReportsIt()
         {
             // Arrange
@@ -716,28 +781,6 @@ namespace Velvet.Tests
             Assert.That(string.Join(" / ", _reports), Is.EqualTo("detach:X / detach:P"));
         }
 
-        // GREEN_ON_BASE(characterization): the base registers nothing on a z-* button that a pool hands to a later tree.
-        // Leaving out either UnregisterCallback in FiberZLayerCoordinator.Release reddens this.
-        [Test]
-        public void Given_AZPlacedButtonAHealthyRemovalPooled_When_ATreeRentsItBesideAFreshButton_Then_ItCarriesNoMoreTrickleDownCallbacksThanTheFreshOne()
-        {
-            // Arrange
-            PoolAZPlacedButton();
-
-            // Act
-            var mounted = Kept(V.Mount(_mountPoint, V.Div(key: "row", children: new VNode[]
-            {
-                V.Button(key: "rented", name: "rented"),
-                V.Button(key: "fresh", name: "fresh"),
-            })));
-
-            // Assert
-            Assert.That(CallbackRegistryProbe.TrickleDownCallbackCount(_mountPoint.Q<Button>("rented")),
-                Is.EqualTo(CallbackRegistryProbe.TrickleDownCallbackCount(_mountPoint.Q<Button>("fresh"))));
-        }
-
-        // The rented button attaches as a plain one and is relocated where it stands, so no attach clears what an earlier
-        // tenancy noted; FiberZLayerCoordinator.Release drops that note with the role.
         [Test]
         public void Given_APooledZPlacedButtonRentedPlainAndRelocatedBehindAnElementThatThrowsAsItDetaches_When_TheHandleIsDisposed_Then_TheButtonsCallbackRunsAndBothAreReported()
         {

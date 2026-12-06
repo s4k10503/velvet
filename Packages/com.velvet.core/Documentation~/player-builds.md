@@ -107,7 +107,8 @@ is running and which longhands a shorthand covers, used by
 [layoutId moves](motion.md#shared-element-layout-animation-layoutid), native transition activity, and the timing and
 values of a running one, used by [current-value starts](motion.md#driven-channels-spring-and-bezier), a spring's
 inherited velocity and the opacity, rotate, translate and scale a layoutId move carries on
-(`RunningStyleTransition.TakeOverRotate` reads the running rotate), the cancel of an element's filter transition, used
+(`RunningStyleTransition.TakeOverRotate` reads the running rotate), whether an element has been styled since it
+joined its panel, which starts a `Tween` [enter or exit](motion.md#enter-on-mount-initial--animate), the cancel of an element's filter transition, used
 to write a filter change past a running transform-origin transition ([styling-filters.md](styling-filters.md#transitions)),
 the border colors an element's matching style
 rules give it, which a [dashed divider](styling-flexbox-and-gap.md) paints in,
@@ -122,7 +123,8 @@ the stylesheet reads that spell their values ([styling-custom-properties.md](sty
 panel's hierarchy-change event with the kinds of change it announces, on which a `group-*:` or `peer-*:` consumer
 hears a source that code outside a render adds ([styling-variants.md](styling-variants.md)), a layout node's
 clear and insert of its children, which lay a relocated `z-*` or `order-*` element out at its place in flex order
-([styling-z-index.md](styling-z-index.md)), and the viewport, projection, clip rectangle, stencil reference and mask
+([styling-z-index.md](styling-z-index.md)), the flag an element carries from the start of its detach from a panel (and before its first attach) until it attaches,
+which decides whether a relocated `z-*` element a removal that threw left standing is removed again, and the viewport, projection, clip rectangle, stencil reference and mask
 depth the renderer draws an immediate-mode element under, which place a
 [backdrop filter](styling-filters.md#backdrop-filters) on the pixels beneath its element, and whether an element clips
 what it holds, with a panel's hierarchy version, which decide where an `outline-*` paints

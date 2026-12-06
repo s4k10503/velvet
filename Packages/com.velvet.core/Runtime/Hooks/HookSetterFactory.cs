@@ -29,7 +29,7 @@ namespace Velvet
             if (fiber.IsDisposed) return;
             if (slot.Enqueue(action, FiberWorkLoop.HookUpdateLane(fiber)))
             {
-                FiberWorkLoop.RequestRenderFromHook(fiber);
+                FiberWorkLoop.RequestUpdateRender(fiber);
             }
         }
     }

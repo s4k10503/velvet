@@ -19,8 +19,10 @@ namespace Velvet.Tests
     /// later pass, and leaves one waiting on another admission where it was.
     /// </summary>
     /// <remarks>
-    /// The exception is thrown by an imperative-handle factory in the drain's layout commit, which nothing between
-    /// it and the drain catches. Each assertion on the scheduler folds in that the drains did throw, so a change
+    /// The exception is a <see cref="BoundaryCaughtSignal"/> naming no boundary, thrown by a component's render, as
+    /// <see cref="DrainFlushThrowTests"/> throws it: an error user code throws from a render or a commit reaches a
+    /// boundary or the root. A render that throws leaves nothing of its own queued, so the component queues itself
+    /// again through a sibling, whose next render updates it. Each assertion on the scheduler folds in that the drains did throw, so a change
     /// that stops the exception leaving reddens those cases rather than passing them with nothing measured. The
     /// case reading the log for an absent drop cannot fold that in, and passes vacuously under such a change.
     /// </remarks>
@@ -43,7 +45,8 @@ namespace Velvet.Tests
             s_queueSelfBeforeThrowing = false;
             s_selfQueuesLeft = int.MaxValue;
             s_throwsLeft = int.MaxValue;
-            s_handle.Set(null);
+            s_kick = default;
+            s_kicksServed = 0;
         }
 
         [Test]
@@ -67,7 +70,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_AnUpdateQueuedInADrainBeforeAnExceptionLeftIt_When_TheExceptionLeaves_Then_AFrameBoundaryDrainIsRegisteredForIt()
         {
-            // Arrange — the factory updates the other component, then throws
+            // Arrange — the owner's render updates the other component, then throws
             using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
             var scheduler = mounted.GetSchedulerForTest();
             s_queueOtherBeforeThrowing = true;
@@ -84,8 +87,9 @@ namespace Velvet.Tests
                 "An update the drain that threw never reached is left with a drain registered to commit it");
         }
 
+        // GREEN_ON_BASE(refactor): renamed for the render that now throws, since a handle factory's reaches the root.
         [Test]
-        public void Given_ACommitThatQueuesItselfAndThrowsOnEveryDrain_When_TheBoundedRunOfThrowingDrainsEnds_Then_ItsUpdateIsDroppedWithNoDrainRegistered()
+        public void Given_AnUpdateThatQueuesItselfAndThrowsOnEveryDrain_When_TheBoundedRunOfThrowingDrainsEnds_Then_ItsUpdateIsDroppedWithNoDrainRegistered()
         {
             // Arrange — every drain but the last of the run throws and re-arms
             LogAssert.Expect(LogType.Error, new Regex("in a row threw"));
@@ -105,7 +109,7 @@ namespace Velvet.Tests
                 (earlierDrainsThrew, threw, scheduler.ImmediatePendingCount,
                     scheduler.ScheduledCallbackCount - callbacksBefore),
                 Is.EqualTo((true, true, 0, 0)),
-                "A commit that throws on every drain is dropped rather than throwing once a frame for good");
+                "An update that throws on every drain is dropped rather than throwing once a frame for good");
         }
 
         [Test]
@@ -183,7 +187,7 @@ namespace Velvet.Tests
         public void Given_AnImmediateDrainThatThrowsInsideATransitionTiersCallback_When_TheNextPassesRun_Then_OnlyTheTransitionItServedCommits()
         {
             // Arrange — the callback that runs serves "transition"; "second" waits for an earlier admission than the
-            // one the next pass runs; the immediate update that callback commits first is the one whose factory throws
+            // one the next pass runs; the immediate update that callback renders first is the one whose render throws
             using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
             var scheduler = mounted.GetSchedulerForTest();
             QueueTwoTransitionsAndAThrowingUpdate(scheduler);
@@ -244,7 +248,7 @@ namespace Velvet.Tests
             {
                 drain();
             }
-            catch (InvalidOperationException thrown) when (thrown.Message == HandleFailure)
+            catch (BoundaryCaughtSignal)
             {
                 return true;
             }
@@ -254,8 +258,6 @@ namespace Velvet.Tests
         // FiberBatchScheduler.ConsecutiveThrowingDrainLimit, spelled out rather than reflected for so that the base,
         // which has no such constant, still runs these cases. The dropping case reddens when the two differ.
         private const int ThrowingDrainLimit = 3;
-
-        private const string HandleFailure = "imperative handle failed";
 
         private static StateUpdater<int> s_setTick;
         private static StateUpdater<int> s_setOther;
@@ -267,7 +269,8 @@ namespace Velvet.Tests
         private static bool s_queueSelfBeforeThrowing;
         private static int s_selfQueuesLeft;
         private static int s_throwsLeft;
-        private static readonly Ref<string> s_handle = new();
+        private static StateUpdater<int> s_kick;
+        private static int s_kicksServed;
 
         private static VNode HostRender()
             => V.Div(children: new VNode[]
@@ -276,6 +279,7 @@ namespace Velvet.Tests
                 V.Component(OtherRender, key: "other"),
                 V.Component(TransitionRender, key: "transition"),
                 V.Component(SecondTransitionRender, key: "second"),
+                V.Component(KickerRender, key: "kicker"),
             });
 
         [Component(Compiler = false)]
@@ -298,19 +302,34 @@ namespace Velvet.Tests
             return V.Label(name: "second", text: "second:" + value);
         }
 
+        [Component(Compiler = false)]
         private static VNode HandleOwnerRender()
         {
             var (tick, setTick) = Hooks.UseState(0);
             s_setTick = setTick;
-            Hooks.UseImperativeHandle(s_handle, () =>
+            if (tick > 0 && s_throwsLeft > 0)
             {
-                if (tick == 0 || s_throwsLeft == 0) return "handle";
                 s_throwsLeft--;
                 if (s_queueOtherBeforeThrowing) s_setOther.Invoke(1);
-                if (s_queueSelfBeforeThrowing && s_selfQueuesLeft-- > 0) s_setTick.Invoke(tick + 1);
-                throw new InvalidOperationException(HandleFailure);
-            });
+                if (s_queueSelfBeforeThrowing && s_selfQueuesLeft-- > 0) s_kick.Invoke(s_kicksServed + 1);
+                throw new BoundaryCaughtSignal(null, Array.Empty<VNode>(), null,
+                    new InvalidOperationException("owner failed"), new ErrorInfo(string.Empty));
+            }
             return V.Label(text: "owner:" + tick);
+        }
+
+        // Each kick it renders updates the owner once, in the drain after the one the owner's render threw in.
+        [Component(Compiler = false)]
+        private static VNode KickerRender()
+        {
+            var (kicks, setKicks) = Hooks.UseState(0);
+            s_kick = setKicks;
+            if (kicks > s_kicksServed)
+            {
+                s_kicksServed = kicks;
+                s_setTick.Invoke(tick => tick + 1);
+            }
+            return V.Label(text: "kicker");
         }
 
         private static VNode OtherRender()

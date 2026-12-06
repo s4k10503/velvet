@@ -85,6 +85,9 @@ namespace Velvet
             }
         }
 
+        // Whether a change announced now is one of these ops' own UI Toolkit calls, or UI Toolkit's reaction to one.
+        internal static bool OwnWriteOpen => s_open > 0;
+
         // An announced change to a hierarchy (RelationalTreeWatch hears them from the panel) that none of these ops is
         // making marks the models of the element and its parent stale. One made inside an op's UI Toolkit call is that
         // op's own, except for a container the op is not writing (NoteDuringOp).

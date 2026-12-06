@@ -68,8 +68,10 @@ namespace Velvet.Tests
             Assert.That(string.Join(" / ", _reports), Is.EqualTo("    at UncaughtErrorRootTests.ThrowingRender"));
         }
 
+        // React calls onUncaughtError in the commit that unmounts the tree and runs the unmounted components' passive
+        // cleanups after that commit, so the handler runs ahead of the sibling's cleanup.
         [Test]
-        public void Given_AnOnUncaughtErrorHandler_When_AChildsUpdateRenderThrows_Then_ASiblingsEffectHasBeenCleanedUpWhenItIsCalled()
+        public void Given_AnOnUncaughtErrorHandler_When_AChildsUpdateRenderThrows_Then_ASiblingsEffectHasNotBeenCleanedUpWhenItIsCalled()
         {
             // Arrange
             using var mounted = MountThrowerBesideProbe((_, _) => _reports.Add($"{UncaughtErrorRootTests.s_cleanups}"));
@@ -80,7 +82,7 @@ namespace Velvet.Tests
             RenderAnUpdate(mounted);
 
             // Assert
-            Assert.That(string.Join(" / ", _reports), Is.EqualTo("1"));
+            Assert.That(string.Join(" / ", _reports), Is.EqualTo("0"));
         }
 
         [Test]

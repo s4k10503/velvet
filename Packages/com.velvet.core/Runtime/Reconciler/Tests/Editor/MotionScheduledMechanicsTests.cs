@@ -8662,10 +8662,8 @@ namespace Velvet.Tests
                 Is.EqualTo((true, false)));
         }
 
-        // The dangerous shape is production's own: the mount runs inside the panel's timer tick (the
-        // batch scheduler's drain is itself a scheduled item), the enter's swap is registered on a
-        // freshly attached element, and a zero-delay swap item then becomes runnable in the very tick
-        // that mounted the element.
+        // Production's shape: the enter starts inside the panel's timer tick, as it does under the batch
+        // scheduler's drain, which is itself a scheduled item.
         private VisualElement StartEnterInsideATimerTick(StyleAnimationScheduler scheduler)
         {
             var element = new VisualElement();
@@ -8691,9 +8689,8 @@ namespace Velvet.Tests
             // Act — the single tick that both starts the enter and drains the timer queue.
             Tick();
 
-            // Assert — the from-state must survive the tick that started the enter; a swap that ran
-            // in the same tick strips it before the panel computes it once, so the transition sees
-            // no change and the enter degenerates to an instant jump.
+            // Assert — the swap is scheduled rather than made by the play itself: run `startAction()` in place of
+            // ScheduleSwapOnceStyled's item and the from-state is gone before any style pass resolves it.
             Assert.That(element.ClassListContains("opacity-0"), Is.True);
         }
 
