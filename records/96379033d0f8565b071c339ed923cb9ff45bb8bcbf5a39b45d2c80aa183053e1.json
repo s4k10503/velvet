@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "ab9020e1fe72f6aff073771f78c147db4e4f68a6ad737e48d15d08bbd65f83a7",
+ "killers": [],
+ "measured_by": "47631094647",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 59,
+  "line": 377,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleStackedVariantManipulator.cs",
+  "shadowed": [
+   "clause removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "survived"
+}

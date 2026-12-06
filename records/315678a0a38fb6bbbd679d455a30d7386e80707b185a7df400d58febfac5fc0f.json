@@ -1,0 +1,42 @@
+{
+ "detail": "EditMode: 2 failed: Given_GetSnapshotBuildingANewValuePerRead_When_ItsPassiveCheckRuns_Then_TheLimitIsReportedOnce, Given_GetSnapshotBuildingANewValuePerRead_When_ItsPassiveCheckRuns_Then_TheTargetHoldsNothing",
+ "file": "71235f7d1b9d9993168f70a423fb32223fb4789801fc132d052b4ad9ae774003",
+ "killers": [
+  {
+   "case": "Velvet.Tests.UseSyncExternalStoreTests.Given_GetSnapshotBuildingANewValuePerRead_When_ItsPassiveCheckRuns_Then_TheLimitIsReportedOnce",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseSyncExternalStoreTests.cs": "19d295628a8f40f6f32870192d04bc79eb179585a436006e62fe394952eef864",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+   }
+  },
+  {
+   "case": "Velvet.Tests.UseSyncExternalStoreTests.Given_GetSnapshotBuildingANewValuePerRead_When_ItsPassiveCheckRuns_Then_TheTargetHoldsNothing",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseSyncExternalStoreTests.cs": "19d295628a8f40f6f32870192d04bc79eb179585a436006e62fe394952eef864",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+   }
+  }
+ ],
+ "measured_by": "47631094647",
+ "mutant": {
+  "after": ">=",
+  "before": ">",
+  "column": 33,
+  "line": 565,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberBatchScheduler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}

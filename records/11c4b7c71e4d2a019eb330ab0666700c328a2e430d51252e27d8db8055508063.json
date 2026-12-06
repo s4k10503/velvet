@@ -1,0 +1,42 @@
+{
+ "detail": "EditMode: 2 failed among the 29 case(s) that ran the site: Given_ABoundaryThatAddsANewElementThrowingAsItAttachesAheadOfAChildWhoseRenderThrows_When_ADrainRendersIt_Then_ItReportsOnlyTheRenderError, Given_AComponentWhoseNewElementThrowsAsItAttachesAndALaterOneWhoseRenderThrows_When_OneDrainRendersBoth_Then_TheBoundaryReportsOnlyTheRenderError",
+ "file": "7957172c8e9747dba20445b189a8219c04706df726dbc97c9e04d73c41d389bb",
+ "killers": [
+  {
+   "case": "Velvet.Tests.WaveApplyFailureTests.Given_ABoundaryThatAddsANewElementThrowingAsItAttachesAheadOfAChildWhoseRenderThrows_When_ADrainRendersIt_Then_ItReportsOnlyTheRenderError",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/WaveApplyFailureTests.cs": "3ce54beb905959fab45623c71773414d60b3bcb6c9785872d71577826f177897",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.WaveApplyFailureTests.Given_AComponentWhoseNewElementThrowsAsItAttachesAndALaterOneWhoseRenderThrows_When_OneDrainRendersBoth_Then_TheBoundaryReportsOnlyTheRenderError",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/WaveApplyFailureTests.cs": "3ce54beb905959fab45623c71773414d60b3bcb6c9785872d71577826f177897",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "47631094647",
+ "mutant": {
+  "after": "",
+  "before": "if (onPanel is { panel: null }) continue;",
+  "column": 20,
+  "line": 174,
+  "operator": "guard removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWave.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed"
+}

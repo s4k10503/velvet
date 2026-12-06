@@ -1,11 +1,11 @@
 {
- "detail": "EditMode: 2 failed among the 160 case(s) that ran the site: Given_AComponentThatCommitsAndALaterOneThatSuspendsWithNothingToCatchIt_When_OneDrainRendersBoth_Then_TheFirstComponentsEffectsStillRun, Given_AComponentThatHandsAValueToAChildAndALaterOneThatSuspendsWithNothingToCatchIt_When_TheChildRendersOnItsOwnAfterTheDrain_Then_ItReadsTheValueHandedToIt",
+ "detail": "EditMode: 2 failed among the 168 case(s) that ran the site: Given_AComponentThatCommitsAndALaterOneThatSuspendsWithNothingToCatchIt_When_OneDrainRendersBoth_Then_TheFirstComponentsEffectsStillRun, Given_AComponentThatHandsAValueToAChildAndALaterOneThatSuspendsWithNothingToCatchIt_When_TheChildRendersOnItsOwnAfterTheDrain_Then_ItReadsTheValueHandedToIt",
  "file": "5dd953e4885d7966c9d0adf820a26bdbdcc571fbd9a2a28a1c141340749f6d7e",
  "killers": [
   {
    "case": "Velvet.Tests.OneCommitPerWaveTests.Given_AComponentThatCommitsAndALaterOneThatSuspendsWithNothingToCatchIt_When_OneDrainRendersBoth_Then_TheFirstComponentsEffectsStillRun",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/OneCommitPerWaveTests.cs": "73ee1362f1718dd47831f9bf3e53159d49bbb2bfceff7c74164c3e2d9176e78a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/OneCommitPerWaveTests.cs": "34ab1abcd3ba9f30d81422373d5c16885d774b2bf4b154fd32b5d6fe80cc9076",
     "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
     "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
@@ -16,7 +16,7 @@
   {
    "case": "Velvet.Tests.OneCommitPerWaveTests.Given_AComponentThatHandsAValueToAChildAndALaterOneThatSuspendsWithNothingToCatchIt_When_TheChildRendersOnItsOwnAfterTheDrain_Then_ItReadsTheValueHandedToIt",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/OneCommitPerWaveTests.cs": "73ee1362f1718dd47831f9bf3e53159d49bbb2bfceff7c74164c3e2d9176e78a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/OneCommitPerWaveTests.cs": "34ab1abcd3ba9f30d81422373d5c16885d774b2bf4b154fd32b5d6fe80cc9076",
     "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
     "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
@@ -25,7 +25,7 @@
    }
   }
  ],
- "measured_by": "45919663238",
+ "measured_by": "47631094647",
  "mutant": {
   "after": "+",
   "before": "-",
@@ -41,6 +41,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "3e47cc6d3e0c5a88c43c95facce7a8ad2523b5ac88b50121b50f7361763b13ec",
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
  "verdict": "killed"
 }

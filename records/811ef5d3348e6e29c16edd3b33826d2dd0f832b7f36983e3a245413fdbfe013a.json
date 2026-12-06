@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode: mutation_check: the container's memory limit killed 1 process(es) during the launch",
+ "file": "d93c56cad01ad228bb01cc71d924306d62aeb31ec52bf92001be6375c0e9aa51",
+ "killers": [],
+ "measured_by": "47631094647",
+ "mutant": {
+  "after": ";",
+  "before": "held.RemoveAt(i);",
+  "column": 16,
+  "line": 422,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberErrorBoundary.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "verdict": "killed (the editor crashed)"
+}
