@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Runtime.ExceptionServices;
 using UnityEngine.UIElements;
 
@@ -197,7 +198,38 @@ namespace Velvet
         private void ReturnToPool(VisualElement element)
         {
             FiberPropApplier.ForgetRecordedDefaults(element);
-            switch (PoolKindOf(element))
+            var kind = PoolKindOf(element);
+            if (kind == PoolKind.None) return;
+            if (FiberExecutionContext.IsSet) s_returnedInThisEntry.Add((element, kind));
+            else if (!FiberEffects.AnyPassiveCleanupPending()) Pool(element, kind);
+            MotionLayoutIdDriver.ForgetParent(element, _ctx);
+        }
+
+        // The pools are process-wide and a UseEffect cleanup still owed can write into an element its setup captured,
+        // which this entry may have removed. So what an entry returns reaches the pool where the entry ends, and only
+        // where no context owes such a cleanup then (FiberEffects.AnyPassiveCleanupPending), one held for a hidden tree's
+        // reveal or a parked pass's commit included; otherwise it is left to the collector, as React never reuses a host
+        // instance. Nothing is held past the entry, so what a long hold costs is pooling rather than memory.
+        private static readonly List<(VisualElement Element, PoolKind Kind)> s_returnedInThisEntry = new();
+
+        // FiberExecutionContext.End, ahead of the work it releases.
+        internal static void SettleEntryReturns()
+        {
+            if (s_returnedInThisEntry.Count == 0) return;
+            try
+            {
+                if (FiberEffects.AnyPassiveCleanupPending()) return;
+                foreach (var (element, kind) in s_returnedInThisEntry) Pool(element, kind);
+            }
+            finally
+            {
+                s_returnedInThisEntry.Clear();
+            }
+        }
+
+        private static void Pool(VisualElement element, PoolKind kind)
+        {
+            switch (kind)
             {
                 case PoolKind.TextField:
                     VNodePool.ReturnTextField((TextField)element);
@@ -217,10 +249,7 @@ namespace Velvet
                 case PoolKind.Label:
                     VNodePool.ReturnLabel((Label)element);
                     break;
-                default:
-                    return;
             }
-            MotionLayoutIdDriver.ForgetParent(element, _ctx);
         }
 
         // DOM operations (RemoveAt / RemoveFromHierarchy) are performed by the caller.
@@ -865,13 +894,11 @@ namespace Velvet
             ExceptionDispatchInfo? first = null;
             foreach (var (real, poolable, root, owner) in retired)
             {
-                // Read ahead of ForgetRetired, which drops the note with the role.
-                var detachSent = FiberZLayerCoordinator.DetachSent(real);
                 FiberZLayerCoordinator.ForgetRetired(real);
                 // Taken off the panel with a container whose removal threw after the real's own detach went out: removing
                 // it again would send that detach a second time. One the throw stopped short of still names the panel
                 // (DisposeDetachErrorTests' engine case pins that), and is removed again, which sends it once.
-                if (detachSent && ChildListWrites.RemovalThrewAbove(real)) continue;
+                if (ChildListWrites.RemovalThrewAbove(real) && DetachBegan(real)) continue;
                 try
                 {
                     ChildListWrites.RemoveFromHierarchy(real);
@@ -887,6 +914,19 @@ namespace Velvet
             }
             first?.Throw();
         }
+
+        // Read off the flag UI Toolkit sets on an element before it sends the element's DetachFromPanelEvent and clears
+        // as the element attaches, rather than off a detach callback of Velvet's own: a callback the element's constructor
+        // registers runs ahead of any Velvet adds in the same phase, and one that throws stops the dispatch short of the
+        // rest. DisposeDetachErrorTests' case of a z-* element whose trickle-down detach callback throws fails where the
+        // reading is a callback's. False where the engine no longer has the flag, which removes the element again.
+        private static bool DetachBegan(VisualElement element)
+            => (Convert.ToInt64(s_elementFlags?.GetValue(element)) & s_detachedDataSource) != 0;
+
+        private static readonly FieldInfo? s_elementFlags = EngineMember.ElementFlags.ResolveField();
+
+        private static readonly long s_detachedDataSource =
+            EngineMember.DetachedDataSourceFlag.ResolveField()?.GetValue(null) is { } flag ? Convert.ToInt64(flag) : 0;
 
         // Recursively cleans up the descendants of an element. DOM operations are the caller's
         // responsibility. Applies the same processing order as CleanupElement to each

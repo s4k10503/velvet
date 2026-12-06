@@ -1019,7 +1019,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base cleaned the effect up in the removing render.
-        // The flush and drain added are the passive flush the exit settles in and the render that drops the child.
+        // The flush and drain added are the passive flush the exit settles in and the render that drops the child, and
+        // the second flush is the one that runs the dropped child's cleanup.
         [Test]
         public void Given_AChildWhoseOnlyOutputIsAPresenceOfChildrenWithNoExit_When_TheKeyIsRemovedAndAddedAgain_Then_ItsEffectCleansUpOnceAndMountsAgain()
         {
@@ -1030,6 +1031,7 @@ namespace Velvet.Tests
             Drain(mounted);
             mounted.FlushEffectsForTest();
             Drain(mounted);
+            mounted.FlushEffectsForTest();
             var cleanupsAfterRemoval = s_cleanups;
 
             // Act

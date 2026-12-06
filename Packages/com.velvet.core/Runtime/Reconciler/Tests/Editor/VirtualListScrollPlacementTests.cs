@@ -44,6 +44,8 @@ namespace Velvet.Tests
                 (new VisualElement(), 0, new VelvetTaskCompletionSource<string>(), null, new[] { "a" }, false);
             (s_otherList, s_written, s_rowRead, s_renderedInside, s_rowRenders, s_scrollTargets) =
                 (null, null, null, null, 0, new[] { 49, 50 });
+            s_kicksServed = 0;
+            s_onKick = null;
         }
 
         [Component]
@@ -502,17 +504,20 @@ namespace Velvet.Tests
         private static Count s_count;
         private static int s_countRead;
         private static bool s_rowThrowsOnce;
-        private static readonly Ref<string> s_rowHandle = new();
+
+        // What leaves an entry here: a handle factory's exception reaches the root instead.
+        private static BoundaryCaughtSignal Escape()
+            => new(null, Array.Empty<VNode>(), null, new InvalidOperationException("render failed"),
+                new ErrorInfo(string.Empty));
 
         [Component]
-        private static VNode ThrowsOnceFromItsHandle(string item)
+        private static VNode ThrowsOnceAsItRenders(string item)
         {
-            Hooks.UseImperativeHandle(s_rowHandle, () =>
+            if (s_rowThrowsOnce)
             {
-                if (!s_rowThrowsOnce) return item;
                 s_rowThrowsOnce = false;
-                throw new InvalidOperationException("row handle failed");
-            });
+                throw Escape();
+            }
             return V.Label(name: item, text: item);
         }
 
@@ -521,9 +526,10 @@ namespace Velvet.Tests
         {
             s_countRead = Hooks.UseStore(s_count, value => value);
             return V.VirtualList(HundredItems, item => item, itemHeight: 50f,
-                renderer: item => V.Component<string>(ThrowsOnceFromItsHandle, item, key: item), overscan: 0);
+                renderer: item => V.Component<string>(ThrowsOnceAsItRenders, item, key: item), overscan: 0);
         }
 
+        // GREEN_ON_BASE(refactor): the row's exception now leaves its render, since a handle factory's reaches the root.
         // The store's change leaves the reader's root owing the sync lane, and the scroll's entry, which a row's throw
         // leaves, ends without flushing it; the next root's entry to end does.
         [Test]
@@ -544,7 +550,7 @@ namespace Velvet.Tests
             {
                 ControllerOf(mounted, scrollView).UpdateVisibleRange(2500f, 200f);
             }
-            catch (InvalidOperationException)
+            catch (BoundaryCaughtSignal)
             {
             }
 
@@ -570,10 +576,10 @@ namespace Velvet.Tests
         }
 
         private static StateUpdater<int> s_setScrollThrower;
-        private static readonly Ref<string> s_scrollThrowerHandle = new();
+        private static StateUpdater<int> s_setSiblingThrower;
 
         [Component]
-        private static VNode ScrollsItsListThenThrows(bool childsEffectFails)
+        private static VNode ScrollsItsList(bool childsEffectFails)
         {
             var (tick, setTick) = Hooks.UseState(0);
             s_setScrollThrower = setTick;
@@ -582,12 +588,6 @@ namespace Velvet.Tests
                 if (tick > 0) s_ownListRef.Current.ScrollToItem(50, VirtualListAlign.Start);
                 return null;
             }), new object[] { tick });
-            Hooks.UseImperativeHandle(s_scrollThrowerHandle, () =>
-            {
-                if (tick == 0) return "handle";
-                setTick.Invoke(tick + 1);
-                throw new InvalidOperationException("handle failed");
-            });
             var list = V.VirtualList(HundredItems, item => item, itemHeight: 50f,
                 renderer: item => V.Label(name: item, text: item), overscan: 0, listRef: s_ownListRef, key: "list");
             var child = childsEffectFails
@@ -596,12 +596,136 @@ namespace Velvet.Tests
             return V.Div(children: tick > 0 ? new VNode[] { child, list } : new VNode[] { list });
         }
 
+        private static StateUpdater<int> s_kick;
+        private static int s_kicksServed;
+        private static Action s_onKick;
+
+        // Rendered after the scroller in the drain's pass, whose commit still runs as the exception leaves the drain. A
+        // render that throws leaves nothing of its own queued, so it queues itself again through the kicker.
+        [Component]
+        private static VNode ThrowsOnEveryUpdate()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_setSiblingThrower = setTick;
+            if (tick > 0)
+            {
+                s_kick.Invoke(s_kicksServed + 1);
+                throw Escape();
+            }
+            return V.Label(text: "thrower");
+        }
+
+        // Each kick it renders updates the thrower once, in the drain after the one the thrower's render threw in.
+        [Component]
+        private static VNode Kicker()
+        {
+            var (kicks, setKicks) = Hooks.UseState(0);
+            s_kick = setKicks;
+            if (kicks > s_kicksServed)
+            {
+                s_kicksServed = kicks;
+                if (s_onKick != null) s_onKick();
+                else s_setSiblingThrower.Invoke(value => value + 1);
+            }
+            return V.Label(text: "kicker");
+        }
+
+        private static StateUpdater<int> s_setStepper;
+
+        // Scrolls its list to the twentieth item past the last one on every update it commits.
+        [Component]
+        private static VNode ScrollsTwentyItemsFurtherEachUpdate()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_setStepper = setTick;
+            Hooks.UseLayoutEffect((Func<Action>)(() =>
+            {
+                if (tick > 0) s_ownListRef.Current.ScrollToItem(20 * tick, VirtualListAlign.Start);
+                return null;
+            }), new object[] { tick });
+            return V.VirtualList(HundredItems, item => item, itemHeight: 50f,
+                renderer: item => V.Label(name: item, text: item), overscan: 0, listRef: s_ownListRef, key: "list");
+        }
+
+        // Three drains in a row, each committing a scroll to item 20, 40 and then 60 while the thrower beside the list
+        // throws, with no panel pass between them: the third reaches the bound.
+        private static MountedTree ThreeThrowingDrainsThatEachScroll(HeadlessEditorPanelHost host)
+        {
+            s_ownListRef = new Ref<VirtualListHandle>();
+            s_onKick = () =>
+            {
+                s_setStepper.Invoke(value => value + 1);
+                s_setSiblingThrower.Invoke(value => value + 1);
+            };
+            var mounted = V.Mount(host.Root, V.Div(children: new VNode[]
+            {
+                V.Component(ScrollsTwentyItemsFurtherEachUpdate, key: "stepper"),
+                V.Component(ThrowsOnEveryUpdate, key: "thrower"),
+                V.Component(Kicker, key: "kicker"),
+            }));
+            var scrollView = host.Root.Q<ScrollView>();
+            SetViewport(mounted, scrollView, 200f);
+            scrollView.verticalScroller.highValue = 4800f;
+            var scheduler = mounted.GetSchedulerForTest();
+            s_setStepper.Invoke(1);
+            s_setSiblingThrower.Invoke(1);
+            for (var i = 0; i < 3; i++)
+            {
+                try
+                {
+                    scheduler.DrainImmediateForTest();
+                }
+                catch (BoundaryCaughtSignal)
+                {
+                }
+            }
+            return mounted;
+        }
+
+        private static void RunAPanelPass(HeadlessEditorPanelHost host)
+        {
+            try
+            {
+                EditorPanelTestHelpers.DriveSchedulerOnce(host.Panel);
+            }
+            catch (TargetInvocationException)
+            {
+            }
+        }
+
+        // GREEN_ON_BASE(characterization): the base hands no droppable range on once the bound is reached.
+        // Taking out RunInNextFrame's return for droppable work at the bound reddens this.
+        [Test]
+        public void Given_ARangeAskedForByTheDrainThatReachesTheBound_When_ThePanelRunsAPass_Then_ItDoesNotRender()
+        {
+            // Arrange — the bound drops the kicker's queued update once
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error,
+                new System.Text.RegularExpressions.Regex("in a row threw"));
+            using var host = new HeadlessEditorPanelHost();
+            using var mounted = ThreeThrowingDrainsThatEachScroll(host);
+
+            // Act
+            RunAPanelPass(host);
+
+            // Assert — present where the release handed the range on at the bound
+            Assert.That(host.Root.Q<Label>("item-60"), Is.Null);
+        }
+
+        private static VNode ScrollerAndThrower(bool childsEffectFails)
+            => V.Div(children: new VNode[]
+            {
+                V.Component(ScrollsItsList, childsEffectFails, key: "scroller"),
+                V.Component(ThrowsOnEveryUpdate, key: "thrower"),
+                V.Component(Kicker, key: "kicker"),
+            });
+
         private static int ThrowingDrainsOf(FiberBatchScheduler scheduler)
             => (int)typeof(FiberBatchScheduler)
                 .GetField("_consecutiveThrowingDrains", BindingFlags.NonPublic | BindingFlags.Instance)!
                 .GetValue(scheduler)!;
 
-        // GREEN_ON_BASE(characterization): the base rendered the range inside the drain, ahead of the throw, and drained once.
+        // GREEN_ON_BASE(characterization): the base drains the root once where its drain throws after holding a range.
+        // The throw is now a sibling's render rather than a handle factory, which reaches the root on the branch.
         // Here the drain that throws holds the range and leaves the child it mounted with its effect pending. Have
         // FiberExecutionContext.End leave a scheduler unmarked when its entry throws, and the release drains the root
         // again: this reddens.
@@ -611,19 +735,20 @@ namespace Velvet.Tests
             // Arrange — on a panel, so that the scroller's change reaches the list
             using var host = new HeadlessEditorPanelHost();
             s_ownListRef = new Ref<VirtualListHandle>();
-            using var mounted = V.Mount(host.Root, V.Component(ScrollsItsListThenThrows, false));
+            using var mounted = V.Mount(host.Root, ScrollerAndThrower(false));
             var scrollView = host.Root.Q<ScrollView>();
             SetViewport(mounted, scrollView, 200f);
             scrollView.verticalScroller.highValue = 4800f;
             var scheduler = mounted.GetSchedulerForTest();
             s_setScrollThrower.Invoke(1);
+            s_setSiblingThrower.Invoke(1);
 
             // Act
             try
             {
                 scheduler.DrainImmediateForTest();
             }
-            catch (InvalidOperationException)
+            catch (BoundaryCaughtSignal)
             {
             }
 
@@ -631,7 +756,8 @@ namespace Velvet.Tests
             Assert.That(ThrowingDrainsOf(scheduler), Is.EqualTo(1));
         }
 
-        // GREEN_ON_BASE(characterization): the base rendered the range inside the drain and drained once.
+        // GREEN_ON_BASE(characterization): the base drains the root once where its drain throws after holding a range.
+        // The throw is now a sibling's render rather than a handle factory, which reaches the root on the branch.
         // Have FiberExecutionContext.End leave a scheduler unmarked when its entry throws, and the release drains the root
         // again: this reddens.
         [Test]
@@ -640,19 +766,20 @@ namespace Velvet.Tests
             // Arrange — on a panel, so that the scroller's change reaches the list
             using var host = new HeadlessEditorPanelHost();
             s_ownListRef = new Ref<VirtualListHandle>();
-            using var mounted = V.Mount(host.Root, V.Component(ScrollsItsListThenThrows, true), CaughtErrors.Unlogged);
+            using var mounted = V.Mount(host.Root, ScrollerAndThrower(true), CaughtErrors.Unlogged);
             var scrollView = host.Root.Q<ScrollView>();
             SetViewport(mounted, scrollView, 200f);
             scrollView.verticalScroller.highValue = 4800f;
             var scheduler = mounted.GetSchedulerForTest();
             s_setScrollThrower.Invoke(1);
+            s_setSiblingThrower.Invoke(1);
 
             // Act
             try
             {
                 scheduler.DrainImmediateForTest();
             }
-            catch (InvalidOperationException)
+            catch (BoundaryCaughtSignal)
             {
             }
 

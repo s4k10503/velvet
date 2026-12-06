@@ -11,7 +11,8 @@ namespace Velvet
     {
         // True where boundary takes the error. A boundary that registered no fallback passes it on, as
         // FiberErrorBoundary.TryCatch does where it renders none.
-        internal static bool Capture(ComponentFiber boundary, ComponentFiber? thrower, Exception error)
+        internal static bool Capture(
+            ComponentFiber boundary, ComponentFiber? thrower, Exception error, ErrorInfo? asCaptured = null)
         {
             var ctx = boundary.Reconciler?.Context;
             if (ctx == null) return false;
@@ -19,11 +20,11 @@ namespace Velvet
             {
                 // MountedTree.Dispose is unmounting the tree: it reports what was thrown once the unmount is done
                 // (FiberErrorBoundary.ReportErrorsDuringDisposal).
-                ctx.ErrorsDuringRootDisposal.Add((error, FiberErrorBoundary.InfoFor(boundary, thrower)));
+                ctx.ErrorsDuringRootDisposal.Add((error, FiberErrorBoundary.InfoFor(boundary, thrower, asCaptured)));
                 return true;
             }
             if (!boundary.IsMounted || boundary.FallbackFactory == null) return false;
-            var info = FiberErrorBoundary.InfoFor(boundary, thrower);
+            var info = FiberErrorBoundary.InfoFor(boundary, thrower, asCaptured);
             var pass = ctx.Pass;
             if (pass.HoldsCaptures)
             {

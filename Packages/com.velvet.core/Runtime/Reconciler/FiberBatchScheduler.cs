@@ -25,6 +25,14 @@ namespace Velvet
         // Overflow drops the runaway update and throws, as React's limit does (see DrainImmediatePassesUpTo).
         private const int NestedUpdateLimit = 50;
 
+        private const string NestedUpdateLimitMessage =
+            "Maximum update depth exceeded. A component repeatedly schedules state updates from its commit"
+            + " phase (a callback ref or an effect writing a new value on every pass). Velvet limits the"
+            + " number of nested updates, as React does, to prevent infinite loops.";
+
+        // The passes the running immediate drain has made, which the nested-update cap counts.
+        private int _nestedPasses;
+
         // How many immediate drains in a row may throw before the updates queued after the last of them are dropped
         // rather than re-armed (see CountRun). A drain that completes resets the count. Held work handed to a later
         // frame (RunInNextFrame) counts as a drain here.
@@ -366,9 +374,7 @@ namespace Velvet
                 _generation = generation;
             }
 
-            // Logged here, as the release logs what an item throws, rather than thrown out to the panel's scheduler:
-            // what that does to the items behind it is held by HeldWorkReleaseTests
-            // .Given_AHandedOnRangeWhoseNewRowThrowsAsItMounts_When_ThePanelRunsAPass_Then_ThePanelsOtherScheduledWorkHasRun.
+            // Logged here, as the release logs what an item throws, rather than thrown out to the panel's scheduler.
             internal void Run()
             {
                 if (_droppable && _generation != _scheduler._handOnGeneration) return;
@@ -386,12 +392,16 @@ namespace Velvet
             }
         }
 
-        // Without the bound, a commit that throws and queues itself again on every drain would throw once a frame, the
-        // same reason the nested-update cap drops its runaway rather than re-arming. Reaching it does not end every such
-        // run: whatever renders the thrower afterwards folds in the dropped update, which stays in its hook's slot. So it
-        // drops the ranges and resumes handed on before it as well, since a drain that completes over the emptied tier
-        // resets the count, and a range or resume left to render the dropped update could start the run afresh. A resolve
-        // handed on is kept, because it is what retries the render waiting on its read.
+        // Without the bound, work that throws and queues itself again on every drain would throw once a frame, the same
+        // reason the nested-update cap drops its runaway rather than re-arming. An error a render or a commit raises
+        // reaches a boundary or the root, and the cap drops what is queued before it throws, so runs of the cap's throws
+        // reach the generation below and never the drop, which only an exception taking neither route reaches, as the
+        // boundary signal naming none that DrainExceptionRecoveryTests throws from a render does. Reaching the bound
+        // does not end every such run: whatever renders the thrower afterwards folds in the dropped update, which stays
+        // in its hook's slot. So it drops the ranges and resumes handed on before it as well, since a drain that
+        // completes over the emptied tier resets the count, and a range or resume left to render the dropped update
+        // could start the run afresh. A resolve handed on is kept, because it is what retries the render waiting on its
+        // read.
         private void CountRun(bool completed)
         {
             _consecutiveThrowingDrains = completed ? 0 : _consecutiveThrowingDrains + 1;
@@ -481,7 +491,7 @@ namespace Velvet
             {
                 _inImmediateDrain = wasInImmediateDrain;
                 // In a finally because an exception leaves a drain too (DrainExceptionRecoveryTests throws one from
-                // an imperative-handle factory), and a flag left raised has ArmImmediateDrain register nothing for a
+                // a render and one at the nested-update limit), and a flag left raised has ArmImmediateDrain register nothing for a
                 // later request until the registered callback lowers it. Intake still queued here was requested by a
                 // settle on a drop, enqueued before the exception, or put back by the drain it left
                 // (RequeueDirtyEntries), and the loop that would have consumed it has exited. Only the registered
@@ -506,8 +516,8 @@ namespace Velvet
             // for the whole loop: the loop itself consumes every mid-drain enqueue, so registering
             // another frame callback for one would only fire an empty drain next frame (dead
             // scheduler churn that also skews the coalescing counter).
-            var totalPasses = 0;
-            DrainImmediatePassesUpTo(ref totalPasses, ref renderedSyncLane);
+            _nestedPasses = 0;
+            DrainImmediatePassesUpTo(ref renderedSyncLane);
             while (true)
             {
                 // Ahead of the flush below: an update an effect there schedules is an ordinary one, and a flag left
@@ -522,7 +532,7 @@ namespace Velvet
                 // what it scheduled for the tier's next drain, as a default-lane update waits for React's next task.
                 FlushPendingPassiveEffectsWork();
                 if (!_syncLaneQueued) return;
-                DrainImmediatePassesUpTo(ref totalPasses, ref renderedSyncLane);
+                DrainImmediatePassesUpTo(ref renderedSyncLane);
             }
         }
 
@@ -536,16 +546,27 @@ namespace Velvet
             DrainImmediateWork();
         }
 
-        private void DrainImmediatePassesUpTo(ref int totalPasses, ref bool renderedSyncLane)
+        // React's throwIfInfiniteUpdateLoopDetected, reached from FiberWorkLoop.RequestUpdateRender: past the cap, an
+        // update made in this root's drain throws where it is made, so a layout effect's or a ref's error is captured
+        // for its boundary, and with none the root unmounts. The count restarts, as React's does, so the render that
+        // shows the boundary's fallback still runs.
+        internal void ThrowIfNestedUpdateLimitPassed()
+        {
+            if (!_inImmediateDrain || _nestedPasses <= NestedUpdateLimit) return;
+            _nestedPasses = 0;
+            throw new InvalidOperationException(NestedUpdateLimitMessage);
+        }
+
+        private void DrainImmediatePassesUpTo(ref bool renderedSyncLane)
         {
             // A pass that held this root's disposal stood it down (Drain says why no later pass renders).
             while (_immediateOrder.Count > 0 && !FiberExecutionContext.Threw(this))
             {
-                if (totalPasses > NestedUpdateLimit)
+                if (_nestedPasses > NestedUpdateLimit)
                 {
-                    // Runaway commit-phase loop (a component writing a NEW value on every pass). React throws
-                    // from the update that passes its nested-update limit, and no error boundary takes it; so
-                    // does this, once the runaway update is dropped, since a drain the throw leaves with that
+                    // A runaway no update stopped (ThrowIfNestedUpdateLimitPassed stops those where they are made):
+                    // a boundary whose fallback's commit throws back into it on every pass, say. It throws
+                    // out of the drain once the runaway update is dropped, since a drain the throw leaves with that
                     // update still queued would re-arm and burn the full cap again every frame. The UI keeps the
                     // last committed state. Only the IMMEDIATE-tier
                     // lanes are dropped: a fiber can be queued this deep with an unrelated Transition
@@ -558,12 +579,9 @@ namespace Velvet
                     // and the pending-flag sweep below spares an async action still in flight. The runaway update
                     // itself stays queued in its slot too, and the next render of that component folds it in.
                     DropImmediateIntake();
-                    throw new InvalidOperationException(
-                        "Maximum update depth exceeded. A component repeatedly schedules state updates from its commit"
-                        + " phase (a callback ref or an effect writing a new value on every pass). Velvet limits the"
-                        + " number of nested updates, as React does, to prevent infinite loops.");
+                    throw new InvalidOperationException(NestedUpdateLimitMessage);
                 }
-                totalPasses++;
+                _nestedPasses++;
                 renderedSyncLane |= _syncLaneQueued;
                 _syncLaneQueued = false;
                 Drain(_immediateOrder, _immediateSet, immediateTier: true);

@@ -21,8 +21,10 @@ namespace Velvet
     // The .class form (has-[.foo]:) is NOT handled here — it is a side-table evaluated by the container
     // post-children pass (see FiberNodePatcher.ApplyHasClassVariants), because its reactivity is to a child
     // being added / removed rather than to a discrete event.
-    internal sealed class StyleHasVariantManipulator : Manipulator
+    internal sealed class StyleHasVariantManipulator : Manipulator, ICheckedReader
     {
+        // The controls the last checked scan found, which PollChecked reads.
+        private readonly System.Collections.Generic.List<INotifyValueChanged<bool>> _controls = new();
         private string[] _checked;
         private string[] _focus;
         // Each payload's rule place (see VariantDeclarations), so a tie against the has-[.class]: side table — the
@@ -84,6 +86,11 @@ namespace Velvet
             _focusDeclarations = focusDeclarations ?? Array.Empty<int>();
 
             _isChecked = false;
+            if (_checked.Length == 0)
+            {
+                _ctx.CheckedReaders.Remove(this);
+                _controls.Clear();
+            }
             if (_focus.Length == 0)
             {
                 _isFocused = false;
@@ -113,6 +120,8 @@ namespace Velvet
 
         protected override void UnregisterCallbacksFromTarget()
         {
+            _ctx.CheckedReaders.Remove(this);
+            _controls.Clear();
             if (_isChecked) ApplyPayloads(_checked, false);
             if (_isFocused) ApplyPayloads(_focus, false);
             _isChecked = false;
@@ -137,13 +146,40 @@ namespace Velvet
         // Re-derives _isChecked from a fresh subtree scan and syncs the payload to it. Idempotent.
         private void RescanChecked()
         {
-            var anyChecked = AnyDescendantChecked(target);
+            _controls.Clear();
+            CollectControls(target, _controls);
+            if (_controls.Count > 0) _ctx.CheckedReaders.Add(this);
+            else _ctx.CheckedReaders.Remove(this);
+            Sync(AnyOn(_controls));
+        }
+
+        public VisualElement? Control => target;
+
+        public void PollChecked()
+        {
+            if (target != null && _checked.Length > 0)
+            {
+                Sync(AnyOn(_controls));
+            }
+        }
+
+        private void Sync(bool anyChecked)
+        {
             if (anyChecked == _isChecked)
             {
                 return;
             }
             _isChecked = anyChecked;
             ApplyPayloads(_checked, _isChecked);
+        }
+
+        private static bool AnyOn(System.Collections.Generic.List<INotifyValueChanged<bool>> controls)
+        {
+            foreach (var control in controls)
+            {
+                if (control.value) return true;
+            }
+            return false;
         }
 
         // Re-derives _isFocused from a focus-within probe (the panel's currently-focused element is a STRICT
@@ -169,8 +205,8 @@ namespace Velvet
             ApplyPayloads(_focus, _isFocused);
         }
 
-        // True when any descendant (excluding the element itself) is an INotifyValueChanged<bool> that is on.
-        private static bool AnyDescendantChecked(VisualElement root)
+        // Every descendant (excluding the element itself) that is an INotifyValueChanged<bool>.
+        private static void CollectControls(VisualElement root, System.Collections.Generic.List<INotifyValueChanged<bool>> into)
         {
             var content = root.contentContainer;
             var count = ChildListWrites.HierarchyCount(content);
@@ -178,16 +214,16 @@ namespace Velvet
             {
                 var child = ChildListWrites.HierarchyChild(content, i);
                 if (!FiberZLayerCoordinator.IsReadByHas(child, out var unplaced)) continue;
-                if (IsCheckedOrHoldsChecked(child) || (unplaced != null && IsCheckedOrHoldsChecked(unplaced)))
-                {
-                    return true;
-                }
+                CollectFrom(child, into);
+                if (unplaced != null) CollectFrom(unplaced, into);
             }
-            return false;
         }
 
-        private static bool IsCheckedOrHoldsChecked(VisualElement element)
-            => (element is INotifyValueChanged<bool> boolField && boolField.value) || AnyDescendantChecked(element);
+        private static void CollectFrom(VisualElement element, System.Collections.Generic.List<INotifyValueChanged<bool>> into)
+        {
+            if (element is INotifyValueChanged<bool> control) into.Add(control);
+            CollectControls(element, into);
+        }
 
         private void OnFocusIn(FocusInEvent evt)
         {

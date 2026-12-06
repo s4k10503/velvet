@@ -169,6 +169,7 @@ namespace Velvet
             {
                 ReapplyActiveStates(true);
                 SyncDisabledSignal();
+                _signals?.ReadCheckedFor(_checked.Length > 0 ? _ctx.CheckedReaders : null);
             }
         }
 
@@ -216,7 +217,8 @@ namespace Velvet
             _signals ??= new ElementLocalVariantSignals(OnSignal);
             // seedChecked lights up an already-checked control on attach: ChangeEvent fires only on a
             // change, so a Toggle mounted with value == true is read at hook time.
-            _signals.Hook(target, seedChecked: _checked.Length > 0, registerChecked: true);
+            _signals.Hook(target, seedChecked: _checked.Length > 0, registerChecked: true,
+                _checked.Length > 0 ? _ctx.CheckedReaders : null);
             SyncDisabledSignal();
         }
 

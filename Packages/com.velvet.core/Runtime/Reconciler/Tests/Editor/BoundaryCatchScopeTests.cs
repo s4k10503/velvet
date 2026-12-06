@@ -2076,6 +2076,9 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("fallback"));
         }
 
+        // GREEN_ON_BASE(characterization): the base runs the removed child's cleanup in the walk, and the passive flush
+        // added here finds nothing left. Have FiberEffects.StageDeletedPassiveCleanups drop the cleanups rather than stage
+        // them and nothing is reported.
         [Test]
         public void Given_ABoundaryWhoseCommittedChildsCleanupThrows_When_ASiblingsUpdateThrows_Then_TheBoundaryReportsTheCleanupErrorAfterTheRenderError()
         {
@@ -2084,14 +2087,19 @@ namespace Velvet.Tests
                 new MountOptions { OnCaughtError = (exception, _) => s_swapReports.Add(exception.Message) });
             mounted.FlushEffectsForTest();
 
-            // Act — the catch swaps the fallback in, which unmounts the child whose cleanup throws
+            // Act — the catch swaps the fallback in, which unmounts the child whose cleanup throws, and its passive
+            // cleanup runs once the commit's passive effects flush
             s_setSwapThrowerTick.Invoke(1);
             mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
 
             // Assert
             Assert.That(string.Join(",", s_swapReports), Is.EqualTo("Swap render throw,Swap cleanup throw"));
         }
 
+        // GREEN_ON_BASE(characterization): the base runs the removed child's cleanup in the walk, and the passive flush
+        // added here finds nothing left. Have FiberEffects.StageDeletedPassiveCleanups drop the cleanups rather than stage
+        // them and nothing is reported.
         // The list's row is mounted on an anchor of its own and is disposed before it unmounts what it rendered, so the
         // walk from the child whose cleanup throws starts at a fiber already torn down.
         [Test]
@@ -2110,6 +2118,7 @@ namespace Velvet.Tests
             // Act
             s_setListTick.Invoke(2);
             mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
 
             // Assert
             Assert.That(string.Join(",", s_swapReports), Is.EqualTo("List row child cleanup throw"));
@@ -2171,6 +2180,9 @@ namespace Velvet.Tests
             return V.Label(text: "thrower");
         }
 
+        // GREEN_ON_BASE(characterization): the base runs the removed child's cleanup in the walk, and the passive flush
+        // added here finds nothing left. Have FiberEffects.StageDeletedPassiveCleanups drop the cleanups rather than stage
+        // them and nothing is reported.
         // React's commit-phase capture of a deletion's error starts at the nearest ancestor outside the deletion,
         // so a boundary removed with the component whose cleanup throws does not catch it.
         [Test]
@@ -2184,11 +2196,15 @@ namespace Velvet.Tests
             // Act
             s_setDeletedPanelTick.Invoke(1);
             mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
 
             // Assert
             Assert.That(string.Join(",", s_swapReports), Is.EqualTo("BoundaryCatchScopeTests.DeletedPanelOuterRender"));
         }
 
+        // GREEN_ON_BASE(characterization): the base runs the removed child's cleanup in the walk, and the passive flush
+        // added here finds nothing left. Have FiberEffects.StageDeletedPassiveCleanups drop the cleanups rather than stage
+        // them and nothing is reported.
         // The element holding the boundary leaves with it, so the deletion disposes the fibers mounted under that
         // element together rather than through the orphan sweep of a component's rows.
         [Test]
@@ -2202,6 +2218,7 @@ namespace Velvet.Tests
             // Act
             s_setDeletedPanelTick.Invoke(1);
             mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
 
             // Assert
             Assert.That(string.Join(",", s_swapReports),

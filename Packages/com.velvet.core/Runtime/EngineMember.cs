@@ -49,6 +49,14 @@ namespace Velvet
 
         internal static readonly EngineMember FocusPseudoState = Field(UIElements, PseudoStatesType, "Focus", PseudoStatesShape);
 
+        // FiberElementCleaner.DetachBegan.
+        private const string VisualElementFlagsShape = "enum:UnityEngine.UIElements.VisualElementFlags";
+
+        internal static readonly EngineMember ElementFlags = Field(UIElements, VisualElementType, "m_Flags", VisualElementFlagsShape);
+
+        internal static readonly EngineMember DetachedDataSourceFlag =
+            Field(UIElements, "UnityEngine.UIElements.VisualElementFlags", "DetachedDataSource", VisualElementFlagsShape);
+
         // DndActiveDrag's claim on a move, which a reorderable collection view's dragger and a touch ScrollView read.
         internal static readonly EngineMember PointerMoveHandledByDraggable = WrittenProperty(UIElements,
             "UnityEngine.UIElements.PointerMoveEvent", "isHandledByDraggable", "System.Boolean");
@@ -190,6 +198,10 @@ namespace Velvet
         // RunningStyleAnimations' read of whether a transition runs on an element at all.
         internal static readonly EngineMember HasRunningStyleAnimations =
             ReadProperty(UIElements, VisualElementType, "hasRunningAnimations", "System.Boolean");
+
+        // StyleAnimationScheduler's wait for a tween enter's or exit's from-pose to be styled.
+        internal static readonly EngineMember ElementStyleInitialized =
+            ReadProperty(UIElements, VisualElementType, "styleInitialized", "System.Boolean");
 
         // StyleFilterEngineWrite's filter write past a running transform-origin transition.
         internal static readonly EngineMember CancelStyleAnimation = Method(UIElements,
@@ -404,6 +416,7 @@ namespace Velvet
         internal static readonly EngineMember PanelGetUpdater = Method(UIElements, "UnityEngine.UIElements.Panel",
             "GetUpdater", "UnityEngine.UIElements.IVisualTreeUpdater", UpdatePhaseShape);
 
+        // Also RelationalTreeWatch's poll: whether the panel changed since the poll last re-derived.
         internal static readonly EngineMember PanelVersion =
             ReadProperty(UIElements, "UnityEngine.UIElements.Panel", "version", "System.UInt32");
 
@@ -795,6 +808,25 @@ namespace Velvet
         internal TGetter? ResolveGetter<TGetter>() where TGetter : Delegate => Bound<TGetter>(ResolveProperty()?.GetMethod);
 
         internal TMethod? ResolveOpenDelegate<TMethod>() where TMethod : Delegate => Bound<TMethod>(ResolveMethod());
+
+        // A delegate over the property's getter bound to target; null where the member does not resolve, target is not
+        // of the type declaring it, or the runtime refuses the bind.
+        internal TGetter? ResolveGetterOn<TGetter>(object target) where TGetter : Delegate
+        {
+            var getter = ResolveProperty()?.GetMethod;
+            if (getter == null || !getter.DeclaringType!.IsInstanceOfType(target))
+            {
+                return null;
+            }
+            try
+            {
+                return (TGetter)Delegate.CreateDelegate(typeof(TGetter), target, getter);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+        }
 
         // Any exception: one escaping here fails the static initializer of RunningStyleAnimations, which holds the
         // delegates, and with it every read of either.

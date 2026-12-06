@@ -270,15 +270,16 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base leaves the update a removed row's passive cleanup makes for a drain.
         // React runs a deleted component's passive cleanups in its passive phase, at no higher than the default
-        // priority, so the mutation work the row's other cleanups now run in must end before them.
+        // priority, so the mutation work the row's other cleanups run in must end before them.
         [Test]
-        public void Given_AListRowWhosePassiveCleanupSetsAnotherRootsState_When_ARangeUpdateTakesTheRowOut_Then_TheOtherRootHasNotRenderedWhenTheUpdateReturns()
+        public void Given_AListRowWhosePassiveCleanupSetsAnotherRootsState_When_ARangeUpdateTakesTheRowOutAndItsPassiveEffectsFlush_Then_TheOtherRootHasNotRendered()
         {
             // Arrange
             var list = MountAListShowingItsFirstRow(() => V.Component(SetsTheOtherRootFromItsPassiveCleanup, key: "row"));
 
             // Act
             list.UpdateVisibleRange(scrollY: 50f, viewportHeight: 50f);
+            s_mounts[s_mounts.Count - 1].FlushEffectsForTest();
 
             // Assert — -2 where the row's passive cleanup did not run
             Assert.That(s_passiveCleanupRan ? s_shown : -2, Is.Zero);

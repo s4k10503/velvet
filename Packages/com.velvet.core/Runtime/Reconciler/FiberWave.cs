@@ -156,7 +156,7 @@ namespace Velvet
         }
 
         // What the ops and placements of the wave's pass threw, each queued for the boundary the search from where it was
-        // filed to start finds (ComponentBoundarySearch.CaptureFrom), which renders its fallback in a follow-up commit,
+        // filed to start finds (ComponentBoundarySearch.CaptureAt), which renders its fallback in a follow-up commit,
         // in one order with what else the wave captured (CommitErrors.TakeHeld). A failure whose element was on a panel
         // as it threw and is off one by now is not reported: where the wave's own writes took the element off, React
         // would never have committed it, as it commits no host of a render it discarded. Each route runs whether or not
@@ -194,7 +194,7 @@ namespace Velvet
         {
             try
             {
-                ComponentBoundarySearch.CaptureFrom(start, owner, error);
+                ComponentBoundarySearch.CaptureAt(start, owner, error);
                 return null;
             }
             catch (Exception exception)

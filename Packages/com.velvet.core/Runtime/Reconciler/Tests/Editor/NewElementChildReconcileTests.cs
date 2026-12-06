@@ -30,6 +30,8 @@ namespace Velvet.Tests
             public void NotifyContextValueChange(ContextProviderNode newProvider)
                 => _inner.NotifyContextValueChange(newProvider);
 
+            public bool NothingOwedBelow() => _inner.NothingOwedBelow();
+
             public void ReconcileChildren(VisualElement parent, VNode?[] oldChildren, VNode?[] newChildren, int slotStart = 0)
             {
                 ChildReconciles++;
@@ -37,6 +39,7 @@ namespace Velvet.Tests
             }
         }
 
+        // GREEN_ON_BASE(refactor): its host forwards one more facade member, which the factory it wraps never calls.
         [Test]
         public void Given_ElementsWithAndWithoutChildren_When_TheyAreCreated_Then_OnlyTheOneWithChildrenHasThemReconciled()
         {
