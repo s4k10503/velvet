@@ -108,6 +108,48 @@ namespace Velvet.Tests
             return V.Fragment(shown ? V.Component(Probed, new Named("D"), key: "d") : null);
         }
 
+        private sealed record Versioned(string Name, int Version);
+
+        [Component]
+        private static VNode InsertionProbed(Versioned props)
+        {
+            var log = EventLog.UseLog();
+            Hooks.UseInsertionEffect(() =>
+            {
+                log.Add("ins:" + props.Name);
+                return () => log.Add("ins-x:" + props.Name);
+            }, new object[] { props.Version });
+            return V.Div();
+        }
+
+        // An updating sibling ahead of an element holding the component the same render deletes, both driven by
+        // the one state so the update and the deletion land in a single commit.
+        [Component]
+        private static VNode UpdatingSiblingBeforeADeletion()
+        {
+            var (phase, _) = EventLog.UseState("Phase", 0);
+            return V.Fragment(
+                V.Component(InsertionProbed, new Versioned("U", phase), key: "u"),
+                V.Div(children: new VNode[]
+                {
+                    phase == 0 ? V.Component(Probed, new Named("D"), key: "d") : null,
+                }));
+        }
+
+        // One switch deletes a component of the outer container and a component of a nested element's
+        // container in the same render.
+        [Component]
+        private static VNode TwoContainersHost()
+        {
+            var (shown, _) = EventLog.UseState("Shown", true);
+            return V.Fragment(
+                shown ? V.Component(Probed, new Named("A"), key: "a") : null,
+                V.Div(children: new VNode[]
+                {
+                    shown ? V.Component(Probed, new Named("C"), key: "c") : null,
+                }));
+        }
+
         // The deleted child's parent is a component whose rows follow a sibling's.
         [Component]
         private static VNode SiblingBeforeTheParent()
@@ -664,6 +706,40 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("ins-x:D lay-x:D ref-x:D"));
+        }
+
+        // GREEN_ON_BASE(characterization): the apply step the render/commit split added already runs an earlier
+        // sibling's turn-end insertion effects ahead of a deletion's teardown; this case keeps that order from regressing.
+        [Test]
+        public void Given_AnUpdatingSiblingAheadOfAnElementHoldingAComponent_When_TheSiblingUpdatesAndTheComponentIsDeletedInTheSameRender_Then_TheSiblingsInsertionDestroyAndCreateRunBeforeTheDeletedComponentsDestroys()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(UpdatingSiblingBeforeADeletion));
+
+            // Act
+            log.Setter<int>("Phase").Invoke(1);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("ins-x:U ins:U ins-x:D lay-x:D ref-x:D"));
+        }
+
+        // GREEN_ON_BASE(characterization): the apply step the render/commit split added already runs an outer
+        // container's deletion ahead of a nested container's deletion; this case keeps that order from regressing.
+        [Test]
+        public void Given_AComponentOfAnOuterContainerAndAComponentOfANestedElement_When_BothAreDeletedInTheSameRender_Then_TheOuterContainersDeletionRunsBeforeTheNestedOnes()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(TwoContainersHost));
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("ins-x:A lay-x:A ref-x:A ins-x:C lay-x:C ref-x:C"));
         }
 
         [Test]
