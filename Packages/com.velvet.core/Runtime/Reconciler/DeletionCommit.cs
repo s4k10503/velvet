@@ -60,7 +60,9 @@ namespace Velvet
         internal static DeletionCommit Begin(ReconcilerContext ctx, FiberElementCleaner cleaner, VisualElement? container,
             int slotStart, OldSlotOccupants? occupants, TurnAnchor? anchor = null)
         {
-            var commit = s_pool.Count > 0 ? s_pool.Pop() : new DeletionCommit();
+            var pooled = s_pool.Count > 0;
+            var commit = pooled ? s_pool.Pop() : new DeletionCommit();
+            Diag1600Trace.Add($"begin commit={Diag1600Trace.Id(commit)} pooled={pooled} poolCount={s_pool.Count}");
             commit.Ctx = ctx;
             commit._cleaner = cleaner;
             commit._container = container;
@@ -205,9 +207,9 @@ namespace Velvet
         internal void Complete()
         {
             _walkOver = true;
-            if (!_deferred) End();
+            if (!_deferred) End("complete-immediate");
             else if (!_queued) Queue();
-            else if (_executed) End();
+            else if (_executed) End("complete-executed");
         }
 
         // What the recorded writes up to this one made room for: the plan's take-downs, the cleanup of each registered
@@ -255,7 +257,7 @@ namespace Velvet
             finally
             {
                 ctx.TeardownDepth--;
-                if (_walkOver) End();
+                if (_walkOver) End("teardown-finally");
             }
             first?.Throw();
         }
@@ -327,8 +329,9 @@ namespace Velvet
 
         internal void Execute() => RunPlan();
 
-        internal void End()
+        internal void End(string site = "other")
         {
+            Diag1600Trace.Add($"end commit={Diag1600Trace.Id(this)} site={site} queued={_queued} executed={_executed} walkOver={_walkOver} deferred={_deferred} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)}");
             Clear();
             s_pool.Push(this);
         }
@@ -356,7 +359,7 @@ namespace Velvet
             }
             finally
             {
-                commit.End();
+                commit.End("takedownleaving-finally");
             }
         }
 

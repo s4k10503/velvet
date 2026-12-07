@@ -663,7 +663,7 @@ namespace Velvet
                 whole.Settle(deferred);
                 return whole;
             }
-            whole.End();
+            whole.End("splitbyturn-whole");
             return SplitByTurn(commit, oldFibers, newFibers, containersOwner, oldLength);
         }
 
