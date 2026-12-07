@@ -92,7 +92,7 @@ namespace Velvet
         internal void Settle(bool deferred)
         {
             _deferred = deferred;
-            Diag1600Trace.Add($"settle commit={Diag1600Trace.Id(this)} deferred={deferred} anchor={Diag1600Trace.Id(_anchor)} fibers={_fibers.Count} steps={_deletion.Steps.Count} fiberSteps=[{Diag1600Trace.FiberSteps(_deletion.Steps)}] rows={_removedRows.Count} ownOld={OwnOldFibers.Count}");
+            Diag1600Trace.Add($"settle commit={Diag1600Trace.Id(this)} deferred={deferred} anchor={Diag1600Trace.Id(_anchor)} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)} fiberSteps=[{Diag1600Trace.FiberSteps(_deletion?.Steps)}] rows={Diag1600Trace.Count(_removedRows)} ownOld={Diag1600Trace.Count(OwnOldFibers)}");
             if (_deferred) DetachPortals();
             else Execute();
         }
@@ -191,7 +191,7 @@ namespace Velvet
         {
             if (!_deferred || _queued) return;
             _queued = true;
-            Diag1600Trace.Add($"queue commit={Diag1600Trace.Id(this)} anchor={Diag1600Trace.Id(_anchor)} fibers={_fibers.Count} steps={_deletion.Steps.Count} fiberSteps=[{Diag1600Trace.FiberSteps(_deletion.Steps)}] rows={_removedRows.Count} cleanups={_cleanups.Count}");
+            Diag1600Trace.Add($"queue commit={Diag1600Trace.Id(this)} anchor={Diag1600Trace.Id(_anchor)} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)} fiberSteps=[{Diag1600Trace.FiberSteps(_deletion?.Steps)}] rows={Diag1600Trace.Count(_removedRows)} cleanups={Diag1600Trace.Count(_cleanups)}");
             Ctx.ComponentRegistry.HideFibers(_fibers);
             var recorded = ChildListWrites.RecordTeardown(this, _anchor);
             Diag1600Trace.Add($"queue-recorded commit={Diag1600Trace.Id(this)} recorded={recorded}");
@@ -216,7 +216,7 @@ namespace Velvet
         // the layout commit is, which TeardownDepth selects.
         internal void Teardown()
         {
-            Diag1600Trace.Add($"teardown commit={Diag1600Trace.Id(this)} executed={_executed} walkOver={_walkOver} fibers={_fibers.Count} steps={_deletion.Steps.Count} fiberSteps=[{Diag1600Trace.FiberSteps(_deletion.Steps)}] cleanups={_cleanups.Count}");
+            Diag1600Trace.Add($"teardown commit={Diag1600Trace.Id(this)} executed={_executed} walkOver={_walkOver} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)} fiberSteps=[{Diag1600Trace.FiberSteps(_deletion?.Steps)}] cleanups={Diag1600Trace.Count(_cleanups)}");
             // MUTANT_SURVIVES(equivalent, guard removed): Apply runs each op once, and Queue records the op only the first time it is asked.
             if (_executed) return;
             _executed = true;

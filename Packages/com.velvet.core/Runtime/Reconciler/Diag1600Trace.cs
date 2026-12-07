@@ -17,8 +17,13 @@ namespace Velvet
 
         internal static int Id(object? value) => value == null ? 0 : RuntimeHelpers.GetHashCode(value);
 
-        internal static string FiberSteps(List<PreOrderTeardown.Step> steps)
+        internal static int Count<T>(System.Collections.Generic.ICollection<T>? values) => values?.Count ?? -1;
+
+        internal static int StepsCount(List<PreOrderTeardown.Step>? steps) => steps?.Count ?? -1;
+
+        internal static string FiberSteps(List<PreOrderTeardown.Step>? steps)
         {
+            if (steps == null) return "null";
             var ids = new List<string>();
             foreach (var step in steps)
             {

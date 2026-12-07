@@ -345,10 +345,12 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("ins-x:A lay-x:A ins-x:R lay-x:R"));
         }
 
-        [Test]
-        public void Given_DiagnosticTraceForAComponentThenAList_When_BothAreDeleted_Then_TheTraceIsReported()
+        private static string? s_listDiagReport;
+        private static string? s_providerDiagReport;
+
+        private string ListDiagReport()
         {
-            // Arrange
+            if (s_listDiagReport != null) return s_listDiagReport;
             var log = new EventLog();
             var root = new VisualElement();
             using var mounted = V.Mount(root, log.Provide(V.Component(AComponentThenAList)));
@@ -359,36 +361,1294 @@ namespace Velvet.Tests
             log.Clear();
             Diag1600Trace.Entries.Clear();
             Diag1600Trace.Enabled = true;
-
-            // Act
-            log.Setter<bool>("Shown").Invoke(false);
-            mounted.DrainForTest();
-            Diag1600Trace.Enabled = false;
-            var report = "LOG=" + log.ToString() + " TRACE=" + string.Join(" | ", Diag1600Trace.Entries);
-
-            // Assert
-            Assert.That(report, Is.EqualTo("DIAG1600-SENTINEL"));
+            try
+            {
+                log.Setter<bool>("Shown").Invoke(false);
+                mounted.DrainForTest();
+            }
+            finally
+            {
+                Diag1600Trace.Enabled = false;
+            }
+            s_listDiagReport = "LOG=" + log.ToString() + " TRACE=" + string.Join(" | ", Diag1600Trace.Entries);
+            return s_listDiagReport;
         }
 
-        [Test]
-        public void Given_DiagnosticTraceForXThenAProvider_When_BothAreDeleted_Then_TheTraceIsReported()
+        private string ProviderDiagReport()
         {
-            // Arrange
+            if (s_providerDiagReport != null) return s_providerDiagReport;
             var log = new EventLog();
             using var mounted = _renderer.Mount(log.Provide(V.Component(XThenAProvider)));
             mounted.DrainForTest();
             log.Clear();
             Diag1600Trace.Entries.Clear();
             Diag1600Trace.Enabled = true;
+            try
+            {
+                log.Setter<bool>("Shown").Invoke(false);
+                mounted.DrainForTest();
+            }
+            finally
+            {
+                Diag1600Trace.Enabled = false;
+            }
+            s_providerDiagReport = "LOG=" + log.ToString() + " TRACE=" + string.Join(" | ", Diag1600Trace.Entries);
+            return s_providerDiagReport;
+        }
+
+        private static string DiagChunk(string report, int index)
+        {
+            var start = index * 96;
+            if (start >= report.Length) return "";
+            return "C" + index.ToString("D2") + ":" + report.Substring(start, Math.Min(96, report.Length - start));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk00ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
 
             // Act
-            log.Setter<bool>("Shown").Invoke(false);
-            mounted.DrainForTest();
-            Diag1600Trace.Enabled = false;
-            var report = "LOG=" + log.ToString() + " TRACE=" + string.Join(" | ", Diag1600Trace.Entries);
+            var chunk = DiagChunk(report, 0);
 
             // Assert
-            Assert.That(report, Is.EqualTo("DIAG1600-SENTINEL"));
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk01ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 1);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk02ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 2);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk03ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 3);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk04ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 4);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk05ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 5);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk06ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 6);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk07ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 7);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk08ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 8);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk09ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 9);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk10ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 10);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk11ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 11);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk12ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 12);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk13ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 13);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk14ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 14);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk15ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 15);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk16ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 16);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk17ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 17);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk18ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 18);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk19ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 19);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk20ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 20);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk21ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 21);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk22ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 22);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk23ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 23);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk24ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 24);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk25ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 25);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk26ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 26);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk27ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 27);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk28ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 28);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk29ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 29);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk30ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 30);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk31ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 31);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk32ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 32);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk33ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 33);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk34ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 34);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk35ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 35);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk36ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 36);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk37ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 37);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk38ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 38);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk39ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 39);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk40ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 40);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk41ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 41);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk42ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 42);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk43ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 43);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk44ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 44);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk45ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 45);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk46ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 46);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk47ForAComponentThenAList_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ListDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 47);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk00ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 0);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk01ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 1);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk02ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 2);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk03ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 3);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk04ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 4);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk05ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 5);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk06ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 6);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk07ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 7);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk08ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 8);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk09ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 9);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk10ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 10);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk11ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 11);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk12ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 12);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk13ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 13);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk14ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 14);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk15ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 15);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk16ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 16);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk17ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 17);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk18ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 18);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk19ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 19);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk20ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 20);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk21ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 21);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk22ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 22);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk23ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 23);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk24ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 24);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk25ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 25);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk26ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 26);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk27ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 27);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk28ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 28);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk29ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 29);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk30ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 30);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk31ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 31);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk32ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 32);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk33ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 33);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk34ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 34);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk35ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 35);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk36ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 36);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk37ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 37);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk38ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 38);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk39ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 39);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk40ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 40);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk41ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 41);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk42ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 42);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk43ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 43);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk44ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 44);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk45ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 45);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk46ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 46);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceChunk47ForXThenAProvider_When_BothAreDeleted_Then_TheChunkIsReported()
+        {
+            // Arrange
+            var report = ProviderDiagReport();
+
+            // Act
+            var chunk = DiagChunk(report, 47);
+
+            // Assert
+            Assert.That(chunk, Is.EqualTo("DIAG1600-SENTINEL"));
         }
 
         private sealed record Versioned(string Name, int Version);
