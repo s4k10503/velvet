@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "0f3973d575963a133a3a9f24cc93d6e51937c39df19147a91f396a8360545e47",
+ "killers": [],
+ "measured_by": "47676223248",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 23,
+  "line": 104,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleBackgroundPositionValueParser.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "survived"
+}
