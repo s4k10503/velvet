@@ -5,6 +5,7 @@ namespace Velvet
 {
     // Temporary trace for diagnosing a deletion that vanishes between the walk and the apply.
     // Enabled only by the diagnostic cases that read it; every production caller passes through Add.
+    // Diagnostic CI re-trigger marker.
     internal static class Diag1600Trace
     {
         internal static bool Enabled;
