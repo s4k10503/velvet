@@ -52,6 +52,7 @@ namespace Velvet
         protected void RunPlan()
         {
             var steps = Steps;
+            Diag1600Trace.Add($"runplan type={GetType().Name} steps={steps.Count} fiberSteps=[{Diag1600Trace.FiberSteps(steps)}]");
             for (var i = 0; i < steps.Count; i++)
             {
                 var step = steps[i];

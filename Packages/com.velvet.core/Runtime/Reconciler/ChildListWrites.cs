@@ -974,6 +974,7 @@ namespace Velvet
             if (s_current is not { Recording: true, Applying: false } pass) return null;
             var anchor = pass.RentAnchor();
             pass.Ops.Add(new ReconcilePass.Op { Anchor = anchor, Kind = ReconcilePass.OpKind.FiberBegin });
+            Diag1600Trace.Add($"turnbegin anchor={Diag1600Trace.Id(anchor)} ops={pass.Ops.Count}");
             return anchor;
         }
 
@@ -1002,15 +1003,21 @@ namespace Velvet
         // recorded writes are applying, which leaves the caller to run it.
         internal static bool RecordTeardown(DeletionCommit deletion, TurnAnchor? anchor)
         {
-            if (s_current is not { Recording: true, Applying: false } pass) return false;
+            if (s_current is not { Recording: true, Applying: false } pass)
+            {
+                Diag1600Trace.Add($"recordteardown commit={Diag1600Trace.Id(deletion)} anchor={Diag1600Trace.Id(anchor)} result=false");
+                return false;
+            }
             if (anchor == null) pass.Ops.Add(new ReconcilePass.Op { Deletion = deletion, Kind = ReconcilePass.OpKind.Teardown });
             else anchor.Teardowns.Add(deletion);
+            Diag1600Trace.Add($"recordteardown commit={Diag1600Trace.Id(deletion)} anchor={Diag1600Trace.Id(anchor)} result=true anchorTeardowns={(anchor == null ? -1 : anchor.Teardowns.Count)} ops={pass.Ops.Count}");
             return true;
         }
 
         // Runs what was attached to the anchor, each of them whether the one before it threw.
         private static void ApplyAnchor(TurnAnchor anchor)
         {
+            Diag1600Trace.Add($"applyanchor anchor={Diag1600Trace.Id(anchor)} teardowns={anchor.Teardowns.Count} commits=[{string.Join(",", anchor.Teardowns.ConvertAll(d => Diag1600Trace.Id(d).ToString()))}]");
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
             for (var i = 0; i < anchor.Teardowns.Count; i++)
             {

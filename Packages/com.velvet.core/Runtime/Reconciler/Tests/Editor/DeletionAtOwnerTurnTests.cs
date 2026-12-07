@@ -345,6 +345,52 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("ins-x:A lay-x:A ins-x:R lay-x:R"));
         }
 
+        [Test]
+        public void Given_DiagnosticTraceForAComponentThenAList_When_BothAreDeleted_Then_TheTraceIsReported()
+        {
+            // Arrange
+            var log = new EventLog();
+            var root = new VisualElement();
+            using var mounted = V.Mount(root, log.Provide(V.Component(AComponentThenAList)));
+            mounted.DrainForTest();
+            mounted.Root.Reconciler!.Context.VirtualListControllers[root.Q<ScrollView>()]
+                .UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
+            mounted.DrainForTest();
+            log.Clear();
+            Diag1600Trace.Entries.Clear();
+            Diag1600Trace.Enabled = true;
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(false);
+            mounted.DrainForTest();
+            Diag1600Trace.Enabled = false;
+            var report = "LOG=" + log.ToString() + " TRACE=" + string.Join(" | ", Diag1600Trace.Entries);
+
+            // Assert
+            Assert.That(report, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
+        [Test]
+        public void Given_DiagnosticTraceForXThenAProvider_When_BothAreDeleted_Then_TheTraceIsReported()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(XThenAProvider)));
+            mounted.DrainForTest();
+            log.Clear();
+            Diag1600Trace.Entries.Clear();
+            Diag1600Trace.Enabled = true;
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(false);
+            mounted.DrainForTest();
+            Diag1600Trace.Enabled = false;
+            var report = "LOG=" + log.ToString() + " TRACE=" + string.Join(" | ", Diag1600Trace.Entries);
+
+            // Assert
+            Assert.That(report, Is.EqualTo("DIAG1600-SENTINEL"));
+        }
+
         private sealed record Versioned(string Name, int Version);
 
         [Component]

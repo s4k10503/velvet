@@ -656,6 +656,7 @@ namespace Velvet
             }
             whole.Collect(oldFibers, newFibers);
             var deferred = ChildListWrites.IsRecording && whole.CanDefer();
+            Diag1600Trace.Add($"takedown-decision whole={Diag1600Trace.Id(whole)} mixed={mixed} deferred={deferred} containerAnchor={Diag1600Trace.Id(commit.ContainerAnchor)} fibers={whole.OldFibers?.Count ?? -1}");
             if (!mixed || !deferred)
             {
                 whole.Order(oldLength);
@@ -712,6 +713,7 @@ namespace Velvet
             for (var group = head; group != null; group = group.NextGroup)
             {
                 group.BuildPlan(group.OwnOldFibers, newFibers, oldLength);
+                Diag1600Trace.Add($"splitgroup group={Diag1600Trace.Id(group)} ownOld={group.OwnOldFibers.Count} rows={group.RemovedRows.Count} steps={group.Plan.Steps.Count} fiberSteps=[{Diag1600Trace.FiberSteps(group.Plan.Steps)}]");
                 group.Settle(true);
             }
             return head!;
