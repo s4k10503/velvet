@@ -48,7 +48,6 @@ namespace Velvet
         private TurnAnchor? _anchor;
         private bool _deferred;
         private bool _queued;
-        private bool _recorded;
         private bool _executed;
         private bool _walkOver;
         private bool _inPool;
@@ -194,22 +193,19 @@ namespace Velvet
             if (!_deferred || _queued) return;
             _queued = true;
             Ctx.ComponentRegistry.HideFibers(_fibers);
-            if (ChildListWrites.RecordTeardown(this, _anchor)) _recorded = true;
-            else Teardown();
+            if (!ChildListWrites.RecordTeardown(this, _anchor)) Teardown();
             foreach (var (target, row, owner) in _portalRows) Ctx.HostCommit.RemoveRow(target, row, owner);
         }
 
         // Where the deletion's walk is over. One that was never queued is now, so its fibers do not wait for a teardown
         // that is not coming. The walk and Teardown each end the commit if they come last: an apply the walk's own
-        // writes reach can run Teardown before the walk is over. A commit recorded at an anchor is the exception:
-        // the anchor still holds it and will call Teardown when the apply reaches it, so ending it here would clear
-        // the state that call runs on; its Teardown ends it instead, on whichever call comes after the walk.
+        // writes reach can run Teardown before the walk is over.
         internal void Complete()
         {
             _walkOver = true;
             if (!_deferred) End();
             else if (!_queued) Queue();
-            else if (_executed && !_recorded) End();
+            else if (_executed) End();
         }
 
         // What the recorded writes up to this one made room for: the plan's take-downs, the cleanup of each registered
@@ -219,13 +215,7 @@ namespace Velvet
         internal void Teardown()
         {
             // MUTANT_SURVIVES(equivalent, guard removed): Apply runs each op once, and Queue records the op only the first time it is asked.
-            if (_executed)
-            {
-                // A teardown that ran before the walk was over could not end the commit then; the anchor's call
-                // after the walk is where that ending happens.
-                if (_walkOver) End();
-                return;
-            }
+            if (_executed) return;
             _executed = true;
             var ctx = Ctx;
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
@@ -569,7 +559,6 @@ namespace Velvet
             // MUTANT_SURVIVES(equivalent): Run assigns the flag before anything reads it.
             _deferred = false;
             _queued = false;
-            _recorded = false;
             _executed = false;
             _walkOver = false;
             // MUTANT_SURVIVES(equivalent): a walk left flagged walks rows that need no walk (WalksRows).
