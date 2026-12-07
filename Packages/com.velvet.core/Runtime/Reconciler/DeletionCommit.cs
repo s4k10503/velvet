@@ -97,10 +97,9 @@ namespace Velvet
         }
 
         // Whether the deletion runs where the pass applies its recorded writes (Teardown) rather than where it is decided.
-        // It keeps the immediate path where a fiber's unmount reconciles its own rows (a wrapper-mounted fiber with a
-        // tree), where a Portal under a root has the container itself for its target, whose range follows the
-        // container's own rows (HostCommitQueue.FollowOwnRows), and where a Portal's target is inside a root, which
-        // takes its rows with it.
+        // It keeps the immediate path where a Portal under a root has the container itself for its target, whose range
+        // follows the container's own rows (HostCommitQueue.FollowOwnRows), and where a Portal's target is inside a
+        // root, which takes its rows with it.
         internal bool CanDefer()
         {
             foreach (var placeholder in _portalsUnderRoots)
@@ -108,10 +107,6 @@ namespace Velvet
                 if (!Ctx.PortalState.TryGetValue(placeholder, out var portal)) continue;
                 var target = portal.Target;
                 if (target != null && (ReferenceEquals(target, _container) || IsUnderARoot(target))) return false;
-            }
-            foreach (var fiber in _fibers)
-            {
-                if (!fiber.IsInlineMounted && fiber.MountPoint != null && fiber.PreviousTree != null) return false;
             }
             return true;
         }
