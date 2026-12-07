@@ -345,6 +345,71 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("ins-x:A lay-x:A ins-x:R lay-x:R"));
         }
 
+        private sealed record Versioned(string Name, int Version);
+
+        [Component]
+        private static VNode InsertionProbed(Versioned props)
+        {
+            var log = EventLog.UseLog();
+            Hooks.UseInsertionEffect(() =>
+            {
+                log.Add("ins:" + props.Name);
+                return () => log.Add("ins-x:" + props.Name);
+            }, new object[] { props.Version });
+            return V.Div();
+        }
+
+        // A deleted component whose own subtree holds the list, so the row that cannot wait sits inside its take-down.
+        [Component]
+        private static VNode DeletedWithAList()
+        {
+            EventLog.UseInsertionAndLayoutEffects("D", Array.Empty<object>());
+            return V.Div(children: new VNode[]
+            {
+                V.VirtualList(
+                    items: new[] { "R" },
+                    keySelector: item => item,
+                    itemHeight: 50f,
+                    renderer: item => V.Component(ListRow, new Named(item), key: item),
+                    overscan: 0),
+            });
+        }
+
+        // An updating sibling ahead of an element holding the component the same render deletes, both driven by
+        // the one state so the update and the deletion land in a single commit.
+        [Component]
+        private static VNode UpdatingSiblingBeforeAListHoldingDeletion()
+        {
+            var (phase, _) = EventLog.UseState("Phase", 0);
+            return V.Fragment(
+                V.Component(InsertionProbed, new Versioned("U", phase), key: "u"),
+                V.Div(children: new VNode[]
+                {
+                    phase == 0 ? V.Component(DeletedWithAList, key: "d") : null,
+                }));
+        }
+
+        [Test]
+        public void Given_AnUpdatingSiblingAheadOfAComponentWhoseSubtreeHoldsAListRow_When_TheSiblingUpdatesAndTheComponentIsDeletedInTheSameRender_Then_TheSiblingsInsertionDestroyAndCreateRunBeforeTheDeletedComponentsDestroys()
+        {
+            // Arrange
+            var log = new EventLog();
+            var root = new VisualElement();
+            using var mounted = V.Mount(root, log.Provide(V.Component(UpdatingSiblingBeforeAListHoldingDeletion)));
+            mounted.DrainForTest();
+            mounted.Root.Reconciler!.Context.VirtualListControllers[root.Q<ScrollView>()]
+                .UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Phase").Invoke(1);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("ins-x:U ins:U ins-x:D lay-x:D ins-x:R lay-x:R"));
+        }
+
         [Test]
         public void Given_AnOwnerDeletingItsLeafAheadOfAComponentTheContainerDeletes_When_BothAreDeleted_Then_TheContainersDeletionRunsFirst()
         {
