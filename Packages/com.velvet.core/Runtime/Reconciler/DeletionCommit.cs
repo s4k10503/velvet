@@ -193,7 +193,7 @@ namespace Velvet
         {
             if (!_deferred || _queued) return;
             _queued = true;
-            Diag1600Trace.Add($"queue commit={Diag1600Trace.Id(this)} anchor={Diag1600Trace.Id(_anchor)} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)} fiberSteps=[{Diag1600Trace.FiberSteps(_deletion?.Steps)}] rows={Diag1600Trace.Count(_removedRows)} cleanups={Diag1600Trace.Count(_cleanups)}");
+            Diag1600Trace.Add($"queue commit={Diag1600Trace.Id(this)} recording={ChildListWrites.IsRecording} applying={ChildListWrites.IsApplying} anchor={Diag1600Trace.Id(_anchor)} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)} fiberSteps=[{Diag1600Trace.FiberSteps(_deletion?.Steps)}] rows={Diag1600Trace.Count(_removedRows)} cleanups={Diag1600Trace.Count(_cleanups)}");
             Ctx.ComponentRegistry.HideFibers(_fibers);
             var recorded = ChildListWrites.RecordTeardown(this, _anchor);
             Diag1600Trace.Add($"queue-recorded commit={Diag1600Trace.Id(this)} recorded={recorded}");
