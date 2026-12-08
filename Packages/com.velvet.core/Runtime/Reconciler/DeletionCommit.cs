@@ -50,6 +50,7 @@ namespace Velvet
         private bool _queued;
         private bool _executed;
         private bool _walkOver;
+        private bool _inPool;
 
         // A container reconcile's deletion: Begin, each old leaf it removes in order, Run, and End after the removals,
         // or where an abort skipped them. Occupants are the container's old leaves, the first at slotStart.
@@ -62,6 +63,7 @@ namespace Velvet
         {
             var pooled = s_pool.Count > 0;
             var commit = pooled ? s_pool.Pop() : new DeletionCommit();
+            commit._inPool = false;
             Diag1600Trace.Add($"begin commit={Diag1600Trace.Id(commit)} pooled={pooled} poolCount={s_pool.Count}");
             commit.Ctx = ctx;
             commit._cleaner = cleaner;
@@ -332,7 +334,11 @@ namespace Velvet
         internal void End(string site = "other")
         {
             Diag1600Trace.Add($"end commit={Diag1600Trace.Id(this)} site={site} queued={_queued} executed={_executed} walkOver={_walkOver} deferred={_deferred} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)}");
+            // An instance already in the pool must not be pushed again: two Begin calls handing out one instance
+            // would let one deletion's ending clear another deletion that is still queued.
+            if (_inPool) return;
             Clear();
+            _inPool = true;
             s_pool.Push(this);
         }
 
