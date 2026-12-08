@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed among the 221 case(s) that ran the site: Given_AnElementWhoseBorderReadsItsTextColour_When_ItsStyleEventReReadsTheBorder_Then_ItKeepsTheHashTheEventLeft",
+ "file": "6f1e2ed2dad876312ce24b4184a22c3bf343fea222035111a249cc1028d60607",
+ "killers": [
+  {
+   "case": "Velvet.Tests.InEventInheritedWritePanelTests.Given_AnElementWhoseBorderReadsItsTextColour_When_ItsStyleEventReReadsTheBorder_Then_ItKeepsTheHashTheEventLeft",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InEventInheritedWritePanelTests.cs": "111abfafc71b8f415198cfa8a6e0565f74cfef0c17d1418d5eb2fb7f6a2fbdb2",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "47875680011",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 29,
+  "line": 4043,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleArbitraryValueResolver.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "killed"
+}

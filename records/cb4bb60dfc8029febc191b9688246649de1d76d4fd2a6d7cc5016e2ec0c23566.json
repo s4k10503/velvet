@@ -1,0 +1,48 @@
+{
+ "detail": "EditMode: 3 failed among the 5 case(s) that ran the site: Given_ACheckedVariantToggleApplied_When_AControlledPropUnchecksIt_Then_ThePayloadRemoved, Given_RadioButtonMountedAlreadyChecked_When_Mounted_Then_PayloadAppliedOnAttach, Given_ToggleMountedAlreadyChecked_When_Mounted_Then_PayloadAppliedOnAttach",
+ "file": "8d09995a2f04ae1cc604200a4cebb05043437bba5a75a152df0ab502ec2066a3",
+ "killers": [
+  {
+   "case": "Velvet.Tests.CheckedVariantBehaviorTests.Given_ACheckedVariantToggleApplied_When_AControlledPropUnchecksIt_Then_ThePayloadRemoved",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/VariantBehaviorTests.cs": "99ffd1f48a0b55dcbe1379290dc37a21cdc852840bd6e2fd317247a605b062c1",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+   }
+  },
+  {
+   "case": "Velvet.Tests.CheckedVariantBehaviorTests.Given_RadioButtonMountedAlreadyChecked_When_Mounted_Then_PayloadAppliedOnAttach",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/VariantBehaviorTests.cs": "99ffd1f48a0b55dcbe1379290dc37a21cdc852840bd6e2fd317247a605b062c1",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+   }
+  },
+  {
+   "case": "Velvet.Tests.CheckedVariantBehaviorTests.Given_ToggleMountedAlreadyChecked_When_Mounted_Then_PayloadAppliedOnAttach",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/VariantBehaviorTests.cs": "99ffd1f48a0b55dcbe1379290dc37a21cdc852840bd6e2fd317247a605b062c1",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+   }
+  }
+ ],
+ "measured_by": "47875680011",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 34,
+  "line": 179,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Styling/VariantSignalSource.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "killed"
+}

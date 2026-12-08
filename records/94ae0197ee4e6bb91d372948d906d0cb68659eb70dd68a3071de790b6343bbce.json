@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 1 failed among the 9 case(s) that ran the site: Given_ComponentRowsARangePlaced_When_TheFirstRendersAgainAsManyElements_Then_NoPassPlacesTheSecondAgain",
+ "file": "99a6f9edc35ecb8d865d3bdc9af6ccc9966b5160d71a846e4e8a5cb00ac2908c",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VirtualListComponentRowPlaceTests.Given_ComponentRowsARangePlaced_When_TheFirstRendersAgainAsManyElements_Then_NoPassPlacesTheSecondAgain",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListComponentRowPlaceTests.cs": "abe98d7715799633f65ee97fbeb13788635de3488893dc65174b2ab525abeedf",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "47875680011",
+ "mutant": {
+  "after": "<=",
+  "before": "<",
+  "column": 76,
+  "line": 3936,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": [
+   "clause removed",
+   "equality",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "killed"
+}

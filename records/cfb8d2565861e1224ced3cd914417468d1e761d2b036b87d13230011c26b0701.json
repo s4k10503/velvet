@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode: 1 failed: Given_AHeldRoot_When_ItsHoldIsGivenBack_Then_ItKeepsNoCallbackTheHoldRegistered",
+ "file": "6151b6698c4d0c674c80d239d01c86136ca53af443a94a1587ef8f4aca896d52",
+ "killers": [
+  {
+   "case": "Velvet.Tests.StyleTransitionHoldTests.Given_AHeldRoot_When_ItsHoldIsGivenBack_Then_ItKeepsNoCallbackTheHoldRegistered",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/StyleTransitionHoldTests.cs": "793b6a6e7a8ab93472532f5992d003575e970ba5eabc8b0a059315665c85b7e5",
+    "Packages/com.velvet.core/TestUtilities/CallbackRegistryProbe.cs": "4ac8fc3f649426af994aed9c0e339fad2aeaee821bb887625c427dbc49a63792"
+   }
+  }
+ ],
+ "measured_by": "47875680011",
+ "mutant": {
+  "after": ";",
+  "before": "_root.UnregisterCallback(s_onRun);",
+  "column": 20,
+  "line": 185,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleTransitionBehavior.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "killed"
+}

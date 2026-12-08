@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 2183 case(s) that ran the site: Given_StrictModeAndAParkedPassThatMountedAChild_When_AnUpdateCompletesThePassAndRendersTheChildAgain_Then_ItsMountEffectIsDoubleInvoked",
+ "file": "2b6adf343d9bad7c9f9bb5fb16d32429500190a9c1f5ef716fce42d2a603880e",
+ "killers": [
+  {
+   "case": "Velvet.Tests.EffectOrderTests.Given_StrictModeAndAParkedPassThatMountedAChild_When_AnUpdateCompletesThePassAndRendersTheChildAgain_Then_ItsMountEffectIsDoubleInvoked",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/EffectOrderTests.cs": "88d54822c29001a7261ea350646f6bec3c63dd02c790efa2bb7c4918bcf94958",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "47875680011",
+ "mutant": {
+  "after": "",
+  "before": "if (fiber.EffectFlushScheduled) return;",
+  "column": 12,
+  "line": 702,
+  "operator": "guard removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberEffects.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "killed"
+}

@@ -1,0 +1,42 @@
+{
+ "detail": "EditMode: 2 failed among the 4 case(s) that ran the site: Given_BackgroundPositionKeywordPairWrittenYFirst_When_Parsed_Then_EachKeywordTakesItsOwnAxis, Given_BackgroundPositionLoneKeyword_When_Parsed_Then_TheOtherAxisIsCenter",
+ "file": "0f3973d575963a133a3a9f24cc93d6e51937c39df19147a91f396a8360545e47",
+ "killers": [
+  {
+   "case": "Velvet.Tests.BackgroundPositionUtilityTests.Given_BackgroundPositionKeywordPairWrittenYFirst_When_Parsed_Then_EachKeywordTakesItsOwnAxis",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/BackgroundPositionUtilityTests.cs": "9598572526d0b2b21addb36a2c40746b117f65ea11cb995aaa523c07770bde4b",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.BackgroundPositionUtilityTests.Given_BackgroundPositionLoneKeyword_When_Parsed_Then_TheOtherAxisIsCenter",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/BackgroundPositionUtilityTests.cs": "9598572526d0b2b21addb36a2c40746b117f65ea11cb995aaa523c07770bde4b",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "47875680011",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 23,
+  "line": 109,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleBackgroundPositionValueParser.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "killed"
+}
