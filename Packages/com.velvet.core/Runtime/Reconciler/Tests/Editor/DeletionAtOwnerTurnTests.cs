@@ -321,8 +321,8 @@ namespace Velvet.Tests
                 V.Component(HoldsAList, shown, key: "b"));
         }
 
-        // GREEN_ON_BASE(characterization): the base decides whether to defer once for the container, and a list's row keeps
-        // the whole deletion in the walk, in tree order.
+        // GREEN_ON_BASE(characterization): on the base the container's single deferral decision lets a wrapper-mounted
+        // list row hold the whole deletion in the walk, so the take-down still follows tree order.
         [Test]
         public void Given_AComponentDeletedAheadOfAListWhoseRowMountsItsOwnWrapper_When_BothAreDeleted_Then_TheComponentsDeletionRunsFirst()
         {
@@ -484,8 +484,8 @@ namespace Velvet.Tests
                 V.Component(HoldsAList, shown, key: "b"));
         }
 
-        // GREEN_ON_BASE(characterization): the base's one plan places a component that renders nothing at the row its
-        // slot names, so it is taken down in tree order.
+        // GREEN_ON_BASE(characterization): on the base a single plan for the container places the component that
+        // renders nothing at its named slot's row and takes it down in tree order.
         [Test]
         public void Given_AComponentRenderingNothingDeletedAheadOfAListWhoseRowMountsItsOwnWrapper_When_BothAreDeleted_Then_TheComponentsDeletionRunsFirst()
         {
