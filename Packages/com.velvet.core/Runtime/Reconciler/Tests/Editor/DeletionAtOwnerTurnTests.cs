@@ -297,8 +297,7 @@ namespace Velvet.Tests
             return V.Div();
         }
 
-        // Holds a list whose row is a component that mounts its own wrapper element, which a deletion takes down where it is
-        // decided rather than where the pass applies its writes.
+        // Holds a list whose row is a component that mounts its own wrapper element.
         [Component]
         private static VNode HoldsAList(bool shown)
             => V.Fragment(shown
@@ -325,7 +324,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base decides whether to defer once for the container, and a list's row keeps
         // the whole deletion in the walk, in tree order.
         [Test]
-        public void Given_AComponentDeletedAheadOfAListWhoseRowCannotWait_When_BothAreDeleted_Then_TheComponentsDeletionRunsFirst()
+        public void Given_AComponentDeletedAheadOfAListWhoseRowMountsItsOwnWrapper_When_BothAreDeleted_Then_TheComponentsDeletionRunsFirst()
         {
             // Arrange
             var log = new EventLog();
@@ -359,7 +358,7 @@ namespace Velvet.Tests
             return V.Div();
         }
 
-        // A deleted component whose own subtree holds the list, so the row that cannot wait sits inside its take-down.
+        // A deleted component whose own subtree holds the list, so a wrapper-mounted row sits inside its take-down.
         [Component]
         private static VNode DeletedWithAList()
         {
@@ -488,7 +487,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base's one plan places a component that renders nothing at the row its
         // slot names, so it is taken down in tree order.
         [Test]
-        public void Given_AComponentRenderingNothingDeletedAheadOfAListWhoseRowCannotWait_When_BothAreDeleted_Then_TheComponentsDeletionRunsFirst()
+        public void Given_AComponentRenderingNothingDeletedAheadOfAListWhoseRowMountsItsOwnWrapper_When_BothAreDeleted_Then_TheComponentsDeletionRunsFirst()
         {
             // Arrange
             var log = new EventLog();
