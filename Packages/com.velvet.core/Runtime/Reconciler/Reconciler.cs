@@ -495,6 +495,10 @@ namespace Velvet
                         try
                         {
                             ElementCleaner.ReleaseRetiredZLayerReals();
+                            // After the apply above: a recorded teardown that reached a wrapper-mounted
+                            // fiber's disposal during it deferred the disposal to here, where the
+                            // reconcile its unmount runs can begin a pass of its own.
+                            _ctx.ComponentRegistry.DrainDeferredDisposals();
                             FiberZLayerCoordinator.DrainTeardowns(_ctx);
                             FiberZLayerCoordinator.ResortLayers(_ctx);
                         }

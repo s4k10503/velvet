@@ -67,6 +67,11 @@ namespace Velvet
         private readonly Dictionary<VisualElement, ComponentFiber> _wrapperIndex = new();
         private readonly Dictionary<ComponentFiber, (VisualElement wrapper, object identity)> _wrapperFiberInfo = new();
         private readonly ReconcilerContext _ctx;
+        // Disposals a recorded teardown reaches while the pass applies its writes, held until the pass
+        // ends: disposing a wrapper-mounted fiber reconciles its own rows, and a reconcile cannot begin
+        // while another pass is applying. Drained by Reconciler.FinishPass through DrainDeferredDisposals.
+        private readonly List<ComponentFiber> _deferredDisposals = new();
+        private bool _drainingDeferredDisposals;
 
         internal ComponentRegistry(ReconcilerContext ctx)
         {
@@ -537,7 +542,36 @@ namespace Velvet
         internal void DisposeAndRemove(ComponentFiber fiber)
         {
             if (fiber == null) return;
+            if (ChildListWrites.IsApplying)
+            {
+                _deferredDisposals.Add(fiber);
+                return;
+            }
             DisposeFiberInternal(fiber);
+        }
+
+        // Runs the disposals deferred while a pass applied, at the end of that pass, where a disposal's own
+        // reconcile begins an ordinary pass of its own. An entry a disposal here defers again — a nested
+        // pass ending inside the drain defers to this same drain — is picked up by the loop rather than by
+        // a re-entrant call. An entry whose disposal throws stays out of the queue; the ones behind it stay
+        // in it for the next pass end.
+        internal void DrainDeferredDisposals()
+        {
+            if (_drainingDeferredDisposals) return;
+            _drainingDeferredDisposals = true;
+            try
+            {
+                while (_deferredDisposals.Count > 0)
+                {
+                    var fiber = _deferredDisposals[0];
+                    _deferredDisposals.RemoveAt(0);
+                    if (!fiber.IsDisposed) DisposeFiberInternal(fiber);
+                }
+            }
+            finally
+            {
+                _drainingDeferredDisposals = false;
+            }
         }
 
         internal InlineTenancy? TenancyOf(VisualElement container)
@@ -730,6 +764,13 @@ namespace Velvet
         internal void DisposeTogether(List<ComponentFiber> doomed)
         {
             ComponentFiber.BeginDeletion(doomed);
+            if (ChildListWrites.IsApplying)
+            {
+                // Marked above, before any of them is disposed, as a synchronous disposal marks them; the
+                // disposals themselves wait for the pass end (DrainDeferredDisposals).
+                _deferredDisposals.AddRange(doomed);
+                return;
+            }
             for (var i = 0; i < doomed.Count; i++)
             {
                 if (!doomed[i].IsDisposed) DisposeFiberInternal(doomed[i]);
@@ -885,6 +926,11 @@ namespace Velvet
         {
             if (_wrapperIndex.TryGetValue(wrapper, out var wrapperFiber))
             {
+                if (ChildListWrites.IsApplying)
+                {
+                    _deferredDisposals.Add(wrapperFiber);
+                    return;
+                }
                 DisposeFiber(wrapperFiber);
                 Hide(wrapperFiber);
             }
@@ -895,6 +941,7 @@ namespace Velvet
             var total = _inlineInstances.Count + _wrapperIndex.Count;
             if (total == 0)
             {
+                _deferredDisposals.Clear();
                 InlinePositionKeyBoxes.Clear();
                 InlineExplicitPositionKeyBoxes.Clear();
                 return;
@@ -922,6 +969,7 @@ namespace Velvet
             _portalIndexNodes.Clear();
             _parentToInlineFibers.Clear();
             _inlineKeyCounts.Clear();
+            _deferredDisposals.Clear();
             _tenancies.Clear();
             _wrapperIndex.Clear();
             _wrapperFiberInfo.Clear();
