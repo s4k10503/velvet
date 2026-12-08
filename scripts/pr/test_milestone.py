@@ -359,6 +359,73 @@ def pages(*sizes):
     return api, asked
 
 
+class WaitingReleaseTests(unittest.TestCase):
+    """A release waits for the issues still open under its milestone."""
+
+    def test_Given_IssuesOpenUnderTheMilestone_When_ReleaseIsAsked_Then_TheyAreNamed(self):
+        # Act
+        reasons = milestone.release_reasons("3.0.2", TODAY, (12, 40))
+
+        # Assert
+        self.assertEqual(reasons, [
+            "v3.0.2 still has 2 open issues under its milestone (#12, #40): the release waits "
+            "until they are closed (CONTRIBUTING.md's releasing section)"])
+
+    def test_Given_AnIssueAndAPullRequestOpenUnderTheMilestone_When_Read_Then_OnlyTheIssueWaits(self):
+        # Arrange — the release's own pull request carries the milestone while it is asked.
+        def api(path, method="GET", fields=()):
+            return [{"number": 41, "pull_request": {}}, {"number": 12}]
+
+        # Act / Assert
+        self.assertEqual(milestone.waiting_issues(api, TODAY, "3.0.2"), (12,))
+
+    def test_Given_IssuesListedNewestFirst_When_Read_Then_TheyAreLowestFirst(self):
+        # Arrange
+        def api(path, method="GET", fields=()):
+            return [{"number": 40}, {"number": 12}]
+
+        # Act / Assert
+        self.assertEqual(milestone.waiting_issues(api, TODAY, "3.0.2"), (12, 40))
+
+    def test_Given_NoOpenMilestoneForTheVersion_When_TheDispatchAsks_Then_OpeningItIsTheWayOut(self):
+        # Arrange
+        def api(path, method="GET", fields=()):
+            return []
+
+        # Act
+        reasons = milestone.released(api, TODAY._replace(open=[M(2, "v3.1.0")]), "3.0.2")
+
+        # Assert
+        self.assertIn("`gh api repos/{owner}/{repo}/milestones -f title=v3.0.2`",
+                      reasons[0] if reasons else "")
+
+    def test_Given_TheVersionsMilestone_When_ItsIssuesAreRead_Then_ItsNumberIsListed(self):
+        # Arrange
+        asked = []
+
+        def api(path, method="GET", fields=()):
+            asked.append(path)
+            return []
+
+        # Act
+        milestone.waiting_issues(api, TODAY, "3.1.0")
+
+        # Assert
+        self.assertEqual(asked, ["issues?milestone=2&state=open&per_page=100&page=1"])
+
+    def test_Given_IssuesOpenUnderTheMilestone_When_TheDispatchAsks_Then_TheReleaseIsRefused(self):
+        # Arrange
+        def api(path, method="GET", fields=()):
+            return [{"number": 12}]
+
+        # Act
+        reasons = milestone.released(api, TODAY, "3.0.2")
+
+        # Assert
+        self.assertIn("v3.0.2 still has 1 open issue under its milestone (#12)",
+                      reasons[0] if reasons else "")
+
+
 class ReadingTests(unittest.TestCase):
     def test_Given_AListingFillingItsFirstPage_When_Read_Then_TheSecondIsAskedFor(self):
         # Arrange
