@@ -71,7 +71,7 @@ namespace Velvet
             commit._occupants = occupants;
             commit._anchor = anchor;
             commit._deletion = DeletionPlan.Rent();
-            Diag1600Trace.Add($"begin commit={Diag1600Trace.Id(commit)} pooled={diagPooled} poolCount={s_pool.Count}");
+            Diag1600Trace.Add($"begin commit={Diag1600Trace.Id(commit)} seq={Diag1600Trace.BeginLifecycle(commit)} pooled={diagPooled} poolCount={s_pool.Count}");
             return commit;
         }
 
@@ -195,7 +195,7 @@ namespace Velvet
         {
             if (!_deferred || _queued) return;
             _queued = true;
-            Diag1600Trace.Add($"queue commit={Diag1600Trace.Id(this)} recording={ChildListWrites.IsRecording} applying={ChildListWrites.IsApplying} anchor={Diag1600Trace.Id(_anchor)} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)} fiberSteps=[{Diag1600Trace.FiberSteps(_deletion?.Steps)}] rows={Diag1600Trace.Count(_removedRows)} cleanups={Diag1600Trace.Count(_cleanups)}");
+            Diag1600Trace.Add($"queue commit={Diag1600Trace.Id(this)} seq={Diag1600Trace.LifecycleOf(this)} recording={ChildListWrites.IsRecording} applying={ChildListWrites.IsApplying} anchor={Diag1600Trace.Id(_anchor)} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)} fiberSteps=[{Diag1600Trace.FiberSteps(_deletion?.Steps)}] rows={Diag1600Trace.Count(_removedRows)} cleanups={Diag1600Trace.Count(_cleanups)}");
             Ctx.ComponentRegistry.HideFibers(_fibers);
             var recorded = ChildListWrites.RecordTeardown(this, _anchor);
             Diag1600Trace.Add($"queue-recorded commit={Diag1600Trace.Id(this)} recorded={recorded}");
@@ -220,7 +220,7 @@ namespace Velvet
         // the layout commit is, which TeardownDepth selects.
         internal void Teardown()
         {
-            Diag1600Trace.Add($"teardown commit={Diag1600Trace.Id(this)} executed={_executed} walkOver={_walkOver} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)} fiberSteps=[{Diag1600Trace.FiberSteps(_deletion?.Steps)}] cleanups={Diag1600Trace.Count(_cleanups)}");
+            Diag1600Trace.Add($"teardown commit={Diag1600Trace.Id(this)} seq={Diag1600Trace.LifecycleOf(this)} executed={_executed} walkOver={_walkOver} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)} fiberSteps=[{Diag1600Trace.FiberSteps(_deletion?.Steps)}] cleanups={Diag1600Trace.Count(_cleanups)}");
             // MUTANT_SURVIVES(equivalent, guard removed): Apply runs each op once, and Queue records the op only the first time it is asked.
             if (_executed) return;
             _executed = true;
@@ -342,7 +342,7 @@ namespace Velvet
         }
 
         internal void TraceEndState(string site) =>
-            Diag1600Trace.Add($"end commit={Diag1600Trace.Id(this)} site={site} queued={_queued} executed={_executed} walkOver={_walkOver} deferred={_deferred} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)}");
+            Diag1600Trace.Add($"end commit={Diag1600Trace.Id(this)} seq={Diag1600Trace.LifecycleOf(this)} site={site} queued={_queued} executed={_executed} walkOver={_walkOver} deferred={_deferred} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)}");
 
         // An element leaving outside a container reconcile's deletion, or a Portal placeholder whose children leave
         // its target (FiberElementCleaner.ReleasePortalRangeForRetarget), for which it returns the fibers mounted under

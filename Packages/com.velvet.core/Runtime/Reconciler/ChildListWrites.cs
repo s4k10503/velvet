@@ -1010,14 +1010,14 @@ namespace Velvet
             }
             if (anchor == null) pass.Ops.Add(new ReconcilePass.Op { Deletion = deletion, Kind = ReconcilePass.OpKind.Teardown });
             else anchor.Teardowns.Add(deletion);
-            Diag1600Trace.Add($"recordteardown commit={Diag1600Trace.Id(deletion)} anchor={Diag1600Trace.Id(anchor)} result=true anchorTeardowns={(anchor == null ? -1 : anchor.Teardowns.Count)} ops={pass.Ops.Count}");
+            Diag1600Trace.Add($"recordteardown commit={Diag1600Trace.Id(deletion)} seq={Diag1600Trace.LifecycleOf(deletion)} anchor={Diag1600Trace.Id(anchor)} result=true anchorTeardowns={(anchor == null ? -1 : anchor.Teardowns.Count)} ops={pass.Ops.Count}");
             return true;
         }
 
         // Runs what was attached to the anchor, each of them whether the one before it threw.
         private static void ApplyAnchor(TurnAnchor anchor)
         {
-            Diag1600Trace.Add($"applyanchor anchor={Diag1600Trace.Id(anchor)} teardowns={anchor.Teardowns.Count} commits=[{string.Join(",", anchor.Teardowns.ConvertAll(d => Diag1600Trace.Id(d).ToString()))}]");
+            Diag1600Trace.Add($"applyanchor anchor={Diag1600Trace.Id(anchor)} teardowns={anchor.Teardowns.Count} commits=[{string.Join(",", anchor.Teardowns.ConvertAll(d => Diag1600Trace.Id(d).ToString()))}] seqs=[{string.Join(",", anchor.Teardowns.ConvertAll(d => Diag1600Trace.LifecycleOf(d).ToString()))}]");
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
             for (var i = 0; i < anchor.Teardowns.Count; i++)
             {
