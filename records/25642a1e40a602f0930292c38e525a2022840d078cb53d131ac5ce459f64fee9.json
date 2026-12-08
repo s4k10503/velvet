@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode: the editor was killed at 1710s, 1.5 times the baseline's 1136s plus 5s, with no readable result",
+ "file": "3a9d3e11b3a2c12c6461b2d1668da6bbc6898fd0bf7149f9a7b6d17033ab865c",
+ "killers": [],
+ "measured_by": "47967769424",
+ "mutant": {
+  "after": "",
+  "before": " && boundary.IsDisposed",
+  "column": 36,
+  "line": 19,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/CommitErrors.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "killed (timed out)"
+}

@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "8d09995a2f04ae1cc604200a4cebb05043437bba5a75a152df0ab502ec2066a3",
+ "killers": [],
+ "measured_by": "47967769424",
+ "mutant": {
+  "after": ";",
+  "before": "_readers = readers;",
+  "column": 12,
+  "line": 197,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/VariantSignalSource.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "survived"
+}

@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode: 1 failed: Given_AMotionWithExit_When_Removed_Then_ItAnimatesToTheExitVariant",
+ "file": "71235f7d1b9d9993168f70a423fb32223fb4789801fc132d052b4ad9ae774003",
+ "killers": [
+  {
+   "case": "Velvet.Tests.AnimatePresenceAnimationTests.Given_AMotionWithExit_When_Removed_Then_ItAnimatesToTheExitVariant",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/AnimatePresenceAnimationTests.cs": "a7ff95ec31fa180d58adaecff71bbaaaf3f7e0961ca58e218d0a694974b935a8",
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/SimulatedPanelTestBase.cs": "a06149cf212c91277fd1442580aee292a959fef6bf985e77628aabdbb0acacc8"
+   }
+  }
+ ],
+ "measured_by": "47967769424",
+ "mutant": {
+  "after": ";",
+  "before": "FiberExecutionContext.Enter(this, this, static scheduler => scheduler.DrainImmediateWork());",
+  "column": 12,
+  "line": 462,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberBatchScheduler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "killed"
+}

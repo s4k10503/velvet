@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed among the 27 case(s) that ran the site: Given_ASuspendedMountBesideAFiberAnEarlierDiscardFlagged_When_TheMountIsDiscarded_Then_TheFlaggedFiberIsNotDisposed",
+ "file": "6b7ecc21850de57859b43310ca4d830bccdacfae2c90c825e7dfe96ac4aeb712",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ComponentRegistryTableTests.Given_ASuspendedMountBesideAFiberAnEarlierDiscardFlagged_When_TheMountIsDiscarded_Then_TheFlaggedFiberIsNotDisposed",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentRegistryTableTests.cs": "1c249a34f98230c532ecac241d95ea9f5bb1e6036233e9945d0fb39d4accf11f"
+   }
+  }
+ ],
+ "measured_by": "47967769424",
+ "mutant": {
+  "after": ";",
+  "before": "_mountDiscarded = value;",
+  "column": 16,
+  "line": 210,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentFiber.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "killed"
+}

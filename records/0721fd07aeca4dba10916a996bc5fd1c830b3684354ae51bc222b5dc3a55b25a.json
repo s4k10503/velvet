@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed: Given_AnImportantPlainClass_When_ClassesAreApplied_Then_TheTokenWithItsModifierIsNotOnTheClassList(\"p-4!\")",
+ "file": "6f1e2ed2dad876312ce24b4184a22c3bf343fea222035111a249cc1028d60607",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ApplyClassNamesTokenOwnershipTests.Given_AnImportantPlainClass_When_ClassesAreApplied_Then_TheTokenWithItsModifierIsNotOnTheClassList(\"p-4!\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ApplyClassNamesTokenOwnershipTests.cs": "b0128ef5396e785feb3cda09c8c657fcb5afe3ecb0e934ed3465dfeb34121b44"
+   }
+  }
+ ],
+ "measured_by": "47967769424",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 50,
+  "line": 79,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleArbitraryValueResolver.cs",
+  "shadowed": [
+   "arithmetic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "killed"
+}

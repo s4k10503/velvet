@@ -1,0 +1,72 @@
+{
+ "detail": "EditMode: 5 failed: Given_AButtonRemovedInOneContainerAndItsCaptorDeletedInTheNext_When_AButtonIsRentedBeforeTheDrain_Then_TheCleanupDoesNotWriteIntoIt, Given_ACommitRemovingAButtonAndChangingTheDepsOfTheEffectThatCapturedIt_When_AButtonIsRentedBeforeTheDrain_Then_TheCleanupDoesNotWriteIntoIt, Given_ADeletedCaptor_When_AButtonIsRentedAfterTheRemovalsEntryAndBeforeTheDrain_Then_TheCleanupDoesNotWriteIntoIt",
+ "file": "d71790ff8490add6e281158e36bfb1c23679002f1e8284ce950cef1af35536a7",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PassiveDeletionCleanupTests.Given_AButtonRemovedInOneContainerAndItsCaptorDeletedInTheNext_When_AButtonIsRentedBeforeTheDrain_Then_TheCleanupDoesNotWriteIntoIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassiveDeletionCleanupTests.cs": "7d68dd2251d4b945c1b705c71829238697150f89abd21415568a41101ffec59e",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PassiveDeletionCleanupTests.Given_ACommitRemovingAButtonAndChangingTheDepsOfTheEffectThatCapturedIt_When_AButtonIsRentedBeforeTheDrain_Then_TheCleanupDoesNotWriteIntoIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassiveDeletionCleanupTests.cs": "7d68dd2251d4b945c1b705c71829238697150f89abd21415568a41101ffec59e",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PassiveDeletionCleanupTests.Given_ADeletedCaptor_When_AButtonIsRentedAfterTheRemovalsEntryAndBeforeTheDrain_Then_TheCleanupDoesNotWriteIntoIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassiveDeletionCleanupTests.cs": "7d68dd2251d4b945c1b705c71829238697150f89abd21415568a41101ffec59e",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PassiveDeletionCleanupTests.Given_OneDrainDeletingACaptorThenRemovingItsButton_When_AButtonIsRentedBeforeTheEffectsFlush_Then_TheCleanupDoesNotWriteIntoIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassiveDeletionCleanupTests.cs": "7d68dd2251d4b945c1b705c71829238697150f89abd21415568a41101ffec59e",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PassiveDeletionCleanupTests.Given_TwoCommitsEachDeletingCaptorsAndFlushed_When_TheSecondAlsoMountsALayoutEffect_Then_ItsCleanupsRunAfterThatLayoutEffectInPreOrder",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassiveDeletionCleanupTests.cs": "7d68dd2251d4b945c1b705c71829238697150f89abd21415568a41101ffec59e",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  }
+ ],
+ "measured_by": "47967769424",
+ "mutant": {
+  "after": "",
+  "before": "if (FiberEffects.AnyPassiveCleanupPending()) return;",
+  "column": 16,
+  "line": 221,
+  "operator": "guard removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberElementCleaner.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "killed"
+}

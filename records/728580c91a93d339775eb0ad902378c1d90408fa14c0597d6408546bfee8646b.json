@@ -1,0 +1,58 @@
+{
+ "detail": "EditMode: 4 failed: Given_ARootWhoseEffectCleanupSetsAnotherRootsState_When_ATransitionCallbackDisposesIt_Then_TheCleanupsUpdateIsNotOnTheTransitionTier, Given_ARootWhoseMountEffectSetsAnotherRootsStateIsPending_When_ATransitionCallbackMountsARoot_Then_TheEffectsUpdateIsNotOnTheTransitionTier, Given_ATransitionCallbackThatMountsARoot_When_ThatMountsLayoutEffectSetsAnotherRootsState_Then_TheOtherRootHasRenderedTheUpdateWhenTheMountReturns",
+ "file": "9d2bc30f9bf3dcd6973c72687504d95757c4d02049c2ac7749c34621849b524e",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MutationPhaseUpdateOnAnotherRootTests.Given_ARootWhoseEffectCleanupSetsAnotherRootsState_When_ATransitionCallbackDisposesIt_Then_TheCleanupsUpdateIsNotOnTheTransitionTier",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MutationPhaseUpdateOnAnotherRootTests.cs": "0dd1268c24dd63f259572a5a1cefdc4feaacdec87a336db9e385138508ef47e4",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MutationPhaseUpdateOnAnotherRootTests.Given_ARootWhoseMountEffectSetsAnotherRootsStateIsPending_When_ATransitionCallbackMountsARoot_Then_TheEffectsUpdateIsNotOnTheTransitionTier",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MutationPhaseUpdateOnAnotherRootTests.cs": "0dd1268c24dd63f259572a5a1cefdc4feaacdec87a336db9e385138508ef47e4",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MutationPhaseUpdateOnAnotherRootTests.Given_ATransitionCallbackThatMountsARootWhoseLayoutEffectRemovesAChild_When_TheChildsEffectCleanupSetsAnotherRootsState_Then_ThatUpdateIsNotOnTheTransitionTier",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MutationPhaseUpdateOnAnotherRootTests.cs": "0dd1268c24dd63f259572a5a1cefdc4feaacdec87a336db9e385138508ef47e4",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MutationPhaseUpdateOnAnotherRootTests.Given_ATransitionCallbackThatMountsARoot_When_ThatMountsLayoutEffectSetsAnotherRootsState_Then_TheOtherRootHasRenderedTheUpdateWhenTheMountReturns",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MutationPhaseUpdateOnAnotherRootTests.cs": "0dd1268c24dd63f259572a5a1cefdc4feaacdec87a336db9e385138508ef47e4",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  }
+ ],
+ "measured_by": "47967769424",
+ "mutant": {
+  "after": ";",
+  "before": "HandTransitionsBack();",
+  "column": 12,
+  "line": 88,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "killed"
+}

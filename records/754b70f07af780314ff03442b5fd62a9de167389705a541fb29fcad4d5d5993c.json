@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "6f3f24dab6ec63806bd2d279fbf47754ef14b9641e2dc427b5fb40a1f0da8c4b",
+ "killers": [],
+ "measured_by": "47967769424",
+ "mutant": {
+  "after": "",
+  "before": " || ReferenceEquals(entry.Key, EntersWithheld)",
+  "column": 14,
+  "line": 85,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/MotionContext.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "survived"
+}

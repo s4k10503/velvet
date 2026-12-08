@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 2 failed among the 7 case(s) that ran the site: Given_ARemoveFromHierarchyOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheModelHoldsOnlyTheRemainingRow, Given_ARemoveFromHierarchyOutsideTheQueue_When_TheReconcileReturns_Then_TheLiveListHoldsOnlyTheRemainingRow",
+ "file": "df3f8503a2e484f4ab6894f30f3dff98f88b6d12d0882ce572d132b0da33f321",
+ "killers": [
+  {
+   "case": "Velvet.Tests.RecordedWritesOutsideTheQueueTests.Given_ARemoveFromHierarchyOutsideTheQueue_When_ALaterRowIsCreatedInThePass_Then_TheModelHoldsOnlyTheRemainingRow",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RecordedWritesOutsideTheQueueTests.cs": "903bfd2a8ff4446972b99b0f265cfa52984d5d7bf4277defa5d649e7cc5ff67b"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RecordedWritesOutsideTheQueueTests.Given_ARemoveFromHierarchyOutsideTheQueue_When_TheReconcileReturns_Then_TheLiveListHoldsOnlyTheRemainingRow",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RecordedWritesOutsideTheQueueTests.cs": "903bfd2a8ff4446972b99b0f265cfa52984d5d7bf4277defa5d649e7cc5ff67b"
+   }
+  }
+ ],
+ "measured_by": "47967769424",
+ "mutant": {
+  "after": ";",
+  "before": "RecordRemoveChild(holding, child);",
+  "column": 16,
+  "line": 441,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "killed"
+}

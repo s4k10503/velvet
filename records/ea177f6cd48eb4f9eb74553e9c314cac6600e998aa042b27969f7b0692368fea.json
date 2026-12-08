@@ -1,0 +1,38 @@
+{
+ "detail": "EditMode: 2 failed among the 12 case(s) that ran the site: Given_AnOwnerHandingBackItsVirtualListWhileAComponentInARowIsOwedARender_When_ItReRenders_Then_OnlyThatComponentRendersAgain, Given_AnOwnerHandingBackItsVirtualListWhileAComponentRowIsOwedARender_When_ItReRenders_Then_OnlyThatRowRendersAgain",
+ "file": "e5a46bc79a63b46abaf84c98b0aa9d61cacef4a1a3d4f561a3573d98b6816c59",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VirtualListHandedBackRowRenderTests.Given_AnOwnerHandingBackItsVirtualListWhileAComponentInARowIsOwedARender_When_ItReRenders_Then_OnlyThatComponentRendersAgain",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListHandedBackRowRenderTests.cs": "df1a79fb079ec0e2123e5d337715b4df85cb61836e73880577939d9d149684ab",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.VirtualListHandedBackRowRenderTests.Given_AnOwnerHandingBackItsVirtualListWhileAComponentRowIsOwedARender_When_ItReRenders_Then_OnlyThatRowRendersAgain",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListHandedBackRowRenderTests.cs": "df1a79fb079ec0e2123e5d337715b4df85cb61836e73880577939d9d149684ab",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "47967769424",
+ "mutant": {
+  "after": ";",
+  "before": "ForceRefresh();",
+  "column": 16,
+  "line": 156,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberVirtualListController.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "a4e61bc63f813bab6c84356ae05b9e868f428692458deb5e544b5b0c9eb098cb",
+ "verdict": "killed"
+}
