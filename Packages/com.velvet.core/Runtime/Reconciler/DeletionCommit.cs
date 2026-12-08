@@ -50,6 +50,7 @@ namespace Velvet
         private bool _queued;
         private bool _executed;
         private bool _walkOver;
+        private bool _recorded;
         private bool _inPool;
 
         // A container reconcile's deletion: Begin, each old leaf it removes in order, Run, and End after the removals,
@@ -193,7 +194,8 @@ namespace Velvet
             if (!_deferred || _queued) return;
             _queued = true;
             Ctx.ComponentRegistry.HideFibers(_fibers);
-            if (!ChildListWrites.RecordTeardown(this, _anchor)) Teardown();
+            if (ChildListWrites.RecordTeardown(this, _anchor)) _recorded = true;
+            else Teardown();
             foreach (var (target, row, owner) in _portalRows) Ctx.HostCommit.RemoveRow(target, row, owner);
         }
 
@@ -205,7 +207,9 @@ namespace Velvet
             _walkOver = true;
             if (!_deferred) End();
             else if (!_queued) Queue();
-            else if (_executed) End();
+            // A recorded commit is still held by its anchor: only the teardown call that consumes
+            // that reference, or a later Complete once it has been consumed, may return it to the pool.
+            else if (_executed && !_recorded) End();
         }
 
         // What the recorded writes up to this one made room for: the plan's take-downs, the cleanup of each registered
@@ -214,8 +218,17 @@ namespace Velvet
         // the layout commit is, which TeardownDepth selects.
         internal void Teardown()
         {
+            if (_inPool) return;
+            // This call consumes the recorded reference, if it is the recorded one: afterwards no
+            // anchor holds the commit, so returning it to the pool is safe again.
+            var recorded = _recorded;
+            _recorded = false;
             // MUTANT_SURVIVES(equivalent, guard removed): Apply runs each op once, and Queue records the op only the first time it is asked.
-            if (_executed) return;
+            if (_executed)
+            {
+                if (recorded && _walkOver) End();
+                return;
+            }
             _executed = true;
             var ctx = Ctx;
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
@@ -561,6 +574,7 @@ namespace Velvet
             _queued = false;
             _executed = false;
             _walkOver = false;
+            _recorded = false;
             // MUTANT_SURVIVES(equivalent): a walk left flagged walks rows that need no walk (WalksRows).
             _startsInsideARow = false;
         }
