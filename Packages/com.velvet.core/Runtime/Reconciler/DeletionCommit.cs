@@ -61,10 +61,9 @@ namespace Velvet
         internal static DeletionCommit Begin(ReconcilerContext ctx, FiberElementCleaner cleaner, VisualElement? container,
             int slotStart, OldSlotOccupants? occupants, TurnAnchor? anchor = null)
         {
-            var pooled = s_pool.Count > 0;
-            var commit = pooled ? s_pool.Pop() : new DeletionCommit();
+            var diagPooled = s_pool.Count > 0;
+            var commit = s_pool.Count > 0 ? s_pool.Pop() : new DeletionCommit();
             commit._inPool = false;
-            Diag1600Trace.Add($"begin commit={Diag1600Trace.Id(commit)} pooled={pooled} poolCount={s_pool.Count}");
             commit.Ctx = ctx;
             commit._cleaner = cleaner;
             commit._container = container;
@@ -72,6 +71,7 @@ namespace Velvet
             commit._occupants = occupants;
             commit._anchor = anchor;
             commit._deletion = DeletionPlan.Rent();
+            Diag1600Trace.Add($"begin commit={Diag1600Trace.Id(commit)} pooled={diagPooled} poolCount={s_pool.Count}");
             return commit;
         }
 
@@ -209,9 +209,9 @@ namespace Velvet
         internal void Complete()
         {
             _walkOver = true;
-            if (!_deferred) End("complete-immediate");
+            if (!_deferred) { TraceEndState("complete-immediate"); End("complete-immediate"); }
             else if (!_queued) Queue();
-            else if (_executed) End("complete-executed");
+            else if (_executed) { TraceEndState("complete-executed"); End("complete-executed"); }
         }
 
         // What the recorded writes up to this one made room for: the plan's take-downs, the cleanup of each registered
@@ -259,7 +259,7 @@ namespace Velvet
             finally
             {
                 ctx.TeardownDepth--;
-                if (_walkOver) End("teardown-finally");
+                if (_walkOver) { TraceEndState("teardown-finally"); End("teardown-finally"); }
             }
             first?.Throw();
         }
@@ -333,7 +333,6 @@ namespace Velvet
 
         internal void End(string site = "other")
         {
-            Diag1600Trace.Add($"end commit={Diag1600Trace.Id(this)} site={site} queued={_queued} executed={_executed} walkOver={_walkOver} deferred={_deferred} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)}");
             // An instance already in the pool must not be pushed again: two Begin calls handing out one instance
             // would let one deletion's ending clear another deletion that is still queued.
             if (_inPool) return;
@@ -341,6 +340,9 @@ namespace Velvet
             _inPool = true;
             s_pool.Push(this);
         }
+
+        internal void TraceEndState(string site) =>
+            Diag1600Trace.Add($"end commit={Diag1600Trace.Id(this)} site={site} queued={_queued} executed={_executed} walkOver={_walkOver} deferred={_deferred} fibers={Diag1600Trace.Count(_fibers)} steps={Diag1600Trace.StepsCount(_deletion?.Steps)}");
 
         // An element leaving outside a container reconcile's deletion, or a Portal placeholder whose children leave
         // its target (FiberElementCleaner.ReleasePortalRangeForRetarget), for which it returns the fibers mounted under
@@ -365,6 +367,7 @@ namespace Velvet
             }
             finally
             {
+                commit.TraceEndState("takedownleaving-finally");
                 commit.End("takedownleaving-finally");
             }
         }
