@@ -111,6 +111,25 @@ namespace Velvet.Tests
             return V.Fragment(rows);
         }
 
+        // A row whose only change is its label's text, so a patch that applies in the walk is visible on the host
+        // element itself rather than in any effect or commit record.
+        [Component]
+        private static VNode SlicedPatchRow(Dep props) => V.Label(text: props.Name + ":" + props.Version);
+
+        [Component(Compiler = false)]
+        private static VNode SlicedPatchRows(Slicing slicing)
+        {
+            slicing.Fiber = FiberAmbientStack.Current;
+            var version = slicing.Version;
+            var rows = new VNode[SlicedRowCount];
+            for (var i = 0; i < SlicedRowCount; i++)
+            {
+                rows[i] = V.Div(key: "row" + i,
+                    children: new VNode?[] { V.Component(SlicedPatchRow, new Dep("R" + i, version), key: "row") });
+            }
+            return V.Fragment(rows);
+        }
+
         [TestFixture]
         internal sealed class UIToolkitOnlyTransitions
         {
@@ -138,6 +157,27 @@ namespace Velvet.Tests
                 Assert.That(log.ToString(), Is.EqualTo(
                     "parked ins-x:R0 ins:R0 lay-x:R0 ins-x:R1 ins:R1 lay-x:R1 ins-x:R2 ins:R2 lay-x:R2"
                     + " lay:R0 lay:R1 lay:R2"));
+            }
+
+            [Test]
+            public void Given_ATimeSlicedTransitionPatchingLabelText_When_ItsFirstSliceParks_Then_NoHostTextHasChanged()
+            {
+                // Arrange
+                var root = new VisualElement();
+                var slicing = new Slicing();
+                using var mounted = V.Mount(root, V.Component(SlicedPatchRows, slicing));
+                mounted.DrainForTest();
+                slicing.Version = 1;
+
+                // Act
+                slicing.Fiber!.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
+                slicing.Fiber.FlushStateWithTinyBudgetForTest();
+
+                // Assert — a pass that never parked commits in its first slice, so that reading is a sentinel
+                var afterTheFirstSlice = slicing.Fiber.HasPendingReconcileWorkForTest()
+                    ? root.DisplayedLabelTexts("|")
+                    : "never-parked";
+                Assert.That(afterTheFirstSlice, Is.EqualTo("R0:0|R1:0|R2:0"));
             }
         }
     }
