@@ -223,7 +223,6 @@ namespace Velvet
             // anchor holds the commit, so returning it to the pool is safe again.
             var recorded = _recorded;
             _recorded = false;
-            // MUTANT_SURVIVES(equivalent, guard removed): Apply runs each op once, and Queue records the op only the first time it is asked.
             if (_executed)
             {
                 if (recorded && _walkOver) End();
