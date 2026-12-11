@@ -82,6 +82,7 @@ namespace Velvet
             else
             {
                 _ctx.ParkedDiffParents[this] = parent;
+                _ctx.Pass.ParkedWhileRecording = true;
                 Parked?.Invoke();
             }
         }

@@ -558,6 +558,7 @@ namespace Velvet
             UnityEngine.Debug.Assert(s_current == null, "A pass began while another was recording or applying.");
             // MUTANT_SURVIVES(equivalent, line removed): EndRecording clears the set as every pass ends, so it is empty when the next one begins.
             pass.Created.Clear();
+            pass.ParkedWhileRecording = false;
             pass.Recording = true;
             s_current = pass;
         }
@@ -784,9 +785,9 @@ namespace Velvet
         // one. The first exception FileFailure does not file is rethrown once they have. Where the slice that
         // recorded them parked, the patch ops are held instead (ReconcilePass.HeldPatchOps): no host patch of a
         // parked slice is visible, as no effect of it runs, and the held ops apply ahead of the completing slice's.
-        private static void Apply(ReconcilePass pass, bool parked)
+        private static void Apply(ReconcilePass pass, bool parked, bool releaseHeld)
         {
-            PrependHeldPatches(pass);
+            if (releaseHeld) PrependHeldPatches(pass);
             pass.Applying = true;
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
             var segment = -1;
@@ -1115,14 +1116,14 @@ namespace Velvet
 
         // Applies what the pass recorded and ends it. FinishPass of a range rendered outside any pass ends the context's
         // pass as well, which has nothing to apply: a pass records only while it is current.
-        internal static void EndRecording(ReconcilePass pass, bool parked = false)
+        internal static void EndRecording(ReconcilePass pass, bool parked = false, bool releaseHeld = true)
         {
             UnityEngine.Debug.Assert(s_current == null || ReferenceEquals(s_current, pass),
                 "A pass ended while another was recording or applying.");
             pass.Recording = false;
             try
             {
-                Apply(pass, parked);
+                Apply(pass, parked, releaseHeld);
             }
             finally
             {

@@ -445,6 +445,9 @@ namespace Velvet
 
         private void ReleaseHeldSettles()
         {
+            // A diff still parked from an earlier pass keeps its settles held: this pass finishing is not
+            // the slice that completes it, and settling now would read class tables its held patches leave.
+            if (_ctx.ParkedDiffParents.Count > 0) return;
             var held = _ctx.Pass.HeldSettles;
             if (held.Count == 0) return;
             _ctx.PendingSettles.InsertRange(0, held);
@@ -480,7 +483,7 @@ namespace Velvet
                 // exception surfaces once they have.
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo? applyFailure = null;
                 var parked = HasPendingWork || _ctx.CurrentPass is { HasPendingWork: true }
-                    || _ctx.ParkedDiffParents.Count > 0;
+                    || _ctx.Pass.ParkedWhileRecording;
                 try
                 {
                     _ctx.HostCommit.EndRecordedPass(parked);

@@ -168,7 +168,9 @@ namespace Velvet
 
         // Ends the pass's recording where FinishPass starts: what the pass recorded goes to the live lists, whether its
         // walk returned or threw. A slice that parked holds its patch writes for the slice that completes the pass.
-        internal void EndRecordedPass(bool parked = false) => ChildListWrites.EndRecording(_ctx.Pass, parked);
+        internal void EndRecordedPass(bool parked = false)
+            => ChildListWrites.EndRecording(_ctx.Pass, parked,
+                !parked && _ctx.ParkedDiffParents.Count == 0);
 
         // A Suspense's hide of one of its outermost host elements.
         internal void Hide(VisualElement element)

@@ -44,6 +44,10 @@ namespace Velvet
         internal readonly List<Op> HeldPatchOps = new();
         internal readonly List<PendingPatch> HeldPatches = new();
         internal readonly List<ReconcilerContext.QueuedSettle> HeldSettles = new();
+        // Whether a diff has parked since this pass began recording: the park that holds a slice's patches is
+        // one the recording itself made, not one an earlier pass left standing, whose presence must not hold
+        // an unrelated pass that finishes while it waits. BeginRecording clears it.
+        internal bool ParkedWhileRecording;
         // Where the model holds each child a recorded write touched; null where the write took it out.
         internal readonly Dictionary<VisualElement, VisualElement?> PendingParent = new();
         // Each container a recorded write touched, with the count this pass added to its model's Pending, which is
