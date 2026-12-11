@@ -5,7 +5,7 @@
   {
    "case": "Velvet.Tests.DeletionAtOwnerTurnTests(UIToolkit).Given_AComponentRenderingNothingDeletedAheadOfAnOwnerWithARelocatedRow_When_BothAreDeleted_Then_TheOwnersDeletionReadsTheLabelBeforeItsUpdate",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DeletionAtOwnerTurnTests.cs": "620fd470ce017a71f59ac3acbf8e8a274f486a7e4b29a5ed1897e3beb60b4c94",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DeletionAtOwnerTurnTests.cs": "6f698d341a11011ea1fac8493a0ac6ca114a6567315b933dada28d86100cb484",
     "Packages/com.velvet.core/TestUtilities/DeletionCommitPool.cs": "9906a3a5111d0c9012dd0a9c09d66ad2b0ff04b7b25056cafe11b88de750ec7e",
     "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
     "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
@@ -18,7 +18,7 @@
   {
    "case": "Velvet.Tests.DeletionAtOwnerTurnTests(UIToolkit).Given_ARelocatedRowBetweenALabelAndADeletion_When_BothAreDeleted_Then_TheDeletionReadsTheLabelBeforeItsUpdate",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DeletionAtOwnerTurnTests.cs": "620fd470ce017a71f59ac3acbf8e8a274f486a7e4b29a5ed1897e3beb60b4c94",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DeletionAtOwnerTurnTests.cs": "6f698d341a11011ea1fac8493a0ac6ca114a6567315b933dada28d86100cb484",
     "Packages/com.velvet.core/TestUtilities/DeletionCommitPool.cs": "9906a3a5111d0c9012dd0a9c09d66ad2b0ff04b7b25056cafe11b88de750ec7e",
     "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
     "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
@@ -31,7 +31,7 @@
   {
    "case": "Velvet.Tests.DeletionAtOwnerTurnTests(UIToolkit).Given_NoPatchAppliedAtOnceInTheWalkBeforeTwoDeletions_When_BothAreDeleted_Then_TheDeletionReadsTheLabelBeforeItsUpdate",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DeletionAtOwnerTurnTests.cs": "620fd470ce017a71f59ac3acbf8e8a274f486a7e4b29a5ed1897e3beb60b4c94",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DeletionAtOwnerTurnTests.cs": "6f698d341a11011ea1fac8493a0ac6ca114a6567315b933dada28d86100cb484",
     "Packages/com.velvet.core/TestUtilities/DeletionCommitPool.cs": "9906a3a5111d0c9012dd0a9c09d66ad2b0ff04b7b25056cafe11b88de750ec7e",
     "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
     "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
@@ -42,7 +42,7 @@
    }
   }
  ],
- "measured_by": "46964876770",
+ "measured_by": "48708796650",
  "mutant": {
   "after": "==",
   "before": "!=",
@@ -60,6 +60,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "tests": "6fdc9e3a42c08bd31eda8b2769636576dd08aa47ecfeaa99c75bbd2406ad6fcb",
  "verdict": "killed"
 }

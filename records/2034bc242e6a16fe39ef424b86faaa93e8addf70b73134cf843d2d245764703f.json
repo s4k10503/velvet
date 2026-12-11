@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 574 case(s) that ran the site: Given_AnInnerPresenceInsideAPortal_When_TheOuterKeyIsRemoved_Then_TheChildIsHeldUntilTheInnerExitCompletes",
+ "file": "10116a0876ac851dbdb62811aae4429e6108cbc6b18a1c71f51ec827aa59b384",
+ "killers": [
+  {
+   "case": "Velvet.Tests.AnimatePresencePropagateTests.Given_AnInnerPresenceInsideAPortal_When_TheOuterKeyIsRemoved_Then_TheChildIsHeldUntilTheInnerExitCompletes",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/AnimatePresencePropagateTests.cs": "8db5b72e88ac4111cfea64632e50c24051ff28342c2340d7fb95bab4f55dffde",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "48708796650",
+ "mutant": {
+  "after": ";",
+  "before": "Ctx.ComponentRegistry.CollectInlineFibersOwnedByPortal(placeholder, ref owned);",
+  "column": 24,
+  "line": 418,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DeletionCommit.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "6fdc9e3a42c08bd31eda8b2769636576dd08aa47ecfeaa99c75bbd2406ad6fcb",
+ "verdict": "killed"
+}

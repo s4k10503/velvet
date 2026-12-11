@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "10116a0876ac851dbdb62811aae4429e6108cbc6b18a1c71f51ec827aa59b384",
+ "killers": [],
+ "measured_by": "48708796650",
+ "mutant": {
+  "after": "",
+  "before": "if (fiber.IsDisposed) continue;",
+  "column": 16,
+  "line": 277,
+  "operator": "guard removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DeletionCommit.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "6fdc9e3a42c08bd31eda8b2769636576dd08aa47ecfeaa99c75bbd2406ad6fcb",
+ "verdict": "survived"
+}
