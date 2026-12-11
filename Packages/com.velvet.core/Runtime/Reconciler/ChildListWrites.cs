@@ -1147,32 +1147,30 @@ namespace Velvet
             if (op.Kind == ReconcilePass.OpKind.Insert) ForgetRemovalThrew(op.Child);
         }
 
-        // Exchanges two children of the live list, leaving every other child where it is: the later one is
-        // taken out first and put at the earlier index, which shifts the earlier one up by one, and that one
-        // then goes to the later index. The model already holds the exchange (RecordSwap), so only the live
-        // list moves here.
+        private static readonly Dictionary<VisualElement, int> s_swapRank = new();
+        private static readonly Comparison<VisualElement> s_compareSwap = CompareSwap;
+
+        private static int CompareSwap(VisualElement x, VisualElement y) => s_swapRank[x].CompareTo(s_swapRank[y]);
+
+        // Exchanges two children of the live list, leaving every other child where it is. The sort is the
+        // detach-free reorder: taking a child out and putting it back fires its panel detach, which
+        // ZIndexStackingTests pins against. The ranks are read from the pooled table rather than the live
+        // list, whose order the sort itself is changing. The model already holds the exchange
+        // (RecordSwap), and HierarchySort rebuilds it from the sorted list.
         private static void ApplySwap(VisualElement parent, VisualElement a, VisualElement b)
         {
             var atA = parent.hierarchy.IndexOf(a);
             var atB = parent.hierarchy.IndexOf(b);
             if (atA < 0 || atB < 0 || atA == atB) return;
-            var earlier = atA < atB ? a : b;
-            var later = atA < atB ? b : a;
-            var earlierIndex = Math.Min(atA, atB);
-            var laterIndex = Math.Max(atA, atB);
-            s_open++;
-            s_flight.Add(parent);
             try
             {
-                parent.hierarchy.RemoveAt(laterIndex);
-                parent.hierarchy.Insert(earlierIndex, later);
-                parent.hierarchy.RemoveAt(earlierIndex + 1);
-                parent.hierarchy.Insert(laterIndex, earlier);
+                for (var i = 0; i < parent.hierarchy.childCount; i++) s_swapRank[parent.hierarchy[i]] = i;
+                (s_swapRank[a], s_swapRank[b]) = (atB, atA);
+                HierarchySort(parent, s_compareSwap);
             }
             finally
             {
-                s_flight.RemoveAt(s_flight.Count - 1);
-                s_open--;
+                s_swapRank.Clear();
             }
         }
 
