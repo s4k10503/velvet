@@ -427,6 +427,30 @@ namespace Velvet
             if (_ctx.SharedReconcileDepth == _ctx.RangeBracketDepth) TakeAbort();
         }
 
+        // Moves the settles of the patches a parked slice held (ChildListWrites.Apply) out of the queue SettlePatched
+        // drains, until the slice that completes the pass: a settle reads the class tables the held halves leave, so
+        // it belongs with them. A staged patch's entry is the one its patcher queued with no class element of its
+        // own; an element patched at once queues its settle against its class element and is not held.
+        private void HoldStagedSettles()
+        {
+            var pending = _ctx.PendingSettles;
+            for (var i = pending.Count - 1; i >= 0; i--)
+            {
+                var entry = pending[i];
+                if (entry.Patcher == null || entry.ClassElement != null) continue;
+                pending.RemoveAt(i);
+                _ctx.Pass.HeldSettles.Insert(0, entry);
+            }
+        }
+
+        private void ReleaseHeldSettles()
+        {
+            var held = _ctx.Pass.HeldSettles;
+            if (held.Count == 0) return;
+            _ctx.PendingSettles.InsertRange(0, held);
+            held.Clear();
+        }
+
         // FinishTopLevelPass less the aborted-pass reading its callers take of the pass they ran: a VirtualList range
         // rendered outside a pass ends with this (EndRangeForController), and can end inside the end of one of those
         // passes.
@@ -455,9 +479,10 @@ namespace Velvet
                 // A recorded op that throws has not stopped the rest from applying; the drains below still run, and the
                 // exception surfaces once they have.
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo? applyFailure = null;
+                var parked = HasPendingWork || _ctx.CurrentPass is { HasPendingWork: true };
                 try
                 {
-                    _ctx.HostCommit.EndRecordedPass();
+                    _ctx.HostCommit.EndRecordedPass(parked);
                 }
                 catch (Exception exception)
                 {
@@ -465,6 +490,8 @@ namespace Velvet
                 }
                 finally
                 {
+                    if (parked) HoldStagedSettles();
+                    else ReleaseHeldSettles();
                     FiberZLayerCoordinator.SettlePatched(_ctx);
                 }
                 try

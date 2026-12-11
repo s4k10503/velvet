@@ -37,6 +37,13 @@ namespace Velvet
 
         internal readonly List<Op> Ops = new();
         internal readonly List<PendingPatch> Patches = new();
+        // The patch ops a slice that parked held back, with their patches, in the order recorded: they apply ahead
+        // of the ops of the slice that completes the pass, and the settles of the elements they patch are held
+        // beside them (HeldSettles), since a settle reads the class tables the held halves leave. A pass that is
+        // dropped instead drops them with it (Drop).
+        internal readonly List<Op> HeldPatchOps = new();
+        internal readonly List<PendingPatch> HeldPatches = new();
+        internal readonly List<ReconcilerContext.QueuedSettle> HeldSettles = new();
         // Where the model holds each child a recorded write touched; null where the write took it out.
         internal readonly Dictionary<VisualElement, VisualElement?> PendingParent = new();
         // Each container a recorded write touched, with the count this pass added to its model's Pending, which is
@@ -140,6 +147,12 @@ namespace Velvet
             else Journal.Close();
         }
 
-        internal void Drop() => Journal.Abandon();
+        internal void Drop()
+        {
+            HeldPatchOps.Clear();
+            HeldPatches.Clear();
+            HeldSettles.Clear();
+            Journal.Abandon();
+        }
     }
 }

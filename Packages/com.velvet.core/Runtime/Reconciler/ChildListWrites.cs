@@ -781,12 +781,34 @@ namespace Velvet
 
         // Puts the recorded writes on the live lists in the order they were made. An op that throws
         // does not stop the ones behind it: the walk has moved on from each of them, so the live tree has to take every
-        // one. The first exception FileFailure does not file is rethrown once they have.
-        private static void Apply(ReconcilePass pass)
+        // one. The first exception FileFailure does not file is rethrown once they have. Where the slice that
+        // recorded them parked, the patch ops are held instead (ReconcilePass.HeldPatchOps): no host patch of a
+        // parked slice is visible, as no effect of it runs, and the held ops apply ahead of the completing slice's.
+        private static void Apply(ReconcilePass pass, bool parked)
         {
+            if (pass.HeldPatchOps.Count > 0)
+            {
+                var offset = pass.Patches.Count;
+                pass.Patches.AddRange(pass.HeldPatches);
+                var held = new List<ReconcilePass.Op>(pass.HeldPatchOps.Count);
+                foreach (var op in pass.HeldPatchOps)
+                {
+                    var moved = op;
+                    moved.Index += offset;
+                    held.Add(moved);
+                }
+                pass.Ops.InsertRange(0, held);
+                for (var s = 0; s < pass.Segments.Count; s++)
+                {
+                    pass.Segments[s] = (pass.Segments[s].FirstOp + held.Count, pass.Segments[s].Root);
+                }
+                pass.HeldPatchOps.Clear();
+                pass.HeldPatches.Clear();
+            }
             pass.Applying = true;
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
             var segment = -1;
+            var applied = 0;
             try
             {
                 for (var i = 0; i < pass.Ops.Count; i++)
@@ -794,13 +816,23 @@ namespace Velvet
                     while (segment + 1 < pass.Segments.Count && pass.Segments[segment + 1].FirstOp <= i) segment++;
                     pass.ApplyingRoot = segment >= 0 ? pass.Segments[segment].Root : null;
                     pass.Meets = 2 * (pass.Applied + i) + 1;
+                    var op = pass.Ops[i];
+                    if (parked && op.Kind is ReconcilePass.OpKind.PatchPre or ReconcilePass.OpKind.PatchPost
+                        or ReconcilePass.OpKind.PatchTail)
+                    {
+                        var heldPatch = op;
+                        heldPatch.Index = pass.HeldPatches.Count;
+                        pass.HeldPatches.Add(pass.Patches[op.Index]);
+                        pass.HeldPatchOps.Add(heldPatch);
+                        continue;
+                    }
+                    applied++;
                     try
                     {
-                        ApplyOp(pass, pass.Ops[i]);
+                        ApplyOp(pass, op);
                     }
                     catch (Exception exception)
                     {
-                        var op = pass.Ops[i];
                         var removed = op.Kind == ReconcilePass.OpKind.RemoveAt || op.Kind == ReconcilePass.OpKind.RemoveChild
                             ? op.Child
                             : null;
@@ -822,7 +854,7 @@ namespace Velvet
                 // op's, whose captures were held first, and an element's at 2g, whose failure is held as the wave routes,
                 // after it: it keeps its order against both.
                 pass.Meets = ReconcilePass.NoPlace;
-                pass.Applied += pass.Ops.Count;
+                pass.Applied += applied;
                 // MUTANT_SURVIVES(equivalent, line removed): ApplyingRoot is read only while Applying is set, and Apply
                 // writes it ahead of each op; the reset lets go of the fiber.
                 pass.ApplyingRoot = null;
@@ -1075,14 +1107,14 @@ namespace Velvet
 
         // Applies what the pass recorded and ends it. FinishPass of a range rendered outside any pass ends the context's
         // pass as well, which has nothing to apply: a pass records only while it is current.
-        internal static void EndRecording(ReconcilePass pass)
+        internal static void EndRecording(ReconcilePass pass, bool parked = false)
         {
             UnityEngine.Debug.Assert(s_current == null || ReferenceEquals(s_current, pass),
                 "A pass ended while another was recording or applying.");
             pass.Recording = false;
             try
             {
-                Apply(pass);
+                Apply(pass, parked);
             }
             finally
             {
