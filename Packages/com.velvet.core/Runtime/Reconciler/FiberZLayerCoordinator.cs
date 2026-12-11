@@ -862,9 +862,12 @@ namespace Velvet
             record.Swapped = false;
         }
 
-        // Moves a to b's index and b to a's, leaving every other child where it is.
+        // Moves a to b's index and b to a's, leaving every other child where it is. Where a pass is
+        // recording, the exchange is recorded with the pass's writes and the live list takes it at the
+        // commit; the sort below is for a settle outside any pass.
         private static void Exchange(VisualElement parent, VisualElement a, VisualElement b)
         {
+            if (ChildListWrites.RecordSwap(parent, a, b)) return;
             var rank = new Dictionary<VisualElement, int>(parent.hierarchy.childCount);
             for (var i = 0; i < parent.hierarchy.childCount; i++)
             {

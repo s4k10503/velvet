@@ -14,13 +14,15 @@ namespace Velvet
     // the pass (FiberWave), and a render that would have opened it completes or drops a segment of it instead.
     internal sealed class ReconcilePass
     {
-        internal enum OpKind : byte { Insert, RemoveAt, RemoveChild, PatchPre, PatchPost, PatchTail, Teardown, FiberBegin, FiberEnd, RefDetach }
+        internal enum OpKind : byte { Insert, RemoveAt, RemoveChild, PatchPre, PatchPost, PatchTail, Teardown, FiberBegin, FiberEnd, RefDetach, Swap }
 
         internal struct Op
         {
             internal VisualElement Container;
             internal VisualElement Caller;
             internal VisualElement Child;
+            // The element a Swap exchanges Child with, in the same container.
+            internal VisualElement Partner;
             // The deletion a Teardown runs.
             internal DeletionCommit? Deletion;
             // The turn a FiberBegin marks, where the teardowns of the deletions that run at it are attached.

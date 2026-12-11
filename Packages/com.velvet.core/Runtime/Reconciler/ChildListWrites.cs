@@ -731,6 +731,34 @@ namespace Velvet
             });
         }
 
+        // Records the exchange of two children of one container behind the writes recorded so far: the model
+        // takes the exchange at once, so a read during the rest of the walk answers the swapped order, and the
+        // live list takes it where the recorded writes apply. False where no pass is recording, or where the
+        // model does not hold both children, which leaves the caller to exchange them on the live list.
+        internal static bool RecordSwap(VisualElement parent, VisualElement a, VisualElement b)
+        {
+            if (s_current is not { Recording: true, Applying: false } pass) return false;
+            var rows = Synced(parent, -1);
+            var atA = rows.PhysicalIndexOf(a);
+            var atB = rows.PhysicalIndexOf(b);
+            if (atA < 0 || atB < 0 || atA == atB) return false;
+            var earlier = atA < atB ? a : b;
+            var later = atA < atB ? b : a;
+            var earlierIndex = Math.Min(atA, atB);
+            var laterIndex = Math.Max(atA, atB);
+            rows.Remove(later);
+            rows.Insert(earlierIndex, later, Classify(later));
+            rows.Remove(earlier);
+            rows.Insert(laterIndex, earlier, Classify(earlier));
+            Mark(pass, parent);
+            pass.Ops.Add(new ReconcilePass.Op
+            {
+                Container = parent, Child = a, Partner = b, Kind = ReconcilePass.OpKind.Swap,
+            });
+            Touch(parent);
+            return true;
+        }
+
         // An op recorded while the ops of a wave's pass apply belongs to the root whose op is applying.
         private static void RecordBehindApplyingRoot(ReconcilePass pass)
         {
@@ -1089,6 +1117,11 @@ namespace Velvet
                 if (pass.RunsTurnEnds) op.Fiber!.Reconciler?.Context.DetachReplacedRefAtItsTurn(op.Child, op.Fiber);
                 return;
             }
+            if (op.Kind == ReconcilePass.OpKind.Swap)
+            {
+                ApplySwap(op.Container, op.Child, op.Partner);
+                return;
+            }
             if (op.Kind >= ReconcilePass.OpKind.PatchPre)
             {
                 var patch = pass.Patches[op.Index];
@@ -1112,6 +1145,35 @@ namespace Velvet
                 s_open--;
             }
             if (op.Kind == ReconcilePass.OpKind.Insert) ForgetRemovalThrew(op.Child);
+        }
+
+        // Exchanges two children of the live list, leaving every other child where it is: the later one is
+        // taken out first and put at the earlier index, which shifts the earlier one up by one, and that one
+        // then goes to the later index. The model already holds the exchange (RecordSwap), so only the live
+        // list moves here.
+        private static void ApplySwap(VisualElement parent, VisualElement a, VisualElement b)
+        {
+            var atA = parent.hierarchy.IndexOf(a);
+            var atB = parent.hierarchy.IndexOf(b);
+            if (atA < 0 || atB < 0 || atA == atB) return;
+            var earlier = atA < atB ? a : b;
+            var later = atA < atB ? b : a;
+            var earlierIndex = Math.Min(atA, atB);
+            var laterIndex = Math.Max(atA, atB);
+            s_open++;
+            s_flight.Add(parent);
+            try
+            {
+                parent.hierarchy.RemoveAt(laterIndex);
+                parent.hierarchy.Insert(earlierIndex, later);
+                parent.hierarchy.RemoveAt(earlierIndex + 1);
+                parent.hierarchy.Insert(laterIndex, earlier);
+            }
+            finally
+            {
+                s_flight.RemoveAt(s_flight.Count - 1);
+                s_open--;
+            }
         }
 
         // Applies what the pass recorded and ends it. FinishPass of a range rendered outside any pass ends the context's
