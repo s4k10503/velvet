@@ -479,7 +479,8 @@ namespace Velvet
                 // A recorded op that throws has not stopped the rest from applying; the drains below still run, and the
                 // exception surfaces once they have.
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo? applyFailure = null;
-                var parked = HasPendingWork || _ctx.CurrentPass is { HasPendingWork: true };
+                var parked = HasPendingWork || _ctx.CurrentPass is { HasPendingWork: true }
+                    || _ctx.ParkedDiffParents.Count > 0;
                 try
                 {
                     _ctx.HostCommit.EndRecordedPass(parked);
