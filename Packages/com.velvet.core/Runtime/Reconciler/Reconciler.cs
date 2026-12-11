@@ -430,7 +430,10 @@ namespace Velvet
         // Moves the settles of the patches a parked slice held (ChildListWrites.Apply) out of the queue SettlePatched
         // drains, until the slice that completes the pass: a settle reads the class tables the held halves leave, so
         // it belongs with them. A staged patch's entry is the one its patcher queued with no class element of its
-        // own; an element patched at once queues its settle against its class element and is not held.
+        // own; an element patched at once queues its settle against its class element and is not held. A staged
+        // settle whose element stands in a parked parent is not held either: its relocation exchanges the element
+        // with a placeholder at the same physical index, so the parked diff's slot addressing stays valid, and
+        // before the halves were staged such a settle ran at every pass end, parked ones included.
         private void HoldStagedSettles()
         {
             var pending = _ctx.PendingSettles;
@@ -438,6 +441,8 @@ namespace Velvet
             {
                 var entry = pending[i];
                 if (entry.Patcher == null || entry.ClassElement != null) continue;
+                var parent = ChildListWrites.ParentOf(entry.Real);
+                if (parent != null && _ctx.IsParkedParent(parent)) continue;
                 pending.RemoveAt(i);
                 _ctx.Pass.HeldSettles.Insert(0, entry);
             }
