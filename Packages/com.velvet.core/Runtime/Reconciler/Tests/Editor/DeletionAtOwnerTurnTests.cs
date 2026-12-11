@@ -297,8 +297,7 @@ namespace Velvet.Tests
             return V.Div();
         }
 
-        // Holds a list whose row is a component that mounts its own wrapper element, which a deletion takes down where it is
-        // decided rather than where the pass applies its writes.
+        // Holds a list whose row is a component that mounts its own wrapper element.
         [Component]
         private static VNode HoldsAList(bool shown)
             => V.Fragment(shown
@@ -322,10 +321,10 @@ namespace Velvet.Tests
                 V.Component(HoldsAList, shown, key: "b"));
         }
 
-        // GREEN_ON_BASE(characterization): the base decides whether to defer once for the container, and a list's row keeps
-        // the whole deletion in the walk, in tree order.
+        // GREEN_ON_BASE(characterization): on the base the container's single deferral decision lets a wrapper-mounted
+        // list row hold the whole deletion in the walk, so the take-down still follows tree order.
         [Test]
-        public void Given_AComponentDeletedAheadOfAListWhoseRowCannotWait_When_BothAreDeleted_Then_TheComponentsDeletionRunsFirst()
+        public void Given_AComponentDeletedAheadOfAListWhoseRowMountsItsOwnWrapper_When_BothAreDeleted_Then_TheComponentsDeletionRunsFirst()
         {
             // Arrange
             var log = new EventLog();
@@ -343,6 +342,71 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("ins-x:A lay-x:A ins-x:R lay-x:R"));
+        }
+
+        private sealed record Versioned(string Name, int Version);
+
+        [Component]
+        private static VNode InsertionProbed(Versioned props)
+        {
+            var log = EventLog.UseLog();
+            Hooks.UseInsertionEffect(() =>
+            {
+                log.Add("ins:" + props.Name);
+                return () => log.Add("ins-x:" + props.Name);
+            }, new object[] { props.Version });
+            return V.Div();
+        }
+
+        // A deleted component whose own subtree holds the list, so a wrapper-mounted row sits inside its take-down.
+        [Component]
+        private static VNode DeletedWithAList()
+        {
+            EventLog.UseInsertionAndLayoutEffects("D", Array.Empty<object>());
+            return V.Div(children: new VNode[]
+            {
+                V.VirtualList(
+                    items: new[] { "R" },
+                    keySelector: item => item,
+                    itemHeight: 50f,
+                    renderer: item => V.Component(ListRow, new Named(item), key: item),
+                    overscan: 0),
+            });
+        }
+
+        // An updating sibling ahead of an element holding the component the same render deletes, both driven by
+        // the one state so the update and the deletion land in a single commit.
+        [Component]
+        private static VNode UpdatingSiblingBeforeAListHoldingDeletion()
+        {
+            var (phase, _) = EventLog.UseState("Phase", 0);
+            return V.Fragment(
+                V.Component(InsertionProbed, new Versioned("U", phase), key: "u"),
+                V.Div(children: new VNode[]
+                {
+                    phase == 0 ? V.Component(DeletedWithAList, key: "d") : null,
+                }));
+        }
+
+        [Test]
+        public void Given_AnUpdatingSiblingAheadOfAComponentWhoseSubtreeHoldsAListRow_When_TheSiblingUpdatesAndTheComponentIsDeletedInTheSameRender_Then_TheSiblingsInsertionDestroyAndCreateRunBeforeTheDeletedComponentsDestroys()
+        {
+            // Arrange
+            var log = new EventLog();
+            var root = new VisualElement();
+            using var mounted = V.Mount(root, log.Provide(V.Component(UpdatingSiblingBeforeAListHoldingDeletion)));
+            mounted.DrainForTest();
+            mounted.Root.Reconciler!.Context.VirtualListControllers[root.Q<ScrollView>()]
+                .UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Phase").Invoke(1);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("ins-x:U ins:U ins-x:D lay-x:D ins-x:R lay-x:R"));
         }
 
         [Test]
@@ -420,10 +484,10 @@ namespace Velvet.Tests
                 V.Component(HoldsAList, shown, key: "b"));
         }
 
-        // GREEN_ON_BASE(characterization): the base's one plan places a component that renders nothing at the row its
-        // slot names, so it is taken down in tree order.
+        // GREEN_ON_BASE(characterization): on the base a single plan for the container places the component that
+        // renders nothing at its named slot's row and takes it down in tree order.
         [Test]
-        public void Given_AComponentRenderingNothingDeletedAheadOfAListWhoseRowCannotWait_When_BothAreDeleted_Then_TheComponentsDeletionRunsFirst()
+        public void Given_AComponentRenderingNothingDeletedAheadOfAListWhoseRowMountsItsOwnWrapper_When_BothAreDeleted_Then_TheComponentsDeletionRunsFirst()
         {
             // Arrange
             var log = new EventLog();

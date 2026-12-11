@@ -50,6 +50,8 @@ namespace Velvet
         private bool _queued;
         private bool _executed;
         private bool _walkOver;
+        private bool _recorded;
+        private bool _inPool;
 
         // A container reconcile's deletion: Begin, each old leaf it removes in order, Run, and End after the removals,
         // or where an abort skipped them. Occupants are the container's old leaves, the first at slotStart.
@@ -61,6 +63,7 @@ namespace Velvet
             int slotStart, OldSlotOccupants? occupants, TurnAnchor? anchor = null)
         {
             var commit = s_pool.Count > 0 ? s_pool.Pop() : new DeletionCommit();
+            commit._inPool = false;
             commit.Ctx = ctx;
             commit._cleaner = cleaner;
             commit._container = container;
@@ -97,10 +100,9 @@ namespace Velvet
         }
 
         // Whether the deletion runs where the pass applies its recorded writes (Teardown) rather than where it is decided.
-        // It keeps the immediate path where a fiber's unmount reconciles its own rows (a wrapper-mounted fiber with a
-        // tree), where a Portal under a root has the container itself for its target, whose range follows the
-        // container's own rows (HostCommitQueue.FollowOwnRows), and where a Portal's target is inside a root, which
-        // takes its rows with it.
+        // It keeps the immediate path where a Portal under a root has the container itself for its target, whose range
+        // follows the container's own rows (HostCommitQueue.FollowOwnRows), and where a Portal's target is inside a
+        // root, which takes its rows with it.
         internal bool CanDefer()
         {
             foreach (var placeholder in _portalsUnderRoots)
@@ -108,10 +110,6 @@ namespace Velvet
                 if (!Ctx.PortalState.TryGetValue(placeholder, out var portal)) continue;
                 var target = portal.Target;
                 if (target != null && (ReferenceEquals(target, _container) || IsUnderARoot(target))) return false;
-            }
-            foreach (var fiber in _fibers)
-            {
-                if (!fiber.IsInlineMounted && fiber.MountPoint != null && fiber.PreviousTree != null) return false;
             }
             return true;
         }
@@ -196,7 +194,8 @@ namespace Velvet
             if (!_deferred || _queued) return;
             _queued = true;
             Ctx.ComponentRegistry.HideFibers(_fibers);
-            if (!ChildListWrites.RecordTeardown(this, _anchor)) Teardown();
+            if (ChildListWrites.RecordTeardown(this, _anchor)) _recorded = true;
+            else Teardown();
             foreach (var (target, row, owner) in _portalRows) Ctx.HostCommit.RemoveRow(target, row, owner);
         }
 
@@ -208,7 +207,9 @@ namespace Velvet
             _walkOver = true;
             if (!_deferred) End();
             else if (!_queued) Queue();
-            else if (_executed) End();
+            // A recorded commit is still held by its anchor: only the teardown call that consumes
+            // that reference, or a later Complete once it has been consumed, may return it to the pool.
+            else if (_executed && !_recorded) End();
         }
 
         // What the recorded writes up to this one made room for: the plan's take-downs, the cleanup of each registered
@@ -217,8 +218,16 @@ namespace Velvet
         // the layout commit is, which TeardownDepth selects.
         internal void Teardown()
         {
-            // MUTANT_SURVIVES(equivalent, guard removed): Apply runs each op once, and Queue records the op only the first time it is asked.
-            if (_executed) return;
+            if (_inPool) return;
+            // This call consumes the recorded reference, if it is the recorded one: afterwards no
+            // anchor holds the commit, so returning it to the pool is safe again.
+            var recorded = _recorded;
+            _recorded = false;
+            if (_executed)
+            {
+                if (recorded && _walkOver) End();
+                return;
+            }
             _executed = true;
             var ctx = Ctx;
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
@@ -329,7 +338,11 @@ namespace Velvet
 
         internal void End()
         {
+            // An instance already in the pool must not be pushed again: two Begin calls handing out one instance
+            // would let one deletion's ending clear another deletion that is still queued.
+            if (_inPool) return;
             Clear();
+            _inPool = true;
             s_pool.Push(this);
         }
 
@@ -560,6 +573,7 @@ namespace Velvet
             _queued = false;
             _executed = false;
             _walkOver = false;
+            _recorded = false;
             // MUTANT_SURVIVES(equivalent): a walk left flagged walks rows that need no walk (WalksRows).
             _startsInsideARow = false;
         }
