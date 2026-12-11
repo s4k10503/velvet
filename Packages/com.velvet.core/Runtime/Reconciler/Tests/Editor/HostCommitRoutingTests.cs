@@ -121,7 +121,9 @@ namespace Velvet.Tests
 
         // The methods that read only a child list, or write one, and so answer from the row model and record a write
         // behind the ones recorded already. Realign (the engine's layout list) and HierarchySort (the order of the live
-        // list) act on the live list, and none is listed, nor is Exchange, which ends in HierarchySort.
+        // list) act on the live list, and neither is listed. The scan below reads each listed method's own calls only,
+        // so listing the two relocators pins their bodies against a direct call to an applier; Exchange, which a
+        // relocator reaches and which ends in HierarchySort, is not itself scanned.
         private static readonly (Type Type, string Method)[] ModelSites =
         {
             (typeof(ChildListWrites), "InsertCore"),
@@ -132,6 +134,8 @@ namespace Velvet.Tests
             (typeof(ChildListWrites), nameof(ChildListWrites.Clear)),
             (typeof(FiberClipPathApplier), "WrapClipPathInPlace"),
             (typeof(WrapperInfrastructure), nameof(WrapperInfrastructure.RemoveWrapperRestoreInner)),
+            (typeof(FiberZLayerCoordinator), "RelocateFromOrdinarySlot"),
+            (typeof(FiberZLayerCoordinator), "RelocateToOrdinarySlot"),
         };
 
         private static readonly HashSet<string> Appliers = new() { "Apply", "HierarchySort" };
