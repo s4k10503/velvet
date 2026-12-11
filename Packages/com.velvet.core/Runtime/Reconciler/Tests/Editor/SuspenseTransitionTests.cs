@@ -68,6 +68,8 @@ namespace Velvet.Tests
             Assert.That(s_hostFiber.IsTransitionPending, Is.True);
         }
 
+        // GREEN_ON_BASE(characterization): the merge base already logs no cleanup and no ref detach when a
+        // transition suspends a revealed primary; this case keeps that from regressing.
         [Test]
         public void Given_ARevealedPrimary_When_ATransitionSuspendsIt_Then_NoCleanupAndNoRefDetachIsLogged()
         {
