@@ -786,25 +786,7 @@ namespace Velvet
         // parked slice is visible, as no effect of it runs, and the held ops apply ahead of the completing slice's.
         private static void Apply(ReconcilePass pass, bool parked)
         {
-            if (pass.HeldPatchOps.Count > 0)
-            {
-                var offset = pass.Patches.Count;
-                pass.Patches.AddRange(pass.HeldPatches);
-                var held = new List<ReconcilePass.Op>(pass.HeldPatchOps.Count);
-                foreach (var op in pass.HeldPatchOps)
-                {
-                    var moved = op;
-                    moved.Index += offset;
-                    held.Add(moved);
-                }
-                pass.Ops.InsertRange(0, held);
-                for (var s = 0; s < pass.Segments.Count; s++)
-                {
-                    pass.Segments[s] = (pass.Segments[s].FirstOp + held.Count, pass.Segments[s].Root);
-                }
-                pass.HeldPatchOps.Clear();
-                pass.HeldPatches.Clear();
-            }
+            PrependHeldPatches(pass);
             pass.Applying = true;
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
             var segment = -1;
@@ -817,8 +799,7 @@ namespace Velvet
                     pass.ApplyingRoot = segment >= 0 ? pass.Segments[segment].Root : null;
                     pass.Meets = 2 * (pass.Applied + i) + 1;
                     var op = pass.Ops[i];
-                    if (parked && op.Kind is ReconcilePass.OpKind.PatchPre or ReconcilePass.OpKind.PatchPost
-                        or ReconcilePass.OpKind.PatchTail)
+                    if (parked && IsPatchOp(op.Kind))
                     {
                         var heldPatch = op;
                         heldPatch.Index = pass.HeldPatches.Count;
@@ -877,6 +858,33 @@ namespace Velvet
                 s_nested.Clear();
             }
             first?.Throw();
+        }
+
+        private static bool IsPatchOp(ReconcilePass.OpKind kind) => kind is ReconcilePass.OpKind.PatchPre
+            or ReconcilePass.OpKind.PatchPost or ReconcilePass.OpKind.PatchTail;
+
+        // Puts the patch ops an earlier slice of this pass held at the head of its ops, re-indexed into the
+        // pass's patches: they were recorded ahead of every op the completing slice recorded, so they apply
+        // ahead of them, and each segment's first op shifts by the count put in front of it.
+        private static void PrependHeldPatches(ReconcilePass pass)
+        {
+            if (pass.HeldPatchOps.Count == 0) return;
+            var offset = pass.Patches.Count;
+            pass.Patches.AddRange(pass.HeldPatches);
+            var held = new List<ReconcilePass.Op>(pass.HeldPatchOps.Count);
+            foreach (var op in pass.HeldPatchOps)
+            {
+                var moved = op;
+                moved.Index += offset;
+                held.Add(moved);
+            }
+            pass.Ops.InsertRange(0, held);
+            for (var s = 0; s < pass.Segments.Count; s++)
+            {
+                pass.Segments[s] = (pass.Segments[s].FirstOp + held.Count, pass.Segments[s].Root);
+            }
+            pass.HeldPatchOps.Clear();
+            pass.HeldPatches.Clear();
         }
 
         // Files the failure of a removal recorded with an owner under it (FileUnderTheOwner), that of an
