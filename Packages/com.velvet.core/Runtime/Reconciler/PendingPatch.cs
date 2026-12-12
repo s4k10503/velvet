@@ -23,6 +23,14 @@ namespace Velvet
             ClipActive = false;
             LayoutId = null;
             Timing = default;
+            Motion = default;
+        }
+
+        internal PendingPatch(FiberNodePatcher patcher, VisualElement element, VNode? oldNode, VNode? newNode, int serial,
+            FiberNodePatcher.MotionSelfPatch motion)
+            : this(patcher, element, oldNode, newNode, serial)
+        {
+            Motion = motion;
         }
 
         internal PendingPatch(FiberNodePatcher patcher, VisualElement element, string[] oldClasses, string[] newClasses,
@@ -38,6 +46,7 @@ namespace Velvet
             ClipActive = clipActive;
             LayoutId = null;
             Timing = default;
+            Motion = default;
         }
 
         internal PendingPatch(FiberNodePatcher patcher, VisualElement element, string layoutId, LayoutIdTiming timing, int serial)
@@ -54,6 +63,7 @@ namespace Velvet
             ClipActive = false;
             LayoutId = layoutId;
             Timing = timing;
+            Motion = default;
         }
 
         internal FiberNodePatcher Patcher { get; }
@@ -66,5 +76,8 @@ namespace Velvet
         internal bool ClipActive { get; }
         internal string? LayoutId { get; }
         internal LayoutIdTiming Timing { get; }
+        // The Motion half's recorded state, carried only by a Motion patch's two ops: the sync class arrays its
+        // first half diffs and the play its second half starts, which neither node carries.
+        internal FiberNodePatcher.MotionSelfPatch Motion { get; }
     }
 }
