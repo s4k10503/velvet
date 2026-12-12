@@ -108,6 +108,9 @@ namespace Velvet
     {
         private readonly List<SuspenseRender> _hooks = new();
         private readonly List<SubsumedRender> _subsumed = new();
+        // Restores for registry entries a catch hid during the segment, newest last: Abandon runs them, Close
+        // discards them, and a held journal keeps them for its Close, as it keeps the segment's renders.
+        private readonly List<Action> _hiddenRestores = new();
         // What each fiber and tenancy held before the pass first wrote it. The write sites are the setters of
         // ComponentFiber.MountSlotStart, MountSlotCount, PreviousTree, PendingOldTree, OwningPortalPlaceholder and
         // the members of FiberBoundaryState, and of InlineTenancy.ShiftedRows, so a new write site of one of those
@@ -123,6 +126,7 @@ namespace Velvet
         // Where the open segment's renders start in _hooks and _subsumed, which Abandon takes back to.
         private int _hooksAtSegment;
         private int _subsumedAtSegment;
+        private int _hiddenAtSegment;
 
         internal bool IsOpen => _owner != null;
 
@@ -135,6 +139,7 @@ namespace Velvet
             _owner = owner;
             _hooksAtSegment = _hooks.Count;
             _subsumedAtSegment = _subsumed.Count;
+            _hiddenAtSegment = _hiddenRestores.Count;
             return true;
         }
 
@@ -146,6 +151,14 @@ namespace Velvet
 
         // A held journal keeps what the segment recorded for Close.
         internal void EndSegment() => _owner = null;
+
+        // Called by the registry as it hides a fiber for a boundary catch, with the restore that puts the
+        // fiber's entry back. Outside an open segment there is no Abandon to run it, so nothing is recorded.
+        internal void RecordHiddenRestore(Action restore)
+        {
+            if (_owner == null) return;
+            _hiddenRestores.Add(restore);
+        }
 
         internal void RecordHooks(SuspenseRender render) => _hooks.Add(render);
 
@@ -235,6 +248,7 @@ namespace Velvet
             {
                 _hooks.Clear();
                 _subsumed.Clear();
+                _hiddenRestores.Clear();
                 _slots.Clear();
                 _shiftedRows.Clear();
                 _trees.Clear();
@@ -273,6 +287,9 @@ namespace Velvet
             }
             _hooks.RemoveRange(_hooksAtSegment, _hooks.Count - _hooksAtSegment);
             _subsumed.RemoveRange(_subsumedAtSegment, _subsumed.Count - _subsumedAtSegment);
+            // Newest first, so a fiber hidden twice in the segment ends at the entry it held before the first.
+            for (var i = _hiddenRestores.Count - 1; i >= _hiddenAtSegment; i--) _hiddenRestores[i]();
+            _hiddenRestores.RemoveRange(_hiddenAtSegment, _hiddenRestores.Count - _hiddenAtSegment);
         }
 
         private static void DropStagedHandles(ComponentFiber fiber)

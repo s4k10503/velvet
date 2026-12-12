@@ -1582,11 +1582,17 @@ namespace Velvet
             if (added == null) return;
             var old = new HashSet<ComponentFiber>(walk.OldFibers);
             ComponentFiber.BeginDeletion(added.FindAll(fiber => !old.Contains(fiber)));
+            List<ComponentFiber>? left = null;
             foreach (var fiber in added)
             {
                 walk.NewFibers.Remove(fiber);
                 if (!old.Contains(fiber)) _ctx.ComponentRegistry.DisposeAndRemove(fiber);
+                else (left ??= new List<ComponentFiber>()).Add(fiber);
             }
+            // The old fibers the failed output reused stay for the deletion of the container that holds
+            // them, but registered they would be paired with the fallback's nodes as that fallback expands
+            // next, so they are hidden for the catch, with the journal holding what the hide removed.
+            if (left != null) _ctx.ComponentRegistry.HideFibersForACatch(left);
         }
 
         // FiberKeying.ComponentChild restarts SlotPath here, so the descendants' slotKeys are scoped to
