@@ -472,6 +472,73 @@ namespace Velvet
             foreach (var fiber in fibers) Hide(fiber);
         }
 
+        // Hides the fibers a boundary's failed output left registered, so the fallback expanded next cannot
+        // pair a node with one of them and take its state. Each hide is journaled with the entry it removed:
+        // a pass that is abandoned instead of committing puts the entries back, since no deletion of the
+        // container that holds them runs on that path and a hidden fiber would be reached by nothing.
+        // A pass that commits needs no restore: the deletion that takes the fibers down finds them in its
+        // container's old-fiber list, not in the registry.
+        internal void HideFibersForACatch(List<ComponentFiber> fibers)
+        {
+            foreach (var fiber in fibers)
+            {
+                if (_inlineFiberToKey.TryGetValue(fiber, out var key))
+                {
+                    var hidden = fiber;
+                    var hiddenKey = key;
+                    Hide(fiber);
+                    _ctx.Pass.Journal.RecordHiddenRestore(() => RestoreInline(hidden, hiddenKey));
+                }
+                else if (_wrapperFiberInfo.TryGetValue(fiber, out var info))
+                {
+                    var hidden = fiber;
+                    var hiddenInfo = info;
+                    Hide(fiber);
+                    _ctx.Pass.Journal.RecordHiddenRestore(() => RestoreWrapper(hidden, hiddenInfo));
+                }
+            }
+        }
+
+        private void RestoreInline(
+            ComponentFiber fiber,
+            (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity) key)
+        {
+            // A fallback fiber still registered at the key owns it now; the hidden fiber stays hidden and
+            // leaves with the walk that kept the fallback.
+            if (fiber.IsDisposed || _inlineFiberToKey.ContainsKey(fiber) || _inlineInstances.ContainsKey(key)) return;
+            _inlineInstances[key] = fiber;
+            _inlineFiberToKey[fiber] = key;
+            IndexUnderOwningPortal(fiber);
+            RetainExplicitPositionKey(key.positionKey);
+            if (key.container != null)
+            {
+                if (!_tenancies.TryGetValue(key.container, out var tenancy))
+                {
+                    tenancy = new InlineTenancy(_ctx.Pass.Journal);
+                    _tenancies[key.container] = tenancy;
+                }
+                tenancy.Fibers.Add(fiber);
+            }
+            if (key.parentFiber != null)
+            {
+                var counted = (key.parentFiber, key.portalScope, key.positionKey, key.identity);
+                _inlineKeyCounts[counted] = _inlineKeyCounts.TryGetValue(counted, out var count) ? count + 1 : 1;
+                if (!_parentToInlineFibers.TryGetValue(key.parentFiber, out var siblings))
+                {
+                    siblings = new HashSet<ComponentFiber>();
+                    _parentToInlineFibers[key.parentFiber] = siblings;
+                }
+                siblings.Add(fiber);
+            }
+        }
+
+        private void RestoreWrapper(ComponentFiber fiber, (VisualElement wrapper, object identity) info)
+        {
+            if (fiber.IsDisposed || _wrapperFiberInfo.ContainsKey(fiber) || _wrapperIndex.ContainsKey(info.wrapper)) return;
+            _wrapperIndex[info.wrapper] = fiber;
+            _wrapperFiberInfo[fiber] = info;
+        }
+
         // Hiding before the fiber's own cascade waits for Unmount to stop reconciling its rows during the walk.
         private void Hide(ComponentFiber fiber)
         {
