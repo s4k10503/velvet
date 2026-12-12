@@ -878,6 +878,22 @@ namespace Velvet
             var (syncOld, syncNew, onSwap) = ResolveInlineHold(element, newNode.ClassNames,
                 new MotionAppliedClassSet(appliedOld, oldVariantClasses),
                 new MotionAppliedClassSet(appliedNew, newVariantClasses), playedTransition, extraDelaySec);
+            if (onSwap != null && patch.Staged)
+            {
+                // A patch that creates an inline hold keeps the immediate path: the play the recorded second
+                // half would start registers the hold's swap as the element's pending enter, and a presence
+                // enter dispatch later in this same walk completes an instant enter off that registration
+                // (its completion callback reads IsSwapPending for the hold), so registering it at the commit
+                // would invert the order the dispatch reads. The landing deferred above runs here instead;
+                // it reads the pending-enter state the hold resolution only reads too, and writes values the
+                // hold's class arrays do not depend on, so the swap of their order is inert.
+                patch.Staged = false;
+                if (playedTransition != null)
+                {
+                    _ctx.StyleAnimationScheduler.LandNamedProperties(element, newVariantClasses,
+                        playedTransition, extraDelaySec);
+                }
+            }
             // Keep an entry only while a variant is applied; drop it when a variant→no-variant transition happens
             // (the diff above still uses the stored old classes to REMOVE the now-stale variant utilities).
             if (variantApplied)
