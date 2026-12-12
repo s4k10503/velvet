@@ -160,6 +160,19 @@ namespace Velvet
             _hiddenRestores.Add(restore);
         }
 
+        internal int MarkHiddenRestores() => _hiddenRestores.Count;
+
+        // Runs and drops the restores recorded since the mark, newest first. A catch whose fallback never
+        // commits calls this as its signal leaves for a boundary above: that boundary unmounts its shown
+        // rows through a reconcile whose old side is rebuilt from the registry, so a fiber left hidden
+        // would be invisible to the unmount that is supposed to take it down.
+        internal void RestoreHiddenSince(int mark)
+        {
+            if (mark < 0 || mark > _hiddenRestores.Count) return;
+            for (var i = _hiddenRestores.Count - 1; i >= mark; i--) _hiddenRestores[i]();
+            _hiddenRestores.RemoveRange(mark, _hiddenRestores.Count - mark);
+        }
+
         internal void RecordHooks(SuspenseRender render) => _hooks.Add(render);
 
         internal void RecordHooks(List<SuspenseRender> renders) => _hooks.AddRange(renders);
@@ -288,8 +301,7 @@ namespace Velvet
             _hooks.RemoveRange(_hooksAtSegment, _hooks.Count - _hooksAtSegment);
             _subsumed.RemoveRange(_subsumedAtSegment, _subsumed.Count - _subsumedAtSegment);
             // Newest first, so a fiber hidden twice in the segment ends at the entry it held before the first.
-            for (var i = _hiddenRestores.Count - 1; i >= _hiddenAtSegment; i--) _hiddenRestores[i]();
-            _hiddenRestores.RemoveRange(_hiddenAtSegment, _hiddenRestores.Count - _hiddenAtSegment);
+            RestoreHiddenSince(_hiddenAtSegment);
         }
 
         private static void DropStagedHandles(ComponentFiber fiber)

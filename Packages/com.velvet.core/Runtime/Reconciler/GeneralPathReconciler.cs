@@ -1442,6 +1442,7 @@ namespace Velvet
             fibersBefore.UnionWith(walk.NewFibers);
             var claimsBefore = walk.CopyComponentKeyClaims();
             BoundaryCaughtSignal? caught = null;
+            var hiddenAtCatch = -1;
             try
             {
                 boundary.CatchesInTheWalk = true;
@@ -1467,6 +1468,7 @@ namespace Velvet
                 RollbackCommitTo(commit, preCount, fibersBefore, walk.NewFibers);
                 _ctx.PendingCompletions.RemoveRange(
                     completionsBefore, _ctx.PendingCompletions.Count - completionsBefore);
+                hiddenAtCatch = _ctx.Pass.Journal.MarkHiddenRestores();
                 DisposingFailedOutputOf(boundary, () => DropFibersTheFailedOutputAdded(walk, fibersBefore));
                 // A boundary above that caught an error out of the disposal has replaced this one with its fallback.
                 if (boundary.IsDisposed) return;
@@ -1484,11 +1486,14 @@ namespace Velvet
                 }
                 catch (BoundaryCaughtSignal above)
                 {
+                    _ctx.Pass.Journal.RestoreHiddenSince(hiddenAtCatch);
                     FiberErrorBoundary.HandTheSwapsCapturesTo(above, _ctx, boundary, takedownFrom);
                     throw;
                 }
                 catch (FiberSuspendSignal) when (_ctx.SuspensePrimaryDepth == 0)
                 {
+                    // No restore here: the suspend unwinds the pass, whose Abandon runs the segment's
+                    // restores, and the held catch shows its fallback only after that.
                     FiberErrorBoundary.HoldTheCatch(boundary, caught);
                     throw;
                 }
@@ -1514,6 +1519,7 @@ namespace Velvet
             }
             catch (BoundaryCaughtSignal above) when (caught != null && !ReferenceEquals(above, caught))
             {
+                _ctx.Pass.Journal.RestoreHiddenSince(hiddenAtCatch);
                 // A catch above replaces this boundary too, so what the swaps below it took down goes on with that catch.
                 above.Carry(caught);
                 throw;
