@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed among the 156 case(s) that ran the site: Given_ARecordedInsertAheadOfAChild_When_TheContainerIsCleared_Then_TheInsertedChildIsNotLeftBehind",
+ "file": "35743cbd2902adcfa3745f20099313954f2bfb874c7d2345d55297d444ff820a",
+ "killers": [
+  {
+   "case": "Velvet.Tests.RecordedChildListWritesTests.Given_ARecordedInsertAheadOfAChild_When_TheContainerIsCleared_Then_TheInsertedChildIsNotLeftBehind",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RecordedChildListWritesTests.cs": "6bdc4cf2e1a9033166c485204308fc513acb891175a840cc97c2bef8d28e976a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowModelAccess.cs": "c9281ca1bc8930756e7b643acf56772495143054fc02c02792727059325b4674"
+   }
+  }
+ ],
+ "measured_by": "48921778143",
+ "mutant": {
+  "after": ">",
+  "before": ">=",
+  "column": 55,
+  "line": 712,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": [
+   "arithmetic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "49a4f5213eb1ffabf66f5e14537d364860d5865ddac62933e5dbab09e6787f3e",
+ "verdict": "killed"
+}

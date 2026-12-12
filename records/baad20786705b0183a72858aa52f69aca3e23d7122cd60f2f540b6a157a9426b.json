@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 169 case(s) that ran the site: Given_AMemoizedComponentParkedInAPrimaryItsSuspenseHid_When_FramesPassAndTheSuspenseReveals_Then_ARowItsPassReachesReadsTheProvidersValue",
+ "file": "893a767362e53dc4c57e91f58aea0b89ff7172d9f1faeb70c97432d37bb89264",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ParkedPassResumeTests.Given_AMemoizedComponentParkedInAPrimaryItsSuspenseHid_When_FramesPassAndTheSuspenseReveals_Then_ARowItsPassReachesReadsTheProvidersValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ParkedPassResumeTests.cs": "d2ad7e4f2a2d84a85a0df87e583ec3df0e5be9c20f13c61da83494e1c5c06727",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "48921778143",
+ "mutant": {
+  "after": ";",
+  "before": "HeldPatchOps.Clear();",
+  "column": 12,
+  "line": 158,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilePass.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "49a4f5213eb1ffabf66f5e14537d364860d5865ddac62933e5dbab09e6787f3e",
+ "verdict": "killed"
+}
