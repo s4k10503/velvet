@@ -68,6 +68,25 @@ namespace Velvet.Tests
             Assert.That(s_hostFiber.IsTransitionPending, Is.True);
         }
 
+        // GREEN_ON_BASE(characterization): the merge base already logs no cleanup and no ref detach when a
+        // transition suspends a revealed primary; this case keeps that from regressing.
+        [Test]
+        public void Given_ARevealedPrimary_When_ATransitionSuspendsIt_Then_NoCleanupAndNoRefDetachIsLogged()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(_root, log.Provide(V.Component(ProbedHostRender, key: "host")));
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            s_start.Invoke(() => s_setKey.Invoke(1));
+            FlushTwice(mounted);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(""));
+        }
+
         [Test]
         public void Given_ATransitionThatSuspendedARevealedPrimary_When_TheResourceResolves_Then_TheNewContentIsShown()
         {
@@ -423,6 +442,37 @@ namespace Velvet.Tests
         {
             Hooks.UseFallback(_ => V.Label(text: "errors-fallback"));
             return V.Component(HostRender, key: "host");
+        }
+
+        [Component]
+        private static VNode ProbedHostRender()
+        {
+            s_hostFiber = FiberAmbientStack.Current;
+            var (key, setKey) = Hooks.UseState(0);
+            var (_, start) = Hooks.UseTransition();
+            s_setKey = setKey;
+            s_start = start;
+            return V.Div(children: new VNode[]
+            {
+                V.Suspense(
+                    fallback: V.Label(text: "loading"),
+                    children: new VNode[] { V.Component(ProbedReaderRender, key, key: "reader") }),
+            });
+        }
+
+        [Component]
+        private static VNode ProbedReaderRender(int key)
+        {
+            EventLog.UseInsertionAndLayoutEffects("P", new object[] { 0 });
+            var probedRef = EventLog.UseRefCallback<VisualElement>("P");
+            var value = Hooks.Use<int>(_ =>
+            {
+                if (key == 0) return VelvetTask.FromResult(0);
+                var source = new VelvetTaskCompletionSource<int>();
+                s_sources.Add(source);
+                return source.Task;
+            }, key);
+            return V.Div(refCallback: probedRef, children: new VNode[] { V.Label(text: "value:" + value) });
         }
 
         [Component]

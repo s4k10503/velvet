@@ -52,7 +52,7 @@ namespace Velvet.Tests
             return null;
         }
 
-        // GREEN_ON_BASE(characterization): the base's walkers write no child list themselves either; the case is on trial for the shared table beside it that changed.
+        // GREEN_ON_BASE(characterization): on the base the walkers also write no child list themselves, so this case restates that routing while the model site table beside it grows.
         [Test]
         public void Given_TheWalkersOfAReconcile_When_TheirCallsAreRead_Then_NoneWritesAChildListItself()
         {
@@ -90,7 +90,7 @@ namespace Velvet.Tests
             return false;
         }
 
-        // GREEN_ON_BASE(characterization): the base's cleaner reaches the removal only through the queue as well; the case is on trial for the shared table beside it that changed.
+        // GREEN_ON_BASE(characterization): on the base the cleaner also reaches a removed row's removal only through the queue, so this case restates that routing while the model site table beside it grows.
         [Test]
         public void Given_TheCleanerOfARemovedRow_When_ItsCallsAreRead_Then_ItWritesTheRowsRemovalOnlyThroughTheQueue()
         {
@@ -121,7 +121,9 @@ namespace Velvet.Tests
 
         // The methods that read only a child list, or write one, and so answer from the row model and record a write
         // behind the ones recorded already. Realign (the engine's layout list) and HierarchySort (the order of the live
-        // list) act on the live list, and none is listed, nor is Exchange, which ends in HierarchySort.
+        // list) act on the live list, and neither is listed. The scan below reads each listed method's own calls only,
+        // so listing the two relocators pins their bodies against a direct call to an applier; Exchange, which a
+        // relocator reaches and which ends in HierarchySort, is not itself scanned.
         private static readonly (Type Type, string Method)[] ModelSites =
         {
             (typeof(ChildListWrites), "InsertCore"),
@@ -132,11 +134,13 @@ namespace Velvet.Tests
             (typeof(ChildListWrites), nameof(ChildListWrites.Clear)),
             (typeof(FiberClipPathApplier), "WrapClipPathInPlace"),
             (typeof(WrapperInfrastructure), nameof(WrapperInfrastructure.RemoveWrapperRestoreInner)),
+            (typeof(FiberZLayerCoordinator), "RelocateFromOrdinarySlot"),
+            (typeof(FiberZLayerCoordinator), "RelocateToOrdinarySlot"),
         };
 
         private static readonly HashSet<string> Appliers = new() { "Apply", "HierarchySort" };
 
-        // GREEN_ON_BASE(characterization): the base's model sites call neither name the set keeps.
+        // GREEN_ON_BASE(characterization): on the base none of the model sites, now including the clip-path wrapper sites and the two z-layer relocators, calls an applier name the set keeps in its own body.
         [Test]
         public void Given_TheSitesThatAnswerFromTheRowModel_When_TheirCallsAreRead_Then_NoneAppliesTheRecordedWrites()
         {
@@ -176,7 +180,7 @@ namespace Velvet.Tests
             nameof(BackdropFilterLayer) + "." + nameof(BackdropFilterLayer.DrainPendingPlacements),
         };
 
-        // GREEN_ON_BASE(characterization): the base applies the recorded writes ahead of the writers FinishPass names as well; the case is on trial for the shared table beside it that changed.
+        // GREEN_ON_BASE(characterization): on the base FinishPass also applies the recorded writes before the writers it names, so this case restates that ordering while the model site table beside it grows.
         [Test]
         public void Given_FinishPass_When_ItsCallsAreRead_Then_TheRecordedWritesAreAppliedBeforeTheWritersItNames()
         {

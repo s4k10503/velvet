@@ -14,13 +14,15 @@ namespace Velvet
     // the pass (FiberWave), and a render that would have opened it completes or drops a segment of it instead.
     internal sealed class ReconcilePass
     {
-        internal enum OpKind : byte { Insert, RemoveAt, RemoveChild, PatchPre, PatchPost, PatchTail, Teardown, FiberBegin, FiberEnd, RefDetach }
+        internal enum OpKind : byte { Insert, RemoveAt, RemoveChild, PatchPre, PatchPost, PatchTail, Teardown, FiberBegin, FiberEnd, RefDetach, Swap }
 
         internal struct Op
         {
             internal VisualElement Container;
             internal VisualElement Caller;
             internal VisualElement Child;
+            // The element a Swap exchanges Child with, in the same container.
+            internal VisualElement Partner;
             // The deletion a Teardown runs.
             internal DeletionCommit? Deletion;
             // The turn a FiberBegin marks, where the teardowns of the deletions that run at it are attached.
@@ -37,6 +39,17 @@ namespace Velvet
 
         internal readonly List<Op> Ops = new();
         internal readonly List<PendingPatch> Patches = new();
+        // The patch ops a slice that parked held back, with their patches, in the order recorded: they apply ahead
+        // of the ops of the slice that completes the pass, and the settles of the elements they patch are held
+        // beside them (HeldSettles), since a settle reads the class tables the held halves leave. A pass that is
+        // dropped instead drops them with it (Drop).
+        internal readonly List<Op> HeldPatchOps = new();
+        internal readonly List<PendingPatch> HeldPatches = new();
+        internal readonly List<ReconcilerContext.QueuedSettle> HeldSettles = new();
+        // Whether a diff has parked since this pass began recording: the park that holds a slice's patches is
+        // one the recording itself made, not one an earlier pass left standing, whose presence must not hold
+        // an unrelated pass that finishes while it waits. BeginRecording clears it.
+        internal bool ParkedWhileRecording;
         // Where the model holds each child a recorded write touched; null where the write took it out.
         internal readonly Dictionary<VisualElement, VisualElement?> PendingParent = new();
         // Each container a recorded write touched, with the count this pass added to its model's Pending, which is
@@ -140,6 +153,12 @@ namespace Velvet
             else Journal.Close();
         }
 
-        internal void Drop() => Journal.Abandon();
+        internal void Drop()
+        {
+            HeldPatchOps.Clear();
+            HeldPatches.Clear();
+            HeldSettles.Clear();
+            Journal.Abandon();
+        }
     }
 }

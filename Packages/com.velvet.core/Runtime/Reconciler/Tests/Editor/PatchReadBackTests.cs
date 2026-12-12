@@ -325,5 +325,32 @@ namespace Velvet.Tests
             // Assert
             Assert.That(seen, Is.EqualTo("Truebefore"));
         }
+
+        // GREEN_ON_BASE(characterization): the base drops a recorded patch of an element cleaned after the patch was recorded.
+        // The case pins that phase gate: a cleanup in the walk writes at once, so a staged write recorded before it must
+        // not land on the element afterwards, where it may already serve a new tenant.
+        [Test]
+        public void Given_ARecordedPatchOfAnElement_When_TheElementIsCleanedBeforeThePassApplies_Then_TheStagedClassNeverLands()
+        {
+            // Arrange
+            var before = ClassTree("p-1");
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
+            var box = _root.Q<VisualElement>("box");
+            var patcher = new FiberNodePatcher(_reconciler.Context);
+            var pending = new PendingPatch(patcher, box,
+                new ElementNode { Name = "box", ClassNames = new[] { "p-1" } },
+                new ElementNode { Name = "box", ClassNames = new[] { "p-1", "rounded" } },
+                _reconciler.Context.CleanupSerial);
+            var pass = _reconciler.Context.Pass;
+            ChildListWrites.BeginRecording(pass);
+            ChildListWrites.RecordPatchPre(pending);
+            _reconciler.Context.ClearElementSideTables(box);
+
+            // Act
+            ChildListWrites.EndRecording(pass);
+
+            // Assert
+            Assert.That(box.ClassListContains("rounded"), Is.False);
+        }
     }
 }
