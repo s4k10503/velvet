@@ -230,6 +230,7 @@ namespace Velvet.Tests
             Assert.That(_root.Q<Label>("count")?.text, Is.EqualTo("count:0"));
         }
 
+        // GREEN_ON_BASE(characterization): the base already mounts the second fallback afresh when a ref cleanup throws during the first fallback's swap; this case keeps that from regressing.
         [Test]
         public void Given_ASecondFallbackRepeatingAStatefulChildOfTheFirstFallback_When_ARefCleanupThrowsDuringTheFirstFallbacksSwap_Then_TheChildStartsFromItsInitialState()
         {
