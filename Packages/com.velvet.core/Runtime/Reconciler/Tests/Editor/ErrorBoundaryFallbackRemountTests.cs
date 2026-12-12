@@ -9,7 +9,9 @@ namespace Velvet.Tests
     /// <summary>
     /// Pins that an error boundary mounts its fallback afresh, as React's boundary reconciles it against none of the
     /// children it replaces: an error a layout effect of the boundary's update throws, one the render of the
-    /// boundary's own update throws, and one a child of the boundary throws while a parent's walk expands it.
+    /// boundary's own update throws, one a child of the boundary throws while a parent's walk expands it, and one a
+    /// ref cleanup throws while the swap to the first fallback takes the shown rows down, which the boundary
+    /// catches a second time and answers with a second fallback.
     /// <list type="bullet">
     /// <item>A component of the fallback with the type and key of one the boundary showed starts from its initial
     /// state, after any of those errors.</item>
@@ -31,8 +33,12 @@ namespace Velvet.Tests
         private static Func<int, VNode> s_pagedContent;
         private static int s_catches;
         private static VelvetTaskCompletionSource<int> s_never;
+        private static int s_seed;
 
         private static readonly Func<VisualElement, Action> s_rowRef = _ => () => s_rowDetaches++;
+
+        private static readonly Func<VisualElement, Action> s_swapRefCleanupThrows =
+            _ => () => throw new InvalidOperationException("swap ref throw");
 
         private VisualElement _root;
 
@@ -48,6 +54,7 @@ namespace Velvet.Tests
             s_pagedContent = null;
             s_catches = 0;
             s_never = new VelvetTaskCompletionSource<int>();
+            s_seed = 5;
         }
 
         [Component(Compiler = false)]
@@ -119,6 +126,45 @@ namespace Velvet.Tests
             return V.Component(ParentWalkBoundary, tick, key: "boundary");
         }
 
+        // Its initial state is whatever the seed stands at when it mounts, so a fresh mount and a patch of an
+        // earlier mount read differently once the seed has moved.
+        [Component(Compiler = false)]
+        private static VNode SeededCounter()
+        {
+            var (count, _) = Hooks.UseState(s_seed);
+            return V.Label(name: "count", text: "count:" + count);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode LowerSeed()
+        {
+            s_seed = 0;
+            return V.Label(text: "lower-seed");
+        }
+
+        // The first fallback holds the seeded counter beside the component that lowers the seed, so it mounts
+        // reading 5 and leaves the seed at 0; the second fallback, for the error the swap itself raised, repeats
+        // the counter alone.
+        [Component(Compiler = false, IsErrorBoundary = true)]
+        private static VNode SwapCatchBoundary()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_setTick = setTick;
+            Hooks.UseFallback(error => error.Message == "swap ref throw"
+                ? V.Component(SeededCounter, key: "counter")
+                : V.Fragment(new VNode[]
+                {
+                    V.Component(SeededCounter, key: "counter"),
+                    V.Component(LowerSeed, key: "lower"),
+                }));
+            return V.Fragment(new VNode[]
+            {
+                V.Component(SeededCounter, key: "counter"),
+                V.Label(key: "row", name: "row", text: "row", refCallback: s_swapRefCleanupThrows),
+                V.Component(RenderThrower, tick, key: "thrower"),
+            });
+        }
+
         [Component(Compiler = false, IsErrorBoundary = true)]
         private static VNode RowLayoutBoundary()
         {
@@ -181,6 +227,21 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert — a boundary that did not catch shows the child it had, which reads count:5
+            Assert.That(_root.Q<Label>("count")?.text, Is.EqualTo("count:0"));
+        }
+
+        [Test]
+        public void Given_ASecondFallbackRepeatingAStatefulChildOfTheFirstFallback_When_ARefCleanupThrowsDuringTheFirstFallbacksSwap_Then_TheChildStartsFromItsInitialState()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(SwapCatchBoundary, key: "boundary"), CaughtErrors.Unlogged);
+            mounted.FlushStateForTest();
+
+            // Act
+            s_setTick.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — a second fallback patched into the first keeps the counter the first mounted, which reads count:5
             Assert.That(_root.Q<Label>("count")?.text, Is.EqualTo("count:0"));
         }
 
