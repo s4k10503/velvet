@@ -172,6 +172,51 @@ namespace Velvet.Tests
                 }),
             };
 
+        private static VNode[] MotionClassTree(string className, VNode? later = null)
+        {
+            var rows = new List<VNode>
+            {
+                V.Motion(name: "motion", className: className, children: className.Contains("rounded")
+                    ? new VNode[] { V.Div(name: "inserted") }
+                    : Array.Empty<VNode>()),
+            };
+            if (later != null) rows.Add(later);
+            return rows.ToArray();
+        }
+
+        [Test]
+        public void Given_AMotionWhoseClassChangesAndWhoseChildIsInserted_When_ALaterRowIsCreatedInThePass_Then_ItStillHoldsTheOldClass()
+        {
+            // Arrange
+            var before = MotionClassTree("p-1");
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
+            var motion = _root.Q<VisualElement>("motion");
+            var seen = true;
+
+            // Act
+            _reconciler.Reconcile(_root, before, MotionClassTree("p-1 rounded", V.ScrollView(onCreated: _ => seen = motion.ClassListContains("rounded"))));
+
+            // Assert
+            Assert.That(seen, Is.False);
+        }
+
+        // GREEN_ON_BASE(characterization): the base writes the Motion's class as its patch runs, so the class is on
+        // the element once the reconcile returns; the case pins that the write has landed by then, where it waits
+        // for the end of the pass.
+        [Test]
+        public void Given_AMotionWhoseClassChangesAndWhoseChildIsInserted_When_TheReconcileReturns_Then_ItHoldsTheNewClass()
+        {
+            // Arrange
+            var before = MotionClassTree("p-1");
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
+
+            // Act
+            _reconciler.Reconcile(_root, before, MotionClassTree("p-1 rounded"));
+
+            // Assert
+            Assert.That(_root.Q<VisualElement>("motion").ClassListContains("rounded"), Is.True);
+        }
+
         // GREEN_ON_BASE(characterization): the base writes the child's class while it patches, so the Motion's has scan,
         // which runs after its children, sees it.
         [Test]

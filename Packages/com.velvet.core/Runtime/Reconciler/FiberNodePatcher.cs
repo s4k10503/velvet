@@ -95,6 +95,8 @@ namespace Velvet
         {
             internal string[] AppliedOld;
             internal string[] AppliedNew;
+            internal string[] SyncOld;
+            internal string[] SyncNew;
             internal string[] OldVariantClasses;
             internal string[] NewVariantClasses;
             internal StyleTransitionConfig? PlayedTransition;
@@ -251,7 +253,9 @@ namespace Velvet
                 {
                     RecordVariantGateSource(element, now);
                 }
-                ChildListWrites.RecordPatchPre(new PendingPatch(this, element, oldNode, newNode, _ctx.CleanupSerial));
+                ChildListWrites.RecordPatchPre(oldNode is MotionNode
+                    ? new PendingPatch(this, element, oldNode, newNode, _ctx.CleanupSerial, patch.Motion)
+                    : new PendingPatch(this, element, oldNode, newNode, _ctx.CleanupSerial));
                 return;
             }
             PatchBaseElementWrites(element, oldNode, newNode, appliedOldClasses, appliedNewClasses);
@@ -484,6 +488,19 @@ namespace Velvet
         private VisualElement PatchMotionSlotPost(ref SelfPatch patch, MotionNode oldNode, MotionNode newNode)
         {
             var motion = patch.Self;
+            if (patch.Staged && ChildListWrites.IsRecording)
+            {
+                // The play-end report stays in the walk, since it reads what the children's patches reported
+                // during theirs; the second half's writes are recorded behind the children's ops, and the
+                // stacking settle is queued on the same terms as the immediate path's recording branch below.
+                ReportMotionPlayEnd(patch, newNode);
+                ChildListWrites.RecordPatchPost(new PendingPatch(this, motion, oldNode, newNode,
+                    _ctx.CleanupSerial, patch.Motion));
+                var stagedApplied = RestingClassSet(motion, newNode.ClassNames).Merged;
+                _ctx.PendingSettles.Add(new ReconcilerContext.QueuedSettle(motion, this, stagedApplied,
+                    newNode.Props?.Anchored != null, _ctx.CleanupSerial, motion));
+                return motion;
+            }
             PatchMotionPost(patch, oldNode, newNode);
             var applied = RestingClassSet(motion, newNode.ClassNames).Merged;
             var real = OuterOfPatched(patch.Slot, patch.Element, motion);
@@ -686,6 +703,18 @@ namespace Velvet
             {
                 return;
             }
+            if (patch.NewNode is MotionNode newMotion)
+            {
+                var oldMotion = (MotionNode)patch.OldNode!;
+                var motion = patch.Motion;
+                if (motion.PlayedTransition != null)
+                {
+                    _ctx.StyleAnimationScheduler.LandNamedProperties(patch.Element, motion.NewVariantClasses,
+                        motion.PlayedTransition, motion.ExtraDelaySec);
+                }
+                PatchBaseElementWrites(patch.Element, oldMotion, newMotion, motion.SyncOld, motion.SyncNew);
+                return;
+            }
             if (patch.NewNode is ElementNode newElement)
             {
                 var oldElement = (ElementNode)patch.OldNode!;
@@ -703,10 +732,24 @@ namespace Velvet
         // The writes a recorded PatchPost makes where the pass applies its ops: the element node's second half.
         internal void CommitPost(in PendingPatch patch)
         {
-            if (!CleanedSince(patch))
+            if (CleanedSince(patch))
             {
-                PatchElementPost(patch.Element, (ElementNode)patch.OldNode!, (ElementNode)patch.NewNode!);
+                return;
             }
+            if (patch.NewNode is MotionNode newMotion)
+            {
+                var commit = new SelfPatch(patch.Element, patch.OldNode, patch.NewNode)
+                {
+                    Self = patch.Element,
+                    Motion = patch.Motion,
+                };
+                PatchBaseElementPost(patch.Element, (MotionNode)patch.OldNode!, newMotion);
+                PatchMotionPostWrites(commit, (MotionNode)patch.OldNode!, newMotion,
+                    MotionOrchestrationWait.PlayStartSec(patch.Motion.ChildOrchestration,
+                        patch.Motion.ExtraDelaySec));
+                return;
+            }
+            PatchElementPost(patch.Element, (ElementNode)patch.OldNode!, (ElementNode)patch.NewNode!);
         }
 
         // The stacking of an element whose patch halves were recorded, decided once they have applied: the class source
@@ -818,7 +861,16 @@ namespace Velvet
             var old = OldSet(previous, newVariantClasses);
             var appliedOld = old.Merged;
             var oldVariantClasses = old.VariantClasses;
-            if (playedTransition != null)
+            // Staged on the element path's terms, read off the applied set this half resolved: the element is its
+            // own slot, no clip wrapper is or will be wanted (that is parent surgery), and neither side carries a
+            // layoutId (its correction is parent surgery too, and its tail already records separately). A staged
+            // half's landing of the running play's named properties waits for its recorded first half, which
+            // CommitPre replays ahead of the class sync it times.
+            patch.Staged = ReferenceEquals(patch.Self, patch.Element) && ReferenceEquals(patch.Slot, patch.Element)
+                && !_ctx.ClipPathBindings.ContainsKey(element) && !StyleClipPathClass.WantsClipWrapper(appliedNew)
+                && oldNode.LayoutId == null && newNode.LayoutId == null
+                && ChildListWrites.StagesPatch(element);
+            if (playedTransition != null && !patch.Staged)
             {
                 _ctx.StyleAnimationScheduler.LandNamedProperties(element, newVariantClasses, playedTransition,
                     extraDelaySec);
@@ -874,7 +926,7 @@ namespace Velvet
                 : null;
             patch.Motion = new MotionSelfPatch
             {
-                AppliedOld = appliedOld, AppliedNew = appliedNew,
+                AppliedOld = appliedOld, AppliedNew = appliedNew, SyncOld = syncOld, SyncNew = syncNew,
                 OldVariantClasses = oldVariantClasses, NewVariantClasses = newVariantClasses,
                 PlayedTransition = playedTransition, OnSwap = onSwap,
                 ExtraDelaySec = extraDelaySec, ClaimWaitSec = claimWaitSec, Playback = playback,
@@ -884,7 +936,30 @@ namespace Velvet
             PatchBaseElement(ref patch, oldNode, newNode, syncOld, syncNew);
         }
 
+        // An AfterChildren Motion starts its swap when the plays below it have ended, which the children's
+        // patches have reported by now. The report reads those walk-time reports, so it runs in the walk even
+        // where the second half's writes are recorded; it returns the delay the recorded play starts with.
+        private float ReportMotionPlayEnd(in SelfPatch patch, MotionNode newNode)
+        {
+            var motion = patch.Motion;
+            var playDelaySec = MotionOrchestrationWait.PlayStartSec(motion.ChildOrchestration,
+                motion.ExtraDelaySec);
+            ReportPlayEnd(patch.Self, newNode, motion.Ambient, motion.ChildOrchestration, motion.PlayedTransition,
+                playDelaySec, motion.OldVariantClasses, motion.NewVariantClasses);
+            return playDelaySec;
+        }
+
         private void PatchMotionPost(in SelfPatch patch, MotionNode oldNode, MotionNode newNode)
+        {
+            PatchBaseElementPost(patch.Self, oldNode, newNode);
+            var playDelaySec = ReportMotionPlayEnd(patch, newNode);
+            PatchMotionPostWrites(patch, oldNode, newNode, playDelaySec);
+        }
+
+        // The second half's writes to the element, run in the walk on the immediate path and where the pass
+        // applies its recorded ops on the staged one (CommitPost), in the same order either way.
+        private void PatchMotionPostWrites(in SelfPatch patch, MotionNode oldNode, MotionNode newNode,
+            float playDelaySec)
         {
             var element = patch.Self;
             var motion = patch.Motion;
@@ -894,13 +969,6 @@ namespace Velvet
             var newVariantClasses = motion.NewVariantClasses;
             var playedTransition = motion.PlayedTransition;
             var extraDelaySec = motion.ExtraDelaySec;
-            PatchBaseElementPost(element, oldNode, newNode);
-
-            // An AfterChildren Motion starts its swap when the plays below it have ended, which the children's
-            // patches above have reported by now.
-            var playDelaySec = MotionOrchestrationWait.PlayStartSec(motion.ChildOrchestration, extraDelaySec);
-            ReportPlayEnd(element, newNode, motion.Ambient, motion.ChildOrchestration, playedTransition, playDelaySec,
-                oldVariantClasses, newVariantClasses);
 
             // Runtime variant swap: PatchBaseElement already synced the class list to the final resting
             // state (appliedNew) via a plain, instant diff, less the inline-resolved tokens ResolveInlineHold
