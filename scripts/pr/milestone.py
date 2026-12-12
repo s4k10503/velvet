@@ -25,7 +25,9 @@ the step, and nothing runs it again when the milestone, the base or a milestone 
 changes later, a release closing one included: its verdict stands until a push.
 
 **A release.** The version a release publishes follows the newest release below it — a patch, a
-minor or a major over it — and is the lowest open version milestone of the branch publishing it.
+minor or a major over it — and is the lowest open version milestone of the branch publishing it,
+with no issue left open under that milestone: the milestone is the plan for the version, and the
+version is cut by finishing that plan rather than by moving an issue out of it.
 `published_check.py` refuses a change closing a version that skips one, and `upm.yml` asks `release`
 here before tagging and `close` once the release is published.
 
@@ -257,8 +259,9 @@ def merge_reasons(number, pull_request, change, repository):
                                  repository)
 
 
-def release_reasons(version, repository):
-    """The reasons a release may not publish `version`, each naming the way out."""
+def release_reasons(version, repository, waiting=()):
+    """The reasons a release may not publish `version`, each naming the way out; `waiting` is the
+    issues still open under its milestone, as `waiting_issues` reads them."""
     found = []
     previous = next_version.skipped_from(repository.published, version)
     if previous:
@@ -283,6 +286,11 @@ def release_reasons(version, repository):
         found.append(f"{below[0].title} is open below {title} among the versions {base} publishes: "
                      f"publish {below[0].title} first, or close its milestone with "
                      f"`{CLOSE.format(below[0].number)}` ({RELEASE_SECTION})")
+    if waiting:
+        found.append(f"{title} still has {len(waiting)} open issue"
+                     f"{'' if len(waiting) == 1 else 's'} under its milestone "
+                     f"({', '.join(f'#{number}' for number in waiting)}): the release waits until "
+                     f"they are closed ({RELEASE_SECTION})")
     return found
 
 
@@ -311,6 +319,19 @@ def milestones(api, pages=PAGES):
     entries = listed(api, "milestones?state=all", pages)
     return tuple([Milestone(entry["number"], entry["title"]) for entry in entries
                   if entry.get("state") == state] for state in ("open", "closed"))
+
+
+def waiting_issues(api, repository, version):
+    """The numbers of the issues open under `version`'s open milestone, lowest first.
+
+    A pull request under it is left out: the release's own carries the milestone while the release
+    skill asks this, ahead of its merge.
+    """
+    found = [milestone for milestone in repository.open if milestone.title == f"v{version}"]
+    if not found:
+        return ()
+    entries = listed(api, f"issues?milestone={found[0].number}&state=open")
+    return tuple(sorted(entry["number"] for entry in entries if "pull_request" not in entry))
 
 
 def pull_request(api, number):
@@ -411,6 +432,11 @@ def check(project, api, number, base, head, timeout):
     return merge_reasons(number, asked, read, state)
 
 
+def released(api, state, version):
+    """`release_reasons` for `version`, with the issues still open under its milestone read."""
+    return release_reasons(version, state, waiting_issues(api, state, version))
+
+
 def close(api, version):
     """Closes the open milestone titled after `version`, answering what it did."""
     title = f"v{version}"
@@ -445,7 +471,7 @@ def main(argv=None):
             return 0
         found = (check(project, api, args.number, args.base, args.head, args.timeout)
                  if args.command == "check"
-                 else release_reasons(args.version, repository(project, api, args.timeout)))
+                 else released(api, repository(project, api, args.timeout), args.version))
     except Unread as failure:
         run = os.environ.get("GITHUB_RUN_ID")
         retry = (f": `gh run rerun {run} --failed` runs this job again" if args.command == "check"

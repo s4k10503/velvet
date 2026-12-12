@@ -116,8 +116,8 @@ jobs:
             exit 1
           fi
 
-      # A version that skips one, or that is not the lowest open milestone of the branch publishing
-      # it, is refused before anything is tagged. CONTRIBUTING.md's releasing section owns the rule.
+      # A version that skips one, that is not the lowest open milestone of the branch publishing it,
+      # or whose milestone still holds an open issue, is refused before anything is tagged. CONTRIBUTING.md's releasing section owns the rule.
       - name: Version follows the last release and is the next milestone (release only)
         if: github.event_name == 'workflow_dispatch'
         env:
