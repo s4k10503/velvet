@@ -1,0 +1,41 @@
+{
+ "detail": "EditMode: 2 failed among the 1248 case(s) that ran the site: Given_AnElementHandedBackOverManyFibers_When_TheOwnerRendersAgain_Then_NothingInItIsReached(200), Given_AnElementHandedBackOverManyFibers_When_TheOwnerRendersAgain_Then_NothingInItIsReached(400)",
+ "file": "dfd779e19c4e2d7efe337c8ef27cb6f9126fd1328e6745d5f715a43c6e8e3a52",
+ "killers": [
+  {
+   "case": "Velvet.Tests.HandedBackSubtreePendingWorkTests.Given_AnElementHandedBackOverManyFibers_When_TheOwnerRendersAgain_Then_NothingInItIsReached(200)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HandedBackSubtreePendingWorkTests.cs": "0f94f195af427fa28ff1bb3d2cc128a403be0d3c298763180be4a48a94d1b95a",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.HandedBackSubtreePendingWorkTests.Given_AnElementHandedBackOverManyFibers_When_TheOwnerRendersAgain_Then_NothingInItIsReached(400)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HandedBackSubtreePendingWorkTests.cs": "0f94f195af427fa28ff1bb3d2cc128a403be0d3c298763180be4a48a94d1b95a",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "49111904200",
+ "mutant": {
+  "after": "",
+  "before": " || NothingOwedBelow()",
+  "column": 15,
+  "line": 1027,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildReconciler.cs",
+  "shadowed": [
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
+}

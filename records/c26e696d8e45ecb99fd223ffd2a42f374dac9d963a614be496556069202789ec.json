@@ -1,19 +1,20 @@
 {
- "detail": "EditMode: 1 failed: Given_ATimeSlicedTransitionOfRowsWithEffects_When_ItsFirstSliceParks_Then_NoEffectRunsUntilItsLastSliceCommits",
+ "detail": "EditMode: 1 failed: Given_ATimeSlicedTransitionOfRowsWithEffects_When_ItsFirstSliceParks_Then_NoEffectRunsUntilItsLastSliceCommits; 1 other editor(s) were up",
  "file": "7957172c8e9747dba20445b189a8219c04706df726dbc97c9e04d73c41d389bb",
  "killers": [
   {
    "case": "Velvet.Tests.TransitionCommitOrderEventLogTests+UIToolkitOnlyTransitions.Given_ATimeSlicedTransitionOfRowsWithEffects_When_ItsFirstSliceParks_Then_NoEffectRunsUntilItsLastSliceCommits",
    "files": {
-    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/TransitionCommitOrderEventLogTests.cs": "e2fb1800b129cc7d256039ce06802665dfffef80d5cf69ca74bee33358aa545d",
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/TransitionCommitOrderEventLogTests.cs": "4b1b5dee0a3069b3e377da5dec53280a1f912f30748a65d1ad3d2da182957772",
     "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
     "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
-    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
    }
   }
  ],
- "measured_by": "47057385344",
+ "measured_by": "49111904200",
  "mutant": {
   "after": "false",
   "before": "true",
@@ -29,6 +30,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "06b7e50e404936d93b59fb43703ea92d66002a700b4f257eac1a647a62035d01",
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
  "verdict": "killed"
 }

@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "c63fe9e8974132bb3c11520af7020d1a5cc6967f99042b3b4efd51bffb106a30",
+ "killers": [],
+ "measured_by": "49111904200",
+ "mutant": {
+  "after": "",
+  "before": "if (_drainingDeferredDisposals) return;",
+  "column": 12,
+  "line": 627,
+  "operator": "guard removed",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentRegistry.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "survived"
+}

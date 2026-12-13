@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "70f9587fb30f2e54fe296c908bf26e086f6494f005897242b8daae99bb5743c5",
+ "killers": [],
+ "measured_by": "49111904200",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 25,
+  "line": 23,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/PendingPatch.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "survived"
+}

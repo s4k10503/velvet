@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -; 1 other editor(s) were up",
+ "file": "71a7039274c2eb7e47a2397b8a4cf88ea41cc29a053ea63432951e246e2e4050",
+ "killers": [],
+ "measured_by": "49111904200",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 52,
+  "line": 171,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/HostCommitQueue.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "survived"
+}

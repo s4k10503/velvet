@@ -1,0 +1,52 @@
+{
+ "detail": "EditMode: 3 failed among the 29 case(s) that ran the site: Given_ABoundaryThatAddsANewElementThrowingAsItAttachesAheadOfAChildWhoseRenderThrows_When_ADrainRendersIt_Then_ItReportsOnlyTheRenderError, Given_AComponentWhoseNewElementThrowsAsItAttachesAndALaterOneWhoseRenderThrows_When_OneDrainRendersBoth_Then_TheBoundaryReportsOnlyTheRenderError, Given_ATreeOffThePanelWhoseBoundaryHoldsAPortalIntoATargetOnIt_When_ItMountsAndThePortalsChildThrowsAsItAttaches_Then_TheBoundaryReportsIt",
+ "file": "893a767362e53dc4c57e91f58aea0b89ff7172d9f1faeb70c97432d37bb89264",
+ "killers": [
+  {
+   "case": "Velvet.Tests.WaveApplyFailureTests.Given_ABoundaryThatAddsANewElementThrowingAsItAttachesAheadOfAChildWhoseRenderThrows_When_ADrainRendersIt_Then_ItReportsOnlyTheRenderError",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/WaveApplyFailureTests.cs": "3ce54beb905959fab45623c71773414d60b3bcb6c9785872d71577826f177897",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.WaveApplyFailureTests.Given_AComponentWhoseNewElementThrowsAsItAttachesAndALaterOneWhoseRenderThrows_When_OneDrainRendersBoth_Then_TheBoundaryReportsOnlyTheRenderError",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/WaveApplyFailureTests.cs": "3ce54beb905959fab45623c71773414d60b3bcb6c9785872d71577826f177897",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.WaveApplyFailureTests.Given_ATreeOffThePanelWhoseBoundaryHoldsAPortalIntoATargetOnIt_When_ItMountsAndThePortalsChildThrowsAsItAttaches_Then_TheBoundaryReportsIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/WaveApplyFailureTests.cs": "3ce54beb905959fab45623c71773414d60b3bcb6c9785872d71577826f177897",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "49111904200",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 64,
+  "line": 116,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilePass.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
+}

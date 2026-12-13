@@ -1,0 +1,72 @@
+{
+ "detail": "EditMode: 5 failed among the 8 case(s) that ran the site: Given_AComponentAheadOfAnother_When_ThePassThatMountsAPortalInItIsRolledBack_Then_NothingTheJournalRecordedDiffersFromBefore, Given_AComponentThatGrowsAheadOfAnother_When_ItsOwnUpdatePassIsRolledBack_Then_NothingTheJournalRecordedDiffersFromBefore, Given_AComponentWhoseGrowthParksOnTheTransitionLane_When_ThePassesThatPlaceItsRowsAreRolledBack_Then_NothingTheJournalRecordedDiffersFromBefore",
+ "file": "cf17262b0bcfeef9418070f8a08987c289144936c40795b2b5f4e6a142bb7901",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PassDropFiberSideTests.Given_AComponentAheadOfAnother_When_ThePassThatMountsAPortalInItIsRolledBack_Then_NothingTheJournalRecordedDiffersFromBefore",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassDropFiberSideTests.cs": "005d90b1f98968716edba0880f108b99fbfc4e622d7b358bd0d13bb55967132b",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/PassDropHarness.cs": "81faab4015d25872cb6a3f6723db56b307eaa918bad5f0225591c50b51f7c705"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PassDropFiberSideTests.Given_AComponentThatGrowsAheadOfAnother_When_ItsOwnUpdatePassIsRolledBack_Then_NothingTheJournalRecordedDiffersFromBefore",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassDropFiberSideTests.cs": "005d90b1f98968716edba0880f108b99fbfc4e622d7b358bd0d13bb55967132b",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/PassDropHarness.cs": "81faab4015d25872cb6a3f6723db56b307eaa918bad5f0225591c50b51f7c705"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PassDropFiberSideTests.Given_AComponentWhoseGrowthParksOnTheTransitionLane_When_ThePassesThatPlaceItsRowsAreRolledBack_Then_NothingTheJournalRecordedDiffersFromBefore",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassDropFiberSideTests.cs": "005d90b1f98968716edba0880f108b99fbfc4e622d7b358bd0d13bb55967132b",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/PassDropHarness.cs": "81faab4015d25872cb6a3f6723db56b307eaa918bad5f0225591c50b51f7c705"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PassDropFiberSideTests.Given_AFallbackShownForAWaitingChild_When_ThePassThatRevealsTheChildIsRolledBack_Then_NothingTheJournalRecordedDiffersFromBefore",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassDropFiberSideTests.cs": "005d90b1f98968716edba0880f108b99fbfc4e622d7b358bd0d13bb55967132b",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/PassDropHarness.cs": "81faab4015d25872cb6a3f6723db56b307eaa918bad5f0225591c50b51f7c705"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PassDropFiberSideTests.Given_APrimaryWhoseReaderStartsWaiting_When_ThePassThatHidesItIsRolledBack_Then_NothingTheJournalRecordedDiffersFromBefore",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassDropFiberSideTests.cs": "005d90b1f98968716edba0880f108b99fbfc4e622d7b358bd0d13bb55967132b",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/PassDropHarness.cs": "81faab4015d25872cb6a3f6723db56b307eaa918bad5f0225591c50b51f7c705"
+   }
+  }
+ ],
+ "measured_by": "49111904200",
+ "mutant": {
+  "after": ";",
+  "before": "fiber.MountSlotCount = before.Count;",
+  "column": 16,
+  "line": 234,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberPassJournal.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
+}

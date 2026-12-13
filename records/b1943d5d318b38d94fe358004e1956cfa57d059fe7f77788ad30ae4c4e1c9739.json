@@ -1,0 +1,49 @@
+{
+ "detail": "EditMode: 3 failed among the 115 case(s) that ran the site: Given_AKeyedReorderParkedPartWay_When_RowsAreTakenOutOfItsContainerBeforeItResumes_Then_ThePassReportsTheBrokenSlotInvariant, Given_CommonPhaseParked_When_Resumed_Then_PatchesEveryNodeInPlace, Given_DuplicateKeys_When_TimeSliced_Then_WarnsAndProducesNewOrder",
+ "file": "35743cbd2902adcfa3745f20099313954f2bfb874c7d2345d55297d444ff820a",
+ "killers": [
+  {
+   "case": "Velvet.Tests.TimeSlicedReconcilerTests.Given_AKeyedReorderParkedPartWay_When_RowsAreTakenOutOfItsContainerBeforeItResumes_Then_ThePassReportsTheBrokenSlotInvariant",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/TimeSlicedReconcilerTests.cs": "7da1608d0af0cd9d565d1515f3e354c166c555e0ddb6d40fa229b0e7ea180d7e",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  },
+  {
+   "case": "Velvet.Tests.TimeSlicedReconcilerTests.Given_CommonPhaseParked_When_Resumed_Then_PatchesEveryNodeInPlace",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/TimeSlicedReconcilerTests.cs": "7da1608d0af0cd9d565d1515f3e354c166c555e0ddb6d40fa229b0e7ea180d7e",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  },
+  {
+   "case": "Velvet.Tests.TimeSlicedReconcilerTests.Given_DuplicateKeys_When_TimeSliced_Then_WarnsAndProducesNewOrder",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/TimeSlicedReconcilerTests.cs": "7da1608d0af0cd9d565d1515f3e354c166c555e0ddb6d40fa229b0e7ea180d7e",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce"
+   }
+  }
+ ],
+ "measured_by": "49111904200",
+ "mutant": {
+  "after": ";",
+  "before": "heldPatch.Index = pass.HeldPatches.Count;",
+  "column": 24,
+  "line": 834,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
+}

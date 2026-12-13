@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed: Given_AWarmQueue_When_APatchOpOfACleanedLabelIsRecordedAndApplied_Then_NothingIsAllocated",
+ "file": "35743cbd2902adcfa3745f20099313954f2bfb874c7d2345d55297d444ff820a",
+ "killers": [
+  {
+   "case": "Velvet.Tests.Performance.HostCommitQueueAllocationTests.Given_AWarmQueue_When_APatchOpOfACleanedLabelIsRecordedAndApplied_Then_NothingIsAllocated",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HostCommitQueueAllocationTests.cs": "f64259a82ae2ba30ca017241db14e7a3927e093cdc455cb41aa6bda6b60a0047",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationCanary.cs": "fc61cead251d89e031e7591ac080a706d0568f2f3427cd7cda1ec3c93b965e58",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationProbe.cs": "492823c099cf4f4de89da0da69c98d45cfc042070d93e2d0c0b95773310ebc2c"
+   }
+  }
+ ],
+ "measured_by": "49111904200",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 76,
+  "line": 1179,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": [
+   "literal"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
+}
