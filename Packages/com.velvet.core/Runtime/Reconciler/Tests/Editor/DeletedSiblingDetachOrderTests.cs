@@ -12,7 +12,8 @@ namespace Velvet.Tests
     /// general walk's, of the rows one of its deletions takes, where the new side leaves each row's slot empty; the
     /// indexed diff's, of an unkeyed list; the keyed diff's tail removal, its trimmed middle and its map pass, with the
     /// tail removal and the map pass time-sliced as well; and that of a deletion that waits for the pass to apply its
-    /// writes, of the rows of a Portal inside a deleted row. One case for each. That deletion also takes the rows of
+    /// writes, of the rows of a Portal inside a deleted row, interleaved with the deleted element's own rows where the
+    /// Portals and the rows alternate. One case for each. That deletion also takes the rows of
     /// sibling Portals in the order the Portals appear in the tree, whichever of them mounted first, wherever the
     /// records of Portals unmounted before them sat, and wherever a z-index or a flex order moved the element holding one.
     /// </summary>
@@ -220,6 +221,34 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Left(), Is.EqualTo("a b c"));
+        }
+
+        [Test]
+        public void Given_ADeletedElementHoldingAPortalARowAnotherPortalAndAnotherRow_When_AReconcileLeavesItsSlotEmpty_Then_TheyDetachInTreeOrder()
+        {
+            // Arrange — the empty slot sends the element to the general walk, which defers its deletion to where the
+            // pass applies its writes (DeletionCommit.Settle).
+            var target = new VisualElement();
+            _host.Root.Add(target);
+            var before = new VNode[]
+            {
+                V.Div(name: "holder", children: new VNode?[]
+                {
+                    V.Portal(target, children: Rows(keyed: false, "P1")),
+                    V.Div(name: "r1"),
+                    V.Portal(target, children: Rows(keyed: false, "P2")),
+                    V.Div(name: "r2"),
+                }),
+            };
+            _reconciler.Reconcile(_container, Array.Empty<VNode>(), before);
+            LogDetachOf(target, "P1", "P2");
+            LogDetachOf(_container, "r1", "r2");
+
+            // Act
+            _reconciler.Reconcile(_container, before, new VNode?[] { null });
+
+            // Assert
+            Assert.That(Left(), Is.EqualTo("P1 r1 P2 r2"));
         }
 
         [Test]
