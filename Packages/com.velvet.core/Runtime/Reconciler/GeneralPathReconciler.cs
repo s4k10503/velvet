@@ -679,8 +679,10 @@ namespace Velvet
             }
         }
 
-        // One deletion for each turn the walk's deletions belong to, chained through NextGroup. Each takes its own rows and
-        // orphans, and queues its teardown at its own turn, so the order they are chained in does not matter.
+        // One deletion for each turn the walk's deletions belong to, chained through NextGroup in turn order, outer
+        // turn before inner: the chain is the order FinalizeGeneralCommit records the groups' removals in, and
+        // React commits a fiber's deletions ahead of its children's. Each takes its own rows and orphans, and
+        // queues its teardown at its own turn.
         private DeletionCommit SplitByTurn(
             GeneralCommitState commit, List<ComponentFiber> oldFibers, HashSet<ComponentFiber> newFibers,
             ComponentFiber? containersOwner, int oldLength)
@@ -709,12 +711,36 @@ namespace Velvet
             {
                 _ctx.BufferPool.ReturnGroupTable(byTurn);
             }
+            head = ChainInTurnOrder(head!);
             for (var group = head; group != null; group = group.NextGroup)
             {
                 group.BuildPlan(group.OwnOldFibers, newFibers, oldLength);
                 group.Settle(true);
             }
-            return head!;
+            return head;
+        }
+
+        // The groups were chained in the order the walk first met each turn, which is the old leaves' order, not
+        // the turns': a leaf of an inner turn can stand ahead of a leaf of the outer one. Relink them by where
+        // each turn begins among the recorded ops, keeping the first-met order between turns that begin at the
+        // same place.
+        private static DeletionCommit ChainInTurnOrder(DeletionCommit head)
+        {
+            var groups = new List<DeletionCommit>();
+            for (var group = head; group != null; group = group.NextGroup) groups.Add(group);
+            for (var i = 1; i < groups.Count; i++)
+            {
+                var moving = groups[i];
+                var at = i;
+                while (at > 0 && groups[at - 1].TurnBeginIndex > moving.TurnBeginIndex)
+                {
+                    groups[at] = groups[at - 1];
+                    at--;
+                }
+                groups[at] = moving;
+            }
+            for (var i = 0; i < groups.Count; i++) groups[i].NextGroup = i + 1 < groups.Count ? groups[i + 1] : null;
+            return groups[0];
         }
 
         private DeletionCommit GroupAt(

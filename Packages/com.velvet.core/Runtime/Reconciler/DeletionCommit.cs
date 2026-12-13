@@ -76,6 +76,9 @@ namespace Velvet
 
         // The deletion of the same container that runs at another owner's turn, if the container has one.
         internal DeletionCommit? NextGroup;
+        // Where this deletion's turn begins among the pass's recorded ops, which orders the groups of one
+        // container outer turn before inner (GeneralPathReconciler.SplitByTurn).
+        internal int TurnBeginIndex => _anchor?.BeginIndex ?? int.MaxValue;
         // The orphans of the container that this deletion takes down where it is one of several (GeneralPathReconciler.TakeDownTheDeletion).
         internal readonly List<ComponentFiber> OwnOldFibers = new();
         // The fibers Run was given, which hold the orphans this deletion takes down.

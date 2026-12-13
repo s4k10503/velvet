@@ -1042,6 +1042,7 @@ namespace Velvet
         {
             if (s_current is not { Recording: true, Applying: false } pass) return null;
             var anchor = pass.RentAnchor();
+            anchor.BeginIndex = pass.Ops.Count;
             pass.Ops.Add(new ReconcilePass.Op { Anchor = anchor, Kind = ReconcilePass.OpKind.FiberBegin });
             return anchor;
         }
