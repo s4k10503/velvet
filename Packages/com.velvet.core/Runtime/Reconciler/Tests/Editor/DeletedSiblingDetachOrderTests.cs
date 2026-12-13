@@ -83,6 +83,36 @@ namespace Velvet.Tests
             });
         }
 
+        [Component]
+        private static VNode ChildDroppingItsSecondRow(bool shown)
+            => V.Fragment(V.Div(name: "c1"), shown ? V.Div(name: "c2") : null);
+
+        [Component]
+        private static VNode HoldsAChildAndARow()
+        {
+            var (shown, _) = EventLog.UseState("Shown", true);
+            return V.Fragment(
+                V.Component(ChildDroppingItsSecondRow, shown, key: "c"),
+                shown ? V.Div(name: "x") : null);
+        }
+
+        [Test]
+        public void Given_AComponentHoldingAnotherComponentAndARow_When_BothDropARowInOneRender_Then_TheOuterComponentsRowDetachesFirst()
+        {
+            // Arrange — the outer component's own row is x, the inner one's is c2, and one render drops both, so the
+            // container's walk deletes at two turns.
+            var log = new EventLog();
+            using var mounted = V.Mount(_container, log.Provide(V.Component(HoldsAChildAndARow)));
+            LogDetachOf(_container, "x", "c2");
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(Left(), Is.EqualTo("x c2"));
+        }
+
         [Test]
         public void Given_ThreeRowsOfAnElementOnAPanel_When_ARenderLeavesEachOfTheirSlotsEmpty_Then_TheyDetachFirstToLast()
         {
