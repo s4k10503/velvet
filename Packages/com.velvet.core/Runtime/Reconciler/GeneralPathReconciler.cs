@@ -827,7 +827,7 @@ namespace Velvet
             for (var deletion = deletions; deletion != null; deletion = deletion.NextGroup)
             {
                 deletion.Queue();
-                foreach (var (_, element, _, _, owner) in deletion.Cleanups) _ctx.HostCommit.RemoveRow(parent, element, owner);
+                deletion.RemoveCleanupRows();
             }
             // LIS reorder over the post-removal DOM positions, from slotStart for the reason above.
             var range = new ChildElementPlacement.PlacementRange

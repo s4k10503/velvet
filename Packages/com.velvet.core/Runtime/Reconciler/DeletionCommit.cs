@@ -29,10 +29,11 @@ namespace Velvet
         private readonly List<VisualElement> _rootsInOrder = new();
         private readonly List<VisualElement> _metPortals = new();
         private readonly List<VisualElement?> _portalRowsRead = new();
-        // The rows of the Portals DetachPortals detached, each with the target it is a row of and the component whose
-        // output held the removed row the Portal sat in, from the first row of each Portal to its last, which is the order
-        // Queue records their removals in.
-        private readonly List<(VisualElement Target, VisualElement Row, ComponentFiber? Owner)> _portalRows = new();
+        // The rows of the Portals DetachPortals detached, grouped by the Portal they belong to, each with the target
+        // it is a row of and the component whose output held the removed row the Portal sat in, from the first row
+        // of each Portal to its last, which is the order Queue records their removals in.
+        private readonly List<(VisualElement Placeholder, VisualElement Target, List<VisualElement> Rows,
+            ComponentFiber? Owner)> _portalGroups = new();
         // Where DetachPortals detaches a Portal, the owner of each removed row and of each row it detached, the first named
         // for a row kept, so that finding a Portal's owner costs the elements above its placeholder rather than every row
         // named before it.
@@ -152,11 +153,8 @@ namespace Velvet
                 if (portal.SlotLength > 0) FiberNodePatcher.RestyleTreeAround(Ctx, detached.Target);
                 Ctx.HostCommit.ShiftBehindPortalRange(detached.Target, placeholder, portal, -portal.SlotLength);
                 var owner = OwnerOfTheRemovedRowHolding(placeholder);
-                foreach (var row in detached.Rows)
-                {
-                    _portalRows.Add((detached.Target, row, owner));
-                    _rowOwners.TryAdd(row, owner);
-                }
+                _portalGroups.Add((placeholder, detached.Target, detached.Rows, owner));
+                foreach (var row in detached.Rows) _rowOwners.TryAdd(row, owner);
             }
         }
 
@@ -191,7 +189,8 @@ namespace Velvet
 
         // Hides the fibers the deletion disposes and queues Teardown at its owner's turn among the writes recorded so far,
         // ahead of the removals of the rows registered by AddCleanup and of the Portals' rows (DetachPortals), which follow
-        // at once.
+        // at once. A Portal inside a row registered by AddCleanup is the exception: its rows are recorded with that
+        // row's own rows in tree order (RemoveCleanupRows), not here.
         internal void Queue()
         {
             if (!_deferred || _queued) return;
@@ -199,7 +198,100 @@ namespace Velvet
             Ctx.ComponentRegistry.HideFibers(_fibers);
             if (ChildListWrites.RecordTeardown(this, _anchor)) _recorded = true;
             else Teardown();
-            foreach (var (target, row, owner) in _portalRows) Ctx.HostCommit.RemoveRow(target, row, owner);
+            foreach (var (placeholder, target, rows, owner) in _portalGroups)
+            {
+                if (IsHeldByACleanup(placeholder)) continue;
+                foreach (var row in rows) Ctx.HostCommit.RemoveRow(target, row, owner);
+            }
+        }
+
+        // Records the removal of each row registered by AddCleanup. A row holding a detached Portal is taken down
+        // child by child instead of as one removal, so the Portal's rows and the row's own rows leave in tree
+        // order, as React removes a deleted element's host children in tree order.
+        internal void RemoveCleanupRows()
+        {
+            if (_portalGroups.Count == 0)
+            {
+                foreach (var (parent, element, _, _, owner) in _cleanups) Ctx.HostCommit.RemoveRow(parent, element, owner);
+                return;
+            }
+            var held = new HashSet<VisualElement>();
+            foreach (var (placeholder, _, _, _) in _portalGroups)
+            {
+                for (VisualElement? ve = placeholder; ve != null; ve = ChildListWrites.ParentOf(ve))
+                {
+                    held.Add(ve);
+                    ve = FiberZLayerCoordinator.PlaceholderOf(Ctx, ve) ?? ve;
+                    held.Add(ve);
+                    if (IsACleanup(ve)) break;
+                }
+            }
+            foreach (var (parent, element, _, _, owner) in _cleanups) RemoveCleanupRow(parent, element, owner, held);
+        }
+
+        private bool IsACleanup(VisualElement element)
+        {
+            foreach (var (_, cleanup, _, _, _) in _cleanups)
+            {
+                if (ReferenceEquals(cleanup, element)) return true;
+            }
+            return false;
+        }
+
+        private bool IsHeldByACleanup(VisualElement placeholder)
+        {
+            for (VisualElement? ve = placeholder; ve != null; ve = ChildListWrites.ParentOf(ve))
+            {
+                ve = FiberZLayerCoordinator.PlaceholderOf(Ctx, ve) ?? ve;
+                if (IsACleanup(ve)) return true;
+            }
+            return false;
+        }
+
+        private void RemoveCleanupRow(VisualElement parent, VisualElement element, ComponentFiber? owner,
+            HashSet<VisualElement> held)
+        {
+            if (_deletion.Portals.ContainsKey(element))
+            {
+                RecordPortalRows(element);
+                Ctx.HostCommit.RemoveRow(parent, element, owner);
+                return;
+            }
+            if (held.Contains(element)) TakeChildrenDown(element, owner, held);
+            Ctx.HostCommit.RemoveRow(parent, element, owner);
+        }
+
+        private void TakeChildrenDown(VisualElement element, ComponentFiber? owner, HashSet<VisualElement> held)
+        {
+            var count = ChildListWrites.HierarchyCount(element);
+            var children = new List<VisualElement>(count);
+            for (var i = 0; i < count; i++) children.Add(ChildListWrites.HierarchyChild(element, i));
+            foreach (var child in children)
+            {
+                if (_deletion.Portals.ContainsKey(child))
+                {
+                    RecordPortalRows(child);
+                    continue;
+                }
+                // A relocated element is met at its placeholder, which stands where the tree declares it.
+                if (FiberZLayerCoordinator.PlaceholderOf(Ctx, child) != null) continue;
+                if (Ctx.ZLayerPlaceholders.TryGetValue(child, out var real))
+                {
+                    RemoveCleanupRow(element, real, owner, held);
+                    continue;
+                }
+                RemoveCleanupRow(element, child, owner, held);
+            }
+        }
+
+        private void RecordPortalRows(VisualElement placeholder)
+        {
+            foreach (var (held, target, rows, owner) in _portalGroups)
+            {
+                if (!ReferenceEquals(held, placeholder)) continue;
+                foreach (var row in rows) Ctx.HostCommit.RemoveRow(target, row, owner);
+                return;
+            }
         }
 
         // Where the deletion's walk is over. One that was never queued is now, so its fibers do not wait for a teardown
@@ -565,7 +657,7 @@ namespace Velvet
             ClearAndTrim(_rootsInOrder);
             ClearAndTrim(_metPortals);
             ClearAndTrim(_portalRowsRead);
-            ClearAndTrim(_portalRows);
+            ClearAndTrim(_portalGroups);
             ClearAndTrim(_rowOwners);
             ClearAndTrim(_orphans);
             ClearAndTrim(_collected);

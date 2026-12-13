@@ -4,3 +4,6 @@
   component it holds — the inner turn's row was taken off the panel first. The container's deletions are now
   chained in turn order, outer before inner, so the outer component's row leaves first, as React commits a
   fiber's deletions ahead of its children's.
+- A deferred deletion holding Portals and rows took every Portal row off the panel before any of the deleted
+  element's own rows. Such a deletion is now taken down child by child, so the Portal rows and the element's
+  own rows leave interleaved in tree order.
