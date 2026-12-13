@@ -1,8 +1,15 @@
 {
- "detail": "EditMode survived; PlayMode: -",
+ "detail": "EditMode: 1 failed: Given_ARecordedPatchOfAnElement_When_TheElementIsCleanedBeforeThePassApplies_Then_TheStagedClassNeverLands",
  "file": "971298ff9d16ce618dfcdaea5cbef498f19f454431078466fcd173802cd893aa",
- "killers": [],
- "measured_by": "48811478639",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PatchReadBackTests.Given_ARecordedPatchOfAnElement_When_TheElementIsCleanedBeforeThePassApplies_Then_TheStagedClassNeverLands",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PatchReadBackTests.cs": "e5dab097c4225b6fc925c587a60e872b61c73b65a5dbdaae59f6b603ee5ca9ce"
+   }
+  }
+ ],
+ "measured_by": "48983593552",
  "mutant": {
   "after": ";",
   "before": "CleanedElements[element] = ++CleanupSerial;",
@@ -13,9 +20,9 @@
   "shadowed": []
  },
  "mutator": 10,
- "platform": "PlayMode",
+ "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "6fdc9e3a42c08bd31eda8b2769636576dd08aa47ecfeaa99c75bbd2406ad6fcb",
- "verdict": "survived"
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
 }
