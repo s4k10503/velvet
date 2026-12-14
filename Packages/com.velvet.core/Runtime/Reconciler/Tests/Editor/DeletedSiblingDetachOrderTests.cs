@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
@@ -15,7 +16,9 @@ namespace Velvet.Tests
     /// writes, of the rows of a Portal inside a deleted row, interleaved with the deleted element's own rows where the
     /// Portals and the rows alternate; and that of a VirtualList's visible container, of the rows a range change
     /// takes out of view; and that of a desynced keyed range's recovery rebuild, of the rows it takes out before
-    /// rebuilding; and that of a range taken back, of its rows; and that of a clear a pass records, of its rows.
+    /// rebuilding; and that of a range taken back, of its rows; and that of a clear a pass records, of its rows;
+    /// and that of the second of two removals a pass records, where the first removal's take throws before its
+    /// row leaves, of the row that second removal names.
     /// One case for each. That deletion also takes the rows of
     /// sibling Portals in the order the Portals appear in the tree, whichever of them mounted first, wherever the
     /// records of Portals unmounted before them sat, and wherever a z-index or a flex order moved the element holding one.
@@ -327,6 +330,79 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Left(), Is.EqualTo("a b c"));
+        }
+
+        private sealed class RemovalThrowState
+        {
+            public bool Armed = true;
+        }
+
+        // The panel's hierarchy announcement passes its change as an internal enum, which a delegate binds only
+        // to a method taking that same type, so the thrower is closed over it, as RelationalTreeWatch's is.
+        private sealed class RemovalThrower<TChange> where TChange : struct
+        {
+            private readonly RemovalThrowState _state;
+            private readonly TChange _removed;
+
+            public RemovalThrower(RemovalThrowState state)
+            {
+                _state = state;
+                _removed = (TChange)EngineMember.HierarchyRemovedFromParent.ResolveField()!.GetValue(null);
+            }
+
+            public Delegate Bind(Type handlerType)
+            {
+                Action<VisualElement, TChange, IReadOnlyList<VisualElement>?> on = On;
+                return Delegate.CreateDelegate(handlerType, this, on.Method);
+            }
+
+            private void On(VisualElement element, TChange change, IReadOnlyList<VisualElement>? additionalContext)
+            {
+                if (_state.Armed && element.name == "a" && EqualityComparer<TChange>.Default.Equals(change, _removed))
+                {
+                    _state.Armed = false;
+                    throw new InvalidOperationException("The take of the first recorded removal throws.");
+                }
+            }
+        }
+
+        private RemovalThrowState ThrowOnFirstRemovalsAnnouncement()
+        {
+            var state = new RemovalThrowState();
+            var add = EngineMember.PanelHierarchyChangedAdd.ResolveMethod()!;
+            var handlerType = add.GetParameters()[0].ParameterType;
+            var changeType = handlerType.GetMethod(nameof(Action.Invoke))!.GetParameters()[1].ParameterType;
+            var thrower = Activator.CreateInstance(typeof(RemovalThrower<>).MakeGenericType(changeType!), state);
+            var bound = (Delegate)thrower.GetType().GetMethod(nameof(RemovalThrower<int>.Bind))!
+                .Invoke(thrower, new object[] { handlerType });
+            add.Invoke(_container.panel, new object[] { bound });
+            return state;
+        }
+
+        [Test]
+        public void Given_FourRowsAndTwoRemovalsAPassRecords_When_TheFirstRemovalsTakeThrowsBeforeItsRowLeaves_Then_TheSecondRemovalTakesItsOwnRow()
+        {
+            // Arrange — a queue write the pass records into the container makes the pass hold it, so the removals
+            // of a and of c are recorded behind that write at the indices the model holds them at when each is
+            // recorded: a at 0, then c at 1, a having already left the model. A panel hierarchy listener throws
+            // on the announcement of a's removal, which the panel sends before a leaves the live list.
+            var before = Rows(keyed: false, "a", "b", "c", "d");
+            _reconciler.Reconcile(_container, Array.Empty<VNode>(), before);
+            LogDetachOf(_container, "a", "b", "c", "d");
+            var state = ThrowOnFirstRemovalsAnnouncement();
+            var pass = new ReconcilePass();
+            ChildListWrites.BeginRecording(pass);
+            using (ChildListWrites.QueueWrite()) ChildListWrites.Insert(_container, 4, new VisualElement());
+            ChildListWrites.RemoveAt(_container, 0);
+            ChildListWrites.RemoveAt(_container, 1);
+
+            // Act
+            try { ChildListWrites.EndRecording(pass); }
+            catch (InvalidOperationException) { }
+            state.Armed = false;
+
+            // Assert
+            Assert.That(Left(), Is.EqualTo("c"));
         }
 
         [Test]
