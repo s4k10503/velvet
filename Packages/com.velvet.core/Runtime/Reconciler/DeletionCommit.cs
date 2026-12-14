@@ -33,7 +33,7 @@ namespace Velvet
         // it is a row of and the component whose output held the removed row the Portal sat in, from the first row
         // of each Portal to its last, which is the order Queue records their removals in.
         private readonly List<(VisualElement Placeholder, VisualElement Target, List<VisualElement> Rows,
-            ComponentFiber? Owner)> _portalGroups = new();
+            ComponentFiber? Owner)> _portalRows = new();
         // Where DetachPortals detaches a Portal, the owner of each removed row and of each row it detached, the first named
         // for a row kept, so that finding a Portal's owner costs the elements above its placeholder rather than every row
         // named before it.
@@ -153,7 +153,7 @@ namespace Velvet
                 if (portal.SlotLength > 0) FiberNodePatcher.RestyleTreeAround(Ctx, detached.Target);
                 Ctx.HostCommit.ShiftBehindPortalRange(detached.Target, placeholder, portal, -portal.SlotLength);
                 var owner = OwnerOfTheRemovedRowHolding(placeholder);
-                _portalGroups.Add((placeholder, detached.Target, detached.Rows, owner));
+                _portalRows.Add((placeholder, detached.Target, detached.Rows, owner));
                 foreach (var row in detached.Rows) _rowOwners.TryAdd(row, owner);
             }
         }
@@ -198,7 +198,7 @@ namespace Velvet
             Ctx.ComponentRegistry.HideFibers(_fibers);
             if (ChildListWrites.RecordTeardown(this, _anchor)) _recorded = true;
             else Teardown();
-            foreach (var (placeholder, target, rows, owner) in _portalGroups)
+            foreach (var (placeholder, target, rows, owner) in _portalRows)
             {
                 if (IsHeldByACleanup(placeholder)) continue;
                 foreach (var row in rows) Ctx.HostCommit.RemoveRow(target, row, owner);
@@ -210,13 +210,13 @@ namespace Velvet
         // order, as React removes a deleted element's host children in tree order.
         internal void RemoveCleanupRows()
         {
-            if (_portalGroups.Count == 0)
+            if (_portalRows.Count == 0)
             {
                 foreach (var (parent, element, _, _, owner) in _cleanups) Ctx.HostCommit.RemoveRow(parent, element, owner);
                 return;
             }
             var held = new HashSet<VisualElement>();
-            foreach (var (placeholder, _, _, _) in _portalGroups)
+            foreach (var (placeholder, _, _, _) in _portalRows)
             {
                 for (VisualElement? ve = placeholder; ve != null; ve = ChildListWrites.ParentOf(ve))
                 {
@@ -257,7 +257,10 @@ namespace Velvet
                 Ctx.HostCommit.RemoveRow(parent, element, owner);
                 return;
             }
-            if (held.Contains(element)) TakeChildrenDown(element, owner, held);
+            // A z-layer row is registered by its placeholder, which holds no children: the element it stands for
+            // holds them, so that is the element whose children are taken down.
+            var walked = Ctx.ZLayerPlaceholders.TryGetValue(element, out var real) ? real : element;
+            if (held.Contains(element) || held.Contains(walked)) TakeChildrenDown(walked, owner, held);
             Ctx.HostCommit.RemoveRow(parent, element, owner);
         }
 
@@ -286,7 +289,7 @@ namespace Velvet
 
         private void RecordPortalRows(VisualElement placeholder)
         {
-            foreach (var (held, target, rows, owner) in _portalGroups)
+            foreach (var (held, target, rows, owner) in _portalRows)
             {
                 if (!ReferenceEquals(held, placeholder)) continue;
                 foreach (var row in rows) Ctx.HostCommit.RemoveRow(target, row, owner);
@@ -657,7 +660,7 @@ namespace Velvet
             ClearAndTrim(_rootsInOrder);
             ClearAndTrim(_metPortals);
             ClearAndTrim(_portalRowsRead);
-            ClearAndTrim(_portalGroups);
+            ClearAndTrim(_portalRows);
             ClearAndTrim(_rowOwners);
             ClearAndTrim(_orphans);
             ClearAndTrim(_collected);
