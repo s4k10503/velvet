@@ -11,3 +11,5 @@
   last, in the order they stood in the list.
 - Rows a desync recovery rebuild took out left the panel last first. They are now removed first to last, in
   the order they stood in the range.
+- Rows a range take-back removed left the panel last first. They are now removed first to last, in the order
+  they stood in the range.

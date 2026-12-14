@@ -599,15 +599,16 @@ namespace Velvet
         private void RemoveRowsFrom(VisualElement target, int slotStart)
             => RemoveRows(target, slotStart, LogicalChildSlots.Count(target) - slotStart);
 
-        // The rows of one range, taken back from the last: the patch of a Portal's pending children reaches the
-        // range's rows and no further, since the ranges of other Portals on the same target can follow it.
+        // The rows of one range, taken back first to last, as React commits a list's deletions in tree order:
+        // the patch of a Portal's pending children reaches the range's rows and no further, since the ranges
+        // of other Portals on the same target can follow it.
         internal void RemoveRows(VisualElement target, int slotStart, int count)
         {
             var rows = _ctx.BufferPool.RentOldSlotOccupants();
             try
             {
                 rows.Resolve(target, slotStart, count, int.MaxValue, _patcher);
-                for (var i = count - 1; i >= 0; i--)
+                for (var i = 0; i < count; i++)
                 {
                     var row = rows.Occupant(i);
                     if (row != null) _host.Remove(target, row);
