@@ -14,7 +14,8 @@ namespace Velvet.Tests
     /// tail removal and the map pass time-sliced as well; and that of a deletion that waits for the pass to apply its
     /// writes, of the rows of a Portal inside a deleted row, interleaved with the deleted element's own rows where the
     /// Portals and the rows alternate; and that of a VirtualList's visible container, of the rows a range change
-    /// takes out of view. One case for each. That deletion also takes the rows of
+    /// takes out of view; and that of a desynced keyed range's recovery rebuild, of the rows it takes out before
+    /// rebuilding. One case for each. That deletion also takes the rows of
     /// sibling Portals in the order the Portals appear in the tree, whichever of them mounted first, wherever the
     /// records of Portals unmounted before them sat, and wherever a z-index or a flex order moved the element holding one.
     /// </summary>
@@ -270,6 +271,22 @@ namespace Velvet.Tests
 
             // Act
             controller.UpdateVisibleRange(scrollY: 30f, viewportHeight: 30f);
+
+            // Assert
+            Assert.That(Left(), Is.EqualTo("a b c"));
+        }
+
+        [Test]
+        public void Given_ThreeKeyedRowsShortOfTheirClaimedBaseline_When_AReconcileRebuildsTheRange_Then_TheyDetachFirstToLast()
+        {
+            // Arrange — three rows are live, but the baseline the next reconcile claims counts four, so the live
+            // range is short of it and the keyed diff rebuilds the range instead of running.
+            var before = Rows(keyed: true, "a", "b", "c");
+            _reconciler.Reconcile(_container, Array.Empty<VNode>(), before);
+            LogDetachOf(_container, "a", "b", "c");
+
+            // Act
+            _reconciler.Reconcile(_container, Rows(keyed: true, "a", "b", "c", "d"), Rows(keyed: true, "z"));
 
             // Assert
             Assert.That(Left(), Is.EqualTo("a b c"));
