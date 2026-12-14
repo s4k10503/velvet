@@ -13,3 +13,5 @@
   the order they stood in the range.
 - Rows a range take-back removed left the panel last first. They are now removed first to last, in the order
   they stood in the range.
+- Rows a recorded clear removed left the panel last first. They are now removed first to last, in the order
+  they stood in the container, as an immediate clear removes them.

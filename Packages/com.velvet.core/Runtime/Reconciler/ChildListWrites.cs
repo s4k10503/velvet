@@ -705,11 +705,12 @@ namespace Velvet
             if (!ReferenceEquals(ParentOf(child), container)) throw new ArgumentException("This VisualElement is not my child", nameof(child));
         }
 
-        // A clear is the removal of every row the model holds, last first.
+        // The recorded removals apply in the order recorded, so each one takes the row the model holds
+        // first: the clear then detaches first to last, as the immediate clear does.
         private static void RecordClear(ReconcilePass pass, VisualElement container, VisualElement caller)
         {
             var rows = Synced(container, -1);
-            for (var index = rows.TotalCount - 1; index >= 0; index--) RecordRemoveAt(pass, container, caller, index);
+            for (var left = rows.TotalCount; left > 0; left--) RecordRemoveAt(pass, container, caller, 0);
         }
 
         private static void RecordRemoveChild(ReconcilePass pass, VisualElement child)
