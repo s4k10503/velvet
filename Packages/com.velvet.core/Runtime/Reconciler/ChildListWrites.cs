@@ -655,9 +655,9 @@ namespace Velvet
         }
 
         // Takes a row out of its container at the index the model holds it at, which is found by reference for the reason
-        // FiberElementCleaner.RemoveCleaned gives. A recorded removal carries its element as well as that index:
-        // at apply time the element's live index is what is taken, because an earlier recorded removal can throw
-        // before its row leaves and leave every later recorded index one row off.
+        // FiberElementCleaner.RemoveCleaned gives. A recorded removal carries its element as well as that index,
+        // so that where an earlier recorded removal threw before its row left, a later one can take its element's
+        // live index instead of the recorded one it left one row off.
         internal static void RemoveRow(VisualElement parent, VisualElement element)
         {
             var at = PhysicalIndexOf(parent, element);
@@ -821,6 +821,7 @@ namespace Velvet
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
             var segment = -1;
             var applied = 0;
+            var shifted = new HashSet<VisualElement>();
             try
             {
                 for (var i = 0; i < pass.Ops.Count; i++)
@@ -840,7 +841,7 @@ namespace Velvet
                     applied++;
                     try
                     {
-                        ApplyOp(pass, op);
+                        ApplyOp(pass, op, shifted);
                     }
                     catch (Exception exception)
                     {
@@ -848,6 +849,7 @@ namespace Velvet
                             ? op.Child
                             : null;
                         if (removed != null) NoteRemovalThrew(removed);
+                        if (removed != null && op.Container != null && ReferenceEquals(removed.hierarchy.parent, op.Container)) shifted.Add(op.Container);
                         var added = op.Kind == ReconcilePass.OpKind.Insert ? op.Child : null;
                         if (!FileFailure(pass, added, removed != null ? op.Fiber : null, exception))
                         {
@@ -1097,7 +1099,7 @@ namespace Velvet
             first?.Throw();
         }
 
-        private static void ApplyOp(ReconcilePass pass, ReconcilePass.Op op)
+        private static void ApplyOp(ReconcilePass pass, ReconcilePass.Op op, HashSet<VisualElement> shifted)
         {
             if (op.Kind == ReconcilePass.OpKind.Teardown)
             {
@@ -1137,7 +1139,7 @@ namespace Velvet
             try
             {
                 if (op.Kind == ReconcilePass.OpKind.RemoveChild) op.Child.RemoveFromHierarchy();
-                else if (op.Kind == ReconcilePass.OpKind.RemoveAt) op.Caller.RemoveAt(LiveIndex(op));
+                else if (op.Kind == ReconcilePass.OpKind.RemoveAt) op.Caller.RemoveAt(LiveIndex(op, shifted));
                 else if (op.ViaHierarchy) op.Container.hierarchy.Insert(op.Index, op.Child);
                 else op.Caller.Insert(op.Index, op.Child);
             }
@@ -1149,12 +1151,13 @@ namespace Velvet
             if (op.Kind == ReconcilePass.OpKind.Insert) ForgetRemovalThrew(op.Child);
         }
 
-        // The index a recorded removal takes when it applies: the live index of the row it recorded, where
-        // that row is still in its container. The recorded index is only the fallback for a row that is no
-        // longer there.
-        private static int LiveIndex(ReconcilePass.Op op)
+        // The index a recorded removal takes when it applies. The recorded index is already the live one
+        // unless an earlier recorded removal of the same container threw while its row stayed, which
+        // leaves every later recorded index of that container one row off; only then is the row the
+        // removal recorded looked up, and its live index taken where it is still there.
+        private static int LiveIndex(ReconcilePass.Op op, HashSet<VisualElement> shifted)
         {
-            if (op.Child == null) return op.Index;
+            if (op.Child == null || !shifted.Contains(op.Container)) return op.Index;
             var live = op.Container.hierarchy.IndexOf(op.Child);
             return live >= 0 ? live : op.Index;
         }
