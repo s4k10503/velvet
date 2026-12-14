@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 76 case(s) that ran the site: Given_AMidListInvisibleChild_When_StructuralVariantsAreDerived_Then_ItIsNotASibling",
+ "file": "d0df6ed8d19c0920e313d003ea5e2108e8e8ba8af75237b8a1a43c13185cd416",
+ "killers": [
+  {
+   "case": "Velvet.Tests.LogicalChildSlotTests.Given_AMidListInvisibleChild_When_StructuralVariantsAreDerived_Then_ItIsNotASibling",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/LogicalChildSlotTests.cs": "55047119490562fb8254691fb18ba7b30e56f814563092fc45f8cc1eaa648273",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/ZBandProbe.cs": "89b5305bd9e43f72156f5a3d8c6f121f5ebcbee121486fdbb8e4b04b315feaaa"
+   }
+  }
+ ],
+ "measured_by": "49168569108",
+ "mutant": {
+  "after": "-",
+  "before": "+",
+  "column": 56,
+  "line": 4071,
+  "operator": "arithmetic",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
+}

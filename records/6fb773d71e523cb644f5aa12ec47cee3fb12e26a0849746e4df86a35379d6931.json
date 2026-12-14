@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode: 1 failed in Velvet.Tests.Reconciler.Editor: Given_TwoSiblingsSharingAKey_When_Mounted_Then_TheRepeatIsReported",
+ "file": "cea0fc2cbcb36dd4373da6ce9aee48602cb9101242001b52bb02175ace14887a",
+ "killers": [
+  {
+   "case": "Velvet.Tests.GeneralPathLeafMatchTests.Given_TwoSiblingsSharingAKey_When_Mounted_Then_TheRepeatIsReported",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/GeneralPathLeafMatchTests.cs": "f66c65d2a9eea59c81e0e8983387a66a4c9d8e77e6234252e2fd470102201132",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f"
+   }
+  }
+ ],
+ "measured_by": "49168569108",
+ "mutant": {
+  "after": ";",
+  "before": "commit.NewKeys.Add(key);",
+  "column": 12,
+  "line": 397,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
+}

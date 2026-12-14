@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode: the editor was killed at 1837s, 1.5 times the baseline's 1221s plus 5s, with no readable result",
+ "file": "cea0fc2cbcb36dd4373da6ce9aee48602cb9101242001b52bb02175ace14887a",
+ "killers": [],
+ "measured_by": "49168569108",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 24,
+  "line": 747,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed (timed out)"
+}

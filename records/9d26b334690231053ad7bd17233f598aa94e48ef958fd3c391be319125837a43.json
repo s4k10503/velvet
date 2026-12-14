@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode: 1 failed among the 6 case(s) that ran the site: Given_ALabelWhoseTextChanges_When_TheReconcileReturns_Then_TheLabelShowsTheNewText",
+ "file": "d0df6ed8d19c0920e313d003ea5e2108e8e8ba8af75237b8a1a43c13185cd416",
+ "killers": [
+  {
+   "case": "Velvet.Tests.RecordedChildListWriteTests.Given_ALabelWhoseTextChanges_When_TheReconcileReturns_Then_TheLabelShowsTheNewText",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RecordedChildListWriteTests.cs": "31ec058199d470927c17c0799a5049e7b5882417e503d75387862e62be93ca5e",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowModelAccess.cs": "c9281ca1bc8930756e7b643acf56772495143054fc02c02792727059325b4674"
+   }
+  }
+ ],
+ "measured_by": "49168569108",
+ "mutant": {
+  "after": ";",
+  "before": "StyleTextEffectResolver.ShowTextSet(_ctx, patch.Element);",
+  "column": 12,
+  "line": 728,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
+}

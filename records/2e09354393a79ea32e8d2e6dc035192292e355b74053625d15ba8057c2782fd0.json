@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 321 case(s) that ran the site: Given_ARelocatedElementWhoseHasPayloadGoesOff_When_ThePassAlsoAppendsTheLastRow_Then_TheLastRowHoldsTheLastPayload",
+ "file": "49ec0d218f456dffba8b7839a338b180cf44062ac13f5520f1d006f70a8e3863",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PatchReadBackTests.Given_ARelocatedElementWhoseHasPayloadGoesOff_When_ThePassAlsoAppendsTheLastRow_Then_TheLastRowHoldsTheLastPayload",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PatchReadBackTests.cs": "e5dab097c4225b6fc925c587a60e872b61c73b65a5dbdaae59f6b603ee5ca9ce"
+   }
+  }
+ ],
+ "measured_by": "49168569108",
+ "mutant": {
+  "after": "",
+  "before": " || ctx.Pass.Applying",
+  "column": 34,
+  "line": 550,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberZLayerCoordinator.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
+}

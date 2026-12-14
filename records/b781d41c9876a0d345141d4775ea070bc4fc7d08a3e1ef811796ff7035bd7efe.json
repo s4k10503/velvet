@@ -1,0 +1,62 @@
+{
+ "detail": "EditMode: 4 failed in Velvet.Tests.Reconciler.Editor: Given_ABoundaryWhoseFallbackSuspendsUnderASuspense_When_ItsOwnRenderCatchesAndTheReadResolves_Then_TheSuspenseFallbackShowsUntilTheBoundaryShowsItsFallbackAndReportsTheCatch, Given_APrimaryHoldingAPortalHiddenBehindAFallback_When_TheReadResolves_Then_ThePortalsChildComesBackWhereThePortalSits, Given_APrimaryWithNestedComponentsAndRefsHiddenBehindAFallback_When_TheReadResolves_Then_TheFallbackIsTakenDownAndTheirLayoutEffectsAndRefsComeBackInPostOrder",
+ "file": "cea0fc2cbcb36dd4373da6ce9aee48602cb9101242001b52bb02175ace14887a",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ErrorBoundaryFallbackEventLogTests(UIToolkit).Given_ABoundaryWhoseFallbackSuspendsUnderASuspense_When_ItsOwnRenderCatchesAndTheReadResolves_Then_TheSuspenseFallbackShowsUntilTheBoundaryShowsItsFallbackAndReportsTheCatch",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ErrorBoundaryFallbackEventLogTests.cs": "4cf1242d9f3ca69c21c37d583653bb5cca4cc827c2847d821e3b2f5f767360b9",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.SuspenseRevealCommitOrderEventLogTests(UIToolkit).Given_APrimaryHoldingAPortalHiddenBehindAFallback_When_TheReadResolves_Then_ThePortalsChildComesBackWhereThePortalSits",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspenseRevealCommitOrderEventLogTests.cs": "5c5c4973b9047d5862e38ffb779f4c773721e6aadc10d8437d8f546f00727dd7",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.SuspenseRevealCommitOrderEventLogTests(UIToolkit).Given_APrimaryWithNestedComponentsAndRefsHiddenBehindAFallback_When_TheReadResolves_Then_TheFallbackIsTakenDownAndTheirLayoutEffectsAndRefsComeBackInPostOrder",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspenseRevealCommitOrderEventLogTests.cs": "5c5c4973b9047d5862e38ffb779f4c773721e6aadc10d8437d8f546f00727dd7",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.SuspenseRevealCommitOrderEventLogTests(UIToolkit).Given_AStatefulComponentInsideAnElementOfARevealedPrimary_When_ItIsHiddenRevealedAndUpdated_Then_ItsLayoutEffectAndRefCycleWhileItsPassiveEffectAndStateStay",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspenseRevealCommitOrderEventLogTests.cs": "5c5c4973b9047d5862e38ffb779f4c773721e6aadc10d8437d8f546f00727dd7",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "49168569108",
+ "mutant": {
+  "after": ";",
+  "before": "turn = fiber.EnclosingTurn;",
+  "column": 16,
+  "line": 759,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
+}

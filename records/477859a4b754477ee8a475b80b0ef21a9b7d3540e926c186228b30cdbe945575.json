@@ -1,0 +1,38 @@
+{
+ "detail": "EditMode: 2 failed among the 269 case(s) that ran the site: Given_ComponentRowsARangePlaced_When_TheFirstRendersAgainAsManyElements_Then_NoPassPlacesTheSecondAgain, Given_ComponentRowsARangePlaced_When_TheSecondRendersAgainAsManyElements_Then_NoPassPlacesTheFirstAgain",
+ "file": "2562a1972b0da450ae066f051b06a4879240dd3a0bf8dfb756d53159542e60c4",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VirtualListComponentRowPlaceTests.Given_ComponentRowsARangePlaced_When_TheFirstRendersAgainAsManyElements_Then_NoPassPlacesTheSecondAgain",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListComponentRowPlaceTests.cs": "abe98d7715799633f65ee97fbeb13788635de3488893dc65174b2ab525abeedf",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.VirtualListComponentRowPlaceTests.Given_ComponentRowsARangePlaced_When_TheSecondRendersAgainAsManyElements_Then_NoPassPlacesTheFirstAgain",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListComponentRowPlaceTests.cs": "abe98d7715799633f65ee97fbeb13788635de3488893dc65174b2ab525abeedf",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "49168569108",
+ "mutant": {
+  "after": ";",
+  "before": "NodePatcher.ApplyStructuralVariants(container);",
+  "column": 12,
+  "line": 831,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/Reconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
+}

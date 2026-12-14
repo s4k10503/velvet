@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode: the editor was killed at 1171s, 1.5 times the baseline's 777s plus 5s, with no readable result",
+ "file": "10116a0876ac851dbdb62811aae4429e6108cbc6b18a1c71f51ec827aa59b384",
+ "killers": [],
+ "measured_by": "49168569108",
+ "mutant": {
+  "after": "<=",
+  "before": "<",
+  "column": 43,
+  "line": 413,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DeletionCommit.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed (timed out)"
+}
