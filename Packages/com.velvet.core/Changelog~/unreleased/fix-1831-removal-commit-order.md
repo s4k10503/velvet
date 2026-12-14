@@ -9,3 +9,5 @@
   own rows leave interleaved in tree order.
 - Rows a VirtualList range change took out of view left the panel last first. They are now removed first to
   last, in the order they stood in the list.
+- Rows a desync recovery rebuild took out left the panel last first. They are now removed first to last, in
+  the order they stood in the range.

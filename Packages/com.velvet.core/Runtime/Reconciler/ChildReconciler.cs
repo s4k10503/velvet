@@ -861,12 +861,12 @@ namespace Velvet
             if (oldNodes.Length <= available) return false;
 
             // The range's rows are read before any goes, past an invisible child interleaved in them, and removed
-            // from the last.
+            // first to last, as React commits a list's deletions in tree order.
             var rows = _ctx.BufferPool.RentOldSlotOccupants();
             try
             {
                 rows.Resolve(parent, slotStart, available, slotLimit, _patcher);
-                for (var i = available - 1; i >= 0; i--)
+                for (var i = 0; i < available; i++)
                 {
                     var row = rows.Occupant(i);
                     if (row != null) _host.Remove(parent, row);
