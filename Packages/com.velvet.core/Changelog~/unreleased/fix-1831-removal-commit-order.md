@@ -15,3 +15,6 @@
   they stood in the range.
 - Rows a recorded clear removed left the panel last first. They are now removed first to last, in the order
   they stood in the container, as an immediate clear removes them.
+- When the first of two removals a pass recorded threw before its row left the panel, the second removal
+  took the row beside the one it named. A recorded removal now takes the row it recorded, at the index that
+  row holds when the removal applies.

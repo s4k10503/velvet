@@ -655,9 +655,9 @@ namespace Velvet
         }
 
         // Takes a row out of its container at the index the model holds it at, which is found by reference for the reason
-        // FiberElementCleaner.RemoveCleaned gives. A recorded removal names that index and not the element: the ops apply
-        // in the order recorded, so the live list holds the row there when it comes up, and an apply by element would
-        // search the list for it.
+        // FiberElementCleaner.RemoveCleaned gives. A recorded removal carries its element as well as that index:
+        // at apply time the element's live index is what is taken, because an earlier recorded removal can throw
+        // before its row leaves and leave every later recorded index one row off.
         internal static void RemoveRow(VisualElement parent, VisualElement element)
         {
             var at = PhysicalIndexOf(parent, element);
@@ -1137,7 +1137,7 @@ namespace Velvet
             try
             {
                 if (op.Kind == ReconcilePass.OpKind.RemoveChild) op.Child.RemoveFromHierarchy();
-                else if (op.Kind == ReconcilePass.OpKind.RemoveAt) op.Caller.RemoveAt(op.Index);
+                else if (op.Kind == ReconcilePass.OpKind.RemoveAt) op.Caller.RemoveAt(LiveIndex(op));
                 else if (op.ViaHierarchy) op.Container.hierarchy.Insert(op.Index, op.Child);
                 else op.Caller.Insert(op.Index, op.Child);
             }
@@ -1147,6 +1147,16 @@ namespace Velvet
                 s_open--;
             }
             if (op.Kind == ReconcilePass.OpKind.Insert) ForgetRemovalThrew(op.Child);
+        }
+
+        // The index a recorded removal takes when it applies: the live index of the row it recorded, where
+        // that row is still in its container. The recorded index is only the fallback for a row that is no
+        // longer there.
+        private static int LiveIndex(ReconcilePass.Op op)
+        {
+            if (op.Child == null) return op.Index;
+            var live = op.Container.hierarchy.IndexOf(op.Child);
+            return live >= 0 ? live : op.Index;
         }
 
         private static readonly Dictionary<VisualElement, int> s_swapRank = new();
