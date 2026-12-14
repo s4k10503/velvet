@@ -13,7 +13,8 @@ namespace Velvet.Tests
     /// indexed diff's, of an unkeyed list; the keyed diff's tail removal, its trimmed middle and its map pass, with the
     /// tail removal and the map pass time-sliced as well; and that of a deletion that waits for the pass to apply its
     /// writes, of the rows of a Portal inside a deleted row, interleaved with the deleted element's own rows where the
-    /// Portals and the rows alternate. One case for each. That deletion also takes the rows of
+    /// Portals and the rows alternate; and that of a VirtualList's visible container, of the rows a range change
+    /// takes out of view. One case for each. That deletion also takes the rows of
     /// sibling Portals in the order the Portals appear in the tree, whichever of them mounted first, wherever the
     /// records of Portals unmounted before them sat, and wherever a z-index or a flex order moved the element holding one.
     /// </summary>
@@ -249,6 +250,29 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Left(), Is.EqualTo("P1 r1 P2 r2"));
+        }
+
+        [Test]
+        public void Given_ThreeRowsOfAVirtualList_When_ARangeChangeTakesThemOutOfView_Then_TheyDetachFirstToLast()
+        {
+            // Arrange — the first range covers a, b and c, three rows of ten in a viewport three rows tall.
+            var scrollView = new ScrollView(ScrollViewMode.Vertical);
+            _container.Add(scrollView);
+            var node = V.VirtualList(
+                items: new[] { "a", "b", "c", "d", "e", "f", "g", "h", "i", "j" },
+                keySelector: item => item,
+                itemHeight: 10f,
+                renderer: item => V.Div(name: item),
+                overscan: 0);
+            using var controller = new FiberVirtualListController(scrollView, node, _reconciler);
+            controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 30f);
+            LogDetachOf(scrollView, "a", "b", "c");
+
+            // Act
+            controller.UpdateVisibleRange(scrollY: 30f, viewportHeight: 30f);
+
+            // Assert
+            Assert.That(Left(), Is.EqualTo("a b c"));
         }
 
         [Test]
