@@ -7,3 +7,5 @@
 - A deferred deletion holding Portals and rows took every Portal row off the panel before any of the deleted
   element's own rows. Such a deletion is now taken down child by child, so the Portal rows and the element's
   own rows leave interleaved in tree order.
+- Rows a VirtualList range change took out of view left the panel last first. They are now removed first to
+  last, in the order they stood in the list.
