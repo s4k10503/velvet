@@ -15,7 +15,7 @@ namespace Velvet.Tests
     /// writes, of the rows of a Portal inside a deleted row, interleaved with the deleted element's own rows where the
     /// Portals and the rows alternate; and that of a VirtualList's visible container, of the rows a range change
     /// takes out of view; and that of a desynced keyed range's recovery rebuild, of the rows it takes out before
-    /// rebuilding. One case for each. That deletion also takes the rows of
+    /// rebuilding; and that of a range taken back, of its rows. One case for each. That deletion also takes the rows of
     /// sibling Portals in the order the Portals appear in the tree, whichever of them mounted first, wherever the
     /// records of Portals unmounted before them sat, and wherever a z-index or a flex order moved the element holding one.
     /// </summary>
@@ -287,6 +287,22 @@ namespace Velvet.Tests
 
             // Act
             _reconciler.Reconcile(_container, Rows(keyed: true, "a", "b", "c", "d"), Rows(keyed: true, "z"));
+
+            // Assert
+            Assert.That(Left(), Is.EqualTo("a b c"));
+        }
+
+        [Test]
+        public void Given_ThreeRowsOnAPanel_When_TheirRangeIsTakenBack_Then_TheyDetachFirstToLast()
+        {
+            // Arrange — a Portal's patch that unwinds takes back the rows it inserted through this host call, over
+            // exactly the range it inserted.
+            var before = Rows(keyed: false, "a", "b", "c");
+            _reconciler.Reconcile(_container, Array.Empty<VNode>(), before);
+            LogDetachOf(_container, "a", "b", "c");
+
+            // Act
+            ((IReconcilerHost)_reconciler).RemoveRows(_container, slotStart: 0, count: 3);
 
             // Assert
             Assert.That(Left(), Is.EqualTo("a b c"));
