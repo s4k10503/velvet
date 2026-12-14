@@ -15,7 +15,8 @@ namespace Velvet.Tests
     /// writes, of the rows of a Portal inside a deleted row, interleaved with the deleted element's own rows where the
     /// Portals and the rows alternate; and that of a VirtualList's visible container, of the rows a range change
     /// takes out of view; and that of a desynced keyed range's recovery rebuild, of the rows it takes out before
-    /// rebuilding; and that of a range taken back, of its rows. One case for each. That deletion also takes the rows of
+    /// rebuilding; and that of a range taken back, of its rows; and that of a clear a pass records, of its rows.
+    /// One case for each. That deletion also takes the rows of
     /// sibling Portals in the order the Portals appear in the tree, whichever of them mounted first, wherever the
     /// records of Portals unmounted before them sat, and wherever a z-index or a flex order moved the element holding one.
     /// </summary>
@@ -303,6 +304,26 @@ namespace Velvet.Tests
 
             // Act
             ((IReconcilerHost)_reconciler).RemoveRows(_container, slotStart: 0, count: 3);
+
+            // Assert
+            Assert.That(Left(), Is.EqualTo("a b c"));
+        }
+
+        [Test]
+        public void Given_ThreeRowsOnAPanel_When_TheirContainerIsClearedWhileAPassRecords_Then_TheyDetachFirstToLast()
+        {
+            // Arrange — a queue write the pass records into the container makes the pass hold it, so a clear of the
+            // container is recorded behind that write and applies where the pass ends.
+            var before = Rows(keyed: false, "a", "b", "c");
+            _reconciler.Reconcile(_container, Array.Empty<VNode>(), before);
+            LogDetachOf(_container, "a", "b", "c");
+            var pass = new ReconcilePass();
+            ChildListWrites.BeginRecording(pass);
+            using (ChildListWrites.QueueWrite()) ChildListWrites.Insert(_container, 3, new VisualElement());
+
+            // Act
+            ChildListWrites.Clear(_container);
+            ChildListWrites.EndRecording(pass);
 
             // Assert
             Assert.That(Left(), Is.EqualTo("a b c"));
