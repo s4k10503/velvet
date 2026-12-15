@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 9 case(s) that ran the site: Given_TwoComponentRowsRenderingTwoElementsEach_When_TheFirstRendersBothAnew_Then_ItsSecondMatchesNthLast3",
+ "file": "d0df6ed8d19c0920e313d003ea5e2108e8e8ba8af75237b8a1a43c13185cd416",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VirtualListStructuralVariantTests.Given_TwoComponentRowsRenderingTwoElementsEach_When_TheFirstRendersBothAnew_Then_ItsSecondMatchesNthLast3",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListStructuralVariantTests.cs": "b1ba13b2d4bd7a2e759ce46318b3f9f35803f5f9203c7ebeaf838d72a4924314",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "49369548994",
+ "mutant": {
+  "after": ";",
+  "before": "place.Total = expanded.Count;",
+  "column": 20,
+  "line": 4118,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
+}

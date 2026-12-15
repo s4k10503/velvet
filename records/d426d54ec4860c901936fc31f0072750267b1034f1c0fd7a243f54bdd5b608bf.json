@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode: 1 failed: Given_AnUnkeyedListHandedItsOwnNodes_When_ItReconciles_Then_ItsWrapperLookupsDoNotGrowWithTheRows",
+ "file": "dfd779e19c4e2d7efe337c8ef27cb6f9126fd1328e6745d5f715a43c6e8e3a52",
+ "killers": [
+  {
+   "case": "Velvet.Tests.FlatPassOldInstanceReadTests.Given_AnUnkeyedListHandedItsOwnNodes_When_ItReconciles_Then_ItsWrapperLookupsDoNotGrowWithTheRows",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FlatPassOldInstanceReadTests.cs": "59b1ae18c7eb21e46c5c440557e3f09dfd09282607a64340c3d5fb541f9e52ee",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  }
+ ],
+ "measured_by": "49369548994",
+ "mutant": {
+  "after": "<=",
+  "before": "<",
+  "column": 38,
+  "line": 1112,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildReconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
+}

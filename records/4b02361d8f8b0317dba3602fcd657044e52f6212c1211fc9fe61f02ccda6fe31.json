@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode: the editor was killed at 1015s, 1.5 times the baseline's 673s plus 5s, with no readable result",
+ "file": "c63fe9e8974132bb3c11520af7020d1a5cc6967f99042b3b4efd51bffb106a30",
+ "killers": [],
+ "measured_by": "49369548994",
+ "mutant": {
+  "after": ";",
+  "before": "_deferredDisposals.RemoveAt(0);",
+  "column": 20,
+  "line": 634,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentRegistry.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed (timed out)"
+}

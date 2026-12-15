@@ -1,0 +1,35 @@
+{
+ "detail": "EditMode: 2 failed in Velvet.Tests.Reconciler.Editor: Given_NoPassIsOpen_When_AnInsertIsMadeThroughTheQueue_Then_ItIsOnTheLiveList, Given_ARowWhoseInsertIsRecorded_When_ItIsReclassifiedBeforeTheInsertLands_Then_TheModelHoldsItsNewKind",
+ "file": "71a7039274c2eb7e47a2397b8a4cf88ea41cc29a053ea63432951e246e2e4050",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PassOwnershipTests.Given_NoPassIsOpen_When_AnInsertIsMadeThroughTheQueue_Then_ItIsOnTheLiveList",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassOwnershipTests.cs": "15413ddafe9923616a41daae6b61979768080c63084bf0d70fb927432f567f14"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RecordedChildListWriteTests.Given_ARowWhoseInsertIsRecorded_When_ItIsReclassifiedBeforeTheInsertLands_Then_TheModelHoldsItsNewKind",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RecordedChildListWriteTests.cs": "31ec058199d470927c17c0799a5049e7b5882417e503d75387862e62be93ca5e",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowModelAccess.cs": "c9281ca1bc8930756e7b643acf56772495143054fc02c02792727059325b4674"
+   }
+  }
+ ],
+ "measured_by": "49369548994",
+ "mutant": {
+  "after": ";",
+  "before": "ChildListWrites.Insert(parent, physical, child);",
+  "column": 12,
+  "line": 27,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/HostCommitQueue.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b751b94413fb1f9df509ffd967f7a1769b36ebcf53bb0a50e51aa04910b6bd40",
+ "verdict": "killed"
+}
