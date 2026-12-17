@@ -363,8 +363,12 @@ class WaitingReleaseTests(unittest.TestCase):
     """A release waits for the issues still open under its milestone."""
 
     def test_Given_IssuesOpenUnderTheMilestone_When_ReleaseIsAsked_Then_TheyAreNamed(self):
+        # Arrange
+        def api(path, method="GET", fields=()):
+            return [{"number": 12}, {"number": 40}]
+
         # Act
-        reasons = milestone.release_reasons("3.0.2", TODAY, (12, 40))
+        reasons = milestone.released(api, TODAY, "3.0.2")
 
         # Assert
         self.assertEqual(reasons, [
