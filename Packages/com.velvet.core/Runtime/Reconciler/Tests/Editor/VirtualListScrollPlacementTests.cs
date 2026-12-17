@@ -368,7 +368,7 @@ namespace Velvet.Tests
             {
                 s_rowsSeenByRow = s_ownList == null
                     ? null
-                    : string.Join(",", s_ownList.contentContainer.ElementAt(1).Children().Cast<Label>().Select(row => row.text));
+                    : string.Join(",", s_ownList.contentContainer.ElementAt(1).Children().Select(row => row.name));
                 return null;
             }), Array.Empty<object>());
             return V.Label(name: item, text: item);
