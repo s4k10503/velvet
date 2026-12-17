@@ -166,6 +166,14 @@ namespace Velvet
             }
         }
 
+        // Takes child out of parent: recorded behind the pass's writes where one is recording, and made at
+        // once otherwise.
+        internal void RemoveChild(VisualElement parent, VisualElement child)
+        {
+            using var queued = ChildListWrites.QueueWrite();
+            ChildListWrites.RemoveChild(parent, child);
+        }
+
         // Puts parent's layout list back in its live list's order: recorded behind the pass's writes where one
         // is recording, since those writes decide that order, and made at once otherwise.
         internal void Realign(VisualElement parent)

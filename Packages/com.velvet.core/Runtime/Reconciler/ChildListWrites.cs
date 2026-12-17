@@ -368,6 +368,22 @@ namespace Velvet
             PruneIfEmpty(container);
         }
 
+        // The removal HostCommitQueue makes of a child the queue's caller names, rather than one at an index:
+        // recorded behind the writes recorded so far where a pass is recording through the queue into a
+        // container the pass did not create, and made at once otherwise, as Remove makes it.
+        internal static void RemoveChild(VisualElement parent, VisualElement child)
+        {
+            var container = ContentOf(parent);
+            if (s_current is { Recording: true, Applying: false } pass && pass.ViaQueue > 0
+                && !pass.Created.Contains(container))
+            {
+                RequireChildOf(container, child);
+                RecordRemoveChild(pass, child);
+                return;
+            }
+            Remove(parent, child);
+        }
+
         internal static void HierarchyRemove(VisualElement parent, VisualElement child)
         {
             if (s_current is { Applying: true } applying)

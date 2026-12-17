@@ -37,6 +37,13 @@ namespace Velvet
         // store this return value, not its stale pre-patch reference.
         VisualElement PatchNodeForController(VisualElement row, VNode oldNode, VNode newNode);
 
+        // The controller's writes of the visible container's rows, routed through the commit queue: a row the
+        // rebuilt range takes out, and a row it puts at a slot. Where a pass is recording, each is recorded
+        // behind the pass's writes and lands where they apply, so a slice that parks mid-walk leaves the
+        // container as it was until the pass completes.
+        void RemoveRowForController(VisualElement container, VisualElement row);
+        void InsertRowAtSlotForController(VisualElement container, int slot, VisualElement row);
+
         // Called before the controller's rewrite of the container's rows, which leaves standing what holds no slot
         // of its own.
         void BeginRowPlacementForController(VisualElement container);
