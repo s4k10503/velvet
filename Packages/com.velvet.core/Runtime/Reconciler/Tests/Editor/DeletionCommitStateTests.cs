@@ -266,8 +266,6 @@ namespace Velvet.Tests
             Assert.That(held == null ? -1 : EntriesLeftInPooledWalks(field), Is.EqualTo(0));
         }
 
-        // A round of the walk empties what it met before it ends, so the list holds a Portal past a round only where the
-        // round threw. That is stood in for by writing one into it.
         [Test]
         public void Given_AWalkLeftHoldingAPortalItsRoundMet_When_ItEnds_Then_ItKeepsNone()
         {
@@ -284,6 +282,25 @@ namespace Velvet.Tests
 
             // Assert — a walk with no such list reads as a count the expected one is not
             Assert.That(met == null ? -1 : met.Count, Is.EqualTo(0));
+        }
+
+        // A deletion that waits for the apply takes each entry as it removes the rows under it, so one is written in here.
+        [Test]
+        public void Given_AWalkLeftHoldingTheRangeOfARoot_When_ItEnds_Then_ItKeepsNone()
+        {
+            // Arrange
+            using var mounted = V.Mount(new VisualElement(), V.Div());
+            var ctx = mounted.Root.Reconciler.Context;
+            var walk = DeletionCommit.Begin(ctx, new FiberElementCleaner(ctx), container: null, slotStart: 0, occupants: null);
+            var ranges = typeof(DeletionCommit).GetField("_metUnder", BindingFlags.NonPublic | BindingFlags.Instance)
+                ?.GetValue(walk) as IDictionary;
+            ranges?.Add(new VisualElement(), (0, 1));
+
+            // Act
+            walk.End();
+
+            // Assert — a walk with no such table reads as a count the expected one is not
+            Assert.That(ranges == null ? -1 : ranges.Count, Is.EqualTo(0));
         }
 
         // GREEN_ON_BASE(characterization): the base returns and clears its pooled walks and plans the same way; only the helper that reads the pool moved.

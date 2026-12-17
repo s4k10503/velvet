@@ -824,11 +824,7 @@ namespace Velvet
             }
             // The teardowns are queued ahead of the removals, which they clean up before they apply, as a cleanup runs ahead
             // of its removal where the deletion is immediate.
-            for (var deletion = deletions; deletion != null; deletion = deletion.NextGroup)
-            {
-                deletion.Queue();
-                deletion.RemoveCleanupRows();
-            }
+            for (var deletion = deletions; deletion != null; deletion = deletion.NextGroup) deletion.Queue();
             // LIS reorder over the post-removal DOM positions, from slotStart for the reason above.
             var range = new ChildElementPlacement.PlacementRange
             {

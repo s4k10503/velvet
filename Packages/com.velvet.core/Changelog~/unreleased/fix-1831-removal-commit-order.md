@@ -4,9 +4,11 @@
   component it holds — the inner turn's row was taken off the panel first. The container's deletions are now
   chained in turn order, outer before inner, so the outer component's row leaves first, as React commits a
   fiber's deletions ahead of its children's.
-- A deferred deletion holding Portals and rows took every Portal row off the panel before any of the deleted
-  element's own rows. Such a deletion is now taken down child by child, so the Portal rows and the element's
-  own rows leave interleaved in tree order.
+- When one render removed Portals and elements a component declared side by side, a Portal's children could leave the
+  panel before the elements declared ahead of it. They now leave at the Portal's place, behind the elements ahead of
+  it, as React removes deleted siblings.
+- When a removed Portal's child held another Portal, that child could leave the panel before the inner Portal's
+  children. The inner Portal's children now leave first, as React removes what is inside an element before the element.
 - Rows a VirtualList range change took out of view left the panel last first. They are now removed first to
   last, in the order they stood in the list.
 - Rows a desync recovery rebuild took out left the panel last first. They are now removed first to last, in

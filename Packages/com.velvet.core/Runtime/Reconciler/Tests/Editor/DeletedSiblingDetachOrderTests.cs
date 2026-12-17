@@ -8,20 +8,10 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Specifies that each removal below takes the rows it removes off the panel first to last, as React commits one
-    /// parent's deletions and one Portal's rows, so their <c>DetachFromPanelEvent</c> callbacks run in that order: the
-    /// general walk's, of the rows one of its deletions takes, where the new side leaves each row's slot empty; the
-    /// indexed diff's, of an unkeyed list; the keyed diff's tail removal, its trimmed middle and its map pass, with the
-    /// tail removal and the map pass time-sliced as well; and that of a deletion that waits for the pass to apply its
-    /// writes, of the rows of a Portal inside a deleted row, interleaved with the deleted element's own rows where the
-    /// Portals and the rows alternate; and that of a VirtualList's visible container, of the rows a range change
-    /// takes out of view; and that of a desynced keyed range's recovery rebuild, of the rows it takes out before
-    /// rebuilding; and that of a range taken back, of its rows; and that of a clear a pass records, of its rows;
-    /// and that of the second of two removals a pass records, where the first removal's take throws before its
-    /// row leaves, of the row that second removal names.
-    /// One case for each. That deletion also takes the rows of
-    /// sibling Portals in the order the Portals appear in the tree, whichever of them mounted first, wherever the
-    /// records of Portals unmounted before them sat, and wherever a z-index or a flex order moved the element holding one.
+    /// Specifies the order removed rows leave the panel in, read off their <c>DetachFromPanelEvent</c> callbacks: the
+    /// deleted rows of one component first to last and ahead of those of a component inside it, and the rows of the
+    /// Portals inside a deleted row, in tree order, ahead of that row. A recorded removal behind one that threw takes the
+    /// row it recorded.
     /// </summary>
     /// <remarks>
     /// The rows sit on a real panel, which is what runs a detach callback.
@@ -229,32 +219,151 @@ namespace Velvet.Tests
             Assert.That(Left(), Is.EqualTo("a b c"));
         }
 
-        [Test]
-        public void Given_ADeletedElementHoldingAPortalARowAnotherPortalAndAnotherRow_When_AReconcileLeavesItsSlotEmpty_Then_TheyDetachInTreeOrder()
+        private VisualElement AttachedTarget()
         {
-            // Arrange — the empty slot sends the element to the general walk, which defers its deletion to where the
-            // pass applies its writes (DeletionCommit.Settle).
             var target = new VisualElement();
             _host.Root.Add(target);
-            var before = new VNode[]
-            {
-                V.Div(name: "holder", children: new VNode?[]
-                {
-                    V.Portal(target, children: Rows(keyed: false, "P1")),
-                    V.Div(name: "r1"),
-                    V.Portal(target, children: Rows(keyed: false, "P2")),
-                    V.Div(name: "r2"),
-                }),
-            };
+            return target;
+        }
+
+        private static VNode?[] PortalsAndRowsAlternating(VisualElement target) => new VNode?[]
+        {
+            V.Portal(target, children: Rows(keyed: false, "P1")),
+            V.Div(name: "r1"),
+            V.Portal(target, children: Rows(keyed: false, "P2")),
+            V.Div(name: "r2"),
+        };
+
+        // GREEN_ON_BASE(characterization): the base already takes the Portals' rows first and the element whole.
+        [Test]
+        public void Given_ADeletedElementHoldingPortalsAndRowsAlternating_When_AReconcileLeavesItsSlotEmpty_Then_ThePortalsRowsDetachBeforeItsOwn()
+        {
+            // Arrange
+            var target = AttachedTarget();
+            var before = new VNode[] { V.Div(name: "holder", children: PortalsAndRowsAlternating(target)) };
             _reconciler.Reconcile(_container, Array.Empty<VNode>(), before);
-            LogDetachOf(target, "P1", "P2");
-            LogDetachOf(_container, "r1", "r2");
+            LogDetachOf(_host.Root, "P1", "r1", "P2", "r2");
+
+            // Act
+            _reconciler.Reconcile(_container, before, new VNode?[] { null });
+
+            // Assert
+            Assert.That(Left(), Is.EqualTo("P1 P2 r1 r2"));
+        }
+
+        [Test]
+        public void Given_DeletedSiblingsAlternatingPortalsAndRows_When_AReconcileLeavesTheirSlotsEmpty_Then_TheyDetachInTreeOrder()
+        {
+            // Arrange
+            var target = AttachedTarget();
+            var before = PortalsAndRowsAlternating(target);
+            _reconciler.Reconcile(_container, Array.Empty<VNode>(), before);
+            LogDetachOf(_host.Root, "P1", "r1", "P2", "r2");
 
             // Act
             _reconciler.Reconcile(_container, before, new VNode?[] { null });
 
             // Assert
             Assert.That(Left(), Is.EqualTo("P1 r1 P2 r2"));
+        }
+
+        [Test]
+        public void Given_ADeletedRelocatedElementHoldingAPortalAheadOfARowAndAPortal_When_AReconcileLeavesTheirSlotsEmpty_Then_TheyDetachInTreeOrder()
+        {
+            // Arrange
+            var target = AttachedTarget();
+            var before = new VNode[]
+            {
+                V.Div(className: "relative", children: new VNode?[]
+                {
+                    V.Div(className: "absolute z-10", children: new VNode?[] { V.Portal(target, children: Rows(keyed: false, "P1")) }),
+                    V.Div(name: "r1"),
+                    V.Portal(target, children: Rows(keyed: false, "P2")),
+                }),
+            };
+            _reconciler.Reconcile(_container, Array.Empty<VNode>(), before);
+            LogDetachOf(_host.Root, "P1", "r1", "P2");
+            var relocated = _reconciler.Context.ZLayerPlaceholders.Count;
+
+            // Act
+            _reconciler.Reconcile(_container, before,
+                new VNode[] { V.Div(className: "relative", children: new VNode?[] { null, null, null }) });
+
+            // Assert — an element that kept its declared slot reads as text the expected order does not spell
+            Assert.That(relocated == 1 ? Left() : "unrelocated", Is.EqualTo("P1 r1 P2"));
+        }
+
+        [Test]
+        public void Given_APortalInsideARowOfADeletedPortal_When_AReconcileLeavesTheOutersSlotEmpty_Then_TheInnersRowDetachesBeforeTheRowHoldingIt()
+        {
+            // Arrange
+            var outer = AttachedTarget();
+            var inner = AttachedTarget();
+            var before = new VNode[]
+            {
+                V.Portal(outer, children: new VNode[]
+                {
+                    V.Div(name: "holding", children: new VNode?[] { V.Portal(inner, children: Rows(keyed: false, "held")) }),
+                }),
+            };
+            _reconciler.Reconcile(_container, Array.Empty<VNode>(), before);
+            LogDetachOf(_host.Root, "holding", "held");
+
+            // Act
+            _reconciler.Reconcile(_container, before, new VNode?[] { null });
+
+            // Assert
+            Assert.That(Left(), Is.EqualTo("held holding"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the outer Portal's rows first, which is tree order here.
+        [Test]
+        public void Given_APortalBehindARowOfADeletedPortal_When_AReconcileLeavesTheOutersSlotEmpty_Then_TheRowDetachesBeforeTheInnersRow()
+        {
+            // Arrange
+            var outer = AttachedTarget();
+            var inner = AttachedTarget();
+            var before = new VNode[]
+            {
+                V.Portal(outer, children: new VNode[]
+                {
+                    V.Div(name: "div"),
+                    V.Portal(inner, children: Rows(keyed: false, "span")),
+                }),
+            };
+            _reconciler.Reconcile(_container, Array.Empty<VNode>(), before);
+            LogDetachOf(_host.Root, "div", "span");
+
+            // Act
+            _reconciler.Reconcile(_container, before, new VNode?[] { null });
+
+            // Assert
+            Assert.That(Left(), Is.EqualTo("div span"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base removes every detached Portal's rows, whatever became of the removed row.
+        [Test]
+        public void Given_ARemovedRowRegisteredForNoCleanup_When_ItsDeletionIsQueuedAndApplied_Then_ThePortalInItLeavesItsTargetEmpty()
+        {
+            // Arrange
+            var target = AttachedTarget();
+            _reconciler.Reconcile(_container, Array.Empty<VNode>(), Holder(target, "a"));
+            var mounted = target.childCount;
+            var ctx = _reconciler.Context;
+            var deletion = DeletionCommit.Begin(ctx, new FiberElementCleaner(ctx), _container, slotStart: 0, occupants: null);
+            deletion.AddRemovedRow(0, _container[0], owner: null);
+            var pass = new ReconcilePass();
+            ChildListWrites.BeginRecording(pass);
+            deletion.BuildPlan(new List<ComponentFiber>(), new HashSet<ComponentFiber>(), oldLength: 1);
+            deletion.Settle(deferred: true);
+
+            // Act
+            deletion.Queue();
+            ChildListWrites.EndRecording(pass);
+            deletion.Complete();
+
+            // Assert — a Portal that mounted no row reads as a count the expected one is not
+            Assert.That(mounted == 1 ? target.childCount : -1, Is.EqualTo(0));
         }
 
         [Test]
