@@ -655,9 +655,9 @@ namespace Velvet
         }
 
         // Takes a row out of its container at the index the model holds it at, which is found by reference for the reason
-        // FiberElementCleaner.RemoveCleaned gives. A recorded removal names that index and not the element: the ops apply
-        // in the order recorded, so the live list holds the row there when it comes up, and an apply by element would
-        // search the list for it.
+        // FiberElementCleaner.RemoveCleaned gives. A recorded removal carries its element as well as that index,
+        // so that where an earlier recorded removal threw before its row left, a later one can take its element's
+        // live index instead of the recorded one it left one row off.
         internal static void RemoveRow(VisualElement parent, VisualElement element)
         {
             var at = PhysicalIndexOf(parent, element);
@@ -705,11 +705,12 @@ namespace Velvet
             if (!ReferenceEquals(ParentOf(child), container)) throw new ArgumentException("This VisualElement is not my child", nameof(child));
         }
 
-        // A clear is the removal of every row the model holds, last first.
+        // The recorded removals apply in the order recorded, so each one takes the row the model holds
+        // first: the clear then detaches first to last, as the immediate clear does.
         private static void RecordClear(ReconcilePass pass, VisualElement container, VisualElement caller)
         {
             var rows = Synced(container, -1);
-            for (var index = rows.TotalCount - 1; index >= 0; index--) RecordRemoveAt(pass, container, caller, index);
+            for (var left = rows.TotalCount; left > 0; left--) RecordRemoveAt(pass, container, caller, 0);
         }
 
         private static void RecordRemoveChild(ReconcilePass pass, VisualElement child)
@@ -843,12 +844,7 @@ namespace Velvet
                     }
                     catch (Exception exception)
                     {
-                        var removed = op.Kind == ReconcilePass.OpKind.RemoveAt || op.Kind == ReconcilePass.OpKind.RemoveChild
-                            ? op.Child
-                            : null;
-                        if (removed != null) NoteRemovalThrew(removed);
-                        var added = op.Kind == ReconcilePass.OpKind.Insert ? op.Child : null;
-                        if (!FileFailure(pass, added, removed != null ? op.Fiber : null, exception))
+                        if (!FileOpFailure(pass, op, exception))
                         {
                             first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                         }
@@ -873,6 +869,7 @@ namespace Velvet
                 pass.Ops.Clear();
                 pass.Patches.Clear();
                 pass.PendingParent.Clear();
+                pass.Shifted.Clear();
                 foreach (var (container, marked) in pass.PendingContainers)
                 {
                     if (s_rows.TryGetValue(container, out var rows)) rows.Pending = Math.Max(0, rows.Pending - marked);
@@ -887,6 +884,18 @@ namespace Velvet
                 s_nested.Clear();
             }
             first?.Throw();
+        }
+
+        private static bool FileOpFailure(ReconcilePass pass, ReconcilePass.Op op, Exception exception)
+        {
+            var removed = op.Kind is ReconcilePass.OpKind.RemoveAt or ReconcilePass.OpKind.RemoveChild ? op.Child : null;
+            if (removed != null)
+            {
+                NoteRemovalThrew(removed);
+                if (op.Container != null && ReferenceEquals(removed.hierarchy.parent, op.Container)) pass.Shifted.Add(op.Container);
+            }
+            var added = op.Kind == ReconcilePass.OpKind.Insert ? op.Child : null;
+            return FileFailure(pass, added, removed != null ? op.Fiber : null, exception);
         }
 
         private static bool IsPatchOp(ReconcilePass.OpKind kind) => kind is ReconcilePass.OpKind.PatchPre
@@ -1042,6 +1051,7 @@ namespace Velvet
         {
             if (s_current is not { Recording: true, Applying: false } pass) return null;
             var anchor = pass.RentAnchor();
+            anchor.BeginIndex = pass.Ops.Count;
             pass.Ops.Add(new ReconcilePass.Op { Anchor = anchor, Kind = ReconcilePass.OpKind.FiberBegin });
             return anchor;
         }
@@ -1135,7 +1145,7 @@ namespace Velvet
             try
             {
                 if (op.Kind == ReconcilePass.OpKind.RemoveChild) op.Child.RemoveFromHierarchy();
-                else if (op.Kind == ReconcilePass.OpKind.RemoveAt) op.Caller.RemoveAt(op.Index);
+                else if (op.Kind == ReconcilePass.OpKind.RemoveAt) op.Caller.RemoveAt(LiveIndex(pass, op));
                 else if (op.ViaHierarchy) op.Container.hierarchy.Insert(op.Index, op.Child);
                 else op.Caller.Insert(op.Index, op.Child);
             }
@@ -1145,6 +1155,15 @@ namespace Velvet
                 s_open--;
             }
             if (op.Kind == ReconcilePass.OpKind.Insert) ForgetRemovalThrew(op.Child);
+        }
+
+        // Searches for the row only in a container an earlier removal threw out of with its row still there
+        // (ReconcilePass.Shifted), so an apply in which no removal threw searches no child list.
+        private static int LiveIndex(ReconcilePass pass, ReconcilePass.Op op)
+        {
+            if (op.Child == null || !pass.Shifted.Contains(op.Container)) return op.Index;
+            var live = op.Container.hierarchy.IndexOf(op.Child);
+            return live >= 0 ? live : op.Index;
         }
 
         private static readonly Dictionary<VisualElement, int> s_swapRank = new();

@@ -39,6 +39,7 @@ namespace Velvet.Tests
             PortalToMissingTarget,
             PortalChildRenderedAlone,
             PortalChildFellBack,
+            PortalRangeShiftedByHideSwap,
         }
 
         private sealed record Named(string Name, string? ClassName = null);
@@ -176,6 +177,52 @@ namespace Velvet.Tests
         }
 
         [Component]
+        private static VNode ThrowingEmpty()
+        {
+            Hooks.UseLayoutEffect(() => () => throw new InvalidOperationException("hide cleanup"),
+                Array.Empty<object>());
+            return V.Fragment(Array.Empty<VNode>());
+        }
+
+        [Component(Compiler = false, IsErrorBoundary = true)]
+        private static VNode HideSwappingBoundary()
+        {
+            var refS = EventLog.UseRefCallback<VisualElement>("S");
+            Hooks.UseFallback(_ => V.Div(refCallback: refS, key: "s"));
+            return V.Component(ThrowingEmpty, key: "thrower");
+        }
+
+        [Component]
+        private static VNode ShiftedPortalOuter(HostProps props)
+        {
+            var (show, _) = EventLog.UseState("Show", false);
+            EventLog.UseEffects("O", Array.Empty<object>());
+            var refO = EventLog.UseRefCallback<VisualElement>("O");
+            var refA = EventLog.UseRefCallback<VisualElement>("a");
+            var refB = EventLog.UseRefCallback<VisualElement>("b");
+            var keepTarget = Hooks.UseCallback<Func<VisualElement, Action>>(element =>
+            {
+                props.Own.Element = element;
+                return null;
+            }, Array.Empty<object>());
+            return V.Div(refCallback: refO, children: new VNode[]
+            {
+                V.Div(refCallback: keepTarget, key: "target", children: new VNode[]
+                {
+                    V.Component(HideSwappingBoundary, key: "boundary"),
+                }),
+                show
+                    ? V.Portal(props.Own.Element!, new VNode[]
+                    {
+                        V.Component(Probed, new Named("Kid"), key: "kid"),
+                        V.Div(refCallback: refA, key: "a"),
+                        V.Div(refCallback: refB, key: "b"),
+                    }, key: "portal")
+                    : null,
+            });
+        }
+
+        [Component]
         private static VNode TrailingOuter()
         {
             EventLog.UseEffects("O", Array.Empty<object>());
@@ -248,6 +295,8 @@ namespace Velvet.Tests
                     },
                     Shape.PortalIntoOwnElement or Shape.PortalIntoOwnElementRelocated or Shape.PortalIntoOwnElementAfterEmpty
                         => new VNode[] { V.Component(PortalIntoOwnOuter, props, key: "outer"), reader },
+                    Shape.PortalRangeShiftedByHideSwap
+                        => new VNode[] { V.Component(ShiftedPortalOuter, props, key: "outer"), reader },
                     Shape.PortalChildFellBack => new VNode[]
                     {
                         V.Div(children: new VNode[] { V.Component(MemoizedBoundaryPortalOuter, props, key: "outer") }), reader,
@@ -560,6 +609,22 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("ref-x:O lay-x:E ref-x:D ref-x:O2 ins:F ref:F lay:F eff:F"));
+        }
+
+        [Test]
+        public void Given_APortalIntoAnElementWhoseBoundaryChildRendersNothing_When_TheHideRunsThatChildsThrowingCleanupAndTheSwapInsertsARowAheadOfThePortal_Then_ThePortalsFirstRowIsTakenDownAheadOfTheRowsBehindIt()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = MountShownWithItsPortal(log, Shape.PortalRangeShiftedByHideSwap);
+
+            // Act
+            Suspend(log, mounted);
+
+            // Assert — the inserted row's ref attach drains with the commit's pending ref attaches (queued by
+            // the swap during the walk, ahead of the fallback's own), not at swap time, so it lands after ins:F.
+            Assert.That(log.ToString(), Is.EqualTo(
+                "lay-x:O ref-x:O lay-x:Kid ref-x:Kid ref-x:a ref-x:b ins:F ref:S ref:F lay:F eff:F"));
         }
 
         // GREEN_ON_BASE(characterization): the base runs a removed hidden component's insertion cleanup, not its layout one.

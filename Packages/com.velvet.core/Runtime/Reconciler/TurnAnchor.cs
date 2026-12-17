@@ -12,9 +12,14 @@ namespace Velvet
     {
         internal readonly List<DeletionCommit> Teardowns = new();
 
+        // The position of this turn's begin among the pass's recorded ops, which orders the turns of one pass
+        // outer before inner (ChildListWrites.RecordTurnBegin stamps it as the begin is recorded).
+        internal int BeginIndex = int.MaxValue;
+
         internal void Reset()
         {
             Teardowns.Clear();
+            BeginIndex = int.MaxValue;
         }
     }
 
