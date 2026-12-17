@@ -166,6 +166,14 @@ namespace Velvet
             }
         }
 
+        // Puts parent's layout list back in its live list's order: recorded behind the pass's writes where one
+        // is recording, since those writes decide that order, and made at once otherwise.
+        internal void Realign(VisualElement parent)
+        {
+            if (ChildListWrites.RecordRealign(parent)) return;
+            ChildLayoutOrder.RebuildInLiveOrder(parent);
+        }
+
         // Ends the pass's recording where FinishPass starts: what the pass recorded goes to the live lists, whether its
         // walk returned or threw. A slice that parked holds its patch writes for the slice that completes the pass.
         internal void EndRecordedPass(bool parked = false)

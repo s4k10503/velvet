@@ -759,6 +759,21 @@ namespace Velvet
             return true;
         }
 
+        // Records a layout-order realign of parent behind the writes recorded so far: the rebuild reads the
+        // live list where it applies, since the writes ahead of it decide the order it must put back. False
+        // where no pass is recording, which leaves the caller to rebuild at once.
+        internal static bool RecordRealign(VisualElement parent)
+        {
+            if (s_current is not { Recording: true, Applying: false } pass) return false;
+            Mark(pass, parent);
+            pass.Ops.Add(new ReconcilePass.Op
+            {
+                Container = parent, Kind = ReconcilePass.OpKind.Realign,
+            });
+            Touch(parent);
+            return true;
+        }
+
         // An op recorded while the ops of a wave's pass apply belongs to the root whose op is applying.
         private static void RecordBehindApplyingRoot(ReconcilePass pass)
         {
@@ -1120,6 +1135,11 @@ namespace Velvet
             if (op.Kind == ReconcilePass.OpKind.Swap)
             {
                 ApplySwap(op.Container, op.Child, op.Partner);
+                return;
+            }
+            if (op.Kind == ReconcilePass.OpKind.Realign)
+            {
+                ChildLayoutOrder.RebuildInLiveOrder(op.Container);
                 return;
             }
             if (op.Kind >= ReconcilePass.OpKind.PatchPre)
