@@ -621,9 +621,10 @@ namespace Velvet.Tests
             // Act
             Suspend(log, mounted);
 
-            // Assert
+            // Assert — the inserted row's ref attach drains with the commit's pending ref attaches (queued by
+            // the swap during the walk, ahead of the fallback's own), not at swap time, so it lands after ins:F.
             Assert.That(log.ToString(), Is.EqualTo(
-                "lay-x:O ref-x:O ref:S lay-x:Kid ref-x:Kid ref-x:a ref-x:b ins:F ref:F lay:F eff:F"));
+                "lay-x:O ref-x:O lay-x:Kid ref-x:Kid ref-x:a ref-x:b ins:F ref:S ref:F lay:F eff:F"));
         }
 
         // GREEN_ON_BASE(characterization): the base runs a removed hidden component's insertion cleanup, not its layout one.
