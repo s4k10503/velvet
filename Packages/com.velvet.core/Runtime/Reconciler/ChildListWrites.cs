@@ -1157,10 +1157,8 @@ namespace Velvet
             if (op.Kind == ReconcilePass.OpKind.Insert) ForgetRemovalThrew(op.Child);
         }
 
-        // The index a recorded removal takes when it applies. The recorded index is already the live one
-        // unless an earlier recorded removal of the same container threw while its row stayed, which
-        // leaves every later recorded index of that container one row off; only then is the row the
-        // removal recorded looked up, and its live index taken where it is still there.
+        // Searches for the row only in a container an earlier removal threw out of with its row still there
+        // (ReconcilePass.Shifted), so an apply in which no removal threw searches no child list.
         private static int LiveIndex(ReconcilePass pass, ReconcilePass.Op op)
         {
             if (op.Child == null || !pass.Shifted.Contains(op.Container)) return op.Index;
