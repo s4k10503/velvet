@@ -821,7 +821,6 @@ namespace Velvet
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
             var segment = -1;
             var applied = 0;
-            var shifted = new HashSet<VisualElement>();
             try
             {
                 for (var i = 0; i < pass.Ops.Count; i++)
@@ -841,17 +840,11 @@ namespace Velvet
                     applied++;
                     try
                     {
-                        ApplyOp(pass, op, shifted);
+                        ApplyOp(pass, op);
                     }
                     catch (Exception exception)
                     {
-                        var removed = op.Kind == ReconcilePass.OpKind.RemoveAt || op.Kind == ReconcilePass.OpKind.RemoveChild
-                            ? op.Child
-                            : null;
-                        if (removed != null) NoteRemovalThrew(removed);
-                        if (removed != null && op.Container != null && ReferenceEquals(removed.hierarchy.parent, op.Container)) shifted.Add(op.Container);
-                        var added = op.Kind == ReconcilePass.OpKind.Insert ? op.Child : null;
-                        if (!FileFailure(pass, added, removed != null ? op.Fiber : null, exception))
+                        if (!FileOpFailure(pass, op, exception))
                         {
                             first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                         }
@@ -876,6 +869,7 @@ namespace Velvet
                 pass.Ops.Clear();
                 pass.Patches.Clear();
                 pass.PendingParent.Clear();
+                pass.Shifted.Clear();
                 foreach (var (container, marked) in pass.PendingContainers)
                 {
                     if (s_rows.TryGetValue(container, out var rows)) rows.Pending = Math.Max(0, rows.Pending - marked);
@@ -890,6 +884,18 @@ namespace Velvet
                 s_nested.Clear();
             }
             first?.Throw();
+        }
+
+        private static bool FileOpFailure(ReconcilePass pass, ReconcilePass.Op op, Exception exception)
+        {
+            var removed = op.Kind is ReconcilePass.OpKind.RemoveAt or ReconcilePass.OpKind.RemoveChild ? op.Child : null;
+            if (removed != null)
+            {
+                NoteRemovalThrew(removed);
+                if (op.Container != null && ReferenceEquals(removed.hierarchy.parent, op.Container)) pass.Shifted.Add(op.Container);
+            }
+            var added = op.Kind == ReconcilePass.OpKind.Insert ? op.Child : null;
+            return FileFailure(pass, added, removed != null ? op.Fiber : null, exception);
         }
 
         private static bool IsPatchOp(ReconcilePass.OpKind kind) => kind is ReconcilePass.OpKind.PatchPre
@@ -1099,7 +1105,7 @@ namespace Velvet
             first?.Throw();
         }
 
-        private static void ApplyOp(ReconcilePass pass, ReconcilePass.Op op, HashSet<VisualElement> shifted)
+        private static void ApplyOp(ReconcilePass pass, ReconcilePass.Op op)
         {
             if (op.Kind == ReconcilePass.OpKind.Teardown)
             {
@@ -1139,7 +1145,7 @@ namespace Velvet
             try
             {
                 if (op.Kind == ReconcilePass.OpKind.RemoveChild) op.Child.RemoveFromHierarchy();
-                else if (op.Kind == ReconcilePass.OpKind.RemoveAt) op.Caller.RemoveAt(LiveIndex(op, shifted));
+                else if (op.Kind == ReconcilePass.OpKind.RemoveAt) op.Caller.RemoveAt(LiveIndex(pass, op));
                 else if (op.ViaHierarchy) op.Container.hierarchy.Insert(op.Index, op.Child);
                 else op.Caller.Insert(op.Index, op.Child);
             }
@@ -1155,9 +1161,9 @@ namespace Velvet
         // unless an earlier recorded removal of the same container threw while its row stayed, which
         // leaves every later recorded index of that container one row off; only then is the row the
         // removal recorded looked up, and its live index taken where it is still there.
-        private static int LiveIndex(ReconcilePass.Op op, HashSet<VisualElement> shifted)
+        private static int LiveIndex(ReconcilePass pass, ReconcilePass.Op op)
         {
-            if (op.Child == null || !shifted.Contains(op.Container)) return op.Index;
+            if (op.Child == null || !pass.Shifted.Contains(op.Container)) return op.Index;
             var live = op.Container.hierarchy.IndexOf(op.Child);
             return live >= 0 ? live : op.Index;
         }
