@@ -1792,7 +1792,7 @@ directory.
 
 **A release publishes the next version and skips none**: one following the newest release below
 it, and the lowest open version milestone of its branch, which the dispatch closes once the release
-is published. [`scripts/pr/milestone.py`](scripts/pr/milestone.py) owns the rule; ask it before
+is published. It is cut once no issue is left open under that milestone, and not by moving one out. [`scripts/pr/milestone.py`](scripts/pr/milestone.py) owns the rule; ask it before
 closing the version with `python3 scripts/pr/milestone.py release --version X.Y.Z`.
 
 **A release is gated on the mutation record and on `main`'s CI.** The dispatch promotes the commit it
