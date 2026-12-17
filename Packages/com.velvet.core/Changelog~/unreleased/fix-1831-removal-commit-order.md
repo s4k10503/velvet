@@ -20,3 +20,6 @@
 - When the first of two removals a pass recorded threw before its row left the panel, the second removal
   took the row beside the one it named. A recorded removal now takes the row it recorded, at the index that
   row holds when the removal applies.
+- When a Suspense hide's cleanup swapped in a row ahead of a Portal's rows in the element the Portal targets,
+  the hide took the Portal's later rows down ahead of its first row. The hide now takes a Portal's rows down
+  in the order they stood when the hide began, first row first.
