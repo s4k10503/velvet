@@ -384,6 +384,7 @@ namespace Velvet.Tests
                 renderer: item => V.Component<string>(RowReadingItsContainerRows, item, key: item), overscan: 0);
         }
 
+        // GREEN_ON_BASE(characterization): the base already places a re-rendered list's new rows before a new row's layout effect reads its container.
         [Test]
         public void Given_AListItsHostRendersAgainWithAViewport_When_ANewRowsLayoutEffectRuns_Then_ItReadsTheNewRows()
         {
