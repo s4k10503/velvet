@@ -487,8 +487,11 @@ namespace Velvet
                 // A recorded op that throws has not stopped the rest from applying; the drains below still run, and the
                 // exception surfaces once they have.
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo? applyFailure = null;
+                // A pass a revealed boundary declined is given up whole, as a parked slice's pass is: its
+                // patch writes are held here and dropped with the pass where the suspend abandons it, so
+                // none of them reaches the screen ahead of the retry that commits.
                 var parked = HasPendingWork || _ctx.CurrentPass is { HasPendingWork: true }
-                    || _ctx.Pass.ParkedWhileRecording;
+                    || _ctx.Pass.ParkedWhileRecording || _ctx.SuspendDeclinedByRevealedBoundary;
                 try
                 {
                     _ctx.HostCommit.EndRecordedPass(parked);
