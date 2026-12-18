@@ -293,6 +293,29 @@ namespace Velvet.Tests
                 + "|value:0"));
         }
 
+        [Test]
+        public void Given_ThirtyRowsAheadOfASuspense_When_ATransitionSuspendsWithoutSlicing_Then_NoRowShowsTheNewKeyWhileTheTransitionIsPending()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(PatchedRowHostRender, key: "host"));
+
+            // Act
+            s_start.Invoke(() => s_setKey.Invoke(1));
+            FlushTwice(mounted);
+
+            // Assert — a pass that never reached the reader reads as one sentinel no screen can show, carrying
+            // how many sources the reader did add, and a transition no longer pending as another, so the
+            // guards are told apart
+            var shown = s_sources.Count != 1 ? "reader-never-suspended:" + s_sources.Count
+                : !s_hostFiber.IsTransitionPending ? "transition-not-pending"
+                : Texts();
+            Assert.That(shown, Is.EqualTo(
+                "row-0:0|row-1:0|row-2:0|row-3:0|row-4:0|row-5:0|row-6:0|row-7:0|row-8:0|row-9:0"
+                + "|row-10:0|row-11:0|row-12:0|row-13:0|row-14:0|row-15:0|row-16:0|row-17:0|row-18:0|row-19:0"
+                + "|row-20:0|row-21:0|row-22:0|row-23:0|row-24:0|row-25:0|row-26:0|row-27:0|row-28:0|row-29:0"
+                + "|value:0"));
+        }
+
         // GREEN_ON_BASE(characterization): the merge base already shows the fallback when an urgent update
         // suspends a revealed primary; what this pins is that only a transition's render declines.
         [Test]
