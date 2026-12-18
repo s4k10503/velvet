@@ -2406,6 +2406,7 @@ namespace Velvet
         internal void MarkSuspensePrimarySuspended()
         {
             _suspensePrimaries[^1].Suspended = true;
+            if (_suspensePrimaries[^1].Retains) Pass.SuspendedRetainingPrimaryWhileRecording = true;
             SuspendDeclinedByRevealedBoundary = false;
         }
 

@@ -50,6 +50,11 @@ namespace Velvet
         // one the recording itself made, not one an earlier pass left standing, whose presence must not hold
         // an unrelated pass that finishes while it waits. BeginRecording clears it.
         internal bool ParkedWhileRecording;
+        // Whether a retaining Suspense primary suspended since this pass began recording. FinishPass reads
+        // it rather than the context's decline flag, which the suspend itself clears where the primary is
+        // held (MarkSuspensePrimarySuspended), so a pass that ends with its primary suspended would
+        // otherwise read as one that commits. BeginRecording clears it.
+        internal bool SuspendedRetainingPrimaryWhileRecording;
         // Where the model holds each child a recorded write touched; null where the write took it out.
         internal readonly Dictionary<VisualElement, VisualElement?> PendingParent = new();
         // Each container a recorded write touched, with the count this pass added to its model's Pending, which is
