@@ -271,7 +271,7 @@ namespace Velvet.Tests
             scheduler.DrainImmediateForTest();
 
             // Assert — the cancel clears item-b's own pin (position back to Null, rejoining
-            // normal flow) AND leaves its width untouched by the nested Motion's own w-[60px] class: RestorePopLayoutChildToFlow reapplies the ANCHOR's own declared classes (item-b's
+            // normal flow) AND leaves its width untouched by the nested Motion's own w-[60px] class: PresencePopLayoutPin.Restore reapplies the ANCHOR's own declared classes (item-b's
             // "absolute z-10", neither an arbitrary-value token), not the differently-classed Motion nested
             // inside it — a stray reapply from the wrong element's class list would otherwise leave a
             // concrete (non-Null) width behind. The pin itself is asserted first: an element that was never
@@ -631,7 +631,7 @@ namespace Velvet.Tests
     /// <summary>
     /// PopLayout inside an actual <c>flex-row-reverse</c> container (as opposed to a
     /// <c>space-x-reverse</c> marker on a non-reversed row): the gap emulation's margin lands on the
-    /// TRAILING edge (<c>margin-right</c>), the one edge <see cref="GeneralPathReconciler.PinExitingChildOutOfFlow"/>
+    /// TRAILING edge (<c>margin-right</c>), the one edge <see cref="PresencePopLayoutPin.Pin"/>
     /// does NOT subtract (it only reads <c>marginLeft</c>/<c>marginTop</c>) — reasoning says the pin still
     /// reproduces the exact last laid-out position because that subtraction is 0, so this locks it with a
     /// test instead of trusting the reasoning. Runs in its OWN isolated <c>EditorPanelSimulator</c> with the
@@ -711,7 +711,7 @@ namespace Velvet.Tests
         {
             // Arrange — [a,b] under an actual flex-row-reverse container: b (not a — the first child never
             // carries a gap margin) carries margin-right (trailing), not margin-left, so
-            // PinExitingChildOutOfFlow's marginLeft/marginTop-only subtraction sees a zero leading margin on
+            // PresencePopLayoutPin.Pin's marginLeft/marginTop-only subtraction sees a zero leading margin on
             // the very element it pins.
             using var store = new SetStore("ab");
             s_store = store;

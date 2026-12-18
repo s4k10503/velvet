@@ -59,7 +59,7 @@ namespace Velvet
     // flow. This is not a PopLayout-only carve-out: any app-authored .absolute child under a gap
     // container was already exempt from occupying a flex slot, so it must not consume or shift a gap
     // margin either. It is also what lets AnimatePresenceMode.PopLayout deliver its purpose — a
-    // GeneralPathReconciler.PinExitingChildOutOfFlow ghost must stop being counted the instant it is
+    // PresencePopLayoutPin.Pin ghost must stop being counted the instant it is
     // pinned so its still-present siblings reflow into its slot immediately, and the ghost's own frozen
     // margin (folded into its pinned left/top) is left untouched rather than being reset or reassigned.
     // Wrap (flex-wrap) hybrid. CSS gap under wrapping spaces BOTH axes
@@ -313,7 +313,7 @@ namespace Velvet
                 // Out-of-flow children (a PopLayout-pinned exiting ghost, or an app-authored .absolute
                 // child) hold no slot in the flex line — see StyleOutOfFlowChild. Skip them entirely rather
                 // than resetting their margin: a pinned ghost's own margin is frozen into the compensated
-                // left/top PinExitingChildOutOfFlow already computed for it, and touching it here would
+                // left/top PresencePopLayoutPin.Pin already computed for it, and touching it here would
                 // reintroduce the same double-application it was pinned to avoid.
                 if (StyleOutOfFlowChild.IsOutOfFlow(child))
                 {
