@@ -414,6 +414,17 @@ namespace Velvet
             ChildListWrites.VerifyTouched();
         }
 
+        // Whether a root this wave rendered still holds a parked slice of its own reconcile.
+        private bool WaveLeftAPassParked()
+        {
+            var segments = _ctx.Pass.Segments;
+            for (var i = 0; i < segments.Count; i++)
+            {
+                if (segments[i].Root?.Reconciler?.HasPendingWork == true) return true;
+            }
+            return false;
+        }
+
         private void TakeAbort()
         {
             LastTopLevelWasAborted = _ctx.IsAborted;
@@ -487,13 +498,16 @@ namespace Velvet
                 // A recorded op that throws has not stopped the rest from applying; the drains below still run, and the
                 // exception surfaces once they have.
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo? applyFailure = null;
-                // A pass a revealed boundary declined, and one that ends with a retaining primary
-                // suspended on it, are given up whole, as a parked slice's pass is: their patch writes
+                // A pass a revealed boundary declined, one that ends with a primary it does not
+                // retain suspended on the transition lane, and one a slice of this wave left
+                // parked, are given up whole, as a parked slice's pass is: their patch writes
                 // are held here and dropped with the pass where the suspend abandons it, so none of
-                // them reaches the screen ahead of the retry that commits.
+                // them reaches the screen ahead of the retry that commits. A wave ends its pass
+                // on the root, whose own pending work says nothing about the hosts it rendered,
+                // so the segments' roots are read for the parked slice.
                 var parked = HasPendingWork || _ctx.CurrentPass is { HasPendingWork: true }
                     || _ctx.Pass.ParkedWhileRecording || _ctx.SuspendDeclinedByRevealedBoundary
-                    || _ctx.Pass.SuspendedRetainingPrimaryWhileRecording;
+                    || _ctx.Pass.SuspendedDiscardedPrimaryWhileRecording || WaveLeftAPassParked();
                 try
                 {
                     _ctx.HostCommit.EndRecordedPass(parked);

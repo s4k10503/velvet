@@ -2406,7 +2406,8 @@ namespace Velvet
         internal void MarkSuspensePrimarySuspended()
         {
             _suspensePrimaries[^1].Suspended = true;
-            if (_suspensePrimaries[^1].Retains) Pass.SuspendedRetainingPrimaryWhileRecording = true;
+            if (!_suspensePrimaries[^1].Retains && FiberWorkLoop.IsRenderingTransitionLane)
+                Pass.SuspendedDiscardedPrimaryWhileRecording = true;
             SuspendDeclinedByRevealedBoundary = false;
         }
 
