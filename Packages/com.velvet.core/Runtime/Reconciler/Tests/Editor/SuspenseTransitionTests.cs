@@ -279,9 +279,11 @@ namespace Velvet.Tests
                 FiberWorkLoop.ContinueReconcile(s_hostFiber);
             }
 
-            // Assert — a pass that never reached the reader, or a transition no longer pending, reads as a
-            // sentinel no screen can show
-            var shown = s_sources.Count == 1 && s_hostFiber.IsTransitionPending ? Texts() : "never-suspended";
+            // Assert — a pass that never reached the reader reads as one sentinel no screen can show, and a
+            // transition no longer pending as another, so the two guards are told apart
+            var shown = s_sources.Count != 1 ? "reader-never-suspended"
+                : !s_hostFiber.IsTransitionPending ? "transition-not-pending"
+                : Texts();
             Assert.That(shown, Is.EqualTo(
                 "row-0:0|row-1:0|row-2:0|row-3:0|row-4:0|row-5:0|row-6:0|row-7:0|row-8:0|row-9:0"
                 + "|row-10:0|row-11:0|row-12:0|row-13:0|row-14:0|row-15:0|row-16:0|row-17:0|row-18:0|row-19:0"
