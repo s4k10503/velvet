@@ -271,6 +271,7 @@ namespace Velvet.Tests
             // Arrange
             using var mounted = V.Mount(_root, V.Component(PatchedRowHostRender, key: "host"));
             s_start.Invoke(() => s_setKey.Invoke(1));
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
             s_hostFiber.FlushStateWithTinyBudgetForTest();
 
             // Act
@@ -279,9 +280,10 @@ namespace Velvet.Tests
                 FiberWorkLoop.ContinueReconcile(s_hostFiber);
             }
 
-            // Assert — a pass that never reached the reader reads as one sentinel no screen can show, and a
-            // transition no longer pending as another, so the two guards are told apart
-            var shown = s_sources.Count != 1 ? "reader-never-suspended"
+            // Assert — a pass that never reached the reader reads as one sentinel no screen can show, carrying
+            // how many sources the reader did add, and a transition no longer pending as another, so the
+            // guards are told apart
+            var shown = s_sources.Count != 1 ? "reader-never-suspended:" + s_sources.Count
                 : !s_hostFiber.IsTransitionPending ? "transition-not-pending"
                 : Texts();
             Assert.That(shown, Is.EqualTo(
