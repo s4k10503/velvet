@@ -265,6 +265,30 @@ namespace Velvet.Tests
             Assert.That(keys, Is.EqualTo("1"));
         }
 
+        [Test]
+        public void Given_ThirtyRowsAheadOfASuspense_When_ATransitionToANewKeySlicesUpToItsSuspension_Then_NoRowShowsTheNewKeyWhileTheTransitionIsPending()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(PatchedRowHostRender, key: "host"));
+            s_start.Invoke(() => s_setKey.Invoke(1));
+            s_hostFiber.FlushStateWithTinyBudgetForTest();
+
+            // Act
+            for (var slices = 0; slices < 100 && s_sources.Count == 0 && s_hostFiber.HasPendingReconcileWorkForTest(); slices++)
+            {
+                FiberWorkLoop.ContinueReconcile(s_hostFiber);
+            }
+
+            // Assert — a pass that never reached the reader, or a transition no longer pending, reads as a
+            // sentinel no screen can show
+            var shown = s_sources.Count == 1 && s_hostFiber.IsTransitionPending ? Texts() : "never-suspended";
+            Assert.That(shown, Is.EqualTo(
+                "row-0:0|row-1:0|row-2:0|row-3:0|row-4:0|row-5:0|row-6:0|row-7:0|row-8:0|row-9:0"
+                + "|row-10:0|row-11:0|row-12:0|row-13:0|row-14:0|row-15:0|row-16:0|row-17:0|row-18:0|row-19:0"
+                + "|row-20:0|row-21:0|row-22:0|row-23:0|row-24:0|row-25:0|row-26:0|row-27:0|row-28:0|row-29:0"
+                + "|value:0"));
+        }
+
         // GREEN_ON_BASE(characterization): the merge base already shows the fallback when an urgent update
         // suspends a revealed primary; what this pins is that only a transition's render declines.
         [Test]
@@ -376,6 +400,29 @@ namespace Velvet.Tests
                     fallback: V.Label(text: "loading"),
                     children: new VNode[] { V.Component(ReaderRender, key, key: "reader") }),
             });
+            return V.Fragment(children: children);
+        }
+
+        // The rows are the host's own labels, so the walk patches them in place as it reaches each one, ahead of
+        // the Suspense the same render ends in.
+        private const int PatchedRows = 30;
+
+        [Component]
+        private static VNode PatchedRowHostRender()
+        {
+            s_hostFiber = FiberAmbientStack.Current;
+            var (key, setKey) = Hooks.UseState(0);
+            var (_, start) = Hooks.UseTransition();
+            s_setKey = setKey;
+            s_start = start;
+            var children = new VNode[PatchedRows + 1];
+            for (var i = 0; i < PatchedRows; i++)
+            {
+                children[i] = V.Label(text: "row-" + i + ":" + key, key: "row-" + i);
+            }
+            children[PatchedRows] = V.Suspense(
+                fallback: V.Label(text: "loading"),
+                children: new VNode[] { V.Component(ReaderRender, key, key: "reader") });
             return V.Fragment(children: children);
         }
 
