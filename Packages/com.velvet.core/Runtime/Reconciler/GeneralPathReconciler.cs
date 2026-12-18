@@ -3330,10 +3330,22 @@ namespace Velvet
             var exitTarget = variantExit != null ? ghostMotionElement! : ClassicTarget(ghostAnchor, ghostMotionElement);
             // See the completion comment in ExpandAnimatePresenceInline: a completion that fires while this
             // presence is expanding, from inside one of the PlayExit calls below or from an inner presence settling
-            // during an expansion of its own, is queued instead of run inline.
+            // during an expansion of its own, is queued instead of run inline. A completion that fires from
+            // inside the deferred start below (a play that animates nothing completes in its Play call) is
+            // staged the same way the expansion's queued completions are: run inline at the commit it would
+            // settle ahead of that commit's layout effects and close the window a re-entry takes before the
+            // passive flush, instead of after it.
+            var starting = false;
             void Settled()
             {
                 if (state.Expanding) (state.DeferredCompletions ??= new()).Add((key, runExitComplete));
+                else if (starting && pass.Walk.Commit is { } startCommit)
+                {
+                    var pending = new ReconcilerContext.PendingSettle(runExitComplete,
+                        ReconcilerContext.ExitSettlePhase.Promise);
+                    state.PendingSettles[key] = pending;
+                    StagePendingSettle(state, startCommit, pass.BoundaryFiber, key, pending);
+                }
                 else runExitComplete();
             }
 
@@ -3375,29 +3387,37 @@ namespace Velvet
             // exit until the commit runs this.
             QueuePresenceStart(pass.Walk.Commit, () =>
             {
-                if (landsBeforeExit && ghostMotionElement != null)
+                starting = true;
+                try
                 {
-                    _patcher.LandInlineHold(ghostMotionElement);
+                    if (landsBeforeExit && ghostMotionElement != null)
+                    {
+                        _patcher.LandInlineHold(ghostMotionElement);
+                    }
+                    if (anchorPlays)
+                    {
+                        var onExitSwap = variantExit != null
+                            ? _patcher.PlanInlineExit(ghostMotionElement!, ghostMotionNode!.ClassNames, variantExit.ExitToClasses)
+                            : null;
+                        // For a variant exit the From classes ARE the resting variants[animate]; if this exit is
+                        // cancelled (the key is re-added before it finishes) the element must return to that resting
+                        // variant rather than be left without it (interrupt handling).
+                        _ctx.StyleAnimationScheduler.PlayExit(exitTarget, exitTransition, exitWait.CompleteAnchor,
+                            restoreFromOnCancel: variantExit != null, additionalDelaySec: staggerSec + anchorStart.Sec,
+                            onSwap: onExitSwap, waitSec: anchorStart.WaitSec);
+                    }
+                    if (landsAfterExit != null)
+                    {
+                        _patcher.LandInlineHold(landsAfterExit);
+                    }
+                    foreach (var exit in descendants)
+                    {
+                        PlayDescendantExit(exit, exitWait, staggerSec);
+                    }
                 }
-                if (anchorPlays)
+                finally
                 {
-                    var onExitSwap = variantExit != null
-                        ? _patcher.PlanInlineExit(ghostMotionElement!, ghostMotionNode!.ClassNames, variantExit.ExitToClasses)
-                        : null;
-                    // For a variant exit the From classes ARE the resting variants[animate]; if this exit is
-                    // cancelled (the key is re-added before it finishes) the element must return to that resting
-                    // variant rather than be left without it (interrupt handling).
-                    _ctx.StyleAnimationScheduler.PlayExit(exitTarget, exitTransition, exitWait.CompleteAnchor,
-                        restoreFromOnCancel: variantExit != null, additionalDelaySec: staggerSec + anchorStart.Sec,
-                        onSwap: onExitSwap, waitSec: anchorStart.WaitSec);
-                }
-                if (landsAfterExit != null)
-                {
-                    _patcher.LandInlineHold(landsAfterExit);
-                }
-                foreach (var exit in descendants)
-                {
-                    PlayDescendantExit(exit, exitWait, staggerSec);
+                    starting = false;
                 }
             });
             return true;

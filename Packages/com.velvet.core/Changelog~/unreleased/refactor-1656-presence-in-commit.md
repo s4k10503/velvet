@@ -6,4 +6,6 @@
   restores it with the rest of that commit's host writes.
 - An AnimatePresence exit or enter now starts where the pass's recorded host writes apply rather than in
   the walk that decided it: a transition pass that parks after rendering a presence change starts no exit
-  and no enter until the pass commits, and the starts then run in the order the walk queued them.
+  and no enter until the pass commits, and the starts then run in the order the walk queued them. An exit
+  that animates nothing and so completes inside its start settles after that commit, in the passive flush,
+  as it did when its completion fired during the walk.
