@@ -3509,8 +3509,15 @@ namespace Velvet
                 }
                 else if (wasExitComplete)
                 {
-                    RestoreAfterCompletedPresenceExit(commit, anchor, motionElement, motion, presence, node,
-                        freshReplacement);
+                    RestoreAfterCompletedPresenceExit(commit, new CompletedExitReentry
+                    {
+                        Anchor = anchor,
+                        MotionElement = motionElement,
+                        Motion = motion,
+                        Presence = presence,
+                        Node = node,
+                        FreshReplacement = freshReplacement,
+                    });
                 }
                 if (wasExiting || wasExitComplete)
                 {
@@ -3691,21 +3698,19 @@ namespace Velvet
         // mutations here so the enter branches start from the same state a fresh mount would.
         private void RestoreAfterCompletedPresenceExit(
             GeneralCommitState commit,
-            VisualElement anchor,
-            VisualElement? motionElement,
-            MotionNode? motion,
-            AnimatePresenceNode presence,
-            VNode node,
-            bool freshReplacement)
+            in CompletedExitReentry reentry)
         {
-            if (PopsOutOfFlow(presence, node) && !freshReplacement)
+            var anchor = reentry.Anchor;
+            var motionElement = reentry.MotionElement;
+            var motion = reentry.Motion;
+            if (PopsOutOfFlow(reentry.Presence, reentry.Node) && !reentry.FreshReplacement)
             {
                 FiberZLayerCoordinator.UnpinGhost(_ctx, anchor);
                 // The out-of-flow pin outlives its exit (only the drop would have removed the
                 // element). Skipped for a fresh replacement: the pin lives on the discarded
                 // ghost, and nulling a never-pinned element's geometry slots would erase
                 // resolver-applied inline values a transparent-wrapper child cannot re-resolve.
-                var classNames = (node as BaseElementNode)?.ClassNames;
+                var classNames = (reentry.Node as BaseElementNode)?.ClassNames;
                 QueuePresenceWrite(commit, () => PresencePopLayoutPin.Restore(anchor, classNames));
             }
             var completedExit = TryResolveVariantExit(motion);
@@ -4057,6 +4062,18 @@ namespace Velvet
             // How long the anchor's own enter waits: its stagger slot, or the end of its children's plays where it
             // waits for them.
             internal float PlayDelaySec { get; init; }
+        }
+
+        // What a completed exit's re-entry restores: the re-added child's anchor and Motion, the presence
+        // and node it was re-added under, and whether the re-entry mounted a fresh element in the ghost's place.
+        private readonly struct CompletedExitReentry
+        {
+            internal VisualElement Anchor { get; init; }
+            internal VisualElement? MotionElement { get; init; }
+            internal MotionNode? Motion { get; init; }
+            internal AnimatePresenceNode Presence { get; init; }
+            internal VNode Node { get; init; }
+            internal bool FreshReplacement { get; init; }
         }
 
         // Where a keyed child is emitted and on what terms: the state its roots are recorded in (null on the
