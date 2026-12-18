@@ -81,6 +81,44 @@ namespace Velvet.Tests
                 "write the child list through HostCommitQueue");
         }
 
+        // The two writers the walk reaches that are not walkers: the VirtualList's visible-container rebuild writes
+        // the container's child list, and the z-layer realign rebuilds the parent's layout order. Neither may do so
+        // itself: a slice parked mid-walk would leave the write on screen before the pass completes, so each routes
+        // through the commit queue instead.
+        private static readonly (Type Type, string Method, Type Writer, string[] Writes)[] UnroutedWriters =
+        {
+            (typeof(FiberVirtualListController), "RebuildVisibleContainer", typeof(ChildListWrites),
+                new[] { nameof(ChildListWrites.Remove), nameof(ChildListWrites.InsertAtSlot) }),
+            (typeof(FiberZLayerCoordinator), "Realign", typeof(ChildLayoutOrder),
+                new[] { nameof(ChildLayoutOrder.Rebuild) }),
+        };
+
+        [Test]
+        public void Given_TheVirtualListRebuildAndTheZLayerRealign_When_TheirCallsAreRead_Then_NeitherWritesItsListItself()
+        {
+            // Arrange
+            using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
+            var sites = UnroutedWriters.Select(site => (Site: site, Method: runtime.GetType(site.Type.FullName)
+                .Methods.SingleOrDefault(method => method.Name == site.Method && method.HasBody))).ToList();
+
+            // Act
+            var missing = sites.Where(site => site.Method == null)
+                .Select(site => "missing: " + site.Site.Type.Name + "." + site.Site.Method);
+            var offenders = sites.Where(site => site.Method != null)
+                .SelectMany(site => site.Method!.Body.Instructions
+                    .Select(instruction => instruction.Operand as MethodReference)
+                    .Where(callee => callee != null && callee.DeclaringType.FullName == site.Site.Writer.FullName
+                        && site.Site.Writes.Contains(callee.Name))
+                    .Select(callee => $"{site.Site.Type.Name}.{site.Site.Method} calls {callee!.DeclaringType.Name}.{callee.Name}"))
+                .Distinct()
+                .OrderBy(line => line);
+
+            // Assert — a writer that moved or was renamed would scan as clean, so its absence is reported in the
+            // same text.
+            Assert.That(string.Join("\n", missing.Concat(offenders)), Is.Empty,
+                "write the child list and the layout order through HostCommitQueue");
+        }
+
         private static bool IsOrIsInside(TypeDefinition type, string fullName)
         {
             for (var t = type; t != null; t = t.DeclaringType)

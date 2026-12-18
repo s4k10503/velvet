@@ -851,14 +851,7 @@ namespace Velvet
             {
                 return;
             }
-            var children = s_layout;
-            children.Clear();
-            for (var i = 0; i < parent.hierarchy.childCount; i++)
-            {
-                children.Add(parent.hierarchy[i]);
-            }
-            ChildLayoutOrder.Rebuild(parent, children);
-            children.Clear();
+            ctx.HostCommit.Realign(parent);
             record.Swapped = false;
         }
 

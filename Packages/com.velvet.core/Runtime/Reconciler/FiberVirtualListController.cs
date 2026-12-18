@@ -719,11 +719,11 @@ namespace Velvet
                 if (_rowsStaying.Contains(row)) continue;
                 if (_rowsInRange.Contains(row))
                 {
-                    ChildListWrites.Remove(_visibleContainer, row);
+                    _reconciler.RemoveRowForController(_visibleContainer, row);
                     continue;
                 }
                 using var leaving = new ChildListWrites.RemovalOwnerScope(_hostFiber);
-                ChildListWrites.Remove(_visibleContainer, row);
+                _reconciler.RemoveRowForController(_visibleContainer, row);
             }
             _slotRows.Clear();
             var offset = (float)OffsetOf(newFirst);
@@ -743,7 +743,7 @@ namespace Velvet
                 var length = (float)(OffsetOf(newFirst + i + 1) - OffsetOf(newFirst + i));
                 if (_horizontal) newElements[i].style.width = length;
                 else newElements[i].style.height = length;
-                if (!_rowsStaying.Contains(occupant)) ChildListWrites.InsertAtSlot(_visibleContainer, slot, occupant);
+                if (!_rowsStaying.Contains(occupant)) _reconciler.InsertRowAtSlotForController(_visibleContainer, slot, occupant);
                 slot++;
             }
             _reconciler.EndRowPlacementForController(_visibleContainer);
