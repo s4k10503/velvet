@@ -46,6 +46,10 @@ namespace Velvet
         internal readonly List<Op> HeldPatchOps = new();
         internal readonly List<PendingPatch> HeldPatches = new();
         internal readonly List<ReconcilerContext.QueuedSettle> HeldSettles = new();
+        // The presence exit and enter starts the walks of this pass queued, in the order they were
+        // queued: they run once the pass's recorded ops apply (HostCommitQueue.EndRecordedPass), so a
+        // slice that parks starts none of them, and a pass that is dropped instead drops them with it.
+        internal readonly List<System.Action> PresenceStarts = new();
         // Whether a diff has parked since this pass began recording: the park that holds a slice's patches is
         // one the recording itself made, not one an earlier pass left standing, whose presence must not hold
         // an unrelated pass that finishes while it waits. BeginRecording clears it.
@@ -158,6 +162,7 @@ namespace Velvet
             HeldPatchOps.Clear();
             HeldPatches.Clear();
             HeldSettles.Clear();
+            PresenceStarts.Clear();
             Journal.Abandon();
         }
     }

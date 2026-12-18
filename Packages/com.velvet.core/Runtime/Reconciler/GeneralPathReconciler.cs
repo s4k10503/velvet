@@ -123,6 +123,11 @@ namespace Velvet
             // count when it was queued: FinalizeGeneralCommit runs them after the removals and the reorder,
             // and RollbackCommitTo drops the ones a rolled-back span queued, as it does DisplayChanges.
             public List<(int AtRow, Action Write)>? PresenceWrites;
+            // The exit and enter starts a presence of this walk queued, each with the NewElements count
+            // when it was queued: FinalizeGeneralCommit hands them to the pass, which runs them once its
+            // recorded ops apply, and RollbackCommitTo drops the ones a rolled-back span queued, as it
+            // does PresenceWrites.
+            public List<(int AtRow, Action Start)>? PresenceStarts;
         }
 
         internal readonly record struct CommittedLeaf(int OldIndex, bool Linear, ChildKey Key);
@@ -526,6 +531,7 @@ namespace Velvet
             commit.Committed.RemoveRange(preCount, commit.Committed.Count - preCount);
             commit.DisplayChanges?.RemoveAll(change => change.Row >= preCount);
             commit.PresenceWrites?.RemoveAll(write => write.AtRow > preCount);
+            commit.PresenceStarts?.RemoveAll(start => start.AtRow > preCount);
         }
 
         // A created container orphan (e.g. V.Div) reconciled its declared children during CreateElement, so
@@ -825,6 +831,10 @@ namespace Velvet
                 _ctx.HostCommit.PlaceRows(fiber, slotStart + firstRow, rows);
             }
             if (commit.PresenceWrites != null) foreach (var (_, write) in commit.PresenceWrites) write();
+            if (commit.PresenceStarts != null)
+            {
+                foreach (var (_, start) in commit.PresenceStarts) _ctx.Pass.PresenceStarts.Add(start);
+            }
         }
 
         #endregion
@@ -3360,30 +3370,36 @@ namespace Velvet
             // holds land on the same terms.
             var landsBeforeExit = exitTransition == null || !StyleAnimationScheduler.TweensOnSwap(exitTransition);
             var landsAfterExit = landsBeforeExit ? null : ghostMotionElement;
-            if (landsBeforeExit && ghostMotionElement != null)
+            // The plays themselves are the exit's start, so they wait for the pass's commit: the wait and
+            // its registrations above are bookkeeping the walk may keep, and a parked pass has started no
+            // exit until the commit runs this.
+            QueuePresenceStart(pass.Walk.Commit, () =>
             {
-                _patcher.LandInlineHold(ghostMotionElement);
-            }
-            if (anchorPlays)
-            {
-                var onExitSwap = variantExit != null
-                    ? _patcher.PlanInlineExit(ghostMotionElement!, ghostMotionNode!.ClassNames, variantExit.ExitToClasses)
-                    : null;
-                // For a variant exit the From classes ARE the resting variants[animate]; if this exit is
-                // cancelled (the key is re-added before it finishes) the element must return to that resting
-                // variant rather than be left without it (interrupt handling).
-                _ctx.StyleAnimationScheduler.PlayExit(exitTarget, exitTransition, exitWait.CompleteAnchor,
-                    restoreFromOnCancel: variantExit != null, additionalDelaySec: staggerSec + anchorStart.Sec,
-                    onSwap: onExitSwap, waitSec: anchorStart.WaitSec);
-            }
-            if (landsAfterExit != null)
-            {
-                _patcher.LandInlineHold(landsAfterExit);
-            }
-            foreach (var exit in descendants)
-            {
-                PlayDescendantExit(exit, exitWait, staggerSec);
-            }
+                if (landsBeforeExit && ghostMotionElement != null)
+                {
+                    _patcher.LandInlineHold(ghostMotionElement);
+                }
+                if (anchorPlays)
+                {
+                    var onExitSwap = variantExit != null
+                        ? _patcher.PlanInlineExit(ghostMotionElement!, ghostMotionNode!.ClassNames, variantExit.ExitToClasses)
+                        : null;
+                    // For a variant exit the From classes ARE the resting variants[animate]; if this exit is
+                    // cancelled (the key is re-added before it finishes) the element must return to that resting
+                    // variant rather than be left without it (interrupt handling).
+                    _ctx.StyleAnimationScheduler.PlayExit(exitTarget, exitTransition, exitWait.CompleteAnchor,
+                        restoreFromOnCancel: variantExit != null, additionalDelaySec: staggerSec + anchorStart.Sec,
+                        onSwap: onExitSwap, waitSec: anchorStart.WaitSec);
+                }
+                if (landsAfterExit != null)
+                {
+                    _patcher.LandInlineHold(landsAfterExit);
+                }
+                foreach (var exit in descendants)
+                {
+                    PlayDescendantExit(exit, exitWait, staggerSec);
+                }
+            });
             return true;
         }
 
@@ -3755,8 +3771,7 @@ namespace Velvet
                 if ((!pass.FirstRender || presence.Initial) && motion?.EnterOnMount != false
                     && !_ctx.ComponentContextStack.Get(MotionContext.EntersWithheld))
                 {
-                    DispatchPresenceEnter(motion, anchor, motionElement, wasExiting, playDelaySec,
-                        pass.BoundaryFiber);
+                    DispatchPresenceEnter(in pass, motion, anchor, motionElement, wasExiting, playDelaySec);
                 }
                 else
                 {
@@ -3796,7 +3811,7 @@ namespace Velvet
         // What StyleAnimationScheduler is handed, rather than the user's own delegate: a play whose
         // duration is zero — StyleTransitionConfig.None is one — completes inside the Play* call that
         // starts it (StyleAnimationScheduler.ValidateDuration), and the enter dispatches make that call
-        // from inside the pass.
+        // from the pass's commit.
         internal static Action? ContainedEnterComplete(MotionNode motion)
             => motion.OnEnterComplete == null ? null : () => InvokeEnterComplete(motion);
 
@@ -3813,12 +3828,12 @@ namespace Velvet
         // kept alive, and replaying initial→animate here would re-seed the declared initial pose (a jump) and
         // restart the full enter duration from it.
         private void DispatchPresenceEnter(
+            in PresenceExpansion pass,
             MotionNode motion,
             VisualElement anchor,
             VisualElement? motionElement,
             bool wasExiting,
-            float staggerDelaySec,
-            ComponentFiber? boundaryFiber)
+            float staggerDelaySec)
         {
             // Resolved as FiberNodeFactory.ResolveMountEnter resolves them, so an anchor inheriting its labels from
             // the Motion above the presence is a variant Motion here too.
@@ -3835,28 +3850,38 @@ namespace Velvet
                 // resting state).
                 // The enter cancels the pose swap a label change started in this render, whatever its transition,
                 // and with it the onSwap that would write the swap's held inline values, so they land first.
-                _patcher.LandInlineHold(motionElement!);
-                var onSwap = _patcher.HoldInlineForEnter(motionElement!, motion.ClassNames, fromClasses!,
-                    enterTransition);
-                _ctx.StyleAnimationScheduler.PlayVariantEnter(motionElement, fromClasses, toClasses,
-                    enterTransition, ContainedEnterComplete(motion), staggerDelaySec, onSwap,
-                    playback: MotionVariantResolver.PlaybackForChildren(motion, stack.Get(MotionContext.Playback)));
+                // The play is the enter's start, so it waits for the pass's commit as an exit's does
+                // (DispatchPresenceExits); the labels and the playback are resolved here, in the walk,
+                // where the Motion context that decides them is on the stack.
+                var playback = MotionVariantResolver.PlaybackForChildren(motion, stack.Get(MotionContext.Playback));
+                QueuePresenceStart(pass.Walk.Commit, () =>
+                {
+                    _patcher.LandInlineHold(motionElement!);
+                    var onSwap = _patcher.HoldInlineForEnter(motionElement!, motion.ClassNames, fromClasses!,
+                        enterTransition);
+                    _ctx.StyleAnimationScheduler.PlayVariantEnter(motionElement, fromClasses, toClasses,
+                        enterTransition, ContainedEnterComplete(motion), staggerDelaySec, onSwap,
+                        playback: playback);
+                });
             }
             else if (isVariantMotion)
             {
                 // Variant Motion without `initial`, or one whose exit was cancelled: rest at the animate pose.
-                _ctx.CompleteEnterAfterThePass(motion, boundaryFiber);
+                _ctx.CompleteEnterAfterThePass(motion, pass.BoundaryFiber);
             }
             else
             {
                 // As for the variant enter above; of the classic enters, only a timed tween cancels it.
                 var target = ClassicTarget(anchor, motionElement);
-                if (motion.Transition != null && StyleAnimationScheduler.TweensOnSwap(motion.Transition))
+                QueuePresenceStart(pass.Walk.Commit, () =>
                 {
-                    _patcher.LandInlineHold(target);
-                }
-                _ctx.StyleAnimationScheduler.PlayEnter(target, motion.Transition,
-                    ContainedEnterComplete(motion), staggerDelaySec);
+                    if (motion.Transition != null && StyleAnimationScheduler.TweensOnSwap(motion.Transition))
+                    {
+                        _patcher.LandInlineHold(target);
+                    }
+                    _ctx.StyleAnimationScheduler.PlayEnter(target, motion.Transition,
+                        ContainedEnterComplete(motion), staggerDelaySec);
+                });
             }
         }
 
@@ -3915,6 +3940,21 @@ namespace Velvet
                 return;
             }
             (commit.PresenceWrites ??= new List<(int AtRow, Action Write)>()).Add((commit.NewElements.Count, write));
+        }
+
+        // An exit or enter start waits for the pass's commit: QueuePresenceStart records the start on
+        // the walk's commit, which hands it to the pass in FinalizeGeneralCommit, and the pass runs it
+        // once its recorded ops apply (HostCommitQueue.EndRecordedPass), so a pass that parks starts no
+        // exit and no enter while it is parked. Where there is no commit to wait for, the start applies
+        // where it is queued.
+        private static void QueuePresenceStart(GeneralCommitState? commit, Action start)
+        {
+            if (commit == null)
+            {
+                start();
+                return;
+            }
+            (commit.PresenceStarts ??= new List<(int AtRow, Action Start)>()).Add((commit.NewElements.Count, start));
         }
 
         // DisposeExitedGhostFibers for a walk, once it is known to commit; one whose removals never run puts the
