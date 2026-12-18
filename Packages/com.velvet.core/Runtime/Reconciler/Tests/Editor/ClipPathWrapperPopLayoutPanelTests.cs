@@ -9,7 +9,7 @@ namespace Velvet.Tests
     /// <summary>
     /// A PopLayout exit pins the keyed child's top-level element, which for a clipped child is the clip wrapper,
     /// and cancelling the exit clears that pin again. The clip layer's own geometry sync has to leave a pin in
-    /// place and restore what the cancel cleared. Both cases call the reconciler's own pin and restore on the
+    /// place and restore what the cancel cleared. Both cases call the commit's own pin and restore on the
     /// wrapper directly, because the AnimatePresence shapes tried here did not keep a clipped wrapper as a
     /// working exit anchor. GWT, one assert per case.
     /// </summary>
@@ -23,8 +23,8 @@ namespace Velvet.Tests
         private VisualElement Named(string name) => _window.rootVisualElement.Q<VisualElement>(name);
 
         private static void Invoke(string method, params object[] args)
-            => typeof(GeneralPathReconciler)
-                .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)
+            => typeof(PresencePopLayoutPin)
+                .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Public)
                 .Invoke(null, args);
 
         private VisualElement MountCardInBorderedHost(string cardClass)
@@ -44,7 +44,7 @@ namespace Velvet.Tests
             // Arrange
             var card = MountCardInBorderedHost("w-[60px] h-[24px]");
             var wrapper = card.parent;
-            Invoke("PinExitingChildOutOfFlow", wrapper);
+            Invoke("Pin", wrapper);
             ForcePanelUpdate(_window.rootVisualElement.panel);
 
             // Act: the inner's own box changes while the pin holds, which runs the clip layer's geometry sync.
@@ -66,11 +66,11 @@ namespace Velvet.Tests
             const string cardClass = "absolute left-[10px] top-[10px] right-[10px] bottom-[10px]";
             var card = MountCardInBorderedHost(cardClass);
             var wrapper = card.parent;
-            Invoke("PinExitingChildOutOfFlow", wrapper);
+            Invoke("Pin", wrapper);
             ForcePanelUpdate(_window.rootVisualElement.panel);
 
             // Act
-            Invoke("RestorePopLayoutChildToFlow", wrapper, (cardClass + " " + Triangle).Split(' '));
+            Invoke("Restore", wrapper, (cardClass + " " + Triangle).Split(' '));
             ForcePanelUpdate(_window.rootVisualElement.panel);
 
             // Assert: the host is 200x200 including a 2px border, so the offsets leave a 176x176 box at (12, 12).
@@ -90,11 +90,11 @@ namespace Velvet.Tests
             const string cardClass = "absolute right-[10px] bottom-[10px] w-[50px] h-[40px]";
             var card = MountCardInBorderedHost(cardClass);
             var wrapper = card.parent;
-            Invoke("PinExitingChildOutOfFlow", wrapper);
+            Invoke("Pin", wrapper);
             ForcePanelUpdate(_window.rootVisualElement.panel);
 
             // Act
-            Invoke("RestorePopLayoutChildToFlow", wrapper, (cardClass + " " + Triangle).Split(' '));
+            Invoke("Restore", wrapper, (cardClass + " " + Triangle).Split(' '));
             ForcePanelUpdate(_window.rootVisualElement.panel);
 
             // Assert: inside the 2px border the host's padding box is 196x196, so the offsets put the 50x40 card

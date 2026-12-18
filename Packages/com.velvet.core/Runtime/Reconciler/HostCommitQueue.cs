@@ -168,9 +168,18 @@ namespace Velvet
 
         // Ends the pass's recording where FinishPass starts: what the pass recorded goes to the live lists, whether its
         // walk returned or threw. A slice that parked holds its patch writes for the slice that completes the pass.
+        // The presence starts its walks queued run once those ops have applied, on the pass that completes
+        // rather than parks: a parked slice leaves them queued for the slice that completes the pass.
         internal void EndRecordedPass(bool parked = false)
-            => ChildListWrites.EndRecording(_ctx.Pass, parked,
+        {
+            ChildListWrites.EndRecording(_ctx.Pass, parked,
                 !parked && _ctx.ParkedDiffParents.Count == 0);
+            if (parked || _ctx.Pass.PresenceStarts.Count == 0) return;
+            // Copied out first: a start can complete synchronously and schedule work of its own.
+            var starts = _ctx.Pass.PresenceStarts.ToArray();
+            _ctx.Pass.PresenceStarts.Clear();
+            foreach (var start in starts) start();
+        }
 
         // A Suspense's hide of one of its outermost host elements.
         internal void Hide(VisualElement element)

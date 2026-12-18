@@ -98,6 +98,12 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
 });
 ```
 
+- An exit starts in the commit of the render that removed the child, once that render's recorded
+  writes have applied, and an enter the presence hands out starts in the same commit — neither starts
+  while the tree is still being rendered. A transition pass that parks before it commits has started
+  no exit and no enter; they start when the parked pass resumes and commits, in the order the render
+  queued them. An exit that completes inside that deferred start settles in the passive-effect flush
+  after the removing commit, as an exit with nothing to animate does.
 - A removed child leaves on a render after the one that removed it, never in that render, as Framer's
   `AnimatePresence` drops a child only on the render its exit's completion asks for. A child with nothing to
   animate — no `V.Motion`, or a `StyleTransitionConfig.None` or zero-duration exit — stays for the commit that
@@ -216,7 +222,10 @@ V.AnimatePresence(mode: AnimatePresenceMode.PopLayout, children: items);
 
 Framer's `mode="popLayout"`: the exiting child is pinned **out of flow** (absolute, at its last
 laid-out rect, margins accounted for) so surviving siblings reflow *immediately* while the ghost
-plays its exit in place. The `gap-*` / `grid-cols-*` / `divide-*` emulations skip pinned ghosts
+plays its exit in place. The pin, and the restore that returns the child to its slot if its key
+comes back, are written in the commit of the render that removed it — with that commit's removals
+and reorder, not while the tree is being rendered — so a pass that parks or is discarded leaves
+the child's geometry as it was. The `gap-*` / `grid-cols-*` / `divide-*` emulations skip pinned ghosts
 in their index math, so spacing recomputes as if the child were already gone. A keyed `V.Fragment` is not
 pinned and exits in flow, as under Framer's `popLayout`. A pinned ghost paints over the survivors that reflow into
 its rect, as a positioned element paints over in-flow ones: it moves into its parent's front layer

@@ -536,7 +536,7 @@ namespace Velvet
 
         // Unlike the Apply walk, this does NOT skip out-of-flow children — it clears the ABANDONED edge on
         // every current child unconditionally, including a PopLayout ghost mid-exit. That ghost's inline
-        // position was computed by GeneralPathReconciler.PinExitingChildOutOfFlow against the box it had when
+        // position was computed by PresencePopLayoutPin.Pin against the box it had when
         // it was pinned, so an edge flip landing here while it is still exiting changes its border box under
         // it. The consequence is milder than the same window in the gap manipulator: the pin folds a child's
         // MARGIN into the compensated left/top it computes, so clearing a margin edge shifts the ghost by the
