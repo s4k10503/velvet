@@ -3336,15 +3336,17 @@ namespace Velvet
             // settle ahead of that commit's layout effects and close the window a re-entry takes before the
             // passive flush, instead of after it.
             var starting = false;
+            var walkCommit = pass.Walk.Commit;
+            var boundaryFiber = pass.BoundaryFiber;
             void Settled()
             {
                 if (state.Expanding) (state.DeferredCompletions ??= new()).Add((key, runExitComplete));
-                else if (starting && pass.Walk.Commit is { } startCommit)
+                else if (starting && walkCommit is { } startCommit)
                 {
                     var pending = new ReconcilerContext.PendingSettle(runExitComplete,
                         ReconcilerContext.ExitSettlePhase.Promise);
                     state.PendingSettles[key] = pending;
-                    StagePendingSettle(state, startCommit, pass.BoundaryFiber, key, pending);
+                    StagePendingSettle(state, startCommit, boundaryFiber, key, pending);
                 }
                 else runExitComplete();
             }
