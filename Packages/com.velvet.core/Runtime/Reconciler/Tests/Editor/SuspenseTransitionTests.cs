@@ -266,6 +266,39 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_ATransitionWhoseLaterSliceSuspendsARevealedPrimary_When_TheResourceResolvesAndTheRetrySuspendsAgain_Then_ThePrimaryStaysShownWhileTheTransitionIsPending()
+        {
+            // Arrange
+            s_slicedTarget = new VisualElement();
+            using var mounted = V.Mount(_root, V.Component(SlicedHostRender, key: "host"));
+            mounted.FlushEffectsForTest();
+            s_start.Invoke(() => s_setKey.Invoke(1));
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            s_hostFiber.FlushStateWithTinyBudgetForTest();
+            for (var slices = 0; slices < 100 && s_hostFiber.HasPendingReconcileWorkForTest() && s_sources.Count == 0; slices++)
+            {
+                FiberWorkLoop.ContinueReconcile(s_hostFiber);
+            }
+            var keptWhileSuspended = s_sources.Count == 1
+                && s_slicedTarget.DisplayedLabelTexts("|") == "value:0";
+
+            // Act — the first read settles, and the retry it triggers reads the key's resource again and
+            // suspends on that read, which is left unsettled
+            s_sources[0].TrySetResult(7);
+            mounted.FlushStateForTest();
+            s_hostFiber.DrainTimeSlicedReconcileForTest();
+            mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
+
+            // Assert — a retry that never suspended again reads as a sentinel carrying how many sources the
+            // reader did add, so the guards are told apart from the screen
+            var shown = !keptWhileSuspended ? "primary-not-kept"
+                : s_sources.Count != 2 ? "retry-never-suspended:" + s_sources.Count
+                : s_slicedTarget.DisplayedLabelTexts("|") + "|" + (s_hostFiber.IsTransitionPending ? "pending" : "settled");
+            Assert.That(shown, Is.EqualTo("value:0|pending"));
+        }
+
+        [Test]
         public void Given_ThirtyRowsAheadOfASuspense_When_ATransitionToANewKeySlicesUpToItsSuspension_Then_NoRowShowsTheNewKeyWhileTheTransitionIsPending()
         {
             // Arrange
