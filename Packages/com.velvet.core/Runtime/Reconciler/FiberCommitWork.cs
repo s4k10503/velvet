@@ -53,7 +53,7 @@ namespace Velvet
         // Commits an inline-mount fiber's child-count change: its own count and the counts of the fibers
         // whose rows hold its rows, then the recorded starts the change moves — each fiber on the same
         // MountPoint whose rows come after this fiber's, and, where this fiber's rows are a Portal's, that
-        // Portal's range and the ranges after it. Reached through HostCommitQueue.ShiftRows from ReconcileRows,
+        // Portal's range and the ranges after it. Reached through HostCommitQueue.CloseRows from ReconcileRows,
         // from each ContinueReconcile resume slice and from the force-drain, since a delta can be committed
         // incrementally across slices. No-op when actualDelta is zero.
         //
@@ -136,6 +136,10 @@ namespace Velvet
             private readonly InlineTenancy? _tenancy;
             private readonly int _rowsBefore;
             private readonly int _shiftedBefore;
+            // The Portal whose range the fiber's rows are in, and whether they held an end of it when the span began.
+            private readonly VisualElement? _portal;
+            private readonly bool _heldFirst;
+            private readonly bool _heldLast;
 
             internal RowCountWindow(ComponentFiber fiber)
             {
@@ -143,7 +147,39 @@ namespace Velvet
                 _tenancy = TenancyOf(fiber);
                 _rowsBefore = LogicalMountPointChildCount(_mountPoint);
                 _shiftedBefore = _tenancy?.ShiftedRows ?? 0;
+                _portal = null;
+                _heldFirst = false;
+                _heldLast = false;
+                var portals = fiber.Reconciler?.Context.PortalState;
+                // MUTANT_SURVIVES(equivalent, boundary): with no Portal recorded the lookup below finds no range.
+                if (portals is not { Count: > 0 }) return;
+                _portal = OwningPortalOf(fiber, _mountPoint);
+                if (_portal == null || !portals.Stored.TryGetValue(_portal, out var range)) return;
+                if (_mountPoint == null || !ReferenceEquals(range.Target, _mountPoint)) return;
+                _heldFirst = range.First != null && ReferenceEquals(range.First, FirstRowOf(fiber, _mountPoint));
+                _heldLast = range.Last != null && ReferenceEquals(range.Last, LastRowOf(fiber, _mountPoint));
             }
+
+            // Where the span replaced rows without changing their number, no range is recorded again
+            // (PropagateInlineSlotShift), so an end the fiber's rows held is named by the row that stands there now: the
+            // row it named can be back in its pool, and in another Portal's range from there.
+            internal void KeepPortalEnds(ComponentFiber fiber)
+            {
+                if (!_heldFirst && !_heldLast) return;
+                var portals = fiber.Reconciler?.Context.PortalState;
+                if (portals == null || !portals.Stored.TryGetValue(_portal!, out var range)) return;
+                portals.Stored[_portal!] = range with
+                {
+                    First = _heldFirst ? FirstRowOf(fiber, _mountPoint!) : range.First,
+                    Last = _heldLast ? LastRowOf(fiber, _mountPoint!) : range.Last,
+                };
+            }
+
+            private static VisualElement? FirstRowOf(ComponentFiber fiber, VisualElement mountPoint)
+                => ChildListWrites.RowAt(mountPoint, fiber.MountSlotStart);
+
+            private static VisualElement? LastRowOf(ComponentFiber fiber, VisualElement mountPoint)
+                => ChildListWrites.RowAt(mountPoint, fiber.MountSlotStart + fiber.MountSlotCount - 1);
 
             internal int UnshiftedChange
                 => LogicalMountPointChildCount(_mountPoint) - _rowsBefore
@@ -330,7 +366,7 @@ namespace Velvet
                 var drain = new RowCountWindow(fiber);
                 var host = fiber.Reconciler!.Context.HostCommit;
                 fiber.Reconciler.ContinueReconcileWork(frameBudgetMs: 0);
-                host.ShiftRows(fiber, drain.UnshiftedChange);
+                host.CloseRows(fiber, drain);
             }
             else
             {
@@ -399,7 +435,7 @@ namespace Velvet
             var slotLimit = NextInlineSiblingSlotStart(fiber);
             var caught = reconciler.ReconcileCatching(
                 fiber.MountPoint, oldTree, newTree, frameBudgetMs, fiber.MountSlotStart, slotLimit, catchingBoundary);
-            reconciler.Context.HostCommit.ShiftRows(fiber, rows.UnshiftedChange);
+            reconciler.Context.HostCommit.CloseRows(fiber, rows);
             return caught;
         }
 
