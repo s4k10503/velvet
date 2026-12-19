@@ -906,10 +906,13 @@ namespace Velvet
                 }
                 if (ex is FiberSuspendSignal)
                 {
-                    // The parked pass is given up whole, so the tree it parked over is this fiber's previous
-                    // tree again: parking moved PreviousTree to the pass's uncommitted output for the resume,
-                    // and a retry diffing against that output finds no committed primary under its Suspense.
-                    if (fiber.PendingOldTree != null) fiber.PreviousTree = fiber.PendingOldTree;
+                    // Only a pass a revealed boundary declined has its baseline put back: its writes never
+                    // reached the screen, so the retry diffs against the committed tree whose primary the
+                    // boundary still shows. A pass that suspended with no boundary applied the rows it
+                    // reached, so its uncommitted output stays the baseline its retry diffs against.
+                    if (fiber.PendingOldTree != null
+                        && fiber.Reconciler?.Context is { SuspendDeclinedByRevealedBoundary: true })
+                        fiber.PreviousTree = fiber.PendingOldTree;
                     fiber.PendingOldTree = null;
                     // Same exit as FlushState's: the transition this slice belonged to has not committed.
                     FiberRenderer.SuspendPassOwner(fiber, fiber.PendingReconcileDrainsTransitionWork);
