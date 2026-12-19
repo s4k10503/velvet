@@ -281,6 +281,7 @@ namespace Velvet.Tests
             }
             var keptWhileSuspended = s_sources.Count == 1
                 && s_slicedTarget.DisplayedLabelTexts("|") == "value:0";
+            var readerRunsBeforeTheRetry = s_readerKeys.Count;
 
             // Act — the first read settles, and the retry it triggers reads the key's resource again and
             // suspends on that read, which is left unsettled
@@ -291,9 +292,14 @@ namespace Velvet.Tests
             mounted.FlushEffectsForTest();
 
             // Assert — a retry that never suspended again reads as a sentinel carrying how many sources the
-            // reader did add, so the guards are told apart from the screen
+            // reader did add, how many times its body ran on the retry and what the screen then held, so a
+            // retry that never reached the reader reads apart from one that reached it and took the settled
+            // read back
             var shown = !keptWhileSuspended ? "primary-not-kept"
                 : s_sources.Count != 2 ? "retry-never-suspended:" + s_sources.Count
+                    + ":reader-runs:" + (s_readerKeys.Count - readerRunsBeforeTheRetry)
+                    + ":screen:" + s_slicedTarget.DisplayedLabelTexts("|")
+                    + "|" + (s_hostFiber.IsTransitionPending ? "pending" : "settled")
                 : s_slicedTarget.DisplayedLabelTexts("|") + "|" + (s_hostFiber.IsTransitionPending ? "pending" : "settled");
             Assert.That(shown, Is.EqualTo("value:0|pending"));
         }
