@@ -3487,6 +3487,10 @@ namespace Velvet
         // and exit from there. Same set/restore discipline as PresenceAnchorMotion.
         internal bool PresenceMountsLeaving;
 
+        // Whether the keyed child being emitted comes back from an exit that is running or has completed, or sits inside
+        // one that does. Same set/restore discipline as PresenceAnchorMotion.
+        internal bool PresenceChildReturns;
+
         internal readonly record struct PresenceChildContext(PresenceBoundaryState State, string Key, bool IsPresent);
 
         // Roots is the owning key's list in PresenceBoundaryState.ChildRoots, which stands for that key; State and

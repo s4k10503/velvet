@@ -3566,6 +3566,7 @@ namespace Velvet
                 Position = pass.Position,
                 State = pass.State,
                 SuppressInitial = pass.State.InitialBlocked.Contains(key),
+                Returns = pass.State.Exiting.Contains(key) || pass.State.ExitComplete.Contains(key),
                 AnchorEnterDelaySec = pass.Presence.StaggerDelaySec(pass.Tally.VisualIndex, pass.NewKeyed.Count),
             };
         }
@@ -4072,6 +4073,8 @@ namespace Velvet
             var previousEnclosing = _ctx.EnclosingPresenceChild;
             var previousMountsLeaving = _ctx.PresenceMountsLeaving;
             _ctx.PresenceMountsLeaving = site.MountsLeaving;
+            var previousReturns = _ctx.PresenceChildReturns;
+            _ctx.PresenceChildReturns |= site.Returns;
             if (site.State != null && key != null)
             {
                 _ctx.EnclosingPresenceChild = new ReconcilerContext.PresenceChildContext(site.State, key, !site.Absent);
@@ -4104,6 +4107,7 @@ namespace Velvet
                 _ctx.PresenceAnchorCreated = previousAnchorCreated;
                 _ctx.EnclosingPresenceChild = previousEnclosing;
                 _ctx.PresenceMountsLeaving = previousMountsLeaving;
+                _ctx.PresenceChildReturns = previousReturns;
             }
         }
 
@@ -4135,6 +4139,9 @@ namespace Velvet
 
             // The key was mounted already leaving, so its Motions rest at their initial pose.
             internal bool MountsLeaving { get; init; }
+
+            // ReconcilerContext.PresenceChildReturns.
+            internal bool Returns { get; init; }
         }
 
         // Records the top-level elements this emission of key placed as the key's roots. An element an inner

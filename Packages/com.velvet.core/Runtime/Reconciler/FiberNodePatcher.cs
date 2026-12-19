@@ -865,11 +865,13 @@ namespace Velvet
             // own slot, no clip wrapper is or will be wanted (that is parent surgery), and neither side carries a
             // layoutId (its correction is parent surgery too, and its tail already records separately). A staged
             // half's landing of the running play's named properties waits for its recorded first half, which
-            // CommitPre replays ahead of the class sync it times.
+            // CommitPre replays ahead of the class sync it times. Nor is a Motion of a presence child that returns from
+            // an exit staged: the walk cancels that exit, or plays the child's enter, once the child is patched, and a
+            // swap starting at the commit would come behind those.
             patch.Staged = ReferenceEquals(patch.Self, patch.Element) && ReferenceEquals(patch.Slot, patch.Element)
                 && !_ctx.ClipPathBindings.ContainsKey(element) && !StyleClipPathClass.WantsClipWrapper(appliedNew)
                 && oldNode.LayoutId == null && newNode.LayoutId == null
-                && ChildListWrites.StagesPatch(element);
+                && !_ctx.PresenceChildReturns && ChildListWrites.StagesPatch(element);
             if (playedTransition != null && !patch.Staged)
             {
                 _ctx.StyleAnimationScheduler.LandNamedProperties(element, newVariantClasses, playedTransition,
