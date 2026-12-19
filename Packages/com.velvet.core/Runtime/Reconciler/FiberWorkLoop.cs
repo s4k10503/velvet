@@ -904,15 +904,20 @@ namespace Velvet
                     if (parkedContext != null) FiberEffects.CommitStrandedLayoutWork(parkedContext);
                     return;
                 }
-                fiber.PendingOldTree = null;
                 if (ex is FiberSuspendSignal)
                 {
+                    // The parked pass is given up whole, so the tree it parked over is this fiber's previous
+                    // tree again: parking moved PreviousTree to the pass's uncommitted output for the resume,
+                    // and a retry diffing against that output finds no committed primary under its Suspense.
+                    if (fiber.PendingOldTree != null) fiber.PreviousTree = fiber.PendingOldTree;
+                    fiber.PendingOldTree = null;
                     // Same exit as FlushState's: the transition this slice belonged to has not committed.
                     FiberRenderer.SuspendPassOwner(fiber, fiber.PendingReconcileDrainsTransitionWork);
                     var suspendedContext = fiber.Reconciler?.Context;
                     if (suspendedContext != null) FiberEffects.CommitStrandedLayoutWork(suspendedContext);
                     return;
                 }
+                fiber.PendingOldTree = null;
                 if (fiber.PendingReconcileDrainsTransitionWork)
                 {
                     fiber.SettleTransitionPending();

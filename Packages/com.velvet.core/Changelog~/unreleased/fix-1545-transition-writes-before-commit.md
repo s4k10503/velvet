@@ -6,3 +6,7 @@
   its wave left parked are given up whole, so their patch writes are held with the pass and
   dropped where the suspend abandons it, instead of applying where the pass ends; the retry that
   commits applies its own writes.
+- A retry after a sliced transition pass is given up at its Suspense no longer shows the
+  fallback: giving the parked pass up puts back the tree it parked over as the fiber's previous
+  tree, so the retry diffs against the committed tree whose primary the boundary still shows,
+  and the transition stays pending while the retry suspends again.
