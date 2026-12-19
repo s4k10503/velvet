@@ -559,6 +559,7 @@ namespace Velvet
             // MUTANT_SURVIVES(equivalent, line removed): EndRecording clears the set as every pass ends, so it is empty when the next one begins.
             pass.Created.Clear();
             pass.ParkedWhileRecording = false;
+            pass.SuspendedDiscardedPrimaryWhileRecording = false;
             pass.Recording = true;
             s_current = pass;
         }

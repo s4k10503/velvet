@@ -904,15 +904,28 @@ namespace Velvet
                     if (parkedContext != null) FiberEffects.CommitStrandedLayoutWork(parkedContext);
                     return;
                 }
-                fiber.PendingOldTree = null;
                 if (ex is FiberSuspendSignal)
                 {
+                    // Only a pass a revealed boundary declined has its baseline put back: its writes never
+                    // reached the screen, so the retry diffs against the committed tree whose primary the
+                    // boundary still shows. A pass that suspended with no boundary applied the rows it
+                    // reached, so its uncommitted output stays the baseline its retry diffs against.
+                    var declinedByRevealedBoundary =
+                        fiber.Reconciler?.Context is { SuspendDeclinedByRevealedBoundary: true };
+                    if (fiber.PendingOldTree != null && declinedByRevealedBoundary)
+                        fiber.PreviousTree = fiber.PendingOldTree;
+                    fiber.PendingOldTree = null;
+                    // The declined pass is given up whole, so the resource it read is given up with it:
+                    // the retry reads again instead of taking that resource back once it settles.
+                    if (declinedByRevealedBoundary)
+                        fiber.Reconciler?.Context.SuspendingReader?.MarkAsyncResourcesOfGivenUpPass();
                     // Same exit as FlushState's: the transition this slice belonged to has not committed.
                     FiberRenderer.SuspendPassOwner(fiber, fiber.PendingReconcileDrainsTransitionWork);
                     var suspendedContext = fiber.Reconciler?.Context;
                     if (suspendedContext != null) FiberEffects.CommitStrandedLayoutWork(suspendedContext);
                     return;
                 }
+                fiber.PendingOldTree = null;
                 if (fiber.PendingReconcileDrainsTransitionWork)
                 {
                     fiber.SettleTransitionPending();
