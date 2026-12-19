@@ -12,3 +12,6 @@
   and the transition stays pending while the retry suspends again. A pass that suspended with
   no boundary keeps its uncommitted output as its baseline, since its rows did reach the
   screen.
+- That retry no longer takes back the resource the given-up pass read once it settles: the
+  pass never committed that read, so the retry reads the resource again and suspends on the
+  new read instead of settling on the given-up pass's value.
