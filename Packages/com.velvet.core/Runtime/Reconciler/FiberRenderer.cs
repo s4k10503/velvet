@@ -590,6 +590,7 @@ namespace Velvet
                     ownedPass != null);
 
                 newTree = FiberErrorBoundary.OutputOf(fiber, FiberBeginWork.NormalizeToArray(rendered));
+                if (!deferReconcile) FiberErrorBoundary.UnmountForTheFallback(fiber);
                 oldTree = fiber.PreviousTree ?? Array.Empty<VNode>();
 
                 if (fiber.Reconciler?.HasPendingWork == true)

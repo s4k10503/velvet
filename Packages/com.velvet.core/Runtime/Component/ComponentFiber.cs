@@ -1181,6 +1181,7 @@ namespace Velvet
                 CarriedEarlierCaptures = null;
                 CatchUnreported = false;
                 CatchReportedFromCarry = false;
+                RemountsFallback = false;
             }
         }
 
@@ -1198,6 +1199,15 @@ namespace Velvet
         // suspends discards the report, and the boundary then owes it again rather than forgetting the catch
         // (GeneralPathReconciler.ForgetCatchesOfTheDiscardedPrimary).
         internal bool CatchReportedFromCarry { get; set; }
+
+        // Set where the rows this boundary shows are not those of the fallback it renders next: a catch whose walk was
+        // given up, and a capture or an error of the swap caught since. The render that shows that fallback unmounts
+        // them first (BoundaryRemounts.Open, FiberErrorBoundary.UnmountForTheFallback). Clearing CaughtError clears it.
+        internal bool RemountsFallback { get; set; }
+
+        // The fibers of a fallback whose walk was given up that its reads resolve through, registered nowhere until
+        // the next fallback mounts (BoundaryRemounts.TakeFallbackDown).
+        internal List<ComponentRegistry.InlineEntry>? HeldFallback { get; set; }
 
         // Errors a commit's effects and refs threw below this boundary, queued by CommitErrors.Capture and taken by
         // the boundary's next render (FiberErrorBoundary.OutputOf), in the order they were captured.

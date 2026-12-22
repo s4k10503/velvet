@@ -2368,6 +2368,8 @@ namespace Velvet
         // What this context's pass owns while it runs: the child-list writes it has recorded and the journal of its renders.
         internal ReconcilePass Pass { get; } = new();
 
+        internal BoundaryRemounts Remounts { get; }
+
         // The Suspense that walked a primary says whether it shows the renders the primary made. One that shows
         // its children commits them, unless a retaining primary around it is still open to decide for them, or the
         // pass is, with the journal; one that suspends gives them all up. A walk that throws before this is reached
@@ -3204,12 +3206,55 @@ namespace Velvet
                 ? new Dictionary<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord>(keys)
                 : null;
             HashSet<(VisualElement? Parent, long Position)>? presence = null;
-            foreach (var key in PresenceStates.Keys)
+            if (_presenceBoundaries.Contains(boundary))
             {
-                if (ReferenceEquals(key.boundary, boundary)) (presence ??= new()).Add((key.parent, key.presenceKey));
+                foreach (var key in PresenceStates.Keys)
+                {
+                    if (ReferenceEquals(key.boundary, boundary)) (presence ??= new()).Add((key.parent, key.presenceKey));
+                }
             }
             return new BoundaryRecords(suspense, presence);
         }
+
+        // Takes the records RecordsOf reads out of the tables without retiring them, for a remount a walk has still to
+        // decide (BoundaryRemounts), and the reproductions ForgetRecordsOf drops.
+        internal TakenRecords TakeRecordsOf(ComponentFiber boundary)
+        {
+            _suspenseFallbackKeys.Remove(boundary, out var suspense);
+            List<((ComponentFiber? boundary, VisualElement? parent, long presenceKey) Key, PresenceBoundaryState State)>? presences = null;
+            if (_presenceBoundaries.Contains(boundary))
+            {
+                foreach (var (key, state) in PresenceStates)
+                {
+                    if (ReferenceEquals(key.boundary, boundary)) (presences ??= new()).Add((key, state));
+                }
+                if (presences != null) foreach (var (key, _) in presences) PresenceStates.Remove(key);
+            }
+            _suspensePrimariesReproduced.RemoveWhere(key => ReferenceEquals(key.Boundary, boundary));
+            return new TakenRecords(suspense, presences);
+        }
+
+        // Puts them back in place of what the fallback recorded since, which committed nothing.
+        internal void PutBackRecordsOf(ComponentFiber boundary, TakenRecords taken)
+        {
+            RestoreRecordsOf(boundary, new BoundaryRecords(taken.Suspense, null));
+            if (taken.Presences == null) return;
+            foreach (var (key, state) in taken.Presences)
+            {
+                PresenceStates[key] = state;
+                IndexPresence(key);
+            }
+        }
+
+        internal void RetireRecords(TakenRecords taken)
+        {
+            if (taken.Presences == null) return;
+            foreach (var (_, state) in taken.Presences) Retire(state, settlesExits: true);
+        }
+
+        internal readonly record struct TakenRecords(
+            Dictionary<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord>? Suspense,
+            List<((ComponentFiber? boundary, VisualElement? parent, long presenceKey) Key, PresenceBoundaryState State)>? Presences);
 
         // Puts the boundary's Suspense records back as they were and drops the AnimatePresence records the failed
         // render added; one that was there before stays as that render left it.
@@ -3710,14 +3755,20 @@ namespace Velvet
         private readonly HashSet<VisualElement> _presenceParents = new();
         private readonly HashSet<VisualElement> _presencePortalPlaceholders = new();
 
-        // The one place an entry joins PresenceStates, so the sets above stay a superset of what its keys name.
+        // The one place a new entry joins PresenceStates; PutBackRecordsOf puts back one TakeRecordsOf took. Both index
+        // the key, so the sets above stay a superset of what its keys name.
         internal PresenceBoundaryState RegisterPresenceState((ComponentFiber? boundary, VisualElement? parent, long presenceKey) key)
         {
             var state = new PresenceBoundaryState();
             PresenceStates[key] = state;
+            IndexPresence(key);
+            return state;
+        }
+
+        private void IndexPresence((ComponentFiber? boundary, VisualElement? parent, long presenceKey) key)
+        {
             if (key.boundary != null) _presenceBoundaries.Add(key.boundary);
             if (key.parent != null) _presenceParents.Add(key.parent);
-            return state;
         }
 
         internal void SetPresenceOwningPortal(PresenceBoundaryState state, VisualElement placeholder)
@@ -3726,13 +3777,17 @@ namespace Velvet
             _presencePortalPlaceholders.Add(placeholder);
         }
 
-        // The one place an AnimatePresence entry leaves PresenceStates before the whole table is dropped. An inner
-        // presence retired while an enclosing child waits on it stops holding that child, as a descendant Motion
+        // The one place an AnimatePresence entry leaves PresenceStates for good before the whole table is dropped, apart
+        // from the entries TakeRecordsOf took (RetireRecords). An inner presence retired while an enclosing child waits on it stops holding that child, as a descendant Motion
         // torn down does (FiberElementCleaner).
         private void RetirePresenceState(
             (ComponentFiber? boundary, VisualElement? parent, long presenceKey) key, bool settlesExits = true)
         {
-            if (!PresenceStates.Remove(key, out var state)) return;
+            if (PresenceStates.Remove(key, out var state)) Retire(state, settlesExits);
+        }
+
+        private static void Retire(PresenceBoundaryState state, bool settlesExits)
+        {
             if (settlesExits) SettleExitsOf(state);
             state.Registration?.Gone();
             // A fiber's EnclosingPresence can outlive the entry; the node it last expanded should not outlive it.
@@ -4051,6 +4106,7 @@ namespace Velvet
             EventManager = new FiberEventBindingManager(BatchScheduler);
             FiberElementFactory = new FiberElementFactory(EventManager);
             ComponentRegistry = new ComponentRegistry(this);
+            Remounts = new BoundaryRemounts(this);
             RelationalTreeWatch = new RelationalTreeWatch(this);
             FiberMemoCache = new FiberMemoCache();
             StyleAnimationScheduler = new StyleAnimationScheduler { Context = this };
