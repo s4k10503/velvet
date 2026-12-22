@@ -408,6 +408,8 @@ namespace Velvet
                 binding.RepeatUnderPan = element.style.backgroundRepeat;
                 binding.SizeUnderPan = element.style.backgroundSize;
                 binding.PositionUnderPan = panVertical ? element.style.backgroundPositionY : element.style.backgroundPositionX;
+                // Until the first frame writes the axis, it still holds what Detach is to put back.
+                binding.PanPosition = binding.PositionUnderPan;
                 ApplyPanSizing(element, binding);
             }
 
@@ -474,6 +476,35 @@ namespace Velvet
                 return;
             }
             element.style.backgroundRepeat = value;
+        }
+
+        // WriteBackgroundRepeat's rule for the position: a running pan holds back the axis it writes, and the other
+        // lands at once. Where an important declaration stops the pan writing the position (ApplyCurrentFrame), the
+        // panned axis lands too, noted as the pan's own write so that Detach still puts PositionUnderPan there.
+        public static void WriteBackgroundPosition(VisualElement element, StyleBackgroundPosition x,
+            StyleBackgroundPosition y)
+        {
+            if (s_running.TryGetValue(element, out var binding)
+                && (binding.Spec.Mode == AnimateMode.Gradient || binding.Spec.Mode == AnimateMode.Shimmer))
+            {
+                binding.PositionUnderPan = binding.PanVertical ? y : x;
+                if (!StyleArbitraryValueResolver.HoldsImportant(element,
+                        MotionNativeTransitionGuard.LonghandsOf(MotionTransitionSlots.BackgroundPosition)))
+                {
+                    if (binding.PanVertical)
+                    {
+                        element.style.backgroundPositionX = x;
+                    }
+                    else
+                    {
+                        element.style.backgroundPositionY = y;
+                    }
+                    return;
+                }
+                binding.PanPosition = binding.PositionUnderPan;
+            }
+            element.style.backgroundPositionX = x;
+            element.style.backgroundPositionY = y;
         }
 
         // Tears down a running motion: hands back any transition suspension, pauses the tick, removes any

@@ -35,19 +35,30 @@ they need `VelvetStyleUtilities.AttachTo` like the repeat family:
 | `bg-left-bottom` | `left bottom` |
 | `bg-right-bottom` | `right bottom` |
 
-`bg-position-[<value>]` takes CSS `background-position`'s one- and two-value forms, with `_` for the
-space between them: each value is a keyword (`left`, `right`, `top`, `bottom`, `center`) or a length in
-pixels or a percentage, so `bg-position-[10px_20%]` writes a 10px offset on x and a 20% offset on y. A
-lone value leaves the other axis at `center`, and a keyword-only pair may come in either order
-(`bg-position-[bottom_right]`). The value is resolved in C# and written inline, so it works without the
-stylesheet, and it takes variants and the `!` modifier like the other bracket families. A length or
-percentage on an axis is written as an offset from that axis's near-edge keyword (`left` on x, `top`
-on y), the same shape the engine's own writers use for a panned or clipped background.
+`bg-top-left`, `bg-top-right`, `bg-bottom-left` and `bg-bottom-right` are the same four corners.
 
-Two forms are declined, and a declined class writes nothing: the three- and four-value forms that give a
-keyword its own offset (`right 10px bottom 20px`), and a value in a unit the element would have to
-measure, such as `em`. Tailwind's custom-property forms, `bg-position-(<custom-property>)` and
-`bg-position-[var(…)]`, are not read yet.
+`bg-position-[<value>]` takes CSS `background-position`'s one- to four-value forms, with `_` for the
+space between them: a value is a keyword (`left`, `right`, `top`, `bottom`, `center`), a length or a
+percentage, so `bg-position-[10px_20%]` writes a 10px offset on x and a 20% offset on y. A lone value
+leaves the other axis at `center`, a keyword-only pair may come in either order
+(`bg-position-[bottom_right]`), and the three- and four-value forms give a keyword other than `center`
+its own offset (`bg-position-[right_10px_bottom_20px]`, `bg-position-[center_top_1rem]`). A length or
+percentage written without a keyword is an offset from that axis's near-edge keyword (`left` on x, `top`
+on y). The value is resolved in C# and written inline, so it works without the stylesheet, and it takes
+variants and the `!` modifier like the other bracket families. A length in a unit the element measures,
+such as `em` or `vw`, is measured on the element and again when what it measures changes.
+
+`bg-[<value>]` writes the same position where Tailwind reads it as one: under a `position:` or
+`percentage:` hint, or untyped where each value is a keyword, a length or a percentage (`bg-[50%]`,
+`bg-[center_top]`); a bare `0` is not read as a length there. Tailwind's custom-property forms are read, `bg-position-(<custom-property>)` and
+`bg-position-[var(…)]` among them.
+
+A math function mixing a percentage with a length (`calc(50%+10px)`) is declined, and a declined class
+writes nothing.
+
+While a pan animation holds an axis, a position class added or removed takes effect on that axis when the
+animation ends. An important one (`!bg-position-[…]`) takes effect at once, and the pan writes no position
+while it is there.
 
 ## Nine-slice: `slice-*`
 
