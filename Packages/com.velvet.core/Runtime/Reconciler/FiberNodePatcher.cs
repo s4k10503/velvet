@@ -1132,8 +1132,8 @@ namespace Velvet
         internal static string ValueKey(string rawCls)
             => TryGetInlineResolvedCore(rawCls, out var core, out var important)
                 && StyleArbitraryValueResolver.TryParse(core, out var style)
-                ? $"{important}|{style.Property}|{style.Value}|{style.Unit}|{style.Value2}|{style.Unit2}|{style.Value3}|{style.Value4}|{style.PercentEdges}|{style.Color}|{style.Auto}"
-                    + $"|{(style.Custom == null && style.Expression == null && style.DropShadow == null ? string.Empty : rawCls)}"
+                ? $"{important}|{style.Property}|{style.Value}|{style.Unit}|{style.Value2}|{style.Unit2}|{style.Value3}|{style.Value4}|{style.PercentEdges}|{style.Color}|{style.Auto}|{style.PositionXKeyword}|{style.PositionYKeyword}"
+                    + $"|{(style.Custom == null && !style.Measured && style.DropShadow == null ? string.Empty : rawCls)}"
                 : rawCls;
 
         private StyleTransitionConfig? ResolvePlayedSwap(VisualElement element, StyleTransitionConfig? swapTransition,

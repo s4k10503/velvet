@@ -159,6 +159,16 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_AnUndeclaredPropertyWithoutAFallback_When_ReadAsABackgroundPosition_Then_ItIsItsInitialValue()
+        {
+            // Arrange / Act
+            var child = Mount("", "bg-position-(--missing)");
+
+            // Assert
+            Assert.That(child.style.backgroundPositionX.keyword, Is.EqualTo(StyleKeyword.Initial));
+        }
+
+        [Test]
         public void Given_AnUndeclaredPropertyWithoutAFallback_When_ReadAsAWidth_Then_TheWidthIsItsInitialValue()
         {
             // Arrange / Act — invalid at computed-value time: the browser computes width as unset, which for a

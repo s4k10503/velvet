@@ -408,6 +408,8 @@ namespace Velvet
                 binding.RepeatUnderPan = element.style.backgroundRepeat;
                 binding.SizeUnderPan = element.style.backgroundSize;
                 binding.PositionUnderPan = panVertical ? element.style.backgroundPositionY : element.style.backgroundPositionX;
+                // Until the first frame writes the axis, it still holds what Detach is to put back.
+                binding.PanPosition = binding.PositionUnderPan;
                 ApplyPanSizing(element, binding);
             }
 
@@ -474,6 +476,30 @@ namespace Velvet
                 return;
             }
             element.style.backgroundRepeat = value;
+        }
+
+        // WriteBackgroundRepeat's rule for the position: a running pan holds back the axis it writes, and the other
+        // lands at once.
+        public static void WriteBackgroundPosition(VisualElement element, StyleBackgroundPosition x,
+            StyleBackgroundPosition y)
+        {
+            if (s_running.TryGetValue(element, out var binding)
+                && (binding.Spec.Mode == AnimateMode.Gradient || binding.Spec.Mode == AnimateMode.Shimmer))
+            {
+                if (binding.PanVertical)
+                {
+                    binding.PositionUnderPan = y;
+                    element.style.backgroundPositionX = x;
+                }
+                else
+                {
+                    binding.PositionUnderPan = x;
+                    element.style.backgroundPositionY = y;
+                }
+                return;
+            }
+            element.style.backgroundPositionX = x;
+            element.style.backgroundPositionY = y;
         }
 
         // Tears down a running motion: hands back any transition suspension, pauses the tick, removes any
