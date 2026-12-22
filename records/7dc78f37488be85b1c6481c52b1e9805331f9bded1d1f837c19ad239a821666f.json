@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed: Given_ADeletionDetachingAPortalWhereThePassesWritesApply_When_ItHasEnded_Then_NoPooledWalkKeepsAnOwnerOfARowItDetached",
+ "file": "bd0e0488372d574fc4d40c96976e864e65ca3c3191d634771f648ac5fd6e2582",
+ "killers": [
+  {
+   "case": "Velvet.Tests.DeletionCommitStateTests.Given_ADeletionDetachingAPortalWhereThePassesWritesApply_When_ItHasEnded_Then_NoPooledWalkKeepsAnOwnerOfARowItDetached",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DeletionCommitStateTests.cs": "040b359e3a6f445c6a4e45d64693f3fcf4a74425de4c6c02e3c15b9dc3741c97",
+    "Packages/com.velvet.core/TestUtilities/DeletionCommitPool.cs": "9906a3a5111d0c9012dd0a9c09d66ad2b0ff04b7b25056cafe11b88de750ec7e",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51047649338",
+ "mutant": {
+  "after": ";",
+  "before": "ClearAndTrim(_rowOwners);",
+  "column": 12,
+  "line": 601,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DeletionCommit.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2ed142c300e53e906e23b1ee8d855c53f74c3408daf18060ac0642cd8a3b2a56",
+ "verdict": "killed"
+}

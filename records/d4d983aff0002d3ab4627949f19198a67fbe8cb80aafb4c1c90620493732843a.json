@@ -2,7 +2,7 @@
  "detail": "EditMode survived; PlayMode: -",
  "file": "13c1f38dc55b0b9b0b5f8ddce07e5f0a67cbe6a14117d54896cbaecf56fd666d",
  "killers": [],
- "measured_by": "50948107480",
+ "measured_by": "51047649338",
  "mutant": {
   "after": ";",
   "before": "InlineFontLedger.Forget(element);",
@@ -16,6 +16,6 @@
  "platform": "PlayMode",
  "schema": 3,
  "stood": null,
- "tests": "8f91f64d17d4cccb73f1829d1b8a240c39b17bd9e5152795cfdeac3679b4d597",
+ "tests": "2ed142c300e53e906e23b1ee8d855c53f74c3408daf18060ac0642cd8a3b2a56",
  "verdict": "survived"
 }

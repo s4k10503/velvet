@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 1214 case(s) that ran the site: Given_TwoPortalsOnOneTarget_When_TheSecondUnmounts_Then_LastMovesToTheRemainingRow",
+ "file": "d74ff86a50ddf238d823d79755e784a31cb3bc34a681de2c69762bc545fe88f8",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MountHostStructuralVariantTests.Given_TwoPortalsOnOneTarget_When_TheSecondUnmounts_Then_LastMovesToTheRemainingRow",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MountHostStructuralVariantTests.cs": "802a88319559dadae6ae078dca9254e4d81e65c87d292ef8faeff481c22110a8",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51047649338",
+ "mutant": {
+  "after": ";",
+  "before": "NodePatcher.ApplyStructuralVariants(seed);",
+  "column": 24,
+  "line": 518,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/Reconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2ed142c300e53e906e23b1ee8d855c53f74c3408daf18060ac0642cd8a3b2a56",
+ "verdict": "killed"
+}

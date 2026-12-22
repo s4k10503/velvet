@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "eae3f42eb34065ea6664b6ae84e54b8c6f02b8cf6a426c452a046b0b28f595e2",
+ "killers": [],
+ "measured_by": "51047649338",
+ "mutant": {
+  "after": ";",
+  "before": "_enclosingPresence = value;",
+  "column": 16,
+  "line": 981,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentFiber.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2ed142c300e53e906e23b1ee8d855c53f74c3408daf18060ac0642cd8a3b2a56",
+ "verdict": "survived"
+}

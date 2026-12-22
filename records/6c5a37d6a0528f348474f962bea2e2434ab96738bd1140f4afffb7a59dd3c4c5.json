@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "12a2be103f76936be9908ded37b95af978a79d92e0f414b12c53109485605e47",
+ "killers": [],
+ "measured_by": "51047649338",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 29,
+  "line": 726,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2ed142c300e53e906e23b1ee8d855c53f74c3408daf18060ac0642cd8a3b2a56",
+ "verdict": "survived"
+}

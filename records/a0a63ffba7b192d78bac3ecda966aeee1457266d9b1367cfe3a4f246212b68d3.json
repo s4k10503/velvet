@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 6 case(s) that ran the site: Given_RowsThatDroppedEven_When_AScrollTakesTheFirstRowAwayAndTheRowsTakeEvenAgain_Then_TheNewSecondMatchesEven",
+ "file": "e074633fb1595887d9a6ed8cf19d21b13bdd576021a0f1b01e6c9006191dd9dd",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VirtualListStructuralRuleToggleTests.Given_RowsThatDroppedEven_When_AScrollTakesTheFirstRowAwayAndTheRowsTakeEvenAgain_Then_TheNewSecondMatchesEven",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListStructuralRuleToggleTests.cs": "7a96e2843902d90bd97d13cc03f5b7eec04599eebab89af3126bf2f686abb4b7",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51047649338",
+ "mutant": {
+  "after": ";",
+  "before": "EvaluateRuled(_ctx, ruled, place.Total);",
+  "column": 12,
+  "line": 4043,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "2ed142c300e53e906e23b1ee8d855c53f74c3408daf18060ac0642cd8a3b2a56",
+ "verdict": "killed"
+}
