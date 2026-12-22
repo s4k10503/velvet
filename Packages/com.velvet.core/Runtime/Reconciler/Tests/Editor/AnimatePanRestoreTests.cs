@@ -169,6 +169,45 @@ namespace Velvet.Tests
                 Is.EqualTo(direction == "bg-gradient-to-b" ? 7f : 8f));
         }
 
+        // GREEN_ON_BASE(characterization): the base writes every position class straight to the axis.
+        [Test]
+        public void Given_AnImportantPositionClassAddedMidPan_When_Patched_Then_ThePannedAxisTakesItAtOnce()
+        {
+            // Arrange
+            s_classFor = step => step == 1 ? GradientBase + " animate-shimmer"
+                : GradientBase + " animate-shimmer !bg-position-[7px_8px]";
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderCard));
+            Step(1);
+            ForcePanelUpdate(Card.panel);
+            _mounted.Root.Reconciler.Context.AnimationBindings.TryGetValue(Card, out var binding);
+            StyleAnimateDriver.ApplyFrame(Card, binding, 0f);
+
+            // Act
+            Step(2);
+
+            // Assert
+            Assert.That(Card.style.backgroundPositionX.value.offset.value, Is.EqualTo(7f));
+        }
+
+        [Test]
+        public void Given_AnImportantPositionClassRemovedBeforeTheNextFrame_When_ThePanStops_Then_ItDoesNotStay()
+        {
+            // Arrange
+            s_classFor = step => step == 1 ? GradientBase + " animate-shimmer"
+                : step == 2 ? GradientBase + " animate-shimmer !bg-position-[7px_8px]"
+                : step == 3 ? GradientBase + " animate-shimmer" : GradientBase;
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderCard));
+            Step(1);
+            Step(2);
+            Step(3);
+
+            // Act
+            Step(4);
+
+            // Assert
+            Assert.That(Card.style.backgroundPositionX.keyword, Is.EqualTo(StyleKeyword.Null));
+        }
+
         [Test]
         public void Given_APositionClassRemovedMidPan_When_ThePanStops_Then_ItDoesNotComeBack()
         {

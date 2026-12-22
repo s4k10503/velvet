@@ -57,7 +57,8 @@ A math function mixing a percentage with a length (`calc(50%+10px)`) is declined
 writes nothing.
 
 While a pan animation holds an axis, a position class added or removed takes effect on that axis when the
-animation ends.
+animation ends. An important one (`!bg-position-[…]`) takes effect at once, and the pan writes no position
+while it is there.
 
 ## Nine-slice: `slice-*`
 
