@@ -430,6 +430,18 @@ class WaitingReleaseTests(unittest.TestCase):
                       reasons[0] if reasons else "")
 
 
+    def test_Given_AReleaseReadingThatRefuses_When_TheCommandRuns_Then_ItExitsNonZero(self):
+        # Arrange
+        with mock.patch.object(milestone, "released", lambda *_: ["waiting"]), \
+                mock.patch.object(milestone, "repository", lambda *_: TODAY), \
+                contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            # Act
+            code = milestone.main(["release", "--version", "3.0.2"])
+
+        # Assert
+        self.assertEqual(code, 1)
+
+
 class ReadingTests(unittest.TestCase):
     def test_Given_AListingFillingItsFirstPage_When_Read_Then_TheSecondIsAskedFor(self):
         # Arrange
