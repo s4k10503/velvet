@@ -256,6 +256,11 @@ namespace Velvet
         public void CleanupElement(VisualElement element)
             => CleanupElement(element, element.panel, discardedRoot: null, plan: null);
 
+        // A row a V.VirtualList releases, under the plan of the deletion that is removing the list, which holds the
+        // Portals inside the row (DeletionCommit.DetachPortals).
+        internal void CleanupListRow(VisualElement row, DeletionPlan? plan)
+            => CleanupElement(row, row.panel, discardedRoot: null, plan);
+
         // `panel` is the one `element` is leaving, passed separately for a caller that has already detached it.
         // `discardedRoot` is ReconcilerContext.DiscardedSubtreeRoot for the span of this teardown; a teardown
         // nested in it (a portal's children, a relocated element) names its own, so none inherits it.
@@ -310,7 +315,7 @@ namespace Velvet
         // ClearElementSideTables. A drag session's classes come off first, through the element's class
         // projection, which the style group drops; the session itself is cancelled with the other drag
         // bindings, once the style group has unbound the element's handlers.
-        private void CleanupElementResources(VisualElement element)
+        private void CleanupElementResources(VisualElement element, DeletionPlan? plan = null)
         {
             _ctx.ActiveDrag?.ReleaseClassesOf(element);
             CleanupEffectAndStyleBindingResources(element);
@@ -318,7 +323,7 @@ namespace Velvet
             CleanupElementDriverResources(element);
             CleanupFocusAndNavigationResources(element);
             CleanupDndResources(element);
-            CleanupControllerResources(element);
+            CleanupControllerResources(element, plan);
             _ctx.PrunePresenceParentElementState(element);
             _ctx.PruneSuspenseContainerState(element);
             _ctx.FiberMemoCache.Forget(element);
@@ -671,11 +676,11 @@ namespace Velvet
         }
 
         // The controller-owned bindings: VirtualList, which disposes its own pooled buffer.
-        private void CleanupControllerResources(VisualElement element)
+        private void CleanupControllerResources(VisualElement element, DeletionPlan? plan)
         {
             if (_ctx.VirtualListControllers.TryGetValue(element, out var virtualListController))
             {
-                virtualListController.Dispose();
+                virtualListController.Dispose(plan);
                 _ctx.VirtualListControllers.Remove(element);
             }
         }
@@ -978,12 +983,12 @@ namespace Velvet
             var isWrapper = _ctx.WrapperToInnerMap.TryGetValue(element, out var innerElement);
             if (isWrapper)
             {
-                CleanupElementResources(innerElement);
+                CleanupElementResources(innerElement, plan);
                 CleanupDescendants(innerElement, plan: plan);
                 _ctx.WrapperToInnerMap.Remove(element);
             }
 
-            CleanupElementResources(element);
+            CleanupElementResources(element, plan);
             // Must run BEFORE CleanupPortal: UI Toolkit clears FocusController.focusedElement the
             // moment the focused element leaves its panel's visual tree, which CleanupPortal's own
             // target.RemoveAt(i) triggers below — checking for a focused element after that point

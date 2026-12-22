@@ -161,7 +161,10 @@ namespace Velvet
             }
         }
 
-        public void Dispose()
+        public void Dispose() => Dispose(plan: null);
+
+        // `plan` is the deletion removing the list, where one is (FiberElementCleaner.CleanupListRow).
+        internal void Dispose(DeletionPlan? plan)
         {
             if (_isDisposed)
             {
@@ -177,7 +180,7 @@ namespace Velvet
             _scrollView.contentContainer.UnregisterCallback<GeometryChangedEvent>(OnContentGeometryChanged);
             ReleaseRef(_node.ListRef);
 
-            ClearRenderedItems();
+            ClearRenderedItems(plan);
         }
 
         // A list mounted in this one's place under a new key has set the ref already: the removal of this one
@@ -623,10 +626,10 @@ namespace Velvet
             => itemIndex < _node.Items.Count
                && string.Equals(_node.KeySelector(_node.Items[itemIndex]), key, StringComparison.Ordinal);
 
-        private void ReleaseRow(VisualElement element)
+        private void ReleaseRow(VisualElement element, DeletionPlan? plan = null)
         {
             _rows.Remove(element);
-            _reconciler.CleanupElementForController(element);
+            _reconciler.CleanupElementForController(element, plan);
         }
 
         private void DisposeUntakenRows()
@@ -752,13 +755,13 @@ namespace Velvet
 
         // The buffers go with the rows they held: IndexOldRenderedItems offers whatever they still name
         // for reuse, so a released row left there can be patched back in by the next pass.
-        private void ClearRenderedItems()
+        private void ClearRenderedItems(DeletionPlan? plan = null)
         {
             for (var i = 0; i < _renderedElements.Length; i++)
             {
                 if (_renderedElements[i] != null)
                 {
-                    ReleaseRow(_renderedElements[i]);
+                    ReleaseRow(_renderedElements[i], plan);
                 }
             }
             ChildListWrites.Clear(_visibleContainer);

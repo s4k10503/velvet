@@ -10,7 +10,7 @@ namespace Velvet
         // PatchNodeForController return the row's outermost element (a shadow-* / clip-path-* row's structural
         // WRAPPER), and SlotOccupantForController answers what holds its slot at the time it is asked.
         VisualElement CreateElementForController(VNode node);
-        void CleanupElementForController(VisualElement row);
+        void CleanupElementForController(VisualElement row, DeletionPlan? plan = null);
         VisualElement SlotOccupantForController(VisualElement row);
 
         // A row the item loop creates or patches attaches its refs and commits its layout work once the controller
