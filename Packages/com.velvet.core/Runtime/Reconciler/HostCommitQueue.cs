@@ -167,10 +167,13 @@ namespace Velvet
         }
 
         // Ends the pass's recording where FinishPass starts: what the pass recorded goes to the live lists, whether its
-        // walk returned or threw. A slice that parked holds its patch writes for the slice that completes the pass.
-        internal void EndRecordedPass(bool parked = false)
-            => ChildListWrites.EndRecording(_ctx.Pass, parked,
-                !parked && _ctx.ParkedDiffParents.Count == 0);
+        // walk returned or threw. A render that parked holds its patch writes until its diff completes (HeldPatches).
+        // finishing is the reconciler whose FinishPass this is.
+        internal void EndRecordedPass(Reconciler finishing)
+        {
+            if (_ctx.Pass.Recording) _ctx.HeldPatches.Exchange(_ctx.Pass, finishing);
+            ChildListWrites.EndRecording(_ctx.Pass);
+        }
 
         // A Suspense's hide of one of its outermost host elements.
         internal void Hide(VisualElement element)

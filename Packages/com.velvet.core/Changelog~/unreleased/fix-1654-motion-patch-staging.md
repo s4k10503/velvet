@@ -1,9 +1,9 @@
 ### Fixed
 
-- A Motion element's patch writes now wait for the pass to apply its recorded writes, like an element node's
-  do. Before, a Motion patch wrote its classes, props and variant play in the walk, so a reader later in the
-  same pass — and a slice that parked — saw the patched element before the pass completed; now the class sync
-  (with the inline-hold arrays it was resolved against), the running play's named-property landing, the
-  gesture manipulator, the variant play and the stale-token cleanup all land where the recorded child-list
-  writes do, while the walk keeps the orchestration claims, the applied-class tables and the play-end report
-  it has always read during render.
+- A re-render of a `V.Motion` now writes its classes, props and variant play where the pass writes its other
+  elements, rather than while the pass is still rendering, so a reader later in the same pass no longer sees it
+  ahead of them. A Motion is still written at once where it has a `layoutId`, is raised or lowered by its z-index,
+  is wrapped for its clip-path, holds an arbitrary-value class of its new pose back for its play, or returns to an
+  `AnimatePresence` from its exit.
+- A child that returns to `AnimatePresence` with a different `animate` label after its exit has completed plays its
+  enter from `initial` again and calls `onEnterComplete`.
