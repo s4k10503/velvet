@@ -22,6 +22,10 @@ still executes the module the way the direct invocation does, so a module that d
 imports is refused there the same way. A class with class-level fixtures stays in one process, so
 they run once.
 
+The suite runs without the variables that point git at a repository. Git exports `GIT_DIR` to a hook it
+runs in a linked worktree, and a suite's `git -C <temporary directory>` would follow it there rather
+than write its own fixture.
+
 Exits with the suite's own code where a test ran, and 1 where none did.
 """
 
@@ -39,6 +43,16 @@ NO_TESTS = re.compile(r"^NO TESTS RAN", re.M)
 # What a `--jobs` process prints before its tests: how many the whole module loaded.
 LOADED = re.compile(r"^run_suite: the module loaded (\d+) tests?$", re.M)
 SHARD = "--shard-of-jobs"
+# In git's own list, and kept: these carry settings, `safe.directory` for one, rather than a repository.
+SETTINGS = {"GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"}
+
+
+def environment():
+    """This process's environment without what would point a suite's git at a repository."""
+    listed = subprocess.run(["git", "rev-parse", "--local-env-vars"],
+                            capture_output=True, text=True, check=True).stdout.split()
+    dropped = set(listed) - SETTINGS
+    return {name: value for name, value in os.environ.items() if name not in dropped}
 
 
 def counted(text):
@@ -102,9 +116,10 @@ def run_shard(position, count, module):
 
 
 def run_parallel(module, jobs):
+    env = environment()
     processes = [subprocess.Popen([sys.executable, str(Path(__file__).resolve()), SHARD, str(position),
                                    str(jobs), module],
-                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
                  for position in range(jobs)]
     finished = [(process, *process.communicate()) for process in processes]
     for _, out, err in finished:
@@ -143,7 +158,7 @@ def main():
     if jobs > 1 and len(arguments) == 1:
         return run_parallel(module, jobs)
     done = subprocess.run([sys.executable, module, *arguments[1:]],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, env=environment())
     sys.stdout.write(done.stdout)
     sys.stderr.write(done.stderr)
 
