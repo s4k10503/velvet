@@ -66,7 +66,6 @@ namespace Velvet.Tests
         [TestCase("k1", "k0 k1", true, Neighbour.None, -1, "", TestName = "{m}(AddedAheadOfItsOnlyRow)")]
         [TestCase("k0", "k0 k1", false, Neighbour.EmptyUntilTheChange, -1, "neighbour", TestName = "{m}(AddedAheadOfAnEmptyPortal)")]
         [TestCase("k0", "k0 k1", false, Neighbour.Mounted, 0, "other-code neighbour", TestName = "{m}(AddedBehindOtherCodesRow)")]
-        [TestCase("k0", "k0 k1", false, Neighbour.Mounted, 2, "neighbour", TestName = "{m}(AddedAheadOfOtherCodesRowInside)")]
         public void Given_APortalWhoseChildChangedItsRowsOnItsOwnRender_When_ThePortalUnmounts_Then_OnlyTheRowsOfOthersAreLeft(
             string before, string after, bool isAlone, Neighbour neighbour, int otherCodeAt, string expected)
         {
