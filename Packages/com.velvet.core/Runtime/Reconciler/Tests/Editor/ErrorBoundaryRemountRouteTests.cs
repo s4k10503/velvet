@@ -345,9 +345,11 @@ namespace Velvet.Tests
             SetCountTo(mounted, 5);
             TransitionTo(mounted, 1);
 
-            // Act
+            // Act — the retry the resolve asks for is on the Transition lane, which a drain of the immediate tier
+            // leaves queued
             s_source.TrySetResult(1);
-            mounted.DrainForTest();
+            mounted.FlushStateForTest();
+            mounted.FlushStateForTest();
 
             // Assert — a retry that never showed the fallback shows the counter it had, which reads count:5
             Assert.That(_root.Q<Label>("count")?.text, Is.EqualTo("count:0"));
