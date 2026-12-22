@@ -483,12 +483,13 @@ namespace Velvet
             (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity) Key);
 
         // Hides the inline fibers below boundary that sit in container as its own rows do, appended to into.
-        // BoundaryRemounts owns the calls. The ones mounted in an element of container, or by a Portal, stay registered:
-        // no node of a fallback shares their key, and the deletion of that element or Portal finds them here.
+        // BoundaryRemounts owns the calls. The ones mounted in an element of container, or by a Portal, stay registered,
+        // for the deletion of that element or Portal to find them here.
         internal void HideBelow(
             ComponentFiber boundary, VisualElement? container, VisualElement? portal, List<InlineEntry> into)
         {
-            if (container == null || !_tenancies.TryGetValue(container, out var tenancy)) return;
+            if (container == null) return;
+            if (!_tenancies.TryGetValue(container, out var tenancy)) return;
             var from = into.Count;
             foreach (var fiber in tenancy.Fibers)
             {

@@ -11,7 +11,7 @@ namespace Velvet
     // before it puts back the ones Open hid, since the two can hold the same registry key.
     //
     // The walk decides rather than the pass: a container whose removals have run shows the fallback whatever the rest
-    // of the pass comes to, and a resumed slice runs walks with no render of its pass on the stack.
+    // of the pass comes to.
     internal sealed class BoundaryRemounts
     {
         internal sealed class Remount
@@ -128,8 +128,7 @@ namespace Velvet
             TakeFallbackDown(remount, keepsReads);
             foreach (var entry in remount.Hidden)
             {
-                // Kept, so that a walk an abort stopped does not read it as one its parent's output dropped
-                // (GeneralPathReconciler.KeepFibersTheStoppedWalkLeft).
+                // Back among the walk's fibers, where the failed output had it before the catch took it out.
                 if (_ctx.ComponentRegistry.PutBack(entry) && keepsReads) remount.NewFibers.Add(entry.Fiber);
             }
             PutBackTrees(remount.TreesFrom, boundary, remount.Container, owesRender: true);
@@ -158,8 +157,8 @@ namespace Velvet
             _treesBefore.RemoveRange(mark.Trees, _treesBefore.Count - mark.Trees);
         }
 
-        // Where the walk has thrown or stopped, newest first, so that a boundary below another is put back below one
-        // that stands again.
+        // Where the walk has thrown or stopped. Newest first: a remount opened inside another's fallback is given up
+        // before the one around it.
         internal void GiveUpSince(Mark mark, bool keepsReads)
         {
             for (var i = _remounts.Count - 1; i >= mark.Remounts; i--) GiveUp(_remounts[i], keepsReads);
@@ -186,8 +185,8 @@ namespace Velvet
             if (_treesBefore.Count > mark.Trees) _treesBefore.RemoveRange(mark.Trees, _treesBefore.Count - mark.Trees);
         }
 
-        // Newest first, so a fiber rendered twice ends at the output it held before the first. owesRender is for the
-        // fibers that stand: one whose inputs were not taken back with its output would otherwise bail on them.
+        // Newest first, so a fiber rendered twice ends at the output it held before the first. owesRender marks the
+        // fibers put back for a render, since only their output is taken back, not the inputs it was rendered from.
         private void PutBackTrees(int from, ComponentFiber? top, VisualElement? container, bool owesRender)
         {
             for (var i = _treesBefore.Count - 1; i >= from; i--)

@@ -188,8 +188,7 @@ namespace Velvet
 
         // The own-render counterpart of the remount GeneralPathReconciler.ExpandBoundaryInline opens for a fallback the
         // boundary's render returned (ComponentFiber.RemountsFallback), ahead of that render's reconcile. An error a
-        // cleanup of the rows throws here is taken as one of a swap is, and waits behind the catch the render reports
-        // (ReportCarriedCatch), or is captured again where that catch has been reported.
+        // cleanup of the rows throws here is taken as one of a swap is (TakeDuringTheSwap).
         internal static void UnmountForTheFallback(ComponentFiber fiber)
         {
             if (fiber.CaughtError == null) fiber.Reconciler?.Context.ComponentRegistry.DisposeHeldFallback(fiber);

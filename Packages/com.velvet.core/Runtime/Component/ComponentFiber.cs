@@ -1206,7 +1206,7 @@ namespace Velvet
         internal bool RemountsFallback { get; set; }
 
         // The fibers of a fallback whose walk was given up that its reads resolve through, registered nowhere until
-        // the next fallback mounts (BoundaryRemounts.TakeFallbackDown).
+        // the next fallback mounts or the boundary resets (BoundaryRemounts.TakeFallbackDown).
         internal List<ComponentRegistry.InlineEntry>? HeldFallback { get; set; }
 
         // Errors a commit's effects and refs threw below this boundary, queued by CommitErrors.Capture and taken by
