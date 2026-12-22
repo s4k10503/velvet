@@ -1,6 +1,6 @@
 ### Fixed
 
-- An error boundary's fallback now mounts afresh on every route a catch takes, not only the boundary's own
+- An error boundary's fallback now mounts afresh on more of the routes a catch takes than the boundary's own
   render: where the failed output never reached a component the boundary showed, where the fallback suspended
   in a transition and renders again once its read resolves, where an error a commit captured is taken while a
   parent re-renders the boundary, and where an error raised while the shown rows were being deleted makes the

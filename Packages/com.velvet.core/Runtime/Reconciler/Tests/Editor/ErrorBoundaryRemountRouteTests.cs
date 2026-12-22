@@ -476,8 +476,8 @@ namespace Velvet.Tests
             });
         }
 
-        // Forty-one rows, each patched by the transition, with the boundary in a Portal at the twenty-first: a
-        // component row would take the list down the general path, which never parks.
+        // Forty-one rows, each patched by the transition, with the boundary in a Portal at the twenty-first, laid out
+        // as ParkedTransitionPassSuspendTests lays out its rows so that a slice parks.
         [Component(Compiler = false)]
         private static VNode SliceHost()
         {
@@ -514,8 +514,7 @@ namespace Velvet.Tests
             // Act
             mounted.Dispose();
 
-            // Assert — a catch the slices never reached leaves the store with the one subscription of the shown
-            // counter until the unmount, which takes it too
+            // Assert — slices that never reached the fallback's read report -1
             Assert.That(s_sliceReaderRenders > 0 ? StoreSubscriberCount(s_store) : -1, Is.EqualTo(0));
         }
 
