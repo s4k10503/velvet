@@ -810,7 +810,7 @@ namespace Velvet
         // Puts the recorded writes on the live lists in the order they were made. An op that throws
         // does not stop the ones behind it: the walk has moved on from each of them, so the live tree has to take every
         // one. The first exception FileFailure does not file is rethrown once they have. The held patches due at this
-        // pass (ReconcilePass.Released) were recorded ahead of every op it holds, and apply ahead of them.
+        // pass (ReconcilePass.Released) apply ahead of its ops, which HeldPatches' order rests on.
         private static void Apply(ReconcilePass pass)
         {
             pass.Applying = true;

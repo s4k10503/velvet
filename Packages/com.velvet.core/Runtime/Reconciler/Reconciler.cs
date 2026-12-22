@@ -471,8 +471,9 @@ namespace Velvet
                 {
                     // The settles run inside a short recording of their own: an exchange a settle makes is
                     // recorded as a swap and applied where this recording ends, instead of sorting the live
-                    // list while the commit is still settling. A settle that throws still ends the recording; its exception is the one that surfaces,
-                    // ahead of one the recording's own apply throws and ahead of an apply failure above.
+                    // list while the commit is still settling. A settle that throws still ends the recording; its
+                    // exception is the one that surfaces, ahead of one the recording's own apply throws and ahead of
+                    // an apply failure above.
                     System.Runtime.ExceptionServices.ExceptionDispatchInfo? settleFailure = null;
                     ChildListWrites.BeginRecording(_ctx.Pass);
                     try
