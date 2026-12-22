@@ -1511,7 +1511,12 @@ namespace Velvet
                 if (IsReplaced(boundary)) return;
                 walk.RestoreComponentKeyClaims(claimsBefore);
                 if (remount == null) remount = OpenRemount(walk, boundary, shownRecords, treesFrom);
-                else _ctx.Remounts.TakeFallbackDown(remount, keepsReads: false);
+                else
+                {
+                    // Every record keyed on the boundary since Open is the failed fallback's, which committed nothing.
+                    _ctx.RestoreRecordsOf(boundary, default);
+                    _ctx.Remounts.TakeFallbackDown(remount, keepsReads: false);
+                }
                 boundary.IsShowingFallback = true;
                 boundary.FallbackContentFailed = false;
                 try
