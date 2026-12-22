@@ -12,5 +12,3 @@
   pooled element: one whose parked component was removed, or one its own component replaced.
 - A `V.Motion` that a parked transition raises or lowers by its z-index no longer moves before the transition
   completes.
-- An element wrapping a child that returns to `AnimatePresence` from its exit keeps the transition duration of the
-  enter it plays when the same render removes a `duration-[...]` class from it.

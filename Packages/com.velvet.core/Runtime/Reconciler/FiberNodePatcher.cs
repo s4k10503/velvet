@@ -425,7 +425,7 @@ namespace Velvet
             // parent surgery the walk's return value reports, and that the pass records writes for.
             patch.Staged = ReferenceEquals(patch.Self, element) && ReferenceEquals(patch.Slot, element)
                 && !_ctx.ClipPathBindings.ContainsKey(element) && !StyleClipPathClass.WantsClipWrapper(newNode.ClassNames)
-                && !_ctx.PresenceChildReturns && ChildListWrites.StagesPatch(element);
+                && ChildListWrites.StagesPatch(element);
             LandHeldUnlessStaged(patch);
             PatchBaseElement(ref patch, oldNode, newNode, oldNode.ClassNames, newNode.ClassNames);
         }

@@ -83,7 +83,6 @@ namespace Velvet.Tests
             s_boxed = false;
             s_exitCompletions = 0;
             s_returnLabel = "visible";
-            s_wrapperClass = null;
         }
 
         [TearDown]
@@ -300,27 +299,6 @@ namespace Velvet.Tests
             ["elsewhere"] = "pose-elsewhere",
         };
         private static string s_returnLabel;
-        private static string s_wrapperClass;
-
-        // Keyed Divs whose classic Motion inside leaves the Div as the anchor its enter and exit play on.
-        [Component]
-        private static VNode ClassedWrapperPresenceHost()
-        {
-            var keys = Hooks.UseStore(s_store, s => s.Keys);
-            var children = new List<VNode>();
-            foreach (var key in keys)
-            {
-                var k = key.ToString();
-                children.Add(V.Div(key: k, name: "wrapper-" + k, className: s_wrapperClass, children: new VNode[]
-                {
-                    V.Motion(name: "inner-" + k, transition: new StyleTransitionConfig { DurationSec = 0.3f }),
-                }));
-            }
-            return V.Div(name: "host", children: new VNode[]
-            {
-                V.AnimatePresence(key: "presence", children: children.ToArray()),
-            });
-        }
 
         [Component]
         private static VNode CompletedExitThenTweenEnterHost()
@@ -793,30 +771,6 @@ namespace Velvet.Tests
                     ? string.Join(" ", item.GetClasses().Where(token => token.StartsWith("pose-", System.StringComparison.Ordinal)))
                     : null,
                 Is.EqualTo("pose-start"));
-        }
-
-        [Test]
-        public void Given_AnExitingPresenceChildWhoseWrapperDropsItsDurationClass_When_TheKeyReturns_Then_TheWrapperKeepsItsEntersDuration()
-        {
-            // Arrange
-            s_wrapperClass = "duration-[200ms]";
-            using var store = new SetStore();
-            s_store = store;
-            using var mounted = V.Mount(_root, V.Component(ClassedWrapperPresenceHost, key: "host"));
-            mounted.FlushEffectsForTest();
-            store.Set("");
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-            mounted.FlushEffectsForTest();
-            var exiting = _root.Q<VisualElement>("wrapper-a") != null;
-
-            // Act
-            s_wrapperClass = null;
-            store.Set("a");
-            mounted.FlushStateForTest();
-
-            // Assert — null where the wrapper was not kept exiting
-            Assert.That(exiting ? _root.Q<VisualElement>("wrapper-a").style.transitionDuration.keyword : (StyleKeyword?)null,
-                Is.EqualTo(StyleKeyword.Undefined));
         }
 
         [Test]
