@@ -558,7 +558,6 @@ namespace Velvet
             UnityEngine.Debug.Assert(s_current == null, "A pass began while another was recording or applying.");
             // MUTANT_SURVIVES(equivalent, line removed): EndRecording clears the set as every pass ends, so it is empty when the next one begins.
             pass.Created.Clear();
-            pass.ParkedWhileRecording = false;
             pass.Recording = true;
             s_current = pass;
         }
@@ -655,9 +654,9 @@ namespace Velvet
         }
 
         // Takes a row out of its container at the index the model holds it at, which is found by reference for the reason
-        // FiberElementCleaner.RemoveCleaned gives. A recorded removal names that index and not the element: the ops apply
-        // in the order recorded, so the live list holds the row there when it comes up, and an apply by element would
-        // search the list for it.
+        // FiberElementCleaner.RemoveCleaned gives. A recorded removal carries its element as well as that index,
+        // so that where an earlier recorded removal threw before its row left, a later one can take its element's
+        // live index instead of the recorded one it left one row off.
         internal static void RemoveRow(VisualElement parent, VisualElement element)
         {
             var at = PhysicalIndexOf(parent, element);
@@ -705,11 +704,12 @@ namespace Velvet
             if (!ReferenceEquals(ParentOf(child), container)) throw new ArgumentException("This VisualElement is not my child", nameof(child));
         }
 
-        // A clear is the removal of every row the model holds, last first.
+        // The recorded removals apply in the order recorded, so each one takes the row the model holds
+        // first: the clear then detaches first to last, as the immediate clear does.
         private static void RecordClear(ReconcilePass pass, VisualElement container, VisualElement caller)
         {
             var rows = Synced(container, -1);
-            for (var index = rows.TotalCount - 1; index >= 0; index--) RecordRemoveAt(pass, container, caller, index);
+            for (var left = rows.TotalCount; left > 0; left--) RecordRemoveAt(pass, container, caller, 0);
         }
 
         private static void RecordRemoveChild(ReconcilePass pass, VisualElement child)
@@ -793,7 +793,7 @@ namespace Velvet
         {
             var pass = s_current!;
             pass.Patches.Add(patch);
-            pass.Ops.Add(new ReconcilePass.Op { Index = pass.Patches.Count - 1, Kind = kind });
+            pass.Ops.Add(new ReconcilePass.Op { Index = pass.Patches.Count - 1, Kind = kind, Fiber = patch.Patcher.WalkedComponent });
         }
 
         // The current pass where its recorded ops hold the container, the child or the live parent of the child; null
@@ -810,45 +810,29 @@ namespace Velvet
 
         // Puts the recorded writes on the live lists in the order they were made. An op that throws
         // does not stop the ones behind it: the walk has moved on from each of them, so the live tree has to take every
-        // one. The first exception FileFailure does not file is rethrown once they have. Where the slice that
-        // recorded them parked, the patch ops are held instead (ReconcilePass.HeldPatchOps): no host patch of a
-        // parked slice is visible, as no effect of it runs, and the held ops apply ahead of the completing slice's.
-        private static void Apply(ReconcilePass pass, bool parked, bool releaseHeld)
+        // one. The first exception FileFailure does not file is rethrown once they have. The held patches due at this
+        // pass (ReconcilePass.Released) apply ahead of its ops, which HeldPatches' order rests on.
+        private static void Apply(ReconcilePass pass)
         {
-            if (releaseHeld) PrependHeldPatches(pass);
             pass.Applying = true;
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
             var segment = -1;
-            var applied = 0;
             try
             {
+                ApplyReleased(pass, ref first);
                 for (var i = 0; i < pass.Ops.Count; i++)
                 {
                     while (segment + 1 < pass.Segments.Count && pass.Segments[segment + 1].FirstOp <= i) segment++;
                     pass.ApplyingRoot = segment >= 0 ? pass.Segments[segment].Root : null;
                     pass.Meets = 2 * (pass.Applied + i) + 1;
                     var op = pass.Ops[i];
-                    if (parked && IsPatchOp(op.Kind))
-                    {
-                        var heldPatch = op;
-                        heldPatch.Index = pass.HeldPatches.Count;
-                        pass.HeldPatches.Add(pass.Patches[op.Index]);
-                        pass.HeldPatchOps.Add(heldPatch);
-                        continue;
-                    }
-                    applied++;
                     try
                     {
                         ApplyOp(pass, op);
                     }
                     catch (Exception exception)
                     {
-                        var removed = op.Kind == ReconcilePass.OpKind.RemoveAt || op.Kind == ReconcilePass.OpKind.RemoveChild
-                            ? op.Child
-                            : null;
-                        if (removed != null) NoteRemovalThrew(removed);
-                        var added = op.Kind == ReconcilePass.OpKind.Insert ? op.Child : null;
-                        if (!FileFailure(pass, added, removed != null ? op.Fiber : null, exception))
+                        if (!FileOpFailure(pass, op, exception))
                         {
                             first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                         }
@@ -864,7 +848,8 @@ namespace Velvet
                 // op's, whose captures were held first, and an element's at 2g, whose failure is held as the wave routes,
                 // after it: it keeps its order against both.
                 pass.Meets = ReconcilePass.NoPlace;
-                pass.Applied += applied;
+                pass.Applied += pass.Ops.Count;
+                pass.Released.Clear();
                 // MUTANT_SURVIVES(equivalent, line removed): ApplyingRoot is read only while Applying is set, and Apply
                 // writes it ahead of each op; the reset lets go of the fiber.
                 pass.ApplyingRoot = null;
@@ -873,6 +858,7 @@ namespace Velvet
                 pass.Ops.Clear();
                 pass.Patches.Clear();
                 pass.PendingParent.Clear();
+                pass.Shifted.Clear();
                 foreach (var (container, marked) in pass.PendingContainers)
                 {
                     if (s_rows.TryGetValue(container, out var rows)) rows.Pending = Math.Max(0, rows.Pending - marked);
@@ -889,31 +875,27 @@ namespace Velvet
             first?.Throw();
         }
 
-        private static bool IsPatchOp(ReconcilePass.OpKind kind) => kind is ReconcilePass.OpKind.PatchPre
-            or ReconcilePass.OpKind.PatchPost or ReconcilePass.OpKind.PatchTail;
-
-        // Puts the patch ops an earlier slice of this pass held at the head of its ops, re-indexed into the
-        // pass's patches: they were recorded ahead of every op the completing slice recorded, so they apply
-        // ahead of them, and each segment's first op shifts by the count put in front of it.
-        private static void PrependHeldPatches(ReconcilePass pass)
+        private static bool FileOpFailure(ReconcilePass pass, ReconcilePass.Op op, Exception exception)
         {
-            if (pass.HeldPatchOps.Count == 0) return;
-            var offset = pass.Patches.Count;
-            pass.Patches.AddRange(pass.HeldPatches);
-            var held = new List<ReconcilePass.Op>(pass.HeldPatchOps.Count);
-            foreach (var op in pass.HeldPatchOps)
+            var removed = op.Kind is ReconcilePass.OpKind.RemoveAt or ReconcilePass.OpKind.RemoveChild ? op.Child : null;
+            if (removed != null)
             {
-                var moved = op;
-                moved.Index += offset;
-                held.Add(moved);
+                NoteRemovalThrew(removed);
+                if (op.Container != null && ReferenceEquals(removed.hierarchy.parent, op.Container)) pass.Shifted.Add(op.Container);
             }
-            pass.Ops.InsertRange(0, held);
-            for (var s = 0; s < pass.Segments.Count; s++)
+            var added = op.Kind == ReconcilePass.OpKind.Insert ? op.Child : null;
+            return FileFailure(pass, added, removed != null ? op.Fiber : null, exception);
+        }
+
+        private static void ApplyReleased(ReconcilePass pass,
+            ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
+        {
+            pass.Meets = 2 * pass.Applied;
+            foreach (var (kind, patch, holder, owner) in pass.Released)
             {
-                pass.Segments[s] = (pass.Segments[s].FirstOp + held.Count, pass.Segments[s].Root);
+                pass.ApplyingRoot = pass.Segments.Count > 0 ? holder : null;
+                HeldPatches.Commit(kind, patch, owner ?? holder, ref first);
             }
-            pass.HeldPatchOps.Clear();
-            pass.HeldPatches.Clear();
         }
 
         // Files the failure of a removal recorded with an owner under it (FileUnderTheOwner), that of an
@@ -1042,6 +1024,7 @@ namespace Velvet
         {
             if (s_current is not { Recording: true, Applying: false } pass) return null;
             var anchor = pass.RentAnchor();
+            anchor.BeginIndex = pass.Ops.Count;
             pass.Ops.Add(new ReconcilePass.Op { Anchor = anchor, Kind = ReconcilePass.OpKind.FiberBegin });
             return anchor;
         }
@@ -1122,12 +1105,10 @@ namespace Velvet
                 ApplySwap(op.Container, op.Child, op.Partner);
                 return;
             }
-            if (op.Kind >= ReconcilePass.OpKind.PatchPre)
+            if (op.Kind == ReconcilePass.OpKind.Held) return;
+            if (ReconcilePass.IsPatch(op.Kind))
             {
-                var patch = pass.Patches[op.Index];
-                if (op.Kind == ReconcilePass.OpKind.PatchPre) patch.Patcher.CommitPre(patch);
-                else if (op.Kind == ReconcilePass.OpKind.PatchPost) patch.Patcher.CommitPost(patch);
-                else patch.Patcher.CommitTail(patch);
+                pass.Patches[op.Index].Commit(op.Kind);
                 return;
             }
             s_open++;
@@ -1135,7 +1116,7 @@ namespace Velvet
             try
             {
                 if (op.Kind == ReconcilePass.OpKind.RemoveChild) op.Child.RemoveFromHierarchy();
-                else if (op.Kind == ReconcilePass.OpKind.RemoveAt) op.Caller.RemoveAt(op.Index);
+                else if (op.Kind == ReconcilePass.OpKind.RemoveAt) op.Caller.RemoveAt(LiveIndex(pass, op));
                 else if (op.ViaHierarchy) op.Container.hierarchy.Insert(op.Index, op.Child);
                 else op.Caller.Insert(op.Index, op.Child);
             }
@@ -1145,6 +1126,15 @@ namespace Velvet
                 s_open--;
             }
             if (op.Kind == ReconcilePass.OpKind.Insert) ForgetRemovalThrew(op.Child);
+        }
+
+        // Searches for the row only in a container an earlier removal threw out of with its row still there
+        // (ReconcilePass.Shifted), so an apply in which no removal threw searches no child list.
+        private static int LiveIndex(ReconcilePass pass, ReconcilePass.Op op)
+        {
+            if (op.Child == null || !pass.Shifted.Contains(op.Container)) return op.Index;
+            var live = op.Container.hierarchy.IndexOf(op.Child);
+            return live >= 0 ? live : op.Index;
         }
 
         private static readonly Dictionary<VisualElement, int> s_swapRank = new();
@@ -1176,14 +1166,14 @@ namespace Velvet
 
         // Applies what the pass recorded and ends it. FinishPass of a range rendered outside any pass ends the context's
         // pass as well, which has nothing to apply: a pass records only while it is current.
-        internal static void EndRecording(ReconcilePass pass, bool parked = false, bool releaseHeld = true)
+        internal static void EndRecording(ReconcilePass pass)
         {
             UnityEngine.Debug.Assert(s_current == null || ReferenceEquals(s_current, pass),
                 "A pass ended while another was recording or applying.");
             pass.Recording = false;
             try
             {
-                Apply(pass, parked, releaseHeld);
+                Apply(pass);
             }
             finally
             {

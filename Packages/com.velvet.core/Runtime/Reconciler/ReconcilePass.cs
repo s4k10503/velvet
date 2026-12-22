@@ -14,7 +14,9 @@ namespace Velvet
     // the pass (FiberWave), and a render that would have opened it completes or drops a segment of it instead.
     internal sealed class ReconcilePass
     {
-        internal enum OpKind : byte { Insert, RemoveAt, RemoveChild, PatchPre, PatchPost, PatchTail, Teardown, FiberBegin, FiberEnd, RefDetach, Swap }
+        internal enum OpKind : byte { Insert, RemoveAt, RemoveChild, PatchPre, PatchPost, PatchTail, Teardown, FiberBegin, FiberEnd, RefDetach, Swap, Held }
+
+        internal static bool IsPatch(OpKind kind) => kind is OpKind.PatchPre or OpKind.PatchPost or OpKind.PatchTail;
 
         internal struct Op
         {
@@ -29,7 +31,7 @@ namespace Velvet
             internal TurnAnchor? Anchor;
             // The fiber whose turn a FiberEnd ends; for a RefDetach, the component whose walk queued the ref that replaces
             // Child's; for a RemoveAt or a RemoveChild, the component whose output held Child
-            // (ChildListWrites.RemovalOwner).
+            // (ChildListWrites.RemovalOwner); for a patch, the component whose output the patched element is part of.
             internal ComponentFiber? Fiber;
             // The index into Patches of a PatchPre, a PatchPost or a PatchTail.
             internal int Index;
@@ -39,28 +41,23 @@ namespace Velvet
 
         internal readonly List<Op> Ops = new();
         internal readonly List<PendingPatch> Patches = new();
-        // The patch ops a slice that parked held back, with their patches, in the order recorded: they apply ahead
-        // of the ops of the slice that completes the pass, and the settles of the elements they patch are held
-        // beside them (HeldSettles), since a settle reads the class tables the held halves leave. A pass that is
-        // dropped instead drops them with it (Drop).
-        internal readonly List<Op> HeldPatchOps = new();
-        internal readonly List<PendingPatch> HeldPatches = new();
-        internal readonly List<ReconcilerContext.QueuedSettle> HeldSettles = new();
-        // Whether a diff has parked since this pass began recording: the park that holds a slice's patches is
-        // one the recording itself made, not one an earlier pass left standing, whose presence must not hold
-        // an unrelated pass that finishes while it waits. BeginRecording clears it.
-        internal bool ParkedWhileRecording;
+        // The held patches HeldPatches.Exchange handed this pass, in the order recorded, with the component whose render
+        // they waited for and the one whose output the element is part of. They apply ahead of Ops.
+        internal readonly List<(OpKind Kind, PendingPatch Patch, ComponentFiber? Holder, ComponentFiber? Owner)> Released
+            = new();
         // Where the model holds each child a recorded write touched; null where the write took it out.
         internal readonly Dictionary<VisualElement, VisualElement?> PendingParent = new();
         // Each container a recorded write touched, with the count this pass added to its model's Pending, which is
         // what the pass takes off again where it applies.
         internal readonly Dictionary<VisualElement, int> PendingContainers = new();
         internal readonly HashSet<VisualElement> Created = new();
+        // The containers a recorded removal threw out of with its row still in place (ChildListWrites.LiveIndex).
+        internal readonly HashSet<VisualElement> Shifted = new();
 
         // Where a wave records several roots' renders into the pass: the index of the first op each run belongs to, and
-        // the fiber whose render recorded it. Apply files a failed op under the root of its run where Owners names no
-        // component for it, and clears it with the ops.
-        internal readonly List<(int FirstOp, ComponentFiber? Root)> Segments = new();
+        // the fiber whose render recorded it, with whether that render ended with its diff parked. Apply files a failed op
+        // under the root of its run where Owners names no component for it, and clears it with the ops.
+        internal readonly List<(int FirstOp, ComponentFiber? Root, bool Parked)> Segments = new();
 
         // The root of the op Apply is applying, whose run an op recorded behind it belongs to.
         internal ComponentFiber? ApplyingRoot;
@@ -105,7 +102,18 @@ namespace Velvet
         internal readonly List<(ComponentFiber Boundary, System.Exception Error, ErrorInfo Info, long Place)> HeldCaptures
             = new();
 
-        internal void BeginSegment(ComponentFiber? root) => Segments.Add((Ops.Count, root));
+        internal void BeginSegment(ComponentFiber? root) => Segments.Add((Ops.Count, root, false));
+
+        // Marks the latest run root rendered as having ended with its diff parked.
+        internal void NoteSegmentParked(ComponentFiber? root)
+        {
+            for (var i = Segments.Count - 1; i >= 0; i--)
+            {
+                if (!ReferenceEquals(Segments[i].Root, root)) continue;
+                Segments[i] = Segments[i] with { Parked = true };
+                return;
+            }
+        }
 
         // Whether Apply runs the FiberEnd and RefDetach ops, which only a wave ending its pass sets
         // (Reconciler.FinishWavePass); Apply clears it as it ends. Where it is clear the layout commit runs that work.
@@ -153,12 +161,6 @@ namespace Velvet
             else Journal.Close();
         }
 
-        internal void Drop()
-        {
-            HeldPatchOps.Clear();
-            HeldPatches.Clear();
-            HeldSettles.Clear();
-            Journal.Abandon();
-        }
+        internal void Drop() => Journal.Abandon();
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -81,6 +82,7 @@ namespace Velvet.Tests
             s_withInitial = false;
             s_boxed = false;
             s_exitCompletions = 0;
+            s_returnLabel = "visible";
         }
 
         [TearDown]
@@ -294,7 +296,9 @@ namespace Velvet.Tests
             ["hidden"] = new MotionVariant("pose-exit", new StyleTransitionConfig { Type = TransitionType.Spring }),
             ["start"] = "pose-start",
             ["visible"] = "pose-rest",
+            ["elsewhere"] = "pose-elsewhere",
         };
+        private static string s_returnLabel;
 
         [Component]
         private static VNode CompletedExitThenTweenEnterHost()
@@ -304,7 +308,7 @@ namespace Velvet.Tests
             foreach (var key in keys)
             {
                 children.Add(V.Motion(name: "item-" + key, key: key.ToString(),
-                    variants: s_springExitTweenEnter, initial: "start", animate: "visible", exit: "hidden",
+                    variants: s_springExitTweenEnter, initial: "start", animate: s_returnLabel, exit: "hidden",
                     transition: new StyleTransitionConfig { DurationSec = 0.3f }));
             }
             return V.Div(name: "host", children: new VNode[]
@@ -739,6 +743,34 @@ namespace Velvet.Tests
             var item = _root.Q<VisualElement>("item-a");
             Assert.That((parked, ReferenceEquals(item, before), item.ClassListContains("pose-start")),
                 Is.EqualTo((true, true, true)));
+        }
+
+        [Test]
+        public void Given_ACompletedVariantExit_When_TheKeyReturnsWithAnotherAnimateLabel_Then_ItEntersFromItsInitialPose()
+        {
+            // Arrange — as the case above, up to the completed exit.
+            using var store = new SetStore();
+            s_store = store;
+            using var mounted = V.Mount(_root, V.Component(CompletedExitThenTweenEnterHost, key: "host"));
+            mounted.FlushEffectsForTest();
+            store.Set("");
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.FlushEffectsForTest();
+            var before = _root.Q<VisualElement>("item-a");
+            var parked = Parked(mounted, before);
+
+            // Act
+            s_returnLabel = "elsewhere";
+            store.Set("a");
+            mounted.FlushStateForTest();
+
+            // Assert — null where the exit had not completed or its element was not kept
+            var item = _root.Q<VisualElement>("item-a");
+            Assert.That(
+                parked && ReferenceEquals(item, before)
+                    ? string.Join(" ", item.GetClasses().Where(token => token.StartsWith("pose-", System.StringComparison.Ordinal)))
+                    : null,
+                Is.EqualTo("pose-start"));
         }
 
         [Test]

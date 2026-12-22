@@ -687,8 +687,10 @@ namespace Velvet
             }
         }
 
-        // One deletion for each turn the walk's deletions belong to, chained through NextGroup. Each takes its own rows and
-        // orphans, and queues its teardown at its own turn, so the order they are chained in does not matter.
+        // One deletion for each turn the walk's deletions belong to, chained through NextGroup in turn order, outer
+        // turn before inner: the chain is the order FinalizeGeneralCommit records the groups' removals in, and
+        // React commits a fiber's deletions ahead of its children's. Each takes its own rows and orphans, and
+        // queues its teardown at its own turn.
         private DeletionCommit SplitByTurn(
             GeneralCommitState commit, List<ComponentFiber> oldFibers, HashSet<ComponentFiber> newFibers,
             ComponentFiber? containersOwner, int oldLength)
@@ -717,12 +719,36 @@ namespace Velvet
             {
                 _ctx.BufferPool.ReturnGroupTable(byTurn);
             }
+            head = ChainInTurnOrder(head!);
             for (var group = head; group != null; group = group.NextGroup)
             {
                 group.BuildPlan(group.OwnOldFibers, newFibers, oldLength);
                 group.Settle(true);
             }
-            return head!;
+            return head;
+        }
+
+        // The groups were chained in the order the walk first met each turn, which is the old leaves' order, not
+        // the turns': a leaf of an inner turn can stand ahead of a leaf of the outer one. Relink them by where
+        // each turn begins among the recorded ops, keeping the first-met order between turns that begin at the
+        // same place.
+        private static DeletionCommit ChainInTurnOrder(DeletionCommit head)
+        {
+            var groups = new List<DeletionCommit>();
+            for (var group = head; group != null; group = group.NextGroup) groups.Add(group);
+            for (var i = 1; i < groups.Count; i++)
+            {
+                var moving = groups[i];
+                var at = i;
+                while (at > 0 && groups[at - 1].TurnBeginIndex > moving.TurnBeginIndex)
+                {
+                    groups[at] = groups[at - 1];
+                    at--;
+                }
+                groups[at] = moving;
+            }
+            for (var i = 0; i < groups.Count; i++) groups[i].NextGroup = i + 1 < groups.Count ? groups[i + 1] : null;
+            return groups[0];
         }
 
         private DeletionCommit GroupAt(
@@ -806,11 +832,7 @@ namespace Velvet
             }
             // The teardowns are queued ahead of the removals, which they clean up before they apply, as a cleanup runs ahead
             // of its removal where the deletion is immediate.
-            for (var deletion = deletions; deletion != null; deletion = deletion.NextGroup)
-            {
-                deletion.Queue();
-                foreach (var (_, element, _, _, owner) in deletion.Cleanups) _ctx.HostCommit.RemoveRow(parent, element, owner);
-            }
+            for (var deletion = deletions; deletion != null; deletion = deletion.NextGroup) deletion.Queue();
             // LIS reorder over the post-removal DOM positions, from slotStart for the reason above.
             var range = new ChildElementPlacement.PlacementRange
             {
@@ -3582,6 +3604,7 @@ namespace Velvet
                 Position = pass.Position,
                 State = pass.State,
                 SuppressInitial = pass.State.InitialBlocked.Contains(key),
+                Returns = pass.State.Exiting.Contains(key) || pass.State.ExitComplete.Contains(key),
                 AnchorEnterDelaySec = pass.Presence.StaggerDelaySec(pass.Tally.VisualIndex, pass.NewKeyed.Count),
             };
         }
@@ -4088,6 +4111,8 @@ namespace Velvet
             var previousEnclosing = _ctx.EnclosingPresenceChild;
             var previousMountsLeaving = _ctx.PresenceMountsLeaving;
             _ctx.PresenceMountsLeaving = site.MountsLeaving;
+            var previousReturns = _ctx.PresenceChildReturns;
+            _ctx.PresenceChildReturns |= site.Returns;
             if (site.State != null && key != null)
             {
                 _ctx.EnclosingPresenceChild = new ReconcilerContext.PresenceChildContext(site.State, key, !site.Absent);
@@ -4120,6 +4145,7 @@ namespace Velvet
                 _ctx.PresenceAnchorCreated = previousAnchorCreated;
                 _ctx.EnclosingPresenceChild = previousEnclosing;
                 _ctx.PresenceMountsLeaving = previousMountsLeaving;
+                _ctx.PresenceChildReturns = previousReturns;
             }
         }
 
@@ -4151,6 +4177,9 @@ namespace Velvet
 
             // The key was mounted already leaving, so its Motions rest at their initial pose.
             internal bool MountsLeaving { get; init; }
+
+            // ReconcilerContext.PresenceChildReturns.
+            internal bool Returns { get; init; }
         }
 
         // Records the top-level elements this emission of key placed as the key's roots. An element an inner
