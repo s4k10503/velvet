@@ -4,16 +4,15 @@
 The checks are the ones `.harness/hooks/refuse/commit_failing_fast_checks.py` runs. That
 guard reaches them by taking a `git commit` invocation apart — which form it takes, which
 paths it names, what it would record — because a tool call is the only surface it is handed.
-A git pre-commit hook is handed the index instead, and for the commit that records the index
-the two readings are the same content. So this entry calls the guard's own audit over the
-index — no pathspecs, nothing taken from the working tree — and exits with its code: 0
+A git pre-commit hook is handed an index instead, the one `GIT_INDEX_FILE` names, which for a
+commit naming paths, taking `-a`, or using `--include` is a temporary one holding what the commit
+records. So this entry calls the guard's own audit over that index — no pathspecs, nothing taken
+from the working tree — and exits with its code: 0
 allows, and a refusal prints the guard's own account and exits 2.
 
-The guard stays. A commit naming paths, taking `-a`, or using `--include` records content
-this reading does not see, and only the guard stands in front of those. What this entry moves
-is the plain index commit — the form a terminal, an editor and every agent client alike make
-— onto a surface git itself fires, so the checks no longer depend on a client having
-registered the harness. Lefthook's `pre-commit` runs it (see `lefthook.yml`).
+The guard stays: in a client that registers it, it judges a commit whether or not the clone has
+run `lefthook install`. What this entry moves is the audit onto a surface git itself fires, so
+the checks no longer depend on a client having registered the harness. Lefthook's `pre-commit` runs it (see `lefthook.yml`).
 
 Run: python3 scripts/hooks/staged_content_check.py
 """

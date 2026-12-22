@@ -1268,10 +1268,10 @@ The content audit is the commit-time guard's own, reached without a client:
 `scripts/hooks/staged_content_check.py` calls the audit of
 `.harness/hooks/refuse/commit_failing_fast_checks.py` over the index — the staged blobs'
 syntax checks, the carried-neuter and carried-mutation refusals, and the cut-map validation
-the guard runs for a commit. For the commit that records the index the two readings are the
-same content. The guard itself stays, for the forms a `pre-commit` hook cannot see: a commit
-naming paths, taking `-a`, or using `--include` records content beyond the index, and only
-the guard stands in front of those.
+the guard runs for a commit. For a commit naming paths, taking `-a`, or using `--include`,
+git's `GIT_INDEX_FILE` hands the hook a temporary index holding what the commit records, and
+the audit reads that one. The guard itself stays: in a client that registers it, it judges a
+commit whether or not the clone has run `lefthook install`.
 
 What stays in CI, and why: the mutation and neuter *test runs* (they run tests in a Unity
 editor; the commit-time audit above carries only their record and map validations, and the
