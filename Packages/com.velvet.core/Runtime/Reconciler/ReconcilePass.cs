@@ -42,8 +42,9 @@ namespace Velvet
         internal readonly List<Op> Ops = new();
         internal readonly List<PendingPatch> Patches = new();
         // The held patches HeldPatches.Exchange handed this pass, in the order recorded, with the component whose render
-        // they waited for. They apply ahead of Ops.
-        internal readonly List<(OpKind Kind, PendingPatch Patch, ComponentFiber? Holder)> Released = new();
+        // they waited for and the one whose output the element is part of. They apply ahead of Ops.
+        internal readonly List<(OpKind Kind, PendingPatch Patch, ComponentFiber? Holder, ComponentFiber? Owner)> Released
+            = new();
         // Where the model holds each child a recorded write touched; null where the write took it out.
         internal readonly Dictionary<VisualElement, VisualElement?> PendingParent = new();
         // Each container a recorded write touched, with the count this pass added to its model's Pending, which is

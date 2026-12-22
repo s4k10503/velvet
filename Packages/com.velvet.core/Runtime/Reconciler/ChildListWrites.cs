@@ -882,10 +882,10 @@ namespace Velvet
             ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
         {
             pass.Meets = 2 * pass.Applied;
-            foreach (var (kind, patch, holder) in pass.Released)
+            foreach (var (kind, patch, holder, owner) in pass.Released)
             {
                 pass.ApplyingRoot = pass.Segments.Count > 0 ? holder : null;
-                HeldPatches.Commit(kind, patch, holder, ref first);
+                HeldPatches.Commit(kind, patch, owner ?? holder, ref first);
             }
         }
 

@@ -131,7 +131,7 @@ namespace Velvet
             {
                 if (!IsLive(i)) continue;
                 var entry = _entries[i];
-                if (entry.Released) pass.Released.Add((entry.Kind, entry.Patch, entry.Holder.Owner));
+                if (entry.Released) pass.Released.Add((entry.Kind, entry.Patch, entry.Holder.Owner, entry.Owner));
                 else _entries[kept++] = entry;
             }
             KeepFirst(kept);
@@ -159,13 +159,13 @@ namespace Velvet
             }
             KeepFirst(kept);
             ExceptionDispatchInfo? first = null;
-            foreach (var entry in due) Commit(entry.Kind, entry.Patch, entry.Holder.Owner, ref first);
+            foreach (var entry in due) Commit(entry.Kind, entry.Patch, entry.Owner ?? entry.Holder.Owner, ref first);
             first?.Throw();
         }
 
-        // What a held write throws belongs to the component whose render it waited for, whichever render runs it. first
-        // keeps the earliest one no component takes.
-        internal static void Commit(ReconcilePass.OpKind kind, in PendingPatch patch, ComponentFiber? holder,
+        // What a held write throws is filed under the component whose output the element is part of, as a throw in that
+        // component's render would be, whichever render runs it. first keeps the earliest one no component takes.
+        internal static void Commit(ReconcilePass.OpKind kind, in PendingPatch patch, ComponentFiber? owner,
             ref ExceptionDispatchInfo? first)
         {
             try
@@ -174,7 +174,7 @@ namespace Velvet
             }
             catch (Exception exception)
             {
-                if (holder != null) ChildListWrites.FileUnderTheOwner(holder, exception);
+                if (owner != null) ChildListWrites.FileUnderTheOwner(owner, exception);
                 else first ??= ExceptionDispatchInfo.Capture(exception);
             }
         }

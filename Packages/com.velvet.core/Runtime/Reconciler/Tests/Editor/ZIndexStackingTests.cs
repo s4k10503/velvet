@@ -2431,38 +2431,58 @@ namespace Velvet.Tests
         #region A resume tick that relocates an element and re-parks
 
         [Test]
-        public void Given_AParkedFibersOwnResumeTickTurnsAnElementZManagedAndReParks_When_ItFinishes_Then_ItRelocatesOnlyThenAndTrailingItemsLandAtCorrectIndices()
+        public void Given_AParkedFibersOwnResumeTickTurnsAnElementZManaged_When_ItReParks_Then_TheElementIsNotYetInTheBackBand()
         {
-            // Arrange — mount fully ordinary (reuses DrainZLayerHost: item1 is the one the toggle below
-            // turns z-managed).
-            s_drainZManaged = false;
+            // Arrange
             var root = new VisualElement();
-            using var mounted = V.Mount(root, V.Component(DrainZLayerHost, key: "root"));
-            var noBackBandBeforeTheReRender = !Band(root, front: false).Any;
+            using var mounted = MountAndParkOnItem0(root, out var parkedWithABaseline);
 
-            // Act — tick 1 (via FlushState): item0 parks first, which is what gives the fiber its parked baseline
-            // BEFORE its own later relocating tick runs.
+            // Act
+            var reParked = ResumeOnceOverItem1();
+
+            // Assert — null where the arrangement did not hold
+            Assert.That(parkedWithABaseline && reParked ? Band(root, front: false).Any : (bool?)null, Is.EqualTo(false));
+        }
+
+        // GREEN_ON_BASE(refactor): split from the base's resume-tick case, whose trailing-order term this keeps.
+        [Test]
+        public void Given_AParkedFibersOwnResumeTickTurnsAnElementZManagedAndReParks_When_ItFinishes_Then_TrailingItemsLandAtCorrectIndices()
+        {
+            // Arrange
+            var root = new VisualElement();
+            using var mounted = MountAndParkOnItem0(root, out var parkedWithABaseline);
+            var reParked = ResumeOnceOverItem1();
+
+            // Act — the completion releases item1's held patch and its relocation.
+            s_drainFiber.DrainTimeSlicedReconcileForTest();
+
+            // Assert — item1 stands in the back band ahead of the trailing items, and each of item2..item9 lands at its
+            // slot; null where the arrangement did not hold.
+            Assert.That(parkedWithABaseline && reParked ? TrailingItemOrder(root) : null,
+                Is.EqualTo(ExpectedTrailingItemOrder));
+        }
+
+        // Mounts DrainZLayerHost fully ordinary, then runs the transition that turns item1 z-managed as far as its first
+        // tick, which parks after item0 holding the fiber's parked baseline.
+        private static MountedTree MountAndParkOnItem0(VisualElement root, out bool parkedWithABaseline)
+        {
+            s_drainZManaged = false;
+            var mounted = V.Mount(root, V.Component(DrainZLayerHost, key: "root"));
+            var noBackBandBeforeTheReRender = !Band(root, front: false).Any;
             s_drainZManaged = true;
             s_drainFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             s_drainFiber.FlushStateWithTinyBudgetForTest();
-            var parkedAfterItem0 = s_drainFiber.HasPendingReconcileWorkForTest();
-            var holdsAParkedBaseline = s_drainFiber.PendingOldTree != null;
+            parkedWithABaseline = noBackBandBeforeTheReRender && s_drainFiber.HasPendingReconcileWorkForTest()
+                && s_drainFiber.PendingOldTree != null;
+            return mounted;
+        }
 
-            // Act — tick 2 (a single manual resume, which continues at the tiny budget tick 1 captured on the
-            // fiber): patches item1 z-managed, then re-parks immediately after (item2..item9 remain), still holding
-            // its parked baseline. The patch is held with the parked diff, so item1 stays in its own slot.
+        // One manual resume at the tiny budget the first tick captured: it patches item1 z-managed and parks again with
+        // item2..item9 left. True where it re-parked.
+        private static bool ResumeOnceOverItem1()
+        {
             FiberWorkLoop.ContinueReconcile(s_drainFiber);
-            var resumeTickLeftTheBackBandEmpty = !Band(root, front: false).Any;
-            var reParkedWhileStillHoldingItsBaseline = s_drainFiber.HasPendingReconcileWorkForTest();
-
-            // Act — drain the remainder, whose completion releases item1's held patch and its relocation.
-            s_drainFiber.DrainTimeSlicedReconcileForTest();
-
-            // Assert — item1 stands in the back band ahead of the trailing items, and each of item2..item9 lands at its slot.
-            Assert.That(
-                (noBackBandBeforeTheReRender, parkedAfterItem0, holdsAParkedBaseline,
-                    resumeTickLeftTheBackBandEmpty, reParkedWhileStillHoldingItsBaseline, TrailingItemOrder(root)),
-                Is.EqualTo((true, true, true, true, true, ExpectedTrailingItemOrder)));
+            return s_drainFiber.HasPendingReconcileWorkForTest();
         }
 
         #endregion
