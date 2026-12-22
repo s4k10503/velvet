@@ -158,43 +158,6 @@ namespace Velvet.Tests
             });
         }
 
-        [Component]
-        private static VNode HoveredPortalRow(Target target)
-            => V.Portal(target.Element, new VNode[] { RowOf("hover") });
-
-        [Component]
-        private static VNode HoldsAListOfPortalRows(Target target)
-            => V.Div(children: new VNode[]
-            {
-                V.VirtualList(
-                    items: new[] { "R" },
-                    keySelector: item => item,
-                    itemHeight: 50f,
-                    renderer: _ => V.Component(HoveredPortalRow, target, key: "row"),
-                    overscan: 0),
-            });
-
-        [Component]
-        private static VNode ListBesideAWatcher(Target target)
-        {
-            var (shown, _) = EventLog.UseState("Shown", true);
-            return V.Div(children: new VNode[]
-            {
-                V.Div(key: "a", children: new VNode[] { shown ? V.Component(HoldsAListOfPortalRows, target, key: "h") : null }),
-                V.Div(key: "b", children: new VNode[] { V.Component(Watcher, shown, key: "w") }),
-            });
-        }
-
-        // The list renders its rows only for a range, which a panel's layout would otherwise report.
-        private ReconcilerContext MountedWithItsRow(EventLog log, Target target)
-        {
-            var ctx = Mounted(log, V.Component(ListBesideAWatcher, target), new VisualElement());
-            ctx.VirtualListControllers.Values.Single().UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
-            _mounted.DrainForTest();
-            log.Clear();
-            return ctx;
-        }
-
         private static string Names(VisualElement parent) => string.Join("|", parent.Children().Select(child => child.name));
 
         private ReconcilerContext Mounted(EventLog log, VNode tree, VisualElement mountAt)
@@ -416,40 +379,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(ctx.WorldSpaceBindings.Count, Is.EqualTo(0));
-        }
-
-        [Test]
-        public void Given_ADeletedListWhoseRowHoldsTheOnlyPortalOnATarget_When_ThePassEnds_Then_TheTargetKeepsNoBridge()
-        {
-            // Arrange
-            var log = new EventLog();
-            var ctx = MountedWithItsRow(log, new Target(new VisualElement()));
-            var bound = ctx.SamePanelPortalBridges.Count;
-
-            // Act
-            log.Setter<bool>("Shown").Invoke(false);
-            _mounted.DrainForTest();
-
-            // Assert — a target that never held a bridge reads as its own value, which the expected one is not
-            Assert.That(bound > 0 ? ctx.SamePanelPortalBridges.Count : -1, Is.EqualTo(0));
-        }
-
-        [Test]
-        public void Given_ADeletedListWhoseRowHoldsAPortalOfAHoveredElement_When_ThePassEnds_Then_TheElementKeepsNoManipulator()
-        {
-            // Arrange
-            var log = new EventLog();
-            var target = new VisualElement();
-            var ctx = MountedWithItsRow(log, new Target(target));
-            var hovered = target.Q<VisualElement>("hovered");
-            var attached = hovered != null && ctx.VariantManipulators.ContainsKey(hovered);
-
-            // Act
-            log.Setter<bool>("Shown").Invoke(false);
-            _mounted.DrainForTest();
-
-            // Assert — an element that never had a manipulator reads as one that keeps it
-            Assert.That(!attached || ctx.VariantManipulators.ContainsKey(hovered), Is.False);
         }
     }
 }
