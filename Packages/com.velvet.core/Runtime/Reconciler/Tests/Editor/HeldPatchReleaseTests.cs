@@ -193,7 +193,7 @@ namespace Velvet.Tests
             s_listFibers["a"].DrainTimeSlicedReconcileForTest();
 
             // Assert — null where the first slice did not park after patching the row
-            Assert.That(parked ? RowText("a0") : null, Is.EqualTo("A0:1+"));
+            Assert.That(parked ? ShownText("a0") : null, Is.EqualTo("A0:1+"));
         }
 
         // True where list a's first slice parked having rendered its first row at the new generation.
@@ -219,6 +219,12 @@ namespace Velvet.Tests
                 .FirstOrDefault(label => label.text.StartsWith(row + ":", StringComparison.OrdinalIgnoreCase));
 
         private string RowText(string row) => RowLabel(row)?.text;
+
+        // A text effect leaves the label's text raw and shows its transform (StyleTextEffectResolver.DisplayedText).
+        private string ShownText(string row)
+            => RowLabel(row) is { } label
+                ? StyleTextEffectResolver.DisplayedText(s_listFibers["a"].Reconciler!.Context, label)
+                : null;
 
         private sealed record ListProps(string Prefix);
 
@@ -274,9 +280,9 @@ namespace Velvet.Tests
         {
             var (suspends, setSuspends) = Hooks.UseState(false);
             s_setSuspends = setSuspends;
-            if (!suspends) return V.Label(text: "idle");
-            var value = Hooks.Use<int>(_ => s_source.Task, 1);
-            return V.Label(text: "resolved:" + value);
+            // Called on every render, as the rules of hooks require; the key moves to the pending task when it suspends.
+            var value = Hooks.Use<int>(_ => suspends ? s_source.Task : VelvetTask.FromResult(0), suspends);
+            return V.Label(text: suspends ? "resolved:" + value : "idle");
         }
 
         [Component(Compiler = false)]
