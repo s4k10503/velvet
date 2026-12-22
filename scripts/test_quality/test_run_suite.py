@@ -9,11 +9,13 @@ Run: python3 scripts/test_quality/test_run_suite.py
 """
 
 import importlib.util
+import os
 import subprocess
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -41,6 +43,23 @@ DIES_ON_IMPORT = '''import sys
 
 print("the check ran")
 sys.exit(0)
+'''
+
+
+COMMITS_IN_SCRATCH = '''import subprocess
+import tempfile
+import unittest
+
+
+class T(unittest.TestCase):
+    def test_it(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            subprocess.run(["git", "init", "-q", scratch], check=True)
+            subprocess.run(["git", "-C", scratch, "config", "user.name", "suite"], check=True)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
 '''
 
 
@@ -83,6 +102,20 @@ class VerdictTests(unittest.TestCase):
         # Arrange — the control: a runner that refused everything would satisfy the case below.
         # Act / Assert
         self.assertEqual(self.verdict(self.module("test_bad.py", FAILING)), 1)
+
+    def test_Given_AHooksGitDir_When_ASuiteConfiguresItsScratch_Then_TheHooksRepositoryIsUntouched(self):
+        # Arrange
+        hooked = self.root / "hooked"
+        subprocess.run(["git", "init", "-q", str(hooked)], check=True)
+        config = hooked / ".git" / "config"
+        before = config.read_text()
+
+        # Act
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(hooked / ".git")}):
+            self.verdict(self.module("test_scratch.py", COMMITS_IN_SCRATCH))
+
+        # Assert
+        self.assertEqual(config.read_text(), before)
 
     def test_Given_AModuleThatDiesDuringItsImports_When_Run_Then_ItIsRefused(self):
         # Arrange — the shape this exists for. Directly, this exits 0 and prints only what the check
