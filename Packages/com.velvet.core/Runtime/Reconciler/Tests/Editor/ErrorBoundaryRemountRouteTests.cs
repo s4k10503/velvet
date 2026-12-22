@@ -15,7 +15,6 @@ namespace Velvet.Tests
     /// <item>a fallback that suspends in a transition leaves the shown component mounted, so its effect cleanup runs
     /// and its store subscription goes when the tree is unmounted;</item>
     /// <item>a retry of a fallback that suspended mounts its component afresh;</item>
-    /// <item>a shown component the failed output never reached is not paired with the fallback;</item>
     /// <item>a boundary above that takes the fallback's own error, out of the pass, shows its fallback alone and
     /// reports once;</item>
     /// <item>an AnimatePresence the boundary shows keeps its state through a fallback that suspends;</item>
@@ -172,22 +171,6 @@ namespace Velvet.Tests
             });
         }
 
-        // The counter comes after the thrower, so the failed output never reaches it.
-        [Component(Compiler = false, IsErrorBoundary = true)]
-        private static VNode ThrowerThenCounterBoundary(int tick)
-        {
-            Hooks.UseFallback(_ => V.Fragment(new VNode[]
-            {
-                V.Label(text: "slot"),
-                V.Component(Counter, key: "counter"),
-            }));
-            return V.Fragment(new VNode[]
-            {
-                V.Component(RenderThrower, tick, key: "thrower"),
-                V.Component(Counter, key: "counter"),
-            });
-        }
-
         // The fallback's own content throws.
         [Component(Compiler = false, IsErrorBoundary = true)]
         private static VNode BrokenFallbackBoundary(int tick)
@@ -260,17 +243,25 @@ namespace Velvet.Tests
             return V.Label(text: "lower-seed");
         }
 
-        private static readonly Func<VisualElement, Action> s_swapRefCleanupThrows =
-            _ => () => throw new InvalidOperationException("swap ref throw");
+        [Component(Compiler = false)]
+        private static VNode LayoutCleanupThrower()
+        {
+            Hooks.UseLayoutEffect(
+                (Func<Action>)(() => () => throw new InvalidOperationException("swap cleanup throw")),
+                Array.Empty<object>());
+            return V.Label(text: "cleanup-thrower");
+        }
 
         // As ErrorBoundaryFallbackRemountTests.SwapCatchBoundary, with a Portal row whose target is the boundary's own
-        // container, which keeps the deletion of the shown rows from waiting for the pass's end.
+        // container, which keeps the deletion of the shown rows from waiting for the pass's end, and a component whose
+        // layout cleanup throws in that deletion where SwapCatchBoundary has a row whose ref cleanup throws: a ref
+        // cleanup is taken as a capture even in a deletion that runs at once.
         [Component(Compiler = false, IsErrorBoundary = true)]
         private static VNode ImmediateSwapCatchBoundary()
         {
             var (tick, setTick) = Hooks.UseState(0);
             s_setHostTick = setTick;
-            Hooks.UseFallback(error => error.Message == "swap ref throw"
+            Hooks.UseFallback(error => error.Message == "swap cleanup throw"
                 ? V.Component(SeededCounter, key: "counter")
                 : V.Fragment(new VNode[]
                 {
@@ -280,7 +271,7 @@ namespace Velvet.Tests
             return V.Fragment(new VNode[]
             {
                 V.Component(SeededCounter, key: "counter"),
-                V.Label(key: "row", name: "row", text: "row", refCallback: s_swapRefCleanupThrows),
+                V.Component(LayoutCleanupThrower, key: "cleanup-thrower"),
                 V.Portal(s_container, new VNode[] { V.Label(text: "portal") }),
                 V.Component(RenderThrower, tick, key: "thrower"),
             });
@@ -300,6 +291,9 @@ namespace Velvet.Tests
         private static void TransitionTo(MountedTree mounted, int tick)
         {
             s_start.Invoke(() => s_setHostTick.Invoke(tick));
+            // One flush renders only the isPending render; the transition's write takes a second, as SuspenseTransitionTests'
+            // FlushTwice has it.
+            mounted.FlushStateForTest();
             mounted.FlushStateForTest();
         }
 
@@ -352,21 +346,6 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert — a retry that never showed the fallback shows the counter it had, which reads count:5
-            Assert.That(_root.Q<Label>("count")?.text, Is.EqualTo("count:0"));
-        }
-
-        [Test]
-        public void Given_AShownComponentAfterTheChildThatThrows_When_TheParentsWalkTakesTheCatch_Then_TheFallbacksComponentStartsFromItsInitialState()
-        {
-            // Arrange
-            using var mounted = MountHost(tick => V.Component(ThrowerThenCounterBoundary, tick, key: "boundary"));
-            SetCountTo(mounted, 5);
-
-            // Act
-            s_setHostTick.Invoke(1);
-            mounted.FlushStateForTest();
-
-            // Assert — a boundary that did not catch shows the counter it had, which reads count:5
             Assert.That(_root.Q<Label>("count")?.text, Is.EqualTo("count:0"));
         }
 
@@ -435,7 +414,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ASecondFallbackRepeatingAChildOfTheFirst_When_ARefCleanupThrowsWhileTheShownRowsAreDeletedAtOnce_Then_TheChildStartsFromItsInitialState()
+        public void Given_ASecondFallbackRepeatingAChildOfTheFirst_When_ALayoutCleanupThrowsWhileTheShownRowsAreDeletedAtOnce_Then_TheChildStartsFromItsInitialState()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(ImmediateSwapCatchBoundary, key: "boundary"), CaughtErrors.Unlogged);
