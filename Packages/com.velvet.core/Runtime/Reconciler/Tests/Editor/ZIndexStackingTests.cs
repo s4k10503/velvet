@@ -2367,6 +2367,38 @@ namespace Velvet.Tests
             return V.Fragment(children: children);
         }
 
+        // DrainZLayerHost with the first item a Motion, which the first slice patches before it parks.
+        [Component]
+        private static VNode DrainMotionZLayerHost()
+        {
+            s_drainFiber = FiberAmbientStack.Current;
+            var children = new VNode[10];
+            children[0] = V.Motion(name: "item0", className: s_drainZManaged ? "absolute -z-10" : null);
+            for (var i = 1; i < 10; i++)
+            {
+                children[i] = V.Div(name: "item" + i);
+            }
+            return V.Fragment(children: children);
+        }
+
+        [Test]
+        public void Given_ATransitionSliceThatTurnsAMotionZManagedAndParks_When_ItHasParked_Then_TheMotionIsNotYetInTheBackBand()
+        {
+            // Arrange
+            s_drainZManaged = false;
+            var root = new VisualElement();
+            using var mounted = V.Mount(root, V.Component(DrainMotionZLayerHost, key: "root"));
+            s_drainZManaged = true;
+
+            // Act
+            s_drainFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
+            s_drainFiber.FlushStateWithTinyBudgetForTest();
+
+            // Assert — null where the first slice did not park
+            Assert.That(s_drainFiber.HasPendingReconcileWorkForTest() ? Band(root, front: false).Any : (bool?)null,
+                Is.EqualTo(false));
+        }
+
         [Test]
         public void Given_ATransitionPassParksBeforeReachingANewZManagedItem_When_TheZTransitionRunsEntirelyInTheResumedSlice_Then_ItPaintsInTheBackBandAfterThePassCompletes()
         {
