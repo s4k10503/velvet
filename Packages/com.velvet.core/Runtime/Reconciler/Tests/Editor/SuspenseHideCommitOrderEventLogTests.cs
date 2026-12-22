@@ -41,6 +41,7 @@ namespace Velvet.Tests
             PortalChildFellBack,
             PortalRangeShiftedByHideSwap,
             SwappedRootPortalShiftedByHideSwap,
+            GrownPortalShiftedByHideSwap,
             SwappedRootPortal,
             RelocatedRootPortal,
         }
@@ -217,7 +218,7 @@ namespace Velvet.Tests
                 show
                     ? V.Portal(props.Own.Element!, new VNode[]
                     {
-                        props.Shape == Shape.SwappedRootPortalShiftedByHideSwap
+                        props.Shape is Shape.SwappedRootPortalShiftedByHideSwap or Shape.GrownPortalShiftedByHideSwap
                             ? V.Component(ChangingRoot, props.Shape, key: "kid")
                             : V.Component(Probed, new Named("Kid"), key: "kid"),
                         V.Div(refCallback: refA, key: "a"),
@@ -227,7 +228,7 @@ namespace Velvet.Tests
             });
         }
 
-        // On its own render, takes the z class that relocates its element, or replaces the element.
+        // On its own render, takes the z class that relocates its element, adds a row behind it, or replaces it.
         [Component]
         private static VNode ChangingRoot(Shape shape)
         {
@@ -235,6 +236,10 @@ namespace Velvet.Tests
             EventLog.UseEffects("Kid", Array.Empty<object>());
             var refKid = EventLog.UseRefCallback<VisualElement>("Kid");
             if (shape == Shape.RelocatedRootPortal) return V.Div(className: changed ? "absolute z-10" : null, refCallback: refKid);
+            if (shape == Shape.GrownPortalShiftedByHideSwap)
+            {
+                return V.Fragment(V.Div(refCallback: refKid, key: "kid"), changed ? V.Div(key: "added") : null);
+            }
             return changed ? V.Div(refCallback: refKid) : V.Label(refCallback: refKid);
         }
 
@@ -334,7 +339,7 @@ namespace Velvet.Tests
                         => new VNode[] { V.Component(PortalIntoOwnOuter, props, key: "outer"), reader },
                     Shape.PortalRangeShiftedByHideSwap
                         => new VNode[] { V.Component(ShiftedPortalOuter, props, key: "outer"), reader },
-                    Shape.SwappedRootPortalShiftedByHideSwap => new VNode[]
+                    Shape.SwappedRootPortalShiftedByHideSwap or Shape.GrownPortalShiftedByHideSwap => new VNode[]
                     {
                         V.Div(children: new VNode[] { V.Component(MemoizedShiftedPortalOuter, props, key: "outer") }), reader,
                     },
@@ -672,12 +677,14 @@ namespace Velvet.Tests
                 "lay-x:O ref-x:O lay-x:Kid ref-x:Kid ref-x:a ref-x:b ins:F ref:S ref:F lay:F eff:F"));
         }
 
-        [Test]
-        public void Given_APortalWhoseFirstChildReplacedItsRootOnItsOwnRender_When_AHideSwapsARowInAheadOfThePortal_Then_ThatChildIsTakenDownAheadOfTheRowsBehindIt()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_APortalWhoseFirstChildReplacedItsRootOrAddedARowOnItsOwnRender_When_AHideSwapsARowInAheadOfThePortal_Then_ThatChildIsTakenDownAheadOfTheRowsBehindIt(bool addsARow)
         {
             // Arrange
             var log = new EventLog();
-            using var mounted = MountShownWithItsPortal(log, Shape.SwappedRootPortalShiftedByHideSwap);
+            using var mounted = MountShownWithItsPortal(
+                log, addsARow ? Shape.GrownPortalShiftedByHideSwap : Shape.SwappedRootPortalShiftedByHideSwap);
             log.Setter<bool>("Changed").Invoke(true);
             mounted.DrainForTest();
 

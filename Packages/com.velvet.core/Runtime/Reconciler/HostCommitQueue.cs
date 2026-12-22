@@ -195,7 +195,7 @@ namespace Velvet
         internal void CloseRows(ComponentFiber fiber, in FiberCommitWork.RowCountWindow rows)
         {
             var delta = rows.UnshiftedChange;
-            FiberCommitWork.PropagateInlineSlotShift(fiber, delta);
+            FiberCommitWork.PropagateInlineSlotShift(fiber, delta, rows.PortalDrift);
             if (delta == 0) rows.KeepPortalEnds(fiber);
         }
 
