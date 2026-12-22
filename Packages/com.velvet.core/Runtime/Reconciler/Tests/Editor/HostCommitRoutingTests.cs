@@ -83,8 +83,7 @@ namespace Velvet.Tests
 
         // The two writers the walk reaches that are not walkers: the VirtualList's visible-container rebuild writes
         // the container's child list, and the z-layer realign rebuilds the parent's layout order. Neither may do so
-        // itself: a slice parked mid-walk would leave the write on screen before the pass completes, so each routes
-        // through the commit queue instead.
+        // itself: each routes through the commit queue, so that the write lands where the pass applies its writes.
         private static readonly (Type Type, string Method, Type Writer, string[] Writes)[] UnroutedWriters =
         {
             (typeof(FiberVirtualListController), "RebuildVisibleContainer", typeof(ChildListWrites),

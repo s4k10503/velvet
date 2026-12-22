@@ -22,7 +22,8 @@ namespace Velvet.Tests
     /// for an error one throws render before the scroll that rendered them returns. A list its host renders again
     /// places its new rows inside that render, where the host's layout effect reads them, and a row that render
     /// brings in reads the container's rows in its own layout effect, where that effect runs only once the pass
-    /// has placed the row.
+    /// has placed the row. A component rendered after the list in the same pass reads the rows the pass has not
+    /// replaced yet.
     /// </summary>
     [TestFixture]
     internal sealed class VirtualListScrollPlacementTests
@@ -47,6 +48,7 @@ namespace Velvet.Tests
             (s_otherList, s_written, s_rowRead, s_renderedInside, s_rowRenders, s_scrollTargets) =
                 (null, null, null, null, 0, new[] { 49, 50 });
             s_rowsSeenByRow = null;
+            s_rowsSeenInRender = null;
             s_kicksServed = 0;
             s_onKick = null;
         }
@@ -400,6 +402,51 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(s_rowsSeenByRow, Is.EqualTo("a1,b1"));
+        }
+
+        private static string s_rowsSeenInRender;
+
+        // Reads the rows standing in its list's visible container as it renders.
+        [Component]
+        private static VNode RenderReadingListRows(int version)
+        {
+            s_rowsSeenInRender = s_ownList == null
+                ? null
+                : string.Join(",", s_ownList.contentContainer.ElementAt(1).Children().Cast<Label>().Select(row => row.text));
+            return V.Label(text: version.ToString());
+        }
+
+        // Renders a list whose items change with its version, and after it a component that reads the list's rows.
+        [Component]
+        private static VNode ListHostWithAReaderAfterTheList()
+        {
+            var (version, setVersion) = Hooks.UseState(0);
+            s_setVersion = setVersion;
+            return V.Div(children: new VNode[]
+            {
+                V.VirtualList(new[] { "a" + version, "b" + version }, item => item, itemHeight: 50f,
+                    renderer: item => V.Label(name: item, text: item), overscan: 0),
+                V.Component<int>(RenderReadingListRows, version, key: "reader"),
+            });
+        }
+
+        [Test]
+        public void Given_AListItsHostRendersAgain_When_AComponentAfterTheListRenders_Then_ItReadsTheRowsStillShown()
+        {
+            // Arrange
+            s_ownList = null;
+            using var mounted = V.Mount(_root, V.Component(ListHostWithAReaderAfterTheList, key: "host"));
+            s_ownList = List;
+            SetViewport(mounted, List, 200f);
+            s_setVersion.Invoke(1);
+            mounted.FlushStateForTest();
+            s_setVersion.Invoke(2);
+
+            // Act
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(s_rowsSeenInRender, Is.EqualTo("a1,b1"));
         }
 
         // GREEN_ON_BASE(characterization): the base renders each scroll's range where the scroll is made, so nothing

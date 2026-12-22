@@ -166,8 +166,7 @@ namespace Velvet
             }
         }
 
-        // Takes child out of parent: recorded behind the pass's writes where one is recording, and made at
-        // once otherwise.
+        // Takes child out of parent, recorded or made at once as ChildListWrites.RemoveChild decides.
         internal void RemoveChild(VisualElement parent, VisualElement child)
         {
             using var queued = ChildListWrites.QueueWrite();
