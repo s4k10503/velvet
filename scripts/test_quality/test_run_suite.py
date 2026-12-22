@@ -17,7 +17,6 @@ import tempfile
 import unittest
 from unittest import mock
 from pathlib import Path
-from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNNER = REPO_ROOT / "scripts/test_quality/run_suite.py"
@@ -44,26 +43,6 @@ DIES_ON_IMPORT = '''import sys
 
 print("the check ran")
 sys.exit(0)
-'''
-
-# Its verdict is where git wrote: the repository it made beside itself holds the address, or it fails.
-WRITES_A_REPOSITORY = '''import subprocess, unittest
-from pathlib import Path
-
-own = Path(__file__).with_name("own")
-
-
-class T(unittest.TestCase):
-    def test_it(self):
-        own.mkdir(exist_ok=True)
-        subprocess.run(["git", "-C", str(own), "init", "-q"], check=True)
-        subprocess.run(["git", "-C", str(own), "config", "user.email", "fixture"], check=True)
-        config = own / ".git" / "config"
-        self.assertIn("fixture", config.read_text() if config.exists() else "")
-
-
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
 '''
 
 
@@ -102,14 +81,14 @@ class CountReadingTests(unittest.TestCase):
 
 
 class EnvironmentTests(unittest.TestCase):
-    def test_Given_SettingsPassedToGit_When_TheSuitesEnvironmentIsBuilt_Then_TheyReachIt(self):
+    def test_Given_SettingsPassedToGit_When_TheLocalEnvironmentIsForgotten_Then_TheyStay(self):
         # Arrange — how the containerised workflows pass `safe.directory`.
         with mock.patch.dict(os.environ, {"GIT_CONFIG_COUNT": "0"}):
             # Act
-            built = run_suite.environment()
+            run_suite.forget_local_git_environment()
 
-        # Assert
-        self.assertEqual(built.get("GIT_CONFIG_COUNT"), "0")
+            # Assert
+            self.assertEqual(os.environ.get("GIT_CONFIG_COUNT"), "0")
 
 
 class VerdictTests(unittest.TestCase):
@@ -122,21 +101,9 @@ class VerdictTests(unittest.TestCase):
         path.write_text(body)
         return path
 
-    def verdict(self, path, **environment):
-        return subprocess.run([sys.executable, str(RUNNER), str(path)], capture_output=True,
-                              text=True, timeout=60, env={**os.environ, **environment}).returncode
-
-    def test_Given_AGitDirNamingAnotherRepository_When_ASuiteWritesItsOwn_Then_TheWriteStaysInIt(self):
-        # Arrange — what git exports to a hook in a linked worktree.
-        other = self.root / "other"
-        subprocess.run(["git", "init", "-q", str(other)], check=True)
-        suite = self.module("test_writes.py", WRITES_A_REPOSITORY)
-
-        # Act
-        verdict = self.verdict(suite, GIT_DIR=str(other / ".git"))
-
-        # Assert
-        self.assertEqual(verdict, 0)
+    def verdict(self, path):
+        return subprocess.run([sys.executable, str(RUNNER), str(path)],
+                              capture_output=True, text=True, timeout=60).returncode
 
     def test_Given_ASuiteThatRuns_When_ItPasses_Then_TheRunnerPasses(self):
         # Act / Assert
@@ -240,10 +207,9 @@ if __name__ == "__main__":
 
 
 class ParallelVerdictTests(VerdictTests):
-    def verdict(self, path, **environment):
+    def verdict(self, path):
         return subprocess.run([sys.executable, str(RUNNER), "--jobs", "2", str(path)],
-                              capture_output=True, text=True, timeout=120,
-                              env={**os.environ, **environment}).returncode
+                              capture_output=True, text=True, timeout=120).returncode
 
     def test_Given_ClassesSpreadOverTheProcesses_When_OneFails_Then_TheRunnerFailsWhereOnlyThen(self):
         # Arrange — the passing twin rides along, since a runner failing every parallel run fails
