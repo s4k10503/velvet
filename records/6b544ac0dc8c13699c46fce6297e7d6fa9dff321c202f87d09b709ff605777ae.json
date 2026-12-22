@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed: Given_DepsChangeOnReRender_When_Flushed_Then_FactoryReInvokes",
+ "file": "30e089cfcf0d5df428f52a686191e272fdc1560e61c7cbedd3f77262714ed02b",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ComponentRefForwardingTests.Given_DepsChangeOnReRender_When_Flushed_Then_FactoryReInvokes",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentRefForwardingTests.cs": "8522e9cf094f34cd933caaffc6b6501642aa7571d4296a330bd10f3047842c6a",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "50948107480",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 19,
+  "line": 752,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "8f91f64d17d4cccb73f1829d1b8a240c39b17bd9e5152795cfdeac3679b4d597",
+ "verdict": "killed"
+}

@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed among the 64 case(s) that ran the site: Given_ATimeSlicedTransitionReconcile_When_ItsTerminalSliceSettlesTheTransition_Then_TheHolderAndItsReaderShowThePassthroughAtThatCommit",
+ "file": "30e089cfcf0d5df428f52a686191e272fdc1560e61c7cbedd3f77262714ed02b",
+ "killers": [
+  {
+   "case": "Velvet.Tests.UseOptimisticRevertCommitTests.Given_ATimeSlicedTransitionReconcile_When_ItsTerminalSliceSettlesTheTransition_Then_TheHolderAndItsReaderShowThePassthroughAtThatCommit",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseOptimisticRevertCommitTests.cs": "d241aa4c9a715dd61b05fb1fc6d09c0bb966fedda32f75edbf547d01a436e888",
+    "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "50948107480",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 19,
+  "line": 1005,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "8f91f64d17d4cccb73f1829d1b8a240c39b17bd9e5152795cfdeac3679b4d597",
+ "verdict": "killed"
+}

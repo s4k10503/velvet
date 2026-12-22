@@ -1,0 +1,37 @@
+{
+ "detail": "EditMode: 1 failed among the 39 case(s) that ran the site: Given_APortalIntoAnElementWhoseBoundaryChildRendersNothing_When_TheHideRunsThatChildsThrowingCleanupAndTheSwapInsertsARowAheadOfThePortal_Then_ThePortalsFirstRowIsTakenDownAheadOfTheRowsBehindIt",
+ "file": "fbd612eed3635d7c0d0f9020f7de5b1e47f7fe0c81c31d8f884cf2dcf3366ac6",
+ "killers": [
+  {
+   "case": "Velvet.Tests.SuspenseHideCommitOrderEventLogTests(UIToolkit).Given_APortalIntoAnElementWhoseBoundaryChildRendersNothing_When_TheHideRunsThatChildsThrowingCleanupAndTheSwapInsertsARowAheadOfThePortal_Then_ThePortalsFirstRowIsTakenDownAheadOfTheRowsBehindIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspenseHideCommitOrderEventLogTests.cs": "c61cb76114aa98aae805d65692d679c7cd31ad02c3b2650aba94a88843a66d97",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  }
+ ],
+ "measured_by": "50948107480",
+ "mutant": {
+  "after": ">",
+  "before": ">=",
+  "column": 35,
+  "line": 237,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/PreOrderTeardown.cs",
+  "shadowed": [
+   "boundary",
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "8f91f64d17d4cccb73f1829d1b8a240c39b17bd9e5152795cfdeac3679b4d597",
+ "verdict": "killed"
+}

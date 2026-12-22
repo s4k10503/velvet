@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "6a7e84aea6ecd58646001333ed19c1b698d66addb0b1882a4c85f14084e75ec6",
+ "killers": [],
+ "measured_by": "50948107480",
+ "mutant": {
+  "after": ";",
+  "before": "row.Note(DetachedHost, under, vnode);",
+  "column": 28,
+  "line": 541,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberVirtualListController.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "8f91f64d17d4cccb73f1829d1b8a240c39b17bd9e5152795cfdeac3679b4d597",
+ "verdict": "survived"
+}
