@@ -135,6 +135,57 @@ namespace Velvet.Tests
         }
 
         [Component]
+        private static VNode Subscriber()
+        {
+            Hooks.UseSyncExternalStore(_ => () => throw new InvalidOperationException("U"), () => 0);
+            return V.Div();
+        }
+
+        // Its layout effect runs again in the commit that removes the subscriber.
+        [Component]
+        private static VNode SubscriberHost(bool shown)
+        {
+            var log = EventLog.UseLog();
+            Hooks.UseLayoutEffect(() =>
+            {
+                log.Add("lay:H");
+                return (Action)null;
+            }, new object[] { shown });
+            return V.Div(children: new VNode[] { shown ? V.Component(Subscriber, key: "s") : null });
+        }
+
+        [Component(IsErrorBoundary = true, DisplayName = "Guard")]
+        private static VNode GuardOfASubscriber(bool shown)
+        {
+            Hooks.UseFallback(_ => V.Component(Fallback));
+            return V.Component(SubscriberHost, shown, key: "h");
+        }
+
+        [Component]
+        private static VNode GuardOfASubscriberHost()
+        {
+            var (shown, _) = EventLog.UseState("Shown", true);
+            return V.Component(GuardOfASubscriber, shown, key: "g");
+        }
+
+        [Test]
+        public void Given_ADeletedComponentWhoseUnsubscribeThrows_When_TheParentStopsRenderingIt_Then_TheFallbackFollowsTheLayoutEffects()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(GuardOfASubscriberHost)), log.ReportingErrors());
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("lay:H render:Fb caught:Guard:U"));
+        }
+
+        [Component]
         private static VNode Held() => V.Div(name: "held");
 
         [Test]

@@ -431,6 +431,21 @@ namespace Velvet
             if (_ctx.SharedReconcileDepth == _ctx.RangeBracketDepth) TakeAbort();
         }
 
+        // Counted as part of the commit: an error a disposal throws here, a UseSyncExternalStore unsubscribe's among
+        // them, waits for its boundary's follow-up commit (CommitErrors.Capture).
+        private void DrainDeferredDisposalsInCommit()
+        {
+            _ctx.TeardownDepth++;
+            try
+            {
+                _ctx.ComponentRegistry.DrainDeferredDisposals();
+            }
+            finally
+            {
+                _ctx.TeardownDepth--;
+            }
+        }
+
         // FinishTopLevelPass less the aborted-pass reading its callers take of the pass they ran: a VirtualList range
         // rendered outside a pass ends with this (EndRangeForController), and can end inside the end of one of those
         // passes.
@@ -525,7 +540,7 @@ namespace Velvet
                             // After the apply above: a recorded teardown that reached a wrapper-mounted
                             // fiber's disposal during it deferred the disposal to here, where the
                             // reconcile its unmount runs can begin a pass of its own.
-                            _ctx.ComponentRegistry.DrainDeferredDisposals();
+                            DrainDeferredDisposalsInCommit();
                             FiberZLayerCoordinator.DrainTeardowns(_ctx);
                             FiberZLayerCoordinator.ResortLayers(_ctx);
                         }
