@@ -972,7 +972,7 @@ namespace Velvet
                     // LogicalMountPointChildCount.
                     var slice = new FiberCommitWork.RowCountWindow(fiber);
                     fiber.Reconciler.ContinueReconcileWork(fiber.PendingReconcileBudgetMs);
-                    resumeContext.HostCommit.ShiftRows(fiber, slice.UnshiftedChange);
+                    resumeContext.HostCommit.CloseRows(fiber, slice);
                 }
                 else
                 {

@@ -39,6 +39,11 @@ namespace Velvet.Tests
             PortalToMissingTarget,
             PortalChildRenderedAlone,
             PortalChildFellBack,
+            PortalRangeShiftedByHideSwap,
+            SwappedRootPortalShiftedByHideSwap,
+            GrownPortalShiftedByHideSwap,
+            SwappedRootPortal,
+            RelocatedRootPortal,
         }
 
         private sealed record Named(string Name, string? ClassName = null);
@@ -176,6 +181,90 @@ namespace Velvet.Tests
         }
 
         [Component]
+        private static VNode ThrowingEmpty()
+        {
+            Hooks.UseLayoutEffect(() => () => throw new InvalidOperationException("hide cleanup"),
+                Array.Empty<object>());
+            return V.Fragment(Array.Empty<VNode>());
+        }
+
+        [Component(Compiler = false, IsErrorBoundary = true)]
+        private static VNode HideSwappingBoundary()
+        {
+            var refS = EventLog.UseRefCallback<VisualElement>("S");
+            Hooks.UseFallback(_ => V.Div(refCallback: refS, key: "s"));
+            return V.Component(ThrowingEmpty, key: "thrower");
+        }
+
+        [Component]
+        private static VNode ShiftedPortalOuter(HostProps props)
+        {
+            var (show, _) = EventLog.UseState("Show", false);
+            EventLog.UseEffects("O", Array.Empty<object>());
+            var refO = EventLog.UseRefCallback<VisualElement>("O");
+            var refA = EventLog.UseRefCallback<VisualElement>("a");
+            var refB = EventLog.UseRefCallback<VisualElement>("b");
+            var keepTarget = Hooks.UseCallback<Func<VisualElement, Action>>(element =>
+            {
+                props.Own.Element = element;
+                return null;
+            }, Array.Empty<object>());
+            return V.Div(refCallback: refO, children: new VNode[]
+            {
+                V.Div(refCallback: keepTarget, key: "target", children: new VNode[]
+                {
+                    V.Component(HideSwappingBoundary, key: "boundary"),
+                }),
+                show
+                    ? V.Portal(props.Own.Element!, new VNode[]
+                    {
+                        props.Shape is Shape.SwappedRootPortalShiftedByHideSwap or Shape.GrownPortalShiftedByHideSwap
+                            ? V.Component(ChangingRoot, props.Shape, key: "kid")
+                            : V.Component(Probed, new Named("Kid"), key: "kid"),
+                        V.Div(refCallback: refA, key: "a"),
+                        V.Div(refCallback: refB, key: "b"),
+                    }, key: "portal")
+                    : null,
+            });
+        }
+
+        // On its own render, takes the z class that relocates its element, adds a row behind it, or replaces it.
+        [Component]
+        private static VNode ChangingRoot(Shape shape)
+        {
+            var (changed, _) = EventLog.UseState("Changed", false);
+            EventLog.UseEffects("Kid", Array.Empty<object>());
+            var refKid = EventLog.UseRefCallback<VisualElement>("Kid");
+            if (shape == Shape.RelocatedRootPortal) return V.Div(className: changed ? "absolute z-10" : null, refCallback: refKid);
+            if (shape == Shape.GrownPortalShiftedByHideSwap)
+            {
+                return V.Fragment(V.Div(refCallback: refKid, key: "kid"), changed ? V.Div(key: "added") : null);
+            }
+            return changed ? V.Div(refCallback: refKid) : V.Label(refCallback: refKid);
+        }
+
+        // Bails where its props are equal, so the render that hides it does not patch the Portal, which would record the
+        // range again.
+        [Component(Memoize = true)]
+        private static VNode MemoizedShiftedPortalOuter(HostProps props) => V.Component(ShiftedPortalOuter, props, key: "shifted");
+
+        [Component(Memoize = true)]
+        private static VNode MemoizedChangingPortal(HostProps props)
+            => V.Portal(props.Target, new VNode[]
+            {
+                V.Component(ChangingRoot, props.Shape, key: "kid"),
+                V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("a"), key: "a"),
+            }, key: "portal");
+
+        [Component]
+        private static VNode VisiblePortal(VisualElement target)
+        {
+            var (show, _) = EventLog.UseState("ShowVisible", false);
+            var refV = EventLog.UseRefCallback<VisualElement>("V");
+            return V.Fragment(show ? V.Portal(target, new VNode[] { V.Label(refCallback: refV, key: "v") }, key: "visible") : null);
+        }
+
+        [Component]
         private static VNode TrailingOuter()
         {
             EventLog.UseEffects("O", Array.Empty<object>());
@@ -248,6 +337,16 @@ namespace Velvet.Tests
                     },
                     Shape.PortalIntoOwnElement or Shape.PortalIntoOwnElementRelocated or Shape.PortalIntoOwnElementAfterEmpty
                         => new VNode[] { V.Component(PortalIntoOwnOuter, props, key: "outer"), reader },
+                    Shape.PortalRangeShiftedByHideSwap
+                        => new VNode[] { V.Component(ShiftedPortalOuter, props, key: "outer"), reader },
+                    Shape.SwappedRootPortalShiftedByHideSwap or Shape.GrownPortalShiftedByHideSwap => new VNode[]
+                    {
+                        V.Div(children: new VNode[] { V.Component(MemoizedShiftedPortalOuter, props, key: "outer") }), reader,
+                    },
+                    Shape.SwappedRootPortal or Shape.RelocatedRootPortal => new VNode[]
+                    {
+                        V.Div(children: new VNode[] { V.Component(MemoizedChangingPortal, props, key: "outer") }), reader,
+                    },
                     Shape.PortalChildFellBack => new VNode[]
                     {
                         V.Div(children: new VNode[] { V.Component(MemoizedBoundaryPortalOuter, props, key: "outer") }), reader,
@@ -560,6 +659,83 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("ref-x:O lay-x:E ref-x:D ref-x:O2 ins:F ref:F lay:F eff:F"));
+        }
+
+        [Test]
+        public void Given_APortalIntoAnElementWhoseBoundaryChildRendersNothing_When_TheHideRunsThatChildsThrowingCleanupAndTheSwapInsertsARowAheadOfThePortal_Then_ThePortalsFirstRowIsTakenDownAheadOfTheRowsBehindIt()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = MountShownWithItsPortal(log, Shape.PortalRangeShiftedByHideSwap);
+
+            // Act
+            Suspend(log, mounted);
+
+            // Assert — the inserted row's ref attach drains with the commit's pending ref attaches (queued by
+            // the swap during the walk, ahead of the fallback's own), not at swap time, so it lands after ins:F.
+            Assert.That(log.ToString(), Is.EqualTo(
+                "lay-x:O ref-x:O lay-x:Kid ref-x:Kid ref-x:a ref-x:b ins:F ref:S ref:F lay:F eff:F"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_APortalWhoseFirstChildReplacedItsRootOrAddedARowOnItsOwnRender_When_AHideSwapsARowInAheadOfThePortal_Then_ThatChildIsTakenDownAheadOfTheRowsBehindIt(bool addsARow)
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = MountShownWithItsPortal(
+                log, addsARow ? Shape.GrownPortalShiftedByHideSwap : Shape.SwappedRootPortalShiftedByHideSwap);
+            log.Setter<bool>("Changed").Invoke(true);
+            mounted.DrainForTest();
+
+            // Act
+            Suspend(log, mounted);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "lay-x:O ref-x:O lay-x:Kid ref-x:Kid ref-x:a ref-x:b ins:F ref:S ref:F lay:F eff:F"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base walks the hidden Portal's rows from the start recorded for its range.
+        [Test]
+        public void Given_AVisiblePortalReusingTheRootAHiddenPortalsChildReplaced_When_TheOtherPortalsTreeIsHidden_Then_TheVisibleRowKeepsItsRef()
+        {
+            // Arrange — the Portals share a target, the visible one's row behind the hidden one's
+            VNodePoolTestAccess.ClearLabelPoolForTest();
+            var log = new EventLog();
+            var props = new HostProps(Shape.SwappedRootPortal, _renderer.CreatePortalTarget(), _renderer.CreatePortalTarget(), new Holder());
+            using var mounted = _renderer.Mount(log.Provide(V.Fragment(
+                V.Component(SuspenseHost, props, key: "host"), V.Component(VisiblePortal, props.Target, key: "visible"))));
+            mounted.DrainForTest();
+            var replaced = props.Target[0];
+            log.Setter<bool>("Changed").Invoke(true);
+            mounted.DrainForTest();
+            log.Setter<bool>("ShowVisible").Invoke(true);
+            mounted.DrainForTest();
+            var reused = ReferenceEquals(props.Target[2], replaced);
+
+            // Act
+            Suspend(log, mounted);
+
+            // Assert — a visible row that is a new element reads as one that lost its ref
+            Assert.That(!reused || log.ToString().Contains("ref-x:V"), Is.False);
+        }
+
+        // GREEN_ON_BASE(characterization): the base walks the rows from the start recorded for the range here too.
+        [Test]
+        public void Given_APortalWhoseFirstChildTookAZClassOnItsOwnRender_When_ItSuspendsAgain_Then_ItsRowsAreTakenDownInTheOrderTheyWereDeclared()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = MountShown(log, Shape.RelocatedRootPortal);
+            log.Setter<bool>("Changed").Invoke(true);
+            mounted.DrainForTest();
+
+            // Act
+            Suspend(log, mounted);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("lay-x:Kid ref-x:Kid ref-x:a ins:F ref:F lay:F eff:F"));
         }
 
         // GREEN_ON_BASE(characterization): the base runs a removed hidden component's insertion cleanup, not its layout one.

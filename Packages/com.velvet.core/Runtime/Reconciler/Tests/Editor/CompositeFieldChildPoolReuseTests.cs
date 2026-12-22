@@ -170,5 +170,29 @@ namespace Velvet.Tests
                 (ReferenceEquals(plain, host), plain.childCount, ReferenceEquals(plain.ElementAt(0), ownInput)),
                 Is.EqualTo((true, 1, true)));
         }
+
+        // GREEN_ON_BASE(characterization): the base leaves a deleted control's own children in place.
+        [Test]
+        public void Given_AToggleHoldingAPortalLeftItsSlotEmpty_When_AToggleIsRented_Then_ItIsThatToggleWithItsOwnInput()
+        {
+            // Arrange
+            var root = new VisualElement();
+            using var reconciler = new Reconciler();
+            var before = new VNode[]
+            {
+                V.Custom<Toggle>(name: "host", children: new VNode[] { V.Portal(new VisualElement(), new VNode[] { V.Div() }) }),
+            };
+            reconciler.Reconcile(root, Array.Empty<VNode>(), before);
+            var host = root.Q<Toggle>("host");
+            var ownInput = host.Q<VisualElement>(className: BaseField<bool>.inputUssClassName);
+            reconciler.Reconcile(root, before, new VNode[] { null });
+
+            // Act
+            var rented = VNodePool.RentToggle();
+
+            // Assert — another instance reads as holding no input
+            var input = ReferenceEquals(rented, host) ? rented.Q<VisualElement>(className: BaseField<bool>.inputUssClassName) : null;
+            Assert.That(input, Is.SameAs(ownInput));
+        }
     }
 }

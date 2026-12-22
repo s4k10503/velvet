@@ -193,8 +193,14 @@ namespace Velvet
             fiber.MountSlotCount = count;
         }
 
-        // A change in the number of rows an inline fiber holds, and the slots it moves (FiberCommitWork).
-        internal void ShiftRows(ComponentFiber fiber, int delta) => FiberCommitWork.PropagateInlineSlotShift(fiber, delta);
+        // A change in the number of rows an inline fiber holds, and the slots it moves, or a change in which rows they are
+        // where their number stays (FiberCommitWork).
+        internal void CloseRows(ComponentFiber fiber, in FiberCommitWork.RowCountWindow rows)
+        {
+            var delta = rows.UnshiftedChange;
+            FiberCommitWork.PropagateInlineSlotShift(fiber, delta, rows.PortalDrift);
+            if (delta == 0) rows.KeepPortalEnds(fiber);
+        }
 
         // A change in the length of a Portal's range on target, and the ranges and fibers behind it.
         internal void ShiftBehindPortalRange(VisualElement target, VisualElement placeholder, PortalSlotInfo changed, int delta)
