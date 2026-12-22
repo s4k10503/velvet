@@ -303,6 +303,7 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
         }
 
+        // GREEN_ON_BASE(characterization): the base-red lane measured the merge base running the shown component's cleanup at unmount after this catch; this keeps the remount's give-up from leaking it.
         [Test]
         public void Given_AFallbackRepeatingTheShownComponentAheadOfAReadThatSuspends_When_TheTransitionIsLeftSuspendedAndTheTreeUnmounts_Then_TheShownComponentsEffectCleanupRuns()
         {
@@ -317,6 +318,7 @@ namespace Velvet.Tests
             Assert.That(s_cleanups, Is.EqualTo(1));
         }
 
+        // GREEN_ON_BASE(characterization): the base-red lane measured the merge base releasing the shown component's subscription at unmount after this catch; this keeps the remount's give-up from leaking it.
         [Test]
         public void Given_AFallbackRepeatingTheShownComponentAheadOfAReadThatSuspends_When_TheTransitionIsLeftSuspendedAndTheTreeUnmounts_Then_TheShownComponentsStoreSubscriptionIsGone()
         {
@@ -331,6 +333,7 @@ namespace Velvet.Tests
             Assert.That(StoreSubscriberCount(s_store), Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(characterization): the base-red lane measured the merge base mounting the retried fallback's component afresh; this keeps the give-up's put-back from pairing it with the shown one.
         [Test]
         public void Given_AFallbackThatSuspendedInATransitionAheadOfRepeatingTheShownComponent_When_TheReadResolvesAndTheFallbackRendersAgain_Then_ItsComponentStartsFromItsInitialState()
         {
@@ -413,6 +416,7 @@ namespace Velvet.Tests
             Assert.That(_root.Q<Label>("count")?.text, Is.EqualTo("count:0"));
         }
 
+        // GREEN_ON_BASE(characterization): the base-red lane measured the merge base mounting the second fallback's child afresh; this keeps that from regressing.
         [Test]
         public void Given_ASecondFallbackRepeatingAChildOfTheFirst_When_ALayoutCleanupThrowsWhileTheShownRowsAreDeletedAtOnce_Then_TheChildStartsFromItsInitialState()
         {
