@@ -24,15 +24,16 @@ namespace Velvet
         // What the walk decides, which the removals after it read (FiberElementCleaner.CleanupElement).
         private DeletionPlan _deletion = null!;
         private readonly HashSet<VisualElement> _portalsUnderRoots = new();
-        // The roots in the order they were added, which CollectHeldFibers walks, the Portals one of its rounds met, and
-        // the rows it read of one of them.
+        // The roots in the order they were added, which CollectHeldFibers walks, the Portals it met in the order it met
+        // them, the range of those that sit under each root holding any, and the rows it read of one of them.
         private readonly List<VisualElement> _rootsInOrder = new();
         private readonly List<VisualElement> _metPortals = new();
+        private readonly Dictionary<VisualElement, (int First, int End)> _metUnder = new();
         private readonly List<VisualElement?> _portalRowsRead = new();
-        // The rows of the Portals DetachPortals detached, each with the target it is a row of and the component whose
-        // output held the removed row the Portal sat in, from the first row of each Portal to its last, which is the order
-        // Queue records their removals in.
-        private readonly List<(VisualElement Target, VisualElement Row, ComponentFiber? Owner)> _portalRows = new();
+        // The rows of each Portal DetachPortals detached, from its first to its last, with the target they are rows of and
+        // the component whose output held the removed row the Portal sat in.
+        private readonly Dictionary<VisualElement, (VisualElement Target, List<VisualElement> Rows, ComponentFiber? Owner)>
+            _portalRows = new();
         // Where DetachPortals detaches a Portal, the owner of each removed row and of each row it detached, the first named
         // for a row kept, so that finding a Portal's owner costs the elements above its placeholder rather than every row
         // named before it.
@@ -76,6 +77,9 @@ namespace Velvet
 
         // The deletion of the same container that runs at another owner's turn, if the container has one.
         internal DeletionCommit? NextGroup;
+        // Where this deletion's turn begins among the pass's recorded ops, which orders the groups of one
+        // container outer turn before inner (GeneralPathReconciler.SplitByTurn).
+        internal int TurnBeginIndex => _anchor?.BeginIndex ?? int.MaxValue;
         // The orphans of the container that this deletion takes down where it is one of several (GeneralPathReconciler.TakeDownTheDeletion).
         internal readonly List<ComponentFiber> OwnOldFibers = new();
         // The fibers Run was given, which hold the orphans this deletion takes down.
@@ -149,11 +153,8 @@ namespace Velvet
                 if (portal.SlotLength > 0) FiberNodePatcher.RestyleTreeAround(Ctx, detached.Target);
                 Ctx.HostCommit.ShiftBehindPortalRange(detached.Target, placeholder, portal, -portal.SlotLength);
                 var owner = OwnerOfTheRemovedRowHolding(placeholder);
-                foreach (var row in detached.Rows)
-                {
-                    _portalRows.Add((detached.Target, row, owner));
-                    _rowOwners.TryAdd(row, owner);
-                }
+                _portalRows[placeholder] = (detached.Target, detached.Rows, owner);
+                foreach (var row in detached.Rows) _rowOwners.TryAdd(row, owner);
             }
         }
 
@@ -183,12 +184,10 @@ namespace Velvet
             _cleanups.Add((parent, element, poolable, discardedRoot, owner));
         }
 
-        internal List<(VisualElement Parent, VisualElement Element, VisualElement Poolable, VisualElement? DiscardedRoot,
-            ComponentFiber? Owner)> Cleanups => _cleanups;
-
         // Hides the fibers the deletion disposes and queues Teardown at its owner's turn among the writes recorded so far,
         // ahead of the removals of the rows registered by AddCleanup and of the Portals' rows (DetachPortals), which follow
-        // at once.
+        // at once. As in React's commitDeletionEffectsOnFiber, the rows of the Portals inside a row leave ahead of the row,
+        // which then leaves whole: Teardown cleans up what is inside it through the row's own child list.
         internal void Queue()
         {
             if (!_deferred || _queued) return;
@@ -196,7 +195,34 @@ namespace Velvet
             Ctx.ComponentRegistry.HideFibers(_fibers);
             if (ChildListWrites.RecordTeardown(this, _anchor)) _recorded = true;
             else Teardown();
-            foreach (var (target, row, owner) in _portalRows) Ctx.HostCommit.RemoveRow(target, row, owner);
+            // MUTANT_SURVIVES(equivalent, boundary): with no Portal detached RemovePortalRowsUnder removes nothing.
+            var detachedPortals = _portalRows.Count > 0;
+            foreach (var (parent, element, _, _, owner) in _cleanups)
+            {
+                if (detachedPortals) RemovePortalRowsUnder(element);
+                Ctx.HostCommit.RemoveRow(parent, element, owner);
+            }
+            // The Portals under a removed row AddCleanup did not register.
+            for (var i = 0; detachedPortals && i < _removedRows.Count; i++) RemovePortalRowsUnder(_removedRows[i].Row);
+        }
+
+        // Removes the rows of the Portals under a root, or under the element the root is the z-layer placeholder of, each
+        // behind those of the Portals inside it. Taking the root's entry is what removes each row once.
+        private void RemovePortalRowsUnder(VisualElement root)
+        {
+            if (_metUnder.Remove(root, out var met))
+            {
+                for (var i = met.First; i < met.End; i++)
+                {
+                    if (!_portalRows.TryGetValue(_metPortals[i], out var portal)) continue;
+                    foreach (var row in portal.Rows)
+                    {
+                        RemovePortalRowsUnder(row);
+                        Ctx.HostCommit.RemoveRow(portal.Target, row, portal.Owner);
+                    }
+                }
+            }
+            if (Ctx.ZLayerPlaceholders.TryGetValue(root, out var real)) RemovePortalRowsUnder(real);
         }
 
         // Where the deletion's walk is over. One that was never queued is now, so its fibers do not wait for a teardown
@@ -213,9 +239,10 @@ namespace Velvet
         }
 
         // What the recorded writes up to this one made room for: the plan's take-downs, the cleanup of each registered
-        // row, then the fibers' disposal. Each runs where the one before it threw, and the first exception is rethrown
-        // after them. An error a cleanup throws is captured for its boundary (CommitErrors.Capture), as one thrown in
-        // the layout commit is, which TeardownDepth selects.
+        // row, then the fibers' disposal, which waits for DrainDeferredDisposals where this runs while the writes
+        // apply. A throw out of the take-downs or a row's cleanup leaves what follows to run, and the first exception
+        // is rethrown after them. An error a cleanup throws is captured for its boundary (CommitErrors.Capture), as one
+        // thrown in the layout commit is, which TeardownDepth selects.
         internal void Teardown()
         {
             if (_inPool) return;
@@ -410,11 +437,19 @@ namespace Velvet
             // MUTANT_SURVIVES(equivalent, boundary): a walk over an empty table meets no placeholder.
             if (Ctx.PortalState.Count > 0)
             {
+                var read = 0;
                 for (var walked = 0; walked < _rootsInOrder.Count;)
                 {
-                    for (var end = _rootsInOrder.Count; walked < end; walked++) MeetPortalsUnder(_rootsInOrder[walked]);
-                    foreach (var placeholder in _metPortals)
+                    for (var end = _rootsInOrder.Count; walked < end; walked++)
                     {
+                        var first = _metPortals.Count;
+                        MeetPortalsUnder(_rootsInOrder[walked]);
+                        // MUTANT_SURVIVES(equivalent, boundary): an entry of no Portal removes no row.
+                        if (_metPortals.Count > first) _metUnder[_rootsInOrder[walked]] = (first, _metPortals.Count);
+                    }
+                    for (; read < _metPortals.Count; read++)
+                    {
+                        var placeholder = _metPortals[read];
                         Ctx.ComponentRegistry.CollectInlineFibersOwnedByPortal(placeholder, ref owned);
                         if (!Ctx.PortalState.TryGetValue(placeholder, out var portal) || portal.Target == null) continue;
                         // By slot rather than through RenderedChildrenOf: a removal outside a deletion's plan makes a walk
@@ -424,7 +459,6 @@ namespace Velvet
                         ChildListWrites.Rows(portal.Target, portal.SlotStart, portal.SlotStart + portal.SlotLength, _portalRowsRead);
                         foreach (var row in _portalRowsRead) AddRowAsRoot(row!);
                     }
-                    _metPortals.Clear();
                 }
             }
             foreach (var root in _deletion.Roots.Values) AddHeld(root.Mounted);
@@ -561,6 +595,7 @@ namespace Velvet
             ClearAndTrim(_portalsUnderRoots);
             ClearAndTrim(_rootsInOrder);
             ClearAndTrim(_metPortals);
+            ClearAndTrim(_metUnder);
             ClearAndTrim(_portalRowsRead);
             ClearAndTrim(_portalRows);
             ClearAndTrim(_rowOwners);

@@ -192,6 +192,17 @@ namespace Velvet.Tests
             Assert.That(Mathf.Approximately(origin.x, 20f) ? origin.y : float.NaN, Is.EqualTo(40f));
         }
 
+        [TestCase("bg-position-[1em_2em]")]
+        [TestCase("bg-position-[left_top_2em]")]
+        public void Given_APositionOffsetInEms_When_Settled_Then_ItIsMeasuredOnTheElement(string position)
+        {
+            // Act
+            Mount("text-[20px] w-[200px] h-[100px]", "w-[50px] h-[50px] " + position);
+
+            // Assert
+            Assert.That(First.style.backgroundPositionY.value.offset.value, Is.EqualTo(40f));
+        }
+
         [TestCase("bg-radial-[circle_2em_at_center,#ff0000,#0000ff]")]
         [TestCase("bg-radial-[ellipse_2em_3em_at_1em_50%,#ff0000,#0000ff]")]
         [TestCase("bg-conic-[from_0deg_at_1em_50%,#ff0000,#0000ff]")]

@@ -201,6 +201,9 @@ namespace Velvet
             => _childReconciler != null
                && (_childReconciler.PendingIndexedState.HasValue || _childReconciler.PendingKeyedState != null);
 
+        // Unlike HasPendingWork, not set aside while a Portal's mount drains.
+        internal bool IsParked => _childReconciler != null && _ctx.ParkedDiffParents.ContainsKey(_childReconciler);
+
         /// <summary>
         /// Diff-updates the direct children of <paramref name="parent"/> within the slot range
         /// <c>[slotStart, slotStart + newChildren.Length)</c>. The default <paramref name="slotStart"/>
@@ -353,6 +356,7 @@ namespace Velvet
         private void FinishTopLevelPass(VisualElement? reconciledInto, bool walked)
         {
             TakeAbort();
+            if (_ctx.WaveRecords && HasPendingWork) _ctx.Pass.NoteSegmentParked(Owner);
             if (!_ctx.WaveRecords)
             {
                 FinishPass(reconciledInto, walked);
@@ -427,36 +431,19 @@ namespace Velvet
             if (_ctx.SharedReconcileDepth == _ctx.RangeBracketDepth) TakeAbort();
         }
 
-        // Moves the settles of the patches a parked slice held (ChildListWrites.Apply) out of the queue SettlePatched
-        // drains, until the slice that completes the pass: a settle reads the class tables the held halves leave, so
-        // it belongs with them. A staged patch's entry is the one its patcher queued with no class element of its
-        // own; an element patched at once queues its settle against its class element and is not held. A staged
-        // settle whose element stands in a parked parent is not held either: its relocation exchanges the element
-        // with a placeholder at the same physical index, so the parked diff's slot addressing stays valid, and
-        // before the halves were staged such a settle ran at every pass end, parked ones included.
-        private void HoldStagedSettles()
+        // Counted as part of the commit: an error a disposal throws here, a UseSyncExternalStore unsubscribe's among
+        // them, waits for its boundary's follow-up commit (CommitErrors.Capture).
+        private void DrainDeferredDisposalsInCommit()
         {
-            var pending = _ctx.PendingSettles;
-            for (var i = pending.Count - 1; i >= 0; i--)
+            _ctx.TeardownDepth++;
+            try
             {
-                var entry = pending[i];
-                if (entry.Patcher == null || entry.ClassElement != null) continue;
-                var parent = ChildListWrites.ParentOf(entry.Real);
-                if (parent != null && _ctx.IsParkedParent(parent)) continue;
-                pending.RemoveAt(i);
-                _ctx.Pass.HeldSettles.Insert(0, entry);
+                _ctx.ComponentRegistry.DrainDeferredDisposals();
             }
-        }
-
-        private void ReleaseHeldSettles()
-        {
-            // A diff still parked from an earlier pass keeps its settles held: this pass finishing is not
-            // the slice that completes it, and settling now would read class tables its held patches leave.
-            if (_ctx.ParkedDiffParents.Count > 0) return;
-            var held = _ctx.Pass.HeldSettles;
-            if (held.Count == 0) return;
-            _ctx.PendingSettles.InsertRange(0, held);
-            held.Clear();
+            finally
+            {
+                _ctx.TeardownDepth--;
+            }
         }
 
         // FinishTopLevelPass less the aborted-pass reading its callers take of the pass they ran: a VirtualList range
@@ -487,11 +474,9 @@ namespace Velvet
                 // A recorded op that throws has not stopped the rest from applying; the drains below still run, and the
                 // exception surfaces once they have.
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo? applyFailure = null;
-                var parked = HasPendingWork || _ctx.CurrentPass is { HasPendingWork: true }
-                    || _ctx.Pass.ParkedWhileRecording;
                 try
                 {
-                    _ctx.HostCommit.EndRecordedPass(parked);
+                    _ctx.HostCommit.EndRecordedPass(this);
                 }
                 catch (Exception exception)
                 {
@@ -499,14 +484,11 @@ namespace Velvet
                 }
                 finally
                 {
-                    if (parked) HoldStagedSettles();
-                    else ReleaseHeldSettles();
                     // The settles run inside a short recording of their own: an exchange a settle makes is
                     // recorded as a swap and applied where this recording ends, instead of sorting the live
-                    // list while the commit is still settling. Held patch writes stay held (releaseHeld is
-                    // false), so a parked slice's patches are not pulled in by this recording's end. A
-                    // settle that throws still ends the recording; its exception is the one that surfaces,
-                    // ahead of one the recording's own apply throws and ahead of an apply failure above.
+                    // list while the commit is still settling. A settle that throws still ends the recording; its
+                    // exception is the one that surfaces, ahead of one the recording's own apply throws and ahead of
+                    // an apply failure above.
                     System.Runtime.ExceptionServices.ExceptionDispatchInfo? settleFailure = null;
                     ChildListWrites.BeginRecording(_ctx.Pass);
                     try
@@ -519,7 +501,7 @@ namespace Velvet
                     }
                     try
                     {
-                        ChildListWrites.EndRecording(_ctx.Pass, parked: false, releaseHeld: false);
+                        ChildListWrites.EndRecording(_ctx.Pass);
                     }
                     catch (Exception exception)
                     {
@@ -558,7 +540,7 @@ namespace Velvet
                             // After the apply above: a recorded teardown that reached a wrapper-mounted
                             // fiber's disposal during it deferred the disposal to here, where the
                             // reconcile its unmount runs can begin a pass of its own.
-                            _ctx.ComponentRegistry.DrainDeferredDisposals();
+                            DrainDeferredDisposalsInCommit();
                             FiberZLayerCoordinator.DrainTeardowns(_ctx);
                             FiberZLayerCoordinator.ResortLayers(_ctx);
                         }
@@ -1336,6 +1318,7 @@ namespace Velvet
             _ctx.PortalState.Clear();
             _ctx.PendingPortalMounts.Clear();
             _ctx.PendingSettles.Clear();
+            _ctx.HeldPatches.Clear();
             // MUTANT_SURVIVES(equivalent): as at the pass boundary, an entry outliving its queue is never read.
             _ctx.PendingHostPlaceholders.Clear();
             // ZLayerHosts/ZLayerMembers/StackingFacts are pure side-tables (dropped by ClearAllSideTables); these

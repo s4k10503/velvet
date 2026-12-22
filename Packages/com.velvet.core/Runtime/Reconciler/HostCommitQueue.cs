@@ -183,10 +183,13 @@ namespace Velvet
         }
 
         // Ends the pass's recording where FinishPass starts: what the pass recorded goes to the live lists, whether its
-        // walk returned or threw. A slice that parked holds its patch writes for the slice that completes the pass.
-        internal void EndRecordedPass(bool parked = false)
-            => ChildListWrites.EndRecording(_ctx.Pass, parked,
-                !parked && _ctx.ParkedDiffParents.Count == 0);
+        // walk returned or threw. A render that parked holds its patch writes until its diff completes (HeldPatches).
+        // finishing is the reconciler whose FinishPass this is.
+        internal void EndRecordedPass(Reconciler finishing)
+        {
+            if (_ctx.Pass.Recording) _ctx.HeldPatches.Exchange(_ctx.Pass, finishing);
+            ChildListWrites.EndRecording(_ctx.Pass);
+        }
 
         // A Suspense's hide of one of its outermost host elements.
         internal void Hide(VisualElement element)
@@ -206,8 +209,14 @@ namespace Velvet
             fiber.MountSlotCount = count;
         }
 
-        // A change in the number of rows an inline fiber holds, and the slots it moves (FiberCommitWork).
-        internal void ShiftRows(ComponentFiber fiber, int delta) => FiberCommitWork.PropagateInlineSlotShift(fiber, delta);
+        // A change in the number of rows an inline fiber holds, and the slots it moves, or a change in which rows they are
+        // where their number stays (FiberCommitWork).
+        internal void CloseRows(ComponentFiber fiber, in FiberCommitWork.RowCountWindow rows)
+        {
+            var delta = rows.UnshiftedChange;
+            FiberCommitWork.PropagateInlineSlotShift(fiber, delta, rows.PortalDrift);
+            if (delta == 0) rows.KeepPortalEnds(fiber);
+        }
 
         // A change in the length of a Portal's range on target, and the ranges and fibers behind it.
         internal void ShiftBehindPortalRange(VisualElement target, VisualElement placeholder, PortalSlotInfo changed, int delta)

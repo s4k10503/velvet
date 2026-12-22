@@ -82,7 +82,6 @@ namespace Velvet
             else
             {
                 _ctx.ParkedDiffParents[this] = parent;
-                _ctx.Pass.ParkedWhileRecording = true;
                 Parked?.Invoke();
             }
         }
@@ -599,15 +598,16 @@ namespace Velvet
         private void RemoveRowsFrom(VisualElement target, int slotStart)
             => RemoveRows(target, slotStart, LogicalChildSlots.Count(target) - slotStart);
 
-        // The rows of one range, taken back from the last: the patch of a Portal's pending children reaches the
-        // range's rows and no further, since the ranges of other Portals on the same target can follow it.
+        // The rows of one range, taken back first to last, as React commits a list's deletions in tree order:
+        // the patch of a Portal's pending children reaches the range's rows and no further, since the ranges
+        // of other Portals on the same target can follow it.
         internal void RemoveRows(VisualElement target, int slotStart, int count)
         {
             var rows = _ctx.BufferPool.RentOldSlotOccupants();
             try
             {
                 rows.Resolve(target, slotStart, count, int.MaxValue, _patcher);
-                for (var i = count - 1; i >= 0; i--)
+                for (var i = 0; i < count; i++)
                 {
                     var row = rows.Occupant(i);
                     if (row != null) _host.Remove(target, row);
@@ -861,12 +861,12 @@ namespace Velvet
             if (oldNodes.Length <= available) return false;
 
             // The range's rows are read before any goes, past an invisible child interleaved in them, and removed
-            // from the last.
+            // first to last, as React commits a list's deletions in tree order.
             var rows = _ctx.BufferPool.RentOldSlotOccupants();
             try
             {
                 rows.Resolve(parent, slotStart, available, slotLimit, _patcher);
-                for (var i = available - 1; i >= 0; i--)
+                for (var i = 0; i < available; i++)
                 {
                     var row = rows.Occupant(i);
                     if (row != null) _host.Remove(parent, row);

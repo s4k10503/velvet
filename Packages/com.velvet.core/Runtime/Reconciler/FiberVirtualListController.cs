@@ -712,8 +712,9 @@ namespace Velvet
                 }
             }
             // Only a row leaving the range is removed with the host as its owner (ChildListWrites.RemovalOwnerScope): a
-            // moved row stays in the range.
-            for (var i = _slotRows.Count - 1; i >= 0; i--)
+            // moved row stays in the range. The rows are taken in the order they stand, first to last, as React
+            // commits a list's deletions in tree order.
+            for (var i = 0; i < _slotRows.Count; i++)
             {
                 if (_slotRows[i] is not { } row) continue;
                 if (_rowsStaying.Contains(row)) continue;
