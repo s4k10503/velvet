@@ -2398,9 +2398,8 @@ namespace Velvet.Tests
 
         #region A resume tick that relocates an element and re-parks
 
-        // GREEN_ON_BASE(refactor): the parked-baseline term now reads the fiber's PendingOldTree, which the base sets with the registration it read before.
         [Test]
-        public void Given_AParkedFibersOwnResumeTickRelocatesAnElementAndReParks_When_ItFinishes_Then_TrailingItemsLandAtCorrectIndices()
+        public void Given_AParkedFibersOwnResumeTickTurnsAnElementZManagedAndReParks_When_ItFinishes_Then_ItRelocatesOnlyThenAndTrailingItemsLandAtCorrectIndices()
         {
             // Arrange — mount fully ordinary (reuses DrainZLayerHost: item1 is the one the toggle below
             // turns z-managed).
@@ -2418,19 +2417,19 @@ namespace Velvet.Tests
             var holdsAParkedBaseline = s_drainFiber.PendingOldTree != null;
 
             // Act — tick 2 (a single manual resume, which continues at the tiny budget tick 1 captured on the
-            // fiber): processes item1, relocating it into the shared parent's back band INSIDE this tick, then
-            // re-parks immediately after (item2..item9 remain), still holding its parked baseline.
+            // fiber): patches item1 z-managed, then re-parks immediately after (item2..item9 remain), still holding
+            // its parked baseline. The patch is held with the parked diff, so item1 stays in its own slot.
             FiberWorkLoop.ContinueReconcile(s_drainFiber);
-            var resumeTickFilledTheBackBand = Band(root, front: false).Names == "item1";
+            var resumeTickLeftTheBackBandEmpty = !Band(root, front: false).Any;
             var reParkedWhileStillHoldingItsBaseline = s_drainFiber.HasPendingReconcileWorkForTest();
 
-            // Act — drain the remainder; what this case reads is already fully determined by tick 2 above.
+            // Act — drain the remainder, whose completion releases item1's held patch and its relocation.
             s_drainFiber.DrainTimeSlicedReconcileForTest();
 
             // Assert — item1 stands in the back band ahead of the trailing items, and each of item2..item9 lands at its slot.
             Assert.That(
                 (noBackBandBeforeTheReRender, parkedAfterItem0, holdsAParkedBaseline,
-                    resumeTickFilledTheBackBand, reParkedWhileStillHoldingItsBaseline, TrailingItemOrder(root)),
+                    resumeTickLeftTheBackBandEmpty, reParkedWhileStillHoldingItsBaseline, TrailingItemOrder(root)),
                 Is.EqualTo((true, true, true, true, true, ExpectedTrailingItemOrder)));
         }
 

@@ -425,7 +425,8 @@ namespace Velvet
             // parent surgery the walk's return value reports, and that the pass records writes for.
             patch.Staged = ReferenceEquals(patch.Self, element) && ReferenceEquals(patch.Slot, element)
                 && !_ctx.ClipPathBindings.ContainsKey(element) && !StyleClipPathClass.WantsClipWrapper(newNode.ClassNames)
-                && ChildListWrites.StagesPatch(element);
+                && !_ctx.PresenceChildReturns && ChildListWrites.StagesPatch(element);
+            LandHeldUnlessStaged(patch);
             PatchBaseElement(ref patch, oldNode, newNode, oldNode.ClassNames, newNode.ClassNames);
         }
 
@@ -437,8 +438,6 @@ namespace Velvet
                 // The second half and the stacking decision wait for the pass's recorded writes; the diff keeps naming
                 // the occupant the slot held before the patch.
                 ChildListWrites.RecordPatchPost(new PendingPatch(this, classElement, oldNode, newNode, _ctx.CleanupSerial));
-                _ctx.PendingSettles.Add(new ReconcilerContext.QueuedSettle(classElement, this, newNode.ClassNames,
-                    newNode.Props?.Anchored != null, _ctx.CleanupSerial));
                 return classElement;
             }
             PatchElementPost(classElement, oldNode, newNode);
@@ -491,14 +490,10 @@ namespace Velvet
             if (patch.Staged && ChildListWrites.IsRecording)
             {
                 // The play-end report stays in the walk, since it reads what the children's patches reported
-                // during theirs; the second half's writes are recorded behind the children's ops, and the
-                // stacking settle is queued on the same terms as the immediate path's recording branch below.
+                // during theirs; the second half's writes are recorded behind the children's ops.
                 ReportMotionPlayEnd(patch, newNode);
                 ChildListWrites.RecordPatchPost(new PendingPatch(this, motion, oldNode, newNode,
                     _ctx.CleanupSerial, patch.Motion));
-                var stagedApplied = RestingClassSet(motion, newNode.ClassNames).Merged;
-                _ctx.PendingSettles.Add(new ReconcilerContext.QueuedSettle(motion, this, stagedApplied,
-                    newNode.Props?.Anchored != null, _ctx.CleanupSerial, motion));
                 return motion;
             }
             PatchMotionPost(patch, oldNode, newNode);
@@ -680,12 +675,21 @@ namespace Velvet
                 ChildListWrites.RecordPatchPre(pending);
                 return;
             }
+            _ctx.HeldPatches.Land(label);
             CommitPre(pending);
         }
 
         // Whether the element was cleaned (and so maybe pooled and rented again) since the op was recorded: the cleanup
         // writes at once, so a staged write behind it would land on whatever the element is now.
-        private bool CleanedSince(in PendingPatch patch) => CleanedSince(patch.Element, patch.Serial);
+        internal bool CleanedSince(in PendingPatch patch) => CleanedSince(patch.Element, patch.Serial);
+
+        internal ComponentFiber? WalkedComponent => _ctx.FiberStack.Current;
+
+        // A patch written as the walk runs goes behind what a parked diff holds of the element.
+        private void LandHeldUnlessStaged(in SelfPatch patch)
+        {
+            if (!patch.Staged) _ctx.HeldPatches.Land(patch.Self);
+        }
 
         private bool CleanedSince(VisualElement element, int serial)
         {
@@ -729,13 +733,16 @@ namespace Velvet
             ApplyFlexMinSizeManipulator(patch.Element, System.Array.Empty<string>());
         }
 
-        // The writes a recorded PatchPost makes where the pass applies its ops: the element node's second half.
+        // The writes a recorded PatchPost makes where the pass applies its ops: the element node's second half, and the
+        // queueing of its stacking settle, which reads the class tables the halves leave and so goes wherever they do
+        // (HeldPatches).
         internal void CommitPost(in PendingPatch patch)
         {
             if (CleanedSince(patch))
             {
                 return;
             }
+            var anchored = ((BaseElementNode)patch.NewNode!).Props?.Anchored != null;
             if (patch.NewNode is MotionNode newMotion)
             {
                 var commit = new SelfPatch(patch.Element, patch.OldNode, patch.NewNode)
@@ -747,9 +754,14 @@ namespace Velvet
                 PatchMotionPostWrites(commit, (MotionNode)patch.OldNode!, newMotion,
                     MotionOrchestrationWait.PlayStartSec(patch.Motion.ChildOrchestration,
                         patch.Motion.ExtraDelaySec));
+                _ctx.PendingSettles.Add(new ReconcilerContext.QueuedSettle(patch.Element, this,
+                    RestingClassSet(patch.Element, newMotion.ClassNames).Merged, anchored, patch.Serial, patch.Element));
                 return;
             }
-            PatchElementPost(patch.Element, (ElementNode)patch.OldNode!, (ElementNode)patch.NewNode!);
+            var newElement = (ElementNode)patch.NewNode!;
+            PatchElementPost(patch.Element, (ElementNode)patch.OldNode!, newElement);
+            _ctx.PendingSettles.Add(new ReconcilerContext.QueuedSettle(patch.Element, this, newElement.ClassNames,
+                anchored, patch.Serial));
         }
 
         // The stacking of an element whose patch halves were recorded, decided once they have applied: the class source
@@ -872,6 +884,7 @@ namespace Velvet
                 && !_ctx.ClipPathBindings.ContainsKey(element) && !StyleClipPathClass.WantsClipWrapper(appliedNew)
                 && oldNode.LayoutId == null && newNode.LayoutId == null
                 && !_ctx.PresenceChildReturns && ChildListWrites.StagesPatch(element);
+            LandHeldUnlessStaged(patch);
             if (playedTransition != null && !patch.Staged)
             {
                 _ctx.StyleAnimationScheduler.LandNamedProperties(element, newVariantClasses, playedTransition,
@@ -890,6 +903,7 @@ namespace Velvet
                 // it reads the pending-enter state the hold resolution only reads too, and writes values the
                 // hold's class arrays do not depend on, so the swap of their order is inert.
                 patch.Staged = false;
+                _ctx.HeldPatches.Land(element);
                 if (playedTransition != null)
                 {
                     _ctx.StyleAnimationScheduler.LandNamedProperties(element, newVariantClasses,

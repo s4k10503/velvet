@@ -1112,6 +1112,7 @@ namespace Velvet
             {
                 CleanedElements[element] = ++CleanupSerial;
             }
+            HeldPatches.NoteCleaned(element);
             foreach (var table in _pureElementSideTables)
             {
                 if (table.Count != 0)
@@ -2367,6 +2368,7 @@ namespace Velvet
 
         // What this context's pass owns while it runs: the child-list writes it has recorded and the journal of its renders.
         internal ReconcilePass Pass { get; } = new();
+        internal HeldPatches HeldPatches { get; } = new();
 
         // The Suspense that walked a primary says whether it shows the renders the primary made. One that shows
         // its children commits them, unless a retaining primary around it is still open to decide for them, or the
