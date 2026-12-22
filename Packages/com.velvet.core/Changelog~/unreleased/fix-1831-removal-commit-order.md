@@ -11,10 +11,10 @@
   before the element.
 - Rows a VirtualList range change took out of view left the panel last first. They are now removed first to
   last, in the order they stood in the list.
-- Rows a desync recovery rebuild took out left the panel last first. They are now removed first to last, in
-  the order they stood in the range.
-- Rows a range take-back removed left the panel last first. They are now removed first to last, in the order
-  they stood in the range.
+- Rows a desync recovery rebuild took out left the panel last first. Those with no `z-*` or `order-*` class are now
+  removed first to last, in the order they stood in the range.
+- Rows a range take-back removed left the panel last first. Those with no `z-*` or `order-*` class are now removed
+  first to last, in the order they stood in the range.
 - Rows a recorded clear removed left the panel last first. They are now removed first to last, in the order
   they stood in the container, as an immediate clear removes them.
 - When a removal threw before its row left the panel, a later removal in the same update and the same container took
@@ -23,5 +23,8 @@
   rows was taken down after the rest. Where none of the Portal's rows has a `z-*` or `order-*` class, they are now taken
   down in order.
 - When a component at the end of a Portal's children replaced its root element on its own render, and another Portal on
-  the same target reused the replaced element, unmounting the first Portal removed the other Portal's row. It now
-  removes its own rows only.
+  the same target reused the replaced element, unmounting the first Portal removed the other Portal's row. Where the
+  new root has no `z-*` or `order-*` class, that row now stays.
+- When a component inside a Portal added or removed rows on its own render, the Portal could lose count of its rows:
+  unmounting it left one of its rows behind or removed a row of another Portal on the same target, and a row that an
+  empty Portal there gained later could land among the first Portal's rows. The Portal now counts the change once.
