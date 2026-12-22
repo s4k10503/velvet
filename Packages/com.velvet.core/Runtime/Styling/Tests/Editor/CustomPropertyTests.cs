@@ -165,7 +165,8 @@ namespace Velvet.Tests
             var child = Mount("", "bg-position-(--missing)");
 
             // Assert
-            Assert.That(child.style.backgroundPositionX.keyword, Is.EqualTo(StyleKeyword.Initial));
+            Assert.That(child.style.backgroundPositionX.value,
+                Is.EqualTo(new BackgroundPosition(BackgroundPositionKeyword.Left)));
         }
 
         [Test]

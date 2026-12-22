@@ -5047,10 +5047,12 @@ namespace Velvet
 
         private static void WriteBackgroundPosition(VisualElement element, in ArbitraryStyle style)
         {
+            // The keyword layer is an unresolved var()'s initial, written as CSS's 0% 0% rather than as the engine's
+            // Initial keyword.
             if (style.Keyword != StyleKeyword.Undefined)
             {
-                StyleAnimateDriver.WriteBackgroundPosition(element, new StyleBackgroundPosition(style.Keyword),
-                    new StyleBackgroundPosition(style.Keyword));
+                StyleAnimateDriver.WriteBackgroundPosition(element, new BackgroundPosition(BackgroundPositionKeyword.Left),
+                    new BackgroundPosition(BackgroundPositionKeyword.Top));
                 return;
             }
             var x = new Length(style.Value, style.Unit);
