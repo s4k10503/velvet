@@ -449,6 +449,69 @@ namespace Velvet.Tests
             Assert.That(s_rowsSeenInRender, Is.EqualTo("a1,b1"));
         }
 
+        [Component]
+        private static VNode ListHostThatEmptiesBeforeAReader()
+        {
+            var (version, setVersion) = Hooks.UseState(0);
+            s_setVersion = setVersion;
+            return V.Div(children: new VNode[]
+            {
+                V.VirtualList(version < 2 ? new[] { "a" + version, "b" + version } : Array.Empty<string>(), item => item,
+                    itemHeight: 50f, renderer: item => V.Label(name: item, text: item), overscan: 0),
+                V.Component<int>(RenderReadingListRows, version, key: "reader"),
+            });
+        }
+
+        [Test]
+        public void Given_AListItsHostRendersEmpty_When_AComponentAfterTheListRenders_Then_ItReadsTheRowsStillShown()
+        {
+            // Arrange
+            s_ownList = null;
+            using var mounted = V.Mount(_root, V.Component(ListHostThatEmptiesBeforeAReader, key: "host"));
+            s_ownList = List;
+            SetViewport(mounted, List, 200f);
+            s_setVersion.Invoke(1);
+            mounted.FlushStateForTest();
+            s_setVersion.Invoke(2);
+
+            // Act
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(s_rowsSeenInRender, Is.EqualTo("a1,b1"));
+        }
+
+        private static VNode[] ListWithRowsReadingTheirContainer(int version)
+            => new VNode[]
+            {
+                V.VirtualList(new[] { "a" + version, "b" + version }, item => item, itemHeight: 50f,
+                    renderer: item => V.Component<string>(RowReadingItsContainerRows, item, key: item), overscan: 0),
+            };
+
+        // A bare Reconcile records its writes with no wave to hold the rows' effects back.
+        // GREEN_ON_BASE(characterization): the base places a list's new rows at once, ahead of their layout effects.
+        [Test]
+        public void Given_APassOutsideAWave_When_ANewRowsLayoutEffectRuns_Then_ItReadsTheNewRows()
+        {
+            // Arrange
+            s_ownList = null;
+            using var reconciler = new Reconciler();
+            var empty = ListWithRowsReadingTheirContainer(0);
+            reconciler.Reconcile(_root, Array.Empty<VNode>(), empty);
+            s_ownList = List;
+            typeof(FiberVirtualListController)
+                .GetField("_viewportHeight", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(reconciler.Context.VirtualListControllers[List], 200f);
+            var first = ListWithRowsReadingTheirContainer(1);
+            reconciler.Reconcile(_root, empty, first);
+
+            // Act
+            reconciler.Reconcile(_root, first, ListWithRowsReadingTheirContainer(2));
+
+            // Assert
+            Assert.That(s_rowsSeenByRow, Is.EqualTo("a2,b2"));
+        }
+
         // GREEN_ON_BASE(characterization): the base renders each scroll's range where the scroll is made, so nothing
         // waits to be counted against the nested-update limit.
         [Test]

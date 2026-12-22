@@ -374,8 +374,7 @@ namespace Velvet
         internal static void RemoveChild(VisualElement parent, VisualElement child)
         {
             var container = ContentOf(parent);
-            if (s_current is { Recording: true, Applying: false } pass && pass.ViaQueue > 0
-                && !pass.Created.Contains(container))
+            if (QueuedRemovalPass(container) is { } pass)
             {
                 RequireChildOf(container, child);
                 RecordRemoveChild(pass, child);
@@ -383,6 +382,18 @@ namespace Velvet
             }
             Remove(parent, child);
         }
+
+        // As RemoveChild, for every child.
+        internal static void ClearQueued(VisualElement parent)
+        {
+            var container = ContentOf(parent);
+            if (QueuedRemovalPass(container) is { } pass) RecordClear(pass, container, parent);
+            else Clear(parent);
+        }
+
+        private static ReconcilePass? QueuedRemovalPass(VisualElement container)
+            => s_current is { Recording: true, Applying: false } pass && pass.ViaQueue > 0
+                && !pass.Created.Contains(container) ? pass : null;
 
         internal static void HierarchyRemove(VisualElement parent, VisualElement child)
         {

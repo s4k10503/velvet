@@ -283,7 +283,11 @@ namespace Velvet
             {
                 // Not gated on the tracked range, which cannot say whether rows are held — the reason
                 // _bufferFirstItemIndex exists.
-                using (new ChildListWrites.RemovalOwnerScope(_hostFiber)) ClearRenderedItems();
+                using (new ChildListWrites.RemovalOwnerScope(_hostFiber))
+                {
+                    ReleaseRenderedItems();
+                    _reconciler.ClearRowsForController(_visibleContainer);
+                }
                 _firstRenderedIndex = -1;
                 _lastRenderedIndex = -1;
                 _reconciler.RefreshHasVariantsForController(_visibleContainer);
@@ -754,6 +758,12 @@ namespace Velvet
         // for reuse, so a released row left there can be patched back in by the next pass.
         private void ClearRenderedItems()
         {
+            ReleaseRenderedItems();
+            ChildListWrites.Clear(_visibleContainer);
+        }
+
+        private void ReleaseRenderedItems()
+        {
             for (var i = 0; i < _renderedElements.Length; i++)
             {
                 if (_renderedElements[i] != null)
@@ -761,7 +771,6 @@ namespace Velvet
                     ReleaseRow(_renderedElements[i]);
                 }
             }
-            ChildListWrites.Clear(_visibleContainer);
             _renderedNodes = Array.Empty<VNode>();
             _renderedKeys = Array.Empty<string?>();
             _renderedElements = Array.Empty<VisualElement>();

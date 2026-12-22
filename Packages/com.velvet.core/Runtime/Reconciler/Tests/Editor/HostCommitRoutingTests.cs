@@ -88,8 +88,8 @@ namespace Velvet.Tests
         {
             (typeof(FiberVirtualListController), "RebuildVisibleContainer", typeof(ChildListWrites),
                 new[] { nameof(ChildListWrites.Remove), nameof(ChildListWrites.InsertAtSlot) }),
-            (typeof(FiberZLayerCoordinator), "Realign", typeof(ChildLayoutOrder),
-                new[] { nameof(ChildLayoutOrder.Rebuild) }),
+            // No name listed: any call to the layout-order writer counts.
+            (typeof(FiberZLayerCoordinator), "Realign", typeof(ChildLayoutOrder), Array.Empty<string>()),
         };
 
         [Test]
@@ -107,7 +107,7 @@ namespace Velvet.Tests
                 .SelectMany(site => site.Method!.Body.Instructions
                     .Select(instruction => instruction.Operand as MethodReference)
                     .Where(callee => callee != null && callee.DeclaringType.FullName == site.Site.Writer.FullName
-                        && site.Site.Writes.Contains(callee.Name))
+                        && (site.Site.Writes.Length == 0 || site.Site.Writes.Contains(callee.Name)))
                     .Select(callee => $"{site.Site.Type.Name}.{site.Site.Method} calls {callee!.DeclaringType.Name}.{callee.Name}"))
                 .Distinct()
                 .OrderBy(line => line);
