@@ -128,13 +128,17 @@ def run_parallel(module, jobs):
     return 1 if any(process.returncode for process, _, _ in finished) else 0
 
 
+# In git's own list, and kept: these carry settings, `safe.directory` for one, rather than a repository.
+SETTINGS = {"GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"}
+
+
 def forget_local_git_environment():
     """A git hook's environment can carry `GIT_DIR` and its siblings, under which a suite's
     `git -C <scratch>` acts on the repository they name. Cleared here rather than in `lefthook.yml`,
     so a suite a hook starts needs nothing of its own."""
     listed = subprocess.run(["git", "rev-parse", "--local-env-vars"],
                             capture_output=True, text=True, check=True)
-    for name in listed.stdout.split():
+    for name in set(listed.stdout.split()) - SETTINGS:
         os.environ.pop(name, None)
 
 

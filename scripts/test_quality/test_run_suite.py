@@ -80,6 +80,17 @@ class CountReadingTests(unittest.TestCase):
         self.assertIsNone(run_suite.counted("the check ran\n"))
 
 
+class EnvironmentTests(unittest.TestCase):
+    def test_Given_SettingsPassedToGit_When_TheLocalEnvironmentIsForgotten_Then_TheyStay(self):
+        # Arrange — how the containerised workflows pass `safe.directory`.
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_COUNT": "0"}):
+            # Act
+            run_suite.forget_local_git_environment()
+
+            # Assert
+            self.assertEqual(os.environ.get("GIT_CONFIG_COUNT"), "0")
+
+
 class VerdictTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="run-suite-"))
