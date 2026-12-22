@@ -33,6 +33,9 @@ namespace Velvet
         string? TargetId = null, ComponentFiber? DeclaringFiber = null,
         VisualElement? First = null, VisualElement? Last = null, bool ChildrenPending = false);
 
+    // What rows other code put ahead of a range, and inside it, add to the start and length it is recorded with.
+    internal readonly record struct PortalRangeDrift(int Start, int Length);
+
     // The ranges as recorded. Each target's ranges are listed by start, and every start is held against an offset the
     // target keeps, so a shift of every range on a target moves the offset alone (ShiftOn), and one of the ranges
     // behind a point writes whichever side of the point holds fewer ranges (ShiftBehind). The end of the last range on
@@ -524,7 +527,8 @@ namespace Velvet
 
         // Records which rows the range holds now, so later reads follow them. Called where a Portal's range
         // is final: the end of its mount and of each patch.
-        internal void Anchor(VisualElement placeholder)
+        // drift is DriftOf the range before the change being recorded.
+        internal void Anchor(VisualElement placeholder, PortalRangeDrift drift = default)
         {
             if (!_stored.TryGetValue(placeholder, out var info))
             {
@@ -534,10 +538,25 @@ namespace Velvet
             VisualElement? last = null;
             if (info.Target != null && info.SlotLength > 0)
             {
-                first = ChildListWrites.RowAt(info.Target, info.SlotStart);
-                last = ChildListWrites.RowAt(info.Target, info.SlotStart + info.SlotLength - 1);
+                var start = info.SlotStart + drift.Start;
+                first = ChildListWrites.RowAt(info.Target, start);
+                last = ChildListWrites.RowAt(info.Target, start + info.SlotLength + drift.Length - 1);
             }
             _stored[placeholder] = info with { First = first, Last = last };
+        }
+
+        // How far the rows of a range on a target stand from where it is recorded. The recorded start is left as it is:
+        // the ranges behind are recorded without the other code's row too, and ShiftBehind compares the two. None where
+        // an end is no longer a row of the target, whose index is not the range's.
+        internal static PortalRangeDrift DriftOf(PortalSlotInfo recorded)
+        {
+            var read = Resolve(recorded);
+            var target = recorded.Target!;
+            var endsAreRows = ReferenceEquals(ChildListWrites.RowAt(target, read.SlotStart), read.First)
+                && ReferenceEquals(ChildListWrites.RowAt(target, read.SlotStart + read.SlotLength - 1), read.Last);
+            return endsAreRows
+                ? new PortalRangeDrift(read.SlotStart - recorded.SlotStart, read.SlotLength - recorded.SlotLength)
+                : default;
         }
 
         // The range as it stands for a patch that is about to change its rows, which nothing reads as anchored

@@ -56,6 +56,8 @@ namespace Velvet
         // what the pass takes off again where it applies.
         internal readonly Dictionary<VisualElement, int> PendingContainers = new();
         internal readonly HashSet<VisualElement> Created = new();
+        // The containers a recorded removal threw out of with its row still in place (ChildListWrites.LiveIndex).
+        internal readonly HashSet<VisualElement> Shifted = new();
 
         // Where a wave records several roots' renders into the pass: the index of the first op each run belongs to, and
         // the fiber whose render recorded it. Apply files a failed op under the root of its run where Owners names no
