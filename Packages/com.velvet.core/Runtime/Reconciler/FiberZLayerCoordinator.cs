@@ -380,6 +380,7 @@ namespace Velvet
                 Release(placeholder);
                 Release(real);
                 ChildListWrites.HierarchyRemove(parent, placeholder);
+                ctx.PortalState.Stored.RenameEnds(parent, placeholder, real);
                 MarkPending(ctx, parent);
                 return;
             }
@@ -648,6 +649,7 @@ namespace Velvet
             ctx.ZLayerMembers[real] = new ZLayerMember(placeholder, parent, facts.Z, facts.Order);
             ChildListWrites.HierarchyInsert(parent, ChildListWrites.HierarchyIndexOf(parent, real), placeholder);
             ctx.NoteSlotOccupantChanged(real, placeholder);
+            ctx.PortalState.Stored.RenameEnds(parent, real, placeholder);
             MarkPending(ctx, parent);
         }
 
@@ -659,6 +661,7 @@ namespace Velvet
             var parent = ChildListWrites.ParentOf(placeholder)!;
             Exchange(parent, placeholder, real);
             ctx.NoteSlotOccupantChanged(placeholder, real);
+            ctx.PortalState.Stored.RenameEnds(parent, placeholder, real);
             Retire(ctx, placeholder);
             RetireAnchorOf(ctx, real);
             Release(real);
@@ -1157,6 +1160,7 @@ namespace Velvet
                 Hold(placeholder, Role.Slot, entry.Real);
                 ctx.ZLayerPlaceholders[placeholder] = entry.Real;
                 ChildListWrites.HierarchyAdd(parent, placeholder);
+                ctx.PortalState.Stored.RenameEnds(parent, entry.Real, placeholder);
                 entry.Slot = placeholder;
                 // MUTANT_SURVIVES(equivalent, literal): where SortToDesiredOrder then moves no child, the slots already stand in declared order, so FlowChildren, which each walker reads, gives the sequence the walkers last applied to.
                 changed = true;
@@ -1168,6 +1172,7 @@ namespace Velvet
                 Release(entry.Real);
                 ctx.ZLayerPlaceholders.Remove(entry.Slot);
                 ctx.ZLayerMembers.Remove(entry.Real);
+                ctx.PortalState.Stored.RenameEnds(parent, entry.Slot, entry.Real);
                 entry.Slot = entry.Real;
                 changed = true;
             }
