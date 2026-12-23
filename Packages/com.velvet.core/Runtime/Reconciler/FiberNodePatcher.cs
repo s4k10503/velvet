@@ -691,25 +691,17 @@ namespace Velvet
             if (!patch.Staged) _ctx.HeldPatches.Land(patch.Self);
         }
 
-        // Takes back what the walk noted ahead of a recorded patch that is not going to be written, and returns
-        // whether it may go unwritten. A Motion's may not: the walk has already moved MotionAppliedClasses on to
-        // what the patch writes, and the next diff starts from there.
-        internal bool TryAbandon(in PendingPatch patch)
+        // Takes back what the walk noted ahead of a recorded element or text patch that is not going to be written.
+        internal void Abandon(in PendingPatch patch)
         {
-            if (patch.NewNode is ElementNode)
-            {
-                if (_ctx.VariantGateClasses.TryGetValue(patch.Element, out var gate))
-                {
-                    gate.Reconciled = AsWritten(patch.Element, ((ElementNode)patch.OldNode!).ClassNames);
-                }
-                return true;
-            }
             if (patch.NewNode is TextNode)
             {
                 StyleTextEffectResolver.NoteTextSet(_ctx, patch.Element, ((TextNode)patch.OldNode!).Text);
-                return true;
             }
-            return false;
+            else if (_ctx.VariantGateClasses.TryGetValue(patch.Element, out var gate))
+            {
+                gate.Reconciled = AsWritten(patch.Element, ((ElementNode)patch.OldNode!).ClassNames);
+            }
         }
 
         // The writes a recorded PatchPre makes where the pass applies its ops.

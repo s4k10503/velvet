@@ -1210,11 +1210,11 @@ previous UI. The components that rendered ahead of the suspend, those the pass m
 create no imperative handle for that render, and one that already existed keeps the props it last committed: the
 render retried later runs an effect whose deps changed and creates the handle, and a render of one of them
 alone before then uses those props. Where the suspend leaves the updated component's render uncommitted — a
-boundary that keeps its children shown through a transition, or no boundary — the elements of that component's own
-output that the walk patched in place ahead of the suspend keep what they showed. That does not reach a
-`V.Motion`, an element in a clip-path wrapper or a z layer, which is written as the walk runs, the elements of a
-component rendered ahead of the suspend, or a time-sliced render that suspends after its first slice: those still
-change. A component the pass mounted stays
+boundary that keeps its children shown through a transition, or no boundary — the elements the walk patched in place
+ahead of the suspend keep what they showed, where those patches are all the walk had to write. They are written
+where the walk also added, removed or moved a child, rendered a component, or reached a `V.Motion`. An element in a
+clip-path wrapper or a z layer and the rows of a `V.VirtualList` are written as the walk runs, and a time-sliced
+render that suspends after its first slice writes its earlier slices. A component the pass mounted stays
 mounted. A child of a `V.Portal` the pass mounted suspends after the walk, and
 the render's rows are then in place: the Portal holds none of its children, the Portals mounted behind it in the
 pass mount as they would have, and the retry mounts the children by patching it. A time-sliced render that parked

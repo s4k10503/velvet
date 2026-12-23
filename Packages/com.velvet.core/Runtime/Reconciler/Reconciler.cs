@@ -283,7 +283,7 @@ namespace Velvet
             // diffs from the tree before this one, and its elements have to go on showing that tree.
             catch (FiberSuspendSignal signal) when (ReferenceEquals(signal, FiberSuspendSignal.Instance))
             {
-                DropOwnPatches(recorded);
+                DropRecordedPatches(recorded);
                 throw;
             }
             finally
@@ -426,17 +426,22 @@ namespace Velvet
             ChildListWrites.VerifyTouched();
         }
 
-        // Drops the patches recorded from index for elements of Owner's own output. Those of a component below Owner
-        // are written: that component's render has already become its PreviousTree.
-        private void DropOwnPatches(int from)
+        // Drops what was recorded from index where that is element and text patches alone. Where anything else was
+        // recorded beside them, all of it is written: the walk matched the rows of a changed child list against the new
+        // output, so a list write applied without their patches shows removed content, or one row twice.
+        private void DropRecordedPatches(int from)
         {
             var pass = _ctx.Pass;
             for (var i = from; i < pass.Ops.Count; i++)
             {
                 var op = pass.Ops[i];
-                if (!ReconcilePass.IsPatch(op.Kind) || !ReferenceEquals(op.Fiber, Owner)) continue;
-                var patch = pass.Patches[op.Index];
-                if (patch.Patcher.TryAbandon(patch)) pass.Ops[i] = new ReconcilePass.Op { Kind = ReconcilePass.OpKind.Held };
+                if (!ReconcilePass.IsPatch(op.Kind) || pass.Patches[op.Index].NewNode is not (ElementNode or TextNode)) return;
+            }
+            for (var i = from; i < pass.Ops.Count; i++)
+            {
+                var patch = pass.Patches[pass.Ops[i].Index];
+                patch.Patcher.Abandon(patch);
+                pass.Ops[i] = new ReconcilePass.Op { Kind = ReconcilePass.OpKind.Held };
             }
         }
 

@@ -1,7 +1,7 @@
 ### Fixed
 
 - A render that suspends and is not committed — a transition under a Suspense boundary that keeps its
-  children shown, or a suspend with no boundary above — no longer changes the elements of the updated
-  component's own output that it had already patched in place, so a later render of that component
-  diffs against what they show. A `V.Motion`, an element written as the walk runs, a child component's
-  elements and a time-sliced render that suspends after its first slice still change.
+  children shown, or a suspend with no boundary above — no longer changes the elements it had patched in
+  place, where those patches are all it had to write, so a later render diffs against what they show. A
+  render that also added, removed or moved a child, rendered a child component or reached a `V.Motion`
+  still writes them, as does a time-sliced render that suspends after its first slice.

@@ -350,8 +350,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the merge base writes the patches of a given-up pass; what this pins is
-        // that the elements of a component below the updated one go on matching the tree that component is next
-        // diffed from, which its render in that pass has already replaced.
+        // that the elements of a component rendered ahead of the suspend go on matching the tree that component is
+        // next diffed from, which its render in that pass has already replaced.
         [Test]
         public void Given_AChildComponentAheadOfARevealedPrimary_When_ATransitionSuspendsIt_Then_ItShowsItsPreviousTree()
         {
@@ -364,6 +364,55 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Texts(), Is.EqualTo(ChildTreeText(mounted.Root) + "|value:0"));
+        }
+
+        // GREEN_ON_BASE(characterization): the merge base writes the patches of a given-up pass; what this pins is
+        // that the row surviving a removal shows what the removal left.
+        [Test]
+        public void Given_ARowRemovedAheadOfARevealedPrimary_When_ATransitionSuspendsIt_Then_TheSurvivorIsTheNewRow()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(RowRemovedAheadHostRender, key: "host"));
+            s_start.Invoke(() => s_setKey.Invoke(1));
+
+            // Act
+            FlushTwice(mounted);
+
+            // Assert
+            Assert.That(Texts(), Is.EqualTo("a|value:0"));
+        }
+
+        // GREEN_ON_BASE(characterization): the merge base writes the patches of a given-up pass; what this pins is
+        // that the row ahead of an insert is not left showing what the inserted row shows.
+        [Test]
+        public void Given_ARowInsertedAheadOfARevealedPrimary_When_ATransitionSuspendsIt_Then_NoRowShowsTwice()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(RowInsertedAheadHostRender, key: "host"));
+            s_start.Invoke(() => s_setKey.Invoke(1));
+
+            // Act
+            FlushTwice(mounted);
+
+            // Assert
+            Assert.That(Texts(), Is.EqualTo("x|a|value:0"));
+        }
+
+        // GREEN_ON_BASE(characterization): the merge base writes the patches of a given-up pass; what this pins is
+        // that the last: payload leaves the row an appended row has taken the last place from.
+        [Test]
+        public void Given_ARowAppendedAheadOfARevealedPrimary_When_ATransitionSuspendsIt_Then_OnlyItIsLast()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(RowAppendedAheadHostRender, key: "host"));
+            s_start.Invoke(() => s_setKey.Invoke(1));
+
+            // Act
+            FlushTwice(mounted);
+
+            // Assert
+            var marked = _root.Q<VisualElement>("rows").Children().Select(row => row.ClassListContains("bg-mark"));
+            Assert.That(string.Join("|", marked), Is.EqualTo("False|True"));
         }
 
         // GREEN_ON_BASE(characterization): the merge base already shows the fallback when an urgent update
@@ -652,6 +701,31 @@ namespace Velvet.Tests
                     transition: new StyleTransitionConfig { DurationSec = 0f }),
                 SuspendingBoundary(key),
             });
+        }
+
+        [Component]
+        private static VNode RowRemovedAheadHostRender()
+        {
+            var key = UseTransitionedKey();
+            var rows = key == 0 ? new VNode[] { V.Label(text: "x"), V.Label(text: "a") } : new VNode[] { V.Label(text: "a") };
+            return V.Fragment(children: new VNode[] { V.Div(children: rows), SuspendingBoundary(key) });
+        }
+
+        [Component]
+        private static VNode RowInsertedAheadHostRender()
+        {
+            var key = UseTransitionedKey();
+            var rows = key == 0 ? new VNode[] { V.Label(text: "a") } : new VNode[] { V.Label(text: "x"), V.Label(text: "a") };
+            return V.Fragment(children: new VNode[] { V.Div(children: rows), SuspendingBoundary(key) });
+        }
+
+        [Component]
+        private static VNode RowAppendedAheadHostRender()
+        {
+            var key = UseTransitionedKey();
+            var rows = new VNode[key + 1];
+            for (var i = 0; i < rows.Length; i++) rows[i] = V.Label(className: "last:bg-mark", text: "row");
+            return V.Fragment(children: new VNode[] { V.Div(name: "rows", children: rows), SuspendingBoundary(key) });
         }
 
         // The text of the "child:" label in the previous tree of the fiber that has one, at or below fiber.
