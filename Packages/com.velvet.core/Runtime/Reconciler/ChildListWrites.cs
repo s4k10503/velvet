@@ -801,6 +801,13 @@ namespace Velvet
             return true;
         }
 
+        internal static bool RecordPresence(ComponentFiber? owner, Action write)
+        {
+            if (s_current is not { Recording: true, Applying: false } pass) return false;
+            pass.Ops.Add(new ReconcilePass.Op { Fiber = owner, Write = write, Kind = ReconcilePass.OpKind.Presence });
+            return true;
+        }
+
         // An op recorded while the ops of a wave's pass apply belongs to the root whose op is applying.
         private static void RecordBehindApplyingRoot(ReconcilePass pass)
         {
@@ -926,7 +933,8 @@ namespace Velvet
                 if (op.Container != null && ReferenceEquals(removed.hierarchy.parent, op.Container)) pass.Shifted.Add(op.Container);
             }
             var added = op.Kind == ReconcilePass.OpKind.Insert ? op.Child : null;
-            return FileFailure(pass, added, removed != null ? op.Fiber : null, exception);
+            var owned = removed != null || op.Kind == ReconcilePass.OpKind.Presence;
+            return FileFailure(pass, added, owned ? op.Fiber : null, exception);
         }
 
         private static void ApplyReleased(ReconcilePass pass,
@@ -1153,6 +1161,11 @@ namespace Velvet
                 return;
             }
             if (op.Kind == ReconcilePass.OpKind.Held) return;
+            if (op.Kind == ReconcilePass.OpKind.Presence)
+            {
+                op.Write!();
+                return;
+            }
             if (ReconcilePass.IsPatch(op.Kind))
             {
                 pass.Patches[op.Index].Commit(op.Kind);

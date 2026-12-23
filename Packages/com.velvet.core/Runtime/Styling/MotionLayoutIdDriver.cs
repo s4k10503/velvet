@@ -78,7 +78,7 @@ namespace Velvet
         // from FiberNodePatcher.CommitTail, behind those passes. element.layout still holds the PRE-patch
         // resolved rect at this point (this frame's Yoga pass has not run yet) — capturing it now is the
         // same "read .layout synchronously before the mutation that invalidates it" pattern
-        // GeneralPathReconciler.PinExitingChildOutOfFlow uses for a PopLayout exit. The NEW rect is not
+        // PresencePopLayoutPin.Pin uses for a PopLayout exit. The NEW rect is not
         // trustworthy yet (a reparented/freshly-created element's .layout stays stale until the next
         // Yoga pass — see FiberWrapperElementAppliers's clip-wrapper comment on the same window), so it
         // is captured on this element's own first post-patch GeometryChangedEvent instead.

@@ -2540,13 +2540,11 @@ namespace Velvet
                 var exitCount = CountAnimatedExits(prevCommitted, newKeySet, state);
 
                 // An exit's completion callback normally runs long after this method has returned (a tween's
-                // scheduled timeout, a spring's settled tick). A spring exit whose variant pair touches no
-                // spring-animatable channel (MotionSpringDriver.Create returns null — e.g. an exit variant whose
-                // only delta is a keyword length like `w-auto` or a semantic theme token, neither of which
-                // carries a number to interpolate) completes SYNCHRONOUSLY, from inside the PlayExit call below,
-                // and so does a child's exit wait whose last slot is an inner presence that stops propagating
-                // inside this pass's re-emission of that child
-                // (AnimatePresencePropagateTests.Given_PropagateTurnedOffThenOnMidExit_When_TheInnerPresenceIsWaitedOn_Then_TheOuterChildLeavesOnce).
+                // scheduled timeout, a spring's settled tick). A child's exit wait whose last slot is an inner
+                // presence that stops propagating inside this pass's re-emission of that child completes from inside
+                // the expansion
+                // (AnimatePresencePropagateTests.Given_PropagateTurnedOffThenOnMidExit_When_TheInnerPresenceIsWaitedOn_Then_TheOuterChildLeavesOnce),
+                // and so does a play that completes inside its PlayExit call where no pass is recording the start.
                 // Either reaches the completion before this pass has finished building nextCommitted for every
                 // other key and before its own state.ExitComplete.Clear() further down. Running such a
                 // completion's bookkeeping immediately would have that same Clear() wipe the ExitComplete entry
@@ -2554,8 +2552,9 @@ namespace Velvet
                 // PlayExit, and repeats forever. state.Expanding tracks whether this pass is under way; a
                 // completion that fires meanwhile is queued on the state and, once the pass's bookkeeping has
                 // run, staged to settle after this walk's commit, as Framer Motion settles an exit whose value it
-                // cannot animate: its promise resolves with nothing to wait on (ExitSettlePhase). A
-                // genuinely async completion finds Expanding already false and runs immediately, unchanged.
+                // cannot animate: its promise resolves with nothing to wait on (ExitSettlePhase). A start the
+                // commit runs stages its own (DispatchPresenceExits). A genuinely async completion finds Expanding
+                // already false and runs immediately, unchanged.
                 state.Expanding = true;
                 var tally = new PresencePassTally { AnimatedExitCount = exitCount };
                 var pass = new PresenceExpansion
@@ -3252,10 +3251,10 @@ namespace Velvet
             {
                 _ctx.StyleAnimationScheduler.CancelEnter(ghostMotionElement);
             }
-            if (PopsOutOfFlow(presence, node) && PinExitingChildOutOfFlow(ghostAnchor)
-                && (ReferenceEquals(ghostMotionElement, ghostAnchor) || node is ElementNode))
+            if (PopsOutOfFlow(presence, node))
             {
-                FiberZLayerCoordinator.PinGhost(_ctx, ghostAnchor);
+                var pinsGhost = ReferenceEquals(ghostMotionElement, ghostAnchor) || node is ElementNode;
+                PinExitingGhost(pass.BoundaryFiber, ghostAnchor, pinsGhost);
             }
             var capturedKey = key;
             var capturedState = pass.State;
@@ -3282,6 +3281,17 @@ namespace Velvet
             if (DispatchPresenceExits(in pass, key, ghostAnchor, ghostMotionElement, ghostMotionNode, Settle)) return true;
             playsAnExit = false;
             return false;
+        }
+
+        // Measures where the ghost stands and queues the pin there; an anchor with no finite layout exits in flow.
+        private void PinExitingGhost(ComponentFiber? boundary, VisualElement ghostAnchor, bool pinsGhost)
+        {
+            if (!PresencePopLayoutPin.TryMeasure(ghostAnchor, out var pinned)) return;
+            _ctx.HostCommit.WritePresence(boundary, ghostAnchor, () =>
+            {
+                PresencePopLayoutPin.Pin(ghostAnchor, pinned);
+                if (pinsGhost) FiberZLayerCoordinator.PinGhost(_ctx, ghostAnchor);
+            });
         }
 
         // Reconcile-driven removal: flag the finished exit and re-render the boundary; the next render stops
@@ -3351,10 +3361,22 @@ namespace Velvet
             var exitTarget = variantExit != null ? ghostMotionElement! : ClassicTarget(ghostAnchor, ghostMotionElement);
             // See the completion comment in ExpandAnimatePresenceInline: a completion that fires while this
             // presence is expanding, from inside one of the PlayExit calls below or from an inner presence settling
-            // during an expansion of its own, is queued instead of run inline.
+            // during an expansion of its own, is queued instead of run inline. One that fires from inside the start
+            // below as the commit runs it (a play that animates nothing completes in its Play call) is staged as
+            // those are: run inline it would settle ahead of that commit's layout effects.
+            var starting = false;
+            var walkCommit = pass.Walk.Commit;
+            var boundaryFiber = pass.BoundaryFiber;
             void Settled()
             {
                 if (state.Expanding) (state.DeferredCompletions ??= new()).Add((key, runExitComplete));
+                else if (starting && walkCommit != null)
+                {
+                    var pending = new ReconcilerContext.PendingSettle(runExitComplete,
+                        ReconcilerContext.ExitSettlePhase.Promise);
+                    state.PendingSettles[key] = pending;
+                    StagePendingSettle(state, walkCommit, boundaryFiber, key, pending);
+                }
                 else runExitComplete();
             }
 
@@ -3391,30 +3413,41 @@ namespace Velvet
             // holds land on the same terms.
             var landsBeforeExit = exitTransition == null || !StyleAnimationScheduler.TweensOnSwap(exitTransition);
             var landsAfterExit = landsBeforeExit ? null : ghostMotionElement;
-            if (landsBeforeExit && ghostMotionElement != null)
+            _ctx.HostCommit.WritePresence(boundaryFiber, exitTarget, () =>
             {
-                _patcher.LandInlineHold(ghostMotionElement);
-            }
-            if (anchorPlays)
-            {
-                var onExitSwap = variantExit != null
-                    ? _patcher.PlanInlineExit(ghostMotionElement!, ghostMotionNode!.ClassNames, variantExit.ExitToClasses)
-                    : null;
-                // For a variant exit the From classes ARE the resting variants[animate]; if this exit is
-                // cancelled (the key is re-added before it finishes) the element must return to that resting
-                // variant rather than be left without it (interrupt handling).
-                _ctx.StyleAnimationScheduler.PlayExit(exitTarget, exitTransition, exitWait.CompleteAnchor,
-                    restoreFromOnCancel: variantExit != null, additionalDelaySec: staggerSec + anchorStart.Sec,
-                    onSwap: onExitSwap, waitSec: anchorStart.WaitSec);
-            }
-            if (landsAfterExit != null)
-            {
-                _patcher.LandInlineHold(landsAfterExit);
-            }
-            foreach (var exit in descendants)
-            {
-                PlayDescendantExit(exit, exitWait, staggerSec);
-            }
+                starting = true;
+                try
+                {
+                    if (landsBeforeExit && ghostMotionElement != null)
+                    {
+                        _patcher.LandInlineHold(ghostMotionElement);
+                    }
+                    if (anchorPlays)
+                    {
+                        var onExitSwap = variantExit != null
+                            ? _patcher.PlanInlineExit(ghostMotionElement!, ghostMotionNode!.ClassNames, variantExit.ExitToClasses)
+                            : null;
+                        // For a variant exit the From classes ARE the resting variants[animate]; if this exit is
+                        // cancelled (the key is re-added before it finishes) the element must return to that resting
+                        // variant rather than be left without it (interrupt handling).
+                        _ctx.StyleAnimationScheduler.PlayExit(exitTarget, exitTransition, exitWait.CompleteAnchor,
+                            restoreFromOnCancel: variantExit != null, additionalDelaySec: staggerSec + anchorStart.Sec,
+                            onSwap: onExitSwap, waitSec: anchorStart.WaitSec);
+                    }
+                    if (landsAfterExit != null)
+                    {
+                        _patcher.LandInlineHold(landsAfterExit);
+                    }
+                    foreach (var exit in descendants)
+                    {
+                        PlayDescendantExit(exit, exitWait, staggerSec);
+                    }
+                }
+                finally
+                {
+                    starting = false;
+                }
+            });
             return true;
         }
 
@@ -3496,8 +3529,9 @@ namespace Velvet
             // explicitly animate) apart from every OTHER Motion the emission below might create.
             var motion = FiberNodeFactory.FindFirstMotionDescendant(node);
             state.LeavingMounts.Remove(key);
+            var restore = RestorePinnedReentry(in pass, key, node, motion);
             var site = LiveEntrySite(in pass, key);
-            var anchor = EmitPresenceChildAsAnchor(in site, node, motion, key, out var motionElement,
+            var anchor = EmitPresenceReentry(in site, (node, key), motion, restore, out var motionElement,
                 out var anchorEmission);
             // Same memo discipline as the ghost path: record when this emission resolved the
             // element (create or genuine patch), fall back to the memo when a no-op re-render's
@@ -3535,13 +3569,12 @@ namespace Velvet
                 }
                 if (wasExiting)
                 {
-                    CancelInterruptedPresenceExit(anchor, motionElement, motion, presence, node);
+                    CancelInterruptedPresenceExit(anchor, motionElement, motion);
                     MotionLayoutIdDriver.Present(anchor, _ctx);
                 }
                 else if (wasExitComplete)
                 {
-                    RestoreAfterCompletedPresenceExit(anchor, motionElement, motion, presence, node,
-                        freshReplacement);
+                    RestoreReentryNotQueued(restore, anchor, motionElement, motion);
                 }
                 if (wasExiting || wasExitComplete)
                 {
@@ -3628,6 +3661,61 @@ namespace Velvet
             RemovePresenceCommittedEntry(state.Committed, key);
         }
 
+        // Returns a PopLayout ghost to the flow as its key comes back. Queued ahead of the re-added child's
+        // emission, so the patches that emission records apply over what this writes.
+        private PinnedRestore? RestorePinnedReentry(
+            in PresenceExpansion pass, string key, VNode node, MotionNode? motion)
+        {
+            var state = pass.State;
+            var completed = state.ExitComplete.Contains(key);
+            if (pass.Walk.Commit == null || !(completed || state.Exiting.Contains(key))
+                || !PopsOutOfFlow(pass.Presence, node))
+            {
+                return null;
+            }
+            // A ghost that left the tree is not the element this re-entry mounts.
+            if (!state.ExitAnchors.TryGetValue(key, out var ghost)) return null;
+            if (ChildListWrites.ParentOf(ghost) == null) return null;
+            var restore = new PinnedRestore(ghost);
+            var classNames = (node as BaseElementNode)?.ClassNames;
+            var motionElement = state.MotionElements.GetValueOrDefault(key);
+            _ctx.HostCommit.WritePresence(pass.BoundaryFiber, ghost, () =>
+            {
+                if (restore.Abandoned) return;
+                FiberZLayerCoordinator.UnpinGhost(_ctx, ghost);
+                // The ghost's OWN class list, not motion's: the pin went on this keyed child's top-level element,
+                // which for a Div wrapping a Motion (the z-managed shape) has a different class list.
+                PresencePopLayoutPin.Restore(ghost, classNames);
+                // Behind the restore, which clears slots a resting pose writes.
+                if (completed) RestoreAfterCompletedPresenceExit(ghost, motionElement, motion);
+            });
+            return restore;
+        }
+
+        // A completed exit's re-entry that RestorePinnedReentry has not queued the restore of.
+        private void RestoreReentryNotQueued(
+            PinnedRestore? restore, VisualElement anchor, VisualElement? motionElement, MotionNode? motion)
+        {
+            if (restore != null && ReferenceEquals(restore.Ghost, anchor)) return;
+            RestoreAfterCompletedPresenceExit(anchor, motionElement, motion);
+        }
+
+        private VisualElement? EmitPresenceReentry(
+            in PresenceChildSite site, (VNode Node, string Key) child, MotionNode? motion, PinnedRestore? restore,
+            out VisualElement? motionElement, out AnchorEmission anchorEmission)
+        {
+            try
+            {
+                return EmitPresenceChildAsAnchor(in site, child.Node, motion, child.Key, out motionElement, out anchorEmission);
+            }
+            catch
+            {
+                // A re-entry that unwinds leaves its ghost exiting, and pinned.
+                if (restore != null) restore.Abandoned = true;
+                throw;
+            }
+        }
+
         // A re-entry's half of the descendant exits StartPresenceExit started. A variant exit returns to the
         // resting pose the re-added child's reconcile recorded, as CancelInterruptedPresenceExit's does for the
         // anchor: one still playing through its cancel, one that completed by hand, since nothing is left to
@@ -3677,9 +3765,7 @@ namespace Velvet
         private void CancelInterruptedPresenceExit(
             VisualElement anchor,
             VisualElement? motionElement,
-            MotionNode? motion,
-            AnimatePresenceNode presence,
-            VNode node)
+            MotionNode? motion)
         {
             // The re-added node was reconciled onto the element before this runs, so the variant exit's cancel
             // restores the resting classes that reconcile recorded rather than the ones the exit started from.
@@ -3704,15 +3790,6 @@ namespace Velvet
             {
                 _patcher.RestoreInlineAfterExit(motionElement, motion?.ClassNames);
             }
-            if (PopsOutOfFlow(presence, node))
-            {
-                FiberZLayerCoordinator.UnpinGhost(_ctx, anchor);
-                // The anchor's OWN class list, not motion's: PinExitingChildOutOfFlow pinned
-                // `anchor` (this keyed child's own top-level element), which for a Div wrapping
-                // a Motion (the z-managed shape) is a DIFFERENT element — with a different
-                // class list — than the nested Motion FindFirstMotionDescendant resolved.
-                RestorePopLayoutChildToFlow(anchor, (node as BaseElementNode)?.ClassNames);
-            }
         }
 
         // A COMPLETED exit's re-entry (the drop render was preempted) reproduces a still-attached element
@@ -3722,20 +3799,8 @@ namespace Velvet
         private void RestoreAfterCompletedPresenceExit(
             VisualElement anchor,
             VisualElement? motionElement,
-            MotionNode? motion,
-            AnimatePresenceNode presence,
-            VNode node,
-            bool freshReplacement)
+            MotionNode? motion)
         {
-            if (PopsOutOfFlow(presence, node) && !freshReplacement)
-            {
-                FiberZLayerCoordinator.UnpinGhost(_ctx, anchor);
-                // The out-of-flow pin outlives its exit (only the drop would have removed the
-                // element). Skipped for a fresh replacement: the pin lives on the discarded
-                // ghost, and nulling a never-pinned element's geometry slots would erase
-                // resolver-applied inline values a transparent-wrapper child cannot re-resolve.
-                RestorePopLayoutChildToFlow(anchor, (node as BaseElementNode)?.ClassNames);
-            }
             var completedExit = TryResolveVariantExit(motion);
             if (completedExit == null)
             {
@@ -3778,8 +3843,7 @@ namespace Velvet
                 if ((!pass.FirstRender || presence.Initial) && motion?.EnterOnMount != false
                     && !_ctx.ComponentContextStack.Get(MotionContext.EntersWithheld))
                 {
-                    DispatchPresenceEnter(motion, anchor, motionElement, wasExiting, playDelaySec,
-                        pass.BoundaryFiber);
+                    DispatchPresenceEnter(in pass, motion, anchor, motionElement, wasExiting, playDelaySec);
                 }
                 else
                 {
@@ -3818,8 +3882,8 @@ namespace Velvet
 
         // What StyleAnimationScheduler is handed, rather than the user's own delegate: a play whose
         // duration is zero — StyleTransitionConfig.None is one — completes inside the Play* call that
-        // starts it (StyleAnimationScheduler.ValidateDuration), and the enter dispatches make that call
-        // from inside the pass.
+        // starts it (StyleAnimationScheduler.ValidateDuration), and that call is made inside a reconcile: by the
+        // create path as it walks, and by a presence's enter dispatch as the pass applies.
         internal static Action? ContainedEnterComplete(MotionNode motion)
             => motion.OnEnterComplete == null ? null : () => InvokeEnterComplete(motion);
 
@@ -3836,12 +3900,12 @@ namespace Velvet
         // kept alive, and replaying initial→animate here would re-seed the declared initial pose (a jump) and
         // restart the full enter duration from it.
         private void DispatchPresenceEnter(
+            in PresenceExpansion pass,
             MotionNode motion,
             VisualElement anchor,
             VisualElement? motionElement,
             bool wasExiting,
-            float staggerDelaySec,
-            ComponentFiber? boundaryFiber)
+            float staggerDelaySec)
         {
             // Resolved as FiberNodeFactory.ResolveMountEnter resolves them, so an anchor inheriting its labels from
             // the Motion above the presence is a variant Motion here too.
@@ -3858,28 +3922,36 @@ namespace Velvet
                 // resting state).
                 // The enter cancels the pose swap a label change started in this render, whatever its transition,
                 // and with it the onSwap that would write the swap's held inline values, so they land first.
-                _patcher.LandInlineHold(motionElement!);
-                var onSwap = _patcher.HoldInlineForEnter(motionElement!, motion.ClassNames, fromClasses!,
-                    enterTransition);
-                _ctx.StyleAnimationScheduler.PlayVariantEnter(motionElement, fromClasses, toClasses,
-                    enterTransition, ContainedEnterComplete(motion), staggerDelaySec, onSwap,
-                    playback: MotionVariantResolver.PlaybackForChildren(motion, stack.Get(MotionContext.Playback)));
+                // Resolved here rather than in the commit, while the Motion context that decides it is on the stack.
+                var playback = MotionVariantResolver.PlaybackForChildren(motion, stack.Get(MotionContext.Playback));
+                _ctx.HostCommit.WritePresence(pass.BoundaryFiber, motionElement!, () =>
+                {
+                    _patcher.LandInlineHold(motionElement!);
+                    var onSwap = _patcher.HoldInlineForEnter(motionElement!, motion.ClassNames, fromClasses!,
+                        enterTransition);
+                    _ctx.StyleAnimationScheduler.PlayVariantEnter(motionElement, fromClasses, toClasses,
+                        enterTransition, ContainedEnterComplete(motion), staggerDelaySec, onSwap,
+                        playback: playback);
+                });
             }
             else if (isVariantMotion)
             {
                 // Variant Motion without `initial`, or one whose exit was cancelled: rest at the animate pose.
-                _ctx.CompleteEnterAfterThePass(motion, boundaryFiber);
+                _ctx.CompleteEnterAfterThePass(motion, pass.BoundaryFiber);
             }
             else
             {
                 // As for the variant enter above; of the classic enters, only a timed tween cancels it.
                 var target = ClassicTarget(anchor, motionElement);
-                if (motion.Transition != null && StyleAnimationScheduler.TweensOnSwap(motion.Transition))
+                _ctx.HostCommit.WritePresence(pass.BoundaryFiber, target, () =>
                 {
-                    _patcher.LandInlineHold(target);
-                }
-                _ctx.StyleAnimationScheduler.PlayEnter(target, motion.Transition,
-                    ContainedEnterComplete(motion), staggerDelaySec);
+                    if (motion.Transition != null && StyleAnimationScheduler.TweensOnSwap(motion.Transition))
+                    {
+                        _patcher.LandInlineHold(target);
+                    }
+                    _ctx.StyleAnimationScheduler.PlayEnter(target, motion.Transition,
+                        ContainedEnterComplete(motion), staggerDelaySec);
+                });
             }
         }
 
@@ -3925,96 +3997,6 @@ namespace Velvet
         // child's ref resolves to, which a Fragment's never does.
         private static bool PopsOutOfFlow(AnimatePresenceNode presence, VNode node)
             => presence.Mode == AnimatePresenceMode.PopLayout && node is not FragmentNode;
-
-        // AnimatePresenceMode.PopLayout: the instant a child's exit starts, pull it out of layout flow and pin
-        // it via absolute positioning at the last rect Yoga resolved for it in-flow (anchor.layout is parent-
-        // relative), so still-present siblings reflow into its place immediately while the exit animation
-        // finishes on top. Skipped when any component is non-finite (an EditMode pass with no forced layout
-        // leaves `.layout` at NaN) — the child then degrades to a normal in-flow exit rather than being pinned
-        // to garbage coordinates.
-        //
-        // layout.x/y is a flow-resolved position that already bakes in the child's own leading margin (an
-        // explicit m-* utility, or the inter-child margin StyleGapManipulator writes for gap-*) — the box
-        // simply renders shifted by that margin. Absolute positioning keeps the margin active too (UI Toolkit
-        // offsets the border box by left/top AND the still-set margin, matching CSS), so pinning at the raw
-        // layout rect would apply the same margin twice and jump the child by it the instant the exit starts.
-        // Subtracting the resolved margin back out of left/top cancels exactly that double count, so the
-        // pinned rect reproduces the in-flow position pixel for pixel.
-        private static bool PinExitingChildOutOfFlow(VisualElement anchor)
-        {
-            var rect = anchor.layout;
-            if (!float.IsFinite(rect.x) || !float.IsFinite(rect.y)
-                || !float.IsFinite(rect.width) || !float.IsFinite(rect.height))
-            {
-                return false;
-            }
-
-            var resolved = anchor.resolvedStyle;
-            var marginLeft = resolved.marginLeft;
-            var marginTop = resolved.marginTop;
-
-            anchor.style.position = Position.Absolute;
-            anchor.style.left = rect.x - marginLeft;
-            anchor.style.top = rect.y - marginTop;
-            anchor.style.width = rect.width;
-            anchor.style.height = rect.height;
-            return true;
-        }
-
-        // Reverses PinExitingChildOutOfFlow when a PopLayout exit is cancelled (its key re-added before the
-        // exit finished): clears the same five inline styles back to StyleKeyword.Null so the child rejoins
-        // its parent's normal layout flow. A no-op (harmless) when the exit was never pinned (non-finite
-        // layout at exit-start), since clearing an already-null style is idempotent.
-        //
-        // Nulling width/height erases whatever geometry a resolver-applied arbitrary-value class (w-[..],
-        // h-[..]) owns — those live in the SAME inline slots this method clears and have no USS rule to fall
-        // back to, unlike a named utility (w-full) whose class rule keeps applying underneath. classNames is
-        // the re-added ANCHOR's OWN class array (not anchor.GetClasses(): arbitrary-value tokens resolve
-        // straight to inline style and are deliberately never added to the USS class list, so the element's
-        // class list itself never contains them) — the anchor's own declared classes, not necessarily the
-        // Motion's: PinExitingChildOutOfFlow always pins the ANCHOR (the keyed child's own top-level
-        // element), which for a z-managed presence child wrapping a Motion in a Div is the Div, with its own,
-        // separate class list from the nested Motion's. The caller resolves it from the CURRENT node —
-        // already patched by EmitPresenceChild, which runs before this restore — so a re-add that also
-        // changed props re-applies the new value rather than a stale pre-pin one.
-        //
-        // CancelExit (the caller's previous statement) deliberately leaves transition-property: all /
-        // transition-duration active on this exact element so the variant's OWN reversal (e.g. opacity
-        // fading back toward its resting value) keeps interpolating instead of popping. This geometry fixup
-        // is bookkeeping, not an animated property, but with that transition still live any value it passes
-        // through — including the Null this method itself writes before re-asserting the resting one — is
-        // just as eligible to animate, so the position/left/top/width/height correction would visibly tween
-        // in on top of the resting geometry instead of landing on it immediately. Suspending the transition
-        // for exactly this method's writes and restoring it immediately after keeps the reversal (which never
-        // touches these five properties) running untouched while the geometry itself snaps.
-        private static void RestorePopLayoutChildToFlow(VisualElement anchor, string[]? classNames)
-        {
-            var savedProperty = anchor.style.transitionProperty;
-            var savedDuration = anchor.style.transitionDuration;
-            var savedTimingFunction = anchor.style.transitionTimingFunction;
-            var savedDelay = anchor.style.transitionDelay;
-            anchor.style.transitionProperty = StyleKeyword.Null;
-            anchor.style.transitionDuration = StyleKeyword.Null;
-            anchor.style.transitionTimingFunction = StyleKeyword.Null;
-            anchor.style.transitionDelay = StyleKeyword.Null;
-
-            anchor.style.position = StyleKeyword.Null;
-            anchor.style.left = StyleKeyword.Null;
-            anchor.style.top = StyleKeyword.Null;
-            anchor.style.width = StyleKeyword.Null;
-            anchor.style.height = StyleKeyword.Null;
-            // A clip wrapper is handed its inner's classNames. Reapplied to the inner, the values that place or
-            // size it land back on the wrapper and the rest stay on the inner.
-            if (classNames != null)
-            {
-                FiberNodePatcher.ReapplyArbitraryValues(ClipPathLayoutBox.InnerOf(anchor), classNames);
-            }
-
-            anchor.style.transitionProperty = savedProperty;
-            anchor.style.transitionDuration = savedDuration;
-            anchor.style.transitionTimingFunction = savedTimingFunction;
-            anchor.style.transitionDelay = savedDelay;
-        }
 
         // DisposeExitedGhostFibers for a walk, once it is known to commit; one whose removals never run puts the
         // anchor back.
@@ -4077,7 +4059,7 @@ namespace Velvet
                 // joins its parent at the post-pass drain (FiberZLayerCoordinator), which has not run yet at
                 // this exact synchronous point — and every caller of this method dispatches enter/exit
                 // animation and PopLayout pinning against the returned anchor, so resolving through the
-                // registry here means the REAL element is what tweens (and what PinExitingChildOutOfFlow
+                // registry here means the REAL element is what tweens (and what PresencePopLayoutPin.Pin
                 // pins) instead of a zero-size proxy. FiberZLayerCoordinator.OnCreated registers the pair the
                 // instant the placeholder is created, so a brand-new mount resolves here too.
                 return _ctx.ZLayerPlaceholders.TryGetValue(committed, out var real) ? real : committed;
@@ -4164,6 +4146,14 @@ namespace Velvet
             // How long the anchor's own enter waits: its stagger slot, or the end of its children's plays where it
             // waits for them.
             internal float PlayDelaySec { get; init; }
+        }
+
+        // The restore RestorePinnedReentry queued, and the ghost it is for.
+        private sealed class PinnedRestore
+        {
+            internal PinnedRestore(VisualElement ghost) => Ghost = ghost;
+            internal VisualElement Ghost { get; }
+            internal bool Abandoned { get; set; }
         }
 
         // Where a keyed child is emitted and on what terms: the state its roots are recorded in (null on the

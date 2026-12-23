@@ -9,7 +9,8 @@ namespace Velvet
     // ChildElementPlacement and NodePatchWalk call no child-list writer of their own (HostCommitRoutingTests), though a
     // method they call can. The inserts, the moves and the removals among them are recorded into a container the pass
     // did not create and applied where FinishPass starts (ChildListWrites owns which, and the reads that answer
-    // meanwhile); every other op applies where it is called.
+    // meanwhile), and a presence write (WritePresence) is recorded among them; every other op applies where it is
+    // called.
     internal sealed class HostCommitQueue
     {
         private readonly ReconcilerContext _ctx;
@@ -197,6 +198,31 @@ namespace Velvet
         {
             if (_ctx.DeferDrainLayoutEffects && ChildListWrites.RecordRealign(parent)) return;
             ChildLayoutOrder.RebuildInLiveOrder(parent);
+        }
+
+        // A presence's host write on element: an exit or enter start, or a PopLayout pin or its restore. Recorded behind
+        // the pass's earlier writes and run as the pass applies them, and run at once where no pass is recording. A
+        // recorded one is dropped where element is cleaned after it was recorded, as a held patch is, and runs on the
+        // render lane it was recorded on. What it throws is captured from owner.
+        internal void WritePresence(ComponentFiber? owner, VisualElement element, System.Action write)
+        {
+            var serial = _ctx.CleanupSerial;
+            var lane = FiberWorkLoop.RenderLane;
+            void Apply()
+            {
+                if (_ctx.CleanedSince(element, serial)) return;
+                var applying = FiberWorkLoop.RenderLane;
+                FiberWorkLoop.RenderLane = lane;
+                try
+                {
+                    write();
+                }
+                finally
+                {
+                    FiberWorkLoop.RenderLane = applying;
+                }
+            }
+            if (!ChildListWrites.RecordPresence(owner, Apply)) write();
         }
 
         // Ends the pass's recording where FinishPass starts: what the pass recorded goes to the live lists, whether its
