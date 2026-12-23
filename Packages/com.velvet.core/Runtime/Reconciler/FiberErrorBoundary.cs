@@ -322,9 +322,13 @@ namespace Velvet
                 TakeDuringTheSwap(fiber, throwingFiber, exception);
                 return true;
             }
-            // The retry of a fallback that has not committed is still the render that caught, so what its content
-            // throws passes over this boundary as it does at the catch.
-            if (isRenderError && !fiber.IsMountRoot && fiber.CatchUnreported && fiber.CaughtError != null) return false;
+            // Until a fallback commits, its render is still the one that caught, a retry after a suspend or the first one
+            // for an error a commit captured, so what its content throws passes over this boundary as at the catch.
+            if (isRenderError && !fiber.IsMountRoot && fiber.CatchUnreported && fiber.CaughtError != null)
+            {
+                HandTheTakedownAbove(fiber);
+                return false;
+            }
             if (isRenderError && fiber.CatchesInTheWalk) return CatchInTheWalk(fiber, throwingFiber, exception);
             if (FiberExecutionContext.IsSet) return SwapInTheFallback(fiber, throwingFiber, exception, isRenderError);
             // A failure delivered with no entry on the stack (a UseFrame callback's, say) opens one, since the swap
@@ -534,6 +538,18 @@ namespace Velvet
             var failure = boundary.FallbackReconcileFailure;
             boundary.FallbackReconcileFailure = null;
             return failure;
+        }
+
+        // What waits on a boundary whose fallback never commits is what taking its children down threw, which React,
+        // deleting those children with the boundary, captures from above it. The error it caught goes with it.
+        private static void HandTheTakedownAbove(ComponentFiber boundary)
+        {
+            var taken = TakeTheSwapsCaptures(boundary.Reconciler!.Context, boundary, (0, 0));
+            if (taken == null) return;
+            foreach (var (error, info) in taken)
+            {
+                ComponentBoundarySearch.CaptureAt(boundary.Parent, boundary.Parent, error, info);
+            }
         }
 
         // An error that is not a render of the fallback's content — a cleanup or a ref of what the swap removes or

@@ -1548,5 +1548,80 @@ namespace Velvet.Tests
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("| caught:B:layout:one caught:B:layout:two"));
         }
+
+        [Component(IsErrorBoundary = true, DisplayName = "B")]
+        private static VNode FallsBackToAReadThatThenThrowsOverADetachThrower()
+        {
+            var (throws, _) = EventLog.UseState("Throws", false);
+            Hooks.UseFallback(_ => V.Component(ThrowsOnceAfterThePendingRead, key: "fallback"));
+            return V.Fragment(
+                V.Custom<FirstDetachThrower>(name: "T", key: "thrower"),
+                V.Component(ThrowsInRenderWhen, throws, key: "child"));
+        }
+
+        [Component(IsErrorBoundary = true, DisplayName = "O")]
+        private static VNode AboveABoundaryWhoseRetryThrowsOverADetachThrower()
+        {
+            Hooks.UseFallback(_ => V.Label(text: "outer"));
+            return V.Component(FallsBackToAReadThatThenThrowsOverADetachThrower, key: "b");
+        }
+
+        [Test]
+        public void Given_ABoundaryWhoseSuspendedFallbacksSwapTookADetachError_When_TheFallbacksContentThrowsOnTheRetry_Then_TheBoundaryAboveReportsBoth()
+        {
+            // Arrange
+            var log = new EventLog();
+            s_pendingRead = new VelvetTaskCompletionSource<int>();
+            s_retryThrown = false;
+            using var mounted = Mount(log, V.Component(AboveABoundaryWhoseRetryThrowsOverADetachThrower, key: "o"));
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Throws").Invoke(true);
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+            s_pendingRead.TrySetResult(1);
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("caught:O:render:Fallback caught:O:detach:T"));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ThrowsAsAFallbackEveryTime()
+            => throw new InvalidOperationException("render:Fallback");
+
+        [Component(IsErrorBoundary = true, DisplayName = "B")]
+        private static VNode FallsBackToAThrowerForALayoutErrorOverADetachThrower()
+        {
+            var (throws, _) = EventLog.UseState("Throws", false);
+            Hooks.UseFallback(_ => V.Component(ThrowsAsAFallbackEveryTime, key: "fallback"));
+            return V.Fragment(
+                V.Custom<FirstDetachThrower>(name: "T", key: "thrower"),
+                V.Component(ThrowsOnceFromALayoutEffectNamed, throws ? "child" : null, key: "child"));
+        }
+
+        [Component(IsErrorBoundary = true, DisplayName = "O")]
+        private static VNode AboveABoundaryWhoseCapturedCatchFallbackThrows()
+        {
+            Hooks.UseFallback(_ => V.Label(text: "outer"));
+            return V.Component(FallsBackToAThrowerForALayoutErrorOverADetachThrower, key: "b");
+        }
+
+        [Test]
+        public void Given_ABoundaryShowingAFallbackForACapturedError_When_TheFallbacksContentThrowsAsItFirstRenders_Then_TheBoundaryAboveReportsThatErrorAndTheTakedowns()
+        {
+            // Arrange
+            var log = new EventLog();
+            s_thrownFromLayout.Clear();
+            using var mounted = Mount(log, V.Component(AboveABoundaryWhoseCapturedCatchFallbackThrows, key: "o"));
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Throws").Invoke(true);
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("caught:O:render:Fallback caught:O:detach:T"));
+        }
     }
 }
