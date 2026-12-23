@@ -681,7 +681,7 @@ namespace Velvet
 
         // Whether the element was cleaned (and so maybe pooled and rented again) since the op was recorded: the cleanup
         // writes at once, so a staged write behind it would land on whatever the element is now.
-        internal bool CleanedSince(in PendingPatch patch) => CleanedSince(patch.Element, patch.Serial);
+        internal bool CleanedSince(in PendingPatch patch) => _ctx.CleanedSince(patch.Element, patch.Serial);
 
         internal ComponentFiber? WalkedComponent => _ctx.FiberStack.Current;
 
@@ -689,15 +689,6 @@ namespace Velvet
         private void LandHeldUnlessStaged(in SelfPatch patch)
         {
             if (!patch.Staged) _ctx.HeldPatches.Land(patch.Self);
-        }
-
-        private bool CleanedSince(VisualElement element, int serial)
-        {
-            if (_ctx.IsDisposed)
-            {
-                return true;
-            }
-            return _ctx.CleanedElements.TryGetValue(element, out var cleaned) && cleaned > serial;
         }
 
         // The writes a recorded PatchPre makes where the pass applies its ops.
@@ -768,7 +759,7 @@ namespace Velvet
         // is composed from the tables the applied halves left, which the walk could not read while they were pending.
         internal void CommitStacking(in ReconcilerContext.QueuedSettle entry)
         {
-            if (CleanedSince(entry.Real, entry.Serial))
+            if (_ctx.CleanedSince(entry.Real, entry.Serial))
             {
                 return;
             }
@@ -878,8 +869,8 @@ namespace Velvet
             // layoutId (its correction is parent surgery too, and its tail already records separately). A staged
             // half's landing of the running play's named properties waits for its recorded first half, which
             // CommitPre replays ahead of the class sync it times. Nor is a Motion of a presence child that returns from
-            // an exit staged: the walk cancels that exit, or plays the child's enter, once the child is patched, and a
-            // swap starting at the commit would come behind those.
+            // an exit staged: the walk cancels that exit once the child is patched, and a swap starting at the commit
+            // would come behind the cancel.
             patch.Staged = ReferenceEquals(patch.Self, patch.Element) && ReferenceEquals(patch.Slot, patch.Element)
                 && !_ctx.ClipPathBindings.ContainsKey(element) && !StyleClipPathClass.WantsClipWrapper(appliedNew)
                 && oldNode.LayoutId == null && newNode.LayoutId == null
@@ -895,12 +886,8 @@ namespace Velvet
                 new MotionAppliedClassSet(appliedNew, newVariantClasses), playedTransition, extraDelaySec);
             if (onSwap != null && patch.Staged)
             {
-                // A patch that creates an inline hold keeps the immediate path: the play the recorded second
-                // half would start registers the hold's swap as the element's pending enter, and a presence
-                // enter dispatch later in this same walk completes an instant enter off that registration
-                // (its completion callback reads IsSwapPending for the hold), so registering it at the commit
-                // would invert the order the dispatch reads. The landing deferred above runs here instead;
-                // it reads the pending-enter state the hold resolution only reads too, and writes values the
+                // A patch that creates an inline hold keeps the immediate path. The landing deferred above runs here
+                // instead; it reads the pending-enter state the hold resolution only reads too, and writes values the
                 // hold's class arrays do not depend on, so the swap of their order is inert.
                 patch.Staged = false;
                 _ctx.HeldPatches.Land(element);

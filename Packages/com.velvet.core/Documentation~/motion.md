@@ -220,8 +220,8 @@ V.AnimatePresence(mode: AnimatePresenceMode.PopLayout, children: items);
 Framer's `mode="popLayout"`: the exiting child is pinned **out of flow** (absolute, at its last
 laid-out rect, margins accounted for) so surviving siblings reflow *immediately* while the ghost
 plays its exit in place. The pin, and the restore that returns the child to its slot if its key
-comes back, are applied where those starts are. The `gap-*` / `grid-cols-*` / `divide-*` emulations skip pinned ghosts
-in their index math, so spacing recomputes as if the child were already gone. A keyed `V.Fragment` is not
+comes back, are applied where those starts are. The `gap-*` / `grid-cols-*` /
+`divide-*` emulations skip pinned ghosts in their index math, so spacing recomputes as if the child were already gone. A keyed `V.Fragment` is not
 pinned and exits in flow, as under Framer's `popLayout`. A pinned ghost paints over the survivors that reflow into
 its rect, as a positioned element paints over in-flow ones: it moves into its parent's front layer
 ([styling-z-index.md](styling-z-index.md)) for the length of its exit, leaving a placeholder at its slot, and returns to

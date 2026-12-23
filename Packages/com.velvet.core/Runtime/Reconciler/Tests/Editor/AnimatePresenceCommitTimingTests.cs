@@ -1,3 +1,4 @@
+using System;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
@@ -8,7 +9,8 @@ namespace Velvet.Tests
     /// Pins that a presence's starts wait for the pass to apply its writes rather than run while it renders: a component
     /// rendered after the presence row, in the same pass, reads what the pass has started so far. An exit start is
     /// read from the leaving child's element, which a started exit puts its exit-from class on; an enter start
-    /// from the entering child's completion callback, which its zero-duration enter fires inside the play.
+    /// from the entering child's completion callback, which its zero-duration enter fires inside the play. A
+    /// child the pass adds and then takes down again is played no enter.
     /// </summary>
     [TestFixture]
     internal sealed class AnimatePresenceCommitTimingTests
@@ -84,6 +86,49 @@ namespace Velvet.Tests
 
             // Assert — a probe that never rendered the change reads -1.
             Assert.That(s_enterCompletesReadInRender, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_AChildAddedInARender_When_ABoundaryCatchDiscardsThatRender_Then_ItsEnterNeverCompletes()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(BoundaryHostRender, key: "host"),
+                new MountOptions { OnCaughtError = (_, _) => { } });
+            mounted.DrainForTest();
+            s_generation = 1;
+
+            // Act — the sibling after the presence throws, so the boundary takes down the child the presence added.
+            s_hostFiber.ScheduleRerenderForTest(FiberUpdatePriority.Normal);
+            mounted.DrainForTest();
+
+            // Assert — a boundary that caught nothing reads -1.
+            Assert.That(_root.Q("caught") != null ? s_enterCompletes : -1, Is.EqualTo(0));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ThrowerRender(ProbeProps props)
+            => props.Generation == 1
+                ? throw new InvalidOperationException("render throw")
+                : V.Label(text: "thrower");
+
+        [Component(Compiler = false)]
+        private static VNode BoundaryHostRender()
+        {
+            s_hostFiber = FiberAmbientStack.Current;
+            var generation = s_generation;
+            var entering = generation == 0
+                ? Array.Empty<VNode>()
+                : new VNode[]
+                {
+                    V.Motion(name: "item-c", key: "c", transition: s_enterConfig,
+                        onEnterComplete: () => s_enterCompletes++,
+                        children: new VNode[] { V.Label(text: "C") }),
+                };
+            return V.ErrorBoundary(_ => V.Label(name: "caught", text: "caught"), new VNode[]
+            {
+                V.AnimatePresence(key: "presence", children: entering),
+                V.Component(ThrowerRender, new ProbeProps(generation), key: "thrower"),
+            });
         }
 
         private sealed record ProbeProps(int Generation);

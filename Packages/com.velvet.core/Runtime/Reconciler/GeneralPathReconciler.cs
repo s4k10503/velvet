@@ -2540,13 +2540,11 @@ namespace Velvet
                 var exitCount = CountAnimatedExits(prevCommitted, newKeySet, state);
 
                 // An exit's completion callback normally runs long after this method has returned (a tween's
-                // scheduled timeout, a spring's settled tick). A spring exit whose variant pair touches no
-                // spring-animatable channel (MotionSpringDriver.Create returns null — e.g. an exit variant whose
-                // only delta is a keyword length like `w-auto` or a semantic theme token, neither of which
-                // carries a number to interpolate) completes SYNCHRONOUSLY, from inside the PlayExit call below,
-                // and so does a child's exit wait whose last slot is an inner presence that stops propagating
-                // inside this pass's re-emission of that child
-                // (AnimatePresencePropagateTests.Given_PropagateTurnedOffThenOnMidExit_When_TheInnerPresenceIsWaitedOn_Then_TheOuterChildLeavesOnce).
+                // scheduled timeout, a spring's settled tick). A child's exit wait whose last slot is an inner
+                // presence that stops propagating inside this pass's re-emission of that child completes from inside
+                // the expansion
+                // (AnimatePresencePropagateTests.Given_PropagateTurnedOffThenOnMidExit_When_TheInnerPresenceIsWaitedOn_Then_TheOuterChildLeavesOnce),
+                // and so does a play that completes inside its PlayExit call where no pass is recording the start.
                 // Either reaches the completion before this pass has finished building nextCommitted for every
                 // other key and before its own state.ExitComplete.Clear() further down. Running such a
                 // completion's bookkeeping immediately would have that same Clear() wipe the ExitComplete entry
@@ -2554,8 +2552,9 @@ namespace Velvet
                 // PlayExit, and repeats forever. state.Expanding tracks whether this pass is under way; a
                 // completion that fires meanwhile is queued on the state and, once the pass's bookkeeping has
                 // run, staged to settle after this walk's commit, as Framer Motion settles an exit whose value it
-                // cannot animate: its promise resolves with nothing to wait on (ExitSettlePhase). A
-                // genuinely async completion finds Expanding already false and runs immediately, unchanged.
+                // cannot animate: its promise resolves with nothing to wait on (ExitSettlePhase). A start the
+                // commit runs stages its own (DispatchPresenceExits). A genuinely async completion finds Expanding
+                // already false and runs immediately, unchanged.
                 state.Expanding = true;
                 var tally = new PresencePassTally { AnimatedExitCount = exitCount };
                 var pass = new PresenceExpansion
@@ -3288,7 +3287,7 @@ namespace Velvet
         private void PinExitingGhost(ComponentFiber? boundary, VisualElement ghostAnchor, bool pinsGhost)
         {
             if (!PresencePopLayoutPin.TryMeasure(ghostAnchor, out var pinned)) return;
-            _ctx.HostCommit.WritePresence(boundary, () =>
+            _ctx.HostCommit.WritePresence(boundary, ghostAnchor, () =>
             {
                 PresencePopLayoutPin.Pin(ghostAnchor, pinned);
                 if (pinsGhost) FiberZLayerCoordinator.PinGhost(_ctx, ghostAnchor);
@@ -3414,7 +3413,7 @@ namespace Velvet
             // holds land on the same terms.
             var landsBeforeExit = exitTransition == null || !StyleAnimationScheduler.TweensOnSwap(exitTransition);
             var landsAfterExit = landsBeforeExit ? null : ghostMotionElement;
-            _ctx.HostCommit.WritePresence(boundaryFiber, () =>
+            _ctx.HostCommit.WritePresence(boundaryFiber, exitTarget, () =>
             {
                 starting = true;
                 try
@@ -3680,7 +3679,7 @@ namespace Velvet
             var restore = new PinnedRestore(ghost);
             var classNames = (node as BaseElementNode)?.ClassNames;
             var motionElement = state.MotionElements.GetValueOrDefault(key);
-            _ctx.HostCommit.WritePresence(pass.BoundaryFiber, () =>
+            _ctx.HostCommit.WritePresence(pass.BoundaryFiber, ghost, () =>
             {
                 if (restore.Abandoned) return;
                 FiberZLayerCoordinator.UnpinGhost(_ctx, ghost);
@@ -3925,7 +3924,7 @@ namespace Velvet
                 // and with it the onSwap that would write the swap's held inline values, so they land first.
                 // Resolved here rather than in the commit, while the Motion context that decides it is on the stack.
                 var playback = MotionVariantResolver.PlaybackForChildren(motion, stack.Get(MotionContext.Playback));
-                _ctx.HostCommit.WritePresence(pass.BoundaryFiber, () =>
+                _ctx.HostCommit.WritePresence(pass.BoundaryFiber, motionElement!, () =>
                 {
                     _patcher.LandInlineHold(motionElement!);
                     var onSwap = _patcher.HoldInlineForEnter(motionElement!, motion.ClassNames, fromClasses!,
@@ -3944,7 +3943,7 @@ namespace Velvet
             {
                 // As for the variant enter above; of the classic enters, only a timed tween cancels it.
                 var target = ClassicTarget(anchor, motionElement);
-                _ctx.HostCommit.WritePresence(pass.BoundaryFiber, () =>
+                _ctx.HostCommit.WritePresence(pass.BoundaryFiber, target, () =>
                 {
                     if (motion.Transition != null && StyleAnimationScheduler.TweensOnSwap(motion.Transition))
                     {

@@ -2009,6 +2009,16 @@ namespace Velvet
         internal Dictionary<VisualElement, int> CleanedElements { get; } = new();
         internal int CleanupSerial;
 
+        // Whether element was cleaned after the cleanup at serial, or went with the context.
+        internal bool CleanedSince(VisualElement element, int serial)
+        {
+            if (IsDisposed)
+            {
+                return true;
+            }
+            return CleanedElements.TryGetValue(element, out var cleaned) && cleaned > serial;
+        }
+
         internal readonly struct QueuedSettle
         {
             internal QueuedSettle(VisualElement real, FiberNodePatcher? patcher, string[]? declared, bool anchored, int serial,

@@ -59,9 +59,8 @@ namespace Velvet
         // class list itself never contains them) — the anchor's own declared classes, not necessarily the
         // Motion's: Pin always pins the ANCHOR (the keyed child's own top-level
         // element), which for a z-managed presence child wrapping a Motion in a Div is the Div, with its own,
-        // separate class list from the nested Motion's. The caller resolves it from the CURRENT node —
-        // already patched by EmitPresenceChild, which runs before this restore — so a re-add that also
-        // changed props re-applies the new value rather than a stale pre-pin one.
+        // separate class list from the nested Motion's. The caller passes the re-added node's, so a re-add
+        // that also changed props re-applies the new value rather than a stale pre-pin one.
         //
         // CancelExit (the walk's, ahead of this write) deliberately leaves transition-property: all /
         // transition-duration active on this exact element so the variant's OWN reversal (e.g. opacity
