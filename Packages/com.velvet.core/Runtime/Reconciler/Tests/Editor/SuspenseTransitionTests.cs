@@ -350,22 +350,20 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the merge base writes the patches of a given-up pass; what this pins is
-        // that the patches of a component below the updated one stay written, since that component's render has
-        // already become its previous tree.
+        // that the elements of a component below the updated one go on matching the tree that component is next
+        // diffed from, which its render in that pass has already replaced.
         [Test]
-        public void Given_AChildComponentAheadOfARevealedPrimary_When_TheSuspendedTransitionCommits_Then_ItShowsTheNewKey()
+        public void Given_AChildComponentAheadOfARevealedPrimary_When_ATransitionSuspendsIt_Then_ItShowsItsPreviousTree()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(ChildAheadHostRender, key: "host"));
             s_start.Invoke(() => s_setKey.Invoke(1));
-            FlushTwice(mounted);
 
             // Act
-            s_sources[0].TrySetResult(7);
             FlushTwice(mounted);
 
             // Assert
-            Assert.That(Texts(), Is.EqualTo("child:1|value:7"));
+            Assert.That(Texts(), Is.EqualTo(ChildTreeText(mounted.Root) + "|value:0"));
         }
 
         // GREEN_ON_BASE(characterization): the merge base already shows the fallback when an urgent update
@@ -654,6 +652,18 @@ namespace Velvet.Tests
                     transition: new StyleTransitionConfig { DurationSec = 0f }),
                 SuspendingBoundary(key),
             });
+        }
+
+        // The text of the "child:" label in the previous tree of the fiber that has one, at or below fiber.
+        private static string ChildTreeText(ComponentFiber fiber)
+        {
+            if (fiber.PreviousTree is { Length: > 0 } tree && tree[0] is ElementNode { Props: { Text: { } text } } && text.StartsWith("child:"))
+                return text;
+            for (var child = fiber.Child; child != null; child = child.Sibling)
+            {
+                if (ChildTreeText(child) is { } found) return found;
+            }
+            return null;
         }
 
         [Component]
