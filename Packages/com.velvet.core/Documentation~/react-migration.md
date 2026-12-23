@@ -1211,10 +1211,10 @@ create no imperative handle for that render, and one that already existed keeps 
 render retried later runs an effect whose deps changed and creates the handle, and a render of one of them
 alone before then uses those props. Where the suspend leaves the updated component's render uncommitted — a
 boundary that keeps its children shown through a transition, or no boundary — the elements of that component's own
-output that the walk patched in place ahead of the suspend keep what they showed. A `V.Motion` among them, an
-element written as the walk runs (one in a clip-path wrapper or a z layer, say), the
-elements of a component rendered ahead of the suspend, and children inserted or removed ahead of it change at
-once, as do the slices a time-sliced render finished before the suspending one. A component the pass mounted stays
+output that the walk patched in place ahead of the suspend keep what they showed. That does not reach a
+`V.Motion`, an element in a clip-path wrapper or a z layer, which is written as the walk runs, the elements of a
+component rendered ahead of the suspend, or a time-sliced render that suspends after its first slice: those still
+change. A component the pass mounted stays
 mounted. A child of a `V.Portal` the pass mounted suspends after the walk, and
 the render's rows are then in place: the Portal holds none of its children, the Portals mounted behind it in the
 pass mount as they would have, and the retry mounts the children by patching it. A time-sliced render that parked

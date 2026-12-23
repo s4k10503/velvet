@@ -4,4 +4,4 @@
   children shown, or a suspend with no boundary above — no longer changes the elements of the updated
   component's own output that it had already patched in place, so a later render of that component
   diffs against what they show. A `V.Motion`, an element written as the walk runs, a child component's
-  elements, inserted or removed children and the slices a time-sliced render had finished still change.
+  elements and a time-sliced render that suspends after its first slice still change.
