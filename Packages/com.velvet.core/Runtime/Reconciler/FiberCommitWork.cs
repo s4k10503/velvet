@@ -98,6 +98,12 @@ namespace Velvet
             var tenancy = registry.TenancyOf(target);
             if (tenancy == null) return;
             tenancy.ShiftedRows += delta;
+            MoveTenantsBehind(tenancy, target, placeholder, changed, delta);
+        }
+
+        private static void MoveTenantsBehind(
+            InlineTenancy tenancy, VisualElement target, VisualElement placeholder, PortalSlotInfo changed, int delta)
+        {
             foreach (var tenant in tenancy.Fibers)
             {
                 var owning = OwningPortalOf(tenant, target);
@@ -107,6 +113,32 @@ namespace Velvet
                     continue;
                 }
                 MoveTenant(tenant, delta);
+            }
+        }
+
+        // Brings a Portal's range and what lies behind it up to the rows ahead that other code added to or took
+        // from the target, so a render of a component inside the range starts at the component's own rows. The
+        // tenancy's ShiftedRows is left alone: a RowCountWindow subtracts it from a change in the row count, and
+        // these starts move with no change in that count.
+        internal static void CatchUpWithTarget(ReconcilerContext ctx, ComponentFiber fiber)
+        {
+            var table = ctx.PortalState;
+            var target = fiber.MountPoint;
+            var owning = OwningPortalOf(fiber, target);
+            if (owning == null) return;
+            // The target comparison is ShiftPortalRangesAround's.
+            if (!table.Stored.TryGetValue(owning, out var range) || !ReferenceEquals(range.Target, target)) return;
+            var delta = PortalRangeTable.DriftOf(range).Start;
+            // MUTANT_SURVIVES(equivalent): a zero delta moves no start; the return spares the walk of the tenants.
+            if (delta == 0) return;
+            PortalSlotTracker.ShiftRangesBehind(table.Stored, target!, owning, range, delta);
+            table.Stored[owning] = range with { SlotStart = range.SlotStart + delta };
+            var tenancy = ctx.ComponentRegistry.TenancyOf(target!);
+            if (tenancy == null) return;
+            MoveTenantsBehind(tenancy, target!, owning, range, delta);
+            foreach (var tenant in tenancy.Fibers)
+            {
+                if (ReferenceEquals(OwningPortalOf(tenant, target), owning)) MoveTenant(tenant, delta);
             }
         }
 
@@ -422,6 +454,7 @@ namespace Velvet
                 return reconciler.ReconcileCatching(
                     fiber.MountPoint, oldTree, newTree, frameBudgetMs, 0, int.MaxValue, catchingBoundary);
             }
+            reconciler.Context.HostCommit.CatchUpWithTarget(fiber);
             var rows = new RowCountWindow(fiber);
             var slotLimit = NextInlineSiblingSlotStart(fiber);
             var caught = reconciler.ReconcileCatching(
