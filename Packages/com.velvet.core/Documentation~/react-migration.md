@@ -1212,7 +1212,7 @@ render retried later runs an effect whose deps changed and creates the handle, a
 alone before then uses those props. Where the suspend leaves the updated component's render uncommitted — a
 boundary that keeps its children shown through a transition, or no boundary — the elements the walk patched in place
 ahead of the suspend keep what they showed, where those patches are all the walk had to write. They are written
-where the walk also added, removed or moved a child, rendered a component, or reached a `V.Motion`. An element in a
+where the walk also added, removed or moved a child, patched an element of a child component, or reached a `V.Motion`. An element in a
 clip-path wrapper or a z layer and the rows of a `V.VirtualList` are written as the walk runs, and a time-sliced
 render that suspends after its first slice writes its earlier slices. A component the pass mounted stays
 mounted. A child of a `V.Portal` the pass mounted suspends after the walk, and

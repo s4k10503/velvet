@@ -426,20 +426,25 @@ namespace Velvet
             ChildListWrites.VerifyTouched();
         }
 
-        // Drops what was recorded from index where that is element and text patches alone. Where anything else was
-        // recorded beside them, all of it is written: the walk matched the rows of a changed child list against the new
-        // output, so a list write applied without their patches shows removed content, or one row twice.
+        // Drops the patches recorded from index where they are element and text patches of Owner's own output and the
+        // pass recorded no other write beside them; FiberBegin and FiberEnd mark turns and write no element. Otherwise
+        // all of it is written: the walk matched the rows of a changed child list against the new output, so a list write
+        // applied without their patches shows removed content, or one row twice.
         private void DropRecordedPatches(int from)
         {
             var pass = _ctx.Pass;
             for (var i = from; i < pass.Ops.Count; i++)
             {
                 var op = pass.Ops[i];
-                if (!ReconcilePass.IsPatch(op.Kind) || pass.Patches[op.Index].NewNode is not (ElementNode or TextNode)) return;
+                if (op.Kind is ReconcilePass.OpKind.FiberBegin or ReconcilePass.OpKind.FiberEnd) continue;
+                if (!ReconcilePass.IsPatch(op.Kind) || !ReferenceEquals(op.Fiber, Owner)
+                    || pass.Patches[op.Index].NewNode is not (ElementNode or TextNode)) return;
             }
             for (var i = from; i < pass.Ops.Count; i++)
             {
-                var patch = pass.Patches[pass.Ops[i].Index];
+                var op = pass.Ops[i];
+                if (!ReconcilePass.IsPatch(op.Kind)) continue;
+                var patch = pass.Patches[op.Index];
                 patch.Patcher.Abandon(patch);
                 pass.Ops[i] = new ReconcilePass.Op { Kind = ReconcilePass.OpKind.Held };
             }
