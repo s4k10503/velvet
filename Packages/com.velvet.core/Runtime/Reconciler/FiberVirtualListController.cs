@@ -283,7 +283,11 @@ namespace Velvet
             {
                 // Not gated on the tracked range, which cannot say whether rows are held — the reason
                 // _bufferFirstItemIndex exists.
-                using (new ChildListWrites.RemovalOwnerScope(_hostFiber)) ClearRenderedItems();
+                using (new ChildListWrites.RemovalOwnerScope(_hostFiber))
+                {
+                    ReleaseRenderedItems();
+                    _reconciler.ClearRowsForController(_visibleContainer);
+                }
                 _firstRenderedIndex = -1;
                 _lastRenderedIndex = -1;
                 _reconciler.RefreshHasVariantsForController(_visibleContainer);
@@ -720,11 +724,11 @@ namespace Velvet
                 if (_rowsStaying.Contains(row)) continue;
                 if (_rowsInRange.Contains(row))
                 {
-                    ChildListWrites.Remove(_visibleContainer, row);
+                    _reconciler.RemoveRowForController(_visibleContainer, row);
                     continue;
                 }
                 using var leaving = new ChildListWrites.RemovalOwnerScope(_hostFiber);
-                ChildListWrites.Remove(_visibleContainer, row);
+                _reconciler.RemoveRowForController(_visibleContainer, row);
             }
             _slotRows.Clear();
             var offset = (float)OffsetOf(newFirst);
@@ -744,7 +748,7 @@ namespace Velvet
                 var length = (float)(OffsetOf(newFirst + i + 1) - OffsetOf(newFirst + i));
                 if (_horizontal) newElements[i].style.width = length;
                 else newElements[i].style.height = length;
-                if (!_rowsStaying.Contains(occupant)) ChildListWrites.InsertAtSlot(_visibleContainer, slot, occupant);
+                if (!_rowsStaying.Contains(occupant)) _reconciler.InsertRowAtSlotForController(_visibleContainer, slot, occupant);
                 slot++;
             }
             _reconciler.EndRowPlacementForController(_visibleContainer);
@@ -754,6 +758,12 @@ namespace Velvet
         // for reuse, so a released row left there can be patched back in by the next pass.
         private void ClearRenderedItems()
         {
+            ReleaseRenderedItems();
+            ChildListWrites.Clear(_visibleContainer);
+        }
+
+        private void ReleaseRenderedItems()
+        {
             for (var i = 0; i < _renderedElements.Length; i++)
             {
                 if (_renderedElements[i] != null)
@@ -761,7 +771,6 @@ namespace Velvet
                     ReleaseRow(_renderedElements[i]);
                 }
             }
-            ChildListWrites.Clear(_visibleContainer);
             _renderedNodes = Array.Empty<VNode>();
             _renderedKeys = Array.Empty<string?>();
             _renderedElements = Array.Empty<VisualElement>();

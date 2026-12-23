@@ -22,7 +22,7 @@ Packages/com.velvet.core/Runtime/Hooks/QueryStructuralSharing.cs	5
 Packages/com.velvet.core/Runtime/Hooks/StateUpdater.cs	1
 Packages/com.velvet.core/Runtime/Hooks/TransitionStarter.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/ChildElementPlacement.cs	1
-Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs	8
+Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs	10
 Packages/com.velvet.core/Runtime/Reconciler/DetachedHost.cs	5
 Packages/com.velvet.core/Runtime/Reconciler/FiberAnimateMotionApplier.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberBackdropApplier.cs	1

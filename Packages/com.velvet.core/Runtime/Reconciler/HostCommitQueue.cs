@@ -166,6 +166,39 @@ namespace Velvet
             }
         }
 
+        // A VirtualList's writes of its rows, and the layout realign below, are recorded only where row effects wait
+        // for a wave's commit (FiberEffects.CommitSubtreeEffects). Elsewhere a row's effects run in the walk that places
+        // it, so the row has to be in the live list by then, and a recorded realign would leave the parent pending and
+        // record the direct writes behind it.
+        private ChildListWrites.QueueWriteScope QueueListWrite()
+            => _ctx.DeferDrainLayoutEffects ? ChildListWrites.QueueWrite() : default;
+
+        internal void RemoveListRow(VisualElement container, VisualElement row)
+        {
+            using var queued = QueueListWrite();
+            ChildListWrites.RemoveChild(container, row);
+        }
+
+        internal void InsertListRow(VisualElement container, int slot, VisualElement row)
+        {
+            using var queued = QueueListWrite();
+            ChildListWrites.InsertAtSlot(container, slot, row);
+        }
+
+        internal void ClearListRows(VisualElement container)
+        {
+            using var queued = QueueListWrite();
+            ChildListWrites.ClearQueued(container);
+        }
+
+        // Puts parent's layout list back in its live list's order: recorded behind the pass's writes where the
+        // gate above has it recorded, since those writes decide that order, and made at once otherwise.
+        internal void Realign(VisualElement parent)
+        {
+            if (_ctx.DeferDrainLayoutEffects && ChildListWrites.RecordRealign(parent)) return;
+            ChildLayoutOrder.RebuildInLiveOrder(parent);
+        }
+
         // Ends the pass's recording where FinishPass starts: what the pass recorded goes to the live lists, whether its
         // walk returned or threw. A render that parked holds its patch writes until its diff completes (HeldPatches).
         // finishing is the reconciler whose FinishPass this is.

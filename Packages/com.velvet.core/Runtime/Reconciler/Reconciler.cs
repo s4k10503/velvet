@@ -803,6 +803,15 @@ namespace Velvet
             return NodePatcher.ResolveOuter(inner);
         }
 
+        void IReconcilerBridge.RemoveRowForController(VisualElement container, VisualElement row)
+            => _ctx.HostCommit.RemoveListRow(container, row);
+
+        void IReconcilerBridge.InsertRowAtSlotForController(VisualElement container, int slot, VisualElement row)
+            => _ctx.HostCommit.InsertListRow(container, slot, row);
+
+        void IReconcilerBridge.ClearRowsForController(VisualElement container)
+            => _ctx.HostCommit.ClearListRows(container);
+
         // Ahead of a rewrite of the rows by index, as FiberZLayerCoordinator.NoteChildrenReconciled is ahead of a diff.
         void IReconcilerBridge.BeginRowPlacementForController(VisualElement container)
             => FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, container);
