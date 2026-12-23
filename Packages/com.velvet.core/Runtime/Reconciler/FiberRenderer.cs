@@ -347,6 +347,8 @@ namespace Velvet
             // to commit, so the slots enrolled here settle now: nothing is left to commit it.
             fiber.DischargeTransitionEnrolments();
             fiber.ReleaseTransitionSlotOwnership();
+            // Ahead of the reconcile of its rows below, whose end would release what its parked diff held.
+            if (fiber.Reconciler is { } reconciler) reconciler.Context.HeldPatches.Drop(reconciler);
 
             // React's deletion reaches a component ahead of what it rendered: this fiber's cleanups run before its
             // rows are reconciled away below, whose components are taken down the same way. The rest of what this
@@ -590,6 +592,7 @@ namespace Velvet
                     ownedPass != null);
 
                 newTree = FiberErrorBoundary.OutputOf(fiber, FiberBeginWork.NormalizeToArray(rendered));
+                if (!deferReconcile) FiberErrorBoundary.UnmountForTheFallback(fiber);
                 oldTree = fiber.PreviousTree ?? Array.Empty<VNode>();
 
                 if (fiber.Reconciler?.HasPendingWork == true)

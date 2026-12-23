@@ -166,19 +166,54 @@ namespace Velvet
             }
         }
 
-        // Ends the pass's recording where FinishPass starts: what the pass recorded goes to the live lists, whether its
-        // walk returned or threw. A slice that parked holds its patch writes for the slice that completes the pass.
-        // The presence starts its walks queued run once those ops have applied, on the pass that completes
-        // rather than parks: a parked slice leaves them queued for the slice that completes the pass.
-        internal void EndRecordedPass(bool parked = false)
+        // A VirtualList's writes of its rows, and the layout realign below, are recorded only where row effects wait
+        // for a wave's commit (FiberEffects.CommitSubtreeEffects). Elsewhere a row's effects run in the walk that places
+        // it, so the row has to be in the live list by then, and a recorded realign would leave the parent pending and
+        // record the direct writes behind it.
+        private ChildListWrites.QueueWriteScope QueueListWrite()
+            => _ctx.DeferDrainLayoutEffects ? ChildListWrites.QueueWrite() : default;
+
+        internal void RemoveListRow(VisualElement container, VisualElement row)
         {
-            ChildListWrites.EndRecording(_ctx.Pass, parked,
-                !parked && _ctx.ParkedDiffParents.Count == 0);
-            if (parked || _ctx.Pass.PresenceStarts.Count == 0) return;
-            // Copied out first: a start can complete synchronously and schedule work of its own.
-            var starts = _ctx.Pass.PresenceStarts.ToArray();
-            _ctx.Pass.PresenceStarts.Clear();
-            foreach (var start in starts) start();
+            using var queued = QueueListWrite();
+            ChildListWrites.RemoveChild(container, row);
+        }
+
+        internal void InsertListRow(VisualElement container, int slot, VisualElement row)
+        {
+            using var queued = QueueListWrite();
+            ChildListWrites.InsertAtSlot(container, slot, row);
+        }
+
+        internal void ClearListRows(VisualElement container)
+        {
+            using var queued = QueueListWrite();
+            ChildListWrites.ClearQueued(container);
+        }
+
+        // Puts parent's layout list back in its live list's order: recorded behind the pass's writes where the
+        // gate above has it recorded, since those writes decide that order, and made at once otherwise.
+        internal void Realign(VisualElement parent)
+        {
+            if (_ctx.DeferDrainLayoutEffects && ChildListWrites.RecordRealign(parent)) return;
+            ChildLayoutOrder.RebuildInLiveOrder(parent);
+        }
+
+        // A presence's host write: an exit or enter start, or a PopLayout pin or its restore. Recorded behind the
+        // pass's earlier writes and run as the pass applies them, and run at once where no pass is recording. What it
+        // throws is captured from owner.
+        internal void WritePresence(ComponentFiber? owner, System.Action write)
+        {
+            if (!ChildListWrites.RecordPresence(owner, write)) write();
+        }
+
+        // Ends the pass's recording where FinishPass starts: what the pass recorded goes to the live lists, whether its
+        // walk returned or threw. A render that parked holds its patch writes until its diff completes (HeldPatches).
+        // finishing is the reconciler whose FinishPass this is.
+        internal void EndRecordedPass(Reconciler finishing)
+        {
+            if (_ctx.Pass.Recording) _ctx.HeldPatches.Exchange(_ctx.Pass, finishing);
+            ChildListWrites.EndRecording(_ctx.Pass);
         }
 
         // A Suspense's hide of one of its outermost host elements.
@@ -199,8 +234,14 @@ namespace Velvet
             fiber.MountSlotCount = count;
         }
 
-        // A change in the number of rows an inline fiber holds, and the slots it moves (FiberCommitWork).
-        internal void ShiftRows(ComponentFiber fiber, int delta) => FiberCommitWork.PropagateInlineSlotShift(fiber, delta);
+        // A change in the number of rows an inline fiber holds, and the slots it moves, or a change in which rows they are
+        // where their number stays (FiberCommitWork).
+        internal void CloseRows(ComponentFiber fiber, in FiberCommitWork.RowCountWindow rows)
+        {
+            var delta = rows.UnshiftedChange;
+            FiberCommitWork.PropagateInlineSlotShift(fiber, delta, rows.PortalDrift);
+            if (delta == 0) rows.KeepPortalEnds(fiber);
+        }
 
         // A change in the length of a Portal's range on target, and the ranges and fibers behind it.
         internal void ShiftBehindPortalRange(VisualElement target, VisualElement placeholder, PortalSlotInfo changed, int delta)

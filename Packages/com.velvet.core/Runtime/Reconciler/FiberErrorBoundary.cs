@@ -172,6 +172,8 @@ namespace Velvet
         // describes what the boundary holds while the fallback mounts.
         private static void UnmountShownRows(ComponentFiber fiber)
         {
+            var ctx = fiber.Reconciler!.Context;
+            ctx.Remounts.GiveUpBelow(fiber);
             var shown = fiber.PreviousTree ?? Array.Empty<VNode>();
             FiberCommitWork.ReconcileOwnRows(fiber, shown, Array.Empty<VNode>(), frameBudgetMs: 0);
             fiber.PreviousTree = Array.Empty<VNode>();
@@ -179,7 +181,28 @@ namespace Velvet
             // rendered directly, and the primaries the reconcile above reproduced for a new side to read. Inside an
             // enclosing pass, the retirement at that pass's end (ReconcilerContext.RetireBoundaryStatesNotReRendered)
             // would come after the fallback had read them.
-            fiber.Reconciler!.Context.ForgetRecordsOf(fiber);
+            ctx.ForgetRecordsOf(fiber);
+            ctx.ComponentRegistry.PutBackHeldFallback(fiber);
+            fiber.RemountsFallback = false;
+        }
+
+        // The own-render counterpart of the remount GeneralPathReconciler.ExpandBoundaryInline opens for a fallback the
+        // boundary's render returned (ComponentFiber.RemountsFallback), ahead of that render's reconcile. An error a
+        // cleanup of the rows throws here is taken as one of a swap is (TakeDuringTheSwap).
+        internal static void UnmountForTheFallback(ComponentFiber fiber)
+        {
+            if (fiber.CaughtError == null) fiber.Reconciler?.Context.ComponentRegistry.DisposeHeldFallback(fiber);
+            if (!fiber.RemountsFallback || fiber.Reconciler == null) return;
+            fiber.IsShowingFallback = true;
+            try
+            {
+                UnmountShownRows(fiber);
+            }
+            finally
+            {
+                fiber.IsShowingFallback = false;
+            }
+            if (!fiber.CatchUnreported && fiber.Reconciler != null) CaptureWhatTheSwapTookAgain(fiber);
         }
 
         // A render error below a boundary whose own render is the pass, caught inside that render's reconcile
@@ -569,7 +592,9 @@ namespace Velvet
             if (!tookAny) return;
             taken.RemoveAll(entry => ReferenceEquals(entry.Boundary, fiber));
             // Its fallback renders again with the newest error, as React's getDerivedStateFromError takes it.
-            if (!fiber.IsMountRoot) FiberWorkLoop.RequestRenderFromHook(fiber);
+            if (fiber.IsMountRoot) return;
+            fiber.RemountsFallback = true;
+            FiberWorkLoop.RequestRenderFromHook(fiber);
         }
 
         // A boundary that has caught renders its fallback from then on, as React's does until it remounts: a
@@ -592,10 +617,7 @@ namespace Velvet
         // The errors a commit captured below the boundary (CommitErrors.Capture), caught here as a catch is, each
         // reported in capture order; the newest is the one its fallback is handed, as React's getDerivedStateFromError
         // takes each and keeps the last. A render that a commit's own user code starts leaves them for the render
-        // the commit's end asks for (FiberEffects.FlushCaptures). The rows the boundary showed go first, so the fallback mounts afresh as it does
-        // where TryCatch swaps it in. A cleanup of those rows that throws in a removal that runs in the walk is taken as one of
-        // the swap is, and reported after the captures; in a deferred removal it is a capture of its own. Inside a parent's walk the unmount would take rows that walk already holds, so
-        // the fallback is reconciled against them instead.
+        // the commit's end asks for (FiberEffects.FlushCaptures).
         private static void TakeCaptures(ComponentFiber fiber)
         {
             var captures = fiber.PendingCaptures;
@@ -608,18 +630,6 @@ namespace Velvet
             if (fiber.CatchUnreported) return;
             var taken = captures.ToArray();
             ctx.DropCapturesOf(fiber);
-            if (ctx.SharedReconcileDepth == 0)
-            {
-                fiber.IsShowingFallback = true;
-                try
-                {
-                    UnmountShownRows(fiber);
-                }
-                finally
-                {
-                    fiber.IsShowingFallback = false;
-                }
-            }
             // Reported by the render that reconciles the fallback without suspending (ReportCarriedCatch), as React
             // calls the update's callback from the commit that shows the fallback, which a fallback that suspends
             // does not reach.
@@ -630,6 +640,7 @@ namespace Velvet
             var last = taken[taken.Length - 1];
             fiber.CaughtError = (last.Error, last.Info);
             fiber.CatchUnreported = true;
+            fiber.RemountsFallback = true;
         }
 
         // The catch OutputOf's fallback was rendered for, where the fallback it suspended in at the catch has now been
@@ -694,6 +705,7 @@ namespace Velvet
             // and the fallback recorded for it against this fiber, are not carried into the reset render.
             if (context == null) return;
             context.ComponentRegistry.DisposeOffscreenInlineChildren(fiber);
+            context.ComponentRegistry.DisposeHeldFallback(fiber);
             context.PruneSuspenseBoundaryState(fiber);
         }
 

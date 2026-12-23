@@ -79,5 +79,12 @@ namespace Velvet
         // The Motion half's recorded state, carried only by a Motion patch's two ops: the sync class arrays its
         // first half diffs and the play its second half starts, which neither node carries.
         internal FiberNodePatcher.MotionSelfPatch Motion { get; }
+
+        internal void Commit(ReconcilePass.OpKind kind)
+        {
+            if (kind == ReconcilePass.OpKind.PatchPre) Patcher.CommitPre(this);
+            else if (kind == ReconcilePass.OpKind.PatchPost) Patcher.CommitPost(this);
+            else Patcher.CommitTail(this);
+        }
     }
 }

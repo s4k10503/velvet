@@ -1,12 +1,11 @@
 #nullable enable
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // The PopLayout pin of an exiting child and its restore, as writes the walk queues on its commit
-    // (GeneralPathReconciler.QueuePresenceWrite) and the commit runs after its removals and reorder: the
-    // walk itself writes no element's style, so a pass that parks or is discarded leaves the element as it
-    // was, and a committed pass pins or restores it where its other host writes land.
+    // The PopLayout pin of an exiting child and its restore. The walk measures, and the pass's commit writes
+    // (HostCommitQueue.WritePresence).
     internal static class PresencePopLayoutPin
     {
         // AnimatePresenceMode.PopLayout: the instant a child's exit starts, pull it out of layout flow and pin
@@ -23,8 +22,9 @@ namespace Velvet
         // layout rect would apply the same margin twice and jump the child by it the instant the exit starts.
         // Subtracting the resolved margin back out of left/top cancels exactly that double count, so the
         // pinned rect reproduces the in-flow position pixel for pixel.
-        internal static bool Pin(VisualElement anchor)
+        internal static bool TryMeasure(VisualElement anchor, out Rect pinned)
         {
+            pinned = default;
             var rect = anchor.layout;
             if (!float.IsFinite(rect.x) || !float.IsFinite(rect.y)
                 || !float.IsFinite(rect.width) || !float.IsFinite(rect.height))
@@ -33,15 +33,17 @@ namespace Velvet
             }
 
             var resolved = anchor.resolvedStyle;
-            var marginLeft = resolved.marginLeft;
-            var marginTop = resolved.marginTop;
-
-            anchor.style.position = Position.Absolute;
-            anchor.style.left = rect.x - marginLeft;
-            anchor.style.top = rect.y - marginTop;
-            anchor.style.width = rect.width;
-            anchor.style.height = rect.height;
+            pinned = new Rect(rect.x - resolved.marginLeft, rect.y - resolved.marginTop, rect.width, rect.height);
             return true;
+        }
+
+        internal static void Pin(VisualElement anchor, Rect pinned)
+        {
+            anchor.style.position = Position.Absolute;
+            anchor.style.left = pinned.x;
+            anchor.style.top = pinned.y;
+            anchor.style.width = pinned.width;
+            anchor.style.height = pinned.height;
         }
 
         // Reverses Pin when a PopLayout exit is cancelled (its key re-added before the
@@ -61,7 +63,7 @@ namespace Velvet
         // already patched by EmitPresenceChild, which runs before this restore — so a re-add that also
         // changed props re-applies the new value rather than a stale pre-pin one.
         //
-        // CancelExit (the caller's previous statement) deliberately leaves transition-property: all /
+        // CancelExit (the walk's, ahead of this write) deliberately leaves transition-property: all /
         // transition-duration active on this exact element so the variant's OWN reversal (e.g. opacity
         // fading back toward its resting value) keeps interpolating instead of popping. This geometry fixup
         // is bookkeeping, not an animated property, but with that transition still live any value it passes

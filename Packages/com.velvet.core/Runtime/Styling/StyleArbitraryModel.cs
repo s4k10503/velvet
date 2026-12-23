@@ -431,8 +431,11 @@ namespace Velvet
         // property PropertySetters writes or for FilterBlur, where Value and Unit then carry nothing, or for Flex's
         // basis, where Value2 and Unit2 do. Null for every other result.
         public StyleLengthExpression? Expression { get; }
-        // TransformOrigin's y where the element has to measure it, as Expression is its x; null otherwise.
+        // TransformOrigin's y, or BackgroundPosition's y offset, where the element has to measure it, as Expression
+        // is the x; null otherwise.
         public StyleLengthExpression? Expression2 { get; }
+        // Whether any part of the value waits on the element to be measured.
+        public bool Measured => Expression != null || Expression2 != null;
         // BackgroundPosition's x keyword, the anchor Value/Unit is an offset from. Read only for
         // BackgroundPosition, whose constructor always sets it.
         public BackgroundPositionKeyword PositionXKeyword { get; }
@@ -643,11 +646,14 @@ namespace Velvet
 
         // Creates a BackgroundPosition result: each axis is the keyword it anchors to and the offset from
         // that keyword, in the BackgroundPosition the parser built.
-        public ArbitraryStyle(ArbitraryProperty property, BackgroundPosition x, BackgroundPosition y)
+        public ArbitraryStyle(ArbitraryProperty property, BackgroundPosition x, BackgroundPosition y,
+            StyleLengthExpression? xOffset = null, StyleLengthExpression? yOffset = null)
             : this(property, x.offset.value, x.offset.unit, y.offset.value, y.offset.unit)
         {
             PositionXKeyword = x.keyword;
             PositionYKeyword = y.keyword;
+            Expression = xOffset;
+            Expression2 = yOffset;
         }
     }
 

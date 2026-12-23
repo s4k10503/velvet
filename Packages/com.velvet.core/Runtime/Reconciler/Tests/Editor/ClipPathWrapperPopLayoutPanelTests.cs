@@ -24,8 +24,17 @@ namespace Velvet.Tests
 
         private static void Invoke(string method, params object[] args)
             => typeof(PresencePopLayoutPin)
-                .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Public)
+                .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)
                 .Invoke(null, args);
+
+        private static void Pin(VisualElement anchor)
+        {
+            var measured = new object[] { anchor, null };
+            typeof(PresencePopLayoutPin)
+                .GetMethod("TryMeasure", BindingFlags.NonPublic | BindingFlags.Static)
+                .Invoke(null, measured);
+            Invoke("Pin", anchor, measured[1]);
+        }
 
         private VisualElement MountCardInBorderedHost(string cardClass)
         {
@@ -44,7 +53,7 @@ namespace Velvet.Tests
             // Arrange
             var card = MountCardInBorderedHost("w-[60px] h-[24px]");
             var wrapper = card.parent;
-            Invoke("Pin", wrapper);
+            Pin(wrapper);
             ForcePanelUpdate(_window.rootVisualElement.panel);
 
             // Act: the inner's own box changes while the pin holds, which runs the clip layer's geometry sync.
@@ -66,7 +75,7 @@ namespace Velvet.Tests
             const string cardClass = "absolute left-[10px] top-[10px] right-[10px] bottom-[10px]";
             var card = MountCardInBorderedHost(cardClass);
             var wrapper = card.parent;
-            Invoke("Pin", wrapper);
+            Pin(wrapper);
             ForcePanelUpdate(_window.rootVisualElement.panel);
 
             // Act
@@ -90,7 +99,7 @@ namespace Velvet.Tests
             const string cardClass = "absolute right-[10px] bottom-[10px] w-[50px] h-[40px]";
             var card = MountCardInBorderedHost(cardClass);
             var wrapper = card.parent;
-            Invoke("Pin", wrapper);
+            Pin(wrapper);
             ForcePanelUpdate(_window.rootVisualElement.panel);
 
             // Act

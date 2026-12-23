@@ -119,15 +119,6 @@ namespace Velvet
             // What a presence's drops of this walk dispose once the walk is known to commit, ahead of the removals:
             // the fibers under a dropped ghost's anchor, which an abort leaves standing with the leaves.
             public List<Action>? BeforeRemovals;
-            // The PopLayout pin and restore writes a presence of this walk queued, each with the NewElements
-            // count when it was queued: FinalizeGeneralCommit runs them after the removals and the reorder,
-            // and RollbackCommitTo drops the ones a rolled-back span queued, as it does DisplayChanges.
-            public List<(int AtRow, Action Write)>? PresenceWrites;
-            // The exit and enter starts a presence of this walk queued, each with the NewElements count
-            // when it was queued: FinalizeGeneralCommit hands them to the pass, which runs them once its
-            // recorded ops apply, and RollbackCommitTo drops the ones a rolled-back span queued, as it
-            // does PresenceWrites.
-            public List<(int AtRow, Action Start)>? PresenceStarts;
         }
 
         internal readonly record struct CommittedLeaf(int OldIndex, bool Linear, ChildKey Key);
@@ -187,6 +178,8 @@ namespace Velvet
                 OldTurnParents = pairing.OldTurnParents,
             };
             var owner = _ctx.FiberStack.Current;
+            var remountsFrom = _ctx.Remounts.Here;
+            var replacedFromAbove = false;
             var removalsRan = false;
             DeletionCommit? deletion = null;
             try
@@ -230,6 +223,8 @@ namespace Velvet
                     // too, where a suspended span keeps them for the retry.
                     if (exception is BoundaryCaughtSignal signal)
                     {
+                        replacedFromAbove = true;
+                        _ctx.Remounts.PutBackTreesSince(remountsFrom);
                         DisposingFailedOutputOf(signal.Boundary, () => DisposeFibersMountedBy(oldFibers, newFibers));
                     }
                     throw;
@@ -243,6 +238,7 @@ namespace Velvet
                 // Ahead of the cleanups, which must not reach a fiber this keeps.
                 if (_ctx.IsAborted)
                 {
+                    _ctx.Remounts.GiveUpSince(remountsFrom, keepsReads: true);
                     KeepFibersTheStoppedWalkLeft(
                         oldFibers, newFibers, commit.SkippedByAbort, OwnerKeepsItsNewTree(owner) ? owner : null);
                 }
@@ -250,6 +246,7 @@ namespace Velvet
                 removalsRan = !_ctx.IsAborted;
                 if (removalsRan)
                 {
+                    _ctx.Remounts.CommitSince(remountsFrom);
                     if (commit.BeforeRemovals != null) foreach (var dispose in commit.BeforeRemovals) dispose();
                     FinalizeGeneralCommit(commit, deletion);
                     ApplyOffscreenChanges(commit);
@@ -286,6 +283,8 @@ namespace Velvet
                         for (var i = commit.PutBackRemovals.Count - 1; i >= 0; i--) commit.PutBackRemovals[i]();
                     }
                 }
+                _ctx.Remounts.GiveUpSince(remountsFrom, keepsReads: !replacedFromAbove);
+                _ctx.Remounts.End(remountsFrom);
                 pool.ReturnAnchorTable(commit.Anchors);
                 pool.ReturnPlacementList(commit.Placements);
                 pool.Return(commit.OldKeyMap);
@@ -530,8 +529,6 @@ namespace Velvet
             commit.NewElements.RemoveRange(preCount, commit.NewElements.Count - preCount);
             commit.Committed.RemoveRange(preCount, commit.Committed.Count - preCount);
             commit.DisplayChanges?.RemoveAll(change => change.Row >= preCount);
-            commit.PresenceWrites?.RemoveAll(write => write.AtRow > preCount);
-            commit.PresenceStarts?.RemoveAll(start => start.AtRow > preCount);
         }
 
         // A created container orphan (e.g. V.Div) reconciled its declared children during CreateElement, so
@@ -690,8 +687,10 @@ namespace Velvet
             }
         }
 
-        // One deletion for each turn the walk's deletions belong to, chained through NextGroup. Each takes its own rows and
-        // orphans, and queues its teardown at its own turn, so the order they are chained in does not matter.
+        // One deletion for each turn the walk's deletions belong to, chained through NextGroup in turn order, outer
+        // turn before inner: the chain is the order FinalizeGeneralCommit records the groups' removals in, and
+        // React commits a fiber's deletions ahead of its children's. Each takes its own rows and orphans, and
+        // queues its teardown at its own turn.
         private DeletionCommit SplitByTurn(
             GeneralCommitState commit, List<ComponentFiber> oldFibers, HashSet<ComponentFiber> newFibers,
             ComponentFiber? containersOwner, int oldLength)
@@ -720,12 +719,36 @@ namespace Velvet
             {
                 _ctx.BufferPool.ReturnGroupTable(byTurn);
             }
+            head = ChainInTurnOrder(head!);
             for (var group = head; group != null; group = group.NextGroup)
             {
                 group.BuildPlan(group.OwnOldFibers, newFibers, oldLength);
                 group.Settle(true);
             }
-            return head!;
+            return head;
+        }
+
+        // The groups were chained in the order the walk first met each turn, which is the old leaves' order, not
+        // the turns': a leaf of an inner turn can stand ahead of a leaf of the outer one. Relink them by where
+        // each turn begins among the recorded ops, keeping the first-met order between turns that begin at the
+        // same place.
+        private static DeletionCommit ChainInTurnOrder(DeletionCommit head)
+        {
+            var groups = new List<DeletionCommit>();
+            for (var group = head; group != null; group = group.NextGroup) groups.Add(group);
+            for (var i = 1; i < groups.Count; i++)
+            {
+                var moving = groups[i];
+                var at = i;
+                while (at > 0 && groups[at - 1].TurnBeginIndex > moving.TurnBeginIndex)
+                {
+                    groups[at] = groups[at - 1];
+                    at--;
+                }
+                groups[at] = moving;
+            }
+            for (var i = 0; i < groups.Count; i++) groups[i].NextGroup = i + 1 < groups.Count ? groups[i + 1] : null;
+            return groups[0];
         }
 
         private DeletionCommit GroupAt(
@@ -809,11 +832,7 @@ namespace Velvet
             }
             // The teardowns are queued ahead of the removals, which they clean up before they apply, as a cleanup runs ahead
             // of its removal where the deletion is immediate.
-            for (var deletion = deletions; deletion != null; deletion = deletion.NextGroup)
-            {
-                deletion.Queue();
-                foreach (var (_, element, _, _, owner) in deletion.Cleanups) _ctx.HostCommit.RemoveRow(parent, element, owner);
-            }
+            for (var deletion = deletions; deletion != null; deletion = deletion.NextGroup) deletion.Queue();
             // LIS reorder over the post-removal DOM positions, from slotStart for the reason above.
             var range = new ChildElementPlacement.PlacementRange
             {
@@ -829,11 +848,6 @@ namespace Velvet
             foreach (var (fiber, firstRow, rows) in commit.Placements)
             {
                 _ctx.HostCommit.PlaceRows(fiber, slotStart + firstRow, rows);
-            }
-            if (commit.PresenceWrites != null) foreach (var (_, write) in commit.PresenceWrites) write();
-            if (commit.PresenceStarts != null)
-            {
-                foreach (var (_, start) in commit.PresenceStarts) _ctx.Pass.PresenceStarts.Add(start);
             }
         }
 
@@ -1357,6 +1371,7 @@ namespace Velvet
                 }
                 ComponentFiber fiber;
                 var reusedAsIs = false;
+                var treesFrom = _ctx.Remounts.Here.Trees;
                 try
                 {
                     (fiber, reusedAsIs) = _ctx.ComponentRegistry.GetOrCreateInline(
@@ -1389,7 +1404,7 @@ namespace Velvet
                 fiber.EnclosingTurn = TurnAt(position);
                 fiber.SuspenseFallbackOf = _ctx.SuspenseFallbackOwner;
                 var preCount = emittedCount;
-                if (fiber.IsErrorBoundary) ExpandBoundaryInline(walk, fiber, component, position, nodeIndex, preCount);
+                if (fiber.IsErrorBoundary) ExpandBoundaryInline(walk, fiber, component, position, nodeIndex, treesFrom);
                 else ExpandRenderedOrReusedFiber(walk, fiber, reusedAsIs, component, position, nodeIndex);
                 if (commit != null) commit.Placements.Add((fiber, preCount, commit.NewElements.Count - preCount));
             }
@@ -1444,23 +1459,29 @@ namespace Velvet
         // fibers it added leave the walk: an old one is left to the orphan cleanups and the sweep, and a new
         // one, which neither reaches, is disposed here. The fallback is then expanded in the same rows, and the
         // catch is reported once it has rendered.
+        //
+        // An output that is the boundary's fallback already mounts afresh too, where the rows the boundary shows are
+        // not that fallback's (ComponentFiber.RemountsFallback).
         private void ExpandBoundaryInline(
             InlineWalk walk,
             ComponentFiber boundary,
             ComponentNode component,
             WalkPosition position,
             int nodeIndex,
-            int preCount)
+            int treesFrom)
         {
             var commit = walk.Commit!;
+            var preCount = commit.NewElements.Count;
             var completionsBefore = _ctx.PendingCompletions.Count;
             var fibersBefore = _ctx.BufferPool.RentFiberSet();
             fibersBefore.UnionWith(walk.NewFibers);
             var claimsBefore = walk.CopyComponentKeyClaims();
+            var shownRecords = _ctx.RecordsOf(boundary);
             BoundaryCaughtSignal? caught = null;
-            var hiddenAtCatch = -1;
+            BoundaryRemounts.Remount? remount = null;
             try
             {
+                if (boundary.RemountsFallback) remount = OpenRemount(walk, boundary, shownRecords, treesFrom);
                 boundary.CatchesInTheWalk = true;
                 try
                 {
@@ -1476,6 +1497,7 @@ namespace Velvet
                 }
                 if (caught == null)
                 {
+                    if (boundary.CaughtError == null) _ctx.ComponentRegistry.DisposeHeldFallback(boundary);
                     FiberErrorBoundary.ReportCarriedCatch(boundary);
                     return;
                 }
@@ -1484,16 +1506,17 @@ namespace Velvet
                 RollbackCommitTo(commit, preCount, fibersBefore, walk.NewFibers);
                 _ctx.PendingCompletions.RemoveRange(
                     completionsBefore, _ctx.PendingCompletions.Count - completionsBefore);
-                hiddenAtCatch = _ctx.Pass.Journal.MarkHiddenRestores();
                 DisposingFailedOutputOf(boundary, () => DropFibersTheFailedOutputAdded(walk, fibersBefore));
                 // A boundary above that caught an error out of the disposal has replaced this one with its fallback.
-                if (boundary.IsDisposed) return;
+                if (IsReplaced(boundary)) return;
                 walk.RestoreComponentKeyClaims(claimsBefore);
-                ForgetOldRowsOf(commit, boundary);
-                // What the failed output recorded against the boundary itself, for an AnimatePresence or a
-                // Suspense it rendered directly; its descendants' records go with the fibers dropped above.
-                _ctx.PrunePresenceBoundaryState(boundary);
-                _ctx.PruneSuspenseBoundaryState(boundary);
+                if (remount == null) remount = OpenRemount(walk, boundary, shownRecords, treesFrom);
+                else
+                {
+                    // Every record keyed on the boundary since Open is the failed fallback's, which committed nothing.
+                    _ctx.RestoreRecordsOf(boundary, default);
+                    _ctx.Remounts.TakeFallbackDown(remount, keepsReads: false);
+                }
                 boundary.IsShowingFallback = true;
                 boundary.FallbackContentFailed = false;
                 try
@@ -1502,14 +1525,11 @@ namespace Velvet
                 }
                 catch (BoundaryCaughtSignal above)
                 {
-                    _ctx.Pass.Journal.RestoreHiddenSince(hiddenAtCatch);
                     FiberErrorBoundary.HandTheSwapsCapturesTo(above, _ctx, boundary, takedownFrom);
                     throw;
                 }
                 catch (FiberSuspendSignal) when (_ctx.SuspensePrimaryDepth == 0)
                 {
-                    // No restore here: the suspend unwinds the pass, whose Abandon runs the segment's
-                    // restores, and the held catch shows its fallback only after that.
                     FiberErrorBoundary.HoldTheCatch(boundary, caught);
                     throw;
                 }
@@ -1518,10 +1538,10 @@ namespace Velvet
                     boundary.IsShowingFallback = false;
                 }
                 // An ancestor boundary that caught the fallback's own error on the aborting path has replaced this
-                // one, and the original error goes no further, as PropagateException stops at a disposed boundary.
-                if (boundary.IsDisposed) return;
+                // one, and the original error goes no further, as PropagateException stops at such a boundary.
+                if (IsReplaced(boundary)) return;
                 // Published only once the fallback has expanded: a catch on the aborting path during that
-                // expansion reconciles this boundary's rows from the tree they still hold, the failed one.
+                // expansion reconciles this boundary's rows from the tree they still hold, the one it showed.
                 boundary.PreviousTree = caught.FallbackTree;
                 DetachedHost.CommitCapturesOf(boundary, caught.FallbackTree);
                 if (boundary.FallbackContentFailed)
@@ -1533,11 +1553,14 @@ namespace Velvet
                 }
                 FiberErrorBoundary.RecordCatch(_ctx, boundary, caught.Error, caught.Info);
             }
-            catch (BoundaryCaughtSignal above) when (caught != null && !ReferenceEquals(above, caught))
+            catch (Exception exception) when (!ReferenceEquals(exception, caught))
             {
-                _ctx.Pass.Journal.RestoreHiddenSince(hiddenAtCatch);
+                var above = exception as BoundaryCaughtSignal;
+                // Here rather than where the walk ends, since a Suspense or a boundary of this same walk can take the
+                // exception and go on.
+                if (remount != null) _ctx.Remounts.GiveUp(remount, keepsReads: above == null);
                 // A catch above replaces this boundary too, so what the swaps below it took down goes on with that catch.
-                above.Carry(caught);
+                if (caught != null) above?.Carry(caught);
                 throw;
             }
             finally
@@ -1547,6 +1570,16 @@ namespace Velvet
                 // makes a new one.
                 _ctx.BufferPool.ReturnFiberSet(fibersBefore);
             }
+        }
+
+        private static bool IsReplaced(ComponentFiber boundary) => boundary.IsDisposed || boundary.IsBeingDeleted;
+
+        private BoundaryRemounts.Remount OpenRemount(
+            InlineWalk walk, ComponentFiber boundary, ReconcilerContext.BoundaryRecords shownRecords, int treesFrom)
+        {
+            var commit = walk.Commit!;
+            ForgetOldRowsOf(commit, boundary);
+            return _ctx.Remounts.Open(boundary, walk, commit.RecordsBefore ??= new(), shownRecords, treesFrom);
         }
 
         // An error out of the disposal of what a boundary's failed output mounted is the boundary's own, taken as one
@@ -1604,17 +1637,11 @@ namespace Velvet
             if (added == null) return;
             var old = new HashSet<ComponentFiber>(walk.OldFibers);
             ComponentFiber.BeginDeletion(added.FindAll(fiber => !old.Contains(fiber)));
-            List<ComponentFiber>? left = null;
             foreach (var fiber in added)
             {
                 walk.NewFibers.Remove(fiber);
                 if (!old.Contains(fiber)) _ctx.ComponentRegistry.DisposeAndRemove(fiber);
-                else (left ??= new List<ComponentFiber>()).Add(fiber);
             }
-            // The old fibers the failed output reused stay for the deletion of the container that holds
-            // them, but registered they would be paired with the fallback's nodes as that fallback expands
-            // next, so they are hidden for the catch, with the journal holding what the hide removed.
-            if (left != null) _ctx.ComponentRegistry.HideFibersForACatch(left);
         }
 
         // FiberKeying.ComponentChild restarts SlotPath here, so the descendants' slotKeys are scoped to
@@ -3225,15 +3252,13 @@ namespace Velvet
             {
                 _ctx.StyleAnimationScheduler.CancelEnter(ghostMotionElement);
             }
-            if (PopsOutOfFlow(presence, node))
+            if (PopsOutOfFlow(presence, node) && PresencePopLayoutPin.TryMeasure(ghostAnchor, out var pinned))
             {
                 var pinsGhost = ReferenceEquals(ghostMotionElement, ghostAnchor) || node is ElementNode;
-                QueuePresenceWrite(pass.Walk.Commit, () =>
+                _ctx.HostCommit.WritePresence(pass.BoundaryFiber, () =>
                 {
-                    if (PresencePopLayoutPin.Pin(ghostAnchor) && pinsGhost)
-                    {
-                        FiberZLayerCoordinator.PinGhost(_ctx, ghostAnchor);
-                    }
+                    PresencePopLayoutPin.Pin(ghostAnchor, pinned);
+                    if (pinsGhost) FiberZLayerCoordinator.PinGhost(_ctx, ghostAnchor);
                 });
             }
             var capturedKey = key;
@@ -3330,11 +3355,9 @@ namespace Velvet
             var exitTarget = variantExit != null ? ghostMotionElement! : ClassicTarget(ghostAnchor, ghostMotionElement);
             // See the completion comment in ExpandAnimatePresenceInline: a completion that fires while this
             // presence is expanding, from inside one of the PlayExit calls below or from an inner presence settling
-            // during an expansion of its own, is queued instead of run inline. A completion that fires from
-            // inside the deferred start below (a play that animates nothing completes in its Play call) is
-            // staged the same way the expansion's queued completions are: run inline at the commit it would
-            // settle ahead of that commit's layout effects and close the window a re-entry takes before the
-            // passive flush, instead of after it.
+            // during an expansion of its own, is queued instead of run inline. One that fires from inside the start
+            // below as the commit runs it (a play that animates nothing completes in its Play call) is staged as
+            // those are: run inline it would settle ahead of that commit's layout effects.
             var starting = false;
             var walkCommit = pass.Walk.Commit;
             var boundaryFiber = pass.BoundaryFiber;
@@ -3384,10 +3407,7 @@ namespace Velvet
             // holds land on the same terms.
             var landsBeforeExit = exitTransition == null || !StyleAnimationScheduler.TweensOnSwap(exitTransition);
             var landsAfterExit = landsBeforeExit ? null : ghostMotionElement;
-            // The plays themselves are the exit's start, so they wait for the pass's commit: the wait and
-            // its registrations above are bookkeeping the walk may keep, and a parked pass has started no
-            // exit until the commit runs this.
-            QueuePresenceStart(pass.Walk.Commit, () =>
+            _ctx.HostCommit.WritePresence(boundaryFiber, () =>
             {
                 starting = true;
                 try
@@ -3503,8 +3523,9 @@ namespace Velvet
             // explicitly animate) apart from every OTHER Motion the emission below might create.
             var motion = FiberNodeFactory.FindFirstMotionDescendant(node);
             state.LeavingMounts.Remove(key);
+            var restore = RestorePinnedReentry(in pass, key, node, motion);
             var site = LiveEntrySite(in pass, key);
-            var anchor = EmitPresenceChildAsAnchor(in site, node, motion, key, out var motionElement,
+            var anchor = EmitPresenceReentry(in site, (node, key), motion, restore, out var motionElement,
                 out var anchorEmission);
             // Same memo discipline as the ghost path: record when this emission resolved the
             // element (create or genuine patch), fall back to the memo when a no-op re-render's
@@ -3542,20 +3563,12 @@ namespace Velvet
                 }
                 if (wasExiting)
                 {
-                    CancelInterruptedPresenceExit(commit, anchor, motionElement, motion, presence, node);
+                    CancelInterruptedPresenceExit(anchor, motionElement, motion);
                     MotionLayoutIdDriver.Present(anchor, _ctx);
                 }
                 else if (wasExitComplete)
                 {
-                    RestoreAfterCompletedPresenceExit(commit, new CompletedExitReentry
-                    {
-                        Anchor = anchor,
-                        MotionElement = motionElement,
-                        Motion = motion,
-                        Presence = presence,
-                        Node = node,
-                        FreshReplacement = freshReplacement,
-                    });
+                    RestoreReentryNotQueued(restore, anchor, motionElement, motion);
                 }
                 if (wasExiting || wasExitComplete)
                 {
@@ -3623,6 +3636,7 @@ namespace Velvet
                 Position = pass.Position,
                 State = pass.State,
                 SuppressInitial = pass.State.InitialBlocked.Contains(key),
+                Returns = pass.State.Exiting.Contains(key) || pass.State.ExitComplete.Contains(key),
                 AnchorEnterDelaySec = pass.Presence.StaggerDelaySec(pass.Tally.VisualIndex, pass.NewKeyed.Count),
             };
         }
@@ -3639,6 +3653,60 @@ namespace Velvet
             if (ghostNode == null || ReferenceEquals(ghostNode, node)) return;
 
             RemovePresenceCommittedEntry(state.Committed, key);
+        }
+
+        // Returns a PopLayout ghost to the flow as its key comes back. Queued ahead of the re-added child's
+        // emission, so the patches that emission records apply over what this writes.
+        private PinnedRestore? RestorePinnedReentry(
+            in PresenceExpansion pass, string key, VNode node, MotionNode? motion)
+        {
+            var state = pass.State;
+            var completed = state.ExitComplete.Contains(key);
+            // A ghost that left the tree is not the element this re-entry mounts.
+            if (pass.Walk.Commit == null || !(completed || state.Exiting.Contains(key))
+                || !PopsOutOfFlow(pass.Presence, node)
+                || !state.ExitAnchors.TryGetValue(key, out var ghost) || ChildListWrites.ParentOf(ghost) == null)
+            {
+                return null;
+            }
+            var restore = new PinnedRestore(ghost);
+            var classNames = (node as BaseElementNode)?.ClassNames;
+            var motionElement = state.MotionElements.GetValueOrDefault(key);
+            _ctx.HostCommit.WritePresence(pass.BoundaryFiber, () =>
+            {
+                if (restore.Abandoned) return;
+                FiberZLayerCoordinator.UnpinGhost(_ctx, ghost);
+                // The ghost's OWN class list, not motion's: the pin went on this keyed child's top-level element,
+                // which for a Div wrapping a Motion (the z-managed shape) has a different class list.
+                PresencePopLayoutPin.Restore(ghost, classNames);
+                // Behind the restore, which clears slots a resting pose writes.
+                if (completed) RestoreAfterCompletedPresenceExit(ghost, motionElement, motion);
+            });
+            return restore;
+        }
+
+        // A completed exit's re-entry that RestorePinnedReentry has not queued the restore of.
+        private void RestoreReentryNotQueued(
+            PinnedRestore? restore, VisualElement anchor, VisualElement? motionElement, MotionNode? motion)
+        {
+            if (restore != null && ReferenceEquals(restore.Ghost, anchor)) return;
+            RestoreAfterCompletedPresenceExit(anchor, motionElement, motion);
+        }
+
+        private VisualElement? EmitPresenceReentry(
+            in PresenceChildSite site, (VNode Node, string Key) child, MotionNode? motion, PinnedRestore? restore,
+            out VisualElement? motionElement, out AnchorEmission anchorEmission)
+        {
+            try
+            {
+                return EmitPresenceChildAsAnchor(in site, child.Node, motion, child.Key, out motionElement, out anchorEmission);
+            }
+            catch
+            {
+                // A re-entry that unwinds leaves its ghost exiting, and pinned.
+                if (restore != null) restore.Abandoned = true;
+                throw;
+            }
         }
 
         // A re-entry's half of the descendant exits StartPresenceExit started. A variant exit returns to the
@@ -3688,12 +3756,9 @@ namespace Velvet
         }
 
         private void CancelInterruptedPresenceExit(
-            GeneralCommitState commit,
             VisualElement anchor,
             VisualElement? motionElement,
-            MotionNode? motion,
-            AnimatePresenceNode presence,
-            VNode node)
+            MotionNode? motion)
         {
             // The re-added node was reconciled onto the element before this runs, so the variant exit's cancel
             // restores the resting classes that reconcile recorded rather than the ones the exit started from.
@@ -3718,16 +3783,6 @@ namespace Velvet
             {
                 _patcher.RestoreInlineAfterExit(motionElement, motion?.ClassNames);
             }
-            if (PopsOutOfFlow(presence, node))
-            {
-                FiberZLayerCoordinator.UnpinGhost(_ctx, anchor);
-                // The anchor's OWN class list, not motion's: PresencePopLayoutPin.Pin pinned
-                // `anchor` (this keyed child's own top-level element), which for a Div wrapping
-                // a Motion (the z-managed shape) is a DIFFERENT element — with a different
-                // class list — than the nested Motion FindFirstMotionDescendant resolved.
-                var classNames = (node as BaseElementNode)?.ClassNames;
-                QueuePresenceWrite(commit, () => PresencePopLayoutPin.Restore(anchor, classNames));
-            }
         }
 
         // A COMPLETED exit's re-entry (the drop render was preempted) reproduces a still-attached element
@@ -3735,22 +3790,10 @@ namespace Velvet
         // interruption restores that CancelInterruptedPresenceExit handles never run. Reverse the exit-time
         // mutations here so the enter branches start from the same state a fresh mount would.
         private void RestoreAfterCompletedPresenceExit(
-            GeneralCommitState commit,
-            in CompletedExitReentry reentry)
+            VisualElement anchor,
+            VisualElement? motionElement,
+            MotionNode? motion)
         {
-            var anchor = reentry.Anchor;
-            var motionElement = reentry.MotionElement;
-            var motion = reentry.Motion;
-            if (PopsOutOfFlow(reentry.Presence, reentry.Node) && !reentry.FreshReplacement)
-            {
-                FiberZLayerCoordinator.UnpinGhost(_ctx, anchor);
-                // The out-of-flow pin outlives its exit (only the drop would have removed the
-                // element). Skipped for a fresh replacement: the pin lives on the discarded
-                // ghost, and nulling a never-pinned element's geometry slots would erase
-                // resolver-applied inline values a transparent-wrapper child cannot re-resolve.
-                var classNames = (reentry.Node as BaseElementNode)?.ClassNames;
-                QueuePresenceWrite(commit, () => PresencePopLayoutPin.Restore(anchor, classNames));
-            }
             var completedExit = TryResolveVariantExit(motion);
             if (completedExit == null)
             {
@@ -3872,11 +3915,9 @@ namespace Velvet
                 // resting state).
                 // The enter cancels the pose swap a label change started in this render, whatever its transition,
                 // and with it the onSwap that would write the swap's held inline values, so they land first.
-                // The play is the enter's start, so it waits for the pass's commit as an exit's does
-                // (DispatchPresenceExits); the labels and the playback are resolved here, in the walk,
-                // where the Motion context that decides them is on the stack.
+                // Resolved here rather than in the commit, while the Motion context that decides it is on the stack.
                 var playback = MotionVariantResolver.PlaybackForChildren(motion, stack.Get(MotionContext.Playback));
-                QueuePresenceStart(pass.Walk.Commit, () =>
+                _ctx.HostCommit.WritePresence(pass.BoundaryFiber, () =>
                 {
                     _patcher.LandInlineHold(motionElement!);
                     var onSwap = _patcher.HoldInlineForEnter(motionElement!, motion.ClassNames, fromClasses!,
@@ -3895,7 +3936,7 @@ namespace Velvet
             {
                 // As for the variant enter above; of the classic enters, only a timed tween cancels it.
                 var target = ClassicTarget(anchor, motionElement);
-                QueuePresenceStart(pass.Walk.Commit, () =>
+                _ctx.HostCommit.WritePresence(pass.BoundaryFiber, () =>
                 {
                     if (motion.Transition != null && StyleAnimationScheduler.TweensOnSwap(motion.Transition))
                     {
@@ -3949,35 +3990,6 @@ namespace Velvet
         // child's ref resolves to, which a Fragment's never does.
         private static bool PopsOutOfFlow(AnimatePresenceNode presence, VNode node)
             => presence.Mode == AnimatePresenceMode.PopLayout && node is not FragmentNode;
-
-        // A presence's style writes wait for the walk's commit: QueuePresenceWrite records the write on the
-        // commit, which runs it in FinalizeGeneralCommit after the removals and the reorder, so the walk
-        // writes no element's style and a walk whose removals never run writes none. Where there is no
-        // commit to wait for, the write applies where it is queued.
-        private static void QueuePresenceWrite(GeneralCommitState? commit, Action write)
-        {
-            if (commit == null)
-            {
-                write();
-                return;
-            }
-            (commit.PresenceWrites ??= new List<(int AtRow, Action Write)>()).Add((commit.NewElements.Count, write));
-        }
-
-        // An exit or enter start waits for the pass's commit: QueuePresenceStart records the start on
-        // the walk's commit, which hands it to the pass in FinalizeGeneralCommit, and the pass runs it
-        // once its recorded ops apply (HostCommitQueue.EndRecordedPass), so a pass that parks starts no
-        // exit and no enter while it is parked. Where there is no commit to wait for, the start applies
-        // where it is queued.
-        private static void QueuePresenceStart(GeneralCommitState? commit, Action start)
-        {
-            if (commit == null)
-            {
-                start();
-                return;
-            }
-            (commit.PresenceStarts ??= new List<(int AtRow, Action Start)>()).Add((commit.NewElements.Count, start));
-        }
 
         // DisposeExitedGhostFibers for a walk, once it is known to commit; one whose removals never run puts the
         // anchor back.
@@ -4079,6 +4091,8 @@ namespace Velvet
             var previousEnclosing = _ctx.EnclosingPresenceChild;
             var previousMountsLeaving = _ctx.PresenceMountsLeaving;
             _ctx.PresenceMountsLeaving = site.MountsLeaving;
+            var previousReturns = _ctx.PresenceChildReturns;
+            _ctx.PresenceChildReturns |= site.Returns;
             if (site.State != null && key != null)
             {
                 _ctx.EnclosingPresenceChild = new ReconcilerContext.PresenceChildContext(site.State, key, !site.Absent);
@@ -4111,6 +4125,7 @@ namespace Velvet
                 _ctx.PresenceAnchorCreated = previousAnchorCreated;
                 _ctx.EnclosingPresenceChild = previousEnclosing;
                 _ctx.PresenceMountsLeaving = previousMountsLeaving;
+                _ctx.PresenceChildReturns = previousReturns;
             }
         }
 
@@ -4126,16 +4141,12 @@ namespace Velvet
             internal float PlayDelaySec { get; init; }
         }
 
-        // What a completed exit's re-entry restores: the re-added child's anchor and Motion, the presence
-        // and node it was re-added under, and whether the re-entry mounted a fresh element in the ghost's place.
-        private readonly struct CompletedExitReentry
+        // The restore RestorePinnedReentry queued, and the ghost it is for.
+        private sealed class PinnedRestore
         {
-            internal VisualElement Anchor { get; init; }
-            internal VisualElement? MotionElement { get; init; }
-            internal MotionNode? Motion { get; init; }
-            internal AnimatePresenceNode Presence { get; init; }
-            internal VNode Node { get; init; }
-            internal bool FreshReplacement { get; init; }
+            internal PinnedRestore(VisualElement ghost) => Ghost = ghost;
+            internal VisualElement Ghost { get; }
+            internal bool Abandoned { get; set; }
         }
 
         // Where a keyed child is emitted and on what terms: the state its roots are recorded in (null on the
@@ -4154,6 +4165,9 @@ namespace Velvet
 
             // The key was mounted already leaving, so its Motions rest at their initial pose.
             internal bool MountsLeaving { get; init; }
+
+            // ReconcilerContext.PresenceChildReturns.
+            internal bool Returns { get; init; }
         }
 
         // Records the top-level elements this emission of key placed as the key's roots. An element an inner
