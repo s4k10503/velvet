@@ -14,7 +14,8 @@ namespace Velvet
     /// landing the value. A font transition with a weight or width to interpolate is left running
     /// (<see cref="StyleFontTransition"/>) and one without is cancelled, under <c>transition-discrete</c> only where no
     /// family or style waits for half of the way. A transition of visibility or background-position under a hold goes to
-    /// <see cref="StyleTransitionInterpolation"/>, and an inherited longhand's to <see cref="StyleInheritedTransition"/>.
+    /// <see cref="StyleTransitionInterpolation"/>. An inherited longhand an ancestor transitions is followed by
+    /// <see cref="StyleInheritedTransition"/>.
     /// </summary>
     /// <remarks>
     /// A transition a style pass starts on an element <see cref="Watch"/> marks is cancelled in that pass, so the frame
@@ -472,7 +473,7 @@ namespace Velvet
             return found;
         }
 
-        // No style pass need follow the end of a run that outlasts its ancestor's.
+        // A run that outlasts its ancestor's can end with no style pass after it.
         private static void OnEnd(TransitionEndEvent evt)
         {
             if (evt.target is VisualElement element)

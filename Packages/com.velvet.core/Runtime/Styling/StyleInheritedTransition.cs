@@ -138,7 +138,7 @@ namespace Velvet
 
         private static readonly ConditionalWeakTable<VisualElement, State?[]> s_states = new();
 
-        /// <summary>Whether <see cref="Follow"/> has anything to read for the element. Allocates nothing.</summary>
+        /// <summary>Whether <see cref="Follow"/> has anything to read for the element.</summary>
         internal static bool Concerns(VisualElement element)
         {
             if (s_states.TryGetValue(element, out _))
@@ -267,7 +267,6 @@ namespace Velvet
             var next = new State(target) { Holding = true };
             longhand.Write(element.style, target);
             wrote = true;
-            // None starts from a value equal to the target.
             if (!longhand.Runs(element))
             {
                 Release(element, longhand, next);
