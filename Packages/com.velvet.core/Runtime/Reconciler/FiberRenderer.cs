@@ -581,6 +581,9 @@ namespace Velvet
                 // Cleared here rather than where it is read, so a fallback swapped over this fiber's tree
                 // before this render began is not read as this one's.
                 fiber.FallbackReplacedPreviousTree = false;
+                // Likewise: a deferred render reconciles nothing, so the reading an earlier reconcile of this fiber
+                // left would discard it.
+                fiber.Reconciler?.ForgetAbortReading();
 
                 var rendered = FiberBeginWork.RunRenderPhaseLoop(fiber);
 

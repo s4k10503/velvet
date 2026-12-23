@@ -2822,7 +2822,11 @@ namespace Velvet
             }
             catch (System.Exception exception)
             {
-                ContainUserCallbackFailure(FiberStack.Current, exception);
+                var owner = FiberStack.Current;
+                // A resume has no render to discard and take again, so the abort a catch here raises would leave the
+                // rows after it unpatched; there the error waits for a follow-up commit instead.
+                if (ResumeDepth > 0) ComponentBoundarySearch.CaptureAt(owner, owner, exception);
+                else ContainUserCallbackFailure(owner, exception);
             }
         }
 
@@ -4077,6 +4081,9 @@ namespace Velvet
         // OUTERMOST Reconcile pass across the entire fiber tree completes. Using an instance-local depth would
         // treat each fiber-owned Reconciler.Reconcile call as a fresh top-level and run that reset mid-pass.
         internal int SharedReconcileDepth { get; set; }
+
+        // Above 0 while a parked time-sliced pass is being resumed (Reconciler.ContinueReconcile).
+        internal int ResumeDepth { get; set; }
 
         // The SharedReconcileDepth the bracket of a VirtualList range rendered outside a pass holds while it is open
         // (Reconciler's BeginRangeForController), and 0 while none is. For the abort the bracket is no pass: a boundary
