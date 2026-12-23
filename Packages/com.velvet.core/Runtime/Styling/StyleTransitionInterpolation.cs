@@ -48,10 +48,10 @@ namespace Velvet
             => property == s_visibility || property == s_positionX || property == s_positionY;
 
         /// <summary>
-        /// The start time, start value and end value of the transition UI Toolkit runs of the element's property; null
-        /// where none runs or a member does not resolve.
+        /// The start time, start value and end value of the transition UI Toolkit runs of the element's property, and
+        /// UI Toolkit's time for the update it was started after; null where none runs or a member does not resolve.
         /// </summary>
-        internal static (double Start, object? From, object? End)? Running(VisualElement element, StylePropertyName property)
+        internal static (double Start, object? From, object? End, double Since)? Running(VisualElement element, StylePropertyName property)
         {
             try
             {
@@ -62,7 +62,10 @@ namespace Velvet
                 var set = entry.Set;
                 var timing = ((Array)set.Timings.GetValue(running)!).GetValue(index)!;
                 var style = ((Array)set.Styles.GetValue(running)!).GetValue(index)!;
-                return ((double)set.StartTime.GetValue(timing)!, set.Start.GetValue(style), set.End.GetValue(style));
+                var start = (double)set.StartTime.GetValue(timing)!;
+                var delay = set.Delay?.GetValue(timing) is float listed ? listed : 0f;
+                return (start, set.Start.GetValue(style), set.End.GetValue(style),
+                    start - Lag(delay, (float)set.Shortening.GetValue(timing)!));
             }
             catch (Exception exception) when (exception is TargetInvocationException or TargetException
                 or ArgumentException or InvalidCastException or MemberAccessException or NotSupportedException)

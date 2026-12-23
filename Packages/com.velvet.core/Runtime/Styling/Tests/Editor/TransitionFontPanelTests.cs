@@ -28,6 +28,10 @@ namespace Velvet.Tests
         private FontAsset _serifBold;
         private FontAsset _mono;
         private FontAsset _triNormal;
+        private FontAsset _triThin;
+        private FontAsset _triBlack;
+        private readonly object _lineBox = new();
+        private readonly List<FontAsset> _copies = new();
         private StyleSheet _sheet;
         private double _now;
 
@@ -40,11 +44,13 @@ namespace Velvet.Tests
             _serifBold = NewAsset();
             _mono = NewAsset();
             _triNormal = NewAsset();
+            _triThin = NewAsset();
+            _triBlack = NewAsset();
             Register("sans", (VelvetFontWeight.Normal, _sans), (VelvetFontWeight.Bold, _sansBold));
             Register("serif", (VelvetFontWeight.Normal, _serif), (VelvetFontWeight.Bold, _serifBold));
             Register("mono", (VelvetFontWeight.Normal, _mono));
-            Register("tri", (VelvetFontWeight.Thin, NewAsset()), (VelvetFontWeight.Normal, _triNormal),
-                (VelvetFontWeight.Black, NewAsset()));
+            Register("tri", (VelvetFontWeight.Thin, _triThin), (VelvetFontWeight.Normal, _triNormal),
+                (VelvetFontWeight.Black, _triBlack));
             VelvetStyleUtilities.AttachTo(_window.rootVisualElement);
             _sheet = ScriptableObject.CreateInstance<StyleSheet>();
             var impl = Activator.CreateInstance(StockStyleSheetImport.Impl!, true)!;
@@ -68,6 +74,11 @@ namespace Velvet.Tests
             finally
             {
                 VelvetFonts.Clear();
+                foreach (var copy in _copies)
+                {
+                    LineBoxFont.Release(_lineBox, copy);
+                }
+                _copies.Clear();
                 if (_sheet != null)
                 {
                     UnityEngine.Object.DestroyImmediate(_sheet);
@@ -120,6 +131,13 @@ namespace Velvet.Tests
             _now += seconds;
             EditorPanelTestHelpers.DriveAnimationsOnce(element.panel);
             ForcePanelUpdate(element.panel);
+        }
+
+        private StyleFontDefinition LineBoxCopy(FontAsset source)
+        {
+            var copy = LineBoxFont.Acquire(_lineBox, source, 24f, 16f);
+            _copies.Add(copy);
+            return new StyleFontDefinition(FontDefinition.FromSDFFont(copy));
         }
 
         private static FontAsset Face(VisualElement element) => element.resolvedStyle.unityFontDefinition.fontAsset;
@@ -266,6 +284,66 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Face(element), Is.SameAs(_serif));
+        }
+
+        [Test]
+        public void Given_ABoldingFourFifthsIn_When_ItIsReversed_Then_ItIsNormalOnceTheWeightReachedFallsUnderSixHundred()
+        {
+            // Arrange — the reversal starts at 640 and runs 0.8s, passing 600 a sixth of the way; from 700, a third.
+            var element = RenderedOver("font-mono font-normal", "font-mono font-bold", 0.8);
+            _mounted.Render(Leaf(All + "font-mono font-normal"));
+
+            // Act
+            RunFor(element, 0.2);
+
+            // Assert
+            Assert.That(Styled(element), Is.EqualTo(FontStyle.Normal));
+        }
+
+        [Test]
+        public void Given_AStylesheetsBoldAfterAClassBlackWasReplaced_When_ItApplies_Then_ItIsNotEmboldenedEarly()
+        {
+            // Arrange — 400 to the stylesheet's 700 reaches 600 two thirds of the way; to the black's 900, two fifths.
+            var element = RenderedOver("font-mono font-black", "font-mono font-normal", 2.0);
+            element.AddToClassList("app-bold");
+
+            // Act
+            RunFor(element, 0.55);
+
+            // Assert
+            Assert.That(Styled(element), Is.EqualTo(FontStyle.Normal));
+        }
+
+        [Test]
+        public void Given_TwoLineBoxCopies_When_TheWeightPassesAFaceBetweenThem_Then_ThatFaceIsCopiedToo()
+        {
+            // Arrange
+            var element = Mounted(All);
+            element.style.unityFontDefinition = LineBoxCopy(_triThin);
+            RunFor(element, 2.0);
+            element.style.unityFontDefinition = LineBoxCopy(_triBlack);
+
+            // Act
+            RunFor(element, 0.5);
+
+            // Assert
+            Assert.That(LineBoxFont.SourceOf(Face(element)), Is.SameAs(_triNormal));
+        }
+
+        [Test]
+        public void Given_ADiscreteFamilyRunAndALaterItalic_When_TransitionDiscreteIsTakenOff_Then_TheFamilyRunGoesOn()
+        {
+            // Arrange
+            var element = RenderedOver("transition-discrete font-sans", "transition-discrete font-serif", 0.1);
+            element.AddToClassList("app-italic");
+            RunFor(element, 0.1);
+            _mounted.Render(Leaf(All + "font-serif"));
+
+            // Act
+            RunFor(element, 0.1);
+
+            // Assert
+            Assert.That(Face(element), Is.SameAs(_sans));
         }
 
         [Test]

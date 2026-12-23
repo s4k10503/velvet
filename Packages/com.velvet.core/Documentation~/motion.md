@@ -581,7 +581,9 @@ On an element Velvet renders a font follows CSS too, though UI Toolkit can only 
 a change of weight or width shows the face CSS's font matching picks for the interpolated value: from 400 to 700, a
 family of those two faces turns bold as the weight passes 500, a family of one face is emboldened as it reaches 600,
 and a family with a face between the two passes through it. The weight and width are the ones the font class asked
-for, and otherwise those the face is registered with, `-unity-font-style: bold` standing for 700.
+for, and otherwise those the face is registered with, `-unity-font-style: bold` standing for 700. A weight or width
+transition started over a running one starts from the weight that one had reached. A change of class that leaves the
+running transition's end face as it is starts none, so that one goes on toward the weight it was started for.
 
 `transition-discrete` (`transition-behavior: allow-discrete`) leaves UI Toolkit's transition running, so the
 property switches to the new value partway through, as CSS switches a discrete property, a font's family and style

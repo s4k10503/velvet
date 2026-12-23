@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 using UnityEngine.TextCore.Text;
@@ -66,6 +67,16 @@ namespace Velvet
             }
         }
 
+        // What the two longhands run from and to, and when the run that is being planned for starts.
+        internal struct Ends
+        {
+            public double Start;
+            public FontDefinition FromDefinition;
+            public FontDefinition ToDefinition;
+            public int FromStyle;
+            public int ToStyle;
+        }
+
         internal sealed class Plan
         {
             private readonly Facets _from;
@@ -73,16 +84,26 @@ namespace Velvet
             private readonly bool _discrete;
             private readonly Face _fromResolved;
             private readonly Face _toResolved;
+            private readonly Slots _slots;
+            // The weight and width last shown, and UI Toolkit's time for the update they were.
+            private float _weight;
+            private float _stretch;
+            private double _shownAt = double.NaN;
             public readonly double Start;
             public readonly FontDefinition FromDefinition;
             public readonly FontDefinition ToDefinition;
             public readonly int FromStyle;
             public readonly int ToStyle;
 
-            internal Plan(double start, VisualElement element, FontDefinition fromDefinition, FontDefinition toDefinition,
-                int fromStyle, int toStyle)
+            private readonly VisualElement _element;
+
+            internal Plan(VisualElement element, Slots slots, Plan? interrupted, in Ends ends)
             {
-                Start = start;
+                _element = element;
+                _slots = slots;
+                var (fromDefinition, toDefinition) = (ends.FromDefinition, ends.ToDefinition);
+                var (fromStyle, toStyle) = (ends.FromStyle, ends.ToStyle);
+                Start = ends.Start;
                 FromDefinition = fromDefinition;
                 ToDefinition = toDefinition;
                 FromStyle = fromStyle;
@@ -90,6 +111,14 @@ namespace Velvet
                 _discrete = StyleTransitionBehavior.AllowsDiscrete(element);
                 _to = Describe(element, toDefinition, (FontStyle)toStyle, preferred: null, from: false);
                 _from = Describe(element, fromDefinition, (FontStyle)fromStyle, _to.Name, from: true);
+                // The values a run this one interrupts showed carry the weight it had reached, not the one it asked for.
+                if (interrupted != null)
+                {
+                    _from.Weight = interrupted._weight;
+                    _from.Stretch = interrupted._stretch;
+                }
+                _weight = _from.Weight;
+                _stretch = _from.Stretch;
                 _fromResolved = Resolve(_from);
                 _toResolved = Resolve(_to);
                 // Ends the registry would not have resolved to, which an author's stylesheet can give one face, say
@@ -104,6 +133,11 @@ namespace Velvet
                 }
             }
 
+            // Whether this run was still under way at since, when UI Toolkit started a run over it.
+            internal bool RunningAt(double since) => since < Start || _shownAt >= since - SameUpdate;
+
+            internal double ShownAt => _shownAt;
+
             // Whether CSS transitions nothing here: neither a weight nor a width changes, and no discrete facet waits for
             // half of the way.
             internal bool Lands => _from.Weight == _to.Weight && _from.Stretch == _to.Stretch
@@ -111,7 +145,7 @@ namespace Velvet
 
             internal object Definition(float progress)
             {
-                var font = At(progress).Font;
+                var font = Shown(progress).Font;
                 if (font == _toResolved.Font)
                 {
                     return ToDefinition;
@@ -120,13 +154,13 @@ namespace Velvet
                 {
                     return FromDefinition;
                 }
-                return font is FontAsset asset ? FontDefinition.FromSDFFont(asset)
+                return font is FontAsset asset ? FontDefinition.FromSDFFont(InLineBox(asset))
                     : font is Font legacy ? FontDefinition.FromFont(legacy) : default(FontDefinition);
             }
 
             internal object Style(float progress)
             {
-                var style = At(progress).Style;
+                var style = Shown(progress).Style;
                 if (style == _toResolved.Style)
                 {
                     return ToStyle;
@@ -134,21 +168,50 @@ namespace Velvet
                 return style == _fromResolved.Style ? FromStyle : (int)style;
             }
 
-            private Face At(float progress)
+            private Face Shown(float progress)
             {
                 var clamped = Mathf.Clamp01(progress);
                 var discrete = _discrete && progress < 0.5f ? _from : _to;
-                discrete.Weight = Mathf.Lerp(_from.Weight, _to.Weight, clamped);
-                discrete.Stretch = Mathf.Lerp(_from.Stretch, _to.Stretch, clamped);
+                _weight = discrete.Weight = Mathf.Lerp(_from.Weight, _to.Weight, clamped);
+                _stretch = discrete.Stretch = Mathf.Lerp(_from.Stretch, _to.Stretch, clamped);
+                _shownAt = StyleTransitionInterpolation.Now(_element);
                 return Resolve(discrete);
+            }
+
+            // A face between the two ends, spread to the line height one of them is a LineBoxFont copy at.
+            private FontAsset InLineBox(FontAsset face)
+            {
+                var from = FromDefinition.fontAsset;
+                var end = LineBoxFont.SourceOf(from) != null ? from : ToDefinition.fontAsset;
+                if (LineBoxFont.SourceOf(end) == null || LineBoxFont.Alike(_slots, end!, face) is not { } copy)
+                {
+                    return face;
+                }
+                if (!_slots.Copies.Contains(copy))
+                {
+                    _slots.Copies.Add(copy);
+                }
+                return copy;
             }
 
             private static bool Matches(Face face, FontDefinition definition, int style)
                 => face.Font == FontOf(definition) && face.Style == (FontStyle)style;
         }
 
+        // Each longhand's plan of its latest run, one plan where both started with one change, and the line box copies
+        // their faces were written in.
+        internal sealed class Slots
+        {
+            public Plan? Definition;
+            public Plan? Style;
+            public readonly List<FontAsset> Copies = new();
+        }
+
+        // Two readings of UI Toolkit's time this close are of one animation update.
+        private const double SameUpdate = 1e-4;
+
         private static readonly ConditionalWeakTable<VisualElement, Requests> s_requests = new();
-        private static readonly ConditionalWeakTable<VisualElement, Plan> s_plans = new();
+        private static readonly ConditionalWeakTable<VisualElement, Slots> s_plans = new();
 
         internal static bool Handles(StylePropertyName property) => property == s_definition || property == s_style;
 
@@ -181,11 +244,19 @@ namespace Velvet
         internal static void Forget(VisualElement element)
         {
             s_requests.Remove(element);
-            s_plans.Remove(element);
+            if (s_plans.TryGetValue(element, out var slots))
+            {
+                foreach (var copy in slots.Copies)
+                {
+                    LineBoxFont.Release(slots, copy);
+                }
+                s_plans.Remove(element);
+            }
         }
 
-        // The plan of the element's running transition of property, shared with the one of the other longhand that
-        // started with it, and made before either start value is rewritten; null where none runs or it cannot be read.
+        // The plan of the element's running transition of property: the one it has, else the other longhand's where
+        // both started with one change, else one made before either start value is rewritten. Null where none runs or
+        // it cannot be read.
         internal static Plan? PlanOf(VisualElement element, StylePropertyName property)
         {
             if (StyleTransitionInterpolation.Running(element, property) is not { } running)
@@ -193,24 +264,53 @@ namespace Velvet
                 return null;
             }
             var definition = IsDefinition(property);
-            if (s_plans.TryGetValue(element, out var plan) && plan.Start == running.Start
-                && Equals(running.End, definition ? plan.ToDefinition : (object)plan.ToStyle))
+            var slots = s_plans.GetValue(element, static _ => new Slots());
+            var own = definition ? slots.Definition : slots.Style;
+            var others = definition ? slots.Style : slots.Definition;
+            if (Of(own, running, definition))
             {
-                return plan;
+                return own;
             }
+            var plan = Of(others, running, definition) ? others! : Make(element, slots, own, others, running, definition);
+            if (definition)
+            {
+                slots.Definition = plan;
+            }
+            else
+            {
+                slots.Style = plan;
+            }
+            return plan;
+        }
+
+        private static bool Of(Plan? plan, (double Start, object? From, object? End, double Since) running,
+            bool definition)
+            => plan != null && plan.Start == running.Start
+                && Equals(running.End, definition ? plan.ToDefinition : (object)plan.ToStyle);
+
+        private static Plan Make(VisualElement element, Slots slots, Plan? own, Plan? others,
+            (double Start, object? From, object? End, double Since) running, bool definition)
+        {
             var other = StyleTransitionInterpolation.Running(element, definition ? s_style : s_definition);
             var definitions = definition ? running : other;
             var styles = definition ? other : running;
             var shownDefinition = element.resolvedStyle.unityFontDefinition;
             var shownStyle = (int)element.resolvedStyle.unityFontStyleAndWeight;
-            plan = new Plan(running.Start, element,
-                definitions?.From is FontDefinition fromDefinition ? fromDefinition : shownDefinition,
-                definitions?.End is FontDefinition toDefinition ? toDefinition : shownDefinition,
-                styles?.From is int fromStyle ? fromStyle : shownStyle,
-                styles?.End is int toStyle ? toStyle : shownStyle);
-            s_plans.Remove(element);
-            s_plans.Add(element, plan);
-            return plan;
+            var interrupted = own != null && own.RunningAt(running.Since) ? own : null;
+            if (others != null && others.RunningAt(running.Since)
+                && (interrupted == null || others.ShownAt > interrupted.ShownAt))
+            {
+                interrupted = others;
+            }
+            var ends = new Ends
+            {
+                Start = running.Start,
+                FromDefinition = definitions?.From is FontDefinition fromDefinition ? fromDefinition : shownDefinition,
+                ToDefinition = definitions?.End is FontDefinition toDefinition ? toDefinition : shownDefinition,
+                FromStyle = styles?.From is int fromStyle ? fromStyle : shownStyle,
+                ToStyle = styles?.End is int toStyle ? toStyle : shownStyle,
+            };
+            return new Plan(element, slots, interrupted, ends);
         }
 
         private static Object? FontOf(FontDefinition definition)
@@ -247,9 +347,9 @@ namespace Velvet
                 {
                     continue;
                 }
-                var first = from ? requests.Previous : requests.Current;
-                var second = from ? requests.Current : requests.Previous;
-                if ((Written(first, facets, font, style) ?? Written(second, facets, font, style)) is { } asked)
+                // The end is what was asked last; only a start can be what that replaced.
+                if ((Written(requests.Current, facets, font, style)
+                    ?? (from ? Written(requests.Previous, facets, font, style) : null)) is { } asked)
                 {
                     facets.Weight = asked.Weight;
                     facets.Stretch = asked.Stretch;
