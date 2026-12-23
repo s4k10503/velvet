@@ -312,11 +312,11 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AChildQuickerThanItsParent_When_TheParentTurnsBold_Then_HalfItsDurationInTheChildIsBold()
+        public void Given_AChildQuickerThanItsParent_When_TheParentTurnsBold_Then_TheChildIsBoldBeforeItsParent()
         {
-            // Arrange — the weight passes 500 a third of the way, which the child's run has reached and the parent's
-            // has not.
-            var child = MountedPair(Second + " app-from", Fifth, out var parent);
+            // Arrange — the face is emboldened from a weight of 600, two thirds of the way, which a tenth of a second
+            // takes the child past and leaves the parent short of.
+            var child = MountedPair(Second + " app-from", "transition-all duration-[130ms] ease-linear", out var parent);
             Swap(parent, "app-from", "app-to");
 
             // Act
