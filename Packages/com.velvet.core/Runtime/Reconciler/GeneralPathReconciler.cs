@@ -2023,14 +2023,15 @@ namespace Velvet
                 var inThisWalk = !fibersBefore.Contains(boundary) && newFibers.Contains(boundary);
                 var inAKeptElement = HolderOf(boundary.MountPoint, keptElements) != null;
                 if (!inThisWalk && !inAKeptElement) continue;
+                var report = reports[i];
                 reports.RemoveAt(i);
                 if (boundary.CatchReportedFromCarry)
                 {
                     // The catch was made outside this walk, before the fallback suspended: React keeps it, and
-                    // reports it from the commit that reveals the fallback.
-                    // MUTANT_SURVIVES(equivalent, literal): the flag is read only for a boundary holding a report from this walk, and RecordCatch, which queues every report, writes it false first; a true left here is overwritten before any read.
-                    boundary.CatchReportedFromCarry = false;
-                    boundary.CatchUnreported = true;
+                    // reports it from the commit that reveals the fallback. The last of the boundary's reports is of
+                    // the error it holds (QueueCatch), and those before it are carried ahead of it again.
+                    if (!boundary.CatchUnreported) boundary.CatchUnreported = true;
+                    else (boundary.CarriedEarlierCaptures ??= new()).Insert(0, (report.Error, report.Info));
                 }
                 else
                 {
