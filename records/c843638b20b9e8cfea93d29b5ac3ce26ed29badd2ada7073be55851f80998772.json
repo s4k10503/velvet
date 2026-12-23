@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "bf4daadfaf4a10cdcf5a6981d0d4a6ac1f509fafc5dc0b7962820c4407d1a8c1",
+ "killers": [],
+ "measured_by": "51286926254",
+ "mutant": {
+  "after": ";",
+  "before": "anchor.style.transitionDuration = StyleKeyword.Null;",
+  "column": 12,
+  "line": 81,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/PresencePopLayoutPin.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "17bae8cf128108366b46abd9f206393a480b40020618717e62330bebd43d5364",
+ "verdict": "survived"
+}

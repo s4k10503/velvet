@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "e6cf94a0a5491f1b092bd9ebcdc12da2c634362cc45f6b2fecdeff77beb66dde",
+ "killers": [],
+ "measured_by": "51286926254",
+ "mutant": {
+  "after": ";",
+  "before": "_ties.Clear();",
+  "column": 12,
+  "line": 250,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "17bae8cf128108366b46abd9f206393a480b40020618717e62330bebd43d5364",
+ "verdict": "survived"
+}

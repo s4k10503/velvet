@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 523 case(s) that ran the site: Given_ATransitionWhoseFirstSliceParkedAndWhosePortalSuspendedInItsDrain_When_TheResourceResolvesAndThePassCompletes_Then_TheRowShowsTheTransitionsValue",
+ "file": "6a4c30bb2756301b6071093e43f47444271c5289e4a080f85070c642b9ebdc23",
+ "killers": [
+  {
+   "case": "Velvet.Tests.HeldPatchReleaseTests.Given_ATransitionWhoseFirstSliceParkedAndWhosePortalSuspendedInItsDrain_When_TheResourceResolvesAndThePassCompletes_Then_TheRowShowsTheTransitionsValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldPatchReleaseTests.cs": "4e1fb58ccc917650d039bd64e79530662c24a03f8ec4a676f86c254212ee89a1",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51286926254",
+ "mutant": {
+  "after": ";",
+  "before": "FinishPass(reconciledInto, walked, Owner);",
+  "column": 16,
+  "line": 375,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/Reconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "17bae8cf128108366b46abd9f206393a480b40020618717e62330bebd43d5364",
+ "verdict": "killed"
+}
