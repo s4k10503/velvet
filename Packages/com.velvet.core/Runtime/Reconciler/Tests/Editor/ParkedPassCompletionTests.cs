@@ -112,6 +112,24 @@ namespace Velvet.Tests
             Assert.That(parked ? s_childFiber.HasPendingReconcileWorkForTest() : (bool?)null, Is.False);
         }
 
+        [Test]
+        public void Given_AMemoizedComponentWithAParkedPassUnderAShowingSuspense_When_ItsParentRendersItWithEqualProps_Then_TheParentsPassCompletesIt()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(SuspendedRowsHost, key: "host"));
+            s_rowCount = GrownRows;
+            s_childFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
+            s_childFiber.FlushStateWithTinyBudgetForTest();
+            var parked = s_childFiber.HasPendingReconcileWorkForTest();
+
+            // Act
+            s_setTick.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — null where the pass never parked.
+            Assert.That(parked ? s_childFiber.HasPendingReconcileWorkForTest() : (bool?)null, Is.False);
+        }
+
         // Keyed host leaves, so a render on the Transition lane under the tiny budget parks ahead of the box, whose
         // boundary's label that render takes the ref away from.
         private bool ParkTheRetitlingPass()
@@ -179,6 +197,17 @@ namespace Velvet.Tests
             var (_, setTick) = Hooks.UseState(0);
             s_setTick = setTick;
             return V.Div(name: "box", children: new VNode[] { V.Component(MemoizedRows, 0, key: "rows") });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode SuspendedRowsHost()
+        {
+            var (_, setTick) = Hooks.UseState(0);
+            s_setTick = setTick;
+            return V.Suspense(fallback: V.Label(text: "loading"), children: new VNode[]
+            {
+                V.Component(MemoizedRows, 0, key: "rows"),
+            });
         }
 
         [Component(Memoize = true, Compiler = false)]

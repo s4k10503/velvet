@@ -2392,6 +2392,9 @@ namespace Velvet
         // one that discards its children has committed nothing of them.
         internal bool IsInRetainingSuspensePrimary => _suspensePrimaries.Count > 0 && _suspensePrimaries[^1].Retains;
 
+        // A retaining primary that has already suspended in this walk is being hidden.
+        internal bool IsInHidingSuspensePrimary => IsInRetainingSuspensePrimary && _suspensePrimaries[^1].Suspended;
+
         internal void RecordSuspenseRender(SuspenseRender render)
             => (_suspensePrimaries[^1].Renders ??= new List<SuspenseRender>()).Add(render);
 
