@@ -231,6 +231,22 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_ASemiboldThatReplacedABlack_When_TheClassIsRemoved_Then_ItIsNotEmboldenedOnTheWayDown()
+        {
+            // Arrange — the two show one emboldened face, and the transition back starts at the later one's 600.
+            var element = Mounted(All + "font-black");
+            _mounted.Render(Leaf(All + "font-semibold"));
+            RunFor(element, 0.1);
+            _mounted.Render(Leaf(All));
+
+            // Act
+            RunFor(element, 0.1);
+
+            // Assert
+            Assert.That(Styled(element), Is.EqualTo(FontStyle.Normal));
+        }
+
+        [Test]
         public void Given_AFamilyOfThreeFaces_When_ThinBecomesBlack_Then_TheMiddleFaceShowsHalfWay()
         {
             // Arrange
