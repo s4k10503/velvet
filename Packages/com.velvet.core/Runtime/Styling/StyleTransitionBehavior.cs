@@ -13,8 +13,8 @@ namespace Velvet
     /// <c>transition-normal</c> on the element when it starts. TransitionDiscretePanelTests fails when a cancel stops
     /// landing the value. A font transition with a weight or width to interpolate is left running
     /// (<see cref="StyleFontTransition"/>) and one without is cancelled, under <c>transition-discrete</c> only where no
-    /// family or style waits for half of the way. A transition of visibility or background-position under a hold, and
-    /// the end or cancel of one, go to <see cref="StyleTransitionInterpolation"/>.
+    /// family or style waits for half of the way. A transition of visibility or background-position under a hold goes to
+    /// <see cref="StyleTransitionInterpolation"/>, and an inherited longhand's to <see cref="StyleInheritedTransition"/>.
     /// </summary>
     /// <remarks>
     /// A transition a style pass starts on an element <see cref="Watch"/> marks is cancelled in that pass, so the frame
@@ -65,14 +65,11 @@ namespace Velvet
         private static readonly EventCallback<TransitionStartEvent> s_onStartHere = OnStartHere;
         private static readonly EventCallback<TransitionCancelEvent> s_onCancelHere = OnCancelHere;
         private static readonly EventCallback<TransitionEndEvent> s_onEnd = OnEnd;
-        private static readonly EventCallback<TransitionCancelEvent> s_onCancel = OnCancel;
         private static readonly EventCallback<CustomStyleResolvedEvent> s_onRestyled = OnRestyled;
         private static readonly EventCallback<AttachToPanelEvent, Listener> s_onAttached =
             static (evt, listener) => Place(listener, evt.destinationPanel);
         private static readonly EventCallback<DetachFromPanelEvent, Listener> s_onDetached =
             static (_, listener) => Unplace(listener);
-        private static readonly Action<VisualElement, StylePropertyName> s_ended = StyleTransitionInterpolation.Ended;
-        private static readonly Action<VisualElement, StylePropertyName> s_cancelled = StyleTransitionInterpolation.Cancelled;
         private static readonly MethodInfo? s_cancel = EngineMember.CancelStyleAnimation.ResolveMethod();
         private static readonly MethodInfo? s_runs = EngineMember.HasRunningStyleAnimation.ResolveMethod();
 
@@ -162,7 +159,6 @@ namespace Velvet
             {
                 root.RegisterCallback(s_onRun);
                 root.RegisterCallback(s_onEnd);
-                root.RegisterCallback(s_onCancel);
                 root.RegisterCallback(s_onAttached, listener);
                 root.RegisterCallback(s_onDetached, listener);
                 Place(listener, root.panel);
@@ -189,7 +185,6 @@ namespace Velvet
                 {
                     _root.UnregisterCallback(s_onRun);
                     _root.UnregisterCallback(s_onEnd);
-                    _root.UnregisterCallback(s_onCancel);
                     _root.UnregisterCallback(s_onAttached);
                     _root.UnregisterCallback(s_onDetached);
                     Unplace(_listener);
@@ -477,28 +472,12 @@ namespace Velvet
             return found;
         }
 
+        // No style pass need follow the end of a run that outlasts its ancestor's.
         private static void OnEnd(TransitionEndEvent evt)
         {
-            Forward(evt.target, evt.stylePropertyNames, s_ended);
-            // No style pass need follow the end of a run that outlasts its ancestor's.
             if (evt.target is VisualElement element)
             {
                 StyleInheritedTransition.Ended(element);
-            }
-        }
-
-        private static void OnCancel(TransitionCancelEvent evt) => Forward(evt.target, evt.stylePropertyNames, s_cancelled);
-
-        private static void Forward(IEventHandler target, StylePropertyNameCollection names,
-            Action<VisualElement, StylePropertyName> to)
-        {
-            if (target is not VisualElement element)
-            {
-                return;
-            }
-            foreach (var name in names)
-            {
-                to(element, name);
             }
         }
 

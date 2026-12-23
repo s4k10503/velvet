@@ -165,6 +165,24 @@ namespace Velvet
             {
                 return;
             }
+            try
+            {
+                Follow(element, parent);
+            }
+            catch (Exception exception) when (IsEngineFailure(exception))
+            {
+                // MUTANT_SURVIVES(unreachable): reached only where an engine member throws, which nothing the suites
+                // drive makes it do.
+                s_states.Remove(element);
+            }
+        }
+
+        private static bool IsEngineFailure(Exception exception) => exception is TargetInvocationException
+            or TargetException or ArgumentException or MemberAccessException or NotSupportedException
+            or InvalidCastException;
+
+        private static void Follow(VisualElement element, VisualElement parent)
+        {
             s_states.TryGetValue(element, out var states);
             var wrote = false;
             for (var i = 0; i < Longhands.Length; i++)

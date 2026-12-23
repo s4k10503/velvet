@@ -668,8 +668,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base hides the child by then too, from its own switch halfway through.
-        // Leaving out StyleTransitionInterpolation's dating of an inherited run reddens it: the child's run then starts
-        // with the update the parent's ended in, and shows visible for a second after it.
+        // Returning at once from StyleInheritedTransition.Follow reddens it.
         [Test]
         public void Given_AParentAndChildTransitioningAllForASecond_When_TheParentTurnsInvisible_Then_HalfASecondPastItsEndTheChildIsHidden()
         {
@@ -686,7 +685,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base keeps the child hidden once its own switch has come.
-        // Reading the parent's start back as `now + duration` in StyleTransitionInterpolation.Ended reddens it.
+        // Returning at once from StyleInheritedTransition.Follow reddens it.
         [Test]
         public void Given_AParentAndChildTransitioningAllForASecond_When_TheParentTurnsInvisible_Then_TheChildStaysHiddenAfterItHides()
         {
@@ -725,7 +724,7 @@ namespace Velvet.Tests
         public void Given_AChildTransitioningLongerThanItsParent_When_TheParentTurnsInvisible_Then_TheChildsTransitionHasEndedTwoAndAHalfSecondsAfterTheChange()
         {
             // Arrange — a second for the parent and two for the child; updates at 0.6s, at 1.01s, where the parent's
-            // run ends and the child's starts, and at 1.75s.
+            // run ends, and at 1.75s.
             var child = MountedWithChild("transition-all " + OneSecond, "transition-all duration-[2000ms] ease-linear",
                 out var parent);
             parent.AddToClassList("invisible");
@@ -736,7 +735,7 @@ namespace Velvet.Tests
             // Act
             RunFor(parent, 0.75);
 
-            // Assert — a run of two seconds from the update the parent's ended in would still be running.
+            // Assert — a run of two seconds from a later update than the change's would still be running.
             Assert.That(Runs(child, "visibility"), Is.False);
         }
 
@@ -825,7 +824,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_ADelayedGrandchildUnderTwoGenerationsFadingIn_When_ItsDelayHasPassedSinceTheTopsChange_Then_ItIsVisible()
         {
-            // Arrange — the middle element's run is dated back to the top's change, and the bottom one's to the same.
+            // Arrange — the middle and the bottom element inherit the top's change.
             var bottom = MountedThreeDeep("transition-all invisible " + OneSecond, "transition-all " + OneSecond,
                 "transition-all app-delay-half " + OneSecond, out var top);
             Swap(top, "invisible", "visible");
@@ -842,8 +841,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_AParentFadingInAfterHalfASecond_When_ItsChildInheritsTheChange_Then_TheChildsTransitionHasEndedASecondAfterTheChange()
         {
-            // Arrange — updates at 0.6s, where the parent shows its change, and at 0.7s, where the child's run is dated
-            // back.
+            // Arrange — updates at 0.6s, where the parent shows its change, and at 0.7s.
             var child = MountedWithChild("transition-all invisible app-delay-half " + OneSecond, "transition-all " + OneSecond,
                 out var parent);
             Swap(parent, "invisible", "visible");
@@ -858,11 +856,13 @@ namespace Velvet.Tests
             Assert.That(Runs(child, "visibility"), Is.False);
         }
 
+        // GREEN_ON_BASE(characterization): the base has the child hidden by then too.
+        // Returning at once from StyleInheritedTransition.Follow reddens it.
         [Test]
         public void Given_AParentAndChildFadingInForASecond_When_TheParentIsReversedAQuarterIn_Then_ItsChildIsHiddenOnceAQuarterSecondHasPassed()
         {
-            // Arrange — the parent's reversal runs a quarter second from 0.25s and ends with the update at 0.51s, where
-            // the child takes the change up.
+            // Arrange — the parent is reversed a quarter of the way in, and the child with it, each reversal then lasting
+            // a quarter second from 0.25s.
             var child = MountedWithChild("transition-all invisible " + OneSecond, "transition-all " + OneSecond, out var parent);
             Swap(parent, "invisible", "visible");
             RunFor(parent, 0.1);
@@ -874,15 +874,15 @@ namespace Velvet.Tests
             // Act
             RunFor(parent, 0.09);
 
-            // Assert — 0.35s after the reversal, which a child's reversal shortened by its progress at 0.51s outlasts.
-            Assert.That(VisibilityWhileItRuns(child), Is.EqualTo(Visibility.Hidden));
+            // Assert — 0.35s after the reversal.
+            Assert.That(child.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
         }
 
         [Test]
         public void Given_AChildsOwnFadeOutUndoneBeforeItsParentTurnsInvisible_When_TheChildInheritsTheChange_Then_ItRunsItsWholeDuration()
         {
             // Arrange — the child's own fade-out starts at 0s and is cancelled at 0.05s; the parent's change comes at
-            // 0.1s and shows at 1.11s, where the child takes it up, and the child's run is dated at 1.21s.
+            // 0.1s.
             var child = MountedWithChild("transition-all " + OneSecond, "transition-all duration-[3000ms] ease-linear",
                 out var parent);
             child.AddToClassList("invisible");
@@ -905,8 +905,8 @@ namespace Velvet.Tests
         public void Given_AStepChildUnderAParentReversedMidFadeIn_When_TheParentsReversalEnds_Then_TheChildIsHiddenWithIt()
         {
             // Arrange — two seconds each, the child on steps(4,jump-start), whose output is 1 from three quarters in;
-            // the parent is reversed at 0.75s, which shortens its reversal to 0.75s, ending with the update at 1.51s,
-            // where the child's own run, at an output of 1, is replaced by its reversal.
+            // the parent is reversed at 0.75s, which shortens its reversal to 0.75s, and the child's run is reversed
+            // with it.
             var child = MountedWithChild("transition-all invisible duration-[2000ms] ease-linear",
                 "transition-all duration-[2000ms] ease-[steps(4,jump-start)]", out var parent);
             Swap(parent, "invisible", "visible");
@@ -956,8 +956,7 @@ namespace Velvet.Tests
         public void Given_APooledChildRemovedMidFadeOut_When_ItsReuseUnderAnotherParentInheritsAFadeOut_Then_ItRunsItsWholeDuration()
         {
             // Arrange — with the pool emptied, the label removed is the one rented back. Its own three-second fade-out
-            // starts at 0s and it is removed at 0.05s; the second parent's change comes at 0.1s and shows at 1.11s,
-            // where the label takes it up, and the label's run is dated at 1.21s.
+            // starts at 0s and it is removed at 0.05s; the second parent's change comes at 0.1s.
             VNodePoolTestAccess.ClearLabelPoolForTest();
             s_phase = new PhaseStore();
             _mounted = V.Mount(_window.rootVisualElement, V.Component(PooledChildScreen, key: "screen"));
@@ -1009,9 +1008,8 @@ namespace Velvet.Tests
         [Test]
         public void Given_AnItemMovedWhileItFadesIn_When_ItsListFadesOut_Then_ItRunsItsWholeDuration()
         {
-            // Arrange — the list fades in at 0s and its items' runs are dated back to that at 0.2s, where the last item
-            // is moved to the front; the list fades out at 0.5s, which shows at 1.01s, and the items' runs are dated
-            // back to that at 1.11s.
+            // Arrange — the list fades in at 0s, its items with it; the last item is moved to the front at 0.2s, and the
+            // list fades out at 0.5s.
             s_phase = new PhaseStore();
             _mounted = V.Mount(_window.rootVisualElement, V.Component(ReorderedScreen, key: "screen"));
             var list = Attached(_window.rootVisualElement.Q<VisualElement>("list"));
@@ -1033,12 +1031,13 @@ namespace Velvet.Tests
             Assert.That(VisibilityWhileItRuns(moved), Is.EqualTo(Visibility.Visible));
         }
 
+        // GREEN_ON_BASE(characterization): the base has the child hidden with its parent by then too.
+        // Returning at once from StyleInheritedTransition.Follow reddens it.
         [Test]
         public void Given_AChildsFadeInEndingBetweenItsParentsReversalAndItsEnd_When_TheChildInheritsTheReversal_Then_ItIsHiddenWithTheParent()
         {
-            // Arrange — the parent fades in for a second and the child for 0.6s, dated back to the parent's change at
-            // 0.2s; the parent is reversed at 0.5s, shortening its reversal to 0.5s, which ends with the update at
-            // 1.01s; the child's run ends with the update at 0.6s, before that.
+            // Arrange — the parent fades in for a second and the child for 0.6s from the same change; the parent is
+            // reversed at 0.5s, shortening its reversal to 0.5s, and the child's run is reversed with it.
             var child = MountedWithChild("transition-all invisible " + OneSecond, "transition-all duration-[600ms] ease-linear",
                 out var parent);
             Swap(parent, "invisible", "visible");
@@ -1054,7 +1053,7 @@ namespace Velvet.Tests
 
             // Assert — 1.06s after the change: the child's reversal from 0.5s, shortened by its progress there, ended at
             // 1s, where a fresh run of 0.6s from 0.5s would still show it.
-            Assert.That(VisibilityWhileItRuns(child), Is.EqualTo(Visibility.Hidden));
+            Assert.That(child.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
         }
     }
 }

@@ -42,8 +42,6 @@ namespace Velvet
         private static readonly MethodInfo? s_updateComputedStyleAt =
             EngineMember.AnimationValuesUpdateComputedStyleAt.ResolveMethod();
 
-        private static readonly ConditionalWeakTable<VisualElement, Shown> s_shown = new();
-
         internal static bool Interpolates(StylePropertyName property)
             => property == s_visibility || property == s_positionX || property == s_positionY;
 
@@ -89,7 +87,6 @@ namespace Velvet
             {
                 if (Locate(element, property) is not { } entry || !entry.TryLocate(out var running, out var index))
                 {
-                    Unlocated(element, property);
                     return;
                 }
                 var set = entry.Set;
@@ -109,10 +106,6 @@ namespace Velvet
                 var shortening = (float)set.Shortening.GetValue(timing)!;
                 var from = set.Start.GetValue(style)!;
                 var to = set.End.GetValue(style)!;
-                if (property == s_visibility)
-                {
-                    (startTime, shortening) = Dated(element, (int)to, set, timing, startTime, shortening);
-                }
                 var duration = (float)set.Duration.GetValue(timing)!;
                 var run = Shape(property, new Run.Parts(entry, curve, shortening, startTime, duration), from, to);
                 var eases = run?.Curve ?? curve;
@@ -231,8 +224,7 @@ namespace Velvet
         private abstract class Run
         {
             private Parts _parts;
-            // The factor last written into the slot: none yet, so the first ease writes the one the run started with,
-            // which Dated can have changed from the slot's.
+            // The factor last written into the slot; NaN until one is.
             private float _shortening = float.NaN;
             public readonly Func<float, float> Curve;
 
@@ -338,172 +330,26 @@ namespace Velvet
         {
             private readonly int _from;
             private readonly int _to;
-            private readonly Shown _shown;
-            private int _shows;
-
-            // How a hold saw it stop: by ending, or by UI Toolkit cancelling it in the update given, for a reversal that
-            // replaces it or for good.
-            public bool Ended;
-            public double CancelledAt = double.NaN;
-
             public VisibilityRun(Parts parts, int from, int to) : base(parts)
             {
                 _from = from;
                 _to = to;
-                _shows = from;
-                _shown = s_shown.GetValue(parts.Entry.Element, static _ => new Shown());
-                _shown.Last = this;
             }
 
             // Visible strictly between the ends, the nearer end outside them.
             protected override float Select(float progress)
-            {
-                var selected = progress <= 0f || progress >= 1f ? progress
+                => progress <= 0f || progress >= 1f ? progress
                     : _to == (int)Visibility.Visible ? Math.Max(progress, 0.5f) : Math.Min(progress, BelowHalf);
-                var shows = selected < 0.5f ? _from : _to;
-                if (shows != _shows)
-                {
-                    _shows = shows;
-                    _shown.Flip(shows, Now);
-                }
-                return selected;
-            }
-
-            // The factor CSS shortens a reversal of this run by at time: from its curve's own progress then and the factor
-            // it started with.
-            public float ShorteningAt(double time)
-            {
-                var progress = Mathf.Clamp01(Progress(time - Taken.Start, Taken.Duration));
-                return Mathf.Clamp01(Math.Abs(1f - (1f - Taken.Inner(progress)) * Taken.Shortening));
-            }
-        }
-
-        // The start a visibility run eases from, written into timing with its duration, and the factor a reversal of it
-        // is shortened by: for a value inherited from an ancestor's visibility transition, those of the run CSS starts at
-        // that transition's style change, where UI Toolkit starts it once the ancestor shows the change and shortens it
-        // by the element's progress there.
-        private static (double Start, float Shortening) Dated(VisualElement element, int to, Set set, object timing,
-            double startTime, float shortening)
-        {
-            var shown = s_shown.GetValue(element, static _ => new Shown());
-            var delay = set.Delay?.GetValue(timing) is float listed ? listed : 0f;
-            var lag = Lag(delay, shortening);
-            var inherited = Inherited(element, to, startTime, lag);
-            shown.Origin = inherited ?? startTime - lag;
-            if (inherited is not { } origin)
-            {
-                return (startTime, shortening);
-            }
-            // CSS shortens a run that reverses one still running at the origin, by that one's progress there. The
-            // element's last run stands for it only where a hold saw how it stopped: by ending, or by a cancel arriving
-            // in this run's own update, as the cancel of a run a reversal replaces does.
-            var factor = shown.Last is { } last && (last.Ended || last.CancelledAt == Now(element))
-                ? last.ShorteningAt(origin)
-                : shortening;
-            var start = origin + Lag(delay, factor);
-            set.StartTime.SetValue(timing, start);
-            set.Duration.SetValue(timing, (float)set.Duration.GetValue(timing)! / shortening * factor);
-            return (start, factor);
         }
 
         // How far a run starts after the style change it came from.
         private static float Lag(float delay, float shortening) => Math.Min(delay, 0f) * shortening + Math.Max(delay, 0f);
-
-        // What an element's visibility transitions last showed, which a descendant's run of the change it inherits dates
-        // itself by (Inherited): the style change the element's run came from, when what it shows last changed, and to
-        // what; and the element's last run, by whose progress a later one dated back is shortened (Dated).
-        private sealed class Shown
-        {
-            public double Origin = double.NaN;
-            public double ChangedAt = double.NaN;
-            public int Value = -1;
-            public VisibilityRun? Last;
-
-            public void Flip(int value, double at)
-            {
-                Value = value;
-                ChangedAt = at;
-            }
-        }
-
-        // A visibility run of the element Take found nothing of: its style change is unknown until Ended reads it back.
-        private static void Unlocated(VisualElement element, StylePropertyName property)
-        {
-            if (property == s_visibility)
-            {
-                s_shown.GetValue(element, static _ => new Shown()).Origin = double.NaN;
-            }
-        }
-
-        /// <summary>
-        /// Records, against the element's last visibility run, the update a cancel of a transition of the property
-        /// reaches a hold in.
-        /// </summary>
-        internal static void Cancelled(VisualElement element, StylePropertyName property)
-        {
-            if (property == s_visibility && s_shown.TryGetValue(element, out var shown) && shown.Last is { } last)
-            {
-                last.CancelledAt = Now(element);
-            }
-        }
-
-        /// <summary>
-        /// Once a transition of the property ends, marks the element's last visibility run as ended, and records what the
-        /// element shows where that is a visibility its run had not shown, for a descendant's transition the change
-        /// starts.
-        /// </summary>
-        internal static void Ended(VisualElement element, StylePropertyName property)
-        {
-            if (property != s_visibility || !s_shown.TryGetValue(element, out var shown))
-            {
-                return;
-            }
-            if (shown.Last is { } last)
-            {
-                last.Ended = true;
-            }
-            var value = (int)element.resolvedStyle.visibility;
-            if (value == shown.Value)
-            {
-                return;
-            }
-            var now = Now(element);
-            if (double.IsNaN(shown.Origin))
-            {
-                // A run Take could not locate, one that ended in the update its run event came in or one a member that
-                // does not resolve hides: its style change is taken as this update's time less the duration and delay
-                // the element's transition lists.
-                var (duration, delay, _) = StyleCascade.Transition(element, "visibility", null);
-                shown.Origin = now - duration - delay;
-            }
-            shown.Flip(value, now);
-        }
 
         // UI Toolkit's time for the panel's last animation update; NaN off a panel or where a member does not resolve.
         internal static double Now(VisualElement element)
             => element.panel != null && s_systemTime != null && s_system?.GetValue(element.panel) is { } system
                 ? (double)s_systemTime.GetValue(system)!
                 : double.NaN;
-
-        // The style change of the nearest ancestor whose own visibility transition changed what it shows to value in the
-        // update the element's run began after, its start lag past that update's time: a change the element inherits.
-        private static double? Inherited(VisualElement element, int value, double startTime, float lag)
-        {
-            for (var ancestor = element.hierarchy.parent; ancestor != null; ancestor = ancestor.hierarchy.parent)
-            {
-                if (!s_shown.TryGetValue(ancestor, out var shown) || shown.Value != value || double.IsNaN(shown.Origin))
-                {
-                    continue;
-                }
-                // Exact, as UI Toolkit takes a run's start as the same sum of its last update's time and the lag; the
-                // inherited-run cases of TransitionInterpolationPanelTests fail where it stops doing so.
-                if (shown.ChangedAt + lag == startTime)
-                {
-                    return shown.Origin;
-                }
-            }
-            return null;
-        }
 
         private sealed class SlideRun : Run
         {
@@ -686,8 +532,7 @@ namespace Velvet
                 Curve = Closed(EngineMember.AnimationTimingEasing, timing);
                 Eased = Closed(EngineMember.AnimationTimingEased, timing);
                 Shortening = Closed(EngineMember.AnimationTimingReversingShortening, timing);
-                // Read by Dated alone, so where it does not resolve the rest of the set still runs and a delay reads as
-                // none.
+                // Where it does not resolve, the rest of the set still runs and a delay reads as none.
                 Delay = ClosedIfResolved(EngineMember.AnimationTimingDelay, timing);
                 Start = Closed(EngineMember.AnimationStyleStart, style);
                 End = Closed(EngineMember.AnimationStyleEnd, style);
