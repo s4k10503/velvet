@@ -592,6 +592,16 @@ transition `transition-discrete` let run keeps running when `transition-normal` 
 and a change of its end then starts one the new ranking applies to. On a `V.TextField` both go to the input as well
 as to the field, as the `transition-*` utilities do.
 
+## Inherited properties
+
+An element that inherits a property while an ancestor transitions it, and whose own transition covers the property,
+runs its own as CSS does: from the ancestor's style change, from what it shows to the value the ancestor transitions
+to, on its own duration, delay and curve. Once that run is over while the ancestor's is not, it shows what the ancestor
+shows. This covers `color`, `font-size`, `letter-spacing`, `word-spacing`, `-unity-paragraph-spacing`, the text
+outline, `text-shadow`, `visibility`, `-unity-font-definition`, `-unity-font-style` and `-unity-material`, on an element
+Velvet gave a transition, as *Discrete properties* says which those are. While its run is under way the element holds
+the end value as an inline value of its own, which reading `element.style` sees.
+
 ## Cubic-bezier easing
 
 `TransitionType.Bezier` is Spring's other non-CSS sibling: instead of `EasingMode`'s fixed set of

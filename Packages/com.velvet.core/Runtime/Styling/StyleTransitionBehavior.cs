@@ -290,6 +290,7 @@ namespace Velvet
         private static void Forget(VisualElement element)
         {
             s_allowed.Remove(element);
+            StyleInheritedTransition.Forget(element);
             StyleFontTransition.Forget(element);
             if (element.HasTrickleDownHandlers())
             {
@@ -317,7 +318,16 @@ namespace Velvet
         // (Given_ARunningAnimationFlagThatThrows_When_AWatchedElementsJustifyContentClassChanges_Then_TheNextAnimationUpdateLandsTheNewValue).
         private static void OnRestyled(CustomStyleResolvedEvent evt)
         {
-            if (evt.currentTarget is not VisualElement element || RunningStyleAnimations.Any(element) is not true || !Held(element))
+            if (evt.currentTarget is not VisualElement element)
+            {
+                return;
+            }
+            // Ahead of the gate below: an element that inherits a transition of its ancestor's runs none of its own yet.
+            if (StyleInheritedTransition.Concerns(element) && Held(element))
+            {
+                StyleInheritedTransition.Follow(element);
+            }
+            if (RunningStyleAnimations.Any(element) is not true || !Held(element))
             {
                 return;
             }
@@ -467,7 +477,15 @@ namespace Velvet
             return found;
         }
 
-        private static void OnEnd(TransitionEndEvent evt) => Forward(evt.target, evt.stylePropertyNames, s_ended);
+        private static void OnEnd(TransitionEndEvent evt)
+        {
+            Forward(evt.target, evt.stylePropertyNames, s_ended);
+            // No style pass need follow the end of a run that outlasts its ancestor's.
+            if (evt.target is VisualElement element)
+            {
+                StyleInheritedTransition.Ended(element);
+            }
+        }
 
         private static void OnCancel(TransitionCancelEvent evt) => Forward(evt.target, evt.stylePropertyNames, s_cancelled);
 

@@ -1,0 +1,322 @@
+using System;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Velvet.Editor;
+using Velvet.TestUtilities;
+
+namespace Velvet.Tests
+{
+    /// <summary>
+    /// Pins CSS's transition of a property an element inherits while its ancestor transitions it: the element runs its
+    /// own from the ancestor's style change, to the value the ancestor transitions to, and once that is over shows what
+    /// the ancestor shows. The changes are from black to white, so a colour's red channel is how far along it is.
+    /// </summary>
+    internal sealed class InheritedTransitionPanelTests : PanelTestBase
+    {
+        private const string Second = "transition-all duration-1000 ease-linear";
+        private const string Fifth = "transition-all duration-[200ms] ease-linear";
+        private const string TwoSeconds = "transition-all duration-[2000ms] ease-linear";
+
+        private const string Rules =
+            ".app-black { color: rgb(0, 0, 0); } .app-white { color: rgb(255, 255, 255); }"
+            + " .app-own { color: rgb(255, 0, 0); } .app-delay-half { transition-delay: 0.5s; }"
+            + " .app-from { font-size: 10px; letter-spacing: 0px; word-spacing: 0px; -unity-paragraph-spacing: 0px;"
+            + " -unity-text-outline-color: rgb(0, 0, 0); -unity-text-outline-width: 0px; }"
+            + " .app-to { font-size: 30px; letter-spacing: 20px; word-spacing: 20px; -unity-paragraph-spacing: 20px;"
+            + " -unity-text-outline-color: rgb(255, 255, 255); -unity-text-outline-width: 20px; }";
+
+        private StyleSheet _sheet;
+        private double _now;
+
+        protected override void LoadStyleSheets()
+        {
+            VelvetStyleUtilities.AttachTo(_window.rootVisualElement);
+            _sheet = ScriptableObject.CreateInstance<StyleSheet>();
+            var impl = Activator.CreateInstance(StockStyleSheetImport.Impl!, true)!;
+            try
+            {
+                StockStyleSheetImport.Import!.Invoke(impl, new object[] { _sheet, Rules });
+            }
+            catch (TargetInvocationException)
+            {
+                // As TransitionDiscretePanelTests.AttachSheet takes the sheet.
+            }
+            _window.rootVisualElement.styleSheets.Add(_sheet);
+        }
+
+        public override void TearDown()
+        {
+            if (_sheet != null)
+            {
+                UnityEngine.Object.DestroyImmediate(_sheet);
+                _sheet = null;
+            }
+            base.TearDown();
+        }
+
+        // A parent given parentClasses holding one child given childClasses, styled on a clock this fixture moves.
+        private VisualElement MountedPair(string parentClasses, string childClasses, out VisualElement parent)
+        {
+            _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "leaf", className: parentClasses,
+                children: new VNode[] { V.Div(name: "child", className: childClasses) }));
+            parent = Attached(_window.rootVisualElement.Q<VisualElement>("leaf"));
+            return parent.Q<VisualElement>("child");
+        }
+
+        private VisualElement Attached(VisualElement element)
+        {
+            _now = 100.0;
+            EditorPanelTestHelpers.SetPanelTimeFunction(element.panel, () => _now);
+            ForcePanelUpdate(element.panel);
+            EditorPanelTestHelpers.DriveAnimationsOnce(element.panel);
+            return element;
+        }
+
+        // The style pass that starts what a change asks for, then an animation update and a style pass each tenth of a
+        // second.
+        private void Advance(VisualElement element, int tenths)
+        {
+            ForcePanelUpdate(element.panel);
+            for (var i = 0; i < tenths; i++)
+            {
+                _now += 0.1;
+                EditorPanelTestHelpers.DriveAnimationsOnce(element.panel);
+                ForcePanelUpdate(element.panel);
+            }
+        }
+
+        private static void Swap(VisualElement element, string from, string to)
+        {
+            element.RemoveFromClassList(from);
+            element.AddToClassList(to);
+        }
+
+        private float RedAfter(string parentClasses, string childClasses, int tenths)
+        {
+            var child = MountedPair(parentClasses + " app-black", childClasses, out var parent);
+            Swap(parent, "app-black", "app-white");
+            Advance(parent, tenths);
+            return child.resolvedStyle.color.r;
+        }
+
+        // GREEN_ON_BASE(characterization): the change the other cases read through is one the parent makes on the base.
+        [Test]
+        public void Given_AParentTransitioningItsColour_When_HalfASecondHasPassed_Then_ItIsHalfWay()
+        {
+            // Arrange
+            MountedPair(Second + " app-black", Second, out var parent);
+            Swap(parent, "app-black", "app-white");
+
+            // Act
+            Advance(parent, 5);
+
+            // Assert
+            Assert.That(parent.resolvedStyle.color.r, Is.EqualTo(0.5f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AChildTimedAsItsParent_When_TheParentTurnsWhite_Then_HalfASecondInTheChildIsHalfWay()
+        {
+            // Act
+            var red = RedAfter(Second, Second, 5);
+
+            // Assert
+            Assert.That(red, Is.EqualTo(0.5f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AChildTimedAsItsParent_When_ASecondHasPassed_Then_TheChildIsWhite()
+        {
+            // Act
+            var red = RedAfter(Second, Second, 10);
+
+            // Assert
+            Assert.That(red, Is.EqualTo(1f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AChildQuickerThanItsParent_When_ItsDurationHasPassed_Then_TheChildIsWhite()
+        {
+            // Act
+            var red = RedAfter(Second, Fifth, 2);
+
+            // Assert
+            Assert.That(red, Is.EqualTo(1f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AChildQuickerThanItsParent_When_ItsRunIsOverAndTheParentsIsNot_Then_TheChildShowsTheParents()
+        {
+            // Act
+            var red = RedAfter(Second, Fifth, 6);
+
+            // Assert
+            Assert.That(red, Is.EqualTo(0.6f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AChildQuickerThanItsParent_When_BothRunsAreOver_Then_TheChildIsStillWhite()
+        {
+            // Act
+            var red = RedAfter(Second, Fifth, 12);
+
+            // Assert
+            Assert.That(red, Is.EqualTo(1f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AChildSlowerThanItsParent_When_HalfASecondHasPassed_Then_TheChildIsAQuarterOfTheWay()
+        {
+            // Act
+            var red = RedAfter(Second, TwoSeconds, 5);
+
+            // Assert
+            Assert.That(red, Is.EqualTo(0.25f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AChildSlowerThanItsParent_When_TheParentsRunIsOver_Then_TheChildRunsOnItsOwn()
+        {
+            // Act
+            var red = RedAfter(Second, TwoSeconds, 15);
+
+            // Assert
+            Assert.That(red, Is.EqualTo(0.75f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_ADelayedParent_When_AChildWithNoDelayIsThreeTenthsIn_Then_TheChildIsThreeTenthsOfTheWay()
+        {
+            // Act — three tenths, inside the parent's delay.
+            var red = RedAfter(Second + " app-delay-half", Second, 3);
+
+            // Assert
+            Assert.That(red, Is.EqualTo(0.3f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_ADelayedChild_When_ItsDelayAndThreeTenthsOfItsRunHavePassed_Then_TheChildIsThreeTenthsOfTheWay()
+        {
+            // Act
+            var red = RedAfter(Second, Second + " app-delay-half", 8);
+
+            // Assert
+            Assert.That(red, Is.EqualTo(0.3f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AChildSlowerThanItsParent_When_TheParentTurnsBackHalfWay_Then_TheChildReversesItsOwnRun()
+        {
+            // Arrange — the child is a quarter of the way when the parent turns back, so CSS's reversal of its two
+            // seconds lasts half a second.
+            var child = MountedPair(Second + " app-black", TwoSeconds, out var parent);
+            Swap(parent, "app-black", "app-white");
+            Advance(parent, 5);
+            Swap(parent, "app-white", "app-black");
+
+            // Act
+            Advance(parent, 3);
+
+            // Assert — three of the reversal's five tenths from a quarter back to black.
+            Assert.That(child.resolvedStyle.color.r, Is.EqualTo(0.1f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AGrandchildUnderAChildWithNoTransition_When_ItsDurationHasPassed_Then_ItIsWhite()
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "leaf", className: Second + " app-black",
+                children: new VNode[]
+                {
+                    V.Div(children: new VNode[] { V.Div(name: "bottom", className: Fifth) }),
+                }));
+            var top = Attached(_window.rootVisualElement.Q<VisualElement>("leaf"));
+            var bottom = top.Q<VisualElement>("bottom");
+            Swap(top, "app-black", "app-white");
+
+            // Act
+            Advance(top, 2);
+
+            // Assert
+            Assert.That(bottom.resolvedStyle.color.r, Is.EqualTo(1f).Within(0.02f));
+        }
+
+        // GREEN_ON_BASE(characterization): a child declaring the property inherits nothing on the base either. Treating
+        // it as inheriting reddens it.
+        [Test]
+        public void Given_AChildDeclaringItsOwnColour_When_TheParentTurnsWhite_Then_TheChildKeepsItsOwn()
+        {
+            // Arrange
+            var child = MountedPair(Second + " app-black", Fifth + " app-own", out var parent);
+            Swap(parent, "app-black", "app-white");
+
+            // Act
+            Advance(parent, 5);
+
+            // Assert
+            Assert.That(child.resolvedStyle.color, Is.EqualTo(new Color(1f, 0f, 0f, 1f)));
+        }
+
+        // GREEN_ON_BASE(characterization): the base writes no inline value. Leaving out
+        // StyleInheritedTransition.Release's clear reddens it.
+        [Test]
+        public void Given_AChildSlowerThanItsParent_When_ItsRunIsOver_Then_ItHoldsNoInlineColour()
+        {
+            // Arrange
+            var child = MountedPair(Second + " app-black", TwoSeconds, out var parent);
+            Swap(parent, "app-black", "app-white");
+            Advance(parent, 15);
+
+            // Act — past the child's end, and an update more for its end event.
+            Advance(parent, 7);
+
+            // Assert
+            Assert.That(child.style.color.keyword, Is.EqualTo(StyleKeyword.Null));
+        }
+
+        [Test]
+        public void Given_ADelayedParentFadingIn_When_AChildWithNoDelayIsInsideTheParentsDelay_Then_TheChildIsVisible()
+        {
+            // Arrange
+            var child = MountedPair("invisible app-delay-half " + Second, Second, out var parent);
+            Swap(parent, "invisible", "visible");
+
+            // Act
+            Advance(parent, 3);
+
+            // Assert
+            Assert.That(child.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
+        }
+
+        private static readonly TestCaseData[] LengthAndColourLonghands =
+        {
+            Longhand("font-size", style => style.fontSize, 30f),
+            Longhand("letter-spacing", style => style.letterSpacing, 20f),
+            Longhand("word-spacing", style => style.wordSpacing, 20f),
+            Longhand("-unity-paragraph-spacing", style => style.unityParagraphSpacing, 20f),
+            Longhand("-unity-text-outline-color", style => style.unityTextOutlineColor.r, 1f),
+            Longhand("-unity-text-outline-width", style => style.unityTextOutlineWidth, 20f),
+        };
+
+        private static TestCaseData Longhand(string name, Func<IResolvedStyle, float> read, float end)
+            => new TestCaseData(read, end).SetName(
+                $"Given_AChildQuickerThanItsParent_When_ItsDurationHasPassed_Then_ItHasTheEndValue({name})");
+
+        [TestCaseSource(nameof(LengthAndColourLonghands))]
+        public void Given_AChildQuickerThanItsParent_When_ItsDurationHasPassed_Then_ItHasTheEndValue(
+            Func<IResolvedStyle, float> read, float end)
+        {
+            // Arrange
+            var child = MountedPair(Second + " app-from", Fifth, out var parent);
+            Swap(parent, "app-from", "app-to");
+
+            // Act
+            Advance(parent, 2);
+
+            // Assert
+            Assert.That(read(child.resolvedStyle), Is.EqualTo(end).Within(0.02f));
+        }
+    }
+}
