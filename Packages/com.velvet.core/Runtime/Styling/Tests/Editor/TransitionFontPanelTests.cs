@@ -331,6 +331,7 @@ namespace Velvet.Tests
             Assert.That(LineBoxFont.SourceOf(Face(element)), Is.SameAs(_triNormal));
         }
 
+        // GREEN_ON_BASE(characterization): a family run started under transition-discrete already goes on when the class is taken off.
         [Test]
         public void Given_ADiscreteFamilyRunAndALaterItalic_When_TransitionDiscreteIsTakenOff_Then_TheFamilyRunGoesOn()
         {
@@ -392,6 +393,7 @@ namespace Velvet.Tests
             Assert.That(Styled(child), Is.EqualTo(FontStyle.Normal));
         }
 
+        // GREEN_ON_BASE(characterization): the reversal of a run is already shortened.
         [Test]
         public void Given_ABlackeningMostOfTheWay_When_TheClassIsRemoved_Then_TheReversalIsShortened()
         {
@@ -406,6 +408,7 @@ namespace Velvet.Tests
             Assert.That(Styled(element), Is.EqualTo(FontStyle.Normal));
         }
 
+        // GREEN_ON_BASE(characterization): a waiting family switch already keeps its time when only the weight is replaced.
         [Test]
         public void Given_ADiscreteFamilyChangeWaiting_When_OnlyTheWeightIsReplaced_Then_TheFamilyFlipsWhenItWouldHave()
         {
