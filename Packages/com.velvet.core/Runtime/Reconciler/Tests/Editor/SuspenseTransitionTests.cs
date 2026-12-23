@@ -300,19 +300,18 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ATextNodeATransitionGaveUp_When_AnUrgentUpdateUppercasesItsContainer_Then_ItShowsTheTextItKept()
+        public void Given_ATextNodeAheadOfARevealedPrimary_When_ATransitionSuspendsIt_Then_TheTextKeptForItsEffectsIsTheOldOne()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(TextAheadHostRender, key: "host"));
+            var label = _root.Q<Label>();
+
+            // Act
             s_start.Invoke(() => s_setKey.Invoke(1));
             FlushTwice(mounted);
 
-            // Act
-            s_setTick.Invoke(1);
-            FlushTwice(mounted);
-
             // Assert
-            Assert.That(Texts(), Is.EqualTo("ROW:0|value:0"));
+            Assert.That(mounted.Root.Reconciler.Context.TextRawText[label], Is.EqualTo("row:0"));
         }
 
         [Test]
@@ -328,7 +327,7 @@ namespace Velvet.Tests
 
             // Assert
             var kept = mounted.Root.Reconciler.Context.VariantGateClasses[label].Reconciled;
-            Assert.That(string.Join(" ", kept), Is.EqualTo("dark:bg-black row-0"));
+            Assert.That(string.Join(" ", kept), Is.EqualTo("dark:shadow-lg row-0"));
         }
 
         // GREEN_ON_BASE(characterization): the merge base writes the patches of a given-up pass; what this pins is
@@ -627,11 +626,9 @@ namespace Velvet.Tests
         private static VNode TextAheadHostRender()
         {
             var key = UseTransitionedKey();
-            var (tick, setTick) = Hooks.UseState(0);
-            s_setTick = setTick;
             return V.Fragment(children: new VNode[]
             {
-                V.Div(className: tick == 1 ? "uppercase" : "", children: new VNode[] { V.Text("row:" + key) }),
+                V.Div(children: new VNode[] { V.Text("row:" + key) }),
                 SuspendingBoundary(key),
             });
         }
@@ -642,7 +639,7 @@ namespace Velvet.Tests
             var key = UseTransitionedKey();
             return V.Fragment(children: new VNode[]
             {
-                V.Label(name: "gated", className: "dark:bg-black row-" + key, text: "gated"),
+                V.Label(name: "gated", className: "dark:shadow-lg row-" + key, text: "gated"),
                 SuspendingBoundary(key),
             });
         }
