@@ -247,8 +247,8 @@ namespace Velvet.Tests
             var child = MountedPair(Second + " app-black", Fifth + " app-own", out var parent);
             Swap(parent, "app-black", "app-white");
 
-            // Act
-            Advance(parent, 5);
+            // Act — half way through the run the child would start if it inherited.
+            Advance(parent, 1);
 
             // Assert
             Assert.That(child.resolvedStyle.color, Is.EqualTo(new Color(1f, 0f, 0f, 1f)));
