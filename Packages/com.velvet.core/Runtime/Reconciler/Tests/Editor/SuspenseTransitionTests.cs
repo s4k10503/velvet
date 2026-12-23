@@ -331,7 +331,7 @@ namespace Velvet.Tests
             Assert.That(string.Join(" ", kept), Is.EqualTo("dark:bg-black row-0"));
         }
 
-        // GREEN_ON_BASE(characterization): the merge base writes every patch of a given-up pass; what this pins is
+        // GREEN_ON_BASE(characterization): the merge base writes the patches of a given-up pass; what this pins is
         // that a Motion's stays written, since the walk has already recorded the classes it applies.
         [Test]
         public void Given_AMotionAheadOfARevealedPrimary_When_TheSuspendedTransitionCommits_Then_ItHoldsTheNewPose()
@@ -350,7 +350,7 @@ namespace Velvet.Tests
             Assert.That(string.Join(" ", pose), Is.EqualTo("opacity-100"));
         }
 
-        // GREEN_ON_BASE(characterization): the merge base writes every patch of a given-up pass; what this pins is
+        // GREEN_ON_BASE(characterization): the merge base writes the patches of a given-up pass; what this pins is
         // that the patches of a component below the updated one stay written, since that component's render has
         // already become its previous tree.
         [Test]
