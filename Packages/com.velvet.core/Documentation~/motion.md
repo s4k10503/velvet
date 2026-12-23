@@ -98,9 +98,9 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
 });
 ```
 
-- Exit and enter starts are written where the pass applies its child-list writes, not as the walk
-  reaches them, so a component rendered later in the same pass sees neither. A transition pass that
-  parks applies them with that slice's child-list writes, ahead of the rest of the transition.
+- An exit's start, and the enter `AnimatePresence` itself starts, are recorded with the render pass's
+  child-list writes and applied with them, not written as the render reaches them. A transition pass
+  that parks applies them with that slice's child-list writes, ahead of the rest of the transition.
 - A removed child leaves on a render after the one that removed it, never in that render, as Framer's
   `AnimatePresence` drops a child only on the render its exit's completion asks for. A child with nothing to
   animate — no `V.Motion`, or a `StyleTransitionConfig.None` or zero-duration exit — stays for the commit that
@@ -220,7 +220,7 @@ V.AnimatePresence(mode: AnimatePresenceMode.PopLayout, children: items);
 Framer's `mode="popLayout"`: the exiting child is pinned **out of flow** (absolute, at its last
 laid-out rect, margins accounted for) so surviving siblings reflow *immediately* while the ghost
 plays its exit in place. The pin, and the restore that returns the child to its slot if its key
-comes back, are written where exit and enter starts are. The `gap-*` / `grid-cols-*` / `divide-*` emulations skip pinned ghosts
+comes back, are applied where those starts are. The `gap-*` / `grid-cols-*` / `divide-*` emulations skip pinned ghosts
 in their index math, so spacing recomputes as if the child were already gone. A keyed `V.Fragment` is not
 pinned and exits in flow, as under Framer's `popLayout`. A pinned ghost paints over the survivors that reflow into
 its rect, as a positioned element paints over in-flow ones: it moves into its parent's front layer

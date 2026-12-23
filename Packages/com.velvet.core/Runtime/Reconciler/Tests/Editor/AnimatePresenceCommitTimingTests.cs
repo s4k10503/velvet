@@ -5,7 +5,7 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Pins that a presence starts its animations as the pass commits rather than while it renders: a component
+    /// Pins that a presence's starts wait for the pass to apply its writes rather than run while it renders: a component
     /// rendered after the presence row, in the same pass, reads what the pass has started so far. An exit start is
     /// read from the leaving child's element, which a started exit puts its exit-from class on; an enter start
     /// from the entering child's completion callback, which its zero-duration enter fires inside the play.

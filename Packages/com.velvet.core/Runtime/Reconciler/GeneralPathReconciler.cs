@@ -3252,14 +3252,10 @@ namespace Velvet
             {
                 _ctx.StyleAnimationScheduler.CancelEnter(ghostMotionElement);
             }
-            if (PopsOutOfFlow(presence, node) && PresencePopLayoutPin.TryMeasure(ghostAnchor, out var pinned))
+            if (PopsOutOfFlow(presence, node))
             {
                 var pinsGhost = ReferenceEquals(ghostMotionElement, ghostAnchor) || node is ElementNode;
-                _ctx.HostCommit.WritePresence(pass.BoundaryFiber, () =>
-                {
-                    PresencePopLayoutPin.Pin(ghostAnchor, pinned);
-                    if (pinsGhost) FiberZLayerCoordinator.PinGhost(_ctx, ghostAnchor);
-                });
+                PinExitingGhost(pass.BoundaryFiber, ghostAnchor, pinsGhost);
             }
             var capturedKey = key;
             var capturedState = pass.State;
@@ -3286,6 +3282,17 @@ namespace Velvet
             if (DispatchPresenceExits(in pass, key, ghostAnchor, ghostMotionElement, ghostMotionNode, Settle)) return true;
             playsAnExit = false;
             return false;
+        }
+
+        // Measures where the ghost stands and queues the pin there; an anchor with no finite layout exits in flow.
+        private void PinExitingGhost(ComponentFiber? boundary, VisualElement ghostAnchor, bool pinsGhost)
+        {
+            if (!PresencePopLayoutPin.TryMeasure(ghostAnchor, out var pinned)) return;
+            _ctx.HostCommit.WritePresence(boundary, () =>
+            {
+                PresencePopLayoutPin.Pin(ghostAnchor, pinned);
+                if (pinsGhost) FiberZLayerCoordinator.PinGhost(_ctx, ghostAnchor);
+            });
         }
 
         // Reconcile-driven removal: flag the finished exit and re-render the boundary; the next render stops
@@ -3364,12 +3371,12 @@ namespace Velvet
             void Settled()
             {
                 if (state.Expanding) (state.DeferredCompletions ??= new()).Add((key, runExitComplete));
-                else if (starting && walkCommit is { } startCommit)
+                else if (starting && walkCommit != null)
                 {
                     var pending = new ReconcilerContext.PendingSettle(runExitComplete,
                         ReconcilerContext.ExitSettlePhase.Promise);
                     state.PendingSettles[key] = pending;
-                    StagePendingSettle(state, startCommit, boundaryFiber, key, pending);
+                    StagePendingSettle(state, walkCommit, boundaryFiber, key, pending);
                 }
                 else runExitComplete();
             }
@@ -3662,13 +3669,14 @@ namespace Velvet
         {
             var state = pass.State;
             var completed = state.ExitComplete.Contains(key);
-            // A ghost that left the tree is not the element this re-entry mounts.
             if (pass.Walk.Commit == null || !(completed || state.Exiting.Contains(key))
-                || !PopsOutOfFlow(pass.Presence, node)
-                || !state.ExitAnchors.TryGetValue(key, out var ghost) || ChildListWrites.ParentOf(ghost) == null)
+                || !PopsOutOfFlow(pass.Presence, node))
             {
                 return null;
             }
+            // A ghost that left the tree is not the element this re-entry mounts.
+            if (!state.ExitAnchors.TryGetValue(key, out var ghost)) return null;
+            if (ChildListWrites.ParentOf(ghost) == null) return null;
             var restore = new PinnedRestore(ghost);
             var classNames = (node as BaseElementNode)?.ClassNames;
             var motionElement = state.MotionElements.GetValueOrDefault(key);
@@ -3875,8 +3883,8 @@ namespace Velvet
 
         // What StyleAnimationScheduler is handed, rather than the user's own delegate: a play whose
         // duration is zero — StyleTransitionConfig.None is one — completes inside the Play* call that
-        // starts it (StyleAnimationScheduler.ValidateDuration), and the enter dispatches make that call
-        // from the pass's commit.
+        // starts it (StyleAnimationScheduler.ValidateDuration), and that call is made inside a reconcile: by the
+        // create path as it walks, and by a presence's enter dispatch as the pass applies.
         internal static Action? ContainedEnterComplete(MotionNode motion)
             => motion.OnEnterComplete == null ? null : () => InvokeEnterComplete(motion);
 

@@ -9,7 +9,8 @@ namespace Velvet
     // ChildElementPlacement and NodePatchWalk call no child-list writer of their own (HostCommitRoutingTests), though a
     // method they call can. The inserts, the moves and the removals among them are recorded into a container the pass
     // did not create and applied where FinishPass starts (ChildListWrites owns which, and the reads that answer
-    // meanwhile); every other op applies where it is called.
+    // meanwhile), and a presence write (WritePresence) is recorded among them; every other op applies where it is
+    // called.
     internal sealed class HostCommitQueue
     {
         private readonly ReconcilerContext _ctx;
