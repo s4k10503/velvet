@@ -33,22 +33,30 @@ namespace Velvet.Tests
             + " -unity-font-style: bold; text-shadow: 0px 0px 20px rgb(0, 0, 0); }";
 
         private StyleSheet _sheet;
+        private StyleSheet _attribute;
         private double _now;
 
         protected override void LoadStyleSheets()
         {
             VelvetStyleUtilities.AttachTo(_window.rootVisualElement);
-            _sheet = ScriptableObject.CreateInstance<StyleSheet>();
+            _sheet = Sheet(Rules);
+            _attribute = Sheet("VisualElement { color: rgb(255, 0, 0); }");
+            _window.rootVisualElement.styleSheets.Add(_sheet);
+        }
+
+        private static StyleSheet Sheet(string rules)
+        {
+            var sheet = ScriptableObject.CreateInstance<StyleSheet>();
             var impl = Activator.CreateInstance(StockStyleSheetImport.Impl!, true)!;
             try
             {
-                StockStyleSheetImport.Import!.Invoke(impl, new object[] { _sheet, Rules });
+                StockStyleSheetImport.Import!.Invoke(impl, new object[] { sheet, rules });
             }
             catch (TargetInvocationException)
             {
                 // As TransitionDiscretePanelTests.AttachSheet takes the sheet.
             }
-            _window.rootVisualElement.styleSheets.Add(_sheet);
+            return sheet;
         }
 
         public override void TearDown()
@@ -57,6 +65,11 @@ namespace Velvet.Tests
             {
                 UnityEngine.Object.DestroyImmediate(_sheet);
                 _sheet = null;
+            }
+            if (_attribute != null)
+            {
+                UnityEngine.Object.DestroyImmediate(_attribute);
+                _attribute = null;
             }
             base.TearDown();
         }
@@ -304,13 +317,19 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AChildSlowerThanAParentGoingBackToTheInitialSpacing_When_TheParentsRunIsOver_Then_ItRunsOn()
+        public void Given_AChildSlowerThanAParentGoingBackToTheInitialSpacing_When_ItIsRestyledAfterTheParentsRun_Then_ItRunsOn()
         {
+            // Arrange — the child is restyled once the parent's run is over.
+            var child = MountedPair(Second + " app-to", TwoSeconds, out var parent);
+            parent.RemoveFromClassList("app-to");
+            Advance(parent, 12);
+            child.AddToClassList("app-own");
+
             // Act
-            var spacing = SpacingAfterTheParentDropsIt(TwoSeconds, 15);
+            Advance(parent, 3);
 
             // Assert — three quarters of the way from 20 to the initial 0.
-            Assert.That(spacing, Is.EqualTo(5f).Within(0.02f));
+            Assert.That(child.resolvedStyle.letterSpacing, Is.EqualTo(5f).Within(0.02f));
         }
 
         [Test]
@@ -384,6 +403,72 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(child.style.unityFontStyleAndWeight.keyword, Is.EqualTo(StyleKeyword.Undefined));
+        }
+
+        // GREEN_ON_BASE(characterization): the base never writes over a class's value. Leaving the ClassHolds test out of
+        // StyleInheritedTransition.Next reddens it.
+        [Test]
+        public void Given_AClassWritingTheValueTheRunHolds_When_TheParentTurnsBack_Then_TheClasssColourStays()
+        {
+            // Arrange
+            var child = MountedPair(Second + " app-black", Second, out var parent);
+            Swap(parent, "app-black", "app-white");
+            Advance(parent, 5);
+            StyleArbitraryValueResolver.Apply(child, new ArbitraryStyle(ArbitraryProperty.TextColor, Color.white));
+            Swap(parent, "app-white", "app-black");
+
+            // Act
+            Advance(parent, 12);
+
+            // Assert
+            Assert.That(child.style.color.value.r, Is.EqualTo(1f).Within(0.02f));
+        }
+
+        // Gives the element a declaration as a UXML style attribute does: in the rule below its inline values.
+        private void DeclareAsAttribute(VisualElement element)
+        {
+            var rules = (Array)EngineMember.StyleSheetRules.ResolveProperty()!.GetValue(_attribute);
+            EngineMember.ElementSetInlineRule.ResolveMethod()!.Invoke(element,
+                new[] { (object)_attribute, rules.GetValue(0) });
+        }
+
+        // GREEN_ON_BASE(characterization): the base writes no value over the attribute's. Returning null from
+        // StyleInheritedTransition.InlineRuleDeclares reddens it.
+        [Test]
+        public void Given_AChildWhoseStyleAttributeDeclaresTheColour_When_TheParentTurnsWhite_Then_TheChildKeepsItsOwn()
+        {
+            // Arrange
+            var child = MountedPair(Second + " app-black", Second, out var parent);
+            DeclareAsAttribute(child);
+            Swap(parent, "app-black", "app-white");
+
+            // Act
+            Advance(parent, 5);
+
+            // Assert
+            Assert.That(child.resolvedStyle.color, Is.EqualTo(new Color(1f, 0f, 0f, 1f)));
+        }
+
+        // GREEN_ON_BASE(characterization): the base writes no value over the attribute's. Returning null from
+        // StyleInheritedTransition.InlineRuleDeclares reddens it.
+        [Test]
+        public void Given_AStyleAttributeBetweenTheTwo_When_TheParentTurnsWhite_Then_TheGrandchildShowsTheAttributes()
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "leaf", className: Second + " app-black",
+                children: new VNode[]
+                {
+                    V.Div(name: "child", children: new VNode[] { V.Div(name: "grandchild", className: Second) }),
+                }));
+            var parent = Attached(_window.rootVisualElement.Q<VisualElement>("leaf"));
+            DeclareAsAttribute(parent.Q<VisualElement>("child"));
+            Swap(parent, "app-black", "app-white");
+
+            // Act
+            Advance(parent, 5);
+
+            // Assert
+            Assert.That(parent.Q<VisualElement>("grandchild").resolvedStyle.color, Is.EqualTo(new Color(1f, 0f, 0f, 1f)));
         }
 
         private static readonly TestCaseData[] LengthAndColourLonghands =

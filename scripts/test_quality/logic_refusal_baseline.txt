@@ -107,7 +107,7 @@ Packages/com.velvet.core/Runtime/Styling/StyleFontUnits.cs	5
 Packages/com.velvet.core/Runtime/Styling/StyleGradientClass.cs	20
 Packages/com.velvet.core/Runtime/Styling/StyleGridClass.cs	2
 Packages/com.velvet.core/Runtime/Styling/StyleHasVariantManipulator.cs	3
-Packages/com.velvet.core/Runtime/Styling/StyleInheritedTransition.cs	9
+Packages/com.velvet.core/Runtime/Styling/StyleInheritedTransition.cs	14
 Packages/com.velvet.core/Runtime/Styling/StyleInlineSheetOrder.cs	3
 Packages/com.velvet.core/Runtime/Styling/StyleInputBoxSurface.cs	2
 Packages/com.velvet.core/Runtime/Styling/StyleIntegerUtility.cs	1

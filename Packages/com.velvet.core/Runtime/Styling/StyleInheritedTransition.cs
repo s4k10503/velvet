@@ -140,6 +140,13 @@ namespace Velvet
                 (s, v) => s.unityMaterial = (MaterialDefinition)v, s => s.unityMaterial = StyleKeyword.Null),
         };
 
+        private static readonly FieldInfo? s_accessor = EngineMember.ElementInlineStyleAccess.ResolveField();
+        private static readonly PropertyInfo? s_inlineRule = EngineMember.InlineStyleAccessInlineRule.ResolveProperty();
+        private static readonly FieldInfo? s_inlineRuleSheet = EngineMember.InlineRuleSheet.ResolveField();
+        private static readonly FieldInfo? s_inlineRuleRule = EngineMember.InlineRuleRule.ResolveField();
+        private static readonly PropertyInfo? s_ruleProperties = EngineMember.StyleRuleProperties.ResolveProperty();
+        private static readonly PropertyInfo? s_propertyName = EngineMember.StylePropertyName.ResolveProperty();
+
         private static readonly ConditionalWeakTable<VisualElement, State?[]> s_states = new();
 
         /// <summary>Whether <see cref="Follow"/> has anything to read for the element.</summary>
@@ -220,7 +227,8 @@ namespace Velvet
         {
             var inline = longhand.Inline(element.style);
             // Someone else's inline value, which declares the property.
-            if (inline != null && !(state is { Holding: true } && Equals(inline, state.Target)))
+            if (inline != null
+                && (longhand.ClassHolds(element) || !(state is { Holding: true } && Equals(inline, state.Target))))
             {
                 return null;
             }
@@ -450,11 +458,37 @@ namespace Velvet
         // Whether the rule winning the property on the element declares a value of its own for it.
         private static bool RulesDeclare(VisualElement element, Longhand longhand)
         {
+            if (InlineRuleDeclares(element, longhand) is { } inline)
+            {
+                return inline;
+            }
             var declares = false;
             // In cascade order, so the last one wins.
             foreach (var (sheet, property, name) in BorderPreflight.AuthorProperties(element, includeDefault: true))
             {
                 if (longhand.Declaration(name))
+                {
+                    declares = !BorderPreflight.IsInheritKeyword(sheet, property);
+                }
+            }
+            return declares;
+        }
+
+        // The same of the rule a UXML style attribute fills, which outranks the sheets' and which IStyle does not read;
+        // null where it has no say or cannot be read.
+        private static bool? InlineRuleDeclares(VisualElement element, Longhand longhand)
+        {
+            if (s_accessor?.GetValue(element) is not { } accessor || s_inlineRule?.GetValue(accessor) is not { } inline
+                || s_inlineRuleSheet?.GetValue(inline) is not { } sheet
+                || s_inlineRuleRule?.GetValue(inline) is not { } rule
+                || s_ruleProperties?.GetValue(rule) is not Array properties)
+            {
+                return null;
+            }
+            bool? declares = null;
+            foreach (var property in properties)
+            {
+                if (s_propertyName?.GetValue(property) is string name && longhand.Declaration(name))
                 {
                     declares = !BorderPreflight.IsInheritKeyword(sheet, property);
                 }
