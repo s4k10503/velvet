@@ -249,7 +249,7 @@ namespace Velvet
                 }
                 var first = from ? requests.Previous : requests.Current;
                 var second = from ? requests.Current : requests.Previous;
-                if ((Written(first, font, style) ?? Written(second, font, style)) is { } asked)
+                if ((Written(first, facets, font, style) ?? Written(second, facets, font, style)) is { } asked)
                 {
                     facets.Weight = asked.Weight;
                     facets.Stretch = asked.Stretch;
@@ -259,8 +259,10 @@ namespace Velvet
             return facets;
         }
 
-        private static Request? Written(Request? request, Object? font, FontStyle style)
-            => request is { } written && written.Asset == font && written.Style == style ? written : null;
+        // A request no face was written for is shown by whatever font the element is given that no family holds.
+        private static Request? Written(Request? request, in Facets facets, Object? asset, FontStyle style)
+            => request is { } written && written.Style == style
+                && (written.Asset == null ? facets.Name == null : written.Asset == asset) ? written : null;
 
         private static Face Resolve(in Facets facets)
         {

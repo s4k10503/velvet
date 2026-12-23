@@ -102,7 +102,7 @@ Packages/com.velvet.core/Runtime/Styling/StyleFamilyOrder.cs	3
 Packages/com.velvet.core/Runtime/Styling/StyleFilterEngineWrite.cs	4
 Packages/com.velvet.core/Runtime/Styling/StyleFilterValueParser.cs	4
 Packages/com.velvet.core/Runtime/Styling/StyleFlexMinSizeManipulator.cs	2
-Packages/com.velvet.core/Runtime/Styling/StyleFontTransition.cs	4
+Packages/com.velvet.core/Runtime/Styling/StyleFontTransition.cs	5
 Packages/com.velvet.core/Runtime/Styling/StyleFontUnits.cs	5
 Packages/com.velvet.core/Runtime/Styling/StyleGradientClass.cs	20
 Packages/com.velvet.core/Runtime/Styling/StyleGridClass.cs	2
