@@ -519,7 +519,11 @@ namespace Velvet
             protected override float Select(float progress) => Math.Min(progress, BelowHalf);
 
             protected override object? StartAt(float progress)
-                => _definition ? _plan.Definition(progress) : _plan.Style(progress);
+            {
+                var elapsed = Now - Taken.Start;
+                _plan.Reached(Taken.Inner(Mathf.Clamp01(Progress(elapsed, Taken.Duration))));
+                return _definition ? _plan.Definition(progress) : _plan.Style(progress);
+            }
 
             public void Seed() => Write(Taken.Shortening, StartAt(0f));
 

@@ -86,7 +86,7 @@ namespace Velvet
             private Face _toResolved;
             private float _progress;
             private readonly Slots _slots;
-            // The weight and width last shown, and UI Toolkit's time for the update they were.
+            // The weight and width the run last reached, and UI Toolkit's time for the update it did.
             private float _weight;
             private float _stretch;
             private double _shownAt = double.NaN;
@@ -142,10 +142,22 @@ namespace Velvet
             // Whether the run goes toward the weight and width of the facets given.
             internal bool Aims(float weight, float stretch) => _to.Weight == weight && _to.Stretch == stretch;
 
-            // Starts the run again from what it has reached toward another weight and width, its ends' faces unchanged.
-            internal void Retarget(float weight, float stretch, double start, FontDefinition shownDefinition,
-                int shownStyle)
+            // Kept out of Definition and Style: UssEasing.Is evaluates a run's curve at points the run is not at, so the
+            // progress a face is asked at is not what the run has reached.
+            internal void Reached(float progress)
             {
+                var clamped = Mathf.Clamp01(progress);
+                _progress = progress;
+                _weight = Mathf.Lerp(_from.Weight, _to.Weight, clamped);
+                _stretch = Mathf.Lerp(_from.Stretch, _to.Stretch, clamped);
+                _shownAt = StyleTransitionInterpolation.Now(_element);
+            }
+
+            // Starts the run again from what it has reached toward another weight and width, its ends' faces unchanged.
+            internal void Retarget(float weight, float stretch, double start)
+            {
+                var shownDefinition = (FontDefinition)Definition(_progress);
+                var shownStyle = (int)Style(_progress);
                 // A family or style still waiting for half of the way waits for half of the new run.
                 var from = _discrete && _progress < 0.5f ? _from : _to;
                 from.Weight = _weight;
@@ -194,11 +206,9 @@ namespace Velvet
             private Face Shown(float progress)
             {
                 var clamped = Mathf.Clamp01(progress);
-                _progress = progress;
                 var discrete = _discrete && progress < 0.5f ? _from : _to;
-                _weight = discrete.Weight = Mathf.Lerp(_from.Weight, _to.Weight, clamped);
-                _stretch = discrete.Stretch = Mathf.Lerp(_from.Stretch, _to.Stretch, clamped);
-                _shownAt = StyleTransitionInterpolation.Now(_element);
+                discrete.Weight = Mathf.Lerp(_from.Weight, _to.Weight, clamped);
+                discrete.Stretch = Mathf.Lerp(_from.Stretch, _to.Stretch, clamped);
                 return Resolve(discrete);
             }
 
@@ -248,34 +258,20 @@ namespace Velvet
             var definition = Under(element, slots.Definition, definition: true);
             var style = Under(element, slots.Style, definition: false);
             Retarget(element, definition, definition, style);
-            if (style?.Plan != definition?.Plan)
+            if (style != definition)
             {
                 Retarget(element, style, definition, style);
             }
         }
 
-        private readonly struct Run
-        {
-            public readonly Plan Plan;
-            public readonly object? Shown;
-
-            public Run(Plan plan, object? shown)
-            {
-                Plan = plan;
-                Shown = shown;
-            }
-        }
-
-        // The plan the element's running transition of the longhand follows, and the start value it shows.
-        private static Run? Under(VisualElement element, Plan? plan, bool definition)
+        // The plan the element's running transition of the longhand follows.
+        private static Plan? Under(VisualElement element, Plan? plan, bool definition)
             => StyleTransitionInterpolation.Running(element, definition ? s_definition : s_style) is { } running
-                && Of(plan, running, definition)
-                    ? new Run(plan!, running.From)
-                    : null;
+                && Of(plan, running, definition) ? plan : null;
 
-        private static void Retarget(VisualElement element, Run? changed, Run? definition, Run? style)
+        private static void Retarget(VisualElement element, Plan? plan, Plan? definition, Plan? style)
         {
-            if (changed is not { Plan: var plan })
+            if (plan == null)
             {
                 return;
             }
@@ -285,16 +281,14 @@ namespace Velvet
                 return;
             }
             var (duration, delay, _) = StyleCascade.Transition(element,
-                (definition?.Plan == plan ? s_definition : s_style).ToString(), null);
+                (definition == plan ? s_definition : s_style).ToString(), null);
             var start = StyleTransitionInterpolation.Now(element) + delay;
-            plan.Retarget(to.Weight, to.Stretch, start,
-                definition?.Shown is FontDefinition shownDefinition ? shownDefinition : plan.FromDefinition,
-                style?.Shown is int shownStyle ? shownStyle : plan.FromStyle);
-            if (definition?.Plan == plan)
+            plan.Retarget(to.Weight, to.Stretch, start);
+            if (definition == plan)
             {
                 StyleTransitionInterpolation.Restart(element, s_definition, start, duration);
             }
-            if (style?.Plan == plan)
+            if (style == plan)
             {
                 StyleTransitionInterpolation.Restart(element, s_style, start, duration);
             }
