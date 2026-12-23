@@ -106,7 +106,7 @@ namespace Velvet.Tests
         }
 
         // The element mounted with one class list and rendered with another, seconds into what that starts.
-        private VisualElement Changed(string from, string to, double seconds)
+        private VisualElement RenderedOver(string from, string to, double seconds)
         {
             var element = Mounted(All + from);
             _mounted.Render(Leaf(All + to));
@@ -131,7 +131,7 @@ namespace Velvet.Tests
         {
             // Arrange
             // Act
-            var element = Changed("font-sans", "font-serif", 0.1);
+            var element = RenderedOver("font-sans", "font-serif", 0.1);
 
             // Assert
             Assert.That(Face(element), Is.SameAs(_serif));
@@ -142,7 +142,7 @@ namespace Velvet.Tests
         {
             // Arrange
             // Act
-            var element = Changed("font-sans", "font-serif", 0.1);
+            var element = RenderedOver("font-sans", "font-serif", 0.1);
 
             // Assert
             var id = EngineMember.StylePropertyNameId.ResolveProperty()!
@@ -156,19 +156,19 @@ namespace Velvet.Tests
         {
             // Arrange
             // Act
-            var element = Changed("font-sans", "font-serif", 0.1);
+            var element = RenderedOver("font-sans", "font-serif", 0.1);
 
             // Assert
             Assert.That(Face(element.Q<VisualElement>("child")), Is.SameAs(_serif));
         }
 
-        [Test]
         // GREEN_ON_BASE(characterization): transition-discrete leaves the family to switch at half, as before.
+        [Test]
         public void Given_TransitionDiscrete_When_TheFamilyChanges_Then_TheOldFaceShowsAQuarterIn()
         {
             // Arrange
             // Act
-            var element = Changed("transition-discrete font-sans", "transition-discrete font-serif", 0.25);
+            var element = RenderedOver("transition-discrete font-sans", "transition-discrete font-serif", 0.25);
 
             // Assert
             Assert.That(Face(element), Is.SameAs(_sans));
@@ -179,7 +179,7 @@ namespace Velvet.Tests
         {
             // Arrange — 400 to 700 passes 500 a third of the way.
             // Act
-            var element = Changed("font-sans font-normal", "font-sans font-bold", 0.4);
+            var element = RenderedOver("font-sans font-normal", "font-sans font-bold", 0.4);
 
             // Assert
             Assert.That(Face(element), Is.SameAs(_sansBold));
@@ -190,7 +190,7 @@ namespace Velvet.Tests
         {
             // Arrange
             // Act
-            var element = Changed("font-sans font-bold", "font-sans font-normal", 0.6);
+            var element = RenderedOver("font-sans font-bold", "font-sans font-normal", 0.6);
 
             // Assert
             Assert.That(Face(element), Is.SameAs(_sansBold));
@@ -201,7 +201,7 @@ namespace Velvet.Tests
         {
             // Arrange
             // Act
-            var element = Changed("transition-discrete font-sans font-normal",
+            var element = RenderedOver("transition-discrete font-sans font-normal",
                 "transition-discrete font-sans font-bold", 0.4);
 
             // Assert
@@ -213,7 +213,7 @@ namespace Velvet.Tests
         {
             // Arrange — 400 to 700 reaches 600 two thirds of the way.
             // Act
-            var element = Changed("font-mono font-normal", "font-mono font-bold", 0.55);
+            var element = RenderedOver("font-mono font-normal", "font-mono font-bold", 0.55);
 
             // Assert
             Assert.That(Styled(element), Is.EqualTo(FontStyle.Normal));
@@ -224,7 +224,7 @@ namespace Velvet.Tests
         {
             // Arrange
             // Act
-            var element = Changed("font-mono font-normal", "font-mono font-semibold", 0.9);
+            var element = RenderedOver("font-mono font-normal", "font-mono font-semibold", 0.9);
 
             // Assert
             Assert.That(Styled(element), Is.EqualTo(FontStyle.Normal));
@@ -235,7 +235,7 @@ namespace Velvet.Tests
         {
             // Arrange
             // Act
-            var element = Changed("font-tri font-thin", "font-tri font-black", 0.5);
+            var element = RenderedOver("font-tri font-thin", "font-tri font-black", 0.5);
 
             // Assert
             Assert.That(Face(element), Is.SameAs(_triNormal));
@@ -246,7 +246,7 @@ namespace Velvet.Tests
         {
             // Arrange
             // Act
-            var element = Changed("font-sans font-normal", "font-serif font-bold", 0.1);
+            var element = RenderedOver("font-sans font-normal", "font-serif font-bold", 0.1);
 
             // Assert
             Assert.That(Face(element), Is.SameAs(_serif));

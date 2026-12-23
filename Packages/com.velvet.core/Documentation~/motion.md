@@ -576,17 +576,16 @@ or `-y` transition slides from one position to the other, its percentage and its
 other as CSS takes them, so `left 10px` to `right` passes through every point between. A reversal of either is
 shortened as CSS shortens one.
 
-A font follows CSS too, though UI Toolkit can only switch `-unity-font-definition` and `-unity-font-style`. A change
-of `font-family` or `font-style` shows at once, as does the legacy `-unity-font`, while a change of weight or width
-shows the face CSS's font matching picks for the interpolated value: from 400 to 700, a family of those two faces turns
-bold as the weight passes 500, a family of one face is emboldened as it reaches 600, and a family with a face between
-the two passes through it. The weight and width are the ones the font class asked for, and otherwise those the face
-is registered with, `-unity-font-style: bold` standing for 700.
+On an element Velvet renders a font follows CSS too, though UI Toolkit can only switch `-unity-font-definition` and
+`-unity-font-style`. A change of `font-family` or `font-style` shows at once, as does the legacy `-unity-font`, while
+a change of weight or width shows the face CSS's font matching picks for the interpolated value: from 400 to 700, a
+family of those two faces turns bold as the weight passes 500, a family of one face is emboldened as it reaches 600,
+and a family with a face between the two passes through it. The weight and width are the ones the font class asked
+for, and otherwise those the face is registered with, `-unity-font-style: bold` standing for 700.
 
 `transition-discrete` (`transition-behavior: allow-discrete`) leaves UI Toolkit's transition running, so the
 property switches to the new value partway through, as CSS switches a discrete property, a font's family and style
-among them; `transition-normal` takes
-that back. Of the two, the one that ranks later wins, as of two utilities writing one property: a variant's over the
+among them; `transition-normal` takes that back. Of the two, the one that ranks later wins, as of two utilities writing one property: a variant's over the
 element's own, either way round (`transition-discrete md:transition-normal`), and a play's while it shows one. A
 transition `transition-discrete` let run keeps running when `transition-normal` comes to outrank it, as CSS keeps it,
 and a change of its end then starts one the new ranking applies to. On a `V.TextField` both go to the input as well

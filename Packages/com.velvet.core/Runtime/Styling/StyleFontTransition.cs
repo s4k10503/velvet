@@ -169,6 +169,15 @@ namespace Velvet
             requests.Current = request;
         }
 
+        // The write of an element's last font class taken off, so that the one it replaced is the start of what follows.
+        internal static void Cleared(VisualElement element)
+        {
+            if (s_requests.TryGetValue(element, out _))
+            {
+                Requested(element, null, FontStyle.Normal, NormalWeight, NormalStretch);
+            }
+        }
+
         internal static void Forget(VisualElement element)
         {
             s_requests.Remove(element);

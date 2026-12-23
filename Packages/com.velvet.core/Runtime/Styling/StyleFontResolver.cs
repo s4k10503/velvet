@@ -173,6 +173,7 @@ namespace Velvet
             }
 
             InlineFontLedger.TakeOff(element);
+            StyleFontTransition.Cleared(element);
             element.style.unityFontStyleAndWeight = StyleKeyword.Null;
             DefaultFamilyRoots.Overwritten(element);
         }

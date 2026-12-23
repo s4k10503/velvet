@@ -11,8 +11,10 @@ namespace Velvet
     /// <see cref="LandedAtOnce"/> on an element under a <see cref="Hold"/> is cancelled, which lands the new value,
     /// where CSS's default <c>normal</c> changes such a property at once, unless <c>transition-discrete</c> outranks
     /// <c>transition-normal</c> on the element when it starts. TransitionDiscretePanelTests fails when a cancel stops
-    /// landing the value. A transition of visibility or background-position under a hold, and the end or cancel of one,
-    /// go to <see cref="StyleTransitionInterpolation"/>.
+    /// landing the value. A font transition with a weight or width to interpolate is left running
+    /// (<see cref="StyleFontTransition"/>) and one without is cancelled, under <c>transition-discrete</c> only where no
+    /// family or style waits for half of the way. A transition of visibility or background-position under a hold, and
+    /// the end or cancel of one, go to <see cref="StyleTransitionInterpolation"/>.
     /// </summary>
     /// <remarks>
     /// A transition a style pass starts on an element <see cref="Watch"/> marks is cancelled in that pass, so the frame
@@ -74,7 +76,7 @@ namespace Velvet
         private static readonly MethodInfo? s_cancel = EngineMember.CancelStyleAnimation.ResolveMethod();
         private static readonly MethodInfo? s_runs = EngineMember.HasRunningStyleAnimation.ResolveMethod();
 
-        // The engine's id of each of LandedAtOnce, boxed as the reflected calls take it and as the int
+        // The engine's id of each of LandedAtOnce and s_fontFaces, boxed as the reflected calls take it and as the int
         // RunningStyleAnimations.Of takes; none where an engine member does not resolve, which leaves UI Toolkit's
         // transitions as they run.
         private static readonly Dictionary<StylePropertyName, object?[]> s_cancelArguments = new();

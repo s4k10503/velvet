@@ -55,6 +55,7 @@
 394ba4abe82e	Runtime/Async/VelvetTaskSources.cs,Runtime/Async/VelvetTaskStateMachineRunners.cs
 39e268b4e058	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 3bed11d923bb	Runtime/Hooks/MutationCache.cs,Runtime/Hooks/QueryCache.cs
+3d33d33e7e3c	Runtime/Styling/InlineFontLedger.cs,Runtime/Styling/StyleFontTransition.cs
 3daf8f4f460c	Runtime/Styling/StyleDivideManipulator.cs,Runtime/Styling/StyleGapManipulator.cs
 3fb449b8b760	Runtime/Styling/StyleDivideManipulator.cs,Runtime/Styling/StyleGapManipulator.cs
 418b2dd64ab5	Runtime/Async/VelvetTaskSources.cs,Runtime/Async/VelvetTaskStateMachineRunners.cs
@@ -120,6 +121,7 @@
 88b3cc2af8df	Runtime/Styling/StyleArbitraryValueResolver.cs,Runtime/Styling/StyleFilterValueParser.cs
 8b2001e931a8	Runtime/Async/VelvetTaskSources.cs,Runtime/Async/VelvetTaskStateMachineRunners.cs
 8bdd18206c69	Runtime/Styling/StyleFamilyOrder.cs,Runtime/Styling/TransformOriginSparing.cs
+8c39b31dd893	Runtime/Styling/InlineFontLedger.cs,Runtime/Styling/StyleFontTransition.cs
 8c3a4f132d75	Runtime/Component/DndContextHost.cs,Runtime/Component/SortableHosts.cs
 8efdc06fcdba	Runtime/Styling/StyleChildVariantManipulator.cs,Runtime/Styling/StyleGridManipulator.cs
 8f6655b5ce07	Runtime/Styling/StyleDivideManipulator.cs,Runtime/Styling/StyleGapManipulator.cs
