@@ -35,17 +35,19 @@ namespace Velvet
 
         /// <summary>
         /// The longhands UI Toolkit only switches partway through a transition, but for visibility and
-        /// background-position, which CSS transitions under <c>normal</c>, and the font properties, <c>-unity-font</c>
-        /// among them, which this leaves to switch as before: a weight comes through <c>-unity-font-definition</c> and
-        /// <c>-unity-font-style</c> as a family does, and CSS interpolates a weight. TransitionLandedAtOnceSetTests
-        /// derives the set from the engine and fails when this one differs.
+        /// background-position, which CSS transitions under <c>normal</c>, and <c>-unity-font-definition</c> and
+        /// <c>-unity-font-style</c>, which carry a weight CSS interpolates (<see cref="StyleFontTransition"/>).
+        /// TransitionLandedAtOnceSetTests derives the set from the engine and fails when this one differs.
         /// </summary>
         internal static readonly string[] LandedAtOnce =
         {
             "align-content", "align-items", "align-self", "background-image", "background-repeat", "flex-direction",
             "flex-wrap", "justify-content", "overflow", "position", "text-overflow", "-unity-overflow-clip-box",
-            "-unity-slice-type", "-unity-text-align", "-unity-text-overflow-position", "white-space",
+            "-unity-slice-type", "-unity-text-align", "-unity-text-overflow-position", "white-space", "-unity-font",
         };
+
+        // Cancelled only where StyleFontTransition finds nothing to interpolate.
+        private static readonly string[] s_fontFaces = { "-unity-font-definition", "-unity-font-style" };
 
         private sealed class Listener
         {
@@ -111,7 +113,8 @@ namespace Velvet
             {
                 return;
             }
-            foreach (var longhand in LandedAtOnce)
+            foreach (var longhands in new[] { LandedAtOnce, s_fontFaces })
+            foreach (var longhand in longhands)
             {
                 var name = new StylePropertyName(longhand);
                 try
@@ -285,6 +288,7 @@ namespace Velvet
         private static void Forget(VisualElement element)
         {
             s_allowed.Remove(element);
+            StyleFontTransition.Forget(element);
             if (element.HasTrickleDownHandlers())
             {
                 element.UnregisterCallback(s_onRestyled, TrickleDown.TrickleDown);
@@ -317,7 +321,9 @@ namespace Velvet
             }
             foreach (var (name, arguments, id) in s_landedIds)
             {
-                if (Runs(element, arguments, id) && CancelUnlessAllowed(element, name))
+                // A font longhand kept running has had its start value rewritten, which a child inherits as well.
+                if (Runs(element, arguments, id)
+                    && (CancelUnlessAllowed(element, name) || StyleFontTransition.Handles(name)))
                 {
                     InheritedStyleHash.Refresh(element);
                 }
@@ -352,7 +358,16 @@ namespace Velvet
                 }
                 allowed!.RemoveAt(at);
             }
-            if (AllowsDiscrete(element))
+            if (StyleFontTransition.Handles(name))
+            {
+                // transition-discrete is part of the plan, which decides the discrete facets while a weight runs on.
+                if (StyleFontTransition.PlanOf(element, name) is not { Lands: true })
+                {
+                    StyleTransitionInterpolation.Take(element, name);
+                    return false;
+                }
+            }
+            else if (AllowsDiscrete(element))
             {
                 // One whose start and end cannot be read is decided again at each ask, as it was before any was recorded.
                 if (StyleTransitionInterpolation.Running(element, name) is { } running)

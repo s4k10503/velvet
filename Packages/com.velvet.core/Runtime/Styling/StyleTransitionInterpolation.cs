@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 namespace Velvet
 {
     /// <summary>
-    /// CSS's interpolation of <c>visibility</c>, which shows <c>visible</c> wherever a transition with a visible end has
+    /// CSS's interpolation of the font longhands (<see cref="StyleFontTransition"/>), of <c>visibility</c>, which shows <c>visible</c> wherever a transition with a visible end has
     /// an eased progress strictly between 0 and 1, and of <c>background-position-x</c> / <c>-y</c>, which slide: longhands
     /// UI Toolkit only switches partway through a transition, where CSS transitions them under
     /// <c>transition-behavior: normal</c> (<see cref="StyleTransitionBehavior.LandedAtOnce"/> says what becomes of the
@@ -48,10 +48,10 @@ namespace Velvet
             => property == s_visibility || property == s_positionX || property == s_positionY;
 
         /// <summary>
-        /// The start time and end value of the transition UI Toolkit runs of the element's property; null where none runs
-        /// or a member does not resolve.
+        /// The start time, start value and end value of the transition UI Toolkit runs of the element's property; null
+        /// where none runs or a member does not resolve.
         /// </summary>
-        internal static (double Start, object? End)? Running(VisualElement element, StylePropertyName property)
+        internal static (double Start, object? From, object? End)? Running(VisualElement element, StylePropertyName property)
         {
             try
             {
@@ -62,7 +62,7 @@ namespace Velvet
                 var set = entry.Set;
                 var timing = ((Array)set.Timings.GetValue(running)!).GetValue(index)!;
                 var style = ((Array)set.Styles.GetValue(running)!).GetValue(index)!;
-                return ((double)set.StartTime.GetValue(timing)!, set.End.GetValue(style));
+                return ((double)set.StartTime.GetValue(timing)!, set.Start.GetValue(style), set.End.GetValue(style));
             }
             catch (Exception exception) when (exception is TargetInvocationException or TargetException
                 or ArgumentException or InvalidCastException or MemberAccessException or NotSupportedException)
@@ -72,8 +72,8 @@ namespace Velvet
         }
 
         /// <summary>
-        /// Has the transition UI Toolkit runs of the element's property, one <see cref="Interpolates"/> names, show CSS's
-        /// value from the frame on screen on. A transition a member that does not resolve keeps from being read runs as it
+        /// Has the transition UI Toolkit runs of the element's property, one <see cref="Interpolates"/> or
+        /// <see cref="StyleFontTransition.Handles"/> names, show CSS's value from the frame on screen on. A transition a member that does not resolve keeps from being read runs as it
         /// started.
         /// </summary>
         internal static void Take(VisualElement element, StylePropertyName property)
@@ -120,6 +120,8 @@ namespace Velvet
                 set.Curve.SetValue(timing, eases);
                 timings.SetValue(timing, index);
                 var elapsed = (double)s_systemTime!.GetValue(entry.AnimationSystem)! - startTime;
+                // A delayed run is not eased until it starts, and shows the start written here meanwhile.
+                (run as FontRun)?.Seed();
                 if (elapsed >= 0.0)
                 {
                     // Eased once the slot holds the curve and read again after: Run.Write writes the factor into it. A
@@ -164,6 +166,12 @@ namespace Velvet
             if (property == s_visibility)
             {
                 return (int)to == (int)from ? null : new VisibilityRun(parts, (int)from, (int)to);
+            }
+            if (StyleFontTransition.Handles(property))
+            {
+                return StyleFontTransition.PlanOf(parts.Entry.Element, property) is { } plan
+                    ? new FontRun(parts, plan, StyleFontTransition.IsDefinition(property))
+                    : null;
             }
             return new SlideRun(parts, new Slide((BackgroundPosition)from, (BackgroundPosition)to, property == s_positionY));
         }
@@ -214,7 +222,7 @@ namespace Velvet
             // The start UI Toolkit is to show at the progress, or null for the transition's own.
             protected virtual object? StartAt(float progress) => null;
 
-            private void Write(float shortening, object? start)
+            protected void Write(float shortening, object? start)
             {
                 if (!_parts.Entry.TryLocate(out var running, out var index))
                 {
@@ -443,6 +451,26 @@ namespace Velvet
             protected override float Select(float progress) => Math.Min(progress, BelowHalf);
 
             protected override object? StartAt(float progress) => _slide.At(progress, Element);
+        }
+
+        // The face CSS shows at each progress, written as the start UI Toolkit shows below a half.
+        private sealed class FontRun : Run
+        {
+            private readonly StyleFontTransition.Plan _plan;
+            private readonly bool _definition;
+
+            public FontRun(Parts parts, StyleFontTransition.Plan plan, bool definition) : base(parts)
+            {
+                _plan = plan;
+                _definition = definition;
+            }
+
+            protected override float Select(float progress) => Math.Min(progress, BelowHalf);
+
+            protected override object? StartAt(float progress)
+                => _definition ? _plan.Definition(progress) : _plan.Style(progress);
+
+            public void Seed() => Write(Taken.Shortening, StartAt(0f));
         }
 
         // Both ends of a slide as CSS interpolates a position: a percentage of the room the image leaves plus a length,

@@ -184,6 +184,42 @@ namespace Velvet
             return null;
         }
 
+        // The family, weight, style and width asset is registered as: in preferred where it holds asset, else in the one
+        // FamilyOf picks.
+        internal static bool TryDescribe(FontAsset asset, string? preferred, out string family, out float weight,
+            out bool italic, out float stretch)
+        {
+            family = preferred != null && _families.TryGetValue(preferred, out var def) && def.Holds(asset, LoadAddress)
+                ? preferred
+                : FamilyOf(asset)!;
+            weight = 0f;
+            italic = false;
+            stretch = 0f;
+            if (family == null)
+            {
+                return false;
+            }
+
+            foreach (var entry in _families[family].weights)
+            {
+                if (entry == null)
+                {
+                    continue;
+                }
+
+                var isItalic = TryGetAsset(entry.italic, entry.italicAddress, out var face) && face == asset;
+                if (isItalic || (TryGetAsset(entry.upright, entry.uprightAddress, out face) && face == asset))
+                {
+                    weight = (int)entry.weight;
+                    italic = isItalic;
+                    stretch = entry.stretch;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // Whether asset is one a family named by family holds, family being one name or a list of them.
         internal static bool NamedHolds(string family, FontAsset asset)
         {

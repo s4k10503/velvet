@@ -1,0 +1,275 @@
+#nullable enable
+using System.Runtime.CompilerServices;
+using UnityEngine;
+using UnityEngine.TextCore.Text;
+using UnityEngine.UIElements;
+
+namespace Velvet
+{
+    // What CSS shows during a transition of the two font longhands, which carry font-family and font-style, both discrete,
+    // together with font-weight and font-stretch, both interpolated. The ends are read back as those four facets, and the
+    // face of the facets at a progress is the one VelvetFonts resolves them to. A family or style that changes does so at
+    // once, or at half under transition-discrete, while a weight or width goes from one end to the other.
+    internal static class StyleFontTransition
+    {
+        private static readonly StylePropertyName s_definition = new("-unity-font-definition");
+        private static readonly StylePropertyName s_style = new("-unity-font-style");
+
+        private const float BoldFrom = 600f;
+        private const float BoldWeight = 700f;
+        private const float NormalWeight = 400f;
+        private const float NormalStretch = 100f;
+
+        private readonly struct Request
+        {
+            public readonly FontAsset? Asset;
+            public readonly FontStyle Style;
+            public readonly float Weight;
+            public readonly float Stretch;
+
+            public Request(FontAsset? asset, FontStyle style, float weight, float stretch)
+            {
+                Asset = asset;
+                Style = style;
+                Weight = weight;
+                Stretch = stretch;
+            }
+        }
+
+        private sealed class Requests
+        {
+            public Request? Current;
+            public Request? Previous;
+        }
+
+        // A registered family's name, or the font itself where none holds it (null for the default face).
+        private struct Facets
+        {
+            public string? Name;
+            public Object? Font;
+            public bool Italic;
+            public float Weight;
+            public float Stretch;
+
+            public readonly bool SameFamily(in Facets other) => Name == other.Name && Font == other.Font;
+        }
+
+        private readonly struct Face
+        {
+            public readonly Object? Font;
+            public readonly FontStyle Style;
+
+            public Face(Object? font, FontStyle style)
+            {
+                Font = font;
+                Style = style;
+            }
+        }
+
+        internal sealed class Plan
+        {
+            private readonly Facets _from;
+            private readonly Facets _to;
+            private readonly bool _discrete;
+            private readonly Face _fromResolved;
+            private readonly Face _toResolved;
+            public readonly double Start;
+            public readonly FontDefinition FromDefinition;
+            public readonly FontDefinition ToDefinition;
+            public readonly int FromStyle;
+            public readonly int ToStyle;
+
+            internal Plan(double start, VisualElement element, FontDefinition fromDefinition, FontDefinition toDefinition,
+                int fromStyle, int toStyle)
+            {
+                Start = start;
+                FromDefinition = fromDefinition;
+                ToDefinition = toDefinition;
+                FromStyle = fromStyle;
+                ToStyle = toStyle;
+                _discrete = StyleTransitionBehavior.AllowsDiscrete(element);
+                _to = Describe(element, toDefinition, (FontStyle)toStyle, preferred: null, from: false);
+                _from = Describe(element, fromDefinition, (FontStyle)fromStyle, _to.Name, from: true);
+                _fromResolved = Resolve(_from);
+                _toResolved = Resolve(_to);
+                // Ends the registry would not have resolved to, which an author's stylesheet can give one face, say
+                // font-style: bold on a regular face whose family has a bold one: the face is then its own family.
+                if (fromDefinition == toDefinition
+                    && !(Matches(_fromResolved, fromDefinition, fromStyle) && Matches(_toResolved, toDefinition, toStyle)))
+                {
+                    _from.Name = _to.Name = null;
+                    _from.Font = _to.Font = FontOf(toDefinition);
+                    _fromResolved = Resolve(_from);
+                    _toResolved = Resolve(_to);
+                }
+            }
+
+            // Whether CSS transitions nothing here: neither a weight nor a width changes, and no discrete facet waits for
+            // half of the way.
+            internal bool Lands => _from.Weight == _to.Weight && _from.Stretch == _to.Stretch
+                && !(_discrete && (!_from.SameFamily(_to) || _from.Italic != _to.Italic));
+
+            internal object Definition(float progress)
+            {
+                var font = At(progress).Font;
+                if (font == _toResolved.Font)
+                {
+                    return ToDefinition;
+                }
+                if (font == _fromResolved.Font)
+                {
+                    return FromDefinition;
+                }
+                return font is FontAsset asset ? FontDefinition.FromSDFFont(asset)
+                    : font is Font legacy ? FontDefinition.FromFont(legacy) : default(FontDefinition);
+            }
+
+            internal object Style(float progress)
+            {
+                var style = At(progress).Style;
+                if (style == _toResolved.Style)
+                {
+                    return ToStyle;
+                }
+                return style == _fromResolved.Style ? FromStyle : (int)style;
+            }
+
+            private Face At(float progress)
+            {
+                var clamped = Mathf.Clamp01(progress);
+                var discrete = _discrete && progress < 0.5f ? _from : _to;
+                discrete.Weight = Mathf.Lerp(_from.Weight, _to.Weight, clamped);
+                discrete.Stretch = Mathf.Lerp(_from.Stretch, _to.Stretch, clamped);
+                return Resolve(discrete);
+            }
+
+            private static bool Matches(Face face, FontDefinition definition, int style)
+                => face.Font == FontOf(definition) && face.Style == (FontStyle)style;
+        }
+
+        private static readonly ConditionalWeakTable<VisualElement, Requests> s_requests = new();
+        private static readonly ConditionalWeakTable<VisualElement, Plan> s_plans = new();
+
+        internal static bool Handles(StylePropertyName property) => property == s_definition || property == s_style;
+
+        internal static bool IsDefinition(StylePropertyName property) => property == s_definition;
+
+        // The weight and width a font class asked for, which the face written for them need not carry: a semibold on a
+        // family of one face is that face emboldened. Kept for the two last writes, the ends of a transition between them.
+        internal static void Requested(VisualElement element, FontAsset? asset, FontStyle style, float weight,
+            float stretch)
+        {
+            var requests = s_requests.GetValue(element, static _ => new Requests());
+            var request = new Request(asset, style, weight, stretch);
+            if (requests.Current is { } current && (current.Asset != asset || current.Style != style
+                || current.Weight != weight || current.Stretch != stretch))
+            {
+                requests.Previous = current;
+            }
+            requests.Current = request;
+        }
+
+        internal static void Forget(VisualElement element)
+        {
+            s_requests.Remove(element);
+            s_plans.Remove(element);
+        }
+
+        // The plan of the element's running transition of property, shared with the one of the other longhand that
+        // started with it, and made before either start value is rewritten; null where none runs or it cannot be read.
+        internal static Plan? PlanOf(VisualElement element, StylePropertyName property)
+        {
+            if (StyleTransitionInterpolation.Running(element, property) is not { } running)
+            {
+                return null;
+            }
+            var definition = IsDefinition(property);
+            if (s_plans.TryGetValue(element, out var plan) && plan.Start == running.Start
+                && Equals(running.End, definition ? plan.ToDefinition : (object)plan.ToStyle))
+            {
+                return plan;
+            }
+            var other = StyleTransitionInterpolation.Running(element, definition ? s_style : s_definition);
+            var definitions = definition ? running : other;
+            var styles = definition ? other : running;
+            var shownDefinition = element.resolvedStyle.unityFontDefinition;
+            var shownStyle = (int)element.resolvedStyle.unityFontStyleAndWeight;
+            plan = new Plan(running.Start, element,
+                definitions?.From is FontDefinition fromDefinition ? fromDefinition : shownDefinition,
+                definitions?.End is FontDefinition toDefinition ? toDefinition : shownDefinition,
+                styles?.From is int fromStyle ? fromStyle : shownStyle,
+                styles?.End is int toStyle ? toStyle : shownStyle);
+            s_plans.Remove(element);
+            s_plans.Add(element, plan);
+            return plan;
+        }
+
+        private static Object? FontOf(FontDefinition definition)
+        {
+            var asset = definition.fontAsset;
+            return asset != null ? LineBoxFont.SourceOf(asset) ?? asset : (Object?)definition.font;
+        }
+
+        private static Facets Describe(VisualElement element, FontDefinition definition, FontStyle style,
+            string? preferred, bool from)
+        {
+            var font = FontOf(definition);
+            var bold = style is FontStyle.Bold or FontStyle.BoldAndItalic;
+            var facets = new Facets
+            {
+                Font = font,
+                Italic = style is FontStyle.Italic or FontStyle.BoldAndItalic,
+                Weight = bold ? BoldWeight : NormalWeight,
+                Stretch = NormalStretch,
+            };
+            if (font is FontAsset asset
+                && VelvetFonts.TryDescribe(asset, preferred, out var name, out var weight, out var italic, out var stretch))
+            {
+                facets.Name = name;
+                facets.Font = null;
+                facets.Weight = bold && weight < BoldFrom ? BoldWeight : weight;
+                facets.Italic |= italic;
+                facets.Stretch = stretch;
+            }
+            // A child inherits what an ancestor's class wrote, so the nearest write of these values says what was asked.
+            for (var at = element; at != null; at = at.hierarchy.parent)
+            {
+                if (!s_requests.TryGetValue(at, out var requests))
+                {
+                    continue;
+                }
+                var first = from ? requests.Previous : requests.Current;
+                var second = from ? requests.Current : requests.Previous;
+                if ((Written(first, font, style) ?? Written(second, font, style)) is { } asked)
+                {
+                    facets.Weight = asked.Weight;
+                    facets.Stretch = asked.Stretch;
+                    break;
+                }
+            }
+            return facets;
+        }
+
+        private static Request? Written(Request? request, Object? font, FontStyle style)
+            => request is { } written && written.Asset == font && written.Style == style ? written : null;
+
+        private static Face Resolve(in Facets facets)
+        {
+            // Font matching takes whole weights: rounded towards the request's own side of its search order.
+            var whole = (VelvetFontWeight)(facets.Weight < NormalWeight
+                ? Mathf.FloorToInt(facets.Weight)
+                : Mathf.CeilToInt(facets.Weight));
+            var bold = facets.Weight >= BoldFrom;
+            var italic = facets.Italic;
+            Object? font = facets.Font;
+            if (facets.Name != null)
+            {
+                var resolved = VelvetFonts.Resolve(facets.Name, whole, italic, facets.Stretch);
+                font = resolved.Asset;
+                bold &= resolved.ResidualBold;
+                italic = resolved.ResidualItalic;
+            }
+            return new Face(font, StyleFontResolver.ComputeFontStyle(bold, italic));
+        }
+    }
+}

@@ -266,6 +266,8 @@ namespace Velvet
                 needStyle = intent.HasWeight || intent.HasItalic;
             }
 
+            StyleFontTransition.Requested(element, asset, needStyle ? ComputeFontStyle(bold, ital) : FontStyle.Normal,
+                (int)weight, intent.HasStretch ? intent.Stretch : 100f);
             if (needStyle)
             {
                 element.style.unityFontStyleAndWeight = ComputeFontStyle(bold, ital);

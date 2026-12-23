@@ -1,0 +1,283 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TextCore.Text;
+using UnityEngine.UIElements;
+using Velvet.Editor;
+using Velvet.TestUtilities;
+
+namespace Velvet.Tests
+{
+    /// <summary>
+    /// Pins CSS's transition of a font on what Velvet renders: a family or a style changes at once unless
+    /// transition-discrete applies, and a weight changes face where the interpolated weight starts matching the other.
+    /// </summary>
+    internal sealed class TransitionFontPanelTests : PanelTestBase
+    {
+        private const string All = "transition-all duration-1000 ease-linear ";
+
+        private const string Rules =
+            ".app-bold { -unity-font-style: bold; } .app-italic { -unity-font-style: italic; }";
+
+        private readonly List<FontAsset> _assets = new();
+        private FontAsset _sans;
+        private FontAsset _sansBold;
+        private FontAsset _serif;
+        private FontAsset _serifBold;
+        private FontAsset _mono;
+        private FontAsset _triNormal;
+        private StyleSheet _sheet;
+        private double _now;
+
+        protected override void LoadStyleSheets()
+        {
+            VelvetFonts.Clear();
+            _sans = NewAsset();
+            _sansBold = NewAsset();
+            _serif = NewAsset();
+            _serifBold = NewAsset();
+            _mono = NewAsset();
+            _triNormal = NewAsset();
+            Register("sans", (VelvetFontWeight.Normal, _sans), (VelvetFontWeight.Bold, _sansBold));
+            Register("serif", (VelvetFontWeight.Normal, _serif), (VelvetFontWeight.Bold, _serifBold));
+            Register("mono", (VelvetFontWeight.Normal, _mono));
+            Register("tri", (VelvetFontWeight.Thin, NewAsset()), (VelvetFontWeight.Normal, _triNormal),
+                (VelvetFontWeight.Black, NewAsset()));
+            VelvetStyleUtilities.AttachTo(_window.rootVisualElement);
+            _sheet = ScriptableObject.CreateInstance<StyleSheet>();
+            var impl = Activator.CreateInstance(StockStyleSheetImport.Impl!, true)!;
+            try
+            {
+                StockStyleSheetImport.Import!.Invoke(impl, new object[] { _sheet, Rules });
+            }
+            catch (TargetInvocationException)
+            {
+                // As TransitionDiscretePanelTests.AttachSheet takes the sheet.
+            }
+            _window.rootVisualElement.styleSheets.Add(_sheet);
+        }
+
+        public override void TearDown()
+        {
+            try
+            {
+                base.TearDown();
+            }
+            finally
+            {
+                VelvetFonts.Clear();
+                if (_sheet != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(_sheet);
+                }
+                foreach (var asset in _assets)
+                {
+                    UnityEngine.Object.DestroyImmediate(asset);
+                }
+                _assets.Clear();
+            }
+        }
+
+        private FontAsset NewAsset()
+        {
+            var asset = FontAsset.CreateFontAsset(Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
+            _assets.Add(asset);
+            return asset;
+        }
+
+        private static void Register(string family, params (VelvetFontWeight Weight, FontAsset Asset)[] faces)
+            => VelvetFonts.Register(new VelvetFontFamily(family, Array.ConvertAll(faces,
+                face => new VelvetFontWeightEntry { weight = face.Weight, upright = face.Asset })));
+
+        private static VNode Leaf(string classNames) =>
+            V.Div(name: "leaf", className: classNames, children: new VNode[] { V.Div(name: "child") });
+
+        private VisualElement Mounted(string classNames)
+        {
+            _mounted = V.Mount(_window.rootVisualElement, Leaf(classNames));
+            var element = _window.rootVisualElement.Q<VisualElement>("leaf");
+            _now = 100.0;
+            EditorPanelTestHelpers.SetPanelTimeFunction(element.panel, () => _now);
+            ForcePanelUpdate(element.panel);
+            EditorPanelTestHelpers.DriveAnimationsOnce(element.panel);
+            return element;
+        }
+
+        // The element mounted with one class list and rendered with another, seconds into what that starts.
+        private VisualElement Changed(string from, string to, double seconds)
+        {
+            var element = Mounted(All + from);
+            _mounted.Render(Leaf(All + to));
+            RunFor(element, seconds);
+            return element;
+        }
+
+        private void RunFor(VisualElement element, double seconds)
+        {
+            ForcePanelUpdate(element.panel);
+            _now += seconds;
+            EditorPanelTestHelpers.DriveAnimationsOnce(element.panel);
+            ForcePanelUpdate(element.panel);
+        }
+
+        private static FontAsset Face(VisualElement element) => element.resolvedStyle.unityFontDefinition.fontAsset;
+
+        private static FontStyle Styled(VisualElement element) => element.resolvedStyle.unityFontStyleAndWeight;
+
+        [Test]
+        public void Given_AnElementTransitioningAll_When_ItsFamilyChanges_Then_TheNewFaceShowsInTheFirstFrame()
+        {
+            // Arrange
+            // Act
+            var element = Changed("font-sans", "font-serif", 0.1);
+
+            // Assert
+            Assert.That(Face(element), Is.SameAs(_serif));
+        }
+
+        [Test]
+        public void Given_AnElementTransitioningAll_When_ItsFamilyChanges_Then_NoTransitionOfTheDefinitionRuns()
+        {
+            // Arrange
+            // Act
+            var element = Changed("font-sans", "font-serif", 0.1);
+
+            // Assert
+            var id = EngineMember.StylePropertyNameId.ResolveProperty()!
+                .GetValue(new StylePropertyName("-unity-font-definition"));
+            Assert.That(EngineMember.HasRunningStyleAnimation.ResolveMethod()!.Invoke(element, new[] { id }),
+                Is.EqualTo(false));
+        }
+
+        [Test]
+        public void Given_AContainerTransitioningAll_When_ItsFamilyChanges_Then_ItsChildShowsTheNewFaceInTheFirstFrame()
+        {
+            // Arrange
+            // Act
+            var element = Changed("font-sans", "font-serif", 0.1);
+
+            // Assert
+            Assert.That(Face(element.Q<VisualElement>("child")), Is.SameAs(_serif));
+        }
+
+        [Test]
+        // GREEN_ON_BASE(characterization): transition-discrete leaves the family to switch at half, as before.
+        public void Given_TransitionDiscrete_When_TheFamilyChanges_Then_TheOldFaceShowsAQuarterIn()
+        {
+            // Arrange
+            // Act
+            var element = Changed("transition-discrete font-sans", "transition-discrete font-serif", 0.25);
+
+            // Assert
+            Assert.That(Face(element), Is.SameAs(_sans));
+        }
+
+        [Test]
+        public void Given_AFamilyOfTwoFaces_When_NormalBecomesBold_Then_TheBoldFaceShowsPastAThird()
+        {
+            // Arrange — 400 to 700 passes 500 a third of the way.
+            // Act
+            var element = Changed("font-sans font-normal", "font-sans font-bold", 0.4);
+
+            // Assert
+            Assert.That(Face(element), Is.SameAs(_sansBold));
+        }
+
+        [Test]
+        public void Given_AFamilyOfTwoFaces_When_BoldBecomesNormal_Then_TheBoldFaceStillShowsShortOfTwoThirds()
+        {
+            // Arrange
+            // Act
+            var element = Changed("font-sans font-bold", "font-sans font-normal", 0.6);
+
+            // Assert
+            Assert.That(Face(element), Is.SameAs(_sansBold));
+        }
+
+        [Test]
+        public void Given_TransitionDiscrete_When_NormalBecomesBold_Then_TheBoldFaceShowsPastAThird()
+        {
+            // Arrange
+            // Act
+            var element = Changed("transition-discrete font-sans font-normal",
+                "transition-discrete font-sans font-bold", 0.4);
+
+            // Assert
+            Assert.That(Face(element), Is.SameAs(_sansBold));
+        }
+
+        [Test]
+        public void Given_AFamilyOfOneFace_When_NormalBecomesBold_Then_ItIsNotEmboldenedShortOfSixHundred()
+        {
+            // Arrange — 400 to 700 reaches 600 two thirds of the way.
+            // Act
+            var element = Changed("font-mono font-normal", "font-mono font-bold", 0.55);
+
+            // Assert
+            Assert.That(Styled(element), Is.EqualTo(FontStyle.Normal));
+        }
+
+        [Test]
+        public void Given_AFamilyOfOneFace_When_NormalBecomesSemibold_Then_ItIsNotEmboldenedBeforeItsEnd()
+        {
+            // Arrange
+            // Act
+            var element = Changed("font-mono font-normal", "font-mono font-semibold", 0.9);
+
+            // Assert
+            Assert.That(Styled(element), Is.EqualTo(FontStyle.Normal));
+        }
+
+        [Test]
+        public void Given_AFamilyOfThreeFaces_When_ThinBecomesBlack_Then_TheMiddleFaceShowsHalfWay()
+        {
+            // Arrange
+            // Act
+            var element = Changed("font-tri font-thin", "font-tri font-black", 0.5);
+
+            // Assert
+            Assert.That(Face(element), Is.SameAs(_triNormal));
+        }
+
+        [Test]
+        public void Given_AnElementTransitioningAll_When_FamilyAndWeightChange_Then_TheNewFamilysRegularShowsFirst()
+        {
+            // Arrange
+            // Act
+            var element = Changed("font-sans font-normal", "font-serif font-bold", 0.1);
+
+            // Assert
+            Assert.That(Face(element), Is.SameAs(_serif));
+        }
+
+        [Test]
+        public void Given_AStylesheetsBoldOnAFamilyWithABoldFace_When_ItApplies_Then_ItIsNotEmboldenedShortOfSixHundred()
+        {
+            // Arrange — the engine emboldens the regular face, which font matching would not have chosen.
+            var element = Mounted(All + "font-sans");
+            element.AddToClassList("app-bold");
+
+            // Act
+            RunFor(element, 0.55);
+
+            // Assert
+            Assert.That(Styled(element), Is.EqualTo(FontStyle.Normal));
+        }
+
+        [Test]
+        public void Given_AnElementTransitioningAll_When_AStylesheetsItalicApplies_Then_ItShowsInTheFirstFrame()
+        {
+            // Arrange
+            var element = Mounted(All + "font-sans");
+            element.AddToClassList("app-italic");
+
+            // Act
+            RunFor(element, 0.1);
+
+            // Assert
+            Assert.That(Styled(element), Is.EqualTo(FontStyle.Italic));
+        }
+    }
+}

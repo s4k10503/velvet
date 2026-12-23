@@ -25,10 +25,10 @@ namespace Velvet.Tests
             "visibility", "background-position-x", "background-position-y",
         };
 
-        // Left to switch as they did (StyleTransitionBehavior.LandedAtOnce says why).
-        private static readonly HashSet<string> s_fontProperties = new(StringComparer.Ordinal)
+        // CSS interpolates the weight these carry (StyleFontTransition).
+        private static readonly HashSet<string> s_fontFaces = new(StringComparer.Ordinal)
         {
-            "-unity-font", "-unity-font-definition", "-unity-font-style",
+            "-unity-font-definition", "-unity-font-style",
         };
 
         private static string[] Sorted(IEnumerable<string> names) => names.OrderBy(name => name, StringComparer.Ordinal).ToArray();
@@ -71,7 +71,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_TheLonghandsTheEngineOnlySwitches_When_WhatCssTransitionsAndTheFontsAreSetAside_Then_TheRestAreLandedAtOnce()
+        public void Given_TheLonghandsTheEngineOnlySwitches_When_WhatCssTransitionsAndTheFontFacesAreSetAside_Then_TheRestAreLandedAtOnce()
         {
             // Arrange
             var element = new VisualElement();
@@ -80,7 +80,7 @@ namespace Velvet.Tests
 
             // Act
             var expected = Sorted(OnlySwitchedByTheEngine(element)
-                .Where(name => !s_cssTransitionsByDefault.Contains(name) && !s_fontProperties.Contains(name)));
+                .Where(name => !s_cssTransitionsByDefault.Contains(name) && !s_fontFaces.Contains(name)));
 
             // Assert
             Assert.That(Sorted(StyleTransitionBehavior.LandedAtOnce), Is.EqualTo(expected));
