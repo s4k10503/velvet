@@ -173,9 +173,12 @@ namespace Velvet
             }
 
             InlineFontLedger.TakeOff(element);
-            StyleFontTransition.Cleared(element);
+            var reasked = StyleFontTransition.Cleared(element);
             element.style.unityFontStyleAndWeight = StyleKeyword.Null;
-            StyleFontTransition.Retarget(element);
+            if (reasked)
+            {
+                StyleFontTransition.Retarget(element);
+            }
             DefaultFamilyRoots.Overwritten(element);
         }
 
@@ -268,7 +271,7 @@ namespace Velvet
                 needStyle = intent.HasWeight || intent.HasItalic;
             }
 
-            StyleFontTransition.Requested(element, asset, needStyle ? ComputeFontStyle(bold, ital) : FontStyle.Normal,
+            var reasked = StyleFontTransition.Requested(element, asset, needStyle ? ComputeFontStyle(bold, ital) : FontStyle.Normal,
                 (int)weight, intent.HasStretch ? intent.Stretch : 100f);
             if (needStyle)
             {
@@ -278,7 +281,10 @@ namespace Velvet
             {
                 element.style.unityFontStyleAndWeight = StyleKeyword.Null;
             }
-            StyleFontTransition.Retarget(element);
+            if (reasked)
+            {
+                StyleFontTransition.Retarget(element);
+            }
 
             DefaultFamilyRoots.Overwritten(element);
         }

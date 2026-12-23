@@ -246,10 +246,26 @@ namespace Velvet
 
         private static readonly ConditionalWeakTable<VisualElement, Requests> s_requests = new();
         private static readonly ConditionalWeakTable<VisualElement, Slots> s_plans = new();
+        // Spares a font write the walk below it where no font transition has run.
+        private static bool s_planned;
 
         // A font request that leaves a longhand's end value as it is starts no run in UI Toolkit, so where it asks for
-        // another weight or width the run under way is started again here. Called once both longhands are written.
+        // another weight or width the run under way is started again here: the element's, and those of descendants that
+        // inherit the request. Called once both longhands are written.
         internal static void Retarget(VisualElement element)
+        {
+            if (!s_planned)
+            {
+                return;
+            }
+            RetargetOwn(element);
+            for (var i = 0; i < element.hierarchy.childCount; i++)
+            {
+                Retarget(element.hierarchy[i]);
+            }
+        }
+
+        private static void RetargetOwn(VisualElement element)
         {
             if (!s_plans.TryGetValue(element, out var slots))
             {
@@ -300,7 +316,8 @@ namespace Velvet
 
         // The weight and width a font class asked for, which the face written for them need not carry: a semibold on a
         // family of one face is that face emboldened. Kept for the two last writes, the ends of a transition between them.
-        internal static void Requested(VisualElement element, FontAsset? asset, FontStyle style, float weight,
+        // True where the weight or width asked for is not the one last asked for.
+        internal static bool Requested(VisualElement element, FontAsset? asset, FontStyle style, float weight,
             float stretch)
         {
             var requests = s_requests.GetValue(element, static _ => new Requests());
@@ -310,17 +327,15 @@ namespace Velvet
             {
                 requests.Previous = current;
             }
+            var reasked = requests.Current is not { } last || last.Weight != weight || last.Stretch != stretch;
             requests.Current = request;
+            return reasked;
         }
 
         // The write of an element's last font class taken off, so that the one it replaced is the start of what follows.
-        internal static void Cleared(VisualElement element)
-        {
-            if (s_requests.TryGetValue(element, out _))
-            {
-                Requested(element, null, FontStyle.Normal, NormalWeight, NormalStretch);
-            }
-        }
+        internal static bool Cleared(VisualElement element)
+            => s_requests.TryGetValue(element, out _)
+                && Requested(element, null, FontStyle.Normal, NormalWeight, NormalStretch);
 
         internal static void Forget(VisualElement element)
         {
@@ -346,6 +361,7 @@ namespace Velvet
             }
             var definition = IsDefinition(property);
             var slots = s_plans.GetValue(element, static _ => new Slots());
+            s_planned = true;
             var own = definition ? slots.Definition : slots.Style;
             var others = definition ? slots.Style : slots.Definition;
             if (Of(own, running, definition))

@@ -102,12 +102,13 @@ namespace Velvet.Tests
             => VelvetFonts.Register(new VelvetFontFamily(family, Array.ConvertAll(faces,
                 face => new VelvetFontWeightEntry { weight = face.Weight, upright = face.Asset })));
 
-        private static VNode Leaf(string classNames) =>
-            V.Div(name: "leaf", className: classNames, children: new VNode[] { V.Div(name: "child") });
+        private static VNode Leaf(string classNames, string childClassNames = "") =>
+            V.Div(name: "leaf", className: classNames,
+                children: new VNode[] { V.Div(name: "child", className: childClassNames) });
 
-        private VisualElement Mounted(string classNames)
+        private VisualElement Mounted(string classNames, string childClassNames = "")
         {
-            _mounted = V.Mount(_window.rootVisualElement, Leaf(classNames));
+            _mounted = V.Mount(_window.rootVisualElement, Leaf(classNames, childClassNames));
             var element = _window.rootVisualElement.Q<VisualElement>("leaf");
             _now = 100.0;
             EditorPanelTestHelpers.SetPanelTimeFunction(element.panel, () => _now);
@@ -372,6 +373,23 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Styled(element), Is.EqualTo(FontStyle.Normal));
+        }
+
+        [Test]
+        public void Given_AChildsOwnBoldingOfAnInheritedFont_When_SemiboldReplacesBold_Then_TheChildFollows()
+        {
+            // Arrange — the parent transitions nothing, so the one run under way is the child's.
+            var element = Mounted("font-mono font-normal", All);
+            var child = element.Q<VisualElement>("child");
+            _mounted.Render(Leaf("font-mono font-bold", All));
+            RunFor(element, 0.5);
+            _mounted.Render(Leaf("font-mono font-semibold", All));
+
+            // Act
+            RunFor(element, 0.7);
+
+            // Assert
+            Assert.That(Styled(child), Is.EqualTo(FontStyle.Normal));
         }
 
         [Test]
