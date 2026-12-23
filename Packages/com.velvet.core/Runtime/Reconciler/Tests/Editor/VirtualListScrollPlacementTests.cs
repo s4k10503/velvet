@@ -48,6 +48,7 @@ namespace Velvet.Tests
             (s_otherList, s_written, s_rowRead, s_renderedInside, s_rowRenders, s_scrollTargets) =
                 (null, null, null, null, 0, new[] { 49, 50 });
             s_rowsSeenByRow = null;
+            s_rowElementsSeenByRow = null;
             s_rowsSeenInRender = null;
             s_kicksServed = 0;
             s_onKick = null;
@@ -361,6 +362,7 @@ namespace Velvet.Tests
         }
 
         private static string s_rowsSeenByRow;
+        private static VisualElement[] s_rowElementsSeenByRow;
 
         // Reads the rows standing in its list's visible container in its layout effect.
         [Component]
@@ -368,6 +370,7 @@ namespace Velvet.Tests
         {
             Hooks.UseLayoutEffect((Func<Action>)(() =>
             {
+                s_rowElementsSeenByRow = s_ownList?.contentContainer.ElementAt(1).Children().ToArray();
                 s_rowsSeenByRow = s_ownList == null
                     ? null
                     : string.Join(",", s_ownList.contentContainer.ElementAt(1).Query<Label>().ToList().Select(row => row.text));
@@ -488,10 +491,11 @@ namespace Velvet.Tests
                     renderer: item => V.Component<string>(RowReadingItsContainerRows, item, key: item), overscan: 0),
             };
 
-        // A bare Reconcile records its writes with no wave to hold the rows' effects back.
+        // A bare Reconcile records its writes with no wave to hold the rows' effects back. The rows are compared as
+        // elements, since a row's own label is not under it yet as its layout effect runs.
         // GREEN_ON_BASE(characterization): the base places a list's new rows at once, ahead of their layout effects.
         [Test]
-        public void Given_APassOutsideAWave_When_ANewRowsLayoutEffectRuns_Then_ItReadsTheNewRows()
+        public void Given_APassOutsideAWave_When_ANewRowsLayoutEffectRuns_Then_ItFindsTheNewRowsInTheList()
         {
             // Arrange
             s_ownList = null;
@@ -509,7 +513,7 @@ namespace Velvet.Tests
             reconciler.Reconcile(_root, first, ListWithRowsReadingTheirContainer(2));
 
             // Assert
-            Assert.That(s_rowsSeenByRow, Is.EqualTo("a2,b2"));
+            Assert.That(s_rowElementsSeenByRow, Is.EqualTo(List.contentContainer.ElementAt(1).Children().ToArray()));
         }
 
         // GREEN_ON_BASE(characterization): the base renders each scroll's range where the scroll is made, so nothing
