@@ -211,8 +211,8 @@ namespace Velvet
                 if (isMemoized) existingFiber.InvalidateMemoCache();
             }
 
-            // A parked pass of the fiber's own renders a memoized component too, as it does a plain one. A primary being
-            // hidden leaves it parked, for the resume it holds while hidden (FiberWorkLoop.ContinueReconcile).
+            // A parked pass of the fiber's own renders a memoized component too, as it does a plain one. One reached after
+            // a primary being hidden has suspended stays parked, for its resume (FiberWorkLoop.ContinueReconcile).
             var parked = existingFiber.Reconciler?.HasPendingWork == true && !_ctx.IsInHidingSuspensePrimary;
             reusedAsIs = !(propsChanged || parked || existingFiber.IsDirty || existingFiber.RenderOwed || refChanged);
             // Rewritten even where the reconcile reaching the fiber names no Portal, which erases the stamp it

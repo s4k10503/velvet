@@ -4,4 +4,4 @@
   boundary shows its fallback in a follow-up commit.
 - A component whose render an error boundary cut short no longer has its later parent-driven renders discarded.
 - A memoized component with a parked time-sliced render now finishes it when its parent renders it with equal props,
-  except in the render that is hiding it behind a Suspense fallback.
+  except where that render reaches it after a Suspense primary it is hiding has already suspended.
