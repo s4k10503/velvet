@@ -2046,6 +2046,23 @@ namespace Velvet
             return false;
         }
 
+        // Whether a layer on element writes the longhand inline.
+        internal static bool HoldsInline(VisualElement element, StyleLonghand longhand)
+        {
+            if (!s_layers.TryGetValue(element, out var map))
+            {
+                return false;
+            }
+            foreach (var pair in map)
+            {
+                if (pair.Value.Count > 0 && StyleArbitraryLonghands.Of(pair.Key).Contains(longhand))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         // Whether a gesture channel's layer (StyleLayerPriority.Gesture) holds a motion slot on element.
         internal static bool HoldsGestureLayer(VisualElement element, ArbitraryProperty slot)
         {

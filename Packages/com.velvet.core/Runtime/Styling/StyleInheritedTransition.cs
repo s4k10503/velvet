@@ -26,6 +26,7 @@ namespace Velvet
         {
             public readonly string Name;
             private readonly string? _shorthand;
+            private readonly StyleLonghand _longhand;
             private readonly PropertyInfo? _computed;
             public readonly Func<IStyle, object?> Inline;
             public readonly Action<IStyle, object> Write;
@@ -33,16 +34,19 @@ namespace Velvet
             private int? _id;
             private object?[]? _cancelArguments;
 
-            public Longhand(string name, EngineMember computed, Func<IStyle, object?> inline,
+            public Longhand(string name, StyleLonghand longhand, EngineMember computed, Func<IStyle, object?> inline,
                 Action<IStyle, object> write, Action<IStyle> clear, string? shorthand = null)
             {
                 Name = name;
+                _longhand = longhand;
                 _shorthand = shorthand;
                 _computed = computed.ResolveProperty();
                 Inline = inline;
                 Write = write;
                 Clear = clear;
             }
+
+            public bool ClassHolds(VisualElement element) => StyleArbitraryValueResolver.HoldsInline(element, _longhand);
 
             public bool Declaration(string name) => name == Name || name == _shorthand || name == "all";
 
@@ -94,44 +98,44 @@ namespace Velvet
         /// </summary>
         internal static readonly Longhand[] Longhands =
         {
-            new("color", EngineMember.ComputedStyleColor,
+            new("color", StyleLonghand.Color, EngineMember.ComputedStyleColor,
                 s => s.color.keyword == StyleKeyword.Null ? null : (object)s.color.value,
                 (s, v) => s.color = (Color)v, s => s.color = StyleKeyword.Null),
-            new("font-size", EngineMember.ComputedStyleFontSize,
+            new("font-size", StyleLonghand.FontSize, EngineMember.ComputedStyleFontSize,
                 s => s.fontSize.keyword == StyleKeyword.Null ? null : (object)s.fontSize.value,
                 (s, v) => s.fontSize = (Length)v, s => s.fontSize = StyleKeyword.Null),
-            new("letter-spacing", EngineMember.ComputedStyleLetterSpacing,
+            new("letter-spacing", StyleLonghand.LetterSpacing, EngineMember.ComputedStyleLetterSpacing,
                 s => s.letterSpacing.keyword == StyleKeyword.Null ? null : (object)s.letterSpacing.value,
                 (s, v) => s.letterSpacing = (Length)v, s => s.letterSpacing = StyleKeyword.Null),
-            new("word-spacing", EngineMember.ComputedStyleWordSpacing,
+            new("word-spacing", StyleLonghand.WordSpacing, EngineMember.ComputedStyleWordSpacing,
                 s => s.wordSpacing.keyword == StyleKeyword.Null ? null : (object)s.wordSpacing.value,
                 (s, v) => s.wordSpacing = (Length)v, s => s.wordSpacing = StyleKeyword.Null),
-            new("-unity-paragraph-spacing", EngineMember.ComputedStyleUnityParagraphSpacing,
+            new("-unity-paragraph-spacing", StyleLonghand.UnityParagraphSpacing, EngineMember.ComputedStyleUnityParagraphSpacing,
                 s => s.unityParagraphSpacing.keyword == StyleKeyword.Null ? null : (object)s.unityParagraphSpacing.value,
                 (s, v) => s.unityParagraphSpacing = (Length)v, s => s.unityParagraphSpacing = StyleKeyword.Null),
-            new("-unity-text-outline-color", EngineMember.ComputedStyleUnityTextOutlineColor,
+            new("-unity-text-outline-color", StyleLonghand.UnityTextOutlineColor, EngineMember.ComputedStyleUnityTextOutlineColor,
                 s => s.unityTextOutlineColor.keyword == StyleKeyword.Null ? null : (object)s.unityTextOutlineColor.value,
                 (s, v) => s.unityTextOutlineColor = (Color)v, s => s.unityTextOutlineColor = StyleKeyword.Null,
                 "-unity-text-outline"),
-            new("-unity-text-outline-width", EngineMember.ComputedStyleUnityTextOutlineWidth,
+            new("-unity-text-outline-width", StyleLonghand.UnityTextOutlineWidth, EngineMember.ComputedStyleUnityTextOutlineWidth,
                 s => s.unityTextOutlineWidth.keyword == StyleKeyword.Null ? null : (object)s.unityTextOutlineWidth.value,
                 (s, v) => s.unityTextOutlineWidth = (float)v, s => s.unityTextOutlineWidth = StyleKeyword.Null,
                 "-unity-text-outline"),
-            new("text-shadow", EngineMember.ComputedStyleTextShadow,
+            new("text-shadow", StyleLonghand.TextShadow, EngineMember.ComputedStyleTextShadow,
                 s => s.textShadow.keyword == StyleKeyword.Null ? null : (object)s.textShadow.value,
                 (s, v) => s.textShadow = (TextShadow)v, s => s.textShadow = StyleKeyword.Null),
-            new("visibility", EngineMember.ComputedStyleVisibility,
+            new("visibility", StyleLonghand.Visibility, EngineMember.ComputedStyleVisibility,
                 s => s.visibility.keyword == StyleKeyword.Null ? null : (object)(int)s.visibility.value,
                 (s, v) => s.visibility = (Visibility)(int)v, s => s.visibility = StyleKeyword.Null),
-            new("-unity-font-definition", EngineMember.ComputedStyleUnityFontDefinition,
+            new("-unity-font-definition", StyleLonghand.UnityFontDefinition, EngineMember.ComputedStyleUnityFontDefinition,
                 s => s.unityFontDefinition.keyword == StyleKeyword.Null ? null : (object)s.unityFontDefinition.value,
                 (s, v) => s.unityFontDefinition = (FontDefinition)v, s => s.unityFontDefinition = StyleKeyword.Null),
-            new("-unity-font-style", EngineMember.ComputedStyleUnityFontStyleAndWeight,
+            new("-unity-font-style", StyleLonghand.UnityFontStyle, EngineMember.ComputedStyleUnityFontStyleAndWeight,
                 s => s.unityFontStyleAndWeight.keyword == StyleKeyword.Null
                     ? null : (object)(int)s.unityFontStyleAndWeight.value,
                 (s, v) => s.unityFontStyleAndWeight = (FontStyle)(int)v,
                 s => s.unityFontStyleAndWeight = StyleKeyword.Null),
-            new("-unity-material", EngineMember.ComputedStyleUnityMaterial,
+            new("-unity-material", StyleLonghand.UnityMaterial, EngineMember.ComputedStyleUnityMaterial,
                 s => s.unityMaterial.keyword == StyleKeyword.Null ? null : (object)s.unityMaterial.value,
                 (s, v) => s.unityMaterial = (MaterialDefinition)v, s => s.unityMaterial = StyleKeyword.Null),
         };
@@ -277,6 +281,11 @@ namespace Velvet
         private static void Release(VisualElement element, Longhand longhand, State state)
         {
             state.Holding = false;
+            // A class that writes the value the element already holds writes nothing UI Toolkit records.
+            if (longhand.ClassHolds(element))
+            {
+                return;
+            }
             longhand.Clear(element.style);
             if (longhand.Runs(element))
             {
@@ -304,6 +313,82 @@ namespace Velvet
             if (wrote)
             {
                 InheritedStyleHash.Refresh(element);
+            }
+        }
+
+        /// <summary>
+        /// A font class wrote the longhand. Where it wrote the value held here, only this tells the two apart.
+        /// </summary>
+        internal static void ClassWrote(VisualElement element, string name)
+        {
+            if (s_states.TryGetValue(element, out var states))
+            {
+                states[Array.FindIndex(Longhands, longhand => longhand.Name == name)] = null;
+            }
+        }
+
+        /// <summary>
+        /// Has each descendant with a transition of its own for a longhand the element runs follow that run. One timed
+        /// by a stylesheet alone is not watched until then, and so has had no style pass to follow from: its run is
+        /// dated back to the element's style change.
+        /// </summary>
+        internal static void Reach(VisualElement element)
+        {
+            if (s_cancel == null || !BorderPreflight.CanMatch)
+            {
+                return;
+            }
+            foreach (var longhand in Longhands)
+            {
+                if (longhand.Resolves && longhand.Runs(element))
+                {
+                    ReachBelow(element, element);
+                    return;
+                }
+            }
+        }
+
+        private static void ReachBelow(VisualElement running, VisualElement parent)
+        {
+            for (var i = 0; i < parent.hierarchy.childCount; i++)
+            {
+                var child = parent.hierarchy[i];
+                if (!child.ClassListContains(StyleTransitionBehavior.WatchClass) && TransitionsWith(child, running))
+                {
+                    StyleTransitionBehavior.Watch(child);
+                    Follow(child);
+                    DateFrom(child, running);
+                }
+                ReachBelow(running, child);
+            }
+        }
+
+        private static bool TransitionsWith(VisualElement element, VisualElement running)
+        {
+            foreach (var longhand in Longhands)
+            {
+                if (longhand.Resolves && longhand.Runs(running) && longhand.Transitions(element))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static void DateFrom(VisualElement element, VisualElement running)
+        {
+            if (!s_states.TryGetValue(element, out var states))
+            {
+                return;
+            }
+            for (var i = 0; i < Longhands.Length; i++)
+            {
+                var property = new StylePropertyName(Longhands[i].Name);
+                if (states[i] is { Holding: true }
+                    && StyleTransitionInterpolation.Running(running, property) is { } change)
+                {
+                    StyleTransitionInterpolation.StartFrom(element, property, change.Since);
+                }
             }
         }
 
@@ -335,24 +420,31 @@ namespace Velvet
             return false;
         }
 
-        // The value CSS's after-change style gives the element: that of the nearest ancestor declaring the property, or
-        // the end of the transition that one runs. Null where no ancestor declares it.
+        // The value CSS's after-change style gives the element: the end of the transition its nearest ancestor runs,
+        // or what the nearest one declaring the property computes, and the initial value where neither is found.
         private static object? Target(VisualElement element, Longhand longhand)
         {
+            var root = element;
             for (var up = element.hierarchy.parent; up != null; up = up.hierarchy.parent)
             {
+                root = up;
                 var written = s_states.TryGetValue(up, out var states)
                     && states[Array.IndexOf(Longhands, longhand)] is { Holding: true } state
                     && Equals(longhand.Inline(up.style), state.Target);
-                if (written || (longhand.Inline(up.style) == null && !RulesDeclare(up, longhand)))
+                if (written)
                 {
                     continue;
                 }
-                return StyleTransitionInterpolation.Running(up, new StylePropertyName(longhand.Name)) is { } running
-                    ? running.End
-                    : longhand.Computed(up);
+                if (StyleTransitionInterpolation.Running(up, new StylePropertyName(longhand.Name)) is { } running)
+                {
+                    return running.End;
+                }
+                if (longhand.Inline(up.style) != null || RulesDeclare(up, longhand))
+                {
+                    return longhand.Computed(up);
+                }
             }
-            return null;
+            return longhand.Computed(root);
         }
 
         // Whether the rule winning the property on the element declares a value of its own for it.

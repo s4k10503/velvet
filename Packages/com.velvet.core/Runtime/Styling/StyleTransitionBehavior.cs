@@ -501,6 +501,7 @@ namespace Velvet
                     CancelUnlessAllowed(element, name);
                 }
             }
+            StyleInheritedTransition.Reach(element);
         }
 
         // Through RunningStyleAnimations.Of, and by invoking the method, which boxes what it returns, only where that

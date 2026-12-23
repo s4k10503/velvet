@@ -22,6 +22,9 @@ namespace Velvet.Tests
         private const string Rules =
             ".app-black { color: rgb(0, 0, 0); } .app-white { color: rgb(255, 255, 255); }"
             + " .app-own { color: rgb(255, 0, 0); } .app-delay-half { transition-delay: 0.5s; }"
+            + " .app-timed { transition-property: all; transition-duration: 400ms; transition-timing-function: linear; }"
+            + " .app-timed-second { transition-property: all; transition-duration: 1s;"
+            + " transition-timing-function: linear; }"
             + " .app-from { font-size: 10px; letter-spacing: 0px; word-spacing: 0px; -unity-paragraph-spacing: 0px;"
             + " -unity-text-outline-color: rgb(0, 0, 0); -unity-text-outline-width: 0px;"
             + " -unity-font-style: normal; text-shadow: 0px 0px 0px rgb(0, 0, 0); }"
@@ -235,8 +238,8 @@ namespace Velvet.Tests
             Assert.That(bottom.resolvedStyle.color.r, Is.EqualTo(0.5f).Within(0.02f));
         }
 
-        // GREEN_ON_BASE(characterization): a child declaring the property inherits nothing on the base either. Treating
-        // it as inheriting reddens it.
+        // GREEN_ON_BASE(characterization): a child declaring the property inherits nothing on the base either. Leaving
+        // the RulesDeclare test out of StyleInheritedTransition.Next reddens it.
         [Test]
         public void Given_AChildDeclaringItsOwnColour_When_TheParentTurnsWhite_Then_TheChildKeepsItsOwn()
         {
@@ -280,6 +283,107 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(child.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
+        }
+
+        private float SpacingAfterTheParentDropsIt(string childClasses, int tenths)
+        {
+            var child = MountedPair(Second + " app-to", childClasses, out var parent);
+            parent.RemoveFromClassList("app-to");
+            Advance(parent, tenths);
+            return child.resolvedStyle.letterSpacing;
+        }
+
+        [Test]
+        public void Given_AParentGoingBackToTheInitialSpacing_When_HalfTheChildsDurationHasPassed_Then_TheChildIsHalfWay()
+        {
+            // Act
+            var spacing = SpacingAfterTheParentDropsIt(Fifth, 1);
+
+            // Assert
+            Assert.That(spacing, Is.EqualTo(10f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AChildSlowerThanAParentGoingBackToTheInitialSpacing_When_TheParentsRunIsOver_Then_ItRunsOn()
+        {
+            // Act
+            var spacing = SpacingAfterTheParentDropsIt(TwoSeconds, 15);
+
+            // Assert — three quarters of the way from 20 to the initial 0.
+            Assert.That(spacing, Is.EqualTo(5f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AChildTimedByAStylesheetAlone_When_HalfItsDurationHasPassed_Then_ItIsHalfWay()
+        {
+            // Act
+            var red = RedAfter(Second, "app-timed", 2);
+
+            // Assert
+            Assert.That(red, Is.EqualTo(0.5f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AParentAndChildTimedByAStylesheetAlone_When_HalfTheChildsDurationHasPassed_Then_ItIsHalfWay()
+        {
+            // Act
+            var red = RedAfter("app-timed-second", "app-timed", 2);
+
+            // Assert
+            Assert.That(red, Is.EqualTo(0.5f).Within(0.02f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base dates a visibility run back to the parent's change. Leaving out
+        // StyleTransitionBehavior.OnRun's call of StyleInheritedTransition.Reach reddens it.
+        [Test]
+        public void Given_AChildTimedByAStylesheetAlone_When_ASecondHasPassedSinceItsParentHid_Then_ItIsHidden()
+        {
+            // Arrange
+            var child = MountedPair(Second, "app-timed-second", out var parent);
+            parent.AddToClassList("invisible");
+
+            // Act
+            Advance(parent, 11);
+
+            // Assert
+            Assert.That(child.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
+        }
+
+        // GREEN_ON_BASE(characterization): the base never takes a class's write off. Leaving the ClassHolds test out of
+        // StyleInheritedTransition.Release reddens it.
+        [Test]
+        public void Given_AClassWritingTheValueTheRunHolds_When_TheRunIsOver_Then_TheClasssColourStays()
+        {
+            // Arrange
+            var child = MountedPair(Second + " app-black", Second, out var parent);
+            Swap(parent, "app-black", "app-white");
+            Advance(parent, 5);
+            StyleArbitraryValueResolver.Apply(child, new ArbitraryStyle(ArbitraryProperty.TextColor, Color.white));
+
+            // Act
+            Advance(parent, 7);
+
+            // Assert
+            Assert.That(child.style.color.keyword, Is.EqualTo(StyleKeyword.Undefined));
+        }
+
+        // GREEN_ON_BASE(characterization): the base never takes a class's write off. Leaving out
+        // StyleFontResolver.ApplyResolved's ClassWrote of the font style reddens it.
+        [Test]
+        public void Given_AFontClassWritingTheWeightTheRunHolds_When_TheRunIsOver_Then_TheClasssBoldStays()
+        {
+            // Arrange
+            var child = MountedPair(Second + " app-from", Second, out var parent);
+            Swap(parent, "app-from", "app-to");
+            Advance(parent, 5);
+            StyleFontResolver.ApplyResolved(child, new FontIntent(null, false, VelvetFontWeight.Bold,
+                true, false, false), inherited: null, foreign: true);
+
+            // Act
+            Advance(parent, 7);
+
+            // Assert
+            Assert.That(child.style.unityFontStyleAndWeight.keyword, Is.EqualTo(StyleKeyword.Undefined));
         }
 
         private static readonly TestCaseData[] LengthAndColourLonghands =

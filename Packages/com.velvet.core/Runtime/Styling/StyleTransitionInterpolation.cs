@@ -136,6 +136,31 @@ namespace Velvet
         }
 
         /// <summary>
+        /// Dates the transition UI Toolkit runs of the element's property as one the style change at
+        /// <paramref name="since"/> started.
+        /// </summary>
+        internal static void StartFrom(VisualElement element, StylePropertyName property, double since)
+        {
+            try
+            {
+                if (Locate(element, property) is not { } entry || !entry.TryLocate(out var running, out var index))
+                {
+                    return;
+                }
+                var set = entry.Set;
+                var timings = (Array)set.Timings.GetValue(running)!;
+                var timing = timings.GetValue(index)!;
+                var delay = set.Delay?.GetValue(timing) is float listed ? listed : 0f;
+                set.StartTime.SetValue(timing, since + Lag(delay, (float)set.Shortening.GetValue(timing)!));
+                timings.SetValue(timing, index);
+            }
+            catch (Exception exception) when (exception is TargetInvocationException or TargetException
+                or ArgumentException or InvalidCastException or MemberAccessException or NotSupportedException)
+            {
+            }
+        }
+
+        /// <summary>
         /// Has the font run of the element's property go to its plan's new end, weight and width over
         /// <paramref name="duration"/> seconds from <paramref name="start"/>. Returns when the run then starts, or
         /// null where none could be rewritten.
