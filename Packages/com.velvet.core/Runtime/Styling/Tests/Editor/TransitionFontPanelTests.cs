@@ -393,6 +393,49 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_ABlackeningMostOfTheWay_When_TheClassIsRemoved_Then_TheReversalIsShortened()
+        {
+            // Arrange — from the 800 reached, 0.8 of a second back to 400 passes 600 at 0.4; a whole second at 0.5.
+            var element = RenderedOver("", "font-black", 0.8);
+            _mounted.Render(Leaf(All));
+
+            // Act
+            RunFor(element, 0.45);
+
+            // Assert
+            Assert.That(Styled(element), Is.EqualTo(FontStyle.Normal));
+        }
+
+        [Test]
+        public void Given_ADiscreteFamilyChangeWaiting_When_OnlyTheWeightIsReplaced_Then_TheFamilyFlipsWhenItWouldHave()
+        {
+            // Arrange — the family waits for half of the first second, 0.1 after the weight is replaced.
+            var element = RenderedOver("transition-discrete font-sans font-normal",
+                "transition-discrete font-mono font-bold", 0.4);
+            _mounted.Render(Leaf(All + "transition-discrete font-mono font-semibold"));
+
+            // Act
+            RunFor(element, 0.2);
+
+            // Assert
+            Assert.That(Face(element), Is.SameAs(_mono));
+        }
+
+        [Test]
+        public void Given_ABoldToMediumRun_When_TheClassGoesAsTheDurationShortens_Then_TheNewDurationTimesIt()
+        {
+            // Arrange — from the 660 reached, 0.06 of 0.2 seconds toward 400 is 582; of a whole second, 644.
+            var element = RenderedOver("font-bold", "font-medium", 0.2);
+            _mounted.Render(Leaf("transition-all duration-200 ease-linear"));
+
+            // Act
+            RunFor(element, 0.06);
+
+            // Assert
+            Assert.That(Styled(element), Is.EqualTo(FontStyle.Normal));
+        }
+
+        [Test]
         public void Given_AStylesheetsBoldOnAFamilyWithABoldFace_When_ItApplies_Then_ItIsNotEmboldenedShortOfSixHundred()
         {
             // Arrange — the engine emboldens the regular face, which font matching would not have chosen.

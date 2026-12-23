@@ -330,6 +330,8 @@ namespace Velvet
                     InheritedStyleHash.Refresh(element);
                 }
             }
+            // Decided here rather than at the font write: the end faces and the transition lists have resolved.
+            StyleFontTransition.Retarget(element);
         }
 
         private static bool Held(VisualElement element)

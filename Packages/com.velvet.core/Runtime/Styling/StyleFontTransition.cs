@@ -84,13 +84,15 @@ namespace Velvet
             private readonly bool _discrete;
             private Face _fromResolved;
             private Face _toResolved;
-            private float _progress;
+            // How far the discrete facets' own transition is, which a weight's retarget leaves to run.
+            private float _discreteProgress;
             private readonly Slots _slots;
             // The weight and width the run last reached, and UI Toolkit's time for the update it did.
+            // Advance alone records them: a curve is also evaluated at points the run is not at (UssEasing.Is).
             private float _weight;
             private float _stretch;
             private double _shownAt = double.NaN;
-            public double Start { get; private set; }
+            public double Start;
             public FontDefinition FromDefinition;
             public readonly FontDefinition ToDefinition;
             public int FromStyle;
@@ -110,8 +112,8 @@ namespace Velvet
                 FromStyle = fromStyle;
                 ToStyle = toStyle;
                 _discrete = StyleTransitionBehavior.AllowsDiscrete(element);
-                _to = Describe(element, toDefinition, (FontStyle)toStyle, preferred: null, from: false);
-                _from = Describe(element, fromDefinition, (FontStyle)fromStyle, _to.Name, from: true);
+                _to = Describe(element, toDefinition, (FontStyle)toStyle, preferred: null, from: false, out _);
+                _from = Describe(element, fromDefinition, (FontStyle)fromStyle, _to.Name, from: true, out _);
                 // The values a run this one interrupts showed carry the weight it had reached, not the one it asked for.
                 if (interrupted != null)
                 {
@@ -142,31 +144,30 @@ namespace Velvet
             // Whether the run goes toward the weight and width of the facets given.
             internal bool Aims(float weight, float stretch) => _to.Weight == weight && _to.Stretch == stretch;
 
-            // Kept out of Definition and Style: UssEasing.Is evaluates a run's curve at points the run is not at, so the
-            // progress a face is asked at is not what the run has reached.
-            internal void Reached(float progress)
+            internal void Advance(float weightProgress, float discreteProgress)
             {
-                var clamped = Mathf.Clamp01(progress);
-                _progress = progress;
+                var clamped = Mathf.Clamp01(weightProgress);
+                _discreteProgress = discreteProgress;
                 _weight = Mathf.Lerp(_from.Weight, _to.Weight, clamped);
                 _stretch = Mathf.Lerp(_from.Stretch, _to.Stretch, clamped);
                 _shownAt = StyleTransitionInterpolation.Now(_element);
             }
 
-            // Starts the run again from what it has reached toward another weight and width, its ends' faces unchanged.
-            internal void Retarget(float weight, float stretch, double start)
+            // Whether a family or style is still waiting for half of the way.
+            internal bool DiscretePending => _discrete && _discreteProgress < 0.5f
+                && (!_from.SameFamily(_to) || _from.Italic != _to.Italic);
+
+            // Goes on from what it has reached toward another weight and width, its ends' faces unchanged.
+            internal void Retarget(float weight, float stretch)
             {
-                var shownDefinition = (FontDefinition)Definition(_progress);
-                var shownStyle = (int)Style(_progress);
-                // A family or style still waiting for half of the way waits for half of the new run.
-                var from = _discrete && _progress < 0.5f ? _from : _to;
+                var shownDefinition = (FontDefinition)Definition();
+                var shownStyle = (int)Style();
+                var from = DiscretePending ? _from : _to;
                 from.Weight = _weight;
                 from.Stretch = _stretch;
                 _from = from;
                 _to.Weight = weight;
                 _to.Stretch = stretch;
-                _progress = 0f;
-                Start = start;
                 FromDefinition = shownDefinition;
                 FromStyle = shownStyle;
                 _fromResolved = Resolve(_from);
@@ -178,9 +179,9 @@ namespace Velvet
             internal bool Lands => _from.Weight == _to.Weight && _from.Stretch == _to.Stretch
                 && !(_discrete && (!_from.SameFamily(_to) || _from.Italic != _to.Italic));
 
-            internal object Definition(float progress)
+            internal object Definition()
             {
-                var font = Shown(progress).Font;
+                var font = Shown().Font;
                 if (font == _toResolved.Font)
                 {
                     return ToDefinition;
@@ -193,9 +194,9 @@ namespace Velvet
                     : font is Font legacy ? FontDefinition.FromFont(legacy) : default(FontDefinition);
             }
 
-            internal object Style(float progress)
+            internal object Style()
             {
-                var style = Shown(progress).Style;
+                var style = Shown().Style;
                 if (style == _toResolved.Style)
                 {
                     return ToStyle;
@@ -203,12 +204,11 @@ namespace Velvet
                 return style == _fromResolved.Style ? FromStyle : (int)style;
             }
 
-            private Face Shown(float progress)
+            private Face Shown()
             {
-                var clamped = Mathf.Clamp01(progress);
-                var discrete = _discrete && progress < 0.5f ? _from : _to;
-                discrete.Weight = Mathf.Lerp(_from.Weight, _to.Weight, clamped);
-                discrete.Stretch = Mathf.Lerp(_from.Stretch, _to.Stretch, clamped);
+                var discrete = _discrete && _discreteProgress < 0.5f ? _from : _to;
+                discrete.Weight = _weight;
+                discrete.Stretch = _stretch;
                 return Resolve(discrete);
             }
 
@@ -246,26 +246,10 @@ namespace Velvet
 
         private static readonly ConditionalWeakTable<VisualElement, Requests> s_requests = new();
         private static readonly ConditionalWeakTable<VisualElement, Slots> s_plans = new();
-        // Spares a font write the walk below it where no font transition has run.
-        private static bool s_planned;
 
         // A font request that leaves a longhand's end value as it is starts no run in UI Toolkit, so where it asks for
-        // another weight or width the run under way is started again here: the element's, and those of descendants that
-        // inherit the request. Called once both longhands are written.
+        // another weight or width the run under way is given that end here.
         internal static void Retarget(VisualElement element)
-        {
-            if (!s_planned)
-            {
-                return;
-            }
-            RetargetOwn(element);
-            for (var i = 0; i < element.hierarchy.childCount; i++)
-            {
-                Retarget(element.hierarchy[i]);
-            }
-        }
-
-        private static void RetargetOwn(VisualElement element)
         {
             if (!s_plans.TryGetValue(element, out var slots))
             {
@@ -291,22 +275,27 @@ namespace Velvet
             {
                 return;
             }
-            var to = Describe(element, plan.ToDefinition, (FontStyle)plan.ToStyle, preferred: null, from: false);
-            if (plan.Aims(to.Weight, to.Stretch))
+            var to = Describe(element, plan.ToDefinition, (FontStyle)plan.ToStyle, preferred: null, from: false,
+                out var asked);
+            // An end no request names reads back as a face's registered weight, which is not one anybody asked for.
+            if (!asked || plan.Aims(to.Weight, to.Stretch))
             {
                 return;
             }
             var (duration, delay, _) = StyleCascade.Transition(element,
                 (definition == plan ? s_definition : s_style).ToString(), null);
             var start = StyleTransitionInterpolation.Now(element) + delay;
-            plan.Retarget(to.Weight, to.Stretch, start);
+            var pending = plan.DiscretePending;
+            plan.Retarget(to.Weight, to.Stretch);
             if (definition == plan)
             {
-                StyleTransitionInterpolation.Restart(element, s_definition, start, duration);
+                plan.Start = StyleTransitionInterpolation.Restart(element, s_definition, start, duration, pending)
+                    ?? plan.Start;
             }
             if (style == plan)
             {
-                StyleTransitionInterpolation.Restart(element, s_style, start, duration);
+                plan.Start = StyleTransitionInterpolation.Restart(element, s_style, start, duration, pending)
+                    ?? plan.Start;
             }
         }
 
@@ -316,8 +305,7 @@ namespace Velvet
 
         // The weight and width a font class asked for, which the face written for them need not carry: a semibold on a
         // family of one face is that face emboldened. Kept for the two last writes, the ends of a transition between them.
-        // True where the weight or width asked for is not the one last asked for.
-        internal static bool Requested(VisualElement element, FontAsset? asset, FontStyle style, float weight,
+        internal static void Requested(VisualElement element, FontAsset? asset, FontStyle style, float weight,
             float stretch)
         {
             var requests = s_requests.GetValue(element, static _ => new Requests());
@@ -327,15 +315,17 @@ namespace Velvet
             {
                 requests.Previous = current;
             }
-            var reasked = requests.Current is not { } last || last.Weight != weight || last.Stretch != stretch;
             requests.Current = request;
-            return reasked;
         }
 
         // The write of an element's last font class taken off, so that the one it replaced is the start of what follows.
-        internal static bool Cleared(VisualElement element)
-            => s_requests.TryGetValue(element, out _)
-                && Requested(element, null, FontStyle.Normal, NormalWeight, NormalStretch);
+        internal static void Cleared(VisualElement element)
+        {
+            if (s_requests.TryGetValue(element, out _))
+            {
+                Requested(element, null, FontStyle.Normal, NormalWeight, NormalStretch);
+            }
+        }
 
         internal static void Forget(VisualElement element)
         {
@@ -361,7 +351,6 @@ namespace Velvet
             }
             var definition = IsDefinition(property);
             var slots = s_plans.GetValue(element, static _ => new Slots());
-            s_planned = true;
             var own = definition ? slots.Definition : slots.Style;
             var others = definition ? slots.Style : slots.Definition;
             if (Of(own, running, definition))
@@ -417,8 +406,9 @@ namespace Velvet
         }
 
         private static Facets Describe(VisualElement element, FontDefinition definition, FontStyle style,
-            string? preferred, bool from)
+            string? preferred, bool from, out bool asked)
         {
+            asked = false;
             var font = FontOf(definition);
             var bold = style is FontStyle.Bold or FontStyle.BoldAndItalic;
             var facets = new Facets
@@ -446,10 +436,11 @@ namespace Velvet
                 }
                 // The end is what was asked last; only a start can be what that replaced.
                 if ((Written(requests.Current, facets, font, style)
-                    ?? (from ? Written(requests.Previous, facets, font, style) : null)) is { } asked)
+                    ?? (from ? Written(requests.Previous, facets, font, style) : null)) is { } request)
                 {
-                    facets.Weight = asked.Weight;
-                    facets.Stretch = asked.Stretch;
+                    facets.Weight = request.Weight;
+                    facets.Stretch = request.Stretch;
+                    asked = true;
                     break;
                 }
             }
