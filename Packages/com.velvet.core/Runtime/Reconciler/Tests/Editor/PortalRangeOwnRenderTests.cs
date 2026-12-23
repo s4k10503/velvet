@@ -8,7 +8,7 @@ namespace Velvet.Tests
     /// <summary>
     /// Specifies that a Portal whose child component changed its rows, or the slot a row stands in, on its own render
     /// takes the rows it holds off the target when it unmounts, and leaves there the row of a Portal behind it and a row
-    /// other code put ahead; and that such a render patches its own rows where other code moved them.
+    /// other code put ahead; and that such a render patches its own rows where other code added or removed one ahead.
     /// </summary>
     [TestFixture]
     internal sealed class PortalRangeOwnRenderTests

@@ -118,14 +118,15 @@ namespace Velvet
 
         // Brings a Portal's range and what lies behind it up to the rows ahead that other code added to or took
         // from the target, so a render of a component inside the range starts at the component's own rows. The
-        // tenancy's ShiftedRows is left alone: no open RowCountWindow saw those rows arrive.
+        // tenancy's ShiftedRows is left alone: a RowCountWindow subtracts it from a change in the row count, and
+        // these starts move with no change in that count.
         internal static void CatchUpWithTarget(ReconcilerContext ctx, ComponentFiber fiber)
         {
             var table = ctx.PortalState;
             var target = fiber.MountPoint;
             var owning = OwningPortalOf(fiber, target);
             if (owning == null) return;
-            // A fiber inside an element of its own carries the Portal's placeholder too, and its rows are not the range's.
+            // The target comparison is ShiftPortalRangesAround's.
             if (!table.Stored.TryGetValue(owning, out var range) || !ReferenceEquals(range.Target, target)) return;
             var delta = PortalRangeTable.DriftOf(range).Start;
             // MUTANT_SURVIVES(equivalent): a zero delta moves no start; the return spares the walk of the tenants.
