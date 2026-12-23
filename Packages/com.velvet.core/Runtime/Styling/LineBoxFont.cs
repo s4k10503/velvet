@@ -98,6 +98,13 @@ namespace Velvet
             SweepGone();
         }
 
+        // source copied at the line height copy is, held by user until Release; null where copy is not one or none can be
+        // made.
+        internal static FontAsset? Alike(object user, FontAsset copy, FontAsset source)
+            => s_byCopy.TryGetValue(copy, out var entry)
+                ? Acquire(user, source, entry.LineHeight, entry.FontSize)
+                : null;
+
         // The asset copy was made of, or null for an asset that is not a copy.
         public static FontAsset? SourceOf(FontAsset? copy)
         {

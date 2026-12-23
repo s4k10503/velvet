@@ -173,6 +173,7 @@ namespace Velvet
             }
 
             InlineFontLedger.TakeOff(element);
+            StyleFontTransition.Cleared(element);
             element.style.unityFontStyleAndWeight = StyleKeyword.Null;
             DefaultFamilyRoots.Overwritten(element);
         }
@@ -266,6 +267,8 @@ namespace Velvet
                 needStyle = intent.HasWeight || intent.HasItalic;
             }
 
+            StyleFontTransition.Requested(element, asset, needStyle ? ComputeFontStyle(bold, ital) : FontStyle.Normal,
+                (int)weight, intent.HasStretch ? intent.Stretch : 100f);
             if (needStyle)
             {
                 element.style.unityFontStyleAndWeight = ComputeFontStyle(bold, ital);

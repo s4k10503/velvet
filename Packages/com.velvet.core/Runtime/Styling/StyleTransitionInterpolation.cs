@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 namespace Velvet
 {
     /// <summary>
-    /// CSS's interpolation of <c>visibility</c>, which shows <c>visible</c> wherever a transition with a visible end has
+    /// CSS's interpolation of the font longhands (<see cref="StyleFontTransition"/>), of <c>visibility</c>, which shows <c>visible</c> wherever a transition with a visible end has
     /// an eased progress strictly between 0 and 1, and of <c>background-position-x</c> / <c>-y</c>, which slide: longhands
     /// UI Toolkit only switches partway through a transition, where CSS transitions them under
     /// <c>transition-behavior: normal</c> (<see cref="StyleTransitionBehavior.LandedAtOnce"/> says what becomes of the
@@ -48,10 +48,10 @@ namespace Velvet
             => property == s_visibility || property == s_positionX || property == s_positionY;
 
         /// <summary>
-        /// The start time and end value of the transition UI Toolkit runs of the element's property; null where none runs
-        /// or a member does not resolve.
+        /// The start time, start value and end value of the transition UI Toolkit runs of the element's property, and
+        /// UI Toolkit's time for the update it was started after; null where none runs or a member does not resolve.
         /// </summary>
-        internal static (double Start, object? End)? Running(VisualElement element, StylePropertyName property)
+        internal static (double Start, object? From, object? End, double Since)? Running(VisualElement element, StylePropertyName property)
         {
             try
             {
@@ -62,7 +62,10 @@ namespace Velvet
                 var set = entry.Set;
                 var timing = ((Array)set.Timings.GetValue(running)!).GetValue(index)!;
                 var style = ((Array)set.Styles.GetValue(running)!).GetValue(index)!;
-                return ((double)set.StartTime.GetValue(timing)!, set.End.GetValue(style));
+                var start = (double)set.StartTime.GetValue(timing)!;
+                var delay = set.Delay?.GetValue(timing) is float listed ? listed : 0f;
+                return (start, set.Start.GetValue(style), set.End.GetValue(style),
+                    start - Lag(delay, (float)set.Shortening.GetValue(timing)!));
             }
             catch (Exception exception) when (exception is TargetInvocationException or TargetException
                 or ArgumentException or InvalidCastException or MemberAccessException or NotSupportedException)
@@ -72,8 +75,8 @@ namespace Velvet
         }
 
         /// <summary>
-        /// Has the transition UI Toolkit runs of the element's property, one <see cref="Interpolates"/> names, show CSS's
-        /// value from the frame on screen on. A transition a member that does not resolve keeps from being read runs as it
+        /// Has the transition UI Toolkit runs of the element's property, one <see cref="Interpolates"/> or
+        /// <see cref="StyleFontTransition.Handles"/> names, show CSS's value from the frame on screen on. A transition a member that does not resolve keeps from being read runs as it
         /// started.
         /// </summary>
         internal static void Take(VisualElement element, StylePropertyName property)
@@ -120,6 +123,8 @@ namespace Velvet
                 set.Curve.SetValue(timing, eases);
                 timings.SetValue(timing, index);
                 var elapsed = (double)s_systemTime!.GetValue(entry.AnimationSystem)! - startTime;
+                // A delayed run is not eased until it starts, and shows the start written here meanwhile.
+                (run as FontRun)?.Seed();
                 if (elapsed >= 0.0)
                 {
                     // Eased once the slot holds the curve and read again after: Run.Write writes the factor into it. A
@@ -134,6 +139,55 @@ namespace Velvet
             }
             catch (Exception)
             {
+            }
+        }
+
+        /// <summary>
+        /// Has the font run of the element's property go to its plan's new end, weight and width over
+        /// <paramref name="duration"/> seconds from <paramref name="start"/>. Returns when the run then starts, or
+        /// null where none could be rewritten.
+        /// </summary>
+        internal static double? Restart(VisualElement element, StylePropertyName property, double start,
+            float duration, bool discretePending)
+        {
+            if (s_updateValues == null || s_updateComputedStyleAt == null)
+            {
+                return null;
+            }
+            try
+            {
+                if (Locate(element, property) is not { } entry || !entry.TryLocate(out var running, out var index))
+                {
+                    return null;
+                }
+                var set = entry.Set;
+                var timings = (Array)set.Timings.GetValue(running)!;
+                var timing = timings.GetValue(index)!;
+                if (set.Curve.GetValue(timing) is not Func<float, float> { Target: FontRun run })
+                {
+                    return null;
+                }
+                var now = Now(element);
+                var (runStart, runDuration) = run.Retime(now, start, duration, discretePending);
+                set.StartTime.SetValue(timing, runStart);
+                set.Duration.SetValue(timing, runDuration);
+                set.Delay?.SetValue(timing, (float)(runStart - now));
+                set.Eased.SetValue(timing, 0f);
+                timings.SetValue(timing, index);
+                // No later change is the reversal of a run that has not been to the end it now has.
+                var styles = (Array)set.Styles.GetValue(running)!;
+                var style = styles.GetValue(index)!;
+                set.ReversingStart.SetValue(style, set.End.GetValue(style));
+                styles.SetValue(style, index);
+                run.Seed();
+                s_updateValues.Invoke(entry.Values, null);
+                s_updateComputedStyleAt.Invoke(entry.Values, new object[] { index });
+                return runStart;
+            }
+            catch (Exception exception) when (exception is TargetInvocationException or TargetException
+                or ArgumentException or InvalidCastException or MemberAccessException or NotSupportedException)
+            {
+                return null;
             }
         }
 
@@ -165,12 +219,18 @@ namespace Velvet
             {
                 return (int)to == (int)from ? null : new VisibilityRun(parts, (int)from, (int)to);
             }
+            if (StyleFontTransition.Handles(property))
+            {
+                return StyleFontTransition.PlanOf(parts.Entry.Element, property) is { } plan
+                    ? new FontRun(parts, plan, StyleFontTransition.IsDefinition(property))
+                    : null;
+            }
             return new SlideRun(parts, new Slide((BackgroundPosition)from, (BackgroundPosition)to, property == s_positionY));
         }
 
         private abstract class Run
         {
-            private readonly Parts _parts;
+            private Parts _parts;
             // The factor last written into the slot: none yet, so the first ease writes the one the run started with,
             // which Dated can have changed from the slot's.
             private float _shortening = float.NaN;
@@ -204,6 +264,13 @@ namespace Velvet
 
             protected Parts Taken => _parts;
 
+            // The run starts over, unshortened.
+            protected void StartOver(double start, float duration)
+            {
+                _parts = new Parts(_parts.Entry, _parts.Inner, 1f, start, duration);
+                _shortening = float.NaN;
+            }
+
             protected VisualElement Element => _parts.Entry.Element;
 
             // UI Toolkit's time for the update the curve is eased in.
@@ -211,10 +278,13 @@ namespace Velvet
 
             protected abstract float Select(float progress);
 
+            // The progress a reversal of the run is shortened from.
+            protected virtual float Reversed(float progress) => progress;
+
             // The start UI Toolkit is to show at the progress, or null for the transition's own.
             protected virtual object? StartAt(float progress) => null;
 
-            private void Write(float shortening, object? start)
+            protected void Write(float shortening, object? start)
             {
                 if (!_parts.Entry.TryLocate(out var running, out var index))
                 {
@@ -247,9 +317,10 @@ namespace Velvet
                 {
                     var selected = Select(progress);
                     var start = StartAt(progress);
-                    var shortening = selected == progress
+                    var reversed = Reversed(progress);
+                    var shortening = selected == reversed
                         ? _parts.Shortening
-                        : _parts.Shortening * (1f - progress) / (1f - selected);
+                        : _parts.Shortening * (1f - reversed) / (1f - selected);
                     if (start != null || shortening != _shortening)
                     {
                         Write(shortening, start);
@@ -445,6 +516,54 @@ namespace Velvet
             protected override object? StartAt(float progress) => _slide.At(progress, Element);
         }
 
+        // The face CSS shows at each time, written as the start UI Toolkit shows below a half. The weight and the
+        // discrete facets each keep their own timing, which a retarget of the weight parts.
+        private sealed class FontRun : Run
+        {
+            private readonly StyleFontTransition.Plan _plan;
+            private readonly bool _definition;
+            private (double Start, float Duration) _weight;
+            private (double Start, float Duration) _discrete;
+
+            public FontRun(Parts parts, StyleFontTransition.Plan plan, bool definition) : base(parts)
+            {
+                _plan = plan;
+                _definition = definition;
+                _weight = _discrete = (parts.Start, parts.Duration);
+            }
+
+            protected override float Select(float progress) => Math.Min(progress, BelowHalf);
+
+            protected override float Reversed(float progress) => At(_weight);
+
+            protected override object? StartAt(float progress)
+            {
+                _plan.Advance(At(_weight), At(_discrete));
+                return _definition ? _plan.Definition() : _plan.Style();
+            }
+
+            public void Seed() => Write(Taken.Shortening, StartAt(0f));
+
+            // The run's own timing for a weight going from start for duration, lasting to the end of the discrete
+            // facets' where one still waits.
+            public (double Start, float Duration) Retime(double now, double start, float duration, bool discretePending)
+            {
+                _weight = (start, duration);
+                var from = start;
+                var to = start + duration;
+                if (discretePending)
+                {
+                    from = Math.Min(now, start);
+                    to = Math.Max(to, _discrete.Start + _discrete.Duration);
+                }
+                StartOver(from, (float)(to - from));
+                return (from, (float)(to - from));
+            }
+
+            private float At((double Start, float Duration) timing)
+                => Taken.Inner(Mathf.Clamp01(Progress(Now - timing.Start, timing.Duration)));
+        }
+
         // Both ends of a slide as CSS interpolates a position: a percentage of the room the image leaves plus a length,
         // both from the left or top edge.
         private readonly struct Slide
@@ -549,6 +668,7 @@ namespace Velvet
             public readonly FieldInfo? Delay;
             public readonly FieldInfo Start;
             public readonly FieldInfo End;
+            public readonly FieldInfo ReversingStart;
 
             // Throws where a member does not resolve or is not one of values', the Values<T> they are closed over.
             private Set(FieldInfo running, Type values)
@@ -571,6 +691,7 @@ namespace Velvet
                 Delay = ClosedIfResolved(EngineMember.AnimationTimingDelay, timing);
                 Start = Closed(EngineMember.AnimationStyleStart, style);
                 End = Closed(EngineMember.AnimationStyleEnd, style);
+                ReversingStart = Closed(EngineMember.AnimationStyleReversingStart, style);
             }
 
             private static FieldInfo Closed(EngineMember member, Type type)
