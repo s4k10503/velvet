@@ -61,7 +61,7 @@ namespace Velvet
         // caught; with no start, the error goes to ReportUncaught. asCaptured is the report of an error captured before,
         // whose component stack a capture taken again keeps (FiberErrorBoundary.CaptureAgain).
         internal static void CaptureAt(
-            ComponentFiber? start, ComponentFiber owner, Exception exception, ErrorInfo? asCaptured = null)
+            ComponentFiber? start, ComponentFiber? owner, Exception exception, ErrorInfo? asCaptured = null)
             => PropagateFrom(start, owner, exception,
                 // MUTANT_SURVIVES(equivalent, literal): isRenderError reaches only FiberErrorBoundary.TryCatch.
                 // A search queued for the commit does not call it.
