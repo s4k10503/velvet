@@ -1586,15 +1586,20 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("caught:O:render:Fallback caught:O:detach:T"));
         }
 
+        // Throws from its first render and no later one, so a boundary that caught it would show it on its next.
         [Component(Compiler = false)]
-        private static VNode ThrowsAsAFallbackEveryTime()
-            => throw new InvalidOperationException("render:Fallback");
+        private static VNode ThrowsOnceAsAFallback()
+        {
+            if (s_retryThrown) return V.Label(text: "shown");
+            s_retryThrown = true;
+            throw new InvalidOperationException("render:Fallback");
+        }
 
         [Component(IsErrorBoundary = true, DisplayName = "B")]
         private static VNode FallsBackToAThrowerForALayoutErrorOverADetachThrower()
         {
             var (throws, _) = EventLog.UseState("Throws", false);
-            Hooks.UseFallback(_ => V.Component(ThrowsAsAFallbackEveryTime, key: "fallback"));
+            Hooks.UseFallback(_ => V.Component(ThrowsOnceAsAFallback, key: "fallback"));
             return V.Fragment(
                 V.Custom<FirstDetachThrower>(name: "T", key: "thrower"),
                 V.Component(ThrowsOnceFromALayoutEffectNamed, throws ? "child" : null, key: "child"));
@@ -1613,6 +1618,7 @@ namespace Velvet.Tests
             // Arrange
             var log = new EventLog();
             s_thrownFromLayout.Clear();
+            s_retryThrown = false;
             using var mounted = Mount(log, V.Component(AboveABoundaryWhoseCapturedCatchFallbackThrows, key: "o"));
             log.Clear();
 
