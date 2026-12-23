@@ -142,6 +142,47 @@ namespace Velvet
             }
         }
 
+        /// <summary>
+        /// Has the font run of the element's property start over at <paramref name="start"/> for
+        /// <paramref name="duration"/> seconds, on the curve it has, its plan having been given another end.
+        /// </summary>
+        internal static void Restart(VisualElement element, StylePropertyName property, double start, float duration)
+        {
+            if (s_updateValues == null || s_updateComputedStyleAt == null)
+            {
+                return;
+            }
+            try
+            {
+                if (Locate(element, property) is not { } entry || !entry.TryLocate(out var running, out var index))
+                {
+                    return;
+                }
+                var set = entry.Set;
+                var timings = (Array)set.Timings.GetValue(running)!;
+                var timing = timings.GetValue(index)!;
+                if (set.Curve.GetValue(timing) is not Func<float, float> { Target: FontRun run })
+                {
+                    return;
+                }
+                set.StartTime.SetValue(timing, start);
+                set.Duration.SetValue(timing, duration);
+                set.Eased.SetValue(timing, 0f);
+                timings.SetValue(timing, index);
+                // No later change is the reversal of a run that has not been to the end it now has.
+                var styles = (Array)set.Styles.GetValue(running)!;
+                var style = styles.GetValue(index)!;
+                set.ReversingStart.SetValue(style, set.End.GetValue(style));
+                styles.SetValue(style, index);
+                run.Restart(start, duration);
+                s_updateValues.Invoke(entry.Values, null);
+                s_updateComputedStyleAt.Invoke(entry.Values, new object[] { index });
+            }
+            catch (Exception)
+            {
+            }
+        }
+
         // How far through a run of duration the time elapsed is, a duration of 0 read as the smallest above it: UI
         // Toolkit runs a run of no duration where a delay comes before it, and dividing by 0 gives NaN at its start.
         private static float Progress(double elapsed, float duration) => (float)(elapsed / Math.Max(duration, float.Epsilon));
@@ -181,7 +222,7 @@ namespace Velvet
 
         private abstract class Run
         {
-            private readonly Parts _parts;
+            private Parts _parts;
             // The factor last written into the slot: none yet, so the first ease writes the one the run started with,
             // which Dated can have changed from the slot's.
             private float _shortening = float.NaN;
@@ -214,6 +255,13 @@ namespace Velvet
             }
 
             protected Parts Taken => _parts;
+
+            // The run starts over, unshortened.
+            protected void StartOver(double start, float duration)
+            {
+                _parts = new Parts(_parts.Entry, _parts.Inner, 1f, start, duration);
+                _shortening = float.NaN;
+            }
 
             protected VisualElement Element => _parts.Entry.Element;
 
@@ -474,6 +522,12 @@ namespace Velvet
                 => _definition ? _plan.Definition(progress) : _plan.Style(progress);
 
             public void Seed() => Write(Taken.Shortening, StartAt(0f));
+
+            public void Restart(double start, float duration)
+            {
+                StartOver(start, duration);
+                Seed();
+            }
         }
 
         // Both ends of a slide as CSS interpolates a position: a percentage of the room the image leaves plus a length,
@@ -580,6 +634,7 @@ namespace Velvet
             public readonly FieldInfo? Delay;
             public readonly FieldInfo Start;
             public readonly FieldInfo End;
+            public readonly FieldInfo ReversingStart;
 
             // Throws where a member does not resolve or is not one of values', the Values<T> they are closed over.
             private Set(FieldInfo running, Type values)
@@ -602,6 +657,7 @@ namespace Velvet
                 Delay = ClosedIfResolved(EngineMember.AnimationTimingDelay, timing);
                 Start = Closed(EngineMember.AnimationStyleStart, style);
                 End = Closed(EngineMember.AnimationStyleEnd, style);
+                ReversingStart = Closed(EngineMember.AnimationStyleReversingStart, style);
             }
 
             private static FieldInfo Closed(EngineMember member, Type type)

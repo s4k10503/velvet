@@ -347,6 +347,34 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_ABoldingHalfWay_When_SemiboldReplacesBold_Then_PastTheFirstEndItIsStillNotEmboldened()
+        {
+            // Arrange — both end emboldened; from the 550 reached, a new second to 600 passes it only at its end.
+            var element = RenderedOver("font-mono font-normal", "font-mono font-bold", 0.5);
+            _mounted.Render(Leaf(All + "font-mono font-semibold"));
+
+            // Act
+            RunFor(element, 0.7);
+
+            // Assert
+            Assert.That(Styled(element), Is.EqualTo(FontStyle.Normal));
+        }
+
+        [Test]
+        public void Given_ABoldToMediumRun_When_TheClassIsRemoved_Then_ItHeadsForNormalFromTheWeightReached()
+        {
+            // Arrange — from the 660 reached, 400 passes 600 at 0.23 of a new second; 500 would at 0.5 of the old one.
+            var element = RenderedOver("font-bold", "font-medium", 0.2);
+            _mounted.Render(Leaf(All));
+
+            // Act
+            RunFor(element, 0.28);
+
+            // Assert
+            Assert.That(Styled(element), Is.EqualTo(FontStyle.Normal));
+        }
+
+        [Test]
         public void Given_AStylesheetsBoldOnAFamilyWithABoldFace_When_ItApplies_Then_ItIsNotEmboldenedShortOfSixHundred()
         {
             // Arrange — the engine emboldens the regular face, which font matching would not have chosen.

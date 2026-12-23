@@ -175,6 +175,7 @@ namespace Velvet
             InlineFontLedger.TakeOff(element);
             StyleFontTransition.Cleared(element);
             element.style.unityFontStyleAndWeight = StyleKeyword.Null;
+            StyleFontTransition.Retarget(element);
             DefaultFamilyRoots.Overwritten(element);
         }
 
@@ -277,6 +278,7 @@ namespace Velvet
             {
                 element.style.unityFontStyleAndWeight = StyleKeyword.Null;
             }
+            StyleFontTransition.Retarget(element);
 
             DefaultFamilyRoots.Overwritten(element);
         }
