@@ -322,6 +322,9 @@ namespace Velvet
                 TakeDuringTheSwap(fiber, throwingFiber, exception);
                 return true;
             }
+            // The retry of a fallback that has not committed is still the render that caught, so what its content
+            // throws passes over this boundary as it does at the catch.
+            if (isRenderError && !fiber.IsMountRoot && fiber.CatchUnreported && fiber.CaughtError != null) return false;
             if (isRenderError && fiber.CatchesInTheWalk) return CatchInTheWalk(fiber, throwingFiber, exception);
             if (FiberExecutionContext.IsSet) return SwapInTheFallback(fiber, throwingFiber, exception, isRenderError);
             // A failure delivered with no entry on the stack (a UseFrame callback's, say) opens one, since the swap

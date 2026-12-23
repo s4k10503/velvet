@@ -1443,6 +1443,53 @@ namespace Velvet.Tests
                 Is.EqualTo("caught:A:render:Child"));
         }
 
+        private static bool s_retryThrown;
+
+        // Reads the pending value, then throws from its first render holding it and no later one.
+        [Component(Compiler = false)]
+        private static VNode ThrowsOnceAfterThePendingRead()
+        {
+            Hooks.Use(() => s_pendingRead.Task, "pending");
+            if (s_retryThrown) return V.Label(text: "read");
+            s_retryThrown = true;
+            throw new InvalidOperationException("render:Fallback");
+        }
+
+        [Component(IsErrorBoundary = true, DisplayName = "B")]
+        private static VNode FallsBackToAReadThatThenThrows()
+        {
+            var (throws, _) = EventLog.UseState("Throws", false);
+            Hooks.UseFallback(_ => V.Component(ThrowsOnceAfterThePendingRead, key: "fallback"));
+            return V.Component(ThrowsInRenderWhen, throws, key: "child");
+        }
+
+        [Component(IsErrorBoundary = true, DisplayName = "O")]
+        private static VNode AboveABoundaryWhoseRetryThrows()
+        {
+            Hooks.UseFallback(_ => V.Label(text: "outer"));
+            return V.Component(FallsBackToAReadThatThenThrows, key: "b");
+        }
+
+        [Test]
+        public void Given_ABoundaryWhoseFallbackSuspended_When_TheFallbacksContentThrowsOnTheRetry_Then_TheBoundaryAboveCatchesThatErrorAlone()
+        {
+            // Arrange
+            var log = new EventLog();
+            s_pendingRead = new VelvetTaskCompletionSource<int>();
+            s_retryThrown = false;
+            using var mounted = Mount(log, V.Component(AboveABoundaryWhoseRetryThrows, key: "o"));
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Throws").Invoke(true);
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+            s_pendingRead.TrySetResult(1);
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("caught:O:render:Fallback"));
+        }
+
         private static readonly HashSet<string> s_thrownFromLayout = new();
 
         [Component(Compiler = false)]
