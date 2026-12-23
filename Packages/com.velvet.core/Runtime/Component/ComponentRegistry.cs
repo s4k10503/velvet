@@ -232,6 +232,7 @@ namespace Velvet
                 // is written instead.
                 if (!reusedAsIs)
                 {
+                    _ctx.Remounts.RecordTreeBefore(existingFiber);
                     // Subsumes the child into the parent's single batch pass: the re-render runs with the
                     // child's latest state, satisfying the lanes pending before it at once (lane
                     // coalescing), and the settle un-enrols those and drops the fiber from the batch
@@ -384,35 +385,7 @@ namespace Velvet
             if (site.IsInline)
             {
                 var parentFiber = (ComponentFiber)anchor!;
-                var key = (parentFiber, site.PortalScope, site.MountPoint, site.PositionKey, identity);
-                _inlineInstances[key] = fiber;
-                _inlineFiberToKey[fiber] = key;
-                IndexUnderOwningPortal(fiber);
-                RetainExplicitPositionKey(site.PositionKey);
-                if (site.MountPoint != null)
-                {
-                    if (!_tenancies.TryGetValue(site.MountPoint, out var tenancy))
-                    {
-                        tenancy = new InlineTenancy(_ctx.Pass.Journal);
-                        _tenancies[site.MountPoint] = tenancy;
-                    }
-                    tenancy.Fibers.Add(fiber);
-                }
-                // Top-level inline fibers (root components mounted with no enclosing component fiber)
-                // have parentFiber == null. They are disposed via the reconcile orphan sweep and the
-                // registry's full Dispose, not via parent-fiber cascade, so they are not grouped here.
-                // _parentToInlineFibers is keyed by a non-null parent fiber for cascade disposal only.
-                if (parentFiber != null)
-                {
-                    var counted = (parentFiber, site.PortalScope, site.PositionKey, identity);
-                    _inlineKeyCounts[counted] = _inlineKeyCounts.TryGetValue(counted, out var count) ? count + 1 : 1;
-                    if (!_parentToInlineFibers.TryGetValue(parentFiber, out var siblings))
-                    {
-                        siblings = new HashSet<ComponentFiber>();
-                        _parentToInlineFibers[parentFiber] = siblings;
-                    }
-                    siblings.Add(fiber);
-                }
+                AddInline(fiber, (parentFiber, site.PortalScope, site.MountPoint, site.PositionKey, identity));
             }
             else
             {
@@ -420,6 +393,38 @@ namespace Velvet
                 _wrapperIndex[wrapper] = fiber;
                 _wrapperFiberInfo[fiber] = (wrapper, identity);
             }
+        }
+
+        private void AddInline(
+            ComponentFiber fiber,
+            (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity) key)
+        {
+            _inlineInstances[key] = fiber;
+            _inlineFiberToKey[fiber] = key;
+            IndexUnderOwningPortal(fiber);
+            RetainExplicitPositionKey(key.positionKey);
+            if (key.container != null)
+            {
+                if (!_tenancies.TryGetValue(key.container, out var tenancy))
+                {
+                    tenancy = new InlineTenancy(_ctx.Pass.Journal);
+                    _tenancies[key.container] = tenancy;
+                }
+                tenancy.Fibers.Add(fiber);
+            }
+            // Top-level inline fibers (root components mounted with no enclosing component fiber)
+            // have parentFiber == null. They are disposed via the reconcile orphan sweep and the
+            // registry's full Dispose, not via parent-fiber cascade, so they are not grouped here.
+            // _parentToInlineFibers is keyed by a non-null parent fiber for cascade disposal only.
+            if (key.parentFiber == null) return;
+            var counted = (key.parentFiber, key.portalScope, key.positionKey, key.identity);
+            _inlineKeyCounts[counted] = _inlineKeyCounts.TryGetValue(counted, out var count) ? count + 1 : 1;
+            if (!_parentToInlineFibers.TryGetValue(key.parentFiber, out var siblings))
+            {
+                siblings = new HashSet<ComponentFiber>();
+                _parentToInlineFibers[key.parentFiber] = siblings;
+            }
+            siblings.Add(fiber);
         }
 
         private void RetainExplicitPositionKey(object? positionKey)
@@ -463,6 +468,7 @@ namespace Velvet
             // its presence state, so prune it when the fiber unmounts (e.g. while a child is exiting).
             _ctx.PrunePresenceBoundaryState(fiber);
             _ctx.FiberMemoCache.Forget(fiber);
+            DisposeHeldFallback(fiber);
         }
 
         // A deletion hides the fibers it disposes later where it decides (DeletionCommit), so no walk before the disposal
@@ -472,71 +478,49 @@ namespace Velvet
             foreach (var fiber in fibers) Hide(fiber);
         }
 
-        // Hides the fibers a boundary's failed output left registered, so the fallback expanded next cannot
-        // pair a node with one of them and take its state. Each hide is journaled with the entry it removed:
-        // a pass that is abandoned instead of committing puts the entries back, since no deletion of the
-        // container that holds them runs on that path and a hidden fiber would be reached by nothing.
-        // A pass that commits needs no restore: the deletion that takes the fibers down finds them in its
-        // container's old-fiber list, not in the registry.
-        internal void HideFibersForACatch(List<ComponentFiber> fibers)
+        internal readonly record struct InlineEntry(
+            ComponentFiber Fiber,
+            (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity) Key);
+
+        // Hides the inline fibers below boundary that sit in container as its own rows do, appended to into.
+        // BoundaryRemounts owns the calls. The ones mounted in an element of container, or by a Portal, stay registered,
+        // for the deletion of that element or Portal to find them here.
+        internal void HideBelow(
+            ComponentFiber boundary, VisualElement? container, VisualElement? portal, List<InlineEntry> into)
         {
-            foreach (var fiber in fibers)
+            if (container == null) return;
+            if (!_tenancies.TryGetValue(container, out var tenancy)) return;
+            var from = into.Count;
+            foreach (var fiber in tenancy.Fibers)
             {
-                if (_inlineFiberToKey.TryGetValue(fiber, out var key))
-                {
-                    var hidden = fiber;
-                    var hiddenKey = key;
-                    Hide(fiber);
-                    _ctx.Pass.Journal.RecordHiddenRestore(() => RestoreInline(hidden, hiddenKey));
-                }
-                else if (_wrapperFiberInfo.TryGetValue(fiber, out var info))
-                {
-                    var hidden = fiber;
-                    var hiddenInfo = info;
-                    Hide(fiber);
-                    _ctx.Pass.Journal.RecordHiddenRestore(() => RestoreWrapper(hidden, hiddenInfo));
-                }
+                if (ReferenceEquals(fiber, boundary) || !ReferenceEquals(fiber.OwningPortalPlaceholder, portal)) continue;
+                if (BoundaryRemounts.IsAtOrBelow(fiber, boundary)) into.Add(new InlineEntry(fiber, _inlineFiberToKey[fiber]));
             }
+            for (var i = from; i < into.Count; i++) Hide(into[i].Fiber);
         }
 
-        private void RestoreInline(
-            ComponentFiber fiber,
-            (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity) key)
+        // Returns whether the fiber is registered again, which one disposed while it was hidden is not.
+        internal bool PutBack(in InlineEntry entry)
         {
-            // A fallback fiber still registered at the key owns it now; the hidden fiber stays hidden and
-            // leaves with the walk that kept the fallback.
-            if (fiber.IsDisposed || _inlineFiberToKey.ContainsKey(fiber) || _inlineInstances.ContainsKey(key)) return;
-            _inlineInstances[key] = fiber;
-            _inlineFiberToKey[fiber] = key;
-            IndexUnderOwningPortal(fiber);
-            RetainExplicitPositionKey(key.positionKey);
-            if (key.container != null)
-            {
-                if (!_tenancies.TryGetValue(key.container, out var tenancy))
-                {
-                    tenancy = new InlineTenancy(_ctx.Pass.Journal);
-                    _tenancies[key.container] = tenancy;
-                }
-                tenancy.Fibers.Add(fiber);
-            }
-            if (key.parentFiber != null)
-            {
-                var counted = (key.parentFiber, key.portalScope, key.positionKey, key.identity);
-                _inlineKeyCounts[counted] = _inlineKeyCounts.TryGetValue(counted, out var count) ? count + 1 : 1;
-                if (!_parentToInlineFibers.TryGetValue(key.parentFiber, out var siblings))
-                {
-                    siblings = new HashSet<ComponentFiber>();
-                    _parentToInlineFibers[key.parentFiber] = siblings;
-                }
-                siblings.Add(fiber);
-            }
+            if (entry.Fiber.IsDisposed) return false;
+            AddInline(entry.Fiber, entry.Key);
+            return true;
         }
 
-        private void RestoreWrapper(ComponentFiber fiber, (VisualElement wrapper, object identity) info)
+        internal void PutBackHeldFallback(ComponentFiber boundary)
         {
-            if (fiber.IsDisposed || _wrapperFiberInfo.ContainsKey(fiber) || _wrapperIndex.ContainsKey(info.wrapper)) return;
-            _wrapperIndex[info.wrapper] = fiber;
-            _wrapperFiberInfo[fiber] = info;
+            var held = boundary.HeldFallback;
+            if (held == null) return;
+            boundary.HeldFallback = null;
+            foreach (var entry in held) PutBack(entry);
+        }
+
+        internal void DisposeHeldFallback(ComponentFiber boundary)
+        {
+            var held = boundary.HeldFallback;
+            if (held == null) return;
+            boundary.HeldFallback = null;
+            DisposeTogether(held.ConvertAll(static entry => entry.Fiber));
         }
 
         // Hiding before the fiber's own cascade waits for Unmount to stop reconciling its rows during the walk.

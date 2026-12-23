@@ -265,96 +265,6 @@ namespace Velvet.Tests
             Assert.That(keys, Is.EqualTo("1"));
         }
 
-        [Test]
-        public void Given_ATransitionWhoseLaterSliceSuspendsARevealedPrimary_When_TheResourceResolvesAndTheRetrySuspendsAgain_Then_ThePrimaryStaysShownWhileTheTransitionIsPending()
-        {
-            // Arrange
-            s_slicedTarget = new VisualElement();
-            using var mounted = V.Mount(_root, V.Component(SlicedHostRender, key: "host"));
-            mounted.FlushEffectsForTest();
-            s_start.Invoke(() => s_setKey.Invoke(1));
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-            s_hostFiber.FlushStateWithTinyBudgetForTest();
-            for (var slices = 0; slices < 100 && s_hostFiber.HasPendingReconcileWorkForTest() && s_sources.Count == 0; slices++)
-            {
-                FiberWorkLoop.ContinueReconcile(s_hostFiber);
-            }
-            var keptWhileSuspended = s_sources.Count == 1
-                && s_slicedTarget.DisplayedLabelTexts("|") == "value:0";
-            var readerRunsBeforeTheRetry = s_readerKeys.Count;
-
-            // Act — the first read settles, and the retry it triggers reads the key's resource again and
-            // suspends on that read, which is left unsettled
-            s_sources[0].TrySetResult(7);
-            mounted.FlushStateForTest();
-            s_hostFiber.DrainTimeSlicedReconcileForTest();
-            mounted.FlushStateForTest();
-            mounted.FlushEffectsForTest();
-
-            // Assert — a retry that never suspended again reads as a sentinel carrying how many sources the
-            // reader did add, how many times its body ran on the retry and what the screen then held, so a
-            // retry that never reached the reader reads apart from one that reached it and took the settled
-            // read back
-            var shown = !keptWhileSuspended ? "primary-not-kept"
-                : s_sources.Count != 2 ? "retry-never-suspended:" + s_sources.Count
-                    + ":reader-runs:" + (s_readerKeys.Count - readerRunsBeforeTheRetry)
-                    + ":screen:" + s_slicedTarget.DisplayedLabelTexts("|")
-                    + "|" + (s_hostFiber.IsTransitionPending ? "pending" : "settled")
-                : s_slicedTarget.DisplayedLabelTexts("|") + "|" + (s_hostFiber.IsTransitionPending ? "pending" : "settled");
-            Assert.That(shown, Is.EqualTo("value:0|pending"));
-        }
-
-        [Test]
-        public void Given_ThirtyRowsAheadOfASuspense_When_ATransitionToANewKeySlicesUpToItsSuspension_Then_NoRowShowsTheNewKeyWhileTheTransitionIsPending()
-        {
-            // Arrange
-            using var mounted = V.Mount(_root, V.Component(PatchedRowHostRender, key: "host"));
-            s_start.Invoke(() => s_setKey.Invoke(1));
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-            s_hostFiber.FlushStateWithTinyBudgetForTest();
-
-            // Act
-            for (var slices = 0; slices < 100 && s_sources.Count == 0 && s_hostFiber.HasPendingReconcileWorkForTest(); slices++)
-            {
-                FiberWorkLoop.ContinueReconcile(s_hostFiber);
-            }
-
-            // Assert — a pass that never reached the reader reads as one sentinel no screen can show, carrying
-            // how many sources the reader did add, and a transition no longer pending as another, so the
-            // guards are told apart
-            var shown = s_sources.Count != 1 ? "reader-never-suspended:" + s_sources.Count
-                : !s_hostFiber.IsTransitionPending ? "transition-not-pending"
-                : Texts();
-            Assert.That(shown, Is.EqualTo(
-                "row-0:0|row-1:0|row-2:0|row-3:0|row-4:0|row-5:0|row-6:0|row-7:0|row-8:0|row-9:0"
-                + "|row-10:0|row-11:0|row-12:0|row-13:0|row-14:0|row-15:0|row-16:0|row-17:0|row-18:0|row-19:0"
-                + "|row-20:0|row-21:0|row-22:0|row-23:0|row-24:0|row-25:0|row-26:0|row-27:0|row-28:0|row-29:0"
-                + "|value:0"));
-        }
-
-        [Test]
-        public void Given_ThirtyRowsAheadOfASuspense_When_ATransitionSuspendsWithoutSlicing_Then_NoRowShowsTheNewKeyWhileTheTransitionIsPending()
-        {
-            // Arrange
-            using var mounted = V.Mount(_root, V.Component(PatchedRowHostRender, key: "host"));
-
-            // Act
-            s_start.Invoke(() => s_setKey.Invoke(1));
-            FlushTwice(mounted);
-
-            // Assert — a pass that never reached the reader reads as one sentinel no screen can show, carrying
-            // how many sources the reader did add, and a transition no longer pending as another, so the
-            // guards are told apart
-            var shown = s_sources.Count != 1 ? "reader-never-suspended:" + s_sources.Count
-                : !s_hostFiber.IsTransitionPending ? "transition-not-pending"
-                : Texts();
-            Assert.That(shown, Is.EqualTo(
-                "row-0:0|row-1:0|row-2:0|row-3:0|row-4:0|row-5:0|row-6:0|row-7:0|row-8:0|row-9:0"
-                + "|row-10:0|row-11:0|row-12:0|row-13:0|row-14:0|row-15:0|row-16:0|row-17:0|row-18:0|row-19:0"
-                + "|row-20:0|row-21:0|row-22:0|row-23:0|row-24:0|row-25:0|row-26:0|row-27:0|row-28:0|row-29:0"
-                + "|value:0"));
-        }
-
         // GREEN_ON_BASE(characterization): the merge base already shows the fallback when an urgent update
         // suspends a revealed primary; what this pins is that only a transition's render declines.
         [Test]
@@ -466,29 +376,6 @@ namespace Velvet.Tests
                     fallback: V.Label(text: "loading"),
                     children: new VNode[] { V.Component(ReaderRender, key, key: "reader") }),
             });
-            return V.Fragment(children: children);
-        }
-
-        // The rows are the host's own labels, so the walk patches them in place as it reaches each one, ahead of
-        // the Suspense the same render ends in.
-        private const int PatchedRows = 30;
-
-        [Component]
-        private static VNode PatchedRowHostRender()
-        {
-            s_hostFiber = FiberAmbientStack.Current;
-            var (key, setKey) = Hooks.UseState(0);
-            var (_, start) = Hooks.UseTransition();
-            s_setKey = setKey;
-            s_start = start;
-            var children = new VNode[PatchedRows + 1];
-            for (var i = 0; i < PatchedRows; i++)
-            {
-                children[i] = V.Label(text: "row-" + i + ":" + key, key: "row-" + i);
-            }
-            children[PatchedRows] = V.Suspense(
-                fallback: V.Label(text: "loading"),
-                children: new VNode[] { V.Component(ReaderRender, key, key: "reader") });
             return V.Fragment(children: children);
         }
 

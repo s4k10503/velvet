@@ -9,7 +9,8 @@ namespace Velvet
     // ChildElementPlacement and NodePatchWalk call no child-list writer of their own (HostCommitRoutingTests), though a
     // method they call can. The inserts, the moves and the removals among them are recorded into a container the pass
     // did not create and applied where FinishPass starts (ChildListWrites owns which, and the reads that answer
-    // meanwhile); every other op applies where it is called.
+    // meanwhile), and a presence write (WritePresence) is recorded among them; every other op applies where it is
+    // called.
     internal sealed class HostCommitQueue
     {
         private readonly ReconcilerContext _ctx;
@@ -166,11 +167,72 @@ namespace Velvet
             }
         }
 
+        // A VirtualList's writes of its rows, and the layout realign below, are recorded only where row effects wait
+        // for a wave's commit (FiberEffects.CommitSubtreeEffects). Elsewhere a row's effects run in the walk that places
+        // it, so the row has to be in the live list by then, and a recorded realign would leave the parent pending and
+        // record the direct writes behind it.
+        private ChildListWrites.QueueWriteScope QueueListWrite()
+            => _ctx.DeferDrainLayoutEffects ? ChildListWrites.QueueWrite() : default;
+
+        internal void RemoveListRow(VisualElement container, VisualElement row)
+        {
+            using var queued = QueueListWrite();
+            ChildListWrites.RemoveChild(container, row);
+        }
+
+        internal void InsertListRow(VisualElement container, int slot, VisualElement row)
+        {
+            using var queued = QueueListWrite();
+            ChildListWrites.InsertAtSlot(container, slot, row);
+        }
+
+        internal void ClearListRows(VisualElement container)
+        {
+            using var queued = QueueListWrite();
+            ChildListWrites.ClearQueued(container);
+        }
+
+        // Puts parent's layout list back in its live list's order: recorded behind the pass's writes where the
+        // gate above has it recorded, since those writes decide that order, and made at once otherwise.
+        internal void Realign(VisualElement parent)
+        {
+            if (_ctx.DeferDrainLayoutEffects && ChildListWrites.RecordRealign(parent)) return;
+            ChildLayoutOrder.RebuildInLiveOrder(parent);
+        }
+
+        // A presence's host write on element: an exit or enter start, or a PopLayout pin or its restore. Recorded behind
+        // the pass's earlier writes and run as the pass applies them, and run at once where no pass is recording. A
+        // recorded one is dropped where element is cleaned after it was recorded, as a held patch is, and runs on the
+        // render lane it was recorded on. What it throws is captured from owner.
+        internal void WritePresence(ComponentFiber? owner, VisualElement element, System.Action write)
+        {
+            var serial = _ctx.CleanupSerial;
+            var lane = FiberWorkLoop.RenderLane;
+            void Apply()
+            {
+                if (_ctx.CleanedSince(element, serial)) return;
+                var applying = FiberWorkLoop.RenderLane;
+                FiberWorkLoop.RenderLane = lane;
+                try
+                {
+                    write();
+                }
+                finally
+                {
+                    FiberWorkLoop.RenderLane = applying;
+                }
+            }
+            if (!ChildListWrites.RecordPresence(owner, Apply)) write();
+        }
+
         // Ends the pass's recording where FinishPass starts: what the pass recorded goes to the live lists, whether its
-        // walk returned or threw. A slice that parked holds its patch writes for the slice that completes the pass.
-        internal void EndRecordedPass(bool parked = false)
-            => ChildListWrites.EndRecording(_ctx.Pass, parked,
-                !parked && _ctx.ParkedDiffParents.Count == 0);
+        // walk returned or threw. A render that parked holds its patch writes until its diff completes (HeldPatches).
+        // finishing is the reconciler whose FinishPass this is.
+        internal void EndRecordedPass(Reconciler finishing)
+        {
+            if (_ctx.Pass.Recording) _ctx.HeldPatches.Exchange(_ctx.Pass, finishing);
+            ChildListWrites.EndRecording(_ctx.Pass);
+        }
 
         // A Suspense's hide of one of its outermost host elements.
         internal void Hide(VisualElement element)
@@ -190,8 +252,14 @@ namespace Velvet
             fiber.MountSlotCount = count;
         }
 
-        // A change in the number of rows an inline fiber holds, and the slots it moves (FiberCommitWork).
-        internal void ShiftRows(ComponentFiber fiber, int delta) => FiberCommitWork.PropagateInlineSlotShift(fiber, delta);
+        // A change in the number of rows an inline fiber holds, and the slots it moves, or a change in which rows they are
+        // where their number stays (FiberCommitWork).
+        internal void CloseRows(ComponentFiber fiber, in FiberCommitWork.RowCountWindow rows)
+        {
+            var delta = rows.UnshiftedChange;
+            FiberCommitWork.PropagateInlineSlotShift(fiber, delta, rows.PortalDrift);
+            if (delta == 0) rows.KeepPortalEnds(fiber);
+        }
 
         // A change in the length of a Portal's range on target, and the ranges and fibers behind it.
         internal void ShiftBehindPortalRange(VisualElement target, VisualElement placeholder, PortalSlotInfo changed, int delta)

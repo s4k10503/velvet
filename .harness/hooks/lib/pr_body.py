@@ -69,7 +69,7 @@ SUBCOMMAND_FLAGS = {
         {"-d", "-m", "-r", "-s"},
     ),
     ("pr", "review"): (
-        {"--body", "--body-file", "--repo", "-F", "-R", "-b"},
+        {"--attach", "--body", "--body-file", "--repo", "-F", "-R", "-b"},
         {"-a", "-c", "-r"},
     ),
     ("pr", "close"): (

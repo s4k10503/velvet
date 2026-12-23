@@ -20,7 +20,10 @@ namespace Velvet.Tests
     /// nested-update limit throws nothing; a ScrollToItem made there still reaches its item once the content is laid
     /// out. What a range's rows mount, the updates their layout effects make and the fallback a row's boundary shows
     /// for an error one throws render before the scroll that rendered them returns. A list its host renders again
-    /// places its new rows inside that render, where the host's layout effect reads them.
+    /// places its new rows inside that render, where the host's layout effect reads them, and a row that render
+    /// brings in reads the container's rows in its own layout effect, where that effect runs only once the pass
+    /// has placed the row. A component rendered after the list in the same pass reads the rows the pass has not
+    /// replaced yet.
     /// </summary>
     [TestFixture]
     internal sealed class VirtualListScrollPlacementTests
@@ -44,6 +47,9 @@ namespace Velvet.Tests
                 (new VisualElement(), 0, new VelvetTaskCompletionSource<string>(), null, new[] { "a" }, false);
             (s_otherList, s_written, s_rowRead, s_renderedInside, s_rowRenders, s_scrollTargets) =
                 (null, null, null, null, 0, new[] { 49, 50 });
+            s_rowsSeenByRow = null;
+            s_rowElementsSeenByRow = null;
+            s_rowsSeenInRender = null;
             s_kicksServed = 0;
             s_onKick = null;
         }
@@ -353,6 +359,161 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(s_rowsSeenInLayout, Is.EqualTo("a1,b1"));
+        }
+
+        private static string s_rowsSeenByRow;
+        private static VisualElement[] s_rowElementsSeenByRow;
+
+        // Reads the rows standing in its list's visible container in its layout effect.
+        [Component]
+        private static VNode RowReadingItsContainerRows(string item)
+        {
+            Hooks.UseLayoutEffect((Func<Action>)(() =>
+            {
+                s_rowElementsSeenByRow = s_ownList?.contentContainer.ElementAt(1).Children().ToArray();
+                s_rowsSeenByRow = s_ownList == null
+                    ? null
+                    : string.Join(",", s_ownList.contentContainer.ElementAt(1).Query<Label>().ToList().Select(row => row.text));
+                return null;
+            }), Array.Empty<object>());
+            return V.Label(name: item, text: item);
+        }
+
+        // Renders a list whose items change with its version, each item a row that reads its container as it mounts.
+        [Component]
+        private static VNode ListHostWithRowsReadingTheirContainer()
+        {
+            var (version, setVersion) = Hooks.UseState(0);
+            s_setVersion = setVersion;
+            return V.VirtualList(new[] { "a" + version, "b" + version }, item => item, itemHeight: 50f,
+                renderer: item => V.Component<string>(RowReadingItsContainerRows, item, key: item), overscan: 0);
+        }
+
+        // GREEN_ON_BASE(characterization): the base already places a re-rendered list's new rows before a new row's layout effect reads its container.
+        [Test]
+        public void Given_AListItsHostRendersAgainWithAViewport_When_ANewRowsLayoutEffectRuns_Then_ItReadsTheNewRows()
+        {
+            // Arrange
+            s_ownList = null;
+            using var mounted = V.Mount(_root, V.Component(ListHostWithRowsReadingTheirContainer, key: "host"));
+            s_ownList = List;
+            SetViewport(mounted, List, 200f);
+            s_setVersion.Invoke(1);
+
+            // Act
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(s_rowsSeenByRow, Is.EqualTo("a1,b1"));
+        }
+
+        private static string s_rowsSeenInRender;
+
+        // Reads the rows standing in its list's visible container as it renders.
+        [Component]
+        private static VNode RenderReadingListRows(int version)
+        {
+            s_rowsSeenInRender = s_ownList == null
+                ? null
+                : string.Join(",", s_ownList.contentContainer.ElementAt(1).Children().Cast<Label>().Select(row => row.text));
+            return V.Label(text: version.ToString());
+        }
+
+        // Renders a list whose items change with its version, and after it a component that reads the list's rows.
+        [Component]
+        private static VNode ListHostWithAReaderAfterTheList()
+        {
+            var (version, setVersion) = Hooks.UseState(0);
+            s_setVersion = setVersion;
+            return V.Div(children: new VNode[]
+            {
+                V.VirtualList(new[] { "a" + version, "b" + version }, item => item, itemHeight: 50f,
+                    renderer: item => V.Label(name: item, text: item), overscan: 0),
+                V.Component<int>(RenderReadingListRows, version, key: "reader"),
+            });
+        }
+
+        [Test]
+        public void Given_AListItsHostRendersAgain_When_AComponentAfterTheListRenders_Then_ItReadsTheRowsStillShown()
+        {
+            // Arrange
+            s_ownList = null;
+            using var mounted = V.Mount(_root, V.Component(ListHostWithAReaderAfterTheList, key: "host"));
+            s_ownList = List;
+            SetViewport(mounted, List, 200f);
+            s_setVersion.Invoke(1);
+            mounted.FlushStateForTest();
+            s_setVersion.Invoke(2);
+
+            // Act
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(s_rowsSeenInRender, Is.EqualTo("a1,b1"));
+        }
+
+        [Component]
+        private static VNode ListHostThatEmptiesBeforeAReader()
+        {
+            var (version, setVersion) = Hooks.UseState(0);
+            s_setVersion = setVersion;
+            return V.Div(children: new VNode[]
+            {
+                V.VirtualList(version < 2 ? new[] { "a" + version, "b" + version } : Array.Empty<string>(), item => item,
+                    itemHeight: 50f, renderer: item => V.Label(name: item, text: item), overscan: 0),
+                V.Component<int>(RenderReadingListRows, version, key: "reader"),
+            });
+        }
+
+        [Test]
+        public void Given_AListItsHostRendersEmpty_When_AComponentAfterTheListRenders_Then_ItReadsTheRowsStillShown()
+        {
+            // Arrange
+            s_ownList = null;
+            using var mounted = V.Mount(_root, V.Component(ListHostThatEmptiesBeforeAReader, key: "host"));
+            s_ownList = List;
+            SetViewport(mounted, List, 200f);
+            s_setVersion.Invoke(1);
+            mounted.FlushStateForTest();
+            s_setVersion.Invoke(2);
+
+            // Act
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(s_rowsSeenInRender, Is.EqualTo("a1,b1"));
+        }
+
+        private static VNode[] ListWithRowsReadingTheirContainer(int version)
+            => new VNode[]
+            {
+                V.VirtualList(new[] { "a" + version, "b" + version }, item => item, itemHeight: 50f,
+                    renderer: item => V.Component<string>(RowReadingItsContainerRows, item, key: item), overscan: 0),
+            };
+
+        // A bare Reconcile records its writes with no wave to hold the rows' effects back. The rows are compared as
+        // elements, since a row's own label is not under it yet as its layout effect runs.
+        // GREEN_ON_BASE(characterization): the base places a list's new rows at once, ahead of their layout effects.
+        [Test]
+        public void Given_APassOutsideAWave_When_ANewRowsLayoutEffectRuns_Then_ItFindsTheNewRowsInTheList()
+        {
+            // Arrange
+            s_ownList = null;
+            using var reconciler = new Reconciler();
+            var empty = ListWithRowsReadingTheirContainer(0);
+            reconciler.Reconcile(_root, Array.Empty<VNode>(), empty);
+            s_ownList = List;
+            typeof(FiberVirtualListController)
+                .GetField("_viewportHeight", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(reconciler.Context.VirtualListControllers[List], 200f);
+            var first = ListWithRowsReadingTheirContainer(1);
+            reconciler.Reconcile(_root, empty, first);
+
+            // Act
+            reconciler.Reconcile(_root, first, ListWithRowsReadingTheirContainer(2));
+
+            // Assert
+            Assert.That(s_rowElementsSeenByRow, Is.EqualTo(List.contentContainer.ElementAt(1).Children().ToArray()));
         }
 
         // GREEN_ON_BASE(characterization): the base renders each scroll's range where the scroll is made, so nothing

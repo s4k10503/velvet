@@ -2165,39 +2165,25 @@ namespace Velvet
             FiberAsyncResource<T> resource;
             if (index >= slots.Count)
             {
-                resource = NewAsyncResource<T>(resourceKey, onCompleted);
+                resource = new FiberAsyncResource<T>(resourceKey)
+                {
+                    OnCompleted = onCompleted,
+                    StartedByTransition = FiberWorkLoop.IsRenderingTransitionLane,
+                };
                 slots.Add(resource);
                 resource.Start(factory);
             }
             else
             {
                 var existing = slots[index];
-                // A resource a given-up pass read is retired before any reuse below, so this render reads
-                // again instead of taking the settled resource back.
-                var retired = existing != null && fiber.RetireAsyncResourceOfAGivenUpPass(existing);
                 // AreEqualObjects, not AreEqual: ResourceKey is declared object, which is exactly the
                 // erasure the comment over AreEqualObjects warns against.
                 // The StrictMode re-run of the render that read this resource is the same attempt, and React's
                 // second invocation keeps the thenable the first one tracked, whatever key it passes.
-                if (!retired && existing is FiberAsyncResource<T> typed
+                if (existing is FiberAsyncResource<T> typed
                     && (ObjectIs.AreEqualObjects(typed.ResourceKey, resourceKey) || IsStrictDiagnosticPass(fiber)))
                 {
                     resource = typed;
-                }
-                else if (retired)
-                {
-                    var restoredAfterRetire = fiber.RestoreOrRetireAsync<T>(index, null, resourceKey);
-                    if (restoredAfterRetire != null && !fiber.RetireAsyncResourceOfAGivenUpPass(restoredAfterRetire))
-                    {
-                        resource = restoredAfterRetire;
-                        slots[index] = restoredAfterRetire;
-                    }
-                    else
-                    {
-                        resource = NewAsyncResource<T>(resourceKey, onCompleted);
-                        slots[index] = resource;
-                        resource.Start(factory);
-                    }
                 }
                 else
                 {
@@ -2214,14 +2200,18 @@ namespace Velvet
                     }
 #endif
                     var restored = fiber.RestoreOrRetireAsync<T>(index, existing, resourceKey);
-                    if (restored != null && !fiber.RetireAsyncResourceOfAGivenUpPass(restored))
+                    if (restored != null)
                     {
                         resource = restored;
                         slots[index] = restored;
                     }
                     else
                     {
-                        resource = NewAsyncResource<T>(resourceKey, onCompleted);
+                        resource = new FiberAsyncResource<T>(resourceKey)
+                        {
+                            OnCompleted = onCompleted,
+                            StartedByTransition = FiberWorkLoop.IsRenderingTransitionLane,
+                        };
                         slots[index] = resource;
                         resource.Start(factory);
                     }
@@ -2240,13 +2230,6 @@ namespace Velvet
                     throw FiberSuspendSignal.Instance;
             }
         }
-
-        private static FiberAsyncResource<T> NewAsyncResource<T>(object resourceKey, Action onCompleted)
-            => new(resourceKey)
-            {
-                OnCompleted = onCompleted,
-                StartedByTransition = FiberWorkLoop.IsRenderingTransitionLane,
-            };
 
         #endregion
 

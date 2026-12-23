@@ -99,6 +99,137 @@ namespace Velvet.Tests
             Assert.That((panned != (vertical ? 6f : 10f), Offset()), Is.EqualTo((true, vertical ? 6f : 10f)));
         }
 
+        [TestCase("animate-shimmer", "bg-gradient-to-r")]
+        [TestCase("animate-gradient", "bg-gradient-to-r")]
+        [TestCase("animate-shimmer", "bg-gradient-to-b")]
+        public void Given_APositionClassAddedMidPan_When_ThePanStops_Then_ThePannedAxisTakesIt(
+            string loop, string direction)
+        {
+            // Arrange — the pan has written a frame before the class arrives and another after it.
+            var gradient = "w-[100px] h-[40px] to-blue-500 " + direction;
+            s_classFor = step => step == 1 ? gradient + " " + loop
+                : step == 2 ? gradient + " " + loop + " bg-position-[7px_8px]"
+                : step == 3 ? gradient + " bg-position-[7px_8px]" : gradient;
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderCard));
+            Step(1);
+            ForcePanelUpdate(Card.panel);
+            _mounted.Root.Reconciler.Context.AnimationBindings.TryGetValue(Card, out var binding);
+            StyleAnimateDriver.ApplyFrame(Card, binding, 0f);
+            Step(2);
+            StyleAnimateDriver.ApplyFrame(Card, binding, 0f);
+
+            // Act
+            Step(3);
+
+            // Assert
+            Assert.That(direction == "bg-gradient-to-b"
+                    ? Card.style.backgroundPositionY.value.offset.value
+                    : Card.style.backgroundPositionX.value.offset.value,
+                Is.EqualTo(direction == "bg-gradient-to-b" ? 8f : 7f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base writes the class straight to the axis, which no frame has taken.
+        [Test]
+        public void Given_APositionClassAddedBeforeThePansFirstFrame_When_ThePanStops_Then_ThePannedAxisTakesIt()
+        {
+            // Arrange
+            s_classFor = step => step == 1 ? GradientBase + " animate-shimmer"
+                : step == 2 ? GradientBase + " animate-shimmer bg-position-[7px_8px]"
+                : GradientBase + " bg-position-[7px_8px]";
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderCard));
+            Step(1);
+            Step(2);
+
+            // Act
+            Step(3);
+
+            // Assert
+            Assert.That(Card.style.backgroundPositionX.value.offset.value, Is.EqualTo(7f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base writes both axes at once, the one the pan does not drive included.
+        [TestCase("bg-gradient-to-r")]
+        [TestCase("bg-gradient-to-b")]
+        public void Given_APositionClassAddedMidPan_When_Patched_Then_TheOtherAxisTakesItAtOnce(string direction)
+        {
+            // Arrange
+            var gradient = "w-[100px] h-[40px] to-blue-500 " + direction;
+            s_classFor = step => step == 1 ? gradient + " animate-shimmer"
+                : gradient + " animate-shimmer bg-position-[7px_8px]";
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderCard));
+            Step(1);
+
+            // Act
+            Step(2);
+
+            // Assert
+            Assert.That(direction == "bg-gradient-to-b"
+                    ? Card.style.backgroundPositionX.value.offset.value
+                    : Card.style.backgroundPositionY.value.offset.value,
+                Is.EqualTo(direction == "bg-gradient-to-b" ? 7f : 8f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base writes every position class straight to the axis.
+        [Test]
+        public void Given_AnImportantPositionClassAddedMidPan_When_Patched_Then_ThePannedAxisTakesItAtOnce()
+        {
+            // Arrange
+            s_classFor = step => step == 1 ? GradientBase + " animate-shimmer"
+                : GradientBase + " animate-shimmer !bg-position-[7px_8px]";
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderCard));
+            Step(1);
+            ForcePanelUpdate(Card.panel);
+            _mounted.Root.Reconciler.Context.AnimationBindings.TryGetValue(Card, out var binding);
+            StyleAnimateDriver.ApplyFrame(Card, binding, 0f);
+
+            // Act
+            Step(2);
+
+            // Assert
+            Assert.That(Card.style.backgroundPositionX.value.offset.value, Is.EqualTo(7f));
+        }
+
+        [Test]
+        public void Given_AnImportantPositionClassRemovedBeforeTheNextFrame_When_ThePanStops_Then_ItDoesNotStay()
+        {
+            // Arrange
+            s_classFor = step => step == 1 ? GradientBase + " animate-shimmer"
+                : step == 2 ? GradientBase + " animate-shimmer !bg-position-[7px_8px]"
+                : step == 3 ? GradientBase + " animate-shimmer" : GradientBase;
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderCard));
+            Step(1);
+            Step(2);
+            Step(3);
+
+            // Act
+            Step(4);
+
+            // Assert
+            Assert.That(Card.style.backgroundPositionX.keyword, Is.EqualTo(StyleKeyword.Null));
+        }
+
+        [Test]
+        public void Given_APositionClassRemovedMidPan_When_ThePanStops_Then_ItDoesNotComeBack()
+        {
+            // Arrange — the class is on the element before the pan starts, so the pan holds its value.
+            s_classFor = step => step == 1 ? GradientBase + " bg-position-[7px_8px]"
+                : step == 2 ? GradientBase + " bg-position-[7px_8px] animate-shimmer"
+                : step == 3 ? GradientBase + " animate-shimmer" : GradientBase;
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderCard));
+            Step(1);
+            Step(2);
+            ForcePanelUpdate(Card.panel);
+            _mounted.Root.Reconciler.Context.AnimationBindings.TryGetValue(Card, out var binding);
+            Step(3);
+            StyleAnimateDriver.ApplyFrame(Card, binding, 0f);
+
+            // Act
+            Step(4);
+
+            // Assert
+            Assert.That(Card.style.backgroundPositionX.keyword, Is.EqualTo(StyleKeyword.Null));
+        }
+
         [Test]
         public void Given_SizingWrittenFromOutsideDuringAShimmer_When_TheShimmerStops_Then_TheLaterWriteStands()
         {

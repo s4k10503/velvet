@@ -394,33 +394,6 @@ namespace Velvet
         // different key, and an unmount, dispose it.
         private Dictionary<int, IFiberAsyncResource>? _stashedAsync;
 
-        // Resources a pass that was given up whole read, in this fiber's slots or its stash. That pass never
-        // committed them, so a settled one is not taken back by a later render: RetireAsyncResourceOfAGivenUpPass
-        // disposes it and the render reads again. A pending one is kept, since its completion is what asks for
-        // the retry, and the mark stays on it until a render would take it back settled.
-        private HashSet<IFiberAsyncResource>? _asyncResourcesOfGivenUpPasses;
-
-        internal void MarkAsyncResourcesOfGivenUpPass()
-        {
-            if (AsyncSlots.Count == 0 && _stashedAsync == null) return;
-            _asyncResourcesOfGivenUpPasses ??= new HashSet<IFiberAsyncResource>();
-            for (var i = 0; i < AsyncSlots.Count; i++)
-            {
-                if (AsyncSlots[i] != null) _asyncResourcesOfGivenUpPasses.Add(AsyncSlots[i]);
-            }
-            if (_stashedAsync == null) return;
-            foreach (var stashed in _stashedAsync.Values) _asyncResourcesOfGivenUpPasses.Add(stashed);
-        }
-
-        internal bool RetireAsyncResourceOfAGivenUpPass(IFiberAsyncResource resource)
-        {
-            if (_asyncResourcesOfGivenUpPasses == null) return false;
-            if (resource.Status == FiberAsyncResourceStatus.Pending) return false;
-            if (!_asyncResourcesOfGivenUpPasses.Remove(resource)) return false;
-            resource.Dispose();
-            return true;
-        }
-
         // Replaces the slot's resource, which presented another key than the one now asked for. Returns the stashed
         // resource of that key when there is one; otherwise null, and the caller starts a new one.
         internal FiberAsyncResource<T>? RestoreOrRetireAsync<T>(int index, IFiberAsyncResource? existing, object key)
@@ -478,7 +451,6 @@ namespace Velvet
                 AsyncSlots[i]?.Dispose();
             }
             AsyncSlots.Clear();
-            _asyncResourcesOfGivenUpPasses?.Clear();
             _asyncSlotCursor = 0;
         }
 
@@ -1209,6 +1181,7 @@ namespace Velvet
                 CarriedEarlierCaptures = null;
                 CatchUnreported = false;
                 CatchReportedFromCarry = false;
+                RemountsFallback = false;
             }
         }
 
@@ -1226,6 +1199,15 @@ namespace Velvet
         // suspends discards the report, and the boundary then owes it again rather than forgetting the catch
         // (GeneralPathReconciler.ForgetCatchesOfTheDiscardedPrimary).
         internal bool CatchReportedFromCarry { get; set; }
+
+        // Set where the rows this boundary shows are not those of the fallback it renders next: a catch whose walk was
+        // given up, and a capture or an error of the swap caught since. The render that shows that fallback unmounts
+        // them first (BoundaryRemounts.Open, FiberErrorBoundary.UnmountForTheFallback). Clearing CaughtError clears it.
+        internal bool RemountsFallback { get; set; }
+
+        // The fibers of a fallback whose walk was given up that its reads resolve through, registered nowhere until
+        // the next fallback mounts or the boundary resets (BoundaryRemounts.TakeFallbackDown).
+        internal List<ComponentRegistry.InlineEntry>? HeldFallback { get; set; }
 
         // Errors a commit's effects and refs threw below this boundary, queued by CommitErrors.Capture and taken by
         // the boundary's next render (FiberErrorBoundary.OutputOf), in the order they were captured.

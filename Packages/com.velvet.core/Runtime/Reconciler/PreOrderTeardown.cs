@@ -230,7 +230,13 @@ namespace Velvet
             else if (portal.Target != null)
             {
                 var rows = _rendered.Of(portal.Target);
-                for (var slot = portal.SlotStart; slot < portal.SlotStart + portal.SlotLength && slot < rows.Count; slot++)
+                // The rows are the target as the cache first read it, so the range is located in that list by its ends,
+                // where they stand there in order as PortalRangeTable.Resolve asks: a cleanup the walk ran can have
+                // shifted the live range, and reading that start against this list would skip the range's first row.
+                var first = _rendered.IndexIn(portal.Target, portal.First!);
+                var inOrder = first >= 0 && _rendered.IndexIn(portal.Target, portal.Last!) >= first;
+                var start = inOrder ? _rendered.SlotIn(portal.Target, portal.First!) : portal.SlotStart;
+                for (var slot = start; slot < start + portal.SlotLength && slot < rows.Count; slot++)
                 {
                     var row = rows[slot];
                     Visit(Ctx.ZLayerPlaceholders.TryGetValue(row, out var real) ? real : row);

@@ -114,6 +114,8 @@
    both order guards (the property-set containment rule and Tailwind's property order, which puts
    background-size before background-position) require the position utilities to be declared later. */
 .bg-bottom { background-position: bottom; }
+.bg-bottom-left { background-position: left bottom; }
+.bg-bottom-right { background-position: right bottom; }
 .bg-center { background-position: center; }
 .bg-left { background-position: left; }
 .bg-left-bottom { background-position: left bottom; }
@@ -122,3 +124,5 @@
 .bg-right-bottom { background-position: right bottom; }
 .bg-right-top { background-position: right top; }
 .bg-top { background-position: top; }
+.bg-top-left { background-position: left top; }
+.bg-top-right { background-position: right top; }

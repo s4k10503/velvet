@@ -11,7 +11,8 @@ namespace Velvet.Tests
     /// Pins how a container's deletion of a row holding a Portal splits what removing the Portal does
     /// (<c>DeletionCommit.DetachPortals</c>): its range leaves the model where the deletion decides, so a row
     /// the walk reaches afterwards reads the slots the removal leaves, and its world-space host is destroyed once the
-    /// pass has applied its recorded writes, after the renders of the walk.
+    /// pass has applied its recorded writes, after the renders of the walk. What the row holds beside the Portal is
+    /// cleaned up with the row.
     /// </summary>
     [TestFixture]
     internal sealed class PortalDeletionAtApplyTests
@@ -302,6 +303,29 @@ namespace Velvet.Tests
 
             // Assert — a row that held no callback to begin with is not fewer
             Assert.That(CallbackRegistryProbe.BubbleUpCallbackCount(row) < before, Is.True);
+        }
+
+        // GREEN_ON_BASE(characterization): the base cleans up the whole deleted row, what sits beside a Portal included.
+        [Test]
+        public void Given_ADeletedRowHoldingAHoveredElementBesideAPortal_When_ThePassEnds_Then_TheHoveredElementKeepsNoManipulator()
+        {
+            // Arrange
+            var container = new VisualElement();
+            using var reconciler = new Reconciler();
+            var before = new VNode[]
+            {
+                V.Div(children: new VNode[] { V.Portal(new VisualElement(), new VNode[] { V.Div() }), RowOf("hover") }),
+            };
+            reconciler.Reconcile(container, Array.Empty<VNode>(), before);
+            var hovered = container.Q<VisualElement>("hovered");
+            var manipulators = reconciler.Context.VariantManipulators;
+            var attached = manipulators.ContainsKey(hovered);
+
+            // Act
+            reconciler.Reconcile(container, before, new VNode[] { null });
+
+            // Assert — an element that never had a manipulator reads as one that keeps it
+            Assert.That(!attached || manipulators.ContainsKey(hovered), Is.False);
         }
 
         // GREEN_ON_BASE(refactor): the base takes down in the walk every removal that holds a Portal, wherever its target is.

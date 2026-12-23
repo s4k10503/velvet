@@ -30,7 +30,7 @@ namespace Velvet
     // Out-of-flow children (position: absolute) are excluded from the walk via StyleOutOfFlowChild, the same
     // way gap / divide exclude them. This is a deliberate deviation from literal CSS `> *` (which DOES match
     // an absolute child): the wrapped utility is arbitrary and may target margin / position, the exact write
-    // that would corrupt a GeneralPathReconciler.PinExitingChildOutOfFlow ghost's frozen compensated position
+    // that would corrupt a PresencePopLayoutPin.Pin ghost's frozen compensated position
     // — the risk gap / divide were built to avoid. A mid-exit ghost keeps whatever [&>*]: payload it carried
     // while still in flow, frozen through its exit.
     //

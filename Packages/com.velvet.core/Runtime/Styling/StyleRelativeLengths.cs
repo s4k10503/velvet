@@ -332,7 +332,7 @@ namespace Velvet
             => element.resolvedStyle.flexDirection is FlexDirection.Row or FlexDirection.RowReverse;
 
         // Holds the transitions of an element and of the box it is laid out as at zero duration and delay until
-        // Release, so a re-measure lands rather than animating. GeneralPathReconciler.RestorePopLayoutChildToFlow
+        // Release, so a re-measure lands rather than animating. PresencePopLayoutPin.Restore
         // suspends the same way; zero rather than Null, so a transition a class declares is held as well as an
         // inline one. The saved lists are copies, so nothing the engine does to the list an inline value was read
         // from reaches what is restored (RelativeLengthPanelTests' inline-duration case).

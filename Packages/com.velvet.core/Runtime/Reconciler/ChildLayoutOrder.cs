@@ -20,6 +20,17 @@ namespace Velvet
         // MUTANT_SURVIVES(unreachable): EngineMemberResolutionTests holds that each of these resolves.
         internal static bool Available => s_node != null && s_clear != null && s_insert != null;
 
+        // Puts parent's layout list back in the order its live list holds as this runs.
+        internal static void RebuildInLiveOrder(VisualElement parent)
+        {
+            var order = new List<VisualElement>(parent.hierarchy.childCount);
+            for (var i = 0; i < parent.hierarchy.childCount; i++)
+            {
+                order.Add(parent.hierarchy[i]);
+            }
+            Rebuild(parent, order);
+        }
+
         // Lays parent's children out in order, a permutation of parent's own children.
         internal static void Rebuild(VisualElement parent, IReadOnlyList<VisualElement> order)
         {

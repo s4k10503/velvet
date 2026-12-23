@@ -323,6 +323,12 @@ namespace Velvet
                 return false;
             }
 
+            {
+                var position = StyleBackgroundPositionValueParser.TryParseBackgroundShorthandBracket(
+                    prefix, valueSpan, negate, hint, out result);
+                if (position.HasValue) return position.Value;
+            }
+
             // Color-capable prefixes (text-/bg-/border-): a non-null result is returned as-is; null means
             // not claimed as a color → fall through to the length-based path (text-/border- with a non-color
             // value). bg- is color-only, so a non-color bg- value rejects (false) and the call site falls
@@ -3896,7 +3902,7 @@ namespace Velvet
         private static void ResolveAndApplyCore(VisualElement element, ArbitraryProperty property, LayerMap map)
         {
             if (!IsFilter(property) && property != ArbitraryProperty.FilterCustom
-                && TryWinningLayer(map, property, out var measured) && measured.Expression != null)
+                && TryWinningLayer(map, property, out var measured) && measured.Measured)
             {
                 map.RelativePoll ??= new RelativeLengthPoll(element, ReresolveRelativeLengths);
             }
@@ -3973,7 +3979,7 @@ namespace Velvet
             s_relativeWinners.Clear();
             foreach (var property in map.Keys)
             {
-                if (!IsFilter(property) && TryWinningLayer(map, property, out var style) && style.Expression != null)
+                if (!IsFilter(property) && TryWinningLayer(map, property, out var style) && style.Measured)
                 {
                     s_relativeWinners.Add(property);
                 }
@@ -5041,16 +5047,28 @@ namespace Velvet
 
         private static void WriteBackgroundPosition(VisualElement element, in ArbitraryStyle style)
         {
+            // The keyword layer is an unresolved var()'s initial, written as CSS's 0% 0% rather than as the engine's
+            // Initial keyword.
             if (style.Keyword != StyleKeyword.Undefined)
             {
-                element.style.backgroundPositionX = new StyleBackgroundPosition(style.Keyword);
-                element.style.backgroundPositionY = new StyleBackgroundPosition(style.Keyword);
+                StyleAnimateDriver.WriteBackgroundPosition(element, new BackgroundPosition(BackgroundPositionKeyword.Left),
+                    new BackgroundPosition(BackgroundPositionKeyword.Top));
                 return;
             }
-            element.style.backgroundPositionX = new BackgroundPosition(style.PositionXKeyword,
-                new Length(style.Value, style.Unit));
-            element.style.backgroundPositionY = new BackgroundPosition(style.PositionYKeyword,
-                new Length(style.Value2, style.Unit2));
+            var x = new Length(style.Value, style.Unit);
+            var y = new Length(style.Value2, style.Unit2);
+            if (style.Expression != null)
+            {
+                if (!StyleRelativeLengths.TryMeasure(element, style.Expression, out var measured)) return;
+                x = new Length(measured);
+            }
+            if (style.Expression2 != null)
+            {
+                if (!StyleRelativeLengths.TryMeasure(element, style.Expression2, out var measured)) return;
+                y = new Length(measured);
+            }
+            StyleAnimateDriver.WriteBackgroundPosition(element,
+                new BackgroundPosition(style.PositionXKeyword, x), new BackgroundPosition(style.PositionYKeyword, y));
         }
 
         // A transform origin the element measures takes its percentages of the element's own box.
@@ -5184,8 +5202,7 @@ namespace Velvet
                     element.style.transformOrigin = StyleKeyword.Null;
                     return true;
                 case ArbitraryProperty.BackgroundPosition:
-                    element.style.backgroundPositionX = StyleKeyword.Null;
-                    element.style.backgroundPositionY = StyleKeyword.Null;
+                    StyleAnimateDriver.WriteBackgroundPosition(element, StyleKeyword.Null, StyleKeyword.Null);
                     return true;
                 case ArbitraryProperty.Opacity:
                     MotionOpacity.WriteTransitioned(element, StyleKeyword.Null);
@@ -5331,7 +5348,7 @@ namespace Velvet
                     or ArbitraryProperty.TransitionTimingFunction
                     or ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY or ArbitraryProperty.Translate
                     or ArbitraryProperty.Scale or ArbitraryProperty.ScaleX or ArbitraryProperty.ScaleY
-                    or ArbitraryProperty.Flex
+                    or ArbitraryProperty.Flex or ArbitraryProperty.BackgroundPosition
                 || IsFilter(property)
                 || ColorSetters.ContainsKey(property) || FloatSetters.ContainsKey(property)
                 || PropertySetters.ContainsKey(property) || RadiusCornersOf.ContainsKey(property);

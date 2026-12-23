@@ -81,6 +81,74 @@ namespace Velvet.Tests
                 "write the child list through HostCommitQueue");
         }
 
+        private static bool WritesAnElementsStyle(MethodReference callee)
+            => callee.DeclaringType.FullName == "UnityEngine.UIElements.IStyle"
+                && callee.Name.StartsWith("set_", StringComparison.Ordinal);
+
+        [Test]
+        public void Given_GeneralPathReconciler_When_ItsCallsAreRead_Then_ItWritesNoElementsStyle()
+        {
+            // Arrange
+            using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
+            var types = runtime.GetTypes()
+                .Where(type => IsOrIsInside(type, typeof(GeneralPathReconciler).FullName!)).ToList();
+
+            // Act
+            var missing = types.Count == 0
+                ? new[] { "missing: " + typeof(GeneralPathReconciler).FullName } : Enumerable.Empty<string>();
+            var offenders = types
+                .SelectMany(type => type.Methods)
+                .Where(method => method.HasBody)
+                .SelectMany(method => method.Body.Instructions
+                    .Select(instruction => instruction.Operand as MethodReference)
+                    .Where(callee => callee != null && WritesAnElementsStyle(callee))
+                    .Select(callee => $"{method.DeclaringType.FullName}.{method.Name} calls "
+                        + $"IStyle.{callee!.Name}"))
+                .Distinct()
+                .OrderBy(line => line);
+
+            // Assert — a reconciler that moved or was renamed would scan as clean, so its absence is reported in
+            // the same text.
+            Assert.That(string.Join("\n", missing.Concat(offenders)), Is.Empty,
+                "write an element's style through the commit, not in the walk");
+        }
+
+        // Writers outside the walkers that the walk reaches: the VirtualList's visible-container rebuild and the
+        // z-layer realign. Neither may call its writer directly; each goes through the commit queue.
+        private static readonly (Type Type, string Method, Type Writer, string[] Writes)[] UnroutedWriters =
+        {
+            (typeof(FiberVirtualListController), "RebuildVisibleContainer", typeof(ChildListWrites),
+                new[] { nameof(ChildListWrites.Remove), nameof(ChildListWrites.InsertAtSlot) }),
+            // No name listed: any call to the layout-order writer counts.
+            (typeof(FiberZLayerCoordinator), "Realign", typeof(ChildLayoutOrder), Array.Empty<string>()),
+        };
+
+        [Test]
+        public void Given_TheVirtualListRebuildAndTheZLayerRealign_When_TheirCallsAreRead_Then_NeitherWritesItsListItself()
+        {
+            // Arrange
+            using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
+            var sites = UnroutedWriters.Select(site => (Site: site, Method: runtime.GetType(site.Type.FullName)
+                .Methods.SingleOrDefault(method => method.Name == site.Method && method.HasBody))).ToList();
+
+            // Act
+            var missing = sites.Where(site => site.Method == null)
+                .Select(site => "missing: " + site.Site.Type.Name + "." + site.Site.Method);
+            var offenders = sites.Where(site => site.Method != null)
+                .SelectMany(site => site.Method!.Body.Instructions
+                    .Select(instruction => instruction.Operand as MethodReference)
+                    .Where(callee => callee != null && callee.DeclaringType.FullName == site.Site.Writer.FullName
+                        && (site.Site.Writes.Length == 0 || site.Site.Writes.Contains(callee.Name)))
+                    .Select(callee => $"{site.Site.Type.Name}.{site.Site.Method} calls {callee!.DeclaringType.Name}.{callee.Name}"))
+                .Distinct()
+                .OrderBy(line => line);
+
+            // Assert — a writer that moved or was renamed would scan as clean, so its absence is reported in the
+            // same text.
+            Assert.That(string.Join("\n", missing.Concat(offenders)), Is.Empty,
+                "write the child list and the layout order through HostCommitQueue");
+        }
+
         private static bool IsOrIsInside(TypeDefinition type, string fullName)
         {
             for (var t = type; t != null; t = t.DeclaringType)
