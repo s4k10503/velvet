@@ -209,6 +209,17 @@ namespace Velvet
             return false;
         }
 
+        // Names `to` wherever a range on target ends at `from`, for a slot that changed its occupant.
+        internal void RenameEnds(VisualElement target, VisualElement from, VisualElement to)
+        {
+            if (!_rangesOn.TryGetValue(target, out var on)) return;
+            foreach (var entry in on.ByStart)
+            {
+                if (ReferenceEquals(entry.Info.First, from)) entry.Info = entry.Info with { First = to };
+                if (ReferenceEquals(entry.Info.Last, from)) entry.Info = entry.Info with { Last = to };
+            }
+        }
+
         // The end of the last range on target, or null where none is on it.
         internal int? LastEndOn(VisualElement target)
         {
