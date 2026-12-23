@@ -269,6 +269,7 @@ namespace Velvet
             _ctx.SharedReconcileDepth++;
             BoundaryCaughtSignal? caught;
             var walked = false;
+            var recorded = _ctx.Pass.Ops.Count;
             try
             {
                 caught = ReconcileChildren(parent, oldChildren, newChildren, frameBudgetMs, slotStart, slotLimit,
@@ -277,6 +278,13 @@ namespace Velvet
                 // wrapper-less component re-renders into) gets no post-children structural pass of its own.
                 NodePatcher.ApplyStructuralVariants(parent);
                 walked = true;
+            }
+            // Nothing in the walk caught it, so Owner's render does not become its PreviousTree: its next render
+            // diffs from the tree before this one, and its elements have to go on showing that tree.
+            catch (FiberSuspendSignal signal) when (ReferenceEquals(signal, FiberSuspendSignal.Instance))
+            {
+                DropOwnPatches(recorded);
+                throw;
             }
             finally
             {
@@ -416,6 +424,20 @@ namespace Velvet
             // FinishPass drops the suspend of a wave's pass that no root's render closes.
             FinishPass(reconciledInto: null, walked: true);
             ChildListWrites.VerifyTouched();
+        }
+
+        // Drops the patches recorded from index for elements of Owner's own output. Those of a component below Owner
+        // are written: that component's render has already become its PreviousTree.
+        private void DropOwnPatches(int from)
+        {
+            var pass = _ctx.Pass;
+            for (var i = from; i < pass.Ops.Count; i++)
+            {
+                var op = pass.Ops[i];
+                if (!ReconcilePass.IsPatch(op.Kind) || !ReferenceEquals(op.Fiber, Owner)) continue;
+                var patch = pass.Patches[op.Index];
+                if (patch.Patcher.TryAbandon(patch)) pass.Ops[i] = new ReconcilePass.Op { Kind = ReconcilePass.OpKind.Held };
+            }
         }
 
         private void TakeAbort()

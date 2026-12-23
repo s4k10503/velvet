@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
@@ -265,6 +268,107 @@ namespace Velvet.Tests
             Assert.That(keys, Is.EqualTo("1"));
         }
 
+        [Test]
+        public void Given_LabelsAheadOfARevealedPrimary_When_ATransitionSuspendsIt_Then_TheyKeepWhatTheyShowed()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(RowsAheadHostRender, key: "host"));
+
+            // Act
+            s_start.Invoke(() => s_setKey.Invoke(1));
+            FlushTwice(mounted);
+
+            // Assert — a pass that never reached the reader reads as a sentinel no screen can show
+            var shown = s_sources.Count == 1 ? Texts() : "reader-never-suspended:" + s_sources.Count;
+            Assert.That(shown, Is.EqualTo("row-0:0|row-1:0|value:0"));
+        }
+
+        [Test]
+        public void Given_LabelsAheadOfAReaderWithNoBoundary_When_ATransitionSuspendsIt_Then_TheyKeepWhatTheyShowed()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            using var mounted = V.Mount(_root, V.Component(RowsAheadNoBoundaryHostRender, key: "host"));
+
+            // Act
+            s_start.Invoke(() => s_setKey.Invoke(1));
+            FlushTwice(mounted);
+
+            // Assert — a pass that never reached the reader reads as a sentinel no screen can show
+            var shown = s_sources.Count == 1 ? Texts() : "reader-never-suspended:" + s_sources.Count;
+            Assert.That(shown, Is.EqualTo("row-0:0|row-1:0|value:0"));
+        }
+
+        [Test]
+        public void Given_ATextNodeATransitionGaveUp_When_AnUrgentUpdateUppercasesItsContainer_Then_ItShowsTheTextItKept()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(TextAheadHostRender, key: "host"));
+            s_start.Invoke(() => s_setKey.Invoke(1));
+            FlushTwice(mounted);
+
+            // Act
+            s_setTick.Invoke(1);
+            FlushTwice(mounted);
+
+            // Assert
+            Assert.That(Texts(), Is.EqualTo("ROW:0|value:0"));
+        }
+
+        [Test]
+        public void Given_AThemeGatedLabel_When_ATransitionGivesUpItsClassChange_Then_TheClassesKeptForTheThemeAreTheOldOnes()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(GatedAheadHostRender, key: "host"));
+            var label = _root.Q<Label>("gated");
+
+            // Act
+            s_start.Invoke(() => s_setKey.Invoke(1));
+            FlushTwice(mounted);
+
+            // Assert
+            var kept = mounted.Root.Reconciler.Context.VariantGateClasses[label].Reconciled;
+            Assert.That(string.Join(" ", kept), Is.EqualTo("dark:bg-black row-0"));
+        }
+
+        // GREEN_ON_BASE(characterization): the merge base writes every patch of a given-up pass; what this pins is
+        // that a Motion's stays written, since the walk has already recorded the classes it applies.
+        [Test]
+        public void Given_AMotionAheadOfARevealedPrimary_When_TheSuspendedTransitionCommits_Then_ItHoldsTheNewPose()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(MotionAheadHostRender, key: "host"));
+            s_start.Invoke(() => s_setKey.Invoke(1));
+            FlushTwice(mounted);
+
+            // Act
+            s_sources[0].TrySetResult(7);
+            FlushTwice(mounted);
+
+            // Assert
+            var pose = _root.Q<VisualElement>("posed").GetClasses().Where(name => name.StartsWith("opacity-"));
+            Assert.That(string.Join(" ", pose), Is.EqualTo("opacity-100"));
+        }
+
+        // GREEN_ON_BASE(characterization): the merge base writes every patch of a given-up pass; what this pins is
+        // that the patches of a component below the updated one stay written, since that component's render has
+        // already become its previous tree.
+        [Test]
+        public void Given_AChildComponentAheadOfARevealedPrimary_When_TheSuspendedTransitionCommits_Then_ItShowsTheNewKey()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(ChildAheadHostRender, key: "host"));
+            s_start.Invoke(() => s_setKey.Invoke(1));
+            FlushTwice(mounted);
+
+            // Act
+            s_sources[0].TrySetResult(7);
+            FlushTwice(mounted);
+
+            // Assert
+            Assert.That(Texts(), Is.EqualTo("child:1|value:7"));
+        }
+
         // GREEN_ON_BASE(characterization): the merge base already shows the fallback when an urgent update
         // suspends a revealed primary; what this pins is that only a transition's render declines.
         [Test]
@@ -473,6 +577,100 @@ namespace Velvet.Tests
                 return source.Task;
             }, key);
             return V.Div(refCallback: probedRef, children: new VNode[] { V.Label(text: "value:" + value) });
+        }
+
+        private static readonly Dictionary<string, MotionVariant> s_pose = new()
+        {
+            ["hidden"] = "opacity-0",
+            ["visible"] = "opacity-100",
+        };
+
+        private static VNode SuspendingBoundary(int key)
+            => V.Suspense(
+                fallback: V.Label(text: "loading"),
+                children: new VNode[] { V.Component(ReaderRender, key, key: "reader") });
+
+        private static int UseTransitionedKey()
+        {
+            var (key, setKey) = Hooks.UseState(0);
+            var (_, start) = Hooks.UseTransition();
+            s_setKey = setKey;
+            s_start = start;
+            return key;
+        }
+
+        [Component]
+        private static VNode RowsAheadHostRender()
+        {
+            var key = UseTransitionedKey();
+            return V.Fragment(children: new VNode[]
+            {
+                V.Label(text: "row-0:" + key),
+                V.Label(text: "row-1:" + key),
+                SuspendingBoundary(key),
+            });
+        }
+
+        [Component]
+        private static VNode RowsAheadNoBoundaryHostRender()
+        {
+            var key = UseTransitionedKey();
+            return V.Fragment(children: new VNode[]
+            {
+                V.Label(text: "row-0:" + key),
+                V.Label(text: "row-1:" + key),
+                V.Component(ReaderRender, key, key: "reader"),
+            });
+        }
+
+        [Component]
+        private static VNode TextAheadHostRender()
+        {
+            var key = UseTransitionedKey();
+            var (tick, setTick) = Hooks.UseState(0);
+            s_setTick = setTick;
+            return V.Fragment(children: new VNode[]
+            {
+                V.Div(className: tick == 1 ? "uppercase" : "", children: new VNode[] { V.Text("row:" + key) }),
+                SuspendingBoundary(key),
+            });
+        }
+
+        [Component]
+        private static VNode GatedAheadHostRender()
+        {
+            var key = UseTransitionedKey();
+            return V.Fragment(children: new VNode[]
+            {
+                V.Label(name: "gated", className: "dark:bg-black row-" + key, text: "gated"),
+                SuspendingBoundary(key),
+            });
+        }
+
+        [Component]
+        private static VNode MotionAheadHostRender()
+        {
+            var key = UseTransitionedKey();
+            return V.Fragment(children: new VNode[]
+            {
+                V.Motion(name: "posed", variants: s_pose, animate: key == 0 ? "hidden" : "visible",
+                    transition: new StyleTransitionConfig { DurationSec = 0f }),
+                SuspendingBoundary(key),
+            });
+        }
+
+        [Component]
+        private static VNode KeyLabelRender(int key) => V.Label(text: "child:" + key);
+
+        [Component]
+        private static VNode ChildAheadHostRender()
+        {
+            var key = UseTransitionedKey();
+            return V.Fragment(children: new VNode[]
+            {
+                V.Component(KeyLabelRender, key, key: "child"),
+                SuspendingBoundary(key),
+            });
         }
 
         [Component]
