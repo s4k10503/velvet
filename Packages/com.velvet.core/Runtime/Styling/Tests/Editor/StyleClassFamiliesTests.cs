@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using Velvet.TestUtilities;
 
@@ -83,6 +84,31 @@ namespace Velvet.Tests
         private static IEnumerable<TestCaseData> Families()
             => s_readings.Select(r => new TestCaseData(r.Family).SetName(
                 "Given_TheCorpusTokens_When_The" + r.Family + "ReadingActsOnOne_Then_ItsFamilyBitIsSet"));
+
+        // Arrays allocated one after another, as a list's rows compose theirs. The table has ten slots to each of
+        // them, so most hold their slot alone unless the slot follows where they were allocated.
+        [Test]
+        public void Given_AHundredLiveClassArrays_When_EachHasBeenRead_Then_TheTableStillHoldsMostOfThem()
+        {
+            // Arrange
+            var tokens = Enumerable.Range(0, 16).Select(i => "c" + i).ToArray();
+            var arrays = new string[100][];
+            for (var i = 0; i < arrays.Length; i++)
+            {
+                arrays[i] = (string[])tokens.Clone();
+            }
+            var table = (string[][])typeof(V).Assembly.GetType("Velvet.StyleClassFamilies")
+                .GetField("s_arrays", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+
+            // Act
+            foreach (var array in arrays)
+            {
+                StyleClassFamilies.Has(array, StyleClassFamily.Gap);
+            }
+
+            // Assert
+            Assert.That(arrays.Count(table.Contains), Is.GreaterThanOrEqualTo(80));
+        }
 
         [TestCaseSource(nameof(Families))]
         public void Given_TheCorpusTokens_When_AFamilysReadingActsOnOne_Then_ItsFamilyBitIsSet(StyleClassFamily family)
