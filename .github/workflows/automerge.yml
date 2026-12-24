@@ -9,8 +9,9 @@ name: Automerge
 # red-base, unpublished-release, release-containment and long-lived-head preconditions, read at the
 # moment of the merge, are not among them.
 #
-# No job checks out the pull request: these jobs hold write access, and the only code of this
-# repository they run is the default branch's.
+# No job checks out the pull request: these jobs hold write access, and the scripts they run are the
+# default branch's. The merge and sweep jobs, which hold the secret, run the default branch's
+# workflow file too; the hand-off runs the one in the pull request's merge commit.
 on:
   workflow_run:
     workflows: [Test, Source generators, UPM]
