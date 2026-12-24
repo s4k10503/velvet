@@ -9,11 +9,11 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Specifies the frame a tween enter or exit swaps in: at the first scheduler update after the element has been
-    /// styled at its from-pose and any stagger has passed, whether the element was styled before the play or not and
-    /// whether the commit that played it ran inside a scheduler update or outside one, and after
-    /// StyleAnimateDriver.TickMs on a panel that styles nothing. A from-pose the element already shows needs no such
-    /// pass, and a from-pose given to a styled element starts no transition. Frames are 8 ms, shorter than that wait,
-    /// so a swap waiting it out starts its transition a frame later than one that follows the style pass.
+    /// styled at its from-pose and any stagger has passed, whether the commit that played it ran inside a scheduler
+    /// update or outside one, and after StyleAnimateDriver.TickMs on a panel that styles nothing. A from-pose the
+    /// element already shows needs no such pass, and one given to a styled element with no transition running starts
+    /// none. Frames are 8 ms, shorter than that wait, so a swap waiting it out starts its transition a frame later
+    /// than one that follows the style pass.
     /// </summary>
     internal sealed class MotionEnterStartFrameTests : PanelTestBase
     {
@@ -426,7 +426,6 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.LessThan(1f));
         }
 
-        // GREEN_ON_BASE(characterization): the base goes on from the value a running transition has reached.
         // Drop `|| RunningStyleAnimations.Any(element) != false` from StyleFromPoseAfresh and this reddens: the pass
         // after the replay shows the from-pose.
         [Test]
