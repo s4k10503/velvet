@@ -36,6 +36,7 @@ namespace Velvet.Tests
         private static readonly string[] s_orderedRowReadings = new string[3];
         private static int s_orderTurn;
         private static VNode s_hoistedReader;
+        private static readonly List<string> s_patchedRows = new();
         private static ComponentFiber s_orderedRowsFiber;
         private static readonly Dictionary<int, string> s_rowReadings = new();
         private static readonly Dictionary<int, ComponentFiber> s_rowFibers = new();
@@ -503,18 +504,21 @@ namespace Velvet.Tests
             // Arrange — row B goes to the front, and the pass parks once it has patched it, with row A still to patch.
             s_orderTurn = 0;
             s_hoistedReader = V.Component(LastReaderRender);
+            s_patchedRows.Clear();
             using var mounted = V.Mount(_root, V.Component(HoistedReaderRowsRender, key: "rows"));
             s_orderTurn = 1;
             s_orderedRowsFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             s_orderedRowsFiber.FlushStateWithTinyBudgetForTest();
-            for (var slice = 0; slice < 100 && _root.Q("rowB").Q<Label>().text == "B0"; slice++)
+            for (var slice = 0; slice < 100 && !s_patchedRows.Contains("B1"); slice++)
             {
                 FiberWorkLoop.ContinueReconcile(s_orderedRowsFiber);
             }
-            var rows = _root.Query<VisualElement>(className: "ordered-row").ToList();
-            var standing = string.Join(",", rows.ConvertAll(row => row.Q<Label>().text));
+            var standing = string.Join(",", _root.Query<VisualElement>(className: "ordered-row").ToList()
+                .ConvertAll(row => row.name));
+            var patched = string.Join(",", s_patchedRows);
             var notArranged = !s_orderedRowsFiber.HasPendingReconcileWorkForTest() ? "the pass did not park"
-                : standing != "A0,B1" ? "the rows stood as " + standing
+                : standing != "rowA,rowB" ? "the rows stood as " + standing
+                : patched != "A0,B0,B1" ? "the rows patched were " + patched
                 : null;
             s_lastReading = null;
 
@@ -1029,8 +1033,8 @@ namespace Velvet.Tests
             return V.Fragment(rows);
         }
 
-        // One reader node instance, kept across renders, in every row. The label ahead of it says which render its row
-        // was last patched by.
+        // One reader node instance, kept across renders, in every row. The marker ahead of it renders as its row is
+        // patched, which the reader does not and the host's tree does not show while the pass is parked.
         [Component(Compiler = false)]
         private static VNode HoistedReaderRowsRender()
         {
@@ -1042,11 +1046,18 @@ namespace Velvet.Tests
             {
                 rows[i] = V.Div(key: "row" + ids[i], name: "row" + ids[i], className: "ordered-row", children: new VNode[]
                 {
-                    V.Label(text: ids[i] + turn),
+                    V.Component(RowMarkerRender, ids[i] + turn),
                     V.Provider(s_theme, ids[i] + "v" + turn, new[] { s_hoistedReader }),
                 });
             }
             return V.Fragment(rows);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode RowMarkerRender(string mark)
+        {
+            s_patchedRows.Add(mark);
+            return V.Label(text: mark);
         }
 
         [Component(Compiler = false)]
