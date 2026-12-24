@@ -21,12 +21,12 @@ namespace Velvet
     /// A transition a style pass starts on an element <see cref="Watch"/> marks is cancelled in that pass, so the frame
     /// it paints shows the new value and no transition event is sent for it
     /// (TransitionDiscretePanelTests' Given_AnElementTransitioningAll_When_ItsJustifyContentClassChanges cases). One an
-    /// inline write starts on such an element is cancelled from its run event at the panel's next animation update, by a
-    /// trickle-down handler of the element's own, which stops the run, start and cancel events ahead of the element's
-    /// bubbling listeners
-    /// (Given_AnElementTransitioningAll_When_ItsJustifyContentIsWrittenInline_Then_ItHearsNoTransitionEventForIt).
-    /// One on an element nothing has marked yet is cancelled from its run event where that reaches the hold, which marks
-    /// the element.
+    /// inline write starts on such an element, and one on an element nothing has marked yet, is cancelled from its run
+    /// event at the panel's next animation update, which marks the element. The held root's trickle-down handlers stop
+    /// the run, start and cancel events there, ahead of every listener below it
+    /// (Given_AnElementTransitioningAll_When_ItsJustifyContentIsWrittenInline_Then_ItHearsNoTransitionEventForIt,
+    /// Given_AnElementAnApplicationRuleTransitions_When_ItsJustifyContentClassChanges_Then_ItHearsNoTransitionEventForIt,
+    /// Given_ATrickleDownListenerAboveSuchAnElement_When_ItsJustifyContentClassChanges_Then_ItHearsNoTransitionEventForIt).
     /// </remarks>
     internal static class StyleTransitionBehavior
     {
@@ -62,9 +62,11 @@ namespace Velvet
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, Listener> s_listeners =
             new();
         private static readonly EventCallback<TransitionRunEvent> s_onRun = OnRun;
-        private static readonly EventCallback<TransitionRunEvent> s_onRunHere = OnRunHere;
-        private static readonly EventCallback<TransitionStartEvent> s_onStartHere = OnStartHere;
-        private static readonly EventCallback<TransitionCancelEvent> s_onCancelHere = OnCancelHere;
+        private static readonly EventCallback<TransitionStartEvent> s_onStart = OnStart;
+        // Two delegates, since a held root can be a watched element too: Forget takes the watch's callback off while
+        // the hold keeps its own.
+        private static readonly EventCallback<TransitionCancelEvent> s_onCancelHeld = OnCancel;
+        private static readonly EventCallback<TransitionCancelEvent> s_onCancelWatched = OnCancel;
         private static readonly EventCallback<TransitionEndEvent> s_onEnd = OnEnd;
         private static readonly EventCallback<CustomStyleResolvedEvent> s_onRestyled = OnRestyled;
         private static readonly EventCallback<AttachToPanelEvent, Listener> s_onAttached =
@@ -158,7 +160,12 @@ namespace Velvet
             var listener = s_listeners.GetValue(root, static _ => new Listener());
             if (listener.Holds++ == 0)
             {
-                root.RegisterCallback(s_onRun);
+                // Trickle-down, so that a listener below the held root neither hears a transition cancelled from its
+                // run event nor keeps it from the cancel by stopping that event
+                // (Given_AHandlerBelowTheMountThatStopsRunEvents_When_AnApplicationRuleTransitionsJustifyContent_Then_TheNextAnimationUpdateStillLandsTheNewValue).
+                root.RegisterCallback(s_onRun, TrickleDown.TrickleDown);
+                root.RegisterCallback(s_onStart, TrickleDown.TrickleDown);
+                root.RegisterCallback(s_onCancelHeld, TrickleDown.TrickleDown);
                 root.RegisterCallback(s_onEnd);
                 root.RegisterCallback(s_onAttached, listener);
                 root.RegisterCallback(s_onDetached, listener);
@@ -184,7 +191,9 @@ namespace Velvet
             {
                 if (--_listener.Holds == 0)
                 {
-                    _root.UnregisterCallback(s_onRun);
+                    _root.UnregisterCallback(s_onRun, TrickleDown.TrickleDown);
+                    _root.UnregisterCallback(s_onStart, TrickleDown.TrickleDown);
+                    _root.UnregisterCallback(s_onCancelHeld, TrickleDown.TrickleDown);
                     _root.UnregisterCallback(s_onEnd);
                     _root.UnregisterCallback(s_onAttached);
                     _root.UnregisterCallback(s_onDetached);
@@ -254,9 +263,7 @@ namespace Velvet
                 return;
             }
             element.RegisterCallback(s_onRestyled, TrickleDown.TrickleDown);
-            element.RegisterCallback(s_onRunHere, TrickleDown.TrickleDown);
-            element.RegisterCallback(s_onStartHere, TrickleDown.TrickleDown);
-            element.RegisterCallback(s_onCancelHere, TrickleDown.TrickleDown);
+            element.RegisterCallback(s_onCancelWatched, TrickleDown.TrickleDown);
             if (!element.ClassListContains(WatchClass))
             {
                 element.AddToClassList(WatchClass);
@@ -277,7 +284,7 @@ namespace Velvet
         }
 
         // The stopped entries are kept, and while any is the handler that stops their cancel events, so that the next
-        // consumer of a pooled element, whether or not anything watches it, hears no cancel event of a run OnRunHere
+        // consumer of a pooled element, whether or not anything watches it, hears no cancel event of a run OnRun
         // cancelled before the pool handed it out
         // (Given_APooledLabelTornDownBeforeTheCancelEventOfItsRunEventCancelIsSent_When_ItsNextConsumerIsRendered_Then_ThatConsumerHearsNoCancelEvent,
         // Given_APooledLabelTornDownBeforeTheCancelEventOfItsRunEventCancelIsSent_When_ANextConsumerNothingTimesIsRendered_Then_ThatConsumerHearsNoCancelEvent).
@@ -291,11 +298,9 @@ namespace Velvet
             if (element.HasTrickleDownHandlers())
             {
                 element.UnregisterCallback(s_onRestyled, TrickleDown.TrickleDown);
-                element.UnregisterCallback(s_onRunHere, TrickleDown.TrickleDown);
-                element.UnregisterCallback(s_onStartHere, TrickleDown.TrickleDown);
                 if (!s_stopped.TryGetValue(element, out var stopped) || stopped.Count == 0)
                 {
-                    element.UnregisterCallback(s_onCancelHere, TrickleDown.TrickleDown);
+                    element.UnregisterCallback(s_onCancelWatched, TrickleDown.TrickleDown);
                 }
             }
             element.RemoveFromClassList(WatchClass);
@@ -352,7 +357,7 @@ namespace Velvet
             return false;
         }
 
-        // The first of OnRestyled, OnRunHere and OnRun to reach a transition decides it: a cancel unless transition-discrete
+        // The first of OnRestyled and OnRun to reach a transition decides it: a cancel unless transition-discrete
         // applies then. Where it applies, the transition's start and end are kept, and an ask about a transition with
         // both is answered as that one was until an ask about one without them.
         private static bool CancelUnlessAllowed(VisualElement element, StylePropertyName name)
@@ -410,41 +415,17 @@ namespace Velvet
             stopped.RemoveAll(entry => entry.Name == name && entry.At < now);
         }
 
-        private static void OnRunHere(TransitionRunEvent evt)
+        private static void OnStart(TransitionStartEvent evt)
         {
-            if (evt.currentTarget is not VisualElement element || evt.target != element || !Held(element))
-            {
-                return;
-            }
-            var cancelled = false;
-            foreach (var name in evt.stylePropertyNames)
-            {
-                if (s_cancelArguments.ContainsKey(name) && CancelUnlessAllowed(element, name))
-                {
-                    s_stopped.GetValue(element, static _ => new List<(StylePropertyName, double)>())
-                        .Add((name, StyleTransitionInterpolation.Now(element)));
-                    cancelled = true;
-                }
-            }
-            if (cancelled)
+            if (evt.target is VisualElement element && Stopped(element, evt.stylePropertyNames, release: false))
             {
                 evt.StopImmediatePropagation();
             }
         }
 
-        private static void OnStartHere(TransitionStartEvent evt)
+        private static void OnCancel(TransitionCancelEvent evt)
         {
-            if (evt.currentTarget is VisualElement element && evt.target == element
-                && Stopped(element, evt.stylePropertyNames, release: false))
-            {
-                evt.StopImmediatePropagation();
-            }
-        }
-
-        private static void OnCancelHere(TransitionCancelEvent evt)
-        {
-            if (evt.currentTarget is VisualElement element && evt.target == element
-                && Stopped(element, evt.stylePropertyNames, release: true))
+            if (evt.target is VisualElement element && Stopped(element, evt.stylePropertyNames, release: true))
             {
                 evt.StopImmediatePropagation();
             }
@@ -489,6 +470,7 @@ namespace Velvet
                 return;
             }
             Watch(element);
+            var cancelled = false;
             foreach (var name in evt.stylePropertyNames)
             {
                 // Whether transition-discrete applies or not, as allow-discrete changes neither in CSS.
@@ -496,12 +478,18 @@ namespace Velvet
                 {
                     StyleTransitionInterpolation.Take(element, name);
                 }
-                else if (s_cancelArguments.ContainsKey(name))
+                else if (s_cancelArguments.ContainsKey(name) && CancelUnlessAllowed(element, name))
                 {
-                    CancelUnlessAllowed(element, name);
+                    s_stopped.GetValue(element, static _ => new List<(StylePropertyName, double)>())
+                        .Add((name, StyleTransitionInterpolation.Now(element)));
+                    cancelled = true;
                 }
             }
             StyleInheritedTransition.Reach(element);
+            if (cancelled)
+            {
+                evt.StopImmediatePropagation();
+            }
         }
 
         // Through RunningStyleAnimations.Of, and by invoking the method, which boxes what it returns, only where that

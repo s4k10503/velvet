@@ -585,6 +585,27 @@ namespace Velvet.Tests
             Assert.That(started ? heard.JustifyCancels : -1, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(characterization): the base stops the cancel event at the element, which this keeps.
+        // Leaving out StyleTransitionBehavior.Watch's registration of its cancel handler reddens this case.
+        [Test]
+        public void Given_AWatchedElementMovedOutFromUnderTheMountBeforeItsCancelEvent_When_ThatEventIsSent_Then_ItHearsNoCancelEvent()
+        {
+            // Arrange — the write's run is cancelled at the update a quarter second in, and the next sends its cancel
+            // event.
+            var element = Mounted("transition-all " + OneSecond);
+            element.style.justifyContent = Justify.FlexEnd;
+            var started = Runs(element);
+            RunAQuarterSecond(element);
+            NewRoot().Add(element);
+            var heard = On(element);
+
+            // Act
+            RunAQuarterSecond(element);
+
+            // Assert — -1 where the write started no transition.
+            Assert.That(started ? heard.JustifyCancels : -1, Is.EqualTo(0));
+        }
+
         [Test]
         public void Given_AnElementTransitioningAll_When_ItsJustifyContentIsWrittenInline_Then_ItHearsNoTransitionEventForIt()
         {
@@ -730,6 +751,94 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        [Test]
+        public void Given_AnElementAnApplicationRuleTransitions_When_ItsJustifyContentClassChanges_Then_ItHearsNoTransitionEventForIt()
+        {
+            // Arrange — no class of Velvet's gives the element its transition, and it has run none.
+            AttachSheet(".app-justify { transition-property: justify-content; transition-duration: 1s; }");
+            var element = Mounted("app-justify justify-start");
+            var heard = On(element);
+            Swap(element, "justify-start", "justify-end");
+            ForcePanelUpdate(element.panel);
+            var started = Runs(element);
+
+            // Act — two updates, so that a cancel event a first one would queue is sent as well.
+            RunAQuarterSecond(element);
+            RunAQuarterSecond(element);
+
+            // Assert — -1 where the change started no transition.
+            Assert.That(started ? heard.Justify : -1, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_ATrickleDownListenerAboveSuchAnElement_When_ItsJustifyContentClassChanges_Then_ItHearsNoTransitionEventForIt()
+        {
+            // Arrange — the listener is on an element between the mounted one and the leaf, and registered before
+            // anything has watched the leaf.
+            AttachSheet(".app-justify { transition-property: justify-content; transition-duration: 1s; }");
+            var root = NewRoot();
+            Mount(root, V.Div(name: "between", children: new VNode[]
+            {
+                V.Div(name: "leaf", className: "app-justify justify-start"),
+            }));
+            var element = Attached(root.Q<VisualElement>("leaf"));
+            var between = root.Q<VisualElement>("between");
+            var reached = 0;
+            between.RegisterCallback<TransitionRunEvent>(_ => reached++, TrickleDown.TrickleDown);
+            between.RegisterCallback<TransitionStartEvent>(_ => reached++, TrickleDown.TrickleDown);
+            between.RegisterCallback<TransitionCancelEvent>(_ => reached++, TrickleDown.TrickleDown);
+            Swap(element, "justify-start", "justify-end");
+            ForcePanelUpdate(element.panel);
+            var started = Runs(element);
+
+            // Act — two updates, so that a cancel event a first one would queue is sent as well.
+            RunAQuarterSecond(element);
+            RunAQuarterSecond(element);
+
+            // Assert — -1 where the change started no transition.
+            Assert.That(started ? reached : -1, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_AHandlerBelowTheMountThatStopsRunEvents_When_AnApplicationRuleTransitionsJustifyContent_Then_TheNextAnimationUpdateStillLandsTheNewValue()
+        {
+            // Arrange
+            AttachSheet(".app-justify { transition-property: justify-content; transition-duration: 1s; }");
+            var element = Mounted("app-justify justify-start");
+            element.RegisterCallback<TransitionRunEvent>(evt => evt.StopImmediatePropagation());
+            Swap(element, "justify-start", "justify-end");
+
+            // Act
+            var landed = AfterTheNextAnimationUpdate(element);
+
+            // Assert
+            Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        [Test]
+        public void Given_APooledLabelAnApplicationRuleTransitionsTornDownBeforeItsCancelEvent_When_ItsNextConsumerIsRendered_Then_ThatConsumerHearsNoCancelEvent()
+        {
+            // Arrange — the change's run is cancelled from its run event at the update a quarter second in, and the label
+            // goes back to the pool and out again before the next update sends the cancel event.
+            AttachSheet(".app-justify { transition-property: justify-content; transition-duration: 1s; }");
+            VNodePoolTestAccess.ClearLabelPoolForTest();
+            var root = NewRoot();
+            var mounted = Mount(root, UntimedLabelIn("first", "app-justify justify-start"));
+            var first = Attached(root.Q<Label>("first"));
+            mounted.Render(UntimedLabelIn("first", "app-justify justify-end"));
+            RunAQuarterSecond(first);
+            mounted.Render(V.Div());
+            mounted.Render(V.Div(children: new VNode[] { V.Label(name: "second", text: "second") }));
+            var second = root.Q<Label>("second");
+            var heard = On(second);
+
+            // Act
+            RunAQuarterSecond(second);
+
+            // Assert — -1 where the pool did not hand the label back.
+            Assert.That(ReferenceEquals(first, second) ? heard.JustifyCancels : -1, Is.EqualTo(0));
         }
 
         [Test]
@@ -967,6 +1076,10 @@ namespace Velvet.Tests
             Assert.That(wrapper.ClassListContains(FiberWrapperElementAppliers.ClipPathWrapperClass) && Runs(wrapper, "width")
                 ? wrapper.resolvedStyle.alignSelf : (Align)(-1), Is.EqualTo(Align.FlexEnd));
         }
+
+        // No duration utility, which would have Velvet watch the label.
+        private static VNode UntimedLabelIn(string name, string classes)
+            => V.Div(children: new VNode[] { V.Label(name: name, text: name, className: classes) });
 
         private static VNode LabelIn(string name, string classes)
             => V.Div(children: new VNode[] { V.Label(name: name, text: name, className: classes + " " + OneSecond) });

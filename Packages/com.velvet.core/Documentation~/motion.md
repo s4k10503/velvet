@@ -565,7 +565,8 @@ on one that has already run a transition under the element Velvet renders into. 
 new value, a child with no transition of its own that inherits the property, as one does `white-space`, takes it in
 the same pass, and no transition event is sent for it, as CSS sends none under `normal`. Any other is cancelled at the
 panel's next animation update: one an inline write starts, and the first one on an element Velvet gave no transition,
-such as one only a stylesheet of the application's gives.
+such as one only a stylesheet of the application's gives. The element's listeners hear
+none of its run, start and cancel events.
 
 UI Toolkit switches `visibility` and `background-position` partway through as well, where CSS transitions both under
 `normal`. On an element Velvet renders, whatever gave it the transition and whether or not `transition-discrete`
