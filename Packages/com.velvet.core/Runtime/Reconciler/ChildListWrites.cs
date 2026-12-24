@@ -1454,16 +1454,37 @@ namespace Velvet
         // change and rebuilt silently, since nothing tells a write Velvet made to a panel's root from the engine
         // clearing it when the panel goes.
         [Conditional("UNITY_ASSERTIONS")]
-        internal static void BeginPass() => Verify(carried: true);
+        internal static void BeginPass() => Verify(carried: true, keep: null);
 
-        // The end of a top-level pass: every container its writes reached, as a write's source container or its
-        // destination, is compared with its model, child for child and kind for kind. One a foreign change was
-        // announced for is rebuilt silently. A difference is reported and the model rebuilt. Never throws, and never
-        // runs per op.
+        // Every container written since the last verification, as a write's source container or its destination, is
+        // compared with its model, child for child and kind for kind. One a foreign change was announced for is
+        // rebuilt silently. A difference is reported and the model rebuilt. Never throws, and never runs per op.
         [Conditional("UNITY_ASSERTIONS")]
-        internal static void VerifyTouched() => Verify(carried: false);
+        internal static void VerifyTouched() => Verify(carried: false, keep: null);
 
-        private static void Verify(bool carried)
+        // The end of a top-level pass. Where the pass parked a walk, its containers are only probed, compared whole
+        // where a probe disagrees, and moved to the context's ParkedRowChecks: comparing them whole at every slice
+        // costs the walk the square of the child count. They wait there, out of reach of the passes that run between
+        // the slices, until a pass ends with no walk of the context parked.
+        [Conditional("UNITY_ASSERTIONS")]
+        internal static void VerifyPass(ReconcilerContext context, bool passParked)
+        {
+            if (s_open > 0) return;
+            if (context.ParkedDiffParents.Count == 0)
+            {
+                // Added one at a time: UnionWith would allocate an enumerator at the end of a pass.
+                foreach (var kept in context.ParkedRowChecks) s_touched.Add(kept);
+                context.ParkedRowChecks.Clear();
+            }
+            else if (passParked)
+            {
+                Verify(carried: false, keep: context.ParkedRowChecks);
+                return;
+            }
+            VerifyTouched();
+        }
+
+        private static void Verify(bool carried, HashSet<VisualElement>? keep)
         {
             if (s_open > 0) return;
             foreach (var container in s_touched)
@@ -1475,6 +1496,7 @@ namespace Velvet
                     Fill(rows, container);
                     continue;
                 }
+                if (keep != null && Agrees(rows, container, -1)) continue;
                 var difference = Compare(rows, container);
                 if (difference == null) continue;
                 UnityEngine.Debug.LogAssertion(
@@ -1482,6 +1504,7 @@ namespace Velvet
                 rows.Clear();
                 Fill(rows, container);
             }
+            keep?.UnionWith(s_touched);
             s_touched.Clear();
         }
 
