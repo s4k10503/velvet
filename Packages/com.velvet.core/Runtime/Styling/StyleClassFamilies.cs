@@ -81,7 +81,7 @@ namespace Velvet
             {
                 return StyleClassFamily.None;
             }
-            // Fibonacci hashing: the product's high bits depend on every bit of the hash.
+            // Fibonacci hashing, which takes the slot from the product's high bits.
             var slot = (int)(unchecked((uint)RuntimeHelpers.GetHashCode(classNames) * 2654435769u) >> (32 - SlotBits));
             if (ReferenceEquals(s_arrays[slot], classNames))
             {
