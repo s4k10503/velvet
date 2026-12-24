@@ -30,6 +30,7 @@ namespace Velvet.Tests
         private static MountedTree s_self;
         private static bool s_disposeFromLayout;
         private static VisualElement s_target;
+        private static VisualElement s_innerTarget;
 
         [SetUp]
         public void SetUp()
@@ -40,6 +41,7 @@ namespace Velvet.Tests
             s_self = null;
             s_disposeFromLayout = false;
             s_target = new VisualElement();
+            s_innerTarget = new VisualElement();
             VNodePoolTestAccess.ClearButtonPoolForTest();
         }
 
@@ -378,6 +380,19 @@ namespace Velvet.Tests
         }
 
         [Component(Compiler = false)]
+        private static VNode UpdatedAheadOfAPortalLosingAPortal()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setFirst = setShown;
+            var inner = shown
+                ? V.Portal(s_innerTarget, new[] { V.Component(Leaf, key: "leaf") }, key: "inner")
+                : null;
+            return V.Fragment(
+                V.Component(Updated, shown, key: "u"),
+                V.Portal(s_target, new VNode[] { inner }, key: "outer"));
+        }
+
+        [Component(Compiler = false)]
         private static VNode PortalLosingAChildAheadOfAnUpdated()
         {
             var (shown, setShown) = Hooks.UseState(true);
@@ -640,6 +655,20 @@ namespace Velvet.Tests
         {
             // Arrange
             using var mounted = Mounted(V.Component(UpdatedAheadOfAnElementInAPortalLosingAChild));
+
+            // Act
+            s_setFirst.Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(string.Join(",", s_log), Is.EqualTo("cleanup:updated,cleanup:deleted"));
+        }
+
+        [Test]
+        public void Given_AnUpdatedComponentAheadOfAPortalThatLostAPortal_When_TheCommitsEffectsFlush_Then_TheUpdatedCleanupRunsFirst()
+        {
+            // Arrange
+            using var mounted = Mounted(V.Component(UpdatedAheadOfAPortalLosingAPortal));
 
             // Act
             s_setFirst.Invoke(false);

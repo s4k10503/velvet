@@ -681,14 +681,15 @@ namespace Velvet
         // The deletion walk runs this for the fiber in the order it reached it (DeletionCommit), and the fiber's unmount calls it too
         // (FiberRenderer.Unmount). Each CleanupAll empties the lists it runs, so whichever call comes second finds
         // nothing left.
-        internal static void CleanUpDeleted(ComponentFiber fiber, VisualElement? container = null)
+        internal static void CleanUpDeleted(
+            ComponentFiber fiber, VisualElement? container = null, VisualElement? portal = null)
         {
             FiberWorkLoop.RunAsMutationOrLayoutWork(fiber, static deleted =>
             {
                 CleanupAllInsertionEffects(deleted);
                 CleanupAllLayoutEffects(deleted);
             });
-            StageDeletedPassiveCleanups(fiber, container);
+            StageDeletedPassiveCleanups(fiber, container, portal);
         }
 
         // Schedules RunEffects exactly once at the next frame boundary.
@@ -1121,13 +1122,17 @@ namespace Velvet
             internal readonly ComponentFiber Fiber;
             internal readonly ComponentFiber? Start;
             internal readonly VisualElement? Container;
+            // The placeholder of the Portal whose children the deleting reconcile was of, if it was one's.
+            internal readonly VisualElement? Portal;
             internal readonly Action[] Cleanups;
 
-            internal StagedDeletion(ComponentFiber fiber, ComponentFiber? start, VisualElement? container, Action[] cleanups)
+            internal StagedDeletion(ComponentFiber fiber, ComponentFiber? start, VisualElement? container,
+                VisualElement? portal, Action[] cleanups)
             {
                 Fiber = fiber;
                 Start = start;
                 Container = container;
+                Portal = portal;
                 Cleanups = cleanups;
             }
         }
@@ -1135,7 +1140,8 @@ namespace Velvet
         // React runs a deleted component's passive cleanups in the passive phase after the commit's layout effects,
         // so they wait for the context's next passive drain (RunStagedDeletions). The delegates leave the fiber now: a
         // remount of it builds its effect list afresh.
-        internal static void StageDeletedPassiveCleanups(ComponentFiber fiber, VisualElement? container)
+        internal static void StageDeletedPassiveCleanups(
+            ComponentFiber fiber, VisualElement? container, VisualElement? portal)
         {
             fiber.EffectFlushScheduled = false;
             fiber.PendingEffects?.Clear();
@@ -1160,7 +1166,7 @@ namespace Velvet
                 effect.Cleanup = null;
             }
             effects.Clear();
-            var staged = new StagedDeletion(fiber, NearestAncestorLeftMounted(fiber), container, cleanups);
+            var staged = new StagedDeletion(fiber, NearestAncestorLeftMounted(fiber), container, portal, cleanups);
             var context = fiber.Reconciler?.Context;
             if (context == null)
             {
@@ -1244,7 +1250,7 @@ namespace Velvet
         {
             var element = deletion.Container;
             if (element == null || !start.IsMounted || start.MountPoint == null) return null;
-            var placeholder = deletion.Fiber.OwningPortalPlaceholder;
+            var placeholder = deletion.Portal;
             if (placeholder != null && ReferenceEquals(TargetOfPortal(context, placeholder), element))
             {
                 element = placeholder;
