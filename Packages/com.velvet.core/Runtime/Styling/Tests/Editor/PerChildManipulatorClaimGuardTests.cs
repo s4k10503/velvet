@@ -168,31 +168,35 @@ namespace Velvet.Tests
             Assert.That((claimed, Claimed(ctx, child)), Is.EqualTo((true, false)));
         }
 
-        // GREEN_ON_BASE(characterization): the base already passes this; the branch changed only the
-        // helper that builds a gap manipulator, so that it builds one whatever flags the constructor takes.
+        // GREEN_ON_BASE(refactor): the case asks the sweep what it takes rather than reading the list of tables it
+        // swept, which the branch replaced.
         [Test]
-        public void Given_EveryPerChildClaimTable_When_TheContextIsBuilt_Then_EachIsEnrolledInThePureElementSideTables()
+        public void Given_EveryPerChildClaimTable_When_AClaimedElementIsTornDown_Then_NoneStillHoldsIt()
         {
             // Arrange — an unenrolled claim table is swept by neither element cleanup nor dispose, so it
             // holds every element it ever claimed and answers "mine" for a recycled one forever.
             var ctx = new ReconcilerContext();
-            var enrolled = (IDictionary[])typeof(ReconcilerContext)
-                .GetField("_pureElementSideTables", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .GetValue(ctx)!;
+            var element = new VisualElement();
             var tables = ContextProperties()
-                .Where(property => property.PropertyType == typeof(Dictionary<VisualElement, Manipulator>))
+                .Where(property => property.PropertyType.IsGenericType
+                    && property.PropertyType.GetGenericArguments().Last() == typeof(Manipulator))
                 .ToList();
+            foreach (var property in tables)
+            {
+                ((IDictionary)property.GetValue(ctx)!)[element] = null;
+            }
 
             // Act
+            ctx.ClearElementSideTables(element);
             var loose = tables
-                .Where(property => !enrolled.Any(table => ReferenceEquals(table, property.GetValue(ctx))))
+                .Where(property => ((IDictionary)property.GetValue(ctx)!).Contains(element))
                 .Select(property => property.Name)
                 .OrderBy(name => name, StringComparer.Ordinal)
                 .ToList();
 
             // Assert — the table count rides along, on the same ratchet as above.
             Assert.That((tables.Count >= 3, string.Join("\n", loose)), Is.EqualTo((true, string.Empty)),
-                "add each to _pureElementSideTables so a claim dies with the element that carries it");
+                "enroll each in _pureElementSideTables so a claim dies with the element that carries it");
         }
     }
 }

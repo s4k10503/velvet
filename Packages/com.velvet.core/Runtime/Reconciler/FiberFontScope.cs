@@ -130,7 +130,7 @@ namespace Velvet
         }
 
         // Elements whose class list names a family, with the request and that family.
-        internal Dictionary<VisualElement, (FontIntent Intent, string Family)> Families { get; } = new();
+        internal ElementSideTable<(FontIntent Intent, string Family)> Families { get; } = new();
 
         // Elements with a font class and no family.
         internal Dictionary<VisualElement, Inheritor> Inheritors { get; } = new();
