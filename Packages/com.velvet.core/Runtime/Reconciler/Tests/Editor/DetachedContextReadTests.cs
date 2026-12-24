@@ -16,8 +16,8 @@ namespace Velvet.Tests
     /// or Portal, or the list's renderer around the row; a row a scroll mounts reads the Provider its host put around the list rather than a farther one of
     /// the same context; a parked pass resuming, an error boundary's fallback and a Portal's first render read the
     /// current value where a row or a Portal encloses them; a render of the host that aborts or that a Suspense
-    /// discards is passed over for the last one committed; and where one node instance stands at two places on the
-    /// way down, what the row or child was created under is read rather than the Providers around the other place.
+    /// discards is passed over for the last one committed; and where one node instance stands at several places on the
+    /// way down, the Providers around the reader's own place are read.
     /// </summary>
     [TestFixture]
     internal sealed class DetachedContextReadTests
@@ -31,6 +31,7 @@ namespace Velvet.Tests
         private static readonly ComponentContext<string> s_theme = ComponentContext<string>.Create("default");
         private static readonly ComponentContext<string> s_around = ComponentContext<string>.Create("around");
         private static readonly IReadOnlyList<string> s_oneItem = new[] { "row" };
+        private static readonly IReadOnlyList<string> s_twoItems = new[] { "first", "second" };
         private static readonly Dictionary<int, string> s_rowReadings = new();
         private static readonly Dictionary<int, ComponentFiber> s_rowFibers = new();
         private static readonly MountOptions s_ignoringCaughtErrors = new() { OnCaughtError = (_, _) => { } };
@@ -40,7 +41,9 @@ namespace Velvet.Tests
         private static string s_reading;
         private static string s_lastReading;
         private static StateUpdater<int> s_setLastReader;
+        private static readonly List<StateUpdater<int>> s_readerSetters = new();
         private static StateUpdater<string> s_setDeclaredValue;
+        private static StateUpdater<string> s_setSecondValue;
         private static StateUpdater<IReadOnlyList<string>> s_setSharedItems;
         private static string s_fallbackReading;
         private static string s_portalReading;
@@ -82,7 +85,9 @@ namespace Velvet.Tests
             s_reading = null;
             s_lastReading = null;
             s_setLastReader = default;
+            s_readerSetters.Clear();
             s_setDeclaredValue = default;
+            s_setSecondValue = default;
             s_setSharedItems = default;
             s_fallbackReading = null;
             s_portalReading = null;
@@ -376,10 +381,157 @@ namespace Velvet.Tests
             Assert.That(s_lastReading, Is.EqualTo("b"));
         }
 
+        [TestCase(Placement.BesideAComponent)]
+        [TestCase(Placement.ScrollViews)]
+        [TestCase(Placement.Wrapped)]
+        [TestCase(Placement.Relocated)]
+        [TestCase(Placement.BesideAComponentRelocated)]
+        [TestCase(Placement.BesideAComponentWrapped)]
+        [TestCase(Placement.PortalChildren)]
+        [TestCase(Placement.PortalChildrenBesideAComponent)]
+        [TestCase(Placement.RowNode)]
+        [TestCase(Placement.TopAndNested)]
+        [TestCase(Placement.AfterASibling)]
+        public void Given_OneReaderNodePlacedUnderTwoProvidersInElements_When_TheSecondRendersAlone_Then_ItReadsTheSecondsNewValue(
+            Placement placement)
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, placement == Placement.AfterASibling
+                ? V.Component(AfterASiblingRender, key: "after")
+                : V.Component(PlacementRootRender, placement, key: "root"));
+            if (placement == Placement.RowNode) RenderRange(mounted);
+            s_setSecondValue.Invoke("b2");
+            mounted.FlushStateForTest();
+            s_lastReading = null;
+
+            // Act — a list mounts two rows of two readers, and the last one is taken, in the row past the first slot.
+            s_readerSetters[placement == Placement.RowNode ? 3 : 1].Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — null where the reader did not render.
+            Assert.That(s_lastReading, Is.EqualTo("b2"));
+        }
+
+        [Test]
+        public void Given_OneReaderNodeInTwoKeyedElementsBesideAComponent_When_TheElementsSwapAndTheNowSecondRendersAlone_Then_ItReadsTheProviderNowAroundIt()
+        {
+            // Arrange — the reader first rendered under "a" stands second after the swap.
+            using var mounted = V.Mount(_root, V.Component(PlacementRootRender, Placement.Swappable, key: "root"));
+            s_setSecondValue.Invoke("swap");
+            mounted.FlushStateForTest();
+            s_lastReading = null;
+
+            // Act
+            s_readerSetters[0].Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — null where the reader did not render.
+            Assert.That(s_lastReading, Is.EqualTo("a"));
+        }
+
+        [Test]
+        public void Given_OneMemoizedListHostNodePlacedUnderTwoProviders_When_TheSecondProviderChanges_Then_ItsRowReadsTheNewValue()
+        {
+            // Arrange — only the second list is laid out, so its row is the one mounted.
+            using var mounted = V.Mount(_root, V.Component(OuterOverSharedNodeRender, SharedNode.BailingListHost, key: "root"));
+            LayOutViewport(mounted, _root.Query<ScrollView>().ToList()[1]);
+            s_setSharedItems.Invoke(s_oneItem);
+            mounted.FlushStateForTest();
+            s_lastReading = null;
+
+            // Act
+            s_setSecondValue.Invoke("b2");
+            mounted.FlushStateForTest();
+
+            // Assert — null where the row did not render.
+            Assert.That(s_lastReading, Is.EqualTo("b2"));
+        }
+
+        [Test]
+        public void Given_OneReaderNodePlacedUnderTwoProviders_When_TheSecondRendersAlone_Then_ItReadsTheSecondsProvider()
+        {
+            // Arrange — no row or Portal child stands above the reader, so it has no creation stamp.
+            using var mounted = V.Mount(_root, V.Component(OuterOverSharedNodeRender, SharedNode.Reader, key: "root"));
+            s_lastReading = null;
+
+            // Act
+            s_setLastReader.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — null where the reader did not render.
+            Assert.That(s_lastReading, Is.EqualTo("b"));
+        }
+
+        [Test]
+        public void Given_OneElementNodeHoldingAReaderPlacedUnderTwoProviders_When_TheSecondReaderRendersAlone_Then_ItReadsTheSecondsNewValue()
+        {
+            // Arrange — one element instance stands under both Providers.
+            using var mounted = V.Mount(_root, V.Component(OuterOverSharedNodeRender, SharedNode.SharedElement, key: "root"));
+            s_setSecondValue.Invoke("b2");
+            mounted.FlushStateForTest();
+
+            // Act
+            s_readerSetters[1].Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(_root.Query<Label>().ToList()[1].text, Is.EqualTo("b21"));
+        }
+
+        [Test]
+        public void Given_OneChildrenArrayPlacedUnderTwoProviders_When_TheSecondReaderRendersAlone_Then_ItReadsTheSecondsNewValue()
+        {
+            // Arrange — both Providers are given one children array.
+            using var mounted = V.Mount(_root, V.Component(OuterOverSharedNodeRender, SharedNode.SharedArray, key: "root"));
+            s_setSecondValue.Invoke("b2");
+            mounted.FlushStateForTest();
+
+            // Act
+            s_readerSetters[1].Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(_root.Query<Label>().ToList()[1].text, Is.EqualTo("b21"));
+        }
+
+        [Test]
+        public void Given_OneReaderNodeBesideAnElementHoldingItAgain_When_TheNestedReaderRendersAlone_Then_ItReadsTheNestedProvidersNewValue()
+        {
+            // Arrange — the second occurrence sits inside the element that follows the first.
+            using var mounted = V.Mount(_root, V.Component(OuterOverSharedNodeRender, SharedNode.Nested, key: "root"));
+            s_setSecondValue.Invoke("b2");
+            mounted.FlushStateForTest();
+
+            // Act
+            s_readerSetters[1].Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(_root.Query<Label>().ToList()[1].text, Is.EqualTo("b21"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base pushes the child's whole snapshot over whatever the spine found.
+        // What this pins is that the declarer is placed at its own occurrence where the two share their element node:
+        // the node alone does not tell the two apart.
+        [Test]
+        public void Given_OneElementNodeHoldingADeclarerPlacedUnderTwoProviders_When_ThePortalChildOfTheSecondRendersAlone_Then_ItReadsTheSecondsProvider()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(OuterOverSharedNodeRender, SharedNode.Cell, key: "root"));
+            s_lastReading = null;
+
+            // Act
+            s_setLastReader.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — null where the child did not render.
+            Assert.That(s_lastReading, Is.EqualTo("b"));
+        }
+
         // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         // Before that, as characterization: the base pushes the child's whole snapshot over whatever the spine found.
-        // What this pins is the stamp going on again at the second edge the spine cannot place: put it on only at the
-        // first and the child reads the Provider found between the two.
+        // What this pins is that each of the two edges places its own occurrence: place only one of them and the
+        // child reads a Provider around another.
         [Test]
         public void Given_TwoNodesEachPlacedTwiceOneUnderTheOther_When_ThePortalChildOfTheLastRendersAlone_Then_ItReadsTheProviderAroundTheLast()
         {
@@ -771,12 +923,111 @@ namespace Velvet.Tests
             return V.Portal(s_portalTarget, new VNode[] { V.Label(text: "in the portal") });
         }
 
+        public enum Placement
+        {
+            BesideAComponent,
+            ScrollViews,
+            Wrapped,
+            Relocated,
+            BesideAComponentRelocated,
+            BesideAComponentWrapped,
+            PortalChildren,
+            PortalChildrenBesideAComponent,
+            RowNode,
+            TopAndNested,
+            AfterASibling,
+            Swappable,
+        }
+
+        [Component(Compiler = false)]
+        private static VNode AfterASiblingRender()
+            => V.Fragment(children: new VNode[]
+            {
+                V.Label(text: "ahead"),
+                V.Component(PlacementRootRender, Placement.AfterASibling, key: "root"),
+            });
+
+        [Component(Compiler = false)]
+        private static VNode NothingRender() => null;
+
+        // One reader node per render, under a Provider "a" and a Provider of the state's value, each in an element.
+        [Component(Compiler = false)]
+        private static VNode PlacementRootRender(Placement placement)
+        {
+            var (second, setSecond) = Hooks.UseState("b");
+            s_setSecondValue = setSecond;
+            var reader = V.Component(LastReaderRender, key: "d");
+            VNode Cell(string name, string value, string className = null)
+                => V.Div(name: name, key: name, className: className,
+                    children: new VNode[] { V.Provider(s_theme, value, new VNode[] { reader }) });
+            VNode[] Cells(string className = null)
+                => new[] { Cell("a", "a", className), Cell("b", second, className) };
+            VNode[] BesideAComponent(VNode[] cells)
+                => new[] { V.Component(NothingRender, key: "n"), cells[0], cells[1] };
+
+            switch (placement)
+            {
+                case Placement.BesideAComponent:
+                    return V.Fragment(children: BesideAComponent(Cells()));
+                case Placement.ScrollViews:
+                    return V.Fragment(children: new VNode[]
+                    {
+                        V.ScrollView(children: new VNode[] { V.Provider(s_theme, "a", new VNode[] { reader }) }),
+                        V.ScrollView(children: new VNode[] { V.Provider(s_theme, second, new VNode[] { reader }) }),
+                    });
+                case Placement.Wrapped:
+                    return V.Fragment(children: Cells("clip-path-[inset(10%)]"));
+                case Placement.Relocated:
+                    return V.Fragment(children: Cells("absolute z-10"));
+                case Placement.BesideAComponentRelocated:
+                    return V.Fragment(children: BesideAComponent(Cells("absolute z-10")));
+                case Placement.BesideAComponentWrapped:
+                    return V.Fragment(children: BesideAComponent(Cells("clip-path-[inset(10%)]")));
+                case Placement.PortalChildren:
+                case Placement.PortalChildrenBesideAComponent:
+                    // The first Portal's child takes a slot of the target, so the second's range starts past it.
+                    return V.Fragment(children: new VNode[]
+                    {
+                        V.Portal(s_portalTarget, new VNode[] { V.Label(text: "ahead") }, key: "ahead"),
+                        V.Portal(s_portalTarget,
+                            placement == Placement.PortalChildren ? Cells() : BesideAComponent(Cells()), key: "cells"),
+                    });
+                case Placement.RowNode:
+                    return V.VirtualList(s_twoItems, item => item, itemHeight: 50f,
+                        renderer: item => V.Div(key: item, children: Cells()), overscan: 0);
+                case Placement.TopAndNested:
+                    return V.Fragment(children: new VNode[]
+                    {
+                        V.Provider(s_theme, "a", new VNode[] { reader }),
+                        Cell("b", second),
+                    });
+                case Placement.AfterASibling:
+                    return V.Fragment(children: Cells());
+                default:
+                    var cells = Cells();
+                    return V.Fragment(children: second == "swap"
+                        ? new[]
+                        {
+                            V.Component(NothingRender, key: "n"),
+                            Cell("b", "b", null),
+                            cells[0],
+                        }
+                        : BesideAComponent(cells));
+            }
+        }
+
         private enum SharedNode
         {
             Declarer,
             ValuedDeclarer,
             ListHost,
             Stacked,
+            BailingListHost,
+            Reader,
+            Cell,
+            SharedElement,
+            SharedArray,
+            Nested,
         }
 
         [Component(Compiler = false)]
@@ -789,15 +1040,48 @@ namespace Velvet.Tests
         {
             var (items, setItems) = Hooks.UseState<IReadOnlyList<string>>(Array.Empty<string>());
             s_setSharedItems = setItems;
-            var shared = shape switch
+            var (second, setSecond) = Hooks.UseState("b");
+            s_setSecondValue = setSecond;
+            VNode shared = shape switch
             {
                 SharedNode.Declarer => V.Component(LastReaderPortalRender, key: "d"),
                 SharedNode.ValuedDeclarer => V.Component(ValuedLastReaderPortalRender, key: "d"),
                 SharedNode.ListHost => V.Component(LastReaderListRender, items, key: "d"),
+                SharedNode.BailingListHost => V.Component(BailingLastReaderListRender, items, key: "d"),
+                SharedNode.Reader => V.Component(LastReaderRender, key: "d"),
+                SharedNode.SharedElement => V.Div(name: "cell", children: new VNode[]
+                {
+                    V.Component(LastReaderRender, key: "d"),
+                }),
+                SharedNode.SharedArray => V.Component(LastReaderRender, key: "d"),
+                SharedNode.Nested => V.Component(LastReaderRender, key: "d"),
+                SharedNode.Cell => V.Div(name: "cell", children: new VNode[]
+                {
+                    V.Component(LastReaderPortalRender, key: "d"),
+                }),
                 _ => V.Component(BetweenOverSharedDeclarerRender, key: "d"),
             };
-            return PlacedTwice(shared, "a", "b");
+            return shape switch
+            {
+                SharedNode.SharedArray => PlacedArrayTwice(new[] { shared }, "a", second),
+                SharedNode.Nested => PlacedBesideAndInside(shared, "a", second),
+                _ => PlacedTwice(shared, "a", second),
+            };
         }
+
+        private static VNode PlacedArrayTwice(VNode[] shared, string first, string second)
+            => V.Fragment(children: new VNode[]
+            {
+                V.Div(name: first, children: new VNode[] { V.Provider(s_theme, first, shared) }),
+                V.Div(name: second, children: new VNode[] { V.Provider(s_theme, second, shared) }),
+            });
+
+        private static VNode PlacedBesideAndInside(VNode shared, string first, string second)
+            => V.Div(name: first, children: new VNode[]
+            {
+                V.Provider(s_theme, first, new[] { shared }),
+                V.Div(name: second, children: new VNode[] { V.Provider(s_theme, second, new[] { shared }) }),
+            });
 
         private static VNode PlacedTwice(VNode shared, string first, string second)
             => V.Fragment(children: new VNode[]
@@ -834,12 +1118,18 @@ namespace Velvet.Tests
             => V.VirtualList(items, id => id, itemHeight: 50f, renderer: id => V.Component(LastReaderRender, key: id),
                 overscan: 0);
 
+        [Component(Compiler = false, Memoize = true)]
+        private static VNode BailingLastReaderListRender(IReadOnlyList<string> items)
+            => V.VirtualList(items, id => id, itemHeight: 50f, renderer: id => V.Component(LastReaderRender, key: id),
+                overscan: 0);
+
         // Keeps the setter and the reading of whichever reader rendered last.
         [Component(Compiler = false)]
         private static VNode LastReaderRender()
         {
             var (tick, setTick) = Hooks.UseState(0);
             s_setLastReader = setTick;
+            if (!s_readerSetters.Contains(setTick)) s_readerSetters.Add(setTick);
             s_lastReading = Hooks.UseContext(s_theme);
             return V.Label(text: s_lastReading + tick);
         }

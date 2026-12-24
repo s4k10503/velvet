@@ -44,6 +44,10 @@ namespace Velvet
             _takesTops = takesTops;
         }
 
+        // A Portal's or WorldSpace's placeholder, and a list's row container: where the detached children go.
+        internal VisualElement? Placeholder { get; private set; }
+        internal VisualElement? RowContainer { get; set; }
+
         // FiberStack.Current where the walk reaches the node: the fiber the detached children parent under while it is
         // mounted.
         internal ComponentFiber? Owner { get; }
@@ -52,7 +56,7 @@ namespace Velvet
         {
             if (!s_ofPlaceholder.TryGetValue(placeholder, out var host))
             {
-                host = new DetachedHost(owner, takesTops: false);
+                host = new DetachedHost(owner, takesTops: false) { Placeholder = placeholder };
                 s_ofPlaceholder.Add(placeholder, host);
             }
             return host;

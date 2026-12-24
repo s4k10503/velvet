@@ -1004,6 +1004,11 @@ namespace Velvet
         // The RelationalSourceSets hooking each relational source element (see RelationalSourceSet).
         public Dictionary<VisualElement, List<RelationalSourceSet>> RelationalVariantSources { get; } = new();
 
+        // The position an expanded walk committed each element with children at, rewritten by every such walk, for
+        // FiberContextSpine to tell which of two places holding one node instance it is in. An element a walk that
+        // expands nothing places is found by its slot instead.
+        internal ElementSideTable<(long SlotPath, int NodeIndex)> WalkPlaces { get; } = new();
+
         // Structural variants (first:/last:/odd:/even:/only:/[&:nth-child(N)]:) declared on a CHILD but
         // evaluated against its position among siblings. Each such child registers its parsed rules here at
         // config time; the container's post-children pass (ApplyStructuralVariants) re-derives every rule's
@@ -4220,6 +4225,7 @@ namespace Velvet
             BufferPool = new ReconcilerBufferPool();
             HostCommit = new HostCommitQueue(this);
             _pureElementSideTables.Enroll(StructuralVariants);
+            _pureElementSideTables.Enroll(WalkPlaces);
             _pureElementSideTables.Enroll(HasClassVariants);
             _pureElementSideTables.Enroll(AttributeVariants);
             _pureElementSideTables.Enroll(DataAttributes);
