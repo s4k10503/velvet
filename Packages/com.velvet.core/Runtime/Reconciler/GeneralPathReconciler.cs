@@ -3608,8 +3608,10 @@ namespace Velvet
                 {
                     state.ExitAnchors.Remove(key!);
                 }
+                MotionDrawnValues? shown = null;
                 if (wasExiting)
                 {
+                    shown = _ctx.StyleAnimationScheduler.DrawnByExit(ClassicTarget(anchor, motionElement));
                     CancelInterruptedPresenceExit(anchor, motionElement, motion);
                     MotionLayoutIdDriver.Present(anchor, _ctx);
                 }
@@ -3628,8 +3630,8 @@ namespace Velvet
                 if (isEnter && !anchorEmission.EnterHandled)
                 {
                     // A cancelled exit's reversal returns the same element to rest; a new one enters.
-                    PlayPresenceEnter(in pass, motion, anchor, motionElement, wasExiting && !anchorEmission.Created,
-                        anchorEmission.PlayDelaySec);
+                    PlayPresenceEnter(in pass, motion, anchor, motionElement,
+                        new PresenceReturn(wasExiting && !anchorEmission.Created, shown), anchorEmission.PlayDelaySec);
                 }
             }
 
@@ -3814,6 +3816,11 @@ namespace Velvet
                 ? _patcher.RestingClassSet(motionElement, motion?.ClassNames)
                 : null;
             var anchorResting = ReferenceEquals(anchor, motionElement) ? resting : null;
+            // The anchor's exit can have completed while the wait still holds for its descendants. Read before the
+            // cancels below, after which no exit reads as pending either way.
+            var scheduler = _ctx.StyleAnimationScheduler;
+            var completed = motion != null && !scheduler.IsExiting(anchor)
+                && (motionElement == null || !scheduler.IsExiting(motionElement));
             // Without a Motion of its own the key plays no exit on its anchor, and that anchor can be the element
             // of an inner presence's child that is exiting for its own reasons (the key rendering nothing but
             // that presence), which a cancel here would strand mid-exit.
@@ -3831,12 +3838,13 @@ namespace Velvet
             {
                 _patcher.RestoreInlineAfterExit(motionElement, motion?.ClassNames);
             }
+            if (completed) RestoreAfterCompletedPresenceExit(anchor, motionElement, motion);
         }
 
-        // A COMPLETED exit's re-entry (the drop render was preempted) reproduces a still-attached element
-        // that nothing downstream un-parks: there is no pending animation left to cancel, so the
-        // interruption restores that CancelInterruptedPresenceExit handles never run. Reverse the exit-time
-        // mutations here so the enter branches start from the same state a fresh mount would.
+        // A COMPLETED exit's re-entry (the drop render was preempted, or the wait still held for descendants)
+        // reproduces a still-attached element that nothing downstream un-parks: there is no pending animation left
+        // to cancel, so a cancel restores nothing. Reverse the exit-time mutations here so the enter branches start
+        // from the same state a fresh mount would.
         private void RestoreAfterCompletedPresenceExit(
             VisualElement anchor,
             VisualElement? motionElement,
@@ -3868,12 +3876,22 @@ namespace Velvet
             _patcher.RestoreInlineAfterExit(motionElement, motion?.ClassNames);
         }
 
+        // A child back from an exit cancelled mid-way, and what that exit drew (DrawnByExit).
+        private readonly struct PresenceReturn
+        {
+            internal PresenceReturn(bool interrupted, MotionDrawnValues? shown)
+                => (Interrupted, Shown) = (interrupted, shown);
+
+            internal bool Interrupted { get; }
+            internal MotionDrawnValues? Shown { get; }
+        }
+
         private void PlayPresenceEnter(
             in PresenceExpansion pass,
             MotionNode? motion,
             VisualElement anchor,
             VisualElement? motionElement,
-            bool wasExiting,
+            PresenceReturn returning,
             float playDelaySec)
         {
             if (ResolveEnterTransition(motion) != null)
@@ -3884,7 +3902,7 @@ namespace Velvet
                 if ((!pass.FirstRender || presence.Initial) && motion?.EnterOnMount != false
                     && !_ctx.ComponentContextStack.Get(MotionContext.EntersWithheld))
                 {
-                    DispatchPresenceEnter(in pass, motion, anchor, motionElement, wasExiting, playDelaySec);
+                    DispatchPresenceEnter(in pass, motion, anchor, motionElement, returning, playDelaySec);
                 }
                 else
                 {
@@ -3939,13 +3957,13 @@ namespace Velvet
         // A cancelled exit reproduces the SAME still-attached element — not a first mount — so `initial` does
         // not reapply: CancelExit already reverses the element toward its resting variant with the transition
         // kept alive, and replaying initial→animate here would re-seed the declared initial pose (a jump) and
-        // restart the full enter duration from it.
+        // restart the full enter duration from it. A classic enter does replay, without that jump (PlayEnter).
         private void DispatchPresenceEnter(
             in PresenceExpansion pass,
             MotionNode motion,
             VisualElement anchor,
             VisualElement? motionElement,
-            bool wasExiting,
+            PresenceReturn returning,
             float staggerDelaySec)
         {
             // Resolved as FiberNodeFactory.ResolveMountEnter resolves them, so an anchor inheriting its labels from
@@ -3954,7 +3972,7 @@ namespace Velvet
             var animateLabel = MotionVariantResolver.LabelForChildren(motion, stack.Get(MotionContext.ActiveLabel));
             var initialLabel = MotionVariantResolver.InitialLabel(motion, stack.Get(MotionContext.InitialLabel));
             var isVariantMotion = motionElement != null && motion.Variants != null && animateLabel != null;
-            if (isVariantMotion && !wasExiting
+            if (isVariantMotion && !returning.Interrupted
                 && TryResolveVariantEnter(motion, initialLabel, animateLabel, out var fromClasses, out var toClasses,
                     out var enterTransition)
                 && enterTransition != null)
@@ -3991,7 +4009,8 @@ namespace Velvet
                         _patcher.LandInlineHold(target);
                     }
                     _ctx.StyleAnimationScheduler.PlayEnter(target, motion.Transition,
-                        ContainedEnterComplete(motion), staggerDelaySec);
+                        ContainedEnterComplete(motion), staggerDelaySec, fromShown: returning.Interrupted,
+                        shown: returning.Shown);
                 });
             }
         }

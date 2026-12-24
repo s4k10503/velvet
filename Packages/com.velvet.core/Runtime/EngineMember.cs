@@ -199,9 +199,10 @@ namespace Velvet
         internal static readonly EngineMember HasRunningStyleAnimations =
             ReadProperty(UIElements, VisualElementType, "hasRunningAnimations", "System.Boolean");
 
-        // StyleAnimationScheduler's wait for a tween enter's or exit's from-pose to be styled.
+        // StyleAnimationScheduler's wait for a tween enter's or exit's from-pose to be styled, and which it clears
+        // to have an element styled before an enter take that pose as a first style.
         internal static readonly EngineMember ElementStyleInitialized =
-            ReadProperty(UIElements, VisualElementType, "styleInitialized", "System.Boolean");
+            WrittenProperty(UIElements, VisualElementType, "styleInitialized", "System.Boolean");
 
         // StyleFilterEngineWrite's filter write past a running transform-origin transition.
         internal static readonly EngineMember CancelStyleAnimation = Method(UIElements,

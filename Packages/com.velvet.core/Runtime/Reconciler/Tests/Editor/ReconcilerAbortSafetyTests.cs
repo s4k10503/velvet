@@ -55,6 +55,7 @@ namespace Velvet.Tests
                 });
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AnErrorBoundaryCatchingInsideAnIndexedReplacement_When_Reconciled_Then_TheFallbackIsInsertedAndTheLaterSiblingIsPatched()
         {
@@ -94,6 +95,7 @@ namespace Velvet.Tests
                 });
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AnErrorBoundaryCatchingInsideAKeyedSyncReplacement_When_Reconciled_Then_TheFallbackIsInsertedAndTheLaterSiblingIsPatched()
         {
@@ -114,6 +116,7 @@ namespace Velvet.Tests
                 Is.EqualTo((true, 2, "caught", "b-updated")));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AnErrorBoundaryCatchingAnElementCallbackErrorDuringIndexedReplace_When_Reconciled_Then_TheFallbackIsInsertedAndTheLaterSiblingIsPatched()
         {
@@ -135,6 +138,7 @@ namespace Velvet.Tests
                 Is.EqualTo((true, 2, "caught", "b-updated")));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AnErrorBoundaryCatchingAnElementCallbackErrorDuringKeyedSyncReplace_When_Reconciled_Then_TheFallbackIsInsertedAndTheLaterSiblingIsPatched()
         {
@@ -156,7 +160,8 @@ namespace Velvet.Tests
                 Is.EqualTo((true, 2, "caught", "b-updated")));
         }
 
-        // GREEN_ON_BASE(refactor): the base raises the flag from CreateElement too, so this case is green
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: the base raises the flag from CreateElement too, so this case is green
         // there whichever of the two callbacks raises it. The swap is what keeps it that way here, where
         // one of the two no longer runs from CreateElement at all.
         [Test]
@@ -275,7 +280,8 @@ namespace Velvet.Tests
             RuntimeStateProbe.ClearPortalRegistry();
         }
 
-        // GREEN_ON_BASE(characterization): the base's resumed slice raises the same abort through a Portal child's
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base's resumed slice raises the same abort through a Portal child's
         // boundary and clears it in the same place. The catch was an Assume, and sits in the assertion now so a
         // pass whose boundary no longer catches reads red rather than inconclusive.
         [Test]
@@ -359,11 +365,13 @@ namespace Velvet.Tests
             return V.Component(RefDroppingChildRender, refDropped, key: "ref-dropping-child");
         }
 
+        private static readonly Func<VisualElement, Action> s_abortingRef = AbortingRef.Raising("boom-child");
+
         // A ref removed outright is cleaned up where the patch drops it — see ReconcilerContext.SyncRefCallback —
-        // and that failure is not a render error, so the boundary catches it on the aborting path.
+        // and the boundary catches what its cleanup raises on the aborting path.
         [Component]
         private static VNode RefDroppingChildRender(bool refDropped)
-            => V.Label(text: "child", refCallback: refDropped ? null : _ => () => throw new Exception("boom-child"));
+            => V.Label(text: "child", refCallback: refDropped ? null : s_abortingRef);
 
         #endregion
     }
@@ -385,6 +393,7 @@ namespace Velvet.Tests
             s_setCounterText = default;
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ABoundaryThatCaughtAPassiveEffectsError_When_AnUnrelatedComponentUpdatesNext_Then_ItsChangeCommits()
         {
@@ -491,6 +500,7 @@ namespace Velvet.Tests
                 .SetName("Given_KeyedChildren_When_LiveContainerIsShorterThanBaseline_Then_ReconcileRecoversInsteadOfOverIndexing");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [TestCaseSource(nameof(DesyncRecoveryCases))]
         public void Given_Children_When_LiveContainerIsShorterThanBaseline_Then_ReconcileRecoversInsteadOfOverIndexing(
             string path, Func<VNode> host)
@@ -534,6 +544,7 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class ChildReferenceIdentitySkipTests : ReconcilerTestFixture
     {
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_KeyedPrefix_When_ReReconciledWithSameInstances_Then_PatchNodeIsSkipped()
         {
@@ -556,6 +567,7 @@ namespace Velvet.Tests
                 "Reference-identical keyed children skip PatchNode, so the ref callback does not re-fire");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_KeyedReorder_When_ReusingSameInstances_Then_PatchNodeIsSkipped()
         {
@@ -606,8 +618,9 @@ namespace Velvet.Tests
             s_setFlipped = default;
         }
 
-        // GREEN_ON_BASE(characterization): the merge base drops an aborted pass's tree on the flag this pass raises.
-        // A ref cleanup failing in the walk still aborts, and this keeps that discard driven.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the merge base drops an aborted pass's tree on the flag this pass raises.
+        // A catch raised from a ref cleanup on the walk's stack (AbortingRef) still aborts, and this keeps that discard driven.
         [Test]
         public void Given_ABoundaryBelowAFiberAbortingDuringTheWalk_When_ThePassEnds_Then_TheFibersBaselineIsThePreThrowTree()
         {
@@ -625,6 +638,7 @@ namespace Velvet.Tests
                 Is.EqualTo((true, "host-initial")));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ABoundaryBelowAFiberCaughtDuringTheWalk_When_ThePassEnds_Then_TheFibersBaselineIsTheTreeThatPassBuilt()
         {
@@ -691,9 +705,12 @@ namespace Velvet.Tests
             return V.Component(RefDroppingChild, flipped, key: "child");
         }
 
+        private static readonly Func<VisualElement, Action> s_failingAbortingRef =
+            AbortingRef.Raising(() => new Exception(FailureMessage));
+
         // A ref removed outright is cleaned up where the patch drops it — see ReconcilerContext.SyncRefCallback.
         [Component]
         private static VNode RefDroppingChild(bool flipped)
-            => V.Label(text: "child", refCallback: flipped ? null : _ => () => throw new Exception(FailureMessage));
+            => V.Label(text: "child", refCallback: flipped ? null : s_failingAbortingRef);
     }
 }

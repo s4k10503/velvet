@@ -1019,7 +1019,7 @@ namespace Velvet
                     _ctx.StyleAnimationScheduler.PlayVariantEnter(element, oldVariantClasses, newVariantClasses,
                         playedTransition, onComplete: null, additionalDelaySec: playDelaySec, onSwap: motion.OnSwap,
                         appliedClasses: appliedNew, playback: motion.Playback,
-                        waitSec: motion.ClaimWaitSec + playDelaySec - extraDelaySec);
+                        waitSec: motion.ClaimWaitSec + playDelaySec - extraDelaySec, fromShown: true);
                 }
                 RemoveStaleInlineTokens(element, playedTransition, extraDelaySec, oldVariantClasses,
                     new MotionAppliedClassSet(appliedNew, newVariantClasses));
@@ -1721,6 +1721,7 @@ namespace Velvet
             string describe)
         {
             var placeholder = patch.Element;
+            _ctx.HostCommit.CatchUpBeforePatch(placeholder, target);
             if (!_ctx.PortalState.TryGetValue(placeholder, out var prevState))
             {
                 // PortalState missing means CreateElement never recorded this Portal's slot range

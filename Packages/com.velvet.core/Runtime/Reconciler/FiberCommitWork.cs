@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using UnityEngine.UIElements;
 
 namespace Velvet
@@ -118,29 +119,90 @@ namespace Velvet
 
         // Brings a Portal's range and what lies behind it up to the rows ahead that other code added to or took
         // from the target, so a render of a component inside the range starts at the component's own rows. The
-        // tenancy's ShiftedRows is left alone: a RowCountWindow subtracts it from a change in the row count, and
-        // these starts move with no change in that count.
+        // range's length is left as recorded: rows a render still open around this one has put inside it read as
+        // length too.
         internal static void CatchUpWithTarget(ReconcilerContext ctx, ComponentFiber fiber)
         {
-            var table = ctx.PortalState;
             var target = fiber.MountPoint;
             var owning = OwningPortalOf(fiber, target);
             if (owning == null) return;
             // The target comparison is ShiftPortalRangesAround's.
-            if (!table.Stored.TryGetValue(owning, out var range) || !ReferenceEquals(range.Target, target)) return;
-            var delta = PortalRangeTable.DriftOf(range).Start;
-            // MUTANT_SURVIVES(equivalent): a zero delta moves no start; the return spares the walk of the tenants.
-            if (delta == 0) return;
-            PortalSlotTracker.ShiftRangesBehind(table.Stored, target!, owning, range, delta);
-            table.Stored[owning] = range with { SlotStart = range.SlotStart + delta };
-            var tenancy = ctx.ComponentRegistry.TenancyOf(target!);
+            if (!ctx.PortalState.Stored.TryGetValue(owning, out var range) || !ReferenceEquals(range.Target, target)) return;
+            var start = PortalRangeTable.DriftOf(range).Start;
+            // MUTANT_SURVIVES(equivalent): a zero delta moves no start; the return spares the walk of the ranges.
+            if (start == 0) return;
+            MoveRangeAndBehind(ctx, owning, range, new PortalRangeDrift(start, 0));
+        }
+
+        // As CatchUpWithTarget, for a Portal about to be patched, which also takes the rows other code put inside
+        // its range, so the ranges behind move by those too.
+        internal static void CatchUpBeforePatch(ReconcilerContext ctx, VisualElement placeholder, VisualElement target)
+        {
+            if (!ctx.PortalState.Stored.TryGetValue(placeholder, out var range) || !ReferenceEquals(range.Target, target)) return;
+            var drift = PortalRangeTable.DriftOf(range);
+            if (drift == default) return;
+            MoveRangeAndBehind(ctx, placeholder, range, drift);
+        }
+
+        // Each range behind moves by as far as its own rows still stand from its record, up to what this one moves
+        // them by, so one an earlier catch-up moved stays; a range with no rows to read moves with the range ahead
+        // of it. The tenancy's ShiftedRows is left alone: a RowCountWindow subtracts it from a change in the row
+        // count, and these starts move with no change in that count.
+        private static void MoveRangeAndBehind(
+            ReconcilerContext ctx, VisualElement owning, PortalSlotInfo range, PortalRangeDrift drift)
+        {
+            var stored = ctx.PortalState.Stored;
+            var target = range.Target!;
+            var behind = new List<KeyValuePair<VisualElement, PortalSlotInfo>>();
+            foreach (var pair in stored)
+            {
+                var other = pair.Value;
+                if (ReferenceEquals(pair.Key, owning) || !ReferenceEquals(other.Target, target)) continue;
+                if (PortalSlotTracker.IsBehind(other.SlotStart, other.SlotLength > 0, pair.Key, owning, range))
+                {
+                    behind.Add(pair);
+                }
+            }
+            behind.Sort(static (a, b) =>
+            {
+                var byStart = a.Value.SlotStart.CompareTo(b.Value.SlotStart);
+                if (byStart != 0) return byStart;
+                if (ReferenceEquals(a.Key, b.Key)) return 0;
+                return PortalSlotTracker.PrecedesInTree(a.Key, b.Key) ? -1 : 1;
+            });
+
+            var moves = new Dictionary<VisualElement, int> { [owning] = drift.Start };
+            var most = drift.Start + drift.Length;
+            var carried = most;
+            foreach (var pair in behind)
+            {
+                if (!PortalRangeTable.TryDriftOf(pair.Value, out var own))
+                {
+                    moves[pair.Key] = carried;
+                    continue;
+                }
+                moves[pair.Key] = Toward(own.Start, most);
+                carried = Toward(own.Start + own.Length, most);
+            }
+
+            stored[owning] = range with { SlotStart = range.SlotStart + drift.Start, SlotLength = range.SlotLength + drift.Length };
+            foreach (var pair in behind)
+            {
+                stored[pair.Key] = pair.Value with { SlotStart = pair.Value.SlotStart + moves[pair.Key] };
+            }
+            var tenancy = ctx.ComponentRegistry.TenancyOf(target);
             if (tenancy == null) return;
-            MoveTenantsBehind(tenancy, target!, owning, range, delta);
             foreach (var tenant in tenancy.Fibers)
             {
-                if (ReferenceEquals(OwningPortalOf(tenant, target), owning)) MoveTenant(tenant, delta);
+                var portal = OwningPortalOf(tenant, target);
+                if (portal == null) continue;
+                if (moves.TryGetValue(portal, out var by)) MoveTenant(tenant, by);
             }
         }
+
+        // value, held between zero and limit.
+        private static int Toward(int value, int limit)
+            => limit >= 0 ? Math.Clamp(value, 0, limit) : Math.Clamp(value, limit, 0);
 
         private static void MoveTenant(ComponentFiber tenant, int delta)
         {

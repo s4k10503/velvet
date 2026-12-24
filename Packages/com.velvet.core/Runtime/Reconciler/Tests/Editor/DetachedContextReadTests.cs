@@ -106,6 +106,7 @@ namespace Velvet.Tests
             s_generation = 0;
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AMountedRowUnderAMemoizedHost_When_TheProviderAboveTheHostChangesAndTheRowReRendersAlone_Then_TheRowReadsTheNewValue()
         {
@@ -124,6 +125,7 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo("dark"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AHostThatProvidesAroundTheListUnderAFartherProviderOfTheSameContext_When_AScrollMountsARow_Then_TheRowReadsTheHostsValue()
         {
@@ -137,6 +139,7 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo("host"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AHostThatPutsANewValueAroundTheList_When_AMountedRowThenReRendersAlone_Then_TheRowReadsTheNewValue()
         {
@@ -155,6 +158,7 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo("second"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ARendererThatPutsANewValueAroundTheRow_When_AMountedRowThenReRendersAlone_Then_TheRowReadsTheNewValue()
         {
@@ -174,6 +178,7 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo("second"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AHostThatPutsANewValueAroundTheSameElementHoldingAList_When_AScrollThenMountsARow_Then_TheRowReadsTheNewValue()
         {
@@ -190,6 +195,7 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo("second"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AHostRenderThatAbortsAfterItPatchedTheList_When_ARowRendersAlone_Then_ItReadsTheValueTheCommittedRenderPutAroundTheList()
         {
@@ -212,6 +218,7 @@ namespace Velvet.Tests
             Assert.That(HostKeptTheValue("second") ? s_reading : null, Is.EqualTo("second"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ACommittedHostRenderThatDidNotReachTheList_When_ALaterOneChangesTheValueAroundItAndAborts_Then_ARowRenderingAloneReadsTheCommittedValue()
         {
@@ -236,6 +243,7 @@ namespace Velvet.Tests
             Assert.That(HostKeptTheValue("second") ? s_reading : null, Is.EqualTo("second"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AHostRenderedInlineWhoseCommittedRenderDidNotReachTheList_When_ALaterOneChangesTheValueAroundItAndAborts_Then_ARowRenderingAloneReadsTheCommittedValue()
         {
@@ -260,6 +268,7 @@ namespace Velvet.Tests
             Assert.That(HostKeptTheValue("second") ? s_reading : null, Is.EqualTo("second"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AHostRenderThatSuspendsAfterItPatchedTheList_When_AScrollMountsARow_Then_TheRowReadsTheValueTheCommittedRenderPutAroundTheList()
         {
@@ -280,6 +289,7 @@ namespace Velvet.Tests
             Assert.That(notArranged ?? s_reading, Is.EqualTo("second"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APortalInARowWhoseListWasPatchedOnlyForItsCapture_When_AnAbortedHostRenderRendersTheRow_Then_ThePortalsChildRenderingAloneReadsTheCommittedRowValue()
         {
@@ -306,7 +316,8 @@ namespace Velvet.Tests
             Assert.That(HostKeptTheValue("a2") ? s_reading : null, Is.EqualTo("v2"));
         }
 
-        // GREEN_ON_BASE(characterization): the base pushes the child's whole snapshot over whatever the spine found.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base pushes the child's whole snapshot over whatever the spine found.
         // What this pins is that the spine does not place the declarer at another occurrence of its own node: take
         // the first occurrence and the child reads the Provider around the other.
         [Test]
@@ -324,6 +335,7 @@ namespace Velvet.Tests
             Assert.That(s_lastReading, Is.EqualTo("b"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_OneDeclarerNodePlacedUnderTwoProviders_When_TheSecondChangesTheValueAroundItsPortal_Then_ItsChildRenderingAloneReadsTheNewValue()
         {
@@ -341,7 +353,8 @@ namespace Velvet.Tests
             Assert.That(s_lastReading, Is.EqualTo("declared-second"));
         }
 
-        // GREEN_ON_BASE(characterization): the base pushes the row's whole snapshot over whatever the spine found.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base pushes the row's whole snapshot over whatever the spine found.
         // What this pins is the same for a row of a list whose host is one node placed twice: take the first
         // occurrence and the row reads the Provider around the other.
         [Test]
@@ -363,7 +376,8 @@ namespace Velvet.Tests
             Assert.That(s_lastReading, Is.EqualTo("b"));
         }
 
-        // GREEN_ON_BASE(characterization): the base pushes the child's whole snapshot over whatever the spine found.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base pushes the child's whole snapshot over whatever the spine found.
         // What this pins is the stamp going on again at the second edge the spine cannot place: put it on only at the
         // first and the child reads the Provider found between the two.
         [Test]
@@ -382,7 +396,8 @@ namespace Velvet.Tests
             Assert.That(s_lastReading, Is.EqualTo("d"));
         }
 
-        // GREEN_ON_BASE(characterization): the base keeps no capture of a Portal.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base keeps no capture of a Portal.
         // What this pins is that an owner that bails, while its parent keeps rendering, has nothing left waiting for a
         // commit it will not make: have each capture wait whatever the owner holds, and one waits from then on.
         [Test]
@@ -405,6 +420,7 @@ namespace Velvet.Tests
             Assert.That(CapturesWaitingAfter(captureBefore, LatestCaptureOf(placeholder), s_bailingOwner), Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ARowCommittedInItsHostsPassThatDidNotReachItsPortalLater_When_ALaterRowRenderChangesTheValueAroundItAndAborts_Then_ThePortalsChildRenderingAloneReadsTheCommittedValue()
         {
@@ -430,7 +446,8 @@ namespace Velvet.Tests
             Assert.That(HostKeptTheValue("second") ? s_reading : null, Is.EqualTo("second"));
         }
 
-        // GREEN_ON_BASE(characterization): the base skips the list the host hands back by instance.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base skips the list the host hands back by instance.
         // What this pins is that the patch the list now takes for its capture renders no row: update the list there
         // and the row renders again.
         [Test]
@@ -450,6 +467,7 @@ namespace Velvet.Tests
             Assert.That(rendersBefore > 0 ? s_countingRenders - rendersBefore : -1, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AHostThatPutsANewValueAroundAPortal_When_ItsMountedChildThenReRendersAlone_Then_TheChildReadsTheNewValue()
         {
@@ -467,6 +485,7 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo("second"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AListAMemoizedHostLeftUnpatchedWhenTheProviderAboveItChanged_When_ARowTheScrollMountsLaterReRendersAlone_Then_TheRowReadsTheNewValue()
         {
@@ -486,6 +505,7 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo("dark"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APortalPlacedDirectlyInARowOfAnUnpatchedList_When_TheProviderAboveChangesAgainAndItsChildReRendersAlone_Then_TheChildReadsTheNewValue()
         {
@@ -507,6 +527,7 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo("dusk"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APortalChildsTransitionPassParkedAfterTheProviderAboveAMemoizedHostChanged_When_TheResumeReRendersALaterRow_Then_TheRowReadsTheNewValue()
         {
@@ -533,6 +554,7 @@ namespace Velvet.Tests
             Assert.That(reading, Is.EqualTo("gen1:dark"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ABoundaryThatIsARowOfAMemoizedHost_When_ItsChildThrowsAfterTheProviderAboveTheHostChanged_Then_TheFallbackReadsTheNewValue()
         {
@@ -551,6 +573,7 @@ namespace Velvet.Tests
             Assert.That(s_fallbackReading, Is.EqualTo("dark"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ARowOfAMemoizedHost_When_ItMountsAPortalAfterTheProviderAboveTheHostChanged_Then_ThePortalsChildReadsTheNewValue()
         {
@@ -568,6 +591,7 @@ namespace Velvet.Tests
             Assert.That(s_portalReading, Is.EqualTo("dark"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AListHostInAPrimaryItsSuspenseHid_When_AScrollMountsARow_Then_TheRowReadsTheProviderInsideThePrimary()
         {
@@ -587,6 +611,7 @@ namespace Velvet.Tests
             Assert.That(notArranged ?? s_reading, Is.EqualTo("inner"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ARendererPuttingAProviderAroundAMemoizedRow_When_TheHostChangesItsValueTwice_Then_TheRowReadsTheSecondChangeToo()
         {
@@ -606,7 +631,8 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo("third"));
         }
 
-        // GREEN_ON_BASE(characterization): the base keeps no output tree of a component rendering a Portal past its renders.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base keeps no output tree of a component rendering a Portal past its renders.
         // What this pins is that a Portal's record keeps none either: give each capture a strong reference to the tree it
         // names, as captures held it before they named it weakly, and two of every five trees counted here stay alive.
         [Test]
@@ -895,10 +921,12 @@ namespace Velvet.Tests
             return V.Component(RefDroppingChild, aborts, key: "child");
         }
 
+        private static readonly Func<VisualElement, Action> s_abortingRef = AbortingRef.Raising(ThrowerError);
+
         // A ref removed outright is cleaned up where the patch drops it — see ReconcilerContext.SyncRefCallback.
         [Component(Compiler = false)]
         private static VNode RefDroppingChild(bool aborts)
-            => V.Label(text: "child", refCallback: aborts ? null : _ => () => throw new Exception(ThrowerError));
+            => V.Label(text: "child", refCallback: aborts ? null : s_abortingRef);
 
         [Component(Compiler = false)]
         private static VNode SuspenseOverSuspendingHostRender()
@@ -1245,6 +1273,7 @@ namespace Velvet.Tests
             Root.Add(s_portalTarget);
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AComponentInsideAnExitingPresenceChild_When_ItRendersOnItsOwn_Then_ItReadsTheProviderAboveThePresence()
         {
@@ -1262,6 +1291,7 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo("outer"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APortalDeclaredUnderAProviderInsideAnExitingPresenceChild_When_ThePortalsChildRendersAlone_Then_ItReadsThatProvidersValueNow()
         {
@@ -1282,6 +1312,7 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo("inner-second"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AListHostUnderAProviderInsideAnExitingPresenceChild_When_AMountedRowRendersAlone_Then_ItReadsThatProvidersValueNow()
         {
@@ -1303,6 +1334,7 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo("inner-second"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_TwoPresencesAtOneSlotPathUnderDifferentElements_When_AComponentInTheSecondsExitingChildRendersAlone_Then_ItReadsTheProviderAboveTheSecond()
         {
@@ -1321,6 +1353,7 @@ namespace Velvet.Tests
             Assert.That(s_taggedReadings["second"], Is.EqualTo("second"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AListHostInAnExitingChildOfOneOfTwoPresencesAtOneSlotPath_When_ARowRendersAloneAfterAnAbortedPass_Then_ItReadsTheProviderInsideTheChild()
         {
@@ -1347,6 +1380,7 @@ namespace Velvet.Tests
             Assert.That(AbortLeftTwoStatesAtOneSlot(mounted) ? s_reading : null, Is.EqualTo("inner-second"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AListHostWithItsOwnValueInAnExitingChildOfOneOfTwoPresencesAtOneSlotPath_When_ItChangesThatValueAfterAnAbortedPass_Then_ARowRenderingAloneReadsTheNewValue()
         {
@@ -1372,7 +1406,8 @@ namespace Velvet.Tests
             Assert.That(AbortLeftTwoStatesAtOneSlot(mounted) ? s_reading : null, Is.EqualTo("host-second"));
         }
 
-        // GREEN_ON_BASE(characterization): the base mounts these rows under the whole snapshot of the list.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base mounts these rows under the whole snapshot of the list.
         // What this pins is that the enter flags still reach them now that what a capture pushes on top is only what
         // the host put around the list: push no snapshot of the capture under the range's spine and the row enters.
         [Test]
@@ -1389,6 +1424,7 @@ namespace Velvet.Tests
             Assert.That(Root.Q<VisualElement>("r0").ClassListContains("opacity-100"), Is.True);
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APortalChildWhosePresenceChildIsExiting_When_ItReRendersAlone_Then_ItReadsTheProviderInsideThePortalAsItIsNow()
         {
@@ -1409,6 +1445,7 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo("inside-second"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APortalDeclaredInsideAnExitingPresenceChild_When_ThePortalsChildReRendersAlone_Then_ItReadsTheProviderAboveThePresenceAsItIsNow()
         {
@@ -1429,6 +1466,7 @@ namespace Velvet.Tests
             Assert.That(s_reading, Is.EqualTo("outer-second"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AListWhoseHostIsInAnExitingPresenceChild_When_AScrollMountsARow_Then_TheRowReadsTheProviderAboveThePresenceAsItIsNow()
         {
@@ -1607,10 +1645,12 @@ namespace Velvet.Tests
             return V.Component(RefDroppingChild, flipped, key: "child");
         }
 
+        private static readonly Func<VisualElement, Action> s_abortingRef = AbortingRef.Raising("ref cleanup");
+
         // A ref removed outright is cleaned up where the patch drops it — see ReconcilerContext.SyncRefCallback.
         [Component(Compiler = false)]
         private static VNode RefDroppingChild(bool flipped)
-            => V.Label(text: "child", refCallback: flipped ? null : _ => () => throw new Exception("ref cleanup"));
+            => V.Label(text: "child", refCallback: flipped ? null : s_abortingRef);
 
         [Component(Compiler = false)]
         private static VNode TaggedReaderRender(TagProps props)

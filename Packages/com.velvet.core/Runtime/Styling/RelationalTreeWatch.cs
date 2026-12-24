@@ -192,10 +192,10 @@ namespace Velvet
             StopFollowingHost();
         }
 
-        private void OnChanged(VisualElement element, bool reordered)
+        private void OnChanged(VisualElement element, bool removed, bool reordered)
         {
             ChildListWrites.NoteHierarchyChange(element);
-            if (!ChildListWrites.OwnWriteOpen
+            if (!ChildListWrites.IsOwnWrite(element, removed, reordered)
                 && (_ctx.StructuralVariants.Count > 0 || _ctx.HasClassVariants.Count > 0
                     || _ctx.HasVariantManipulators.Count > 0)
                 && (reordered ? element : element.hierarchy.parent) is { } container
@@ -367,11 +367,11 @@ namespace Velvet
                 var comparer = EqualityComparer<TChange>.Default;
                 if (comparer.Equals(change, _reordered))
                 {
-                    _watch.OnChanged(element, reordered: true);
+                    _watch.OnChanged(element, removed: false, reordered: true);
                 }
                 else if (comparer.Equals(change, _added) || comparer.Equals(change, _removed))
                 {
-                    _watch.OnChanged(element, reordered: false);
+                    _watch.OnChanged(element, comparer.Equals(change, _removed), reordered: false);
                 }
             }
         }

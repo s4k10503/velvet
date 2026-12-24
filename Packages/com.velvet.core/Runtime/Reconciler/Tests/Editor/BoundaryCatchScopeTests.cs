@@ -125,7 +125,8 @@ namespace Velvet.Tests
 
         #region A sibling of the boundary
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_ASiblingAheadOfABoundaryInAnElement_When_TheBoundaryCatchesOnMount_Then_TheSiblingRendersBesideTheFallback()
@@ -140,7 +141,8 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("sibling,fallback"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_ASiblingBehindABoundaryInAnElement_When_TheBoundaryCatchesOnMount_Then_TheSiblingRendersBesideTheFallback()
@@ -155,7 +157,8 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("fallback,sibling"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_ASiblingAheadOfABoundaryInAFragment_When_TheBoundaryCatchesOnMount_Then_TheSiblingRendersBesideTheFallback()
@@ -170,7 +173,8 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("sibling,fallback"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_ASiblingWithAPassiveEffectAheadOfABoundary_When_TheBoundaryCatchesOnMount_Then_TheEffectRunsOnce()
@@ -186,7 +190,8 @@ namespace Velvet.Tests
             Assert.That(s_siblingEffects, Is.EqualTo(1));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_ASiblingBehindABoundaryTakingItsParentsState_When_TheBoundaryCatchesInTheParentsUpdate_Then_TheSiblingRendersTheUpdate()
@@ -271,7 +276,8 @@ namespace Velvet.Tests
 
         #region What the failed output leaves
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         // Before that, as characterization: the merge base sweeps this component in the fallback's own reconcile.
         // The case pins that the catch taken inside the walk disposes a component the failed output mounted.
@@ -289,7 +295,8 @@ namespace Velvet.Tests
             Assert.That(s_innerEffects, Is.EqualTo(1 - 1));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_AComponentMountingAheadOfTheThrowInTheBoundarysOwnUpdate_When_TheBoundaryCatches_Then_ItsEffectNeverRuns()
@@ -327,7 +334,8 @@ namespace Velvet.Tests
         [Component(Compiler = false)]
         private static VNode OwnUpdateHostRender() => V.Div(children: new VNode[] { V.Component(OwnUpdateBoundaryRender, key: "boundary") });
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         // Before that, as characterization: the merge base sweeps this component in the fallback's own reconcile.
         // The case pins that the catch taken inside the walk hands an already mounted one to the pass's sweep.
@@ -348,7 +356,8 @@ namespace Velvet.Tests
             Assert.That(s_innerCleanups, Is.EqualTo(1));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         // Before that, as characterization: the merge base stops the pass before the observer renders again.
         // The case pins that the catch taken inside the walk leaves the cleanup to the commit, as React does.
@@ -368,7 +377,8 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("fallback,cleanups:0"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_ABoundaryWithoutAFallbackInsideAnother_When_ItsChildThrowsOnMount_Then_TheOuterFallbackReplacesTheOutersWholeOutput()
@@ -440,7 +450,8 @@ namespace Velvet.Tests
         #endregion
         #region The fallback and what it replaces
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         // Before that, as characterization: the merge base diffs the fallback against the failed output's rows.
         // The catch taken in the walk builds the fallback afresh instead, and that it writes the row's name is what this pins.
@@ -462,7 +473,8 @@ namespace Velvet.Tests
                 Is.EqualTo("row"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_AFallbackRowAtThePositionOfARowTheFailedOutputPatched_When_TheBoundaryCatchesOnAnUpdate_Then_TheFallbackRowIsAnotherElement()
@@ -482,7 +494,8 @@ namespace Velvet.Tests
                 Is.EqualTo((true, true)));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         // Before that, as characterization: the merge base shows the fallback in a reconcile of its own, whose
         // key set holds none of the failed output's keys. What this pins is that the catch taken in the walk
@@ -515,6 +528,7 @@ namespace Velvet.Tests
             Assert.That((Texts(), duplicateWarnings), Is.EqualTo(("fallback", 0)));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [TestCase("nothing")]
         [TestCase("a label")]
         [TestCase("an element holding the thrower")]
@@ -549,7 +563,8 @@ namespace Velvet.Tests
                 Is.EqualTo("fallback | duplicate warnings 0"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_AFallbackRowKeyedLikeARowTheFailedOutputNeverReached_When_TheBoundaryCatchesOnAnUpdate_Then_TheFallbackRowIsAnotherElement()
@@ -569,7 +584,8 @@ namespace Velvet.Tests
                 Is.EqualTo((true, true)));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         // Before that, as characterization: the merge base stops the pass short of this sibling and leaves it alone.
         // The catch taken in the walk patches it in place, and that its element is kept is what this pins.
@@ -592,7 +608,8 @@ namespace Velvet.Tests
                 Is.True);
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_ABoundaryThatCaughtInItsParentsUpdate_When_TheParentUpdatesAgain_Then_TheBoundaryKeepsItsFallbackAndTheSiblingUpdates()
@@ -708,7 +725,8 @@ namespace Velvet.Tests
         private static int s_brokenFallbackRenders;
         private static Action<int> s_setOwnerTick;
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_AFallbackWhoseContentThrowsInsideABoundaryCatchingInTheWalk_When_ItsChildThrowsOnMount_Then_TheOuterFallbackShowsAndTheContentRendersOnce()
@@ -723,7 +741,8 @@ namespace Velvet.Tests
             Assert.That((Texts(), s_brokenFallbackRenders), Is.EqualTo(("outer-fallback", 1)));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         // Before that, as characterization: the merge base takes both errors on the aborting path to the same end.
         // The catch taken in the walk leaves the original error with the boundary the aborting path disposed, which this pins.
@@ -742,6 +761,7 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("owner-fallback"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AFallbackWhoseContentThrowsWithNoBoundaryAbove_When_ItsChildThrowsOnMount_Then_OnlyTheContentsErrorIsReported()
         {
@@ -810,7 +830,8 @@ namespace Velvet.Tests
             ["hidden"] = "opacity-0",
         };
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_ASuspenseInTheFailedOutputOfTheBoundarysOwnUpdate_When_TheBoundaryCatches_Then_NoSuspenseFallbackIsRecordedAsShown()
@@ -829,7 +850,8 @@ namespace Velvet.Tests
                 Is.EqualTo("outside,fallback|False"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_APresenceInTheFailedOutputOfTheBoundarysOwnUpdate_When_TheBoundaryCatches_Then_NoStateOfItIsKept()
@@ -848,7 +870,8 @@ namespace Velvet.Tests
                 Is.EqualTo("outside,fallback|0"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_APresenceTheHostRendersBesideTheBoundary_When_TheBoundarysOwnUpdateFailsAndIsCaught_Then_TheHostsPresenceKeepsItsState()
@@ -867,7 +890,8 @@ namespace Velvet.Tests
                 Is.EqualTo("outside,fallback|1"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_ABoundaryWithAPresenceWhoseOwnUpdateAddsASecondAndFails_When_TheBoundaryCatches_Then_TheFallbackReplacesTheFirstAndNeitherStateIsKept()
@@ -886,7 +910,8 @@ namespace Velvet.Tests
                 Is.EqualTo("outside,fallback|0|0"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_ABoundaryShowingItsOwnSuspensesFallback_When_ItsOwnUpdateThrows_Then_TheFallbackReplacesThoseRowsAndNothingIsRecordedAsShown()
@@ -905,7 +930,8 @@ namespace Velvet.Tests
                 Is.EqualTo("outside,loading|outside,fallback|False"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_APresenceInTheBoundarysOwnUpdate_When_TheBoundaryCatches_Then_ItsChildrenLeaveAndNoStateOfItIsKept()
@@ -1076,7 +1102,8 @@ namespace Velvet.Tests
                 V.Component(OwnPresenceBoundaryRender, key: "boundary"),
             });
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         // Before that, as characterization: the merge base's catch in the walk prunes the presence's state too. The case
         // reads it on the mount alone because the boundary no longer renders its children on its parent's next
@@ -1095,7 +1122,8 @@ namespace Velvet.Tests
                 Is.EqualTo("fallback, states 0"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         // Before that, as characterization: the merge base takes this catch on the aborting path, which drops the enters
         // the failed render queued too. What this pins is that the catch the boundary's own reconcile takes drops them.
@@ -1141,7 +1169,8 @@ namespace Velvet.Tests
         private static VNode OwnUpdateEnterHostRender()
             => V.Div(children: new VNode[] { V.Component(OwnUpdateEnterBoundaryRender, key: "boundary") });
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         // Before that, as characterization: the merge base takes this catch on the aborting path. What this pins is
         // that the catch the boundary's own reconcile takes leaves the sibling on its own row as well.
@@ -1165,7 +1194,8 @@ namespace Velvet.Tests
                 Is.EqualTo("True|s:1"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         // Before that, as characterization: the merge base takes this catch on the aborting path. What this pins is
         // that the catch the boundary's own reconcile takes leaves the sibling on its own row as well.
@@ -1250,7 +1280,8 @@ namespace Velvet.Tests
                 V.Component(RowsSiblingRender, key: "sibling"),
             });
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         // Before that, as characterization: the merge base records the Suspense this update suspends as well. What
         // this pins is that the catch armed on the boundary's own reconcile puts no record back when it caught nothing.
@@ -1286,7 +1317,8 @@ namespace Velvet.Tests
         private static VNode SuspendingOwnUpdateHostRender()
             => V.Div(children: new VNode[] { V.Component(SuspendingOwnUpdateBoundaryRender, key: "boundary") });
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_AnEnterWithNothingToPlayInAFailedOutput_When_TheBoundaryCatchesOnMount_Then_ItsCompletionNeverRuns()
@@ -1301,7 +1333,8 @@ namespace Velvet.Tests
             Assert.That(Texts() + ",enters " + s_enterCompletions, Is.EqualTo("fallback,enters 0"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         // Before that, as characterization: the merge base completes this enter inside the walk of a render that commits.
         // The completion now waits for the end of the pass, and that it still runs there is what this pins.
@@ -1318,7 +1351,8 @@ namespace Velvet.Tests
             Assert.That(s_enterCompletions, Is.EqualTo(1));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_AnEnterWithNothingToPlayAheadOfABoundary_When_TheBoundaryCatchesOnMount_Then_ThatEnterCompletesOnce()
@@ -1333,7 +1367,8 @@ namespace Velvet.Tests
             Assert.That(Texts() + ",enters " + s_enterCompletions, Is.EqualTo("fallback,enters 1"));
         }
 
-        // GREEN_ON_BASE(characterization): the merge base drops the enter a failed render queued when its boundary
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the merge base drops the enter a failed render queued when its boundary
         // catches on the aborting path. What this pins is that it still does where the boundary is above the updating
         // component, which is not catching in the walk.
         [Test]
@@ -1350,6 +1385,7 @@ namespace Velvet.Tests
             Assert.That(Texts() + ",enters " + s_enterCompletions, Is.EqualTo("fallback,enters 0"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AComponentsOwnUpdateMountingAChildWhoseFirstRenderThrows_When_ABoundaryAboveItCatchesOnTheAbortingPath_Then_TheChildIsDisposed()
         {
@@ -1424,7 +1460,8 @@ namespace Velvet.Tests
         private static VNode AbortedEnterHostRender()
             => V.Div(children: new VNode[] { V.Component(AbortedEnterBoundaryRender, key: "boundary") });
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_AnInheritingEnterBlockedInAFailedOutput_When_TheBoundaryCatchesOnMount_Then_ItsCompletionNeverRuns()
@@ -1440,7 +1477,8 @@ namespace Velvet.Tests
             Assert.That(Texts() + ",enters " + s_enterCompletions, Is.EqualTo("fallback,enters 0"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         // Before that, as characterization: the merge base completes this enter inside the walk of a render that commits.
         // The completion now waits for the end of the pass, and that it still runs there is what this pins.
@@ -1458,7 +1496,8 @@ namespace Velvet.Tests
             Assert.That(s_enterCompletions, Is.EqualTo(1));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_ASuspenseShowingItsFallbackInAFailedOutput_When_TheBoundaryCatchesOnMount_Then_NoSuspenseFallbackIsRecordedAsShown()
@@ -1475,7 +1514,8 @@ namespace Velvet.Tests
                 Is.EqualTo("fallback|False"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_APortalWhoseChildrenGrowAheadOfAThrow_When_TheBoundaryCatchesOnAnUpdate_Then_TheTargetKeepsNothing()
@@ -1624,7 +1664,8 @@ namespace Velvet.Tests
 
         private static string s_outerSaw;
 
-        // GREEN_ON_BASE(refactor): only how this fixture reads the pool's rented-out counts changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
         // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
         [Test]
         public void Given_AFallbackWhoseContentThrowsUnderABoundaryCatchingInTheWalk_When_TheChildThrows_Then_TheOuterBoundaryReceivesTheContentsError()
@@ -1639,6 +1680,7 @@ namespace Velvet.Tests
             Assert.That(Texts() + "|" + s_outerSaw, Is.EqualTo("outer-fallback|Broken fallback content"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AnOuterBoundaryThatDeclinesTheFallbacksError_When_NoBoundaryAboveItCatchesThat_Then_TheRootUnmountsTheTree()
         {
@@ -1690,7 +1732,8 @@ namespace Velvet.Tests
         private static int s_callbackSetups;
         private static int s_callbackCleanups;
 
-        // GREEN_ON_BASE(characterization): the merge base takes this error on the aborting path, which disposes what
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the merge base takes this error on the aborting path, which disposes what
         // the element built. What this pins is that the catch in the walk leaves no effect under the element set up.
         [Test]
         public void Given_AnElementCallbackErrorBelowABoundary_When_TheBoundaryCatchesOnMount_Then_NoEffectUnderTheElementIsLeftSetUp()
@@ -1705,6 +1748,7 @@ namespace Velvet.Tests
             Assert.That(s_callbackSetups - s_callbackCleanups, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ASiblingAheadOfABoundaryInAFragment_When_TheBoundaryCatchesAnElementCallbackErrorOnMount_Then_TheSiblingRendersBesideTheFallback()
         {
@@ -1716,6 +1760,7 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("sibling,fallback"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ASiblingAheadOfABoundaryInAnElement_When_TheBoundaryCatchesAnElementCallbackErrorOnMount_Then_TheSiblingRendersBesideTheFallback()
         {
@@ -1743,6 +1788,7 @@ namespace Velvet.Tests
                 V.Component(CallbackBoundaryRender, key: "boundary"),
             });
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AWrapElementThatFailsBelowABoundary_When_TheBoundaryCatchesOnMount_Then_TheFallbackShowsAndTheElementsRefNeverRuns()
         {
@@ -1755,6 +1801,7 @@ namespace Velvet.Tests
             Assert.That(Texts() + ", refs " + s_wrapRefSetups, Is.EqualTo("fallback,after, refs 0"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AnElementABoundaryRendersItselfWhoseCallbackFails_When_ItsParentsRenderCreatesIt_Then_ThatBoundaryCatchesIt()
         {
@@ -1769,6 +1816,7 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("inner-fallback,inner-sib,after"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AnElementABoundaryRendersItselfWhoseRefSetupFails_When_ItMounts_Then_ThatBoundaryCatchesIt()
         {
@@ -1779,6 +1827,7 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("inner-fallback,inner-sib"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APresenceInABoundaryWhoseOnExitCompleteFails_When_ItsParentsRenderRemovesItsChild_Then_TheBoundaryCatchesOnceThatRenderHasCommitted()
         {
@@ -1792,6 +1841,7 @@ namespace Velvet.Tests
             Assert.That(rendered, Is.EqualTo("o-fallback,tail:1 | o-fallback,tail:2"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APresenceBesideABoundaryWhoseOnExitCompleteFails_When_OneRenderRemovesBothChildren_Then_TheOtherPresencesChildLeavesAndItsExitCompletes()
         {
@@ -1805,7 +1855,8 @@ namespace Velvet.Tests
             Assert.That(rendered + ", exits " + s_exitFailCompletions, Is.EqualTo("o-fallback,tail:1 | o-fallback,tail:2, exits 1"));
         }
 
-        // GREEN_ON_BASE(characterization): the base logged the error and took the child away in the removing render.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base logged the error and took the child away in the removing render.
         // The flush added runs the render that drops the child now.
         [Test]
         public void Given_APresenceInABoundaryWhoseOnExitCompleteFails_When_ItsMotionChildLeaves_Then_NoBoundaryTakesTheError()
@@ -1826,7 +1877,8 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("tail:1"));
         }
 
-        // GREEN_ON_BASE(characterization): the base logged the error and took the child away in the removing render.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base logged the error and took the child away in the removing render.
         // The flush added runs the render that drops the child now.
         [Test]
         public void Given_APresenceInABoundaryWhoseOnExitCompleteFails_When_ItsChildHoldsAMotionInsideAnElement_Then_NoBoundaryTakesTheError()
@@ -1849,6 +1901,7 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("tail:1"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APresenceInABoundaryWhoseOnExitCompleteFails_When_ItsChildIsAnElementHoldingNoMotion_Then_TheBoundaryCatches()
         {
@@ -1865,6 +1918,7 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("o-fallback,tail:1"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APresenceInABoundaryWhoseOnExitCompleteFails_When_ItsChildHoldsOnlyAnInnerPresencesMotion_Then_TheBoundaryCatches()
         {
@@ -1889,6 +1943,7 @@ namespace Velvet.Tests
 
         // The onExitComplete of a presence whose child holds a Motion in a Portal is read as a Motion's: the Motion
         // sits in the Portal's target, not under the child's own element.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APresenceInABoundaryWhoseOnExitCompleteFails_When_ItsChildHoldsAMotionInsideAPortal_Then_NoBoundaryTakesTheError()
         {
@@ -1914,6 +1969,7 @@ namespace Velvet.Tests
 
         // A Portal of the presence's child is read over the slots its own children took in the target, which another
         // Portal's Motion in the same target sits just behind.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APresenceInABoundaryWhoseOnExitCompleteFails_When_ItsChildHoldsAPortalBesideAnotherPortalsMotion_Then_TheBoundaryCatches()
         {
@@ -1937,6 +1993,7 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("o-fallback,tail:1"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AMotionInABoundaryWhoseOnEnterCompleteFails_When_ItsEnterPlaysNothing_Then_NoBoundaryTakesTheError()
         {
@@ -1977,6 +2034,7 @@ namespace Velvet.Tests
 
         // A removal the pass never committed completes nothing: the sibling boundary's catch stops the walk the
         // presence is expanded in, and the removals that walk owed do not run.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APresenceBesideABoundaryThatAbortsTheWalk_When_ThatRenderRemovesItsChild_Then_OnExitCompleteNeverRuns()
         {
@@ -1995,6 +2053,7 @@ namespace Velvet.Tests
         // The render the abort discarded is taken again, and the removal it skipped completes then, once: a presence
         // that had forgotten the child would find nothing to remove, and one that completed in the aborted render
         // would complete twice over the two.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APresenceWhoseRemovalAnAbortedRenderSkipped_When_TheHostRendersAgain_Then_OnExitCompleteRunsOnceAndOnlyThen()
         {
@@ -2017,12 +2076,13 @@ namespace Velvet.Tests
         private static Action<int> s_setAbortedExitTick;
         private static int s_abortedExits;
 
-        // Its ref is removed by the render that follows, whose cleanup fails: not a render error, so the boundary
-        // catches on the aborting path.
+        private static readonly Func<VisualElement, Action> s_abortingRef = AbortingRef.Raising("Ref cleanup throw");
+
+        // Its ref is removed by the render that follows, whose cleanup the boundary catches on the aborting path.
         [Component(Compiler = false)]
         private static VNode RefCleanupFailsRender(int tick)
             => V.Label(text: "child",
-                refCallback: tick == 0 ? _ => () => throw new InvalidOperationException("Ref cleanup throw") : null);
+                refCallback: tick == 0 ? s_abortingRef : null);
 
         [Component(Compiler = false, IsErrorBoundary = true)]
         private static VNode AbortingBoundaryRender(int tick)
@@ -2050,6 +2110,7 @@ namespace Velvet.Tests
 
         // A subscription the failed output made is released when the boundary catches, and its unsubscribe fails. The
         // boundary is the nearest mounted ancestor of that output, so the failure is its own and nothing is uncaught.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AnUnsubscribeThatFailsInAFailedOutputBelowABoundary_When_TheBoundaryCatchesInTheWalkOfAnElementItMounts_Then_TheFallbackShowsWithNothingUncaught()
         {
@@ -2063,6 +2124,7 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("fallback"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AnUnsubscribeThatFailsInAFailedOutputOfABoundary_When_TheBoundaryCatchesInItsOwnReconcile_Then_TheFallbackShowsWithNothingUncaught()
         {
@@ -2076,7 +2138,8 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("fallback"));
         }
 
-        // GREEN_ON_BASE(characterization): the base runs the removed child's cleanup in the walk, and the passive flush
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base runs the removed child's cleanup in the walk, and the passive flush
         // added here finds nothing left. Have FiberEffects.StageDeletedPassiveCleanups drop the cleanups rather than stage
         // them and nothing is reported.
         [Test]
@@ -2097,7 +2160,8 @@ namespace Velvet.Tests
             Assert.That(string.Join(",", s_swapReports), Is.EqualTo("Swap render throw,Swap cleanup throw"));
         }
 
-        // GREEN_ON_BASE(characterization): the base runs the removed child's cleanup in the walk, and the passive flush
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base runs the removed child's cleanup in the walk, and the passive flush
         // added here finds nothing left. Have FiberEffects.StageDeletedPassiveCleanups drop the cleanups rather than stage
         // them and nothing is reported.
         // The list's row is mounted on an anchor of its own and is disposed before it unmounts what it rendered, so the
@@ -2180,7 +2244,8 @@ namespace Velvet.Tests
             return V.Label(text: "thrower");
         }
 
-        // GREEN_ON_BASE(characterization): the base runs the removed child's cleanup in the walk, and the passive flush
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base runs the removed child's cleanup in the walk, and the passive flush
         // added here finds nothing left. Have FiberEffects.StageDeletedPassiveCleanups drop the cleanups rather than stage
         // them and nothing is reported.
         // React's commit-phase capture of a deletion's error starts at the nearest ancestor outside the deletion,
@@ -2202,7 +2267,8 @@ namespace Velvet.Tests
             Assert.That(string.Join(",", s_swapReports), Is.EqualTo("BoundaryCatchScopeTests.DeletedPanelOuterRender"));
         }
 
-        // GREEN_ON_BASE(characterization): the base runs the removed child's cleanup in the walk, and the passive flush
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base runs the removed child's cleanup in the walk, and the passive flush
         // added here finds nothing left. Have FiberEffects.StageDeletedPassiveCleanups drop the cleanups rather than stage
         // them and nothing is reported.
         // The element holding the boundary leaves with it, so the deletion disposes the fibers mounted under that
@@ -2309,6 +2375,7 @@ namespace Velvet.Tests
             => V.Div(children: new VNode[] { V.Component(SubscribedFailureBoundaryRender, key: "boundary") });
 
         // The Motion the skipped removal took is still found by the retry, so its completion is the Motion's: logged.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AMotionChildWhoseRemovalAnAbortedRenderSkipped_When_TheHostRendersAgainAndOnExitCompleteFails_Then_NoBoundaryTakesTheError()
         {
@@ -2332,6 +2399,7 @@ namespace Velvet.Tests
         }
 
         // The Motion element the presence kept for the key is still known to the render that drops the ghost next.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AMotionChildWhoseDropAnAbortedRenderSkipped_When_TheDropIsPutBack_Then_ThePresenceKeepsItsMotionElement()
         {
@@ -2354,7 +2422,8 @@ namespace Velvet.Tests
 
         // A drop the abort skipped is still a finished exit to the render after it, which drops the ghost rather than
         // starting its exit over.
-        // GREEN_ON_BASE(characterization): the base removed the child in the removing render and completed its exit
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base removed the child in the removing render and completed its exit
         // once. No drop was left for an abort to skip there.
         [Test]
         public void Given_AGhostWhoseDropAnAbortedRenderSkipped_When_TheHostRendersAgain_Then_ItsExitDoesNotCompleteAgain()
@@ -2378,6 +2447,7 @@ namespace Velvet.Tests
         }
 
         // A component under the ghost's element stands with the leaves the abort left on screen.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AGhostWhoseDropAnAbortedRenderSkipped_When_ThatRenderEnds_Then_AComponentUnderItIsNotDisposed()
         {
@@ -2429,7 +2499,8 @@ namespace Velvet.Tests
             return V.Component(AbortedExitHostRender, key: "host");
         }
 
-        // GREEN_ON_BASE(characterization): the base put the ghost back after the abort as well.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base put the ghost back after the abort as well.
         // The removing render goes through one drain, since a later fiber's door in FlushStateForTest's walk would run
         // the settle and render the owner's drop before the render the boundary aborts.
         // The presence's owner is an inline child the host's pass re-renders, and the boundary that aborts comes after it.
@@ -2471,7 +2542,8 @@ namespace Velvet.Tests
         }
 
         // A walk that threw before its removals ran completes nothing and leaves the child to the next render.
-        // GREEN_ON_BASE(characterization): the base completed the exit once and removed the child when the read
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base completed the exit once and removed the child when the read
         // resolved. The flush added runs the render that drops the child now.
         [Test]
         public void Given_ARenderThatSuspendsBesideAPresenceWithNoSuspenseAbove_When_ItRemovedAChild_Then_TheExitCompletesOnceWhenTheReadResolves()
@@ -2536,6 +2608,7 @@ namespace Velvet.Tests
 
         // The inner boundary is the nearest mounted ancestor of the output it disposes, so the error out of that
         // disposal is its own, and the ancestor never catches.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AnErrorOutOfAnInnerBoundarysDisposalOfItsFailedOutput_When_TheInnerBoundaryMountsOnAnUpdate_Then_TheInnerBoundaryShowsItsFallback()
         {
@@ -2581,6 +2654,7 @@ namespace Velvet.Tests
             return V.Div(children: new VNode[] { V.Component(DisposedOuterBoundaryRender, tick, key: "outer") });
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APresenceWhoseChildLeavesWithNothingToAnimate_When_ARenderRemovesItBesideALayoutEffect_Then_OnExitCompleteRunsAfterThatLayoutEffect()
         {
@@ -2598,7 +2672,8 @@ namespace Velvet.Tests
             Assert.That(string.Join(",", s_exitOrder), Is.EqualTo("layout:1,exit"));
         }
 
-        // GREEN_ON_BASE(characterization): the base registered the drain at the commit that removed the child as well.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base registered the drain at the commit that removed the child as well.
         // The render goes through one drain, since a later fiber's door in FlushStateForTest's walk runs that drain.
         [Test]
         public void Given_APresenceWhoseChildLeavesWithNothingToAnimate_When_ARenderRemovesIt_Then_ThePassiveDrainIsRegisteredBeforeAnyFlush()
@@ -2618,7 +2693,8 @@ namespace Velvet.Tests
             Assert.That(s_exitOrder.Contains("exit") ? null : (bool?)registered, Is.True);
         }
 
-        // GREEN_ON_BASE(characterization): the merge base completes the exit in the removing render, before its
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the merge base completes the exit in the removing render, before its
         // owner can unmount. What this pins is that moving the completion to the passive flush keeps it.
         [Test]
         public void Given_AnExitCompletionStagedByARender_When_ItsOwnerUnmountsBeforeThePassiveFlush_Then_ItStillRuns()
@@ -2712,6 +2788,7 @@ namespace Velvet.Tests
         // A Motion with no transition names no exit target, so Framer Motion resolves its exit from a promise. Outside a
         // discrete event that runs ahead of the plain child's effect: the plain child settles last, and a boundary
         // takes the error.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APresenceInABoundaryWhoseOnExitCompleteFails_When_APlainChildAndAMotionWithNoExitTargetLeaveTogether_Then_TheBoundaryCatches()
         {
@@ -2742,6 +2819,7 @@ namespace Velvet.Tests
         // An exit pose reached on no duration resolves like an exit naming no target: motion-dom's animateMotionValue
         // skips the animation, so the exit's promise settles with nothing to wait on. A removal outside a discrete
         // event settles the promise ahead of the plain child's effect, and the plain child settles last.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APresenceInABoundaryWhoseOnExitCompleteFails_When_AMotionWithAnInstantExitPoseAndAPlainChildLeaveTogether_Then_TheBoundaryCatches()
         {
@@ -2762,7 +2840,8 @@ namespace Velvet.Tests
         // A removal from a discrete event is an Urgent commit, which React flushes the passive effects of before any
         // promise reaction runs: the plain child settles first and the Motion's promise last, so no boundary takes the
         // error.
-        // GREEN_ON_BASE(characterization): the base read any removed V.Motion as the completion's and logged the error.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base read any removed V.Motion as the completion's and logged the error.
         [Test]
         public void Given_APresenceInABoundaryWhoseOnExitCompleteFails_When_ADiscreteEventRemovesAMotionWithAnInstantExitPoseAndAPlainChild_Then_NoBoundaryTakesTheError()
         {
@@ -2782,7 +2861,8 @@ namespace Velvet.Tests
         }
 
         // The no-target Motion settles from the same promise phase, so the discrete lane reorders it the same way.
-        // GREEN_ON_BASE(characterization): the base read any removed V.Motion as the completion's and logged the error.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base read any removed V.Motion as the completion's and logged the error.
         [Test]
         public void Given_APresenceInABoundaryWhoseOnExitCompleteFails_When_ADiscreteEventRemovesAMotionWithNoExitTargetAndAPlainChild_Then_NoBoundaryTakesTheError()
         {
@@ -2910,7 +2990,8 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(characterization): the merge base starts this search above the boundary, so the boundary above
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the merge base starts this search above the boundary, so the boundary above
         // takes the error. What this pins is that starting at the boundary still leaves its fallback's own element
         // to the boundary above, as a render error in the fallback's content goes there.
         [Test]
@@ -2968,6 +3049,7 @@ namespace Velvet.Tests
                 V.Label(text: "after"),
             });
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ALayoutEffectBesideAnElementWhoseCallbackFails_When_TheBoundaryCatchesOnMount_Then_ItNeverRuns()
         {
@@ -3041,6 +3123,7 @@ namespace Velvet.Tests
         [Component(Compiler = false)]
         private static VNode CallbackHostRender() => V.Div(children: new VNode[] { V.Component(CallbackBoundaryRender, key: "boundary") });
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ARowBehindAnElementCallbackErrorABoundaryAboveCaught_When_ThatRenderCommits_Then_TheRowAfterTheBoundaryKeepsItsText()
         {
@@ -3056,7 +3139,8 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("outer-fallback,sibling"));
         }
 
-        // GREEN_ON_BASE(refactor): only how this case spells its MountOptions changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this case spells its MountOptions changed.
         // OnCaughtError is now set as the init property the options take, which the base's record accepts too.
         [Test]
         public void Given_ABoundaryInsideAPendingPrimaryCatchingAnElementCallbackError_When_TheReadResolvesWithTheChildNoLongerThrowing_Then_ItRendersItsChildrenAndNothingWasReported()
@@ -3082,7 +3166,8 @@ namespace Velvet.Tests
             Assert.That((whilePending, Texts() + " r" + reports), Is.EqualTo(("loading r0", "value 7,b-child r0")));
         }
 
-        // GREEN_ON_BASE(characterization): the base removed the child in the render the boundary caught in.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base removed the child in the render the boundary caught in.
         // The flush added runs the render that drops the child now.
         [Test]
         public void Given_APresenceBehindABoundaryCatchingAnElementCallbackError_When_ThatRenderRemovesItsChild_Then_TheChildLeavesTheTailUpdatesAndTheExitCompletes()
@@ -3101,7 +3186,8 @@ namespace Velvet.Tests
             Assert.That(Texts() + ", exits " + s_stoppedExitCompletions, Is.EqualTo("o-fallback,tail:1, exits 1"));
         }
 
-        // GREEN_ON_BASE(characterization): the merge base expands the presence's children on the stopped walk too,
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the merge base expands the presence's children on the stopped walk too,
         // which records the component among them as met. What this pins is that the presence's own handling of a
         // stopped walk still does.
         [Test]
@@ -3239,7 +3325,8 @@ namespace Velvet.Tests
             });
 
 
-        // GREEN_ON_BASE(refactor): only how this case spells its MountOptions changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this case spells its MountOptions changed.
         // OnCaughtError is now set as the init property the options take, which the base's record accepts too.
         [Test]
         public void Given_ABoundaryAboveASuspenseOwnerCatchingAnElementCallbackErrorInAPrimaryThatStaysPending_When_ThatRenderCommits_Then_TheCatchIsReported()
@@ -3309,7 +3396,8 @@ namespace Velvet.Tests
         private static VNode SuspendingFallbackEnterHostRender()
             => V.Div(children: new VNode[] { V.Component(SuspendingFallbackEnterBoundaryRender, key: "boundary") });
 
-        // GREEN_ON_BASE(characterization): the base drops the enter a failed render queued when the fallback its
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base drops the enter a failed render queued when the fallback its
         // boundary swapped in suspends. Drop `ctx.DropCompletions(failedCompletions);` in the catch of
         // FiberSuspendSignal in TryCatch and the enter completes once the read resolves.
         [Test]
@@ -3362,7 +3450,8 @@ namespace Velvet.Tests
             return V.Component(CarryingBoundaryRender, key: "carrying");
         }
 
-        // GREEN_ON_BASE(characterization): the base does not report the carried catch of a boundary that the render
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base does not report the carried catch of a boundary that the render
         // it ran in disposed. Drop `&& !fiber.IsDisposed` from the call of ReportCarriedCatch in RenderAndReconcile and
         // the report reads the unmounted fiber's reconciler.
         [Test]

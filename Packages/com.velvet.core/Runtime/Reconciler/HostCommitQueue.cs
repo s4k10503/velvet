@@ -274,6 +274,9 @@ namespace Velvet
         // The starts a fiber's own render reconciles from, where other code moved them (FiberCommitWork).
         internal void CatchUpWithTarget(ComponentFiber fiber) => FiberCommitWork.CatchUpWithTarget(_ctx, fiber);
 
+        internal void CatchUpBeforePatch(VisualElement placeholder, VisualElement target)
+            => FiberCommitWork.CatchUpBeforePatch(_ctx, placeholder, target);
+
         // A change in the number of rows an inline fiber holds, and the slots it moves, or a change in which rows they are
         // where their number stays (FiberCommitWork).
         internal void CloseRows(ComponentFiber fiber, in FiberCommitWork.RowCountWindow rows)
