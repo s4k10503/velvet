@@ -59,40 +59,59 @@ namespace Velvet.Tests
             return V.Fragment(children: Labels(s_rowCount));
         }
 
+        // The walk patches the rows it keeps before it appends, and only an append writes the container.
+        private const int RowsOnceAppending = 10;
+
         // A move that keeps the count and the first and last child, so the probes cannot see it.
         private static void MoveAnInteriorRow(VisualElement container) => container[3].PlaceBehind(container[1]);
 
-        private VNode[] ParkAGrowingList()
+        private void ParkWhileAppending()
         {
-            var grown = Labels(40);
             var initial = Labels(8);
             _reconciler.Reconcile(_root, Array.Empty<VNode>(), initial);
-            _reconciler.Reconcile(_root, initial, grown, TinyBudgetMs);
-            return grown;
+            _reconciler.Reconcile(_root, initial, Labels(40), TinyBudgetMs);
+            while (_reconciler.HasPendingWork && _root.childCount <= RowsOnceAppending)
+            {
+                _reconciler.ContinueReconcile(TinyBudgetMs);
+            }
+        }
+
+        private ComponentFiber ParkAComponentWhileAppending()
+        {
+            var fiber = s_fiber;
+            s_rowCount = 40;
+            fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
+            fiber.FlushStateWithTinyBudgetForTest();
+            while (fiber.HasPendingReconcileWorkForTest() && _root.childCount <= RowsOnceAppending)
+            {
+                FiberWorkLoop.ContinueReconcile(fiber);
+            }
+            return fiber;
         }
 
         [Test]
-        public void Given_AParkedPassWhoseContainerDrifted_When_TheNextSliceParks_Then_TheDriftIsNotYetReported()
+        public void Given_AParkedPassWhoseContainerDrifted_When_TheNextSliceWritesItAndParks_Then_TheDriftIsNotYetReported()
         {
             // Arrange
-            ParkAGrowingList();
+            ParkWhileAppending();
             MoveAnInteriorRow(_root);
+            var before = _root.childCount;
             Application.logMessageReceived += CountDrift;
 
             // Act
             _reconciler.ContinueReconcile(TinyBudgetMs);
 
             // Assert
-            Assert.That(_reconciler.HasPendingWork ? _drifts : -1, Is.Zero);
+            Assert.That(_reconciler.HasPendingWork && _root.childCount > before ? _drifts : -1, Is.Zero);
         }
 
-        // GREEN_ON_BASE(characterization): the base reports the drift at the slice that follows it. Clear the touched
-        // set where a pass parked and the pass that finishes the walk no longer compares the container.
+        // GREEN_ON_BASE(characterization): the base reports the drift at the slice that follows it. Drop the
+        // comparison where a top-level pass ends and nothing reports it.
         [Test]
         public void Given_AParkedPassWhoseContainerDrifted_When_TheWalkFinishes_Then_TheDriftIsReported()
         {
             // Arrange
-            ParkAGrowingList();
+            ParkWhileAppending();
             MoveAnInteriorRow(_root);
             LogAssert.Expect(LogType.Assert, new Regex(Drift));
             Application.logMessageReceived += CountDrift;
@@ -108,41 +127,57 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AParkedComponentPassWhoseContainerDrifted_When_TheNextSliceParks_Then_TheDriftIsNotYetReported()
+        public void Given_AParkedComponentPassWhoseContainerDrifted_When_TheNextSliceWritesItAndParks_Then_TheDriftIsNotYetReported()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(Rows, key: "rows"));
-            var fiber = s_fiber;
-            s_rowCount = 40;
-            fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
-            fiber.FlushStateWithTinyBudgetForTest();
+            var fiber = ParkAComponentWhileAppending();
             MoveAnInteriorRow(_root);
+            var before = _root.childCount;
             Application.logMessageReceived += CountDrift;
 
             // Act
             FiberWorkLoop.ContinueReconcile(fiber);
 
             // Assert
-            Assert.That(fiber.HasPendingReconcileWorkForTest() ? _drifts : -1, Is.Zero);
+            Assert.That(fiber.HasPendingReconcileWorkForTest() && _root.childCount > before ? _drifts : -1, Is.Zero);
         }
 
         // GREEN_ON_BASE(characterization): the base reports the drift at the slice that follows it. Drop the
-        // comparison where the wave ends and the pass that finishes a component's walk reports nothing.
+        // comparison where a wave ends and nothing reports it for a component's walk.
         [Test]
         public void Given_AParkedComponentPassWhoseContainerDrifted_When_TheWalkFinishes_Then_TheDriftIsReported()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(Rows, key: "rows"));
-            var fiber = s_fiber;
-            s_rowCount = 40;
-            fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
-            fiber.FlushStateWithTinyBudgetForTest();
+            var fiber = ParkAComponentWhileAppending();
             MoveAnInteriorRow(_root);
             LogAssert.Expect(LogType.Assert, new Regex(Drift));
             Application.logMessageReceived += CountDrift;
 
             // Act
             fiber.DrainTimeSlicedReconcileForTest();
+
+            // Assert
+            Assert.That(_drifts, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Given_AContainerAParkedPassKept_When_ItDriftsAndAPassEndsUnparked_Then_ItIsReported()
+        {
+            // Arrange
+            var container = new VisualElement();
+            for (var i = 0; i < 5; i++)
+            {
+                ChildListWrites.Add(container, new VisualElement());
+            }
+            ChildListWrites.VerifyTouched(parked: true);
+            MoveAnInteriorRow(container);
+            LogAssert.Expect(LogType.Assert, new Regex(Drift));
+            Application.logMessageReceived += CountDrift;
+
+            // Act
+            ChildListWrites.VerifyTouched();
 
             // Assert
             Assert.That(_drifts, Is.EqualTo(1));
