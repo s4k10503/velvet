@@ -3774,6 +3774,11 @@ namespace Velvet
                 ? _patcher.RestingClassSet(motionElement, motion?.ClassNames)
                 : null;
             var anchorResting = ReferenceEquals(anchor, motionElement) ? resting : null;
+            // The anchor's exit can have completed while the wait still holds for its descendants. Read before the
+            // cancels below, which leave nothing pending either way.
+            var scheduler = _ctx.StyleAnimationScheduler;
+            var completed = motion != null && !scheduler.IsExiting(anchor)
+                && (motionElement == null || !scheduler.IsExiting(motionElement));
             // Without a Motion of its own the key plays no exit on its anchor, and that anchor can be the element
             // of an inner presence's child that is exiting for its own reasons (the key rendering nothing but
             // that presence), which a cancel here would strand mid-exit.
@@ -3791,12 +3796,13 @@ namespace Velvet
             {
                 _patcher.RestoreInlineAfterExit(motionElement, motion?.ClassNames);
             }
+            if (completed) RestoreAfterCompletedPresenceExit(anchor, motionElement, motion);
         }
 
-        // A COMPLETED exit's re-entry (the drop render was preempted) reproduces a still-attached element
-        // that nothing downstream un-parks: there is no pending animation left to cancel, so the
-        // interruption restores that CancelInterruptedPresenceExit handles never run. Reverse the exit-time
-        // mutations here so the enter branches start from the same state a fresh mount would.
+        // A COMPLETED exit's re-entry (the drop render was preempted, or the wait still held for descendants)
+        // reproduces a still-attached element that nothing downstream un-parks: there is no pending animation left
+        // to cancel, so a cancel restores nothing. Reverse the exit-time mutations here so the enter branches start
+        // from the same state a fresh mount would.
         private void RestoreAfterCompletedPresenceExit(
             VisualElement anchor,
             VisualElement? motionElement,

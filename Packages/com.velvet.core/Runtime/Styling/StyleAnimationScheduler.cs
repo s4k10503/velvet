@@ -105,8 +105,8 @@ namespace Velvet
         // The deferred class swap (EnterFromClass -> EnterToClass) is what fires the CSS transition.
         // additionalDelaySec: extra delay (seconds) added on top of the StyleTransitionConfig delay, used by
         // AnimatePresenceNode.StaggerSec to sequentially delay child elements. 0 (default) means no extra delay.
-        // fromShown: the element is on its way back to rest from a cancelled exit, so an enter on UI Toolkit's
-        // transition goes on from the values it shows and adds no from-classes.
+        // fromShown: the element is returning from an interrupted exit, so the enter adds no from-classes and goes on
+        // from the values it shows.
         public void PlayEnter(VisualElement? element, StyleTransitionConfig? config, Action? onComplete = null,
             float additionalDelaySec = 0f, bool fromShown = false)
         {
@@ -139,9 +139,7 @@ namespace Velvet
             var play = new VariantPlay
             {
                 Element = element,
-                FromClasses = fromShown && !DrivesTween(config.DurationSec)
-                    ? Array.Empty<string>()
-                    : config.EnterFromClasses,
+                FromClasses = fromShown ? Array.Empty<string>() : config.EnterFromClasses,
                 ToClasses = config.EnterToClasses,
                 RestingClasses = null,
                 OnComplete = onComplete,

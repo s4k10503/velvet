@@ -454,6 +454,122 @@ namespace Velvet.Tests
             Assert.That(settled == 1f && same ? element.resolvedStyle.opacity : float.NaN, Is.EqualTo(1f));
         }
 
+        // A frame on which the clock a driven play reads advances with the panel's.
+        private void Step(SteppedClock clock, long ms)
+        {
+            clock.Now += ms / 1000.0;
+            Frame(ms);
+        }
+
+        [Test]
+        public void Given_AClassicChildExitingOnItsOwnClock_When_ItIsReAddedMidExit_Then_ItGoesOnFromWhereItWas()
+        {
+            // Arrange — entered, then removed and part-way out.
+            StartFakeClock();
+            var clock = new SteppedClock();
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(ReAddToggler, key: "root"),
+                new MountOptions { MotionClock = clock });
+            ForcePanelUpdate(Panel);
+            Step(clock, 2000);
+            Step(clock, 2000);
+            var element = _window.rootVisualElement.Q("m");
+            s_setShown.Invoke(false);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Step(clock, 400);
+            var reached = element.resolvedStyle.opacity;
+
+            // Act
+            s_setShown.Invoke(true);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Frame(FrameMs);
+
+            // Assert — NaN where the exit was not part-way.
+            Assert.That(reached > 0.4f && reached < 0.8f ? element.resolvedStyle.opacity : float.NaN,
+                Is.EqualTo(reached).Within(0.05f));
+        }
+
+        // The anchor's opacity after its key comes back while its completed exit's wait still holds for a descendant;
+        // NaN where the anchor had not faded out.
+        private float OpacityAfterAReAddBehindADescendant(Func<VNode> toggler)
+        {
+            StartFakeClock();
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(toggler, key: "root"));
+            ForcePanelUpdate(Panel);
+            Frame(2000);
+            Frame(2000);
+            var element = _window.rootVisualElement.Q("m");
+            s_setShown.Invoke(false);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Frame(2000);
+            Frame(2000);
+            var gone = element.resolvedStyle.opacity;
+            s_setShown.Invoke(true);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Frame(2000);
+            Frame(2000);
+            var same = ReferenceEquals(_window.rootVisualElement.Q("m"), element);
+            return gone == 0f && same ? element.resolvedStyle.opacity : float.NaN;
+        }
+
+        private static readonly StyleTransitionConfig s_linearMinute = new() { DurationSec = 60f, Easing = EasingMode.Linear };
+
+        private static VNode SlowChild()
+            => V.Motion(key: "c", variants: s_fade, animate: "visible", exit: "hidden", transition: s_linearMinute);
+
+        [Component(Compiler = false)]
+        private static VNode ClassicAnchorToggler()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.AnimatePresence(children: shown
+                ? new VNode[]
+                {
+                    V.Motion(key: "m", name: "m", transition: s_classicFadeBothWays, children: new[] { SlowChild() }),
+                }
+                : Array.Empty<VNode>());
+        }
+
+        [Component(Compiler = false)]
+        private static VNode VariantAnchorToggler()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.AnimatePresence(children: shown
+                ? new VNode[]
+                {
+                    V.Motion(key: "m", name: "m", variants: s_fade, animate: "visible", exit: "hidden",
+                        transition: s_linearSecond, children: new[] { SlowChild() }),
+                }
+                : Array.Empty<VNode>());
+        }
+
+        [Test]
+        public void Given_AClassicAnchorFadedOutBehindADescendantsExit_When_ItsKeyIsReAdded_Then_ItComesBack()
+        {
+            // Act
+            var opacity = OpacityAfterAReAddBehindADescendant(ClassicAnchorToggler);
+
+            // Assert
+            Assert.That(opacity, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void Given_AVariantAnchorFadedOutBehindADescendantsExit_When_ItsKeyIsReAdded_Then_ItComesBack()
+        {
+            // Act
+            var opacity = OpacityAfterAReAddBehindADescendant(VariantAnchorToggler);
+
+            // Assert
+            Assert.That(opacity, Is.EqualTo(1f));
+        }
+
+        private sealed class SteppedClock : MotionClock
+        {
+            public double Now;
+
+            public override double NowSec => Now;
+        }
+
         // Drop `|| RunningStyleAnimations.Any(element) != false` from StyleFromPoseAfresh and this reddens: the pass
         // after the replay shows the from-pose.
         [Test]
