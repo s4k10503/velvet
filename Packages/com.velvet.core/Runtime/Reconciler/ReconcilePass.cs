@@ -1,3 +1,4 @@
+using System;
 #nullable enable
 using System.Collections.Generic;
 using UnityEngine.UIElements;
@@ -65,6 +66,8 @@ namespace Velvet
         internal readonly Dictionary<ComponentFiber, List<int>> PlacementRows = new();
         internal readonly HashSet<VisualElement> Waiting = new();
         internal bool PlacementsPlanned;
+        // Read off the ops at an apply's first placement turn (ChildListWrites.LastObserver).
+        internal int? LastObserver;
         internal readonly Dictionary<VisualElement, PlacementAnchors> Anchors = new();
         // The rows of the recorded deletions whose teardowns have not run.
         internal readonly HashSet<VisualElement> AwaitingTeardown = new();
@@ -190,9 +193,8 @@ namespace Velvet
         // A Fenwick tree over the model positions, counting the rows in place.
         private readonly int[] _tree;
         private int _inPlace;
-        private VisualElement? _anchor;
-        private (VisualElement? Row, int Index) _lastIn;
-        private (VisualElement? Row, int Index) _lastAhead;
+        // How far the last search landed from its count.
+        private int _skew;
 
         internal PlacementAnchors(VisualElement container, ContainerRows rows, HashSet<VisualElement> waiting)
         {
@@ -212,22 +214,16 @@ namespace Velvet
         // The live index of the first row in place behind the child in the model, or the end where none is.
         internal int IndexFor(VisualElement child)
         {
-            _anchor = null;
             var end = _container.hierarchy.childCount;
             if (!_at.TryGetValue(child, out var position)) return end;
             var ahead = 0;
             for (var i = position + 1; i > 0; i -= i & -i) ahead += _tree[i];
-            if (ahead == _inPlace) return end;
-            _anchor = _rows[PositionOf(ahead + 1)];
-            var index = LiveIndexOf(_anchor);
-            return index >= 0 ? index : end;
+            return ahead == _inPlace ? end : LiveIndexOf(_rows[PositionOf(ahead + 1)], ahead);
         }
 
-        internal void Placed(VisualElement child, int index)
+        internal void Placed(VisualElement child)
         {
             if (_at.TryGetValue(child, out var position)) Mark(position);
-            _lastIn = (child, index);
-            if (_anchor != null) _lastAhead = (_anchor, index + 1);
         }
 
         private void Mark(int position)
@@ -251,15 +247,21 @@ namespace Velvet
             return at;
         }
 
-        private bool Holds((VisualElement? Row, int Index) last, VisualElement row)
-            => ReferenceEquals(last.Row, row) && last.Index < _container.hierarchy.childCount
-                && ReferenceEquals(_container.hierarchy[last.Index], row);
-
-        private int LiveIndexOf(VisualElement row)
+        // The rows in place ahead of this one are its index, short of the live rows not counted (a move or a teardown
+        // still to come), so the search starts there, corrected by what the last one was off by, and widens.
+        private int LiveIndexOf(VisualElement row, int counted)
         {
             var live = _container.hierarchy;
-            if (Holds(_lastIn, row)) return _lastIn.Index;
-            return Holds(_lastAhead, row) ? _lastAhead.Index : live.IndexOf(row);
+            var from = Math.Clamp(counted + _skew, 0, live.childCount - 1);
+            for (var away = 0; away < live.childCount; away++)
+            {
+                var index = from + away;
+                if (index >= live.childCount || !ReferenceEquals(live[index], row)) index = from - away;
+                if (index < 0 || index >= live.childCount || !ReferenceEquals(live[index], row)) continue;
+                _skew = index - counted;
+                return index;
+            }
+            return live.childCount;
         }
     }
 }

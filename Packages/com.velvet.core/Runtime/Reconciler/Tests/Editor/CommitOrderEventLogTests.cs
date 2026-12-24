@@ -219,6 +219,85 @@ namespace Velvet.Tests
                 V.Div(className: "clip-path-[inset(10%)]", refCallback: EventLog.UseRefCallback<VisualElement>("K")),
             });
 
+        // Records, as its layout cleanup runs, whether the holder has the element a later sibling mounts.
+        [Component]
+        private static VNode Updated(LeafProps props)
+        {
+            var log = EventLog.UseLog();
+            Hooks.UseLayoutEffect((Func<Action>)(() => () =>
+                log.Add(s_holders[0].Q<VisualElement>("H") != null ? "lay-x:after" : "lay-x:before")),
+                new object[] { props.Dep });
+            return V.Div();
+        }
+
+        [Component]
+        private static VNode HostsAStackedChild()
+            => V.Div(name: "H", children: new VNode[] { V.Div(className: "z-10") });
+
+        [Component]
+        private static VNode UpdatesBesideAStackedMount()
+        {
+            var (shown, _) = EventLog.UseState("Shown", false);
+            return V.Div(refCallback: (Func<VisualElement, Action>)(element =>
+            {
+                s_holders.Add(element);
+                return () => s_holders.Remove(element);
+            }), children: new VNode?[]
+            {
+                V.Component(Updated, new LeafProps("U", shown ? 1 : 0), key: "u"),
+                shown ? V.Component(HostsAStackedChild, key: "h") : null,
+            });
+        }
+
+        [Component]
+        private static VNode Bare() => V.Div(name: "A");
+
+        [Component]
+        private static VNode LooksForItsSibling()
+        {
+            var log = EventLog.UseLog();
+            Hooks.UseInsertionEffect((Func<Action>)(() =>
+            {
+                log.Add(s_holders[0].Q<VisualElement>("A") != null ? "ins:A:attached" : "ins:A:none");
+                return null;
+            }), Array.Empty<object>());
+            return V.Div();
+        }
+
+        [Component]
+        private static VNode MountsBareThenLooking()
+        {
+            var (shown, _) = EventLog.UseState("Shown", false);
+            return V.Div(refCallback: (Func<VisualElement, Action>)(element =>
+            {
+                s_holders.Add(element);
+                return () => s_holders.Remove(element);
+            }), children: new VNode?[]
+            {
+                shown ? V.Component(Bare, key: "a") : null,
+                shown ? V.Component(LooksForItsSibling, key: "l") : null,
+            });
+        }
+
+        [Component]
+        private static VNode ReordersAroundPlacements()
+        {
+            var (shown, _) = EventLog.UseState("Shown", false);
+            var a = V.Div(key: "a", name: "a");
+            var b = V.Div(key: "b", name: "b");
+            var c = V.Div(key: "c", name: "c");
+            return V.Div(refCallback: (Func<VisualElement, Action>)(element =>
+            {
+                s_holders.Add(element);
+                return () => s_holders.Remove(element);
+            }), children: shown
+                ? new VNode[]
+                {
+                    V.Component(Placed, new Named("P"), key: "p"), c, b, V.Component(Placed, new Named("Q"), key: "q"), a,
+                }
+                : new VNode[] { a, b, c });
+        }
+
         // Each component has all three effects and a ref, the parent's element holding the child.
         [Component]
         private static VNode StrictParent()
@@ -314,6 +393,63 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("ins:Z:attached"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base runs this cleanup at its turn, ahead of the mount. Dropping the
+        // insertion-effect term from the z-* test in ChildListWrites.RecordTurnEnd reddens it.
+        [Test]
+        public void Given_AMountWithAStackedChildBesideAnUpdate_When_TheUpdatedCleanupRuns_Then_TheMountIsNotYetPlaced()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(UpdatesBesideAStackedMount)));
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(true);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("lay-x:before"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base runs this effect with every row in. Placing only a component with
+        // turn-end work of its own, in ChildListWrites.EndTurn, reddens it.
+        [Test]
+        public void Given_AComponentWithNoEffectsAheadOfOneThatLooks_When_BothMount_Then_ItIsInPlace()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(MountsBareThenLooking)));
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(true);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("ins:A:attached"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base inserts in the recorded order. Making
+        // PlacementAnchors.LiveIndexOf return where its search starts reddens it.
+        [Test]
+        public void Given_AReorderAroundPlacedComponents_When_TheyArePlaced_Then_TheTreeHoldsRenderOrder()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(ReordersAroundPlacements)));
+            mounted.DrainForTest();
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(true);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(string.Join(" ", s_holders[0].Children().Select(child => child.name)),
+                Is.EqualTo("P c b Q a"));
         }
 
         [Test]

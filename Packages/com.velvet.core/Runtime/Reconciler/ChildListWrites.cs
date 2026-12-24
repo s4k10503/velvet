@@ -910,6 +910,7 @@ namespace Velvet
                 pass.Shifted.Clear();
                 pass.PlacedAhead.Clear();
                 pass.PlacementRows.Clear();
+                pass.LastObserver = null;
                 pass.Waiting.Clear();
                 pass.Anchors.Clear();
                 pass.AwaitingTeardown.Clear();
@@ -1097,9 +1098,10 @@ namespace Velvet
             if (s_current is not { Recording: true, Applying: false } pass) return;
             placed = placed && !fiber.HasCommitted && !IsNewWithItsParent(fiber)
                 && !IsCreatedByThePass(fiber.MountPoint);
-            // An element z-* relocates is mounted behind the apply (FiberZLayerCoordinator.ResolveQueuedMount), so its
-            // placement is left to the layout commit, which finds it mounted.
-            if (placed && fiber.Reconciler?.Context is { PendingPortalMounts: { Count: > 0 } } ctx) FiberWave.KeepBatchOrder(ctx);
+            // An element z-* relocates is mounted behind the apply (FiberZLayerCoordinator.ResolveQueuedMount), so a
+            // placed component's insertion effects are left to the layout commit, which finds it mounted.
+            if (placed && fiber.PendingInsertionEffects is { Count: > 0 }
+                && fiber.Reconciler?.Context is { PendingPortalMounts: { Count: > 0 } } ctx) FiberWave.KeepBatchOrder(ctx);
             // A placement is recorded with nothing to run too: a later component's insertion effect runs with it in place.
             if (!placed && !FiberEffects.HasTurnEndWork(fiber)) return;
             pass.Ops.Add(new ReconcilePass.Op { Fiber = fiber, Kind = ReconcilePass.OpKind.FiberEnd, Placement = placed });
@@ -1214,7 +1216,7 @@ namespace Velvet
             }
             if (!insert) return;
             pass.Waiting.Remove(op.Child);
-            anchors?.Placed(op.Child, index);
+            anchors?.Placed(op.Child);
             ForgetRemovalThrew(op.Child);
         }
 
@@ -1232,10 +1234,29 @@ namespace Velvet
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
             // A boundary's catch earlier in this apply can have unmounted the component, leaving it no mount point.
-            if (end.Placement && end.Fiber!.IsMounted) PlaceRowsOf(pass, end.Fiber!, at, ref first);
+            if (end.Placement && end.Fiber!.IsMounted && at <= LastObserver(pass)) PlaceRowsOf(pass, end.Fiber!, at, ref first);
             FiberEffects.RunTurnEnd(end.Fiber!);
             first?.Throw();
         }
+
+        // The last op that runs code able to see where a row is. Placing behind it would show nothing, so the inserts
+        // there keep their recorded places. A patch does not count: it applies ahead of those inserts either way.
+        private static int LastObserver(ReconcilePass pass)
+        {
+            if (pass.LastObserver is { } known) return known;
+            var last = pass.Ops.Count - 1;
+            while (last >= 0 && !Observes(pass.Ops[last])) last--;
+            pass.LastObserver = last;
+            return last;
+        }
+
+        private static bool Observes(ReconcilePass.Op op) => op.Kind switch
+        {
+            ReconcilePass.OpKind.FiberEnd => FiberEffects.HasTurnEndWork(op.Fiber!),
+            ReconcilePass.OpKind.FiberBegin => op.Anchor!.Teardowns.Count > 0,
+            ReconcilePass.OpKind.RefDetach or ReconcilePass.OpKind.Teardown or ReconcilePass.OpKind.Presence => true,
+            _ => false,
+        };
 
         // Applies, ahead of their places among the ops, the inserts of the rows the component's output put into its mount
         // point, which the walk records where the container's walk ends.
