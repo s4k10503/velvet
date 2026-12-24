@@ -21,7 +21,9 @@ namespace Velvet.Tests
     /// the wave takes off the panel again is not reported, as React commits no host of a render it discarded: here, one
     /// whose component a later component's render error replaced with the boundary's fallback, and one the boundary's
     /// own catch replaced with its fallback; a Portal under a tree that was never on a panel is still reported. A
-    /// removal a later drain records is filed with that drain's run, not one an earlier drain left behind.
+    /// removal a later drain records is filed with that drain's run, not one an earlier drain left behind. A
+    /// moved row's attach or detach error, and a removed row's detach error, go to a boundary between the component
+    /// the drain renders and the one that rendered the row.
     /// </summary>
     /// <remarks>
     /// The tree mounts on a real panel, which is what runs an attach callback.
@@ -804,6 +806,166 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("render:R2 caught:B2:detach:R2"));
+        }
+
+        #endregion
+
+        #region A move's or a removal's error
+
+        // Throws as it attaches a second time, which only a move of it does in these cases.
+        internal sealed class MovedAttachThrower : VisualElement
+        {
+            private int _attaches;
+
+            public MovedAttachThrower()
+            {
+                RegisterCallback<AttachToPanelEvent>(_ =>
+                {
+                    if (++_attaches == 2) throw new InvalidOperationException("moved");
+                });
+            }
+        }
+
+        private static VNode[] TwoRows<T>(bool reversed) where T : VisualElement, new()
+        {
+            var a = V.Custom<T>(name: "a", key: "a");
+            var b = V.Custom<T>(name: "b", key: "b");
+            return reversed ? new VNode[] { b, a } : new VNode[] { a, b };
+        }
+
+        private sealed record Order(bool Reversed);
+
+        // Its rows go into the element of the component above the boundary, so that element's reorder moves them.
+        [Component]
+        private static VNode AttachRowsOfTheParent(Order order)
+            => V.Fragment(TwoRows<MovedAttachThrower>(order.Reversed));
+
+        [Component]
+        private static VNode DetachRowsOfTheParent(Order order)
+            => V.Fragment(TwoRows<DetachThrower>(order.Reversed));
+
+        [Component]
+        private static VNode AttachRowsInTheirOwnElement(Order order)
+            => V.Div(children: TwoRows<MovedAttachThrower>(order.Reversed));
+
+        [Component(IsErrorBoundary = true, DisplayName = "Rows")]
+        private static VNode RowsBoundary(Holds holds)
+        {
+            Hooks.UseFallback(_ => V.Label(text: "fallback"));
+            return holds.Child;
+        }
+
+        [Component]
+        private static VNode ReordersAttachRowsOfAChild()
+        {
+            var (reversed, _) = EventLog.UseState("Reversed", false);
+            return V.Div(children: new VNode[]
+            {
+                V.Component(RowsBoundary,
+                    new Holds(V.Component(AttachRowsOfTheParent, new Order(reversed), key: "rows")), key: "boundary"),
+            });
+        }
+
+        [Component]
+        private static VNode ReordersDetachRowsOfAChild()
+        {
+            var (reversed, _) = EventLog.UseState("Reversed", false);
+            return V.Div(children: new VNode[]
+            {
+                V.Component(RowsBoundary,
+                    new Holds(V.Component(DetachRowsOfTheParent, new Order(reversed), key: "rows")), key: "boundary"),
+            });
+        }
+
+        [Component]
+        private static VNode ReordersAChildsOwnRows()
+        {
+            var (reversed, _) = EventLog.UseState("Reversed", false);
+            return V.Div(children: new VNode[]
+            {
+                V.Component(RowsBoundary,
+                    new Holds(V.Component(AttachRowsInTheirOwnElement, new Order(reversed), key: "rows")),
+                    key: "boundary"),
+            });
+        }
+
+        private string ReportsOfAReorder(VNode tree)
+        {
+            var log = new EventLog();
+            using var mounted = Mount(log, tree);
+            log.Clear();
+            log.Setter<bool>("Reversed").Invoke(true);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            return log.ToString();
+        }
+
+        [Test]
+        public void Given_ABoundaryBetweenADrainedComponentAndRowsItReorders_When_TheMovedRowThrowsAsItAttaches_Then_ThatBoundaryReportsIt()
+        {
+            // Arrange
+            var tree = V.Component(ReordersAttachRowsOfAChild);
+
+            // Act
+            var reports = ReportsOfAReorder(tree);
+
+            // Assert
+            Assert.That(reports, Is.EqualTo("caught:Rows:moved"));
+        }
+
+        [Test]
+        public void Given_ABoundaryBetweenADrainedComponentAndRowsItReorders_When_TheMovedRowThrowsAsItDetaches_Then_ThatBoundaryReportsIt()
+        {
+            // Arrange
+            var tree = V.Component(ReordersDetachRowsOfAChild);
+
+            // Act
+            var reports = ReportsOfAReorder(tree);
+
+            // Assert — the row that moved is the only one the reorder detaches
+            Assert.That(reports, Does.StartWith("caught:Rows:detach:"));
+        }
+
+        [Test]
+        public void Given_ABoundaryOverAComponentThatReordersItsOwnElementsRows_When_TheMovedRowThrowsAsItAttaches_Then_ThatBoundaryReportsIt()
+        {
+            // Arrange
+            var tree = V.Component(ReordersAChildsOwnRows);
+
+            // Act
+            var reports = ReportsOfAReorder(tree);
+
+            // Assert
+            Assert.That(reports, Is.EqualTo("caught:Rows:moved"));
+        }
+
+        [Component]
+        private static VNode DeepDetachRow(Order order)
+            => V.Div(children: new VNode[] { order.Reversed ? null : V.Custom<DetachThrower>(name: "deep", key: "deep") });
+
+        [Component]
+        private static VNode RemovesADeepRow()
+        {
+            var (reversed, _) = EventLog.UseState("Reversed", false);
+            return V.Div(children: new VNode[]
+            {
+                V.Component(RowsBoundary,
+                    new Holds(V.Component(DeepDetachRow, new Order(reversed), key: "row")), key: "boundary"),
+            });
+        }
+
+        // GREEN_ON_BASE(characterization): the base already captures a removal from the component whose output held it.
+        // Deleting `Fiber = s_removalOwner,` from ChildListWrites.RecordRemoveAt reddens it.
+        [Test]
+        public void Given_ABoundaryBetweenADrainedComponentAndARowItsChildRemoves_When_TheRowThrowsAsItDetaches_Then_ThatBoundaryReportsIt()
+        {
+            // Arrange
+            var tree = V.Component(RemovesADeepRow);
+
+            // Act
+            var reports = ReportsOfAReorder(tree);
+
+            // Assert
+            Assert.That(reports, Is.EqualTo("caught:Rows:detach:deep"));
         }
 
         #endregion

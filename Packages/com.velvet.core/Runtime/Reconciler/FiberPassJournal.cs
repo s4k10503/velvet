@@ -162,6 +162,16 @@ namespace Velvet
             return _holding.Contains(fiber);
         }
 
+        // Whether a render of the fiber that waits here took the Transition lane's updates.
+        internal bool HoldsTransitionRender(ComponentFiber fiber)
+        {
+            for (var i = 0; i < _hooks.Count; i++)
+            {
+                if (_hooks[i].Transition && ReferenceEquals(_hooks[i].Fiber, fiber)) return true;
+            }
+            return false;
+        }
+
         private void Unindex()
         {
             _holding.Clear();

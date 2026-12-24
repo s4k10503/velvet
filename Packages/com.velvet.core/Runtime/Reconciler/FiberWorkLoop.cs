@@ -479,12 +479,13 @@ namespace Velvet
 
         // opensWave: the FlushState door runs this, so the flush is a wave of its own (FiberWave); a drain's flushes and
         // the renders a settle owes render into the wave that encloses them.
-        internal static void FlushStateWork(ComponentFiber fiber, double timeSlicedBudgetMs, bool opensWave)
+        internal static void FlushStateWork(
+            ComponentFiber fiber, double timeSlicedBudgetMs, bool opensWave, bool rejoinsTransition = false)
         {
             OpenOwedSettleWindow(out var enclosing);
             try
             {
-                FlushFiber(fiber, timeSlicedBudgetMs, endsEnclosingCommit: enclosing != null, opensWave);
+                FlushFiber(fiber, timeSlicedBudgetMs, endsEnclosingCommit: enclosing != null, opensWave, rejoinsTransition);
             }
             finally
             {
@@ -516,7 +517,8 @@ namespace Velvet
         // Only a holder still holding an immediate-tier lane is flushed, so Transition work it holds for itself
         // keeps its tier, and one the flush skips (unmounted, hidden under a fallback, in a detached host, or of a
         // root an exception left in the release running, as the FlushState door skips it) keeps its lane for the
-        // scheduler.
+        // scheduler. A holder with a Transition render still waiting for the wave's commit is rendered with that
+        // lane again: the state that render folded is uncommitted, so a render without the lane folds it away.
         private static void FlushOwedSettleRenders(List<ComponentFiber> owed)
         {
             for (var i = 0; i < owed.Count; i++)
@@ -525,8 +527,13 @@ namespace Velvet
                 if (scheduler != null && FiberExecutionContext.Threw(scheduler)) continue;
                 if (FiberLane.SchedulesOnImmediateTier(FiberLane.GetHighestPendingPriority(owed[i])))
                 {
-                    if (owed[i].Reconciler?.Context is { } context) FiberWave.KeepBatchOrder(context);
-                    FlushStateWork(owed[i]);
+                    var rejoinsTransition = false;
+                    if (owed[i].Reconciler?.Context is { } context)
+                    {
+                        FiberWave.KeepBatchOrder(context);
+                        rejoinsTransition = context.Pass.Journal.HoldsTransitionRender(owed[i]);
+                    }
+                    FlushStateWork(owed[i], FiberLane.TimeSlicedBudgetMs, opensWave: false, rejoinsTransition);
                 }
             }
         }
@@ -535,7 +542,8 @@ namespace Velvet
         // effect commit, so the follow-up commit that ends a flush is the enclosing one's to run: it would take the
         // enclosing flush's refs ahead of its insertion effects and layout cleanups.
         private static void FlushFiber(
-            ComponentFiber fiber, double timeSlicedBudgetMs, bool endsEnclosingCommit, bool opensWave)
+            ComponentFiber fiber, double timeSlicedBudgetMs, bool endsEnclosingCommit, bool opensWave,
+            bool rejoinsTransition)
         {
             if (!fiber.IsMounted) return;
             // A deletion an earlier render of the wave recorded takes the fiber down where the wave applies, and React
@@ -655,6 +663,12 @@ namespace Velvet
             {
                 fiber.IsDirty = false;
                 fiber.SettleTransitionPending();
+            }
+
+            if (rejoinsTransition)
+            {
+                drainsTransitionWork = true;
+                renderLane = RenderLaneOf(renderLane, drainsTransitionWork);
             }
 
             // A resume (ContinueReconcile) reads both of these so it continues at the same budget the starting

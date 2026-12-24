@@ -841,7 +841,7 @@ namespace Velvet
                 OldLen = oldNodes.Length,
                 LogicalNewLen = newElements.Count,
             };
-            var reordered = _placement.ComputeAnchorsAndReorder(parent, newElements, in range);
+            var reordered = _placement.ComputeAnchorsAndReorder(parent, newElements, in range, commit.Committed);
 
             CommitComponentOrder(commit.Placements);
             if (reordered) _ctx.ComponentRegistry.CommitChildOrderToRows(parent, newElements, commit.Placements);
