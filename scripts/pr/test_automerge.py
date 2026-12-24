@@ -60,7 +60,7 @@ def pull(number=7, head=TESTED, labels=("automerge",), state="open", fork=False)
 
 
 def handed(number=7, action="labeled", head=TESTED):
-    """The pull_request_target event automerge.yml's hand-off job hands this."""
+    """The pull_request event automerge.yml's hand-off job hands this."""
     return {"action": action, "pull_request": {"number": number, "head": {"sha": head}}}
 
 
@@ -421,7 +421,7 @@ MERGE_DISPATCH = ("workflow", "run", "automerge.yml", "--repo", "owner/name", "-
 
 
 class HandOffTests(unittest.TestCase):
-    """What a pull_request_target event starts for the labelled pull request it names."""
+    """What a pull_request event starts for the labelled pull request it names."""
 
     def test_Given_ALabelledHead_When_HandedOff_Then_TheMergeRunIsDispatched(self):
         # Act
@@ -465,23 +465,44 @@ class HandOffTests(unittest.TestCase):
 class HandOffJobTests(unittest.TestCase):
     """The hand-off job's trigger."""
 
-    def test_Given_TheHandOffJob_When_Read_Then_ItRunsOnPullRequestTargetEventsAlone(self):
-        # Arrange
+    def _job(self):
         text = (WORKFLOWS / "automerge.yml").read_text(encoding="utf-8")
-        block = text.partition("\n  hand-off:\n")[2].partition("\n  merge:\n")[0]
-        condition = block.partition("runs-on:")[0]
+        return text.partition("\n  hand-off:\n")[2].partition("\n  merge:\n")[0]
 
+    def test_Given_TheHandOffJob_When_ItsConditionIsRead_Then_ItTakesPullRequestEvents(self):
         # Act
-        read = ("workflow_run" in condition, "github.event_name == 'pull_request_target'" in condition,
-                "automerge.py --hand-off" in block)
+        condition = self._job().partition("runs-on:")[0]
 
         # Assert
-        self.assertEqual(read, (False, True, True))
+        self.assertIn("github.event_name == 'pull_request'", condition)
+
+    def test_Given_TheHandOffJob_When_ItsConditionIsRead_Then_AForksEventStartsNoJob(self):
+        # Act
+        condition = self._job().partition("runs-on:")[0]
+
+        # Assert — a fork's token cannot dispatch the merge run.
+        self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", condition)
+
+    # GREEN_ON_BASE(characterization): the base's merge run takes no workflow_run event in this job either.
+    def test_Given_TheHandOffJob_When_ItsConditionIsRead_Then_ARunsCompletionStartsNoJob(self):
+        # Act
+        condition = self._job().partition("runs-on:")[0]
+
+        # Assert
+        self.assertNotIn("workflow_run", condition)
+
+    # GREEN_ON_BASE(characterization): the job ran the same command on the base.
+    def test_Given_TheHandOffJob_When_ItsStepsAreRead_Then_ItAsksForTheHandOff(self):
+        # Act
+        job = self._job()
+
+        # Assert
+        self.assertIn("automerge.py --hand-off", job)
 
     def test_Given_TheHandOffTrigger_When_Read_Then_ItTakesOnlyTheEventsThatStartNoTestRun(self):
         # Arrange — a push or a reopen starts the head's Test run, whose completion asks already.
         text = (WORKFLOWS / "automerge.yml").read_text(encoding="utf-8")
-        trigger = text.partition("\n  pull_request_target:\n")[2].partition("\n")[0]
+        trigger = text.partition("\n  pull_request:\n")[2].partition("\n")[0]
 
         # Act
         types = re.findall(r"[a-z_]+", trigger.partition("types:")[2])

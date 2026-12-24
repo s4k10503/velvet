@@ -3,10 +3,10 @@
 
 `.github/workflows/automerge.yml` runs this from a checkout of the default branch, never of the
 pull request. Settle decides the merge; what this adds is which pull request to ask it about, and,
-handed a pull_request_target event, the merge run for the labelled pull request it names. A refusal
+handed a pull_request event, the merge run for the labelled pull request it names. A refusal
 is an ordinary outcome here — CONTRIBUTING.md's "Merging a pull request" section says what asks
 again — so it exits 0, where a reading or a dispatch that failed, or a hand-off run that never finished, exits 1. A
-pull_request_target hand-off whose reading or dispatch gh refuses exits 0 with a warning instead: its
+pull_request hand-off whose reading or dispatch gh refuses exits 0 with a warning instead: its
 job is a check on the head, and a failed one would have settle and the hook refuse that head, a merge
 by hand without the label included.
 
@@ -223,7 +223,7 @@ def main(argv=None, environ=None):
                 print(f"::warning::PR#{event['pull_request']['number']}: {error}")
             return 0
         if args.hand_off:
-            print("Nothing to hand off: this is not a pull_request_target event.")
+            print("Nothing to hand off: this is not a pull_request event.")
             return 0
         numbers, tested = numbers_from_event(project, event)
 

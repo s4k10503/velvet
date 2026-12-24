@@ -15,7 +15,7 @@ on:
   workflow_run:
     workflows: [Test, Source generators, UPM]
     types: [completed]
-  pull_request_target:
+  pull_request:
     types: [labeled, ready_for_review]
   workflow_dispatch:
     inputs:
@@ -33,14 +33,18 @@ env:
   PYTHONDONTWRITEBYTECODE: "1"
 
 jobs:
-  # A pull_request_target event's jobs are checks on the pull request's head, so a merge decided
+  # Not pull_request_target, which GitHub blocks by default on a public repository: the run fails at
+  # startup as a check on the head, and settle refuses that head. A fork's token cannot dispatch, so a
+  # fork's event starts no job.
+  # A pull_request event's jobs are checks on the pull request's head, so a merge decided
   # inside this run would find its own job pending there. automerge.py dispatches the merge run
   # instead, which waits for this run to finish. A push or a reopen starts the head's Test run, whose
   # completion asks through the merge job, so only the two events that start no Test run hand off.
   hand-off:
     name: Hand off the labelled pull request
     if: >-
-      github.event_name == 'pull_request_target'
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
       && ((github.event.action == 'labeled' && github.event.label.name == 'automerge')
           || (github.event.action != 'labeled'
               && contains(github.event.pull_request.labels.*.name, 'automerge')))
