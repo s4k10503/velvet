@@ -42,12 +42,14 @@ namespace Velvet
     // Direct-mapped, so the table is bounded without an eviction pass, and a miss allocates nothing: no predicate
     // copies a token to read it. ClassReadAllocationTests measures a miss over variant and important tokens. Two
     // arrays sharing a slot each read again when the other displaced it, and the table keeps the last array of
-    // each slot alive.
+    // each slot alive. The slot is taken from a mix of the identity hash, not its low bits, which arrays allocated
+    // together can share (StyleClassFamiliesTests).
     //
     // Main thread only, like ClassNameParseCache (Documentation~/async.md owns the rule).
     internal static class StyleClassFamilies
     {
-        private const int SlotCount = 1024;
+        private const int SlotBits = 10;
+        private const int SlotCount = 1 << SlotBits;
 
         private static readonly (StyleClassFamily Family, Func<string, bool> Feeds)[] s_predicates =
         {
@@ -79,7 +81,8 @@ namespace Velvet
             {
                 return StyleClassFamily.None;
             }
-            var slot = RuntimeHelpers.GetHashCode(classNames) & (SlotCount - 1);
+            // Fibonacci hashing: the product's high bits depend on every bit of the hash.
+            var slot = (int)(unchecked((uint)RuntimeHelpers.GetHashCode(classNames) * 2654435769u) >> (32 - SlotBits));
             if (ReferenceEquals(s_arrays[slot], classNames))
             {
                 return s_families[slot];
