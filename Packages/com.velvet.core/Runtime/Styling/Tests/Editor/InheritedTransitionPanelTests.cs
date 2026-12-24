@@ -457,8 +457,7 @@ namespace Velvet.Tests
             var parent = Attached(_window.rootVisualElement.Q<VisualElement>("leaf"));
             var between = parent.Q<VisualElement>("child");
             DeclareAsAttribute(between);
-            // SetInlineRule restyles its own element alone: the class restyles the grandchild too, whose run toward the
-            // attribute's colour is over before the parent's starts.
+            // Restyles the grandchild, whose run toward the attribute's colour has to be over before the parent's starts.
             between.AddToClassList("app-restyle");
             Advance(parent, 12);
             Swap(parent, "app-black", "app-white");
