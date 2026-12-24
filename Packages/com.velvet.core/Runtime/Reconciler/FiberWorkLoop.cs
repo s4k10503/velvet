@@ -158,6 +158,16 @@ namespace Velvet
         public static void RequestRenderFromHook(ComponentFiber fiber)
             => RequestRenderFromHook(fiber, joinsTransition: true);
 
+        // React schedules a Suspense's retry on the Suspense itself, so the component that returned it does not render:
+        // what it committed is walked again (FiberRenderer.RenderAndReconcile). An update of the boundary fiber's own,
+        // queued before or after this, renders it.
+        internal static void RequestSuspenseRetry(ComponentFiber boundary)
+        {
+            var rendersBody = boundary.IsDirty && boundary.SuspenseRetry != SuspenseRetry.WalkOnly;
+            RequestRenderFromHook(boundary);
+            boundary.SuspenseRetry = rendersBody ? SuspenseRetry.WithRender : SuspenseRetry.WalkOnly;
+        }
+
         // addOptimistic's own render is never a transition's: on the Transition lane it would wait out the
         // delayed tier, and enrol the optimistic component on the transition whose pending lifetime the value
         // exists to cover.
@@ -350,6 +360,7 @@ namespace Velvet
 
         internal static void ScheduleRerender(ComponentFiber fiber, FiberUpdatePriority priority)
         {
+            fiber.RenderBodyBesideRetry();
             // Record the current highest priority before adding.
             // If the same Lane already exists, Add returns false (coalesced).
             var prevHighest = FiberLane.GetHighestPendingPriority(fiber);

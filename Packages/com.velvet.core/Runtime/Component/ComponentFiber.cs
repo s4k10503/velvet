@@ -3,6 +3,13 @@ using System.Collections.Generic;
 
 namespace Velvet
 {
+    internal enum SuspenseRetry
+    {
+        None,
+        WalkOnly,
+        WithRender,
+    }
+
     /// <summary>
     /// Bitmask over the three <see cref="FiberUpdatePriority"/> values, used as the per-fiber pending-lane
     /// set. The priority space is fixed at exactly 3 members (Urgent=0 .. Transition=2), and this type sits
@@ -572,11 +579,22 @@ namespace Velvet
             internal set
             {
                 _isDirty = value;
-                if (value) FiberPendingWork.MarkAncestors(this);
+                if (!value) return;
+                RenderBodyBesideRetry();
+                FiberPendingWork.MarkAncestors(this);
             }
         }
 
         private bool _isDirty;
+
+        // What a Suspense's retry has asked of this fiber since its last render (FiberWorkLoop.RequestSuspenseRetry).
+        internal SuspenseRetry SuspenseRetry { get; set; }
+
+        // Work of the fiber's own, or new inputs: a retry that was to walk the committed output renders the body.
+        internal void RenderBodyBesideRetry()
+        {
+            if (SuspenseRetry == SuspenseRetry.WalkOnly) SuspenseRetry = SuspenseRetry.WithRender;
+        }
 
         /// <summary>
         /// Whether the component is already disposed. Used as a no-op guard on paths such as calling a setter

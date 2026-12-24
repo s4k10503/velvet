@@ -1352,6 +1352,7 @@ namespace Velvet.Tests
         }
 
         private static bool s_siblingReads;
+        private static StateUpdater<int> s_rerenderSibling;
         private static VelvetTaskCompletionSource<int> s_siblingRead;
         private static VelvetTaskCompletionSource<int> s_doneRead;
 
@@ -1359,6 +1360,9 @@ namespace Velvet.Tests
         [Component(Compiler = false)]
         private static VNode ReadsAPendingValueOnceAsked()
         {
+            // The boundary's retry bails out on a sibling with nothing to update, so it takes an update to read in that render.
+            var (_, rerender) = Hooks.UseState(0);
+            s_rerenderSibling = rerender;
             Hooks.Use(() => s_siblingReads ? s_siblingRead.Task : s_doneRead.Task, s_siblingReads);
             return V.Div();
         }
@@ -1371,6 +1375,9 @@ namespace Velvet.Tests
                 V.Component(ReadsAPendingValueOnceAsked, key: "sibling"),
             });
 
+        // GREEN_ON_BASE(characterization): the base renders the sibling with the boundary's body, update or none.
+        // What the update pins is that the sibling still reads in the render that reveals: drop it and the catches
+        // are reported ahead of the sibling's read.
         [Test]
         public void Given_ABoundaryUnderASuspenseHoldingACatchWhoseSwapTookARowsCleanupError_When_ASiblingSuspendsInTheRenderThatRevealsIt_Then_ItReportsTheCatchAndThenTheCleanupsErrorOnceTheSiblingsReadResolves()
         {
@@ -1391,6 +1398,7 @@ namespace Velvet.Tests
             log.Setter<bool>("Dropped").Invoke(true);
             RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
             s_siblingReads = true;
+            s_rerenderSibling.Invoke(1);
             s_pendingRead.TrySetResult(1);
             RecordingWhatItThrows(mounted.DrainForTest, log.Add);
             log.Add("|");
@@ -1521,6 +1529,9 @@ namespace Velvet.Tests
                 V.Component(ReadsAPendingValueOnceAsked, key: "sibling"),
             });
 
+        // GREEN_ON_BASE(characterization): the base renders the sibling with the boundary's body, update or none.
+        // What the update pins is that the sibling still reads in the render that reveals: drop it and the catches
+        // are reported ahead of the sibling's read.
         [Test]
         public void Given_ABoundaryUnderASuspenseHoldingTwoCapturedErrors_When_ASiblingSuspendsInTheRenderThatRevealsIt_Then_ItReportsBothOnceTheSiblingsReadResolves()
         {
@@ -1539,6 +1550,7 @@ namespace Velvet.Tests
             log.Setter<bool>("Throws").Invoke(true);
             RecordingWhatItThrows(mounted.DrainForTest, log.Add);
             s_siblingReads = true;
+            s_rerenderSibling.Invoke(1);
             s_pendingRead.TrySetResult(1);
             RecordingWhatItThrows(mounted.DrainForTest, log.Add);
             log.Add("|");
