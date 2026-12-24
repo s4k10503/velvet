@@ -43,6 +43,7 @@ namespace Velvet
         public VisualElement CreateElement(VNode? node)
         {
             var element = CreateUnownedElement(node);
+            _ctx.RecordElementNode(element, node);
             var owner = _ctx.FiberStack.Current;
 #if UNITY_EDITOR
             _ctx.StrictMounts.NoteCreated(_ctx, element, owner);

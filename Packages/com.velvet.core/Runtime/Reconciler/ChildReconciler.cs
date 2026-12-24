@@ -811,20 +811,6 @@ namespace Velvet
             }
         }
 
-        // The slot the keyed diff parked over parent gives a row its Pass 2 has taken, which stands elsewhere until the
-        // reorder; -1 for any other element.
-        internal int ParkedSlotOf(VisualElement parent, VisualElement row)
-        {
-            var state = _pendingKeyedState;
-            var rows = state?.NewElements;
-            if (rows == null || !ReferenceEquals(state!.Parent, parent)) return -1;
-            for (var i = 0; i < rows.Count; i++)
-            {
-                if (ReferenceEquals(rows[i].element, row)) return state.SlotStart + state.LinearEnd + i;
-            }
-            return -1;
-        }
-
         // Discards a suspended KeyedReconcile state and returns the held Pool buffers.
         // Invoked on a new Reconcile or during Dispose.
         internal void DiscardPendingKeyedState()

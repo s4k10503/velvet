@@ -480,10 +480,7 @@ namespace Velvet
         // Writes where this walk committed the leaf added last to commit, for ReconcilerContext.WalkPlaces.
         private void RecordWalkPlace(GeneralCommitState commit, (long SlotPath, int NodeIndex) place)
         {
-            var element = commit.NewElements[commit.NewElements.Count - 1].element!;
-            if (_ctx.ZLayerPlaceholders.TryGetValue(element, out var relocated)) element = relocated;
-            while (_ctx.WrapperToInnerMap.TryGetValue(element, out var inner)) element = inner;
-            _ctx.WalkPlaces[element] = place;
+            _ctx.WalkPlaces[_ctx.ContentElementOf(commit.NewElements[commit.NewElements.Count - 1].element!)] = place;
         }
 
         // Rolls a speculative subtree's commits back to preCount entries. A

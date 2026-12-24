@@ -88,11 +88,14 @@ namespace Velvet
 
         // The element nodes the walk is inside, outermost first. Expanded says whether the reconcile of the array a
         // node sits in expanded it, in which case the node's element is found by the position
-        // ReconcilerContext.WalkPlaces holds for it, and otherwise by its slot.
+        // ReconcilerContext.WalkPlaces holds for it, and otherwise by the node (IsElementOf).
         private sealed class ElementTrail
         {
-            internal readonly List<(long SlotPath, int NodeIndex, bool Expanded)> Elements = new();
+            internal readonly List<(long SlotPath, int NodeIndex, bool Expanded, VNode Node, VNode?[] Siblings)>
+                Elements = new();
             internal bool Expanded;
+            // The array holding the node the walk is at.
+            internal VNode?[] Siblings = System.Array.Empty<VNode>();
             // Set for the second walk of an array, which takes the first branch the key matches.
             internal bool FirstMatch;
 
@@ -422,6 +425,7 @@ namespace Velvet
         {
             for (var nodeIndex = 0; nodeIndex < nodes.Length; nodeIndex++)
             {
+                walk.Trail.Siblings = nodes;
                 if (PushEnclosingProvidersForNode(
                         nodes[nodeIndex], nodeIndex, position, in walk,
                         rootProviderChildrenStartAtWalkRoot))
@@ -478,7 +482,7 @@ namespace Velvet
                     // FiberStack.Current stays `ancestor`, so a Component among them is still a direct
                     // child fiber of `ancestor`.
                     if (element.Children is not { Length: > 0 }) return false;
-                    return PushInFreshScope(element.Children, position, nodeIndex, in walk);
+                    return PushInFreshScope(element, element.Children, position, nodeIndex, in walk);
                 }
 
                 case AnimatePresenceNode presence:
@@ -508,7 +512,7 @@ namespace Velvet
             {
                 // Children starting at the walk root are the ones a Provider reconciled as an element reconciles.
                 var found = childrenStartAtWalkRoot
-                    ? PushInFreshScope(provider.Children, position, nodeIndex, in walk)
+                    ? PushInFreshScope(provider, provider.Children, position, nodeIndex, in walk)
                     : PushEnclosingProviders(
                         provider.Children,
                         FiberKeying.ProviderChild(position, provider.Key, nodeIndex),
@@ -576,7 +580,7 @@ namespace Velvet
                 var row = RowOf(ctx, element);
                 var parent = ChildListWrites.ParentOf(row);
                 if (parent == null) return false;
-                var (slotPath, nodeIndex, expanded) = elements[i];
+                var (slotPath, nodeIndex, expanded, node, siblings) = elements[i];
                 if (expanded)
                 {
                     if (!ctx.WalkPlaces.TryGetValue(element, out var place) || place != (slotPath, nodeIndex))
@@ -586,15 +590,37 @@ namespace Velvet
                 }
                 else if (i > 0 || !walk.RootSlotUnknown)
                 {
-                    var parked = ctx.ParkedSlotOf(parent, row);
-                    var slot = parked >= 0
-                        ? parked
-                        : ChildListWrites.ToLogical(parent, ChildListWrites.PhysicalIndexOf(parent, row));
-                    if (slot != nodeIndex + (i == 0 ? walk.RootSlot : 0)) return false;
+                    if (!IsElementOf(ctx, element, node)) return false;
+                    // The slot is read only where a sibling is indistinguishable by node.
+                    if (IsRepeated(node, siblings)
+                        && ChildListWrites.ToLogical(parent, ChildListWrites.PhysicalIndexOf(parent, row))
+                            != nodeIndex + (i == 0 ? walk.RootSlot : 0))
+                    {
+                        return false;
+                    }
                 }
                 container = parent;
             }
             return ReferenceEquals(container, walk.RootContainer);
+        }
+
+        // By instance for a node a walk is handed again, and by key for one rendered anew: the walked array can be a
+        // render behind or ahead of the one the element was last patched from.
+        private static bool IsElementOf(ReconcilerContext ctx, VisualElement element, VNode node)
+            => ctx.ElementNodes.TryGetValue(element, out var recorded) && SameSibling(recorded, node);
+
+        private static bool SameSibling(VNode? sibling, VNode node)
+            => ReferenceEquals(sibling, node)
+                || node.Key != null && sibling?.Key == node.Key && sibling.GetType() == node.GetType();
+
+        private static bool IsRepeated(VNode node, VNode?[] siblings)
+        {
+            var seen = 0;
+            foreach (var sibling in siblings)
+            {
+                if (SameSibling(sibling, node)) seen++;
+            }
+            return seen > 1;
         }
 
         // The element whose children go into container: the outermost one naming it as its contentContainer.
@@ -706,7 +732,7 @@ namespace Velvet
             {
                 // A Motion is an element: its children reconcile in their own walk, so the occurrence count
                 // starts over with them.
-                if (PushInFreshScope(motion.Children, position, nodeIndex, in walk))
+                if (PushInFreshScope(motion, motion.Children, position, nodeIndex, in walk))
                 {
                     return true;
                 }
@@ -766,12 +792,12 @@ namespace Velvet
         // Element children, and a Provider reconciled as an element, open a walk of their own.
         // Their occurrence count starts at zero there; this scope does the same.
         private static bool PushInFreshScope(
-            VNode?[] children, WalkPosition position, int nodeIndex, in SpineWalk walk)
+            VNode node, VNode?[] children, WalkPosition position, int nodeIndex, in SpineWalk walk)
         {
             var trail = walk.Trail;
             var expanded = trail.Expanded;
             var nodes = FiberKeying.UnwrapLoneFragment(children);
-            trail.Elements.Add((position.SlotPath, nodeIndex, expanded));
+            trail.Elements.Add((position.SlotPath, nodeIndex, expanded, node, trail.Siblings));
             trail.Expanded = GeneralPathReconciler.NeedsExpansion(nodes);
             walk.Claims.PushScope();
             try

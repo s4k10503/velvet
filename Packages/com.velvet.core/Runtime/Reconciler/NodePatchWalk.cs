@@ -42,7 +42,9 @@ namespace Velvet
             var patch = new FiberNodePatcher.SelfPatch(element, oldNode, newNode);
             _patcher.PatchSelfPre(ref patch);
             ReconcileChildrenOf(ref patch);
-            return _patcher.PatchSelfPost(ref patch);
+            var occupant = _patcher.PatchSelfPost(ref patch);
+            _ctx.RecordElementNode(occupant, newNode);
+            return occupant;
         }
 
         private void ReconcileChildrenOf(ref FiberNodePatcher.SelfPatch patch)

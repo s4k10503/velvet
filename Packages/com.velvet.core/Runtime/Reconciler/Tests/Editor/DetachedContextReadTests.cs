@@ -36,6 +36,8 @@ namespace Velvet.Tests
         private static readonly string[] s_orderedRowReadings = new string[3];
         private static int s_orderTurn;
         private static VNode s_hoistedReader;
+        private static VNode[] s_keptRows;
+        private static bool s_removeARowAhead;
         private static readonly List<string> s_patchedRows = new();
         private static ComponentFiber s_orderedRowsFiber;
         private static readonly Dictionary<int, string> s_rowReadings = new();
@@ -528,6 +530,85 @@ namespace Velvet.Tests
             // Assert — the row's own reader label, the other row's reader being free to render in the same flush; an
             // arrangement that fell short reads as what it missed.
             Assert.That(notArranged ?? _root.Q(row).Query<Label>().ToList()[1].text, Is.EqualTo(expected));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the first branch the key matches, which is this reader's own
+        // row. Comparing the slot the parked diff gives its row against the old array reddens it.
+        [Test]
+        public void Given_RowNodesKeptAcrossARenderParkedMidReorder_When_TheFirstRowsReaderRendersAlone_Then_ItReadsItsRowsValue()
+        {
+            // Arrange
+            using var mounted = ParkKeptRows(removeARowAhead: false, out var notArranged);
+
+            // Act
+            s_readerSetters[0].Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(notArranged ?? _root.Q("rowA").Query<Label>().ToList()[1].text, Is.EqualTo("Av01"));
+        }
+
+        [Test]
+        public void Given_APassParkedAfterRemovingARowAhead_When_TheSecondKeptRowsReaderRendersAlone_Then_ItReadsItsRowsValue()
+        {
+            // Arrange
+            using var mounted = ParkKeptRows(removeARowAhead: true, out var notArranged);
+
+            // Act
+            s_readerSetters[1].Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(notArranged ?? _root.Q("rowB").Query<Label>().ToList()[1].text, Is.EqualTo("Bv01"));
+        }
+
+        // Rows A and B, whose nodes are the same instances in both renders, swap ahead of two rows rendered anew. The
+        // pass parks with the swap still to be placed: after the row carrying the marker, or, where a row ahead of A
+        // is dropped, after its removal.
+        private MountedTree ParkKeptRows(bool removeARowAhead, out string notArranged)
+        {
+            s_orderTurn = 0;
+            s_removeARowAhead = removeARowAhead;
+            s_hoistedReader = V.Component(LastReaderRender);
+            s_keptRows = new[] { KeptRow("A"), KeptRow("B") };
+            s_patchedRows.Clear();
+            var mounted = V.Mount(_root, V.Component(KeptRowsRender, key: "rows"));
+            s_orderTurn = 1;
+            s_orderedRowsFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
+            s_orderedRowsFiber.FlushStateWithTinyBudgetForTest();
+            for (var slice = 0; slice < 100 && !(removeARowAhead ? _root.Q("rowX") == null
+                     : s_patchedRows.Contains("C1")); slice++)
+            {
+                FiberWorkLoop.ContinueReconcile(s_orderedRowsFiber);
+            }
+            var standing = string.Join(",", _root.Query<VisualElement>(className: "ordered-row").ToList()
+                .ConvertAll(row => row.name));
+            notArranged = !s_orderedRowsFiber.HasPendingReconcileWorkForTest() ? "the pass did not park"
+                : standing != "rowA,rowB,rowC,rowD" ? "the rows stood as " + standing
+                : null;
+            return mounted;
+        }
+
+        private static VNode KeptRow(string id)
+            => V.Div(key: "row" + id, name: "row" + id, className: "ordered-row", children: new VNode[]
+            {
+                V.Label(text: id),
+                V.Provider(s_theme, id + "v0", new[] { s_hoistedReader }),
+            });
+
+        [Component(Compiler = false)]
+        private static VNode KeptRowsRender()
+        {
+            s_orderedRowsFiber = FiberAmbientStack.Current;
+            var turn = s_orderTurn;
+            var anew = new[] { "C", "D" }.Select(id => (VNode)V.Div(
+                key: "row" + id, name: "row" + id, className: "ordered-row",
+                children: new VNode[] { V.Component(RowMarkerRender, id + turn) }));
+            var kept = turn == 0 ? s_keptRows : new[] { s_keptRows[1], s_keptRows[0] };
+            var ahead = turn == 0 && s_removeARowAhead
+                ? new VNode[] { V.Div(key: "rowX", name: "rowX") }
+                : System.Array.Empty<VNode>();
+            return V.Fragment(children: ahead.Concat(kept).Concat(anew).ToArray());
         }
 
         [Test]
