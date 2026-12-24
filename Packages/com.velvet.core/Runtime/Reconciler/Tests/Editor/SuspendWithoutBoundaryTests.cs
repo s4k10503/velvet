@@ -76,6 +76,7 @@ namespace Velvet.Tests
             s_indicatorStart = default;
             s_selfSetOwn = default;
             s_tickedSetKey = default;
+            s_ownKeyRenders = 0;
             s_tickedSetTick = default;
             s_showSetShow = default;
             s_pairSetA = default;
@@ -947,6 +948,61 @@ namespace Velvet.Tests
             // Assert
             Assert.That(s_indicatorFiber.IsTransitionPending, Is.True,
                 "A transition whose render suspended has not committed, so React keeps isPending lit");
+        }
+
+        // GREEN_ON_BASE(characterization): the base bails the memoized component on its equal props. Drop the
+        // RendersSuspendedLane term of ComponentRegistry.OwesRender and the component renders again.
+        [Test]
+        public void Given_AMemoizedComponentWhoseTransitionSuspendedWithNoBoundary_When_ItsParentUpdatesUrgently_Then_ItDoesNotRender()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            using var mounted = V.Mount(_root, V.Component(TransitionKeyHostRender, key: "transition-host"));
+            s_indicatorStart.Invoke(() => s_tickedSetKey.Invoke(1));
+            mounted.FlushStateForTest();
+            var renders = s_ownKeyRenders;
+
+            // Act
+            s_tickedSetTick.Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert — the parent's label is read beside the count, since a parent that never rendered renders no child
+            Assert.That((s_ownKeyRenders - renders, _root.Q<Label>("parent").text), Is.EqualTo((0, "parent:1")));
+        }
+
+        // GREEN_ON_BASE(characterization): as the case above, for a boundary that keeps its content.
+        [Test]
+        public void Given_AMemoizedComponentWhoseTransitionSuspendedUnderARevealedBoundary_When_ItsParentUpdatesUrgently_Then_ItDoesNotRender()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(RevealedKeyHostRender, key: "revealed-host"));
+            s_indicatorStart.Invoke(() => s_tickedSetKey.Invoke(1));
+            mounted.FlushStateForTest();
+            var renders = s_ownKeyRenders;
+
+            // Act
+            s_tickedSetTick.Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That((s_ownKeyRenders - renders, _root.Q<Label>("parent").text), Is.EqualTo((0, "parent:1")));
+        }
+
+        [Test]
+        public void Given_AMemoizedComponentWhoseTransitionSuspendedWithNoBoundary_When_ItsParentUpdatesInATransition_Then_NothingCommits()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            using var mounted = V.Mount(_root, V.Component(TransitionKeyHostRender, key: "transition-host"));
+            s_indicatorStart.Invoke(() => s_tickedSetKey.Invoke(1));
+            mounted.FlushStateForTest();
+
+            // Act
+            s_indicatorStart.Invoke(() => s_tickedSetTick.Invoke(1));
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(_root.Q<Label>("parent").text, Is.EqualTo("parent:0"));
         }
 
         [Test]
@@ -2159,12 +2215,41 @@ namespace Velvet.Tests
         [Component(Memoize = true)]
         private static VNode OwnKeyMemoRender()
         {
+            s_ownKeyRenders++;
             var (key, setKey) = Hooks.UseState(0);
             s_tickedSetKey = setKey;
             var value = Hooks.Use<int>(_ => key == 0
                 ? VelvetTask.FromResult(0)
                 : (s_source = new VelvetTaskCompletionSource<int>()).Task, key);
             return V.Label(text: "own:" + value);
+        }
+
+        private static int s_ownKeyRenders;
+
+        [Component]
+        private static VNode TransitionKeyHostRender()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_tickedSetTick = setTick;
+            return V.Div(children: new VNode[]
+            {
+                V.Component(IndicatorRender, key: "indicator"),
+                V.Component(OwnKeyMemoRender, key: "child"),
+                V.Label(name: "parent", text: "parent:" + tick),
+            });
+        }
+
+        [Component]
+        private static VNode RevealedKeyHostRender()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_tickedSetTick = setTick;
+            return V.Div(children: new VNode[]
+            {
+                V.Component(IndicatorRender, key: "indicator"),
+                V.Suspense(V.Label(text: "loading"), new VNode[] { V.Component(OwnKeyMemoRender, key: "child") }),
+                V.Label(name: "parent", text: "parent:" + tick),
+            });
         }
 
         [Component]

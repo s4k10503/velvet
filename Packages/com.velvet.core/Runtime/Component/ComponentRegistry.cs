@@ -270,10 +270,14 @@ namespace Velvet
         }
 
         // Work a reached fiber renders for whatever the comparison of its inputs said. A memoized one renders for a pass
-        // of its own that suspended with no boundary, but not for a read a boundary waits on. A plain one has both in
-        // that comparison (FiberPendingWork.HasOwn).
+        // of its own that suspended and was given up, on a lane this pass renders, but not for a read a boundary shows
+        // its fallback for. A plain one has both in that comparison (FiberPendingWork.HasOwn).
         private static bool OwesRender(ComponentFiber fiber, bool isMemoized)
-            => fiber.IsDirty || fiber.RenderOwed || isMemoized && fiber.SuspendedOn != null;
+            => fiber.IsDirty || fiber.RenderOwed || isMemoized && fiber.SuspendedOn != null && RendersSuspendedLane(fiber);
+
+        private static bool RendersSuspendedLane(ComponentFiber fiber)
+            => FiberLane.Renders(FiberWorkLoop.RenderLane,
+                fiber.SuspendedInTransition ? FiberUpdatePriority.Transition : FiberUpdatePriority.Normal);
 
         private ComponentFiber CreateAndMountFiber(ComponentNode node, object identity, in FiberMountSite site)
         {
