@@ -1,0 +1,33 @@
+{
+ "detail": "EditMode: 1 failed among the 188 case(s) that ran the site: Given_AFallbackRepeatingAStatefulChildOfTheBoundary_When_TheParentRerendersAndTheChildThrowsDuringThatWalk_Then_TheFallbacksChildStartsFromItsInitialState",
+ "file": "6ab61da2c503d81a5dd1282583d8c4f39f69ad01380cc79ccf4d8a6e930247d9",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ErrorBoundaryFallbackRemountTests.Given_AFallbackRepeatingAStatefulChildOfTheBoundary_When_TheParentRerendersAndTheChildThrowsDuringThatWalk_Then_TheFallbacksChildStartsFromItsInitialState",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ErrorBoundaryFallbackRemountTests.cs": "d461095ec559e2185c5dad27876801e0ec249a479c39e160ef501f0e66558ede",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51412878998",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 25,
+  "line": 494,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentRegistry.cs",
+  "shadowed": [
+   "guard removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "badde36aa696c9a9d770257711fbf4711674534810f8d1fcf4ad329e8c5d6fe8",
+ "verdict": "killed"
+}

@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 2 failed among the 622 case(s) that ran the site: Given_ARowAnotherTreePutAheadOfThePortalsRange_When_ThePortalPatches_Then_ThePatchLandsOnThePortalsChild, Given_ARowOtherCodePutAheadOfThePortalsRange_When_ThePortalPatches_Then_ThePatchLandsOnThePortalsChild",
+ "file": "847ef7ba1d15ab225106eb2118fa008590a3202bab5d9dbb0890b37984948b83",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalRangeAnchorTests.Given_ARowAnotherTreePutAheadOfThePortalsRange_When_ThePortalPatches_Then_ThePatchLandsOnThePortalsChild",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalRangeAnchorTests.cs": "8bde18e02011ca17a1cc3852b15d26db96043caba2c8df27a37d06edb286d0f7"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PortalRangeAnchorTests.Given_ARowOtherCodePutAheadOfThePortalsRange_When_ThePortalPatches_Then_ThePatchLandsOnThePortalsChild",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalRangeAnchorTests.cs": "8bde18e02011ca17a1cc3852b15d26db96043caba2c8df27a37d06edb286d0f7"
+   }
+  }
+ ],
+ "measured_by": "51412878998",
+ "mutant": {
+  "after": ";",
+  "before": "first = ChildListWrites.RowAt(info.Target, start);",
+  "column": 16,
+  "line": 553,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "badde36aa696c9a9d770257711fbf4711674534810f8d1fcf4ad329e8c5d6fe8",
+ "verdict": "killed"
+}

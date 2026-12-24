@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed: Given_AnotherWritersRowPutAheadOfAPortal_When_AComponentInsideItsElementRenders_Then_TheElementHoldsItsRows",
+ "file": "7cdea05fdaa63ec160929d40f8a58035d58342c57f7c657cb1c8724fe96ddd95",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalRangeOwnRenderTests.Given_AnotherWritersRowPutAheadOfAPortal_When_AComponentInsideItsElementRenders_Then_TheElementHoldsItsRows",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalRangeOwnRenderTests.cs": "7b5d42102d630c5c0136e80583dd3c0f4b4a372efe152b4d6a9eac44d9c85bdd",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51412878998",
+ "mutant": {
+  "after": "",
+  "before": " || !ReferenceEquals(range.Target, target)",
+  "column": 64,
+  "line": 130,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberCommitWork.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "badde36aa696c9a9d770257711fbf4711674534810f8d1fcf4ad329e8c5d6fe8",
+ "verdict": "killed"
+}

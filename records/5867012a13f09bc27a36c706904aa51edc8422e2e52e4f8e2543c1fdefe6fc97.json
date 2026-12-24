@@ -1,0 +1,62 @@
+{
+ "detail": "EditMode: 4 failed among the 23 case(s) that ran the site: Given_ABoldingHalfWay_When_SemiboldReplacesBold_Then_PastTheFirstEndItIsStillNotEmboldened, Given_ABoldToMediumRun_When_TheClassGoesAsTheDurationShortens_Then_TheNewDurationTimesIt, Given_ABoldToMediumRun_When_TheClassIsRemoved_Then_ItHeadsForNormalFromTheWeightReached",
+ "file": "53e0477b2290835f7aaeff2960a9e6eb9cf5b23ee1e2d3fd6d4d90126a1414a6",
+ "killers": [
+  {
+   "case": "Velvet.Tests.TransitionFontPanelTests.Given_ABoldToMediumRun_When_TheClassGoesAsTheDurationShortens_Then_TheNewDurationTimesIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionFontPanelTests.cs": "8fea968f6979f5147a3a2580bb4f624a9d5c3e68a784ecb2f2952d7f18ab2600",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.TransitionFontPanelTests.Given_ABoldToMediumRun_When_TheClassIsRemoved_Then_ItHeadsForNormalFromTheWeightReached",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionFontPanelTests.cs": "8fea968f6979f5147a3a2580bb4f624a9d5c3e68a784ecb2f2952d7f18ab2600",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.TransitionFontPanelTests.Given_ABoldingHalfWay_When_SemiboldReplacesBold_Then_PastTheFirstEndItIsStillNotEmboldened",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionFontPanelTests.cs": "8fea968f6979f5147a3a2580bb4f624a9d5c3e68a784ecb2f2952d7f18ab2600",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.TransitionFontPanelTests.Given_AChildsOwnBoldingOfAnInheritedFont_When_SemiboldReplacesBold_Then_TheChildFollows",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionFontPanelTests.cs": "8fea968f6979f5147a3a2580bb4f624a9d5c3e68a784ecb2f2952d7f18ab2600",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "51412878998",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 28,
+  "line": 443,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleFontTransition.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "badde36aa696c9a9d770257711fbf4711674534810f8d1fcf4ad329e8c5d6fe8",
+ "verdict": "killed"
+}
