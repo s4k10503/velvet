@@ -383,21 +383,26 @@ namespace Velvet.Tests
         // already styled with. Drop the class toggle from StyleFromPoseAfresh and this reddens: no pass styles the
         // element again before the swap, so the one after it gives the animate pose with no transition.
         [Test]
-        public void Given_AStyledElementAlreadyCarryingItsFromClass_When_AnEnterPlaysAndThreeFramesRun_Then_ItIsStillFadingIn()
+        public void Given_AnEnterFromAClassLeftByAnEarlierEnter_When_ThreeFramesRun_Then_ItIsStillFading()
         {
-            // Arrange
+            // Arrange — the element has played an enter to its end: a first play restyles it by what it adds.
             StartFakeClock();
-            var element = Styled("opacity-0");
+            var element = Styled("opacity-100");
             _scheduler = new StyleAnimationScheduler();
+            _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, s_linearSecond);
+            Frame(FrameMs);
+            Frame(FrameMs);
+            Frame(2000);
+            Frame(2000);
 
             // Act
-            _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, s_linearSecond);
+            _scheduler.PlayVariantEnter(element, new[] { "opacity-100" }, new[] { "opacity-0" }, s_linearSecond);
             Frame(FrameMs);
             Frame(FrameMs);
             Frame(FrameMs);
 
             // Assert
-            Assert.That(element.resolvedStyle.opacity, Is.LessThan(0.5f));
+            Assert.That(element.resolvedStyle.opacity, Is.GreaterThan(0.5f));
         }
 
         // GREEN_ON_BASE(characterization): the base exits from the value the element shows. Have PlayExit call
