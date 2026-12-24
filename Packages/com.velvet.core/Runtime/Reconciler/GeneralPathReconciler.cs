@@ -1882,7 +1882,8 @@ namespace Velvet
                 List<SuspenseRender>? renders = null;
                 try
                 {
-                    suspended = ExpandSuspensePrimary(walk, suspense.Children, retains, primaryPosition, out renders);
+                    suspended = ExpandSuspensePrimary(
+                        walk, suspense.Children, retains, primaryPosition, out renders, out var mounts);
                     if (suspended && declines) DeclineRevealedSuspense(commit!, preCount, fibersBefore, newFibers, reportsBefore, renders);
                     var primaryEnd = commit != null ? commit.NewElements.Count : result!.Count;
                     if (!suspended)
@@ -1893,6 +1894,7 @@ namespace Velvet
                     hides = suspended && retains;
                     // A primary that suspends shows none of what its fibers rendered in this walk.
                     _ctx.ResolveSuspenseRenders(renders, discard: suspended);
+                    _ctx.ResolveSuspenseMounts(mounts, discard: suspended);
                     // Mark THIS Suspense's primary children (the fibers added during the children
                     // expansion) as offscreen iff suspended. The offscreen guard in FlushState defers
                     // their lane flush while suspended, to the render that reveals them. The
@@ -1912,7 +1914,11 @@ namespace Velvet
                         ForgetCatchesOfTheDiscardedPrimary(reportsBefore, fibersBefore, newFibers,
                             hides ? ElementsIn(commit!, preCount, primaryEnd) : NoElements);
                         if (hides) SetPrimaryHidden(walk, commit!, preCount, primaryEnd, boundaryFiber, hidden: true);
-                        else if (commit != null) RollbackCommitTo(commit, preCount, fibersBefore, newFibers);
+                        else if (commit != null)
+                        {
+                            OweRenderToWhatWasNeverShown(fibersBefore, newFibers);
+                            RollbackCommitTo(commit, preCount, fibersBefore, newFibers);
+                        }
                         else if (result!.Count > preCount) result.RemoveRange(preCount, result.Count - preCount);
                         if (suspense.Fallback != null) ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
                     }
@@ -1935,6 +1941,21 @@ namespace Velvet
             else
             {
                 _ctx.MarkSuspensePrimaryReproduced(boundaryFiber, walk.Parent, _ctx.PortalChildKeyScopeHere, suspenseAt);
+            }
+        }
+
+        // What a discarded primary mounted and kept was never committed, so the retry renders it rather than bailing on
+        // the node that attempt gave it, as React renders such a primary afresh. The reader that suspended is left
+        // out: its read's completion renders it, and owed a render it would suspend the walk again while still pending.
+        private void OweRenderToWhatWasNeverShown(
+            HashSet<ComponentFiber> fibersBefore, HashSet<ComponentFiber> newFibers)
+        {
+            foreach (var fiber in newFibers)
+            {
+                if (!fibersBefore.Contains(fiber) && !ReferenceEquals(fiber, _ctx.SuspendingReader))
+                {
+                    fiber.RenderOwed = true;
+                }
             }
         }
 
@@ -1976,7 +1997,7 @@ namespace Velvet
         // Returns whether the primary suspended: at this expansion, or where HoldSuspendInPrimary held it.
         private bool ExpandSuspensePrimary(
             InlineWalk walk, VNode?[]? children, bool retains, WalkPosition primaryPosition,
-            out List<SuspenseRender>? renders)
+            out List<SuspenseRender>? renders, out List<ComponentFiber>? mounts)
         {
             renders = null;
             _ctx.OpenSuspensePrimary(retains, _ctx.FiberStack.Current);
@@ -1993,7 +2014,7 @@ namespace Velvet
             }
             finally
             {
-                suspended = _ctx.CloseSuspensePrimary(out renders);
+                suspended = _ctx.CloseSuspensePrimary(out renders, out mounts);
             }
             return suspended;
         }

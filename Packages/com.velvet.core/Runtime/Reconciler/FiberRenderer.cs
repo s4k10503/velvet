@@ -492,7 +492,8 @@ namespace Velvet
         // one in only in the drain of a parked pass ahead of this call, into rows the walk around it is diffing,
         // and that walk must stop.
         private static void ReconcileRenderedTree(
-            ComponentFiber fiber, VNode?[] oldTree, VNode?[] newTree, double frameBudgetMs, bool deferReconcile)
+            ComponentFiber fiber, VNode?[] oldTree, VNode?[] newTree, double frameBudgetMs, bool deferReconcile,
+            bool retriesSuspense)
         {
             var passContext = fiber.Reconciler?.Context;
             // A disposed fiber has nothing to reconcile into. The drain of a parked pass ahead of this call can dispose
@@ -502,6 +503,13 @@ namespace Velvet
             if (passContext == null || fiber.IsBeingDeleted) return;
             // A mark left from work that has since rendered would keep every identity skip of this reconcile off.
             FiberPendingWork.Below(fiber);
+            // The retried Suspense can sit in an element handed back by instance, which an unmarked fiber's reconcile
+            // skips. A deferred render leaves the mark for the walk around it.
+            if (retriesSuspense)
+            {
+                fiber.PendingWorkBelow = true;
+                FiberPendingWork.MarkAncestors(fiber);
+            }
             var caught = FiberCommitWork.ReconcileIntoSlotRange(fiber, oldTree, newTree, frameBudgetMs, deferReconcile);
             if (caught != null) FiberErrorBoundary.ShowCaughtFallback(fiber, caught);
             if (!deferReconcile && fiber.FallbackReplacedPreviousTree) passContext!.IsAborted = false;
@@ -538,6 +546,9 @@ namespace Velvet
             fiber.CapturesAwaitingCommit?.Clear();
             fiber.RenderUndecided = false;
             var retainedOutput = false;
+            var retry = fiber.SuspenseRetry;
+            fiber.SuspenseRetry = SuspenseRetry.None;
+            var walksCommittedOutput = WalksCommittedOutput(fiber, retry);
 #if UNITY_EDITOR
             // Body output committed by this render, captured for the post-commit double-invoke diagnostic pass.
             // Set only on the success path where the reconciler retained the tree, so the diagnostic never
@@ -582,16 +593,10 @@ namespace Velvet
                 // left would discard it.
                 fiber.Reconciler?.ForgetAbortReading();
 
-                var rendered = FiberBeginWork.RunRenderPhaseLoop(fiber);
+                var output = OutputToReconcile(fiber, walksCommittedOutput, committedPendingInsertionCount,
+                    committedPendingEffectCount, deferReconcile, ownedPass != null);
 
-                // Before the settle promotes any staged deps: a render refused for fewer hooks must leave
-                // every slot's committed deps where the last committed render left them.
-                HookCountSentinel.ValidateAndCommit(fiber);
-
-                SettleHooks(fiber, committedPendingInsertionCount, committedPendingEffectCount, deferReconcile,
-                    ownedPass != null);
-
-                newTree = FiberErrorBoundary.OutputOf(fiber, FiberBeginWork.NormalizeToArray(rendered));
+                newTree = FiberErrorBoundary.OutputOf(fiber, output);
                 if (!deferReconcile) FiberErrorBoundary.UnmountForTheFallback(fiber);
                 oldTree = fiber.PreviousTree ?? Array.Empty<VNode>();
 
@@ -608,7 +613,8 @@ namespace Velvet
                 fiber.PendingOldTree = null;
 
                 reconciling = !deferReconcile;
-                ReconcileRenderedTree(fiber, oldTree, newTree, frameBudgetMs, deferReconcile);
+                ReconcileRenderedTree(
+                    fiber, oldTree, newTree, frameBudgetMs, deferReconcile, retriesSuspense: retry != SuspenseRetry.None);
                 if (!deferReconcile && !fiber.IsDisposed) FiberErrorBoundary.ReportCarriedCatch(fiber);
 
                 // Reconciler can be nulled mid-render when a descendant disposes this fiber
@@ -635,7 +641,7 @@ namespace Velvet
                     // The double-invoke diagnostic compares this fiber's own body output against a re-render of
                     // the same body, so it is independent of reconcile / commit timing, and a deferred render runs it
                     // too.
-                    diagnosticCommittedTree = newTree;
+                    diagnosticCommittedTree = BodyOutput(walksCommittedOutput, newTree);
 #endif
                 }
                 fiber.RenderCount++;
@@ -744,6 +750,30 @@ namespace Velvet
             return pass != null && pass.TryOwn(fiber) ? pass : null;
         }
 
+        // A fiber a retry alone asked to render has its committed output walked in place of its body, unless it has
+        // other work of its own or no committed output.
+        private static bool WalksCommittedOutput(ComponentFiber fiber, SuspenseRetry retry)
+            => retry == SuspenseRetry.WalkOnly && fiber.PreviousTree != null
+                && !fiber.RenderOwed && !FiberPendingWork.HasOwn(fiber);
+
+        // The tree the body returned, for the double-invoke diagnostic to compare against; a walk ran no body.
+        private static VNode?[]? BodyOutput(bool walksCommittedOutput, VNode?[] tree)
+            => walksCommittedOutput ? null : tree;
+
+        private static VNode?[] OutputToReconcile(ComponentFiber fiber, bool walksCommittedOutput,
+            int insertionBefore, int passiveBefore, bool deferReconcile, bool ownsJournal)
+        {
+            if (walksCommittedOutput) return fiber.PreviousTree!;
+            var rendered = FiberBeginWork.RunRenderPhaseLoop(fiber);
+
+            // Before the settle promotes any staged deps: a render refused for fewer hooks must leave
+            // every slot's committed deps where the last committed render left them.
+            HookCountSentinel.ValidateAndCommit(fiber);
+
+            SettleHooks(fiber, insertionBefore, passiveBefore, deferReconcile, ownsJournal);
+            return FiberBeginWork.NormalizeToArray(rendered);
+        }
+
         // Commits the hook state a settled render staged, except where the render may be one nothing shows. Under a
         // Suspense primary that retains what it had committed that is a render the Suspense gives up, as React's
         // attempt at a primary that suspends again is; in a pass that a suspend nothing catches can abandon, it is
@@ -763,6 +793,7 @@ namespace Velvet
                 return;
             }
             var render = new SuspenseRender(fiber, insertionBefore, passiveBefore);
+            if (fiber.RenderCount == 0 && context.IsUnderRetainingSuspensePrimary) context.RecordSuspenseMount(fiber);
             if (fiber.RenderCount > 0 && context.IsInRetainingSuspensePrimary)
             {
                 FiberBeginWork.CommitSettledValues(fiber);
@@ -920,8 +951,7 @@ namespace Velvet
             // for now, it gives that pass up again, and a drain asking each time reached the nested-update limit.
             if (boundary.SuspendedOn != null) return;
             FiberWorkLoop.RequestRenderFromHook(fiber);
-            boundary.InvalidateMemoCache();
-            FiberWorkLoop.RequestRenderFromHook(boundary);
+            FiberWorkLoop.RequestSuspenseRetry(boundary);
         }
 
         internal static void BeginPass(ComponentFiber fiber)
@@ -1054,14 +1084,13 @@ namespace Velvet
                 || HasErrorBoundaryBetween(fiber, boundary))
             {
                 FiberWorkLoop.RequestRenderFromHook(fiber);
-                boundary.InvalidateMemoCache();
-                FiberWorkLoop.RequestRenderFromHook(boundary);
+                FiberWorkLoop.RequestSuspenseRetry(boundary);
                 DisposeAbandonedMount(fiber);
                 return;
             }
             // Settle the child's subtree to its resolved output. The child's host slot is currently occupied by
             // the fallback, or hidden behind it, so render WITHOUT committing (deferReconcile): the boundary's re-render below commits
-            // the fallback→children reveal in one pass: a resolved resource schedules the boundary itself, not the
+            // the fallback→children reveal in one pass: a resolved resource retries the boundary's Suspense, not the
             // child. This single render handles all three resolve outcomes: a resolved child settles its
             // PreviousTree for the boundary to reuse; a faulted child's Use<T> throws a real exception that routes
             // via OnRenderError to an error boundary at or above the Suspense, since one below it took the branch
@@ -1089,10 +1118,7 @@ namespace Velvet
             // retry that renders the faulted child again has it caught and reported a second time.
             if (context.NextCaughtErrorSequence == catchesBeforeTheRender)
             {
-                // Invalidate the (possibly memoized) boundary so its re-render re-walks the now-resolved
-                // children instead of bailing out, then schedule it on the Normal lane to commit the reveal.
-                boundary!.InvalidateMemoCache();
-                FiberWorkLoop.RequestRenderFromHook(boundary);
+                FiberWorkLoop.RequestSuspenseRetry(boundary!);
                 // A render whose output was not retained satisfied nothing.
                 if (settles && retainedOutput) SettleSubsumedFiber(fiber);
             }

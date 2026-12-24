@@ -205,6 +205,7 @@ namespace Velvet
                 // returned, say, or one in the committed output of a fiber that rendered nothing in this pass.
                 propsChanged = !renderedFromThisNode || FiberPendingWork.HasOwn(existingFiber);
             }
+            if (propsChanged || refChanged) existingFiber.RenderBodyBesideRetry();
             if (propsChanged)
             {
                 existingFiber.Props = node.Props;
