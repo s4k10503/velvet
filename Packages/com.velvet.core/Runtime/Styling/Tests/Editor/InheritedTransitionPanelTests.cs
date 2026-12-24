@@ -317,19 +317,13 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AChildSlowerThanAParentGoingBackToTheInitialSpacing_When_ItIsRestyledAfterTheParentsRun_Then_ItRunsOn()
+        public void Given_AChildSlowerThanAParentGoingBackToTheInitialSpacing_When_TheParentsRunIsOver_Then_ItRunsOn()
         {
-            // Arrange — the child is restyled once the parent's run is over.
-            var child = MountedPair(Second + " app-to", TwoSeconds, out var parent);
-            parent.RemoveFromClassList("app-to");
-            Advance(parent, 12);
-            child.AddToClassList("app-own");
-
             // Act
-            Advance(parent, 3);
+            var spacing = SpacingAfterTheParentDropsIt(TwoSeconds, 15);
 
             // Assert — three quarters of the way from 20 to the initial 0.
-            Assert.That(child.resolvedStyle.letterSpacing, Is.EqualTo(5f).Within(0.02f));
+            Assert.That(spacing, Is.EqualTo(5f).Within(0.02f));
         }
 
         [Test]
@@ -462,6 +456,8 @@ namespace Velvet.Tests
                 }));
             var parent = Attached(_window.rootVisualElement.Q<VisualElement>("leaf"));
             DeclareAsAttribute(parent.Q<VisualElement>("child"));
+            // The grandchild's own run toward the attribute's colour, over before the parent's starts.
+            Advance(parent, 12);
             Swap(parent, "app-black", "app-white");
 
             // Act
