@@ -78,13 +78,13 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   false` mounts a Motion, and the Motions below it across a presence, at their resting pose with no enter, as
   Framer's `initial={false}` does; `transition: StyleTransitionConfig.None` does the same for a single Motion.
 - A `Tween` enter swaps to its `animate` pose, once any stagger has passed, at the first scheduler update after the
-  panel has styled the element at its `initial` pose, and a `Tween` exit does the same for its exit-from pose. On an
-  element styled before the play, that pose takes effect with no transition, as a CSS from-class does, and the
-  transition starts from it. A swap between `animate` labels, or a variant exit, starts from the pose the element
-  shows and waits for no such pass; a label change made before an earlier one's swap ran waits 16 ms, as that
-  pose is not yet on screen. A panel that updates its scheduler without styling the element swaps 16 ms of the
-  panel's clock after the stagger instead. A play on an element with a transition still running goes on from the
-  value it has reached.
+  panel has styled the element at its `initial` pose; a `Tween` exit of an element not yet styled waits the same way
+  for its exit-from pose. On an element styled before an enter, the `initial` pose takes effect with no transition,
+  as a CSS from-class does, and the transition starts from it. An exit, a swap between `animate` labels, and the
+  enter replayed for a child re-added mid-exit start from the pose the element shows; a label change made before an
+  earlier one's swap ran waits 16 ms, as that pose is not yet on screen. A panel that updates its scheduler without
+  styling the element swaps 16 ms of the panel's clock after the stagger instead. A play on an element with a
+  transition still running goes on from the value it has reached.
 - Inside `AnimatePresence`, the presence can withhold enters: `V.AnimatePresence(initial: false, …)`
   suppresses them for the children its first render mounts, like Framer's `<AnimatePresence initial={false}>`
   (see *Exits* below).

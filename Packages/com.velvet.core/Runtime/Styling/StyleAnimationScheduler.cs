@@ -105,7 +105,10 @@ namespace Velvet
         // The deferred class swap (EnterFromClass -> EnterToClass) is what fires the CSS transition.
         // additionalDelaySec: extra delay (seconds) added on top of the StyleTransitionConfig delay, used by
         // AnimatePresenceNode.StaggerSec to sequentially delay child elements. 0 (default) means no extra delay.
-        public void PlayEnter(VisualElement? element, StyleTransitionConfig? config, Action? onComplete = null, float additionalDelaySec = 0f)
+        // fromShown: the element is on its way back to rest from a cancelled exit, so an enter on UI Toolkit's
+        // transition goes on from the values it shows and adds no from-classes.
+        public void PlayEnter(VisualElement? element, StyleTransitionConfig? config, Action? onComplete = null,
+            float additionalDelaySec = 0f, bool fromShown = false)
         {
             if (element == null || config == null)
             {
@@ -136,7 +139,9 @@ namespace Velvet
             var play = new VariantPlay
             {
                 Element = element,
-                FromClasses = config.EnterFromClasses,
+                FromClasses = fromShown && !DrivesTween(config.DurationSec)
+                    ? Array.Empty<string>()
+                    : config.EnterFromClasses,
                 ToClasses = config.EnterToClasses,
                 RestingClasses = null,
                 OnComplete = onComplete,
@@ -422,7 +427,8 @@ namespace Velvet
 
         // Has the next style pass give the element the from-pose as a first style, which starts no transition, the
         // way CSS applies a from-class before the transition is on. It is left alone while a transition runs on it:
-        // that one goes on from the value it has reached.
+        // that one goes on from the value it has reached. Only an enter asks for this: an exit goes on from what the
+        // element shows, which may be short of its from-pose.
         private static void StyleFromPoseAfresh(VisualElement element, bool fromShown, bool changesClasses)
         {
             if (fromShown || !changesClasses || StyleInitialized(element) != true || RunningStyleAnimations.Any(element) != false
@@ -634,8 +640,6 @@ namespace Velvet
                 PropertyOverrides = restoreFromOnCancel ? config.PropertyOverrides : null, OrchestrationSec = additionalDelaySec - waitSec,
                 Repeat = config.PlayedRepeat,
             }, out var timing);
-            // A variant exit's from-classes are the pose the element already shows.
-            StyleFromPoseAfresh(element, restoreFromOnCancel, fromClasses.Length > 0);
             StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Exit, Context,
                 realiseInline: !restoreFromOnCancel);
 

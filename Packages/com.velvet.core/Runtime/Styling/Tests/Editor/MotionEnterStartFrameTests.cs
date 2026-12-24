@@ -11,9 +11,10 @@ namespace Velvet.Tests
     /// Specifies the frame a tween enter or exit swaps in: at the first scheduler update after the element has been
     /// styled at its from-pose and any stagger has passed, whether the commit that played it ran inside a scheduler
     /// update or outside one, and after StyleAnimateDriver.TickMs on a panel that styles nothing. A from-pose the
-    /// element already shows needs no such pass, and one given to a styled element with no transition running starts
-    /// none. Frames are 8 ms, shorter than that wait, so a swap waiting it out starts its transition a frame later
-    /// than one that follows the style pass.
+    /// element already shows needs no such pass, and one an enter gives a styled element with no transition running
+    /// starts none, while an exit and a replayed enter go on from what the element shows. Frames are 8 ms, shorter
+    /// than that wait, so a swap waiting it out starts its transition a frame later than one that follows the style
+    /// pass.
     /// </summary>
     internal sealed class MotionEnterStartFrameTests : PanelTestBase
     {
@@ -30,6 +31,12 @@ namespace Velvet.Tests
         private static readonly StyleTransitionConfig s_classicLinearSecond = new()
         {
             DurationSec = 1f, Easing = EasingMode.Linear, EnterFromClass = "opacity-0", EnterToClass = "opacity-100",
+        };
+
+        private static readonly StyleTransitionConfig s_classicFadeBothWays = new()
+        {
+            DurationSec = 1f, Easing = EasingMode.Linear, EnterFromClass = "opacity-0", EnterToClass = "opacity-100",
+            ExitFromClass = "opacity-100", ExitToClass = "opacity-0",
         };
 
         private static StateUpdater<bool> s_setShown;
@@ -71,6 +78,16 @@ namespace Velvet.Tests
             s_setShown = setShown;
             return V.AnimatePresence(children: shown
                 ? new VNode[] { V.Motion(key: "m", name: "m", transition: s_classicLinearSecond) }
+                : Array.Empty<VNode>());
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ReAddToggler()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.AnimatePresence(children: shown
+                ? new VNode[] { V.Motion(key: "m", name: "m", transition: s_classicFadeBothWays) }
                 : Array.Empty<VNode>());
         }
 
@@ -362,68 +379,74 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.LessThan(0.5f));
         }
 
+        // GREEN_ON_BASE(characterization): the base swaps a tick after the play, from a from-class the element was
+        // already styled with. Drop the class toggle from StyleFromPoseAfresh and this reddens: no pass styles the
+        // element again before the swap, so the one after it gives the animate pose with no transition.
         [Test]
-        public void Given_AnExitFromAClassTheElementDoesNotShow_When_TheRepaintUpdatesTheSchedulerFirst_Then_ItFadesFromThatClass()
+        public void Given_AStyledElementAlreadyCarryingItsFromClass_When_AnEnterPlaysAndThreeFramesRun_Then_ItIsStillFadingIn()
         {
             // Arrange
             StartFakeClock();
-            var element = Styled("opacity-100");
+            var element = Styled("opacity-0");
             _scheduler = new StyleAnimationScheduler();
-            _scheduler.PlayExit(element, FadeOutFrom("opacity-50"), onComplete: null);
-            _window.rootVisualElement.Add(new VisualElement());
-            ForcePanelUpdate(Panel);
 
             // Act
+            _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, s_linearSecond);
+            Frame(FrameMs);
             Frame(FrameMs);
             Frame(FrameMs);
 
             // Assert
-            Assert.That(element.resolvedStyle.opacity, Is.GreaterThan(0.4f).And.LessThanOrEqualTo(0.51f));
+            Assert.That(element.resolvedStyle.opacity, Is.LessThan(0.5f));
         }
 
-        // GREEN_ON_BASE(characterization): the base fades this exit from the pose the element shows.
-        // Drop the class toggle from StyleFromPoseAfresh and this reddens: no pass styles the element again before the
-        // swap, so the one after it gives the exit pose with no transition.
+        // GREEN_ON_BASE(characterization): the base exits from the value the element shows. Have PlayExit call
+        // StyleFromPoseAfresh and this reddens: the element takes its exit-from pose at once.
         [Test]
-        public void Given_AnExitAfterAnEnterFromAClassTheElementStillCarries_When_ThreeFramesRun_Then_ItIsStillFading()
+        public void Given_AnEnterThatHasNotSwapped_When_AnExitPlaysInItsPlace_Then_ItDoesNotShowTheExitFromPose()
         {
-            // Arrange — the element has played an enter to its end: a first play restyles it by what it adds.
+            // Arrange — the stagger holds the enter at its from-pose.
             StartFakeClock();
-            var element = Styled("opacity-100");
+            var element = Unstyled();
             _scheduler = new StyleAnimationScheduler();
-            _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, s_linearSecond);
+            _scheduler.PlayEnter(element, s_classicLinearSecond, additionalDelaySec: 1f);
             Frame(FrameMs);
-            Frame(FrameMs);
-            Frame(2000);
-            Frame(2000);
+            var held = element.resolvedStyle.opacity;
 
-            // Act
+            // Act — a presence's exit cancels the enter, then plays.
+            _scheduler.CancelEnter(element);
             _scheduler.PlayExit(element, FadeOutFrom("opacity-100"), onComplete: null);
             Frame(FrameMs);
             Frame(FrameMs);
             Frame(FrameMs);
 
-            // Assert
-            Assert.That(element.resolvedStyle.opacity, Is.GreaterThan(0.5f));
+            // Assert — NaN where the enter was not holding the element at its from-pose.
+            Assert.That(held == 0f ? element.resolvedStyle.opacity : float.NaN, Is.LessThan(0.5f));
         }
 
-        // GREEN_ON_BASE(characterization): the base swaps a variant exit at the next scheduler update.
-        // Pass `false` for StyleFromPoseAfresh's fromShown in PlayExit and this reddens: the swap waits for a style pass first.
         [Test]
-        public void Given_AVariantExitFromThePoseShown_When_TwoFramesRun_Then_ItHasLeftThatPose()
+        public void Given_AClassicChildExiting_When_ItIsReAddedBeforeTheExitSwaps_Then_ItStaysAtRest()
         {
-            // Arrange
+            // Arrange — entered and settled.
             StartFakeClock();
-            var element = Styled("opacity-100");
-            _scheduler = new StyleAnimationScheduler();
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(ReAddToggler, key: "root"));
+            ForcePanelUpdate(Panel);
+            Frame(2000);
+            Frame(2000);
+            var element = _window.rootVisualElement.Q("m");
+            var settled = element.resolvedStyle.opacity;
 
-            // Act
-            _scheduler.PlayExit(element, FadeOutFrom("opacity-100"), onComplete: null, restoreFromOnCancel: true);
+            // Act — removed, then back before any scheduler update.
+            s_setShown.Invoke(false);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            s_setShown.Invoke(true);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
             Frame(FrameMs);
             Frame(FrameMs);
 
-            // Assert
-            Assert.That(element.resolvedStyle.opacity, Is.LessThan(1f));
+            // Assert — NaN where the child had not come to rest, or came back as another element.
+            var same = ReferenceEquals(_window.rootVisualElement.Q("m"), element);
+            Assert.That(settled == 1f && same ? element.resolvedStyle.opacity : float.NaN, Is.EqualTo(1f));
         }
 
         // Drop `|| RunningStyleAnimations.Any(element) != false` from StyleFromPoseAfresh and this reddens: the pass

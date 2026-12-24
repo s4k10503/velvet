@@ -3899,7 +3899,7 @@ namespace Velvet
         // A cancelled exit reproduces the SAME still-attached element — not a first mount — so `initial` does
         // not reapply: CancelExit already reverses the element toward its resting variant with the transition
         // kept alive, and replaying initial→animate here would re-seed the declared initial pose (a jump) and
-        // restart the full enter duration from it.
+        // restart the full enter duration from it. A classic enter does replay, without that jump (PlayEnter).
         private void DispatchPresenceEnter(
             in PresenceExpansion pass,
             MotionNode motion,
@@ -3951,7 +3951,7 @@ namespace Velvet
                         _patcher.LandInlineHold(target);
                     }
                     _ctx.StyleAnimationScheduler.PlayEnter(target, motion.Transition,
-                        ContainedEnterComplete(motion), staggerDelaySec);
+                        ContainedEnterComplete(motion), staggerDelaySec, fromShown: wasExiting);
                 });
             }
         }
