@@ -61,7 +61,8 @@ namespace Velvet
             // The Portal scope and container members of SpineChild's own registration key, read back
             // from the registry rather than derived here — ComponentRegistry.TryGetInlineKey owns why.
             // Both are therefore constants of one edge rather than readings of where the descent has
-            // got to, so the key resolves SpineChild at every branch of the walk holding the same position.
+            // got to, so the key resolves SpineChild at a branch of the walk holding its position whichever
+            // container that branch is in.
             // Where another child of Ancestor holds that key in another container, IsInSpineChildContainer
             // separates the branches.
             internal VisualElement? PortalScope { get; init; }

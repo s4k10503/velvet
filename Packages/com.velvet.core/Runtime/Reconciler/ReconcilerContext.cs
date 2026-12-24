@@ -1004,9 +1004,9 @@ namespace Velvet
         // The RelationalSourceSets hooking each relational source element (see RelationalSourceSet).
         public Dictionary<VisualElement, List<RelationalSourceSet>> RelationalVariantSources { get; } = new();
 
-        // The position an expanded walk committed each element with children at, rewritten by every such walk, for
-        // FiberContextSpine to tell which of two places holding one node instance it is in. An element a walk that
-        // expands nothing places is found by its slot instead.
+        // The position an expanded walk committed each element with children at, for FiberContextSpine to tell which of
+        // two places holding one component key it is in. An element a walk that expands nothing places is found by its
+        // slot instead.
         internal ElementSideTable<(long SlotPath, int NodeIndex)> WalkPlaces { get; } = new();
 
         // Structural variants (first:/last:/odd:/even:/only:/[&:nth-child(N)]:) declared on a CHILD but

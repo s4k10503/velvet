@@ -44,7 +44,8 @@ namespace Velvet
             _takesTops = takesTops;
         }
 
-        // A Portal's or WorldSpace's placeholder, and a list's row container: where the detached children go.
+        // What FiberContextSpine finds the container the detached children go into by: a Portal's or WorldSpace's
+        // placeholder, or a list's row container.
         internal VisualElement? Placeholder { get; private set; }
         internal VisualElement? RowContainer { get; set; }
 

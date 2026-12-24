@@ -950,7 +950,7 @@ namespace Velvet.Tests
         [Component(Compiler = false)]
         private static VNode NothingRender() => null;
 
-        // One reader node per render, under a Provider "a" and a Provider of the state's value, each in an element.
+        // One reader node per render, placed under a Provider "a" and under a Provider of the state's value.
         [Component(Compiler = false)]
         private static VNode PlacementRootRender(Placement placement)
         {
