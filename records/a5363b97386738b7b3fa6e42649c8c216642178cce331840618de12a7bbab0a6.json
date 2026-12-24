@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed: Given_AnElementInEverySideTable_When_ItIsTornDown_Then_NoneStillHoldsIt",
+ "file": "61619ffbeb668e31252e7d9828e26033311eab6a99183ca9eaa5727d38d88a70",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ElementSideTableSweepTests.Given_AnElementInEverySideTable_When_ItIsTornDown_Then_NoneStillHoldsIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ElementSideTableSweepTests.cs": "94e042d2f858e6e3643d942a622ee19d3288b1bef6adcad3471211269a4d99a7"
+   }
+  }
+ ],
+ "measured_by": "51519440050",
+ "mutant": {
+  "after": ";",
+  "before": "_pureElementSideTables.Enroll(MotionChildLabel);",
+  "column": 12,
+  "line": 4168,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "6b42a64ce0f7c791d966d8ac06b7ced8da6688bfab32d686fdd66c17be7ff5c2",
+ "verdict": "killed"
+}

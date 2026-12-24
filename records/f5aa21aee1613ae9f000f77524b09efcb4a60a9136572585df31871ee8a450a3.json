@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed among the 629 case(s) that ran the site: Given_TwoEmptyComponentsInOnePortal_When_TheFirstGrowsAndThenTheSecond_Then_TheSecondsRowsLandBehind",
+ "file": "61619ffbeb668e31252e7d9828e26033311eab6a99183ca9eaa5727d38d88a70",
+ "killers": [
+  {
+   "case": "Velvet.Tests.InlineSlotStartTests.Given_TwoEmptyComponentsInOnePortal_When_TheFirstGrowsAndThenTheSecond_Then_TheSecondsRowsLandBehind",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/InlineSlotStartTests.cs": "fdc7e8bc4ccec98ace786806c05ca6f2215c6170c5d17c56804c82cd7e975943",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51519440050",
+ "mutant": {
+  "after": ";",
+  "before": "list.RemoveAt(i);",
+  "column": 12,
+  "line": 434,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "6b42a64ce0f7c791d966d8ac06b7ced8da6688bfab32d686fdd66c17be7ff5c2",
+ "verdict": "killed"
+}

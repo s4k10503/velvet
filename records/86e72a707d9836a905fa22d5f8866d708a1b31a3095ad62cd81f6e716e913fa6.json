@@ -1,11 +1,11 @@
 {
- "detail": "EditMode: 2 failed among the 2 case(s) that ran the site: Given_AContainedImage_When_TenPixelsFromTheLeftBecomesTheRightEdge_Then_AQuarterInItIsAQuarterOfTheWay, Given_ACoveringImage_When_TenPixelsFromTheLeftBecomesTheRightEdge_Then_AQuarterInItIsAQuarterOfTheWay",
+ "detail": "EditMode: 2 failed in Velvet.Tests.Styling.Editor: Given_AContainedImage_When_TenPixelsFromTheLeftBecomesTheRightEdge_Then_AQuarterInItIsAQuarterOfTheWay, Given_ACoveringImage_When_TenPixelsFromTheLeftBecomesTheRightEdge_Then_AQuarterInItIsAQuarterOfTheWay",
  "file": "bfdd2c9316ad83fe81feece2d0d4e650b3286d3f6f5440f18401d2e99f5f1eaf",
  "killers": [
   {
    "case": "Velvet.Tests.TransitionInterpolationPanelTests.Given_AContainedImage_When_TenPixelsFromTheLeftBecomesTheRightEdge_Then_AQuarterInItIsAQuarterOfTheWay",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionInterpolationPanelTests.cs": "b3673a61338a0a187a06382398caab7e00c309d206c80def118fb6e964265820",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionInterpolationPanelTests.cs": "b20ec628c337c0ff213feeeccf0a17bbd54854b58fb8ee6460087c900b57697c",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -18,7 +18,7 @@
   {
    "case": "Velvet.Tests.TransitionInterpolationPanelTests.Given_ACoveringImage_When_TenPixelsFromTheLeftBecomesTheRightEdge_Then_AQuarterInItIsAQuarterOfTheWay",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionInterpolationPanelTests.cs": "b3673a61338a0a187a06382398caab7e00c309d206c80def118fb6e964265820",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionInterpolationPanelTests.cs": "b20ec628c337c0ff213feeeccf0a17bbd54854b58fb8ee6460087c900b57697c",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -29,7 +29,7 @@
    }
   }
  ],
- "measured_by": "45405988130",
+ "measured_by": "51519440050",
  "mutant": {
   "after": "!=",
   "before": "==",
@@ -45,6 +45,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "d4a520e33507ade1d94cd4305baa010a19d5e5cd85566d56f233d7a122fa7a9c",
+ "tests": "6b42a64ce0f7c791d966d8ac06b7ced8da6688bfab32d686fdd66c17be7ff5c2",
  "verdict": "killed"
 }

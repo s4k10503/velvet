@@ -1,0 +1,33 @@
+{
+ "detail": "EditMode: 1 failed among the 9 case(s) that ran the site: Given_AMemoizedComponentWithAParkedPassUnderAShowingSuspense_When_ItsParentRendersItWithEqualProps_Then_TheParentsPassCompletesIt",
+ "file": "61619ffbeb668e31252e7d9828e26033311eab6a99183ca9eaa5727d38d88a70",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ParkedPassCompletionTests.Given_AMemoizedComponentWithAParkedPassUnderAShowingSuspense_When_ItsParentRendersItWithEqualProps_Then_TheParentsPassCompletesIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ParkedPassCompletionTests.cs": "42be55481f66df0d66726baedc442f82a9c28af10292586855028a3b87b4e23a",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51519440050",
+ "mutant": {
+  "after": "",
+  "before": " && _suspensePrimaries[^1].Suspended",
+  "column": 79,
+  "line": 2393,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "6b42a64ce0f7c791d966d8ac06b7ced8da6688bfab32d686fdd66c17be7ff5c2",
+ "verdict": "killed"
+}

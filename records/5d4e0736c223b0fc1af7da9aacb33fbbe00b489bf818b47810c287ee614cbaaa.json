@@ -1,0 +1,54 @@
+{
+ "detail": "EditMode: 3 failed among the 12 case(s) that ran the site: Given_AChildQuickerThanItsParent_When_ItsRunIsOverAndTheParentsIsNot_Then_TheChildShowsTheParents, Given_AChildTimedAsItsParent_When_ASecondHasPassed_Then_TheChildIsWhite, Given_AChildTimedByAStylesheetAlone_When_ASecondHasPassedSinceItsParentHid_Then_ItIsHidden",
+ "file": "e5a9a2573ebc36939f9a2094a718fd48fae4d227baf0a219c442dbe808369f20",
+ "killers": [
+  {
+   "case": "Velvet.Tests.InheritedTransitionPanelTests.Given_AChildQuickerThanItsParent_When_ItsRunIsOverAndTheParentsIsNot_Then_TheChildShowsTheParents",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedTransitionPanelTests.cs": "6de871f5595d36ba0d82e902bbd87387a477efb5c44899439df1000a20a71552",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.InheritedTransitionPanelTests.Given_AChildTimedAsItsParent_When_ASecondHasPassed_Then_TheChildIsWhite",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedTransitionPanelTests.cs": "6de871f5595d36ba0d82e902bbd87387a477efb5c44899439df1000a20a71552",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.InheritedTransitionPanelTests.Given_AChildTimedByAStylesheetAlone_When_ASecondHasPassedSinceItsParentHid_Then_ItIsHidden",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedTransitionPanelTests.cs": "6de871f5595d36ba0d82e902bbd87387a477efb5c44899439df1000a20a71552",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "51519440050",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 28,
+  "line": 291,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleInheritedTransition.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "6b42a64ce0f7c791d966d8ac06b7ced8da6688bfab32d686fdd66c17be7ff5c2",
+ "verdict": "killed"
+}

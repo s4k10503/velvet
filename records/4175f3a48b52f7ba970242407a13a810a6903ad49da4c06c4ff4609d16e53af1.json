@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed: Given_TheProjectsStories_When_SmokeTested_Then_EachExampleMountsWithoutAnError",
+ "file": "277110ecd41597f679a3285e1f5e8c07bd75a3b741cde47290a503ca9e05ea17",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VelvetPreviewSmokeTestTests.Given_TheProjectsStories_When_SmokeTested_Then_EachExampleMountsWithoutAnError",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Preview/Tests/Editor/VelvetPreviewSmokeTestTests.cs": "28a269285379bfb3f76008dc0a7543a354dcc6c13a987832b1bc0ff9108151c3",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
+   }
+  }
+ ],
+ "measured_by": "51519440050",
+ "mutant": {
+  "after": "<=",
+  "before": "<",
+  "column": 29,
+  "line": 812,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberFontScope.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "6b42a64ce0f7c791d966d8ac06b7ced8da6688bfab32d686fdd66c17be7ff5c2",
+ "verdict": "killed"
+}
