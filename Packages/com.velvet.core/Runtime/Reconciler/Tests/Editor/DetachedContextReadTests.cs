@@ -399,7 +399,11 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, placement == Placement.AfterASibling
                 ? V.Component(AfterASiblingRender, key: "after")
                 : V.Component(PlacementRootRender, placement, key: "root"));
-            if (placement == Placement.RowNode) RenderRange(mounted);
+            if (placement == Placement.RowNode)
+            {
+                RenderRange(mounted);
+                LayOutViewport(mounted);
+            }
             s_setSecondValue.Invoke("b2");
             mounted.FlushStateForTest();
             s_lastReading = null;
