@@ -274,8 +274,8 @@ namespace Velvet.Tests
         [Test]
         public void Given_Siblings_When_ParentReRenders_Then_LayoutEffectsCommitLeftToRight()
         {
-            // The update-commit path drains effects post-order with the per-fiber IsMount flag false; a left-to-
-            // right sibling order must hold here too, not only on the mount path.
+            // The update-commit path drains effects post-order too; a left-to-right sibling order must hold here, not
+            // only on the mount path.
             // Arrange
             using var mounted = V.Mount(_root, V.Component(RenderSiblingParentVar, key: "parent"));
             s_log.Clear();
@@ -520,7 +520,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_StrictMode_When_ParentReRenderReexpandsChild_Then_LayoutEffectRunsCleanupSetupOnce()
         {
-            // The update-commit path carries IsMount=false per fiber, so re-expansion must not double-invoke.
+            // The child an update re-expands was mounted by an earlier commit, so re-expansion must not double-invoke.
             // Arrange
             FiberStrictMode.Enabled = true;
             using var mounted = V.Mount(_root, V.Component(ReexpansionParentRender, key: "parent"));

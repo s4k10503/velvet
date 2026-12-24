@@ -12,15 +12,12 @@ namespace Velvet
     // made renders nothing.
     internal static class HookEffectExecutor
     {
-        // mountDoubleInvoke must be false on update commits: doubling there would tear down and re-establish
-        // external resources (subscriptions / sockets) of a deps-changed effect mid-frame, not just exercise
-        // the mount-only diagnostic.
-        internal static void RunPendingEffects(ComponentFiber fiber, List<HookEffectSlot>? pending, bool mountDoubleInvoke = false)
+        internal static void RunPendingEffects(ComponentFiber fiber, List<HookEffectSlot>? pending)
         {
             if (pending == null || pending.Count == 0) return;
 
             RunCleanups(fiber, pending);
-            RunFactoriesAndClear(fiber, pending, mountDoubleInvoke);
+            RunFactoriesAndClear(fiber, pending);
         }
 
         // Split out from RunPendingEffects so the passive-effect drain can run a tree-wide cleanup phase across
@@ -28,11 +25,7 @@ namespace Velvet
         // RunPendingEffects bundles in. Callers that want the single-fiber cleanup→setup
         // pair should call RunPendingEffects instead.
         internal static void RunFactoriesAndClear(
-            ComponentFiber fiber, List<HookEffectSlot>? pending,
-            // MUTANT_SURVIVES(equivalent, literal): only a caller in an #else branch the editor does not compile leaves
-            // this out, and the strict-mode block it gates is compiled out there too.
-            bool mountDoubleInvoke = false,
-            bool withImperativeHandles = false)
+            ComponentFiber fiber, List<HookEffectSlot>? pending, bool withImperativeHandles = false)
         {
             if (pending == null || pending.Count == 0)
             {
@@ -41,20 +34,6 @@ namespace Velvet
             }
 
             RunFactories(fiber, pending, withImperativeHandles);
-
-#if UNITY_EDITOR
-            // StrictMode diagnostic: on mount, run an extra cleanup -> setup
-            // cycle so a mounted effect immediately exercises mount -> unmount(cleanup) -> mount(setup). Surfaces
-            // cleanup that is not symmetric with setup (a subscription added in setup but not removed in cleanup,
-            // or a cleanup that throws). The factory just ran above, so each slot already holds the live cleanup;
-            // invoking it then re-invoking the factory completes the double cycle before the list is cleared.
-            if (mountDoubleInvoke && FiberStrictMode.Enabled)
-            {
-                RunCleanups(fiber, pending);
-                RunFactories(fiber, pending, withImperativeHandles: false);
-            }
-#endif
-
             pending.Clear();
         }
 

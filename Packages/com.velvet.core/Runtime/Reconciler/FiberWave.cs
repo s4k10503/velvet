@@ -44,24 +44,10 @@ namespace Velvet
         // - rendered a component a settle owes a render, after the renders that settle followed, wherever it sits;
         // - rendered a component row after the host it sits in, whose walk has recorded the turns and ref detaches of
         //   what follows the row in the tree ahead of the row's own, since a row renders by its own entry rather than in
-        //   its host's walk (Reconciler.RendersBelowAnEarlierRoot);
-        // - mounted a component holding insertion effects under a component a commit has taken, into an element the
-        //   wave did not create: React places that component's rows before those effects run, and the wave places them
-        //   where the container's walk ends, behind the component's turn (KeepBatchOrderForAPlacement).
+        //   its host's walk (Reconciler.RendersBelowAnEarlierRoot).
         internal static void KeepBatchOrder(ReconcilerContext ctx)
         {
             if (ctx.WaveOpen) ctx.WaveKeepsBatchOrder = true;
-        }
-
-        // A mount root stands for React's host root, which a commit has always taken. An element the wave creates takes
-        // its children at once, and React places that element, not the component, after the component's insertion
-        // effects.
-        internal static void KeepBatchOrderForAPlacement(ComponentFiber fiber)
-        {
-            if (fiber.HasCommitted || (fiber.PendingInsertionEffects?.Count ?? 0) == 0) return;
-            if (fiber.Parent is { IsMountRoot: false, HasCommitted: false }) return;
-            if (ChildListWrites.IsCreatedByThePass(fiber.MountPoint)) return;
-            if (fiber.Reconciler?.Context is { } ctx) KeepBatchOrder(ctx);
         }
 
         // Applies the pass the wave's renders recorded into, commits the hook state they staged, routes what the

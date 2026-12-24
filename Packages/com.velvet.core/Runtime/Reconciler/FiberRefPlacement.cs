@@ -45,7 +45,7 @@ namespace Velvet
     internal static class FiberRefPlacement
     {
         internal static List<LayoutStep> Interleave(
-            ReconcilerContext ctx, List<(ComponentFiber Fiber, bool IsMount)> ordered, List<PendingRefAttach> refs)
+            ReconcilerContext ctx, List<ComponentFiber> ordered, List<PendingRefAttach> refs)
         {
             var tree = LogicalElementTree.Rent(ctx);
             try
@@ -59,7 +59,7 @@ namespace Velvet
         }
 
         private static List<LayoutStep> Interleave(
-            List<(ComponentFiber Fiber, bool IsMount)> ordered, List<PendingRefAttach> refs, LogicalElementTree tree)
+            List<ComponentFiber> ordered, List<PendingRefAttach> refs, LogicalElementTree tree)
         {
             var placer = new Placer(ordered, tree);
             var gaps = new Dictionary<int, List<PendingRefAttach>>();
@@ -105,15 +105,15 @@ namespace Velvet
 
         private sealed class Placer
         {
-            private readonly List<(ComponentFiber Fiber, bool IsMount)> _ordered;
+            private readonly List<ComponentFiber> _ordered;
             private readonly LogicalElementTree _tree;
             private readonly Dictionary<ComponentFiber, int> _indexOf = new();
 
-            internal Placer(List<(ComponentFiber Fiber, bool IsMount)> ordered, LogicalElementTree tree)
+            internal Placer(List<ComponentFiber> ordered, LogicalElementTree tree)
             {
                 _ordered = ordered;
                 _tree = tree;
-                for (var i = 0; i < ordered.Count; i++) _indexOf[ordered[i].Fiber] = i;
+                for (var i = 0; i < ordered.Count; i++) _indexOf[ordered[i]] = i;
             }
 
             // The index of the first fiber of the batch the setup precedes, which is the owner's own unless the
@@ -124,7 +124,7 @@ namespace Velvet
                 var owner = entry.Owner;
                 if (owner == null) return _ordered.Count;
                 if (!_indexOf.TryGetValue(owner, out var slot)) return SlotBeforeNearestAncestor(owner);
-                while (slot > 0 && LiesAfter(owner, _ordered[slot - 1].Fiber, entry.Element)) slot--;
+                while (slot > 0 && LiesAfter(owner, _ordered[slot - 1], entry.Element)) slot--;
                 return slot;
             }
 
@@ -332,7 +332,7 @@ namespace Velvet
             return chain;
         }
 
-        private VisualElement? ParentOf(VisualElement element)
+        internal VisualElement? ParentOf(VisualElement element)
         {
             var physical = ChildListWrites.ParentOf(element);
             if (physical == null) return null;

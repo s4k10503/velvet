@@ -40,6 +40,8 @@ namespace Velvet
             internal bool ViaHierarchy;
             // What a Presence runs.
             internal System.Action? Write;
+            // Whether a FiberEnd places its component's rows (ChildListWrites.RecordTurnEnd).
+            internal bool Placement;
         }
 
         internal readonly List<Op> Ops = new();
@@ -56,6 +58,8 @@ namespace Velvet
         internal readonly HashSet<VisualElement> Created = new();
         // The containers a recorded removal threw out of with its row still in place (ChildListWrites.LiveIndex).
         internal readonly HashSet<VisualElement> Shifted = new();
+        // The containers a placement put rows into ahead of their recorded places (ChildListWrites.PlaceRowsOf).
+        internal readonly HashSet<VisualElement> PlacedAhead = new();
 
         // Where a wave records several roots' renders into the pass: the index of the first op each run belongs to, and
         // the fiber whose render recorded it, with whether that render ended with its diff parked. Apply files a failed op

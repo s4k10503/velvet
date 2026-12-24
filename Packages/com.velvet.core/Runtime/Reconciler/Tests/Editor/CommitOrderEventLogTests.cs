@@ -93,6 +93,107 @@ namespace Velvet.Tests
                 V.Component(SetsItself, new Named("A"), key: "a"),
                 V.Component(SetsItselfAboveAChild, new Named("B"), key: "b"));
 
+        private static readonly System.Collections.Generic.List<VisualElement> s_holders = new();
+
+        // Records, as its insertion effect runs, whether the holder already has the element it rendered.
+        [Component]
+        private static VNode Placed(Named props)
+        {
+            var log = EventLog.UseLog();
+            Hooks.UseInsertionEffect((Func<Action>)(() =>
+            {
+                var attached = s_holders[0].Q<VisualElement>(props.Name) != null;
+                log.Add("ins:" + props.Name + (attached ? ":attached" : ":none"));
+                return null;
+            }), Array.Empty<object>());
+            return V.Div(name: props.Name);
+        }
+
+        [Component]
+        private static VNode PlacedParent()
+        {
+            var log = EventLog.UseLog();
+            Hooks.UseInsertionEffect((Func<Action>)(() =>
+            {
+                log.Add(s_holders[0].Q<VisualElement>("P") != null ? "ins:P:attached" : "ins:P:none");
+                return null;
+            }), Array.Empty<object>());
+            return V.Fragment(
+                V.Div(name: "P"),
+                V.Component(Placed, new Named("C1"), key: "c1"),
+                V.Component(Placed, new Named("C2"), key: "c2"));
+        }
+
+        [Component]
+        private static VNode Holder()
+        {
+            var (shown, _) = EventLog.UseState("Shown", false);
+            return V.Div(refCallback: (Func<VisualElement, Action>)(element =>
+            {
+                s_holders.Add(element);
+                return () => s_holders.Remove(element);
+            }), children: shown
+                ? new VNode[] { V.Component(PlacedParent, key: "p") }
+                : Array.Empty<VNode>());
+        }
+
+        // Each component has all three effects and a ref, the parent's element holding the child.
+        [Component]
+        private static VNode StrictParent()
+        {
+            EventLog.UseEffects("P", Array.Empty<object>());
+            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("P"),
+                children: new VNode[] { V.Component(StrictChild, key: "c") });
+        }
+
+        [Component]
+        private static VNode StrictChild()
+        {
+            EventLog.UseEffects("C", Array.Empty<object>());
+            return V.Div(refCallback: EventLog.UseRefCallback<VisualElement>("C"));
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            FiberStrictMode.Enabled = false;
+            s_holders.Clear();
+        }
+
+        [Test]
+        public void Given_AComponentWithTwoChildren_When_PlacedIntoAMountedElement_Then_TheChildrensInsertionEffectsRunAheadOfItsPlacement()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(Holder)));
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(true);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("ins:C1:none ins:C2:none ins:P:attached"));
+        }
+
+        [Test]
+        public void Given_StrictMode_When_AParentAndChildWithEffectsAndRefsMount_Then_TheWholeTreeIsDoubleInvokedAfterItsPassiveEffects()
+        {
+            // Arrange
+            var log = new EventLog();
+            FiberStrictMode.Enabled = true;
+
+            // Act
+            using var mounted = _renderer.Mount(log.Provide(V.Component(StrictParent)));
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "ins:C ins:P ref:C lay:C ref:P lay:P eff:C eff:P"
+                + " lay-x:P ref-x:P lay-x:C ref-x:C eff-x:P eff-x:C ref:C lay:C ref:P lay:P eff:C eff:P"));
+        }
+
         [Component]
         private static VNode Thrower() => throw new InvalidOperationException("thrown by the probe");
 

@@ -2335,15 +2335,9 @@ namespace Velvet
         // the drain runs deepest-first — layout effects commit children
         // before their parent (bottom-up), so a parent layout effect that reads a child's
         // imperative handle / measured size observes the child's already-applied effect.
-        // Both Mount and update commits push onto this stack: MountInline pushes with
-        // IsMount: true, SubsumeFiberIntoThisPass (parent re-render reaching an
-        // existing inline child) pushes with IsMount: false. The drain forwards the flag
-        // to the layout-effect pass as mountDoubleInvoke so
-        // the Editor-only mount double-invoke fires only on initial Mount, not on the deps-changed
-        // re-expansion path: a layout effect on an update fires its deps
-        // cleanup + setup once, not twice.
+        // Both Mount and update commits push onto this stack: MountInline and SubsumeFiberIntoThisPass.
         // Pass is CurrentPass at the push, so a commit can leave what a parked pass pushed (FiberEffects.IsHeld).
-        public Stack<(ComponentFiber Fiber, bool IsMount, Reconciler? Pass)> DeferredInlineLayoutEffectFibers { get; } = new();
+        public Stack<(ComponentFiber Fiber, Reconciler? Pass)> DeferredInlineLayoutEffectFibers { get; } = new();
 
         // The fiber whose Hooks.Use read threw the Suspense signal last, which is the read a pass the signal
         // reaches with no boundary suspended on — see FiberRenderer.SuspendPassOwner.
@@ -3051,6 +3045,28 @@ namespace Velvet
             if (!_drainingRefAttaches) CompactPendingRefAttaches();
         }
 
+#if UNITY_EDITOR
+        internal StrictMounts StrictMounts { get; } = new();
+
+        // The detach and attach halves of the StrictMode double invocation of one element's ref (StrictMounts).
+        internal (System.Func<VisualElement, System.Action> Callback, ComponentFiber? Owner)? TakeRefDown(
+            VisualElement element)
+        {
+            if (!RefCallbacks.TryGetValue(element, out var installed)) return null;
+            RunReplacedRefCleanup(element, installed.Callback, installed.Owner);
+            return (installed.Callback, installed.Owner);
+        }
+
+        internal void PutRefBack(VisualElement element, System.Func<VisualElement, System.Action> callback,
+            ComponentFiber? owner)
+        {
+            // Gone where the element left, or another ref replaced this one, while the others were taken down.
+            if (!RefCallbacks.TryGetValue(element, out var installed)
+                || !ReferenceEquals(installed.Callback, callback)) return;
+            SetRefUp(element, callback, owner);
+        }
+#endif
+
         private void AttachQueuedRef(int index)
         {
             var (queuedElement, queuedCallback, owner, _) = _pendingRefAttaches[index];
@@ -3060,6 +3076,15 @@ namespace Velvet
             // entry instead of overwriting the one being run.
             _pendingRefAttachIndex.Remove(element);
             _pendingRefAttaches[index] = default;
+            SetRefUp(element, callback, owner);
+#if UNITY_EDITOR
+            StrictMounts.Reach(element);
+#endif
+        }
+
+        private void SetRefUp(VisualElement element, System.Func<VisualElement, System.Action> callback,
+            ComponentFiber? owner)
+        {
             RefCallbacks[element] = (callback, null, owner);
             // A callback that reads its element's box here reads it laid out, as in React's layout phase.
             FiberLayoutReflow.LayOutFor(this, element, owner);
@@ -4028,7 +4053,7 @@ namespace Velvet
         // the wave commits. Outside a wave this stays false and effects run inline. See
         // FiberEffects.CommitSubtreeEffects / FlushDeferredDrainLayoutEffects.
         internal bool DeferDrainLayoutEffects;
-        internal readonly List<(ComponentFiber fiber, bool mountDoubleInvoke)> PendingDrainLayoutEffects = new();
+        internal readonly List<ComponentFiber> PendingDrainLayoutEffects = new();
 
         // FiberWave's state: whether a wave is open, whether a top-level render records into the wave's pass rather
         // than ending a pass of its own, whether a flush the wave rendered owes the door that opened it the flush of a
@@ -4048,7 +4073,7 @@ namespace Velvet
         // One list per virtual-list range render in progress, holding the effect commits of the rows it creates or
         // patches until it has placed them; a drain neither takes nor flushes them. See
         // FiberVirtualListController.RenderRange.
-        internal readonly Stack<List<(ComponentFiber fiber, bool mountDoubleInvoke)>> HeldRowLayoutEffects = new();
+        internal readonly Stack<List<ComponentFiber>> HeldRowLayoutEffects = new();
 
         // Returns the snapshot pinned for store within the current drain wave, capturing
         // liveSnapshot on the first read that finds no pin. Returns liveSnapshot
