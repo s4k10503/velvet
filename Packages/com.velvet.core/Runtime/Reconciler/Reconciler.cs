@@ -415,9 +415,9 @@ namespace Velvet
         internal void FinishWavePass()
         {
             _ctx.Pass.RunsTurnEnds = !_ctx.WaveKeepsBatchOrder;
+            var parked = WaveParkedAWalk();
             // MUTANT_SURVIVES(equivalent, literal): walked picks the signal a Portal's suspend ends a pass with.
             // FinishPass drops the suspend of a wave's pass that no root's render closes.
-            var parked = WaveParkedAWalk();
             FinishPass(reconciledInto: null, walked: true);
             ChildListWrites.VerifyTouched(parked);
         }
