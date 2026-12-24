@@ -34,7 +34,7 @@ namespace Velvet.Tests
         private static readonly IReadOnlyList<string> s_twoItems = new[] { "first", "second" };
         private static readonly StateUpdater<int>[] s_orderedRowSetters = new StateUpdater<int>[3];
         private static readonly string[] s_orderedRowReadings = new string[3];
-        private static StateUpdater<int> s_setOrderTurn;
+        private static int s_orderTurn;
         private static ComponentFiber s_orderedRowsFiber;
         private static readonly Dictionary<int, string> s_rowReadings = new();
         private static readonly Dictionary<int, ComponentFiber> s_rowFibers = new();
@@ -467,8 +467,9 @@ namespace Velvet.Tests
         public void Given_AKeyedReorderParkedWithARowPatchedAndNotMoved_When_ThatRowsReaderRendersAlone_Then_ItReadsTheRowsNewValue()
         {
             // Arrange — row 2 goes to the front, and the pass parks once it has patched it.
+            s_orderTurn = 0;
             using var mounted = V.Mount(_root, V.Component(ReorderedRowsRender, key: "rows"));
-            s_setOrderTurn.Invoke(1);
+            s_orderTurn = 1;
             s_orderedRowsFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             s_orderedRowsFiber.FlushStateWithTinyBudgetForTest();
             for (var slice = 0; slice < 100 && s_orderedRowReadings[2] == "2v0"; slice++)
@@ -979,8 +980,7 @@ namespace Velvet.Tests
         private static VNode ReorderedRowsRender()
         {
             s_orderedRowsFiber = FiberAmbientStack.Current;
-            var (turn, setTurn) = Hooks.UseState(0);
-            s_setOrderTurn = setTurn;
+            var turn = s_orderTurn;
             var ids = turn == 0 ? new[] { 0, 1, 2 } : new[] { 2, 0, 1 };
             var rows = new VNode[ids.Length];
             for (var i = 0; i < ids.Length; i++)
