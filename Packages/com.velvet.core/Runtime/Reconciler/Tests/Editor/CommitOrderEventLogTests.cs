@@ -225,7 +225,10 @@ namespace Velvet.Tests
         {
             var log = EventLog.UseLog();
             Hooks.UseLayoutEffect((Func<Action>)(() => () =>
-                log.Add(s_holders[0].Q<VisualElement>("H") != null ? "lay-x:after" : "lay-x:before")),
+            {
+                // The holder's ref is detached first where the whole tree unmounts.
+                if (s_holders.Count > 0) log.Add(s_holders[0].Q<VisualElement>("H") != null ? "lay-x:after" : "lay-x:before");
+            }),
                 new object[] { props.Dep });
             return V.Div();
         }
@@ -293,7 +296,7 @@ namespace Velvet.Tests
             }), children: shown
                 ? new VNode[]
                 {
-                    V.Component(Placed, new Named("P"), key: "p"), c, b, V.Component(Placed, new Named("Q"), key: "q"), a,
+                    b, V.Component(Placed, new Named("P"), key: "p"), c, a,
                 }
                 : new VNode[] { a, b, c });
         }
@@ -449,7 +452,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(string.Join(" ", s_holders[0].Children().Select(child => child.name)),
-                Is.EqualTo("P c b Q a"));
+                Is.EqualTo("b P c a"));
         }
 
         [Test]

@@ -1250,13 +1250,10 @@ namespace Velvet
             return last;
         }
 
-        private static bool Observes(ReconcilePass.Op op) => op.Kind switch
-        {
-            ReconcilePass.OpKind.FiberEnd => FiberEffects.HasTurnEndWork(op.Fiber!),
-            ReconcilePass.OpKind.FiberBegin => op.Anchor!.Teardowns.Count > 0,
-            ReconcilePass.OpKind.RefDetach or ReconcilePass.OpKind.Teardown or ReconcilePass.OpKind.Presence => true,
-            _ => false,
-        };
+        private static bool Observes(ReconcilePass.Op op)
+            => op.Kind is ReconcilePass.OpKind.RefDetach or ReconcilePass.OpKind.Teardown or ReconcilePass.OpKind.Presence
+                || (op.Kind == ReconcilePass.OpKind.FiberEnd && FiberEffects.HasTurnEndWork(op.Fiber!))
+                || (op.Kind == ReconcilePass.OpKind.FiberBegin && op.Anchor!.Teardowns.Count > 0);
 
         // Applies, ahead of their places among the ops, the inserts of the rows the component's output put into its mount
         // point, which the walk records where the container's walk ends.
