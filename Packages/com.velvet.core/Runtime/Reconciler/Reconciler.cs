@@ -692,7 +692,6 @@ namespace Velvet
             _ctx.CurrentPass = this;
             _ctx.SharedReconcileDepth++;
             var resumed = false;
-            _ctx.ResumeDepth++;
             try
             {
                 // Indexed and Keyed never become pending simultaneously (the other is cleared when a new
@@ -709,7 +708,6 @@ namespace Velvet
             }
             finally
             {
-                _ctx.ResumeDepth--;
                 _ctx.SharedReconcileDepth--;
                 // Mirrors Reconcile's own top-level finally (see FinishTopLevelPass for why IsAborted
                 // must be consumed before the drain it runs). Left unset (false) on a nested resume —

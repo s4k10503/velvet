@@ -1721,6 +1721,7 @@ namespace Velvet
             string describe)
         {
             var placeholder = patch.Element;
+            _ctx.HostCommit.CatchUpBeforePatch(placeholder, target);
             if (!_ctx.PortalState.TryGetValue(placeholder, out var prevState))
             {
                 // PortalState missing means CreateElement never recorded this Portal's slot range

@@ -43,10 +43,10 @@ namespace Velvet.Tests
 
         private static readonly ComponentContext<string> s_theme = ComponentContext<string>.Create("none");
 
-        // The cleanup a held ref returns throws once the patch takes the ref away, which the boundary owning the label
+        // The cleanup a held ref returns fails once the patch takes the ref away, which the boundary owning the label
         // catches as it swaps in its fallback.
         private static readonly Func<VisualElement, Action> s_refWithThrowingCleanup =
-            _ => () => throw new InvalidOperationException("ref cleanup refused");
+            AbortingRef.Raising("ref cleanup refused");
 
         [SetUp]
         public void SetUp()
@@ -222,7 +222,8 @@ namespace Velvet.Tests
         private FiberVirtualListController Controller(MountedTree mounted)
             => mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()];
 
-        // GREEN_ON_BASE(characterization): the base builds a scrolled range's rows with no pass around them.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base builds a scrolled range's rows with no pass around them.
         // A boundary's catch inside one stops nothing after it there, which bracketing the range has to keep.
         [Test]
         public void Given_ARowWhoseBoundarySwapsInItsFallbackAsAScrollPatchesIt_When_TheScrollBuildsARowAfterIt_Then_ThatRowIsBuiltWhole()
@@ -239,7 +240,8 @@ namespace Velvet.Tests
             Assert.That(_root.Q<Label>("d-label"), Is.Not.Null);
         }
 
-        // GREEN_ON_BASE(characterization): the base patches a scrolled range's rows with no pass around them.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base patches a scrolled range's rows with no pass around them.
         // A boundary's catch in a row stops nothing after it there, so the row's later children are patched too.
         [Test]
         public void Given_ARowWhoseBoundarySwapsInItsFallbackAsAScrollPatchesIt_When_TheRowHoldsALabelAfterTheBoundary_Then_TheLabelIsPatched()
@@ -256,7 +258,8 @@ namespace Velvet.Tests
             Assert.That(_root.Q<Label>("after")?.text, Is.EqualTo("y"));
         }
 
-        // GREEN_ON_BASE(characterization): the base patches a scrolled range's rows with no pass around them.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base patches a scrolled range's rows with no pass around them.
         // A boundary's catch in a row aborts nothing there, so a Component the patch drops leaves with its elements.
         [Test]
         public void Given_ARowWhoseBoundarySwapsInItsFallbackAsAScrollPatchesIt_When_ThatPatchDropsAComponentAheadOfIt_Then_TheComponentsElementsLeave()
@@ -274,7 +277,8 @@ namespace Velvet.Tests
             Assert.That(_root.Q<Label>("badge"), Is.Null);
         }
 
-        // GREEN_ON_BASE(characterization): the base swaps a scrolled row's boundary's fallback in as a pass of its own.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base swaps a scrolled row's boundary's fallback in as a pass of its own.
         // The abort a boundary outside it raises as that fallback fails ends with that pass, which bracketing the range
         // has to keep.
         [Test]
@@ -293,7 +297,8 @@ namespace Velvet.Tests
             Assert.That(_root.Q<Label>("d-label"), Is.Not.Null);
         }
 
-        // GREEN_ON_BASE(characterization): the base drains a scrolled row's parked render as a resume of its own.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base drains a scrolled row's parked render as a resume of its own.
         // The abort a boundary catching in that resume raises ends with it, which bracketing the range has to keep.
         [Test]
         public void Given_ARowWhoseComponentsRenderParked_When_AScrollPatchesItAndABoundaryCatchesInTheResume_Then_ARowAfterItIsBuiltWhole()
@@ -317,7 +322,8 @@ namespace Velvet.Tests
             Assert.That(resumedAndCaught ? _root.Q<Label>("d-label")?.name : null, Is.EqualTo("d-label"));
         }
 
-        // GREEN_ON_BASE(characterization): the base aborts a pass in whose walk a boundary catches a failing ref cleanup.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base aborts a pass in whose walk a boundary catches a failing ref cleanup.
         // It does so whatever ran before the pass, which a scroll's range that ended ahead of it must not change.
         [Test]
         public void Given_ARangeAScrollRendered_When_ABoundaryInTheHostsNextRenderAbortsIt_Then_TheHostKeepsTheTreeItHadBefore()
@@ -336,6 +342,7 @@ namespace Velvet.Tests
                 Is.EqualTo("host-initial"));
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ARowInAProviderOfItsOwnUnderAProviderOfTheSameContextAboveTheList_When_AScrollMountsIt_Then_ItReadsItsOwnProvidersValue()
         {
@@ -350,7 +357,8 @@ namespace Velvet.Tests
             Assert.That(_root.Q<Label>("a")?.text, Is.EqualTo("row"));
         }
 
-        // GREEN_ON_BASE(characterization): the base mounts a scrolled row at depth 0, rebuilding its Providers' spine.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base mounts a scrolled row at depth 0, rebuilding its Providers' spine.
         // A row mounted there reads what an enclosing Provider committed last, which bracketing the range has to keep.
         [Test]
         public void Given_AMemoizedListHostUnderAProviderWhoseValueChanged_When_AScrollMountsARow_Then_TheRowReadsTheCurrentValue()
@@ -369,7 +377,8 @@ namespace Velvet.Tests
             Assert.That(_root.Q<Label>("b")?.text, Is.EqualTo("dark"));
         }
 
-        // GREEN_ON_BASE(characterization): the base's item scope pushes onto the context cursor only what it pops.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base's item scope pushes onto the context cursor only what it pops.
         // That is the snapshot; what the scope pushes over it has to come off with it.
         [Test]
         public void Given_AScrollThatMountedARowUnderAProvider_When_AComponentOutsideThatProviderRendersAgain_Then_ItReadsTheContextsDefault()
@@ -386,7 +395,8 @@ namespace Velvet.Tests
             Assert.That(_root.Q<Label>("outside")?.text, Is.EqualTo("none"));
         }
 
-        // GREEN_ON_BASE(characterization): the base mounts a row its host's render reaches inside that render's walk.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base mounts a row its host's render reaches inside that render's walk.
         // The walk pushed the Provider's new value, which a range a scroll rendered first must not take from it.
         [Test]
         public void Given_ARangeAScrollRendered_When_AProvidersNewValueRendersTheHostAndMountsARow_Then_TheRowReadsTheNewValue()

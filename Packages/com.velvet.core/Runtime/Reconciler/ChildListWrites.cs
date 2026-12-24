@@ -25,7 +25,11 @@ namespace Velvet
         private static readonly HashSet<VisualElement> s_touched = new();
         private static readonly HashSet<VisualElement> s_nested = new();
         private static readonly List<VisualElement> s_flight = new();
+        private static readonly List<OwnWrite> s_writing = new();
         private static int s_open;
+
+        // The child an open op is writing and the parents it leaves and joins; for a sort, the sorted container alone.
+        private readonly record struct OwnWrite(VisualElement Element, VisualElement? From = null, VisualElement? Into = null);
 
         internal static RowKind Classify(VisualElement element)
         {
@@ -85,8 +89,22 @@ namespace Velvet
             }
         }
 
-        // Whether a change announced now is one of these ops' own UI Toolkit calls, or UI Toolkit's reaction to one.
-        internal static bool OwnWriteOpen => s_open > 0;
+        // Whether an announced change is one an open op is making. A callback inside that op's UI Toolkit call can change
+        // another child while the op is still open, which is not.
+        internal static bool IsOwnWrite(VisualElement element, bool removed, bool reordered)
+        {
+            foreach (var write in s_writing)
+            {
+                if (!ReferenceEquals(write.Element, element)) continue;
+                if (reordered
+                        ? write.From == null && write.Into == null
+                        : ReferenceEquals(element.hierarchy.parent, removed ? write.From : write.Into))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         // An announced change to a hierarchy (RelationalTreeWatch hears them from the panel) that none of these ops is
         // making marks the models of the element and its parent stale. One made inside an op's UI Toolkit call is that
@@ -127,18 +145,20 @@ namespace Velvet
             return content;
         }
 
-        private static ContainerRows Enter(VisualElement container, int readAt)
+        private static ContainerRows Enter(VisualElement container, int readAt, OwnWrite write = default)
         {
             if (s_open > 0) s_nested.Add(container);
             var rows = Synced(container, readAt);
             s_open++;
             s_flight.Add(container);
+            s_writing.Add(write);
             Touch(container);
             return rows;
         }
 
         private static void Exit(VisualElement container)
         {
+            s_writing.RemoveAt(s_writing.Count - 1);
             s_flight.RemoveAt(s_flight.Count - 1);
             if (--s_open > 0) return;
             var nestedRan = s_nested.Count > 0;
@@ -314,7 +334,7 @@ namespace Velvet
             }
             var left = child.hierarchy.parent;
             // MUTANT_SURVIVES(equivalent, arithmetic): readAt reaches only the probe in Agrees, and past the last child that probe repeats the last-child comparison made before it.
-            var rows = Enter(container, Math.Min(index, container.hierarchy.childCount - 1));
+            var rows = Enter(container, Math.Min(index, container.hierarchy.childCount - 1), new(child, left, container));
             try
             {
                 if (index >= 0 && index <= container.hierarchy.childCount)
@@ -351,7 +371,7 @@ namespace Velvet
                 RecordRemoveChild(holding, child);
                 return;
             }
-            var rows = Enter(container, -1);
+            var rows = Enter(container, -1, new(child, container));
             try
             {
                 if (ReferenceEquals(child.hierarchy.parent, container)) rows.Remove(child);
@@ -408,7 +428,7 @@ namespace Velvet
                 RecordRemoveChild(holding, child);
                 return;
             }
-            var rows = Enter(parent, -1);
+            var rows = Enter(parent, -1, new(child, parent));
             try
             {
                 if (ReferenceEquals(child.hierarchy.parent, parent)) rows.Remove(child);
@@ -438,8 +458,8 @@ namespace Velvet
                 RecordRemoveAt(holding, container, parent, index);
                 return;
             }
-            var rows = Enter(container, index);
             var child = index >= 0 && index < container.hierarchy.childCount ? container.hierarchy[index] : null;
+            var rows = Enter(container, index, child != null ? new(child, container) : default);
             try
             {
                 if (child != null) rows.Remove(child);
@@ -475,7 +495,7 @@ namespace Velvet
                 child.RemoveFromHierarchy();
                 return;
             }
-            var rows = Enter(parent, -1);
+            var rows = Enter(parent, -1, new(child, parent));
             try
             {
                 rows.Remove(child);
@@ -514,6 +534,7 @@ namespace Velvet
                 for (var left = container.hierarchy.childCount; left > 0; left--)
                 {
                     var child = container.hierarchy[0];
+                    s_writing[s_writing.Count - 1] = new(child, container);
                     try
                     {
                         container.hierarchy.RemoveAt(0);
@@ -1202,6 +1223,7 @@ namespace Velvet
             }
             s_open++;
             s_flight.Add(op.Container);
+            s_writing.Add(new(op.Child, op.Child.hierarchy.parent, insert ? op.Container : null));
             try
             {
                 if (op.Kind == ReconcilePass.OpKind.RemoveChild) op.Child.RemoveFromHierarchy();
@@ -1211,6 +1233,7 @@ namespace Velvet
             }
             finally
             {
+                s_writing.RemoveAt(s_writing.Count - 1);
                 s_flight.RemoveAt(s_flight.Count - 1);
                 s_open--;
             }
@@ -1410,7 +1433,7 @@ namespace Velvet
         {
             UnityEngine.Debug.Assert(HoldingPass(parent, null) == null,
                 "HierarchySort sorts the live list of a container that still has recorded writes.");
-            var rows = Enter(parent, -1);
+            var rows = Enter(parent, -1, new(parent));
             try
             {
                 parent.hierarchy.Sort(comparison);

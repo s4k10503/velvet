@@ -87,6 +87,7 @@ namespace Velvet.Tests
             s_setRowCount = default;
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ARevealedBoundary_When_AChildsOwnUpdateSuspendsIt_Then_ThePrimaryElementStaysInTheTree()
         {
@@ -102,6 +103,7 @@ namespace Velvet.Tests
                 "React hides the children a boundary has shown rather than removing them");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ARevealedBoundary_When_AChildsOwnUpdateSuspendsIt_Then_ThePrimaryElementIsDisplayedNone()
         {
@@ -117,7 +119,8 @@ namespace Velvet.Tests
                 "React hides the children a boundary has shown with display: none while the fallback shows");
         }
 
-        // GREEN_ON_BASE(characterization): the base removes the hidden element, and the pool clears its display.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base removes the hidden element, and the pool clears its display.
         // What this pins is that the element the boundary kept hidden has its display cleared on reveal.
         [Test]
         public void Given_ABoundaryHidingItsPrimary_When_TheReadResolves_Then_ThePrimaryElementsDisplayIsClearedAgain()
@@ -135,6 +138,7 @@ namespace Velvet.Tests
                 "React takes the display: none off the children it reveals");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AStatefulComponentInsideAnElementOfARevealedPrimary_When_TheBoundarySuspendsAgainAndReveals_Then_ItKeepsItsState()
         {
@@ -152,7 +156,8 @@ namespace Velvet.Tests
                 "React keeps the state of a tree a Suspense hides");
         }
 
-        // GREEN_ON_BASE(characterization): the base shows the resolved value in elements it creates again.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base shows the resolved value in elements it creates again.
         // What this pins is that a reader kept hidden is rendered for the reveal rather than ahead of it.
         [Test]
         public void Given_AReaderInARevealedPrimary_When_ItsOwnUpdateSuspendsTheBoundaryAndItsReadResolves_Then_ItShowsTheValue()
@@ -169,6 +174,7 @@ namespace Velvet.Tests
                 "The boundary that reveals the reader shows what its resolved read rendered");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AReaderInsideAnElementOfARevealedPrimary_When_ItsOwnUpdateSuspendsTheBoundaryAndItsReadResolves_Then_ItShowsTheValue()
         {
@@ -184,6 +190,7 @@ namespace Velvet.Tests
                 "React reveals the reader it kept hidden with what its resolved read rendered");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AComponentInsideAnElementOfARevealedPrimary_When_TheBoundarySuspendsAgain_Then_ItsPassiveEffectStaysConnected()
         {
@@ -200,7 +207,8 @@ namespace Velvet.Tests
                 "React does not unmount the passive effects of a tree a Suspense hides");
         }
 
-        // GREEN_ON_BASE(characterization): the base runs this cleanup when it disposes the component.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base runs this cleanup when it disposes the component.
         // What this pins is that a component kept hidden inside an element has its layout effect cleaned up.
         [Test]
         public void Given_AComponentInsideAnElementOfARevealedPrimary_When_TheBoundarySuspendsAgain_Then_ItsLayoutEffectIsCleanedUp()
@@ -216,7 +224,8 @@ namespace Velvet.Tests
                 "React cleans up the layout effects of a tree a Suspense hides");
         }
 
-        // GREEN_ON_BASE(characterization): the base sets the effect up again when it mounts the component anew.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base sets the effect up again when it mounts the component anew.
         // What this pins is that a component kept hidden inside an element has its layout effect set up again.
         [Test]
         public void Given_AComponentInsideAnElementOfAHiddenPrimary_When_TheBoundaryReveals_Then_ItsLayoutEffectIsSetUpAgain()
@@ -233,7 +242,8 @@ namespace Velvet.Tests
                 "React sets the layout effects of a tree a Suspense reveals up again, whatever their dependencies");
         }
 
-        // GREEN_ON_BASE(characterization): the base disposes the component each time the boundary suspends.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base disposes the component each time the boundary suspends.
         // What this pins is that a component the boundary revealed is hidden again, its layout effect with it.
         [Test]
         public void Given_AComponentInsideAnElementTheBoundaryRevealedAfterHidingIt_When_TheBoundarySuspendsAgain_Then_ItsLayoutEffectIsCleanedUpAgain()
@@ -253,7 +263,8 @@ namespace Velvet.Tests
                 "React cleans up the layout effects of a tree each time a Suspense hides it");
         }
 
-        // GREEN_ON_BASE(characterization): the base runs this cleanup once, when the boundary suspends.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base runs this cleanup once, when the boundary suspends.
         // What this pins is that removing a boundary that keeps its primary hidden takes that primary with it.
         [Test]
         public void Given_ABoundaryHidingItsPrimary_When_TheBoundaryIsRemoved_Then_ThePrimaryIsUnmountedOnce()
@@ -274,7 +285,8 @@ namespace Velvet.Tests
                 "React unmounts the hidden children with the boundary");
         }
 
-        // GREEN_ON_BASE(characterization): the base keeps no primary of a boundary that has not shown it.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base keeps no primary of a boundary that has not shown it.
         // What this pins is that a boundary put back where a revealed one was removed has not shown anything.
         [Test]
         public void Given_ARevealedBoundaryRemovedAndPutBack_When_ItsFirstRenderSuspends_Then_ItKeepsNothingHidden()
@@ -294,6 +306,7 @@ namespace Velvet.Tests
                 "React discards what a Suspense's first render built when it suspends");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_NestedBoundariesBothHidingTheirPrimaries_When_OnlyTheOuterReadResolves_Then_TheInnerPrimaryStaysHidden()
         {
@@ -316,7 +329,8 @@ namespace Velvet.Tests
                 "The inner boundary still waits, so React keeps its children hidden and its fallback shown");
         }
 
-        // GREEN_ON_BASE(characterization): the base mounts the inner children again under the inner fallback.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base mounts the inner children again under the inner fallback.
         // What this pins is that the inner boundary, which hid a component after the outer one did, keeps it.
         [Test]
         public void Given_AComponentAnInnerBoundaryHidAfterTheOuterOneDid_When_OnlyTheOuterReadResolves_Then_ItsLayoutEffectStaysDown()
@@ -334,7 +348,8 @@ namespace Velvet.Tests
                 "The inner boundary still waits, so React keeps the layout effects of its children down");
         }
 
-        // GREEN_ON_BASE(characterization): the base disposes the inner children when the outer boundary hides.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base disposes the inner children when the outer boundary hides.
         // What this pins is that a component inside an element of the inner primary stays with the inner boundary.
         [Test]
         public void Given_AComponentInsideAnElementAnInnerBoundaryHidAfterTheOuterOneDid_When_OnlyTheOuterReadResolves_Then_ItsLayoutEffectStaysDown()
@@ -352,7 +367,8 @@ namespace Velvet.Tests
                 "The inner boundary still waits, so React keeps the layout effects of its children down");
         }
 
-        // GREEN_ON_BASE(refactor): only how this case spells its MountOptions changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this case spells its MountOptions changed.
         // OnCaughtError is now set as the init property the options take, which the base's record accepts too.
         [Test]
         public void Given_AnErrorBoundaryCatchingInTheRenderThatHidItsSuspensesPrimary_When_ALaterRenderCreatesALabel_Then_TheLabelIsDisplayed()
@@ -373,7 +389,8 @@ namespace Velvet.Tests
                 "A boundary's catch takes the hidden primary back, and nothing hides an element after it");
         }
 
-        // GREEN_ON_BASE(refactor): only how this case spells its MountOptions changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this case spells its MountOptions changed.
         // OnCaughtError is now set as the init property the options take, which the base's record accepts too.
         [Test]
         public void Given_ABoundaryAboveASuspenseOwnerCatchingAnElementCallbackErrorInAPrimaryItHides_When_ThatRenderCommits_Then_TheCatchIsReported()
@@ -393,6 +410,7 @@ namespace Velvet.Tests
                 "React reports a catch the boundary above took, whatever the Suspense below it does with its render");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ABoundaryHidingItsPrimary_When_ItsHostSwapsTwoChildren_Then_TheirFibersTakeTheNewOrder()
         {
@@ -410,6 +428,7 @@ namespace Velvet.Tests
                 "A primary kept hidden keeps its rows, so its components are ordered as their rows are");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ARevealedBoundary_When_AVirtualListRowItMountsSuspends_Then_ThePrimaryElementStaysInTheTree()
         {
@@ -426,6 +445,7 @@ namespace Velvet.Tests
                 "React hides the children a boundary has shown whichever child suspends, a list row included");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ABoundaryHidingItsPrimaryForAVirtualListRow_When_TheRowsReadResolves_Then_TheRowShowsTheValue()
         {
@@ -446,6 +466,7 @@ namespace Velvet.Tests
                 "The row the boundary held renders its resolved read once the boundary reveals it");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ABoundaryHidingItsPrimaryForAVirtualListRowStillWaiting_When_ItsHostRendersAgain_Then_ThePrimaryStaysHidden()
         {
@@ -465,7 +486,8 @@ namespace Velvet.Tests
                 "A row no walk renders is still waiting, so React keeps the boundary on its fallback");
         }
 
-        // GREEN_ON_BASE(characterization): the base discards the inner children, and the outer boundary stays shown.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base discards the inner children, and the outer boundary stays shown.
         // What this pins is that a row the inner boundary waits on does not suspend the outer boundary too.
         [Test]
         public void Given_AVirtualListRowSuspendingUnderAnInnerBoundaryAnotherComponentRenders_When_TheOuterBoundaryRenders_Then_OnlyTheInnerShowsItsFallback()
@@ -482,6 +504,7 @@ namespace Velvet.Tests
                 "A Suspense waits only for the rows its own boundary is the nearest one above");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AComponentInsideAnElementOfAHiddenPrimary_When_TheBoundaryReveals_Then_ItDoesNotRender()
         {
@@ -498,7 +521,8 @@ namespace Velvet.Tests
                 "The reveal bails out on a hidden component nothing changed for");
         }
 
-        // GREEN_ON_BASE(characterization): the base stops a boundary's first render at the component that suspends.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base stops a boundary's first render at the component that suspends.
         // What this pins is that a boundary that has shown nothing does not hold the suspend to render on.
         [Test]
         public void Given_ABoundaryThatHasNotShownItsChildren_When_AChildSuspends_Then_TheSiblingAfterItIsNotRenderedInThatPass()
@@ -511,6 +535,7 @@ namespace Velvet.Tests
                 "A Suspense that discards its first render's children stops that render where it suspends");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ARevealedBoundaryWhoseChildSuspendsInAPassASuspendOutsideItGivesUp_When_ThePassIsGivenUp_Then_TheBoundaryIsNotRecordedShowingItsFallback()
         {
@@ -530,6 +555,7 @@ namespace Velvet.Tests
                 "A pass that is given up commits no fallback, so none is recorded for the boundary");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ABoundaryHidingItsPrimaryWhoseRevealIsGivenUpByASuspendOutsideIt_When_TheRevealIsRetried_Then_AComponentInsideAnElementOfItSetsItsLayoutEffectUpAgain()
         {
@@ -554,6 +580,7 @@ namespace Velvet.Tests
                 "The given-up reveal showed nothing, so the reveal that commits sets the hidden effects up again");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ARevealedBoundaryWhoseHideIsGivenUpByASuspendOutsideIt_When_TheHideIsRetried_Then_AComponentInsideAnElementOfItHasItsLayoutEffectCleanedUp()
         {
@@ -576,6 +603,7 @@ namespace Velvet.Tests
                 "The given-up hide hid nothing, so the hide that commits takes the effects down");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AReaderBesideARevealedBoundaryWhosePassItGaveUpHasResolved_When_AChildOfTheBoundarySuspends_Then_TheBoundaryHidesIt()
         {
@@ -599,6 +627,7 @@ namespace Velvet.Tests
                 "The reader's resolve renders the host again, so the host no longer waits and its boundary takes the suspend");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_NestedBoundariesOneComponentRenders_When_AChildOfTheInnerOneSuspendsItsOwnUpdate_Then_OnlyTheInnerShowsItsFallback()
         {
@@ -615,7 +644,8 @@ namespace Velvet.Tests
                 "A Suspense waits only for what no Suspense inside it waits for, one the same component renders included");
         }
 
-        // GREEN_ON_BASE(characterization): the base discards the inner children, and the outer boundary stays shown.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base discards the inner children, and the outer boundary stays shown.
         // What this pins is that a row the inner boundary hides does not suspend the outer one when one component
         // renders both.
         [Test]
@@ -633,6 +663,7 @@ namespace Velvet.Tests
                 "A Suspense waits only for the rows no Suspense inside it hides, one the same component renders included");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APortalInARevealedPrimary_When_TheBoundarySuspendsAgain_Then_ThePortalsChildIsDisplayedNone()
         {
@@ -648,7 +679,8 @@ namespace Velvet.Tests
                 "React hides a Portal's children with the rest of the children a boundary hides");
         }
 
-        // GREEN_ON_BASE(characterization): the base hides nothing, so a Portal beside the boundary keeps its child shown.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base hides nothing, so a Portal beside the boundary keeps its child shown.
         // What this pins is that the hide reaches the children of the Portals inside the boundary alone.
         [Test]
         public void Given_APortalBesideARevealedBoundary_When_TheBoundarySuspendsAgain_Then_ThePortalsChildStaysDisplayed()
@@ -665,6 +697,7 @@ namespace Velvet.Tests
                 "A boundary hides its own children, and a Portal written beside it is not among them");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ABoundaryHidingItsPrimary_When_ARenderAddsAPortalToItsChildren_Then_ThePortalsChildIsDisplayedNone()
         {
@@ -682,7 +715,8 @@ namespace Velvet.Tests
                 "A Portal created among the children a boundary hides has its children hidden with them");
         }
 
-        // GREEN_ON_BASE(refactor): only how this case spells its MountOptions changed.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as refactor: only how this case spells its MountOptions changed.
         // OnCaughtError is now set as the init property the options take, which the base's record accepts too.
         [Test]
         public void Given_ABoundaryHidingItsPrimaryWhoseRevealIsStoppedByACatchAfterIt_When_ItsHostRendersAgain_Then_ItRevealsItsChildren()
@@ -710,7 +744,8 @@ namespace Velvet.Tests
                 "The pass the failing ref cleanup stopped revealed nothing, so the boundary still hides its children and reveals them now");
         }
 
-        // GREEN_ON_BASE(characterization): the base discards the inner children, so their ref is not attached.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base discards the inner children, so their ref is not attached.
         // What this pins is that an outer reveal leaves the ref an inner boundary still hides detached.
         [Test]
         public void Given_ARefUnderAnInnerBoundaryStillHidingIt_When_TheOuterBoundaryReveals_Then_TheRefStaysDetached()
@@ -735,6 +770,7 @@ namespace Velvet.Tests
                 "The inner boundary still waits, so React keeps the refs of its children detached");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APortalInAHiddenPrimary_When_TheBoundaryReveals_Then_ItsPlaceholderIsDisplayedNoneAgain()
         {
@@ -753,7 +789,8 @@ namespace Velvet.Tests
                 "A reveal gives an element back the display it had, and a Portal's placeholder has no box");
         }
 
-        // GREEN_ON_BASE(characterization): the base runs the ref's cleanup when it removes the element.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base runs the ref's cleanup when it removes the element.
         // What this pins is that an element the boundary keeps hidden has its ref detached.
         [Test]
         public void Given_AnElementWithARefInARevealedPrimary_When_TheBoundarySuspendsAgain_Then_ItsRefIsDetached()
@@ -769,6 +806,7 @@ namespace Velvet.Tests
                 "React 18 detaches the host refs of a tree a Suspense hides");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AnElementWithARefInAHiddenPrimary_When_TheBoundaryReveals_Then_ItsRefIsAttachedToTheSameElement()
         {
@@ -785,7 +823,8 @@ namespace Velvet.Tests
                 "React 18 attaches the host refs of a tree a Suspense reveals again, to the elements it kept");
         }
 
-        // GREEN_ON_BASE(characterization): the base creates the element again on reveal, with the reveal's ref.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base creates the element again on reveal, with the reveal's ref.
         // What this pins is that a kept element gets the ref its reveal render passed, not the one it had.
         [Test]
         public void Given_AnElementWithARefInAHiddenPrimary_When_TheBoundaryReveals_Then_TheRefItsRevealRenderPassedIsAttached()
@@ -802,6 +841,7 @@ namespace Velvet.Tests
                 "React attaches the ref of the render it commits");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ARefBelowAnElementOfAMemoizedComponentInAHiddenPrimary_When_TheBoundaryReveals_Then_ItIsAttachedToTheSameElement()
         {
@@ -818,6 +858,7 @@ namespace Velvet.Tests
                 "React 18 attaches the refs of a tree a Suspense reveals again, those of elements nothing re-rendered included");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ABoundaryHidingItsPrimaryForAVirtualListRow_When_TheRowsReadResolvesAndOnlyTheSchedulerDrains_Then_TheRowShowsTheValue()
         {
@@ -837,6 +878,7 @@ namespace Velvet.Tests
                 "The reveal asks for the render of the row the hide held back, which no walk of the boundary renders");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AnElementWhoseRefABoundaryDetached_When_TheBoundaryIsRemoved_Then_NoRefIsKeptForIt()
         {
@@ -853,6 +895,7 @@ namespace Velvet.Tests
                 "An element that leaves while hidden has had its ref's cleanup, so nothing attaches it again");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ABoundaryHidingItsPrimaryWhoseRevealIsGivenUpByASuspendOutsideIt_When_TheOutsideReadResolves_Then_ItRevealsItsChildren()
         {
@@ -876,6 +919,7 @@ namespace Velvet.Tests
                 "The given-up pass revealed nothing, so the boundary still hides its children and reveals them now");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ARootlessRevealedBoundaryWhoseRenderIsGivenUpByASuspendOutsideIt_When_TheRenderThrows_Then_NoFallbackIsRecorded()
         {
@@ -898,6 +942,7 @@ namespace Velvet.Tests
                 "A render that is given up commits no fallback, so none is recorded");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ABoundaryThatRevealedItsPrimary_When_TheRevealCommits_Then_NoElementOfItIsRecordedHidden()
         {
@@ -914,7 +959,8 @@ namespace Velvet.Tests
                 "An element the boundary revealed is the anchoring's to show and hide again");
         }
 
-        // GREEN_ON_BASE(characterization): the base pools the label once the reset has dropped its record. Take the
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base pools the label once the reset has dropped its record. Take the
         // SuspenseHiddenElements.Release call out of FiberElementPoolReset and the record survives. The host holds no
         // UseEffect cleanup, so the removal leaves none waiting and the label is pooled rather than left to the collector.
         [Test]
@@ -934,7 +980,8 @@ namespace Velvet.Tests
                 "A pooled element's next consumer is shown and hidden by its own anchoring");
         }
 
-        // GREEN_ON_BASE(characterization): the base gives up every pass in which a mounting row suspends.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base gives up every pass in which a mounting row suspends.
         // What this pins is that only a Suspense keeping the children it showed holds a row's suspend.
         [Test]
         public void Given_AVirtualListRowWithNoSuspenseAbove_When_ItSuspendsAsItMounts_Then_TheHostsPassIsGivenUp()
@@ -952,6 +999,7 @@ namespace Velvet.Tests
                 "With no Suspense to hold it, a row's suspend gives up the pass that mounted it, as React's does");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_ARootlessRevealedBoundary_When_ItsChildSuspends_Then_ThePrimaryElementIsDisplayedNone()
         {
@@ -969,7 +1017,8 @@ namespace Velvet.Tests
                 "A boundary no component renders hides the children it has shown as any other does");
         }
 
-        // GREEN_ON_BASE(characterization): the base keeps no primary of a boundary that has not shown it.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base keeps no primary of a boundary that has not shown it.
         // What this pins is that a rootless boundary on its first fallback is not read as hiding its children.
         [Test]
         public void Given_ARootlessBoundaryOnItsFirstFallback_When_TheReadResolvesAndItRendersAgain_Then_ItShowsItsChildren()
@@ -996,6 +1045,7 @@ namespace Velvet.Tests
                 "React reveals what the boundary's render builds once nothing it reads is pending");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_NestedBoundariesRenderedByDifferentComponentsBothHiding_When_AReadOnlyTheInnerOneWaitsOnResolves_Then_TheOuterBoundarysComponentIsNotRenderedAgain()
         {
@@ -1021,6 +1071,7 @@ namespace Velvet.Tests
                 "A read waits for the innermost Suspense above it, so the enclosing one's component has no render to do");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_NestedBoundariesBothHidingTheirPrimaries_When_OnlyTheOuterReadResolves_Then_AComponentInTheInnerPrimarysElementKeepsItsLayoutEffectDown()
         {
@@ -1043,6 +1094,7 @@ namespace Velvet.Tests
                 "The inner boundary still waits, so React keeps the layout effects of its children down");
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AVirtualListRowUpdatedWhileItsBoundaryHidesIt_When_TheBoundaryRevealsAndOnlyTheSchedulerDrains_Then_TheRowShowsTheUpdate()
         {
@@ -1749,12 +1801,13 @@ namespace Velvet.Tests
             return V.Component(RefDroppingRender, tick, key: "callback");
         }
 
-        // A ref removed outright is cleaned up where the patch drops it, and a cleanup that fails is not a render
-        // error — see ReconcilerContext.SyncRefCallback.
+        private static readonly Func<VisualElement, Action> s_abortingRef = AbortingRef.Raising("Ref cleanup throw");
+
+        // A ref removed outright is cleaned up where the patch drops it — see ReconcilerContext.SyncRefCallback.
         [Component(Compiler = false)]
         private static VNode RefDroppingRender(int tick)
             => V.Label(text: "fine",
-                refCallback: tick == 0 ? _ => () => throw new InvalidOperationException("Ref cleanup throw") : null);
+                refCallback: tick == 0 ? s_abortingRef : null);
 
         // The error boundary is rendered by this host's walk after the Suspense, and the failing ref cleanup is
         // caught on the aborting path, which stops that walk.
