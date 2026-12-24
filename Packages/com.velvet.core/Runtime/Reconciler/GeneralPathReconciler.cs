@@ -3568,8 +3568,10 @@ namespace Velvet
                 {
                     state.ExitAnchors.Remove(key!);
                 }
+                MotionDrawnValues? shown = null;
                 if (wasExiting)
                 {
+                    shown = _ctx.StyleAnimationScheduler.DrawnByExit(ClassicTarget(anchor, motionElement));
                     CancelInterruptedPresenceExit(anchor, motionElement, motion);
                     MotionLayoutIdDriver.Present(anchor, _ctx);
                 }
@@ -3588,8 +3590,8 @@ namespace Velvet
                 if (isEnter && !anchorEmission.EnterHandled)
                 {
                     // A cancelled exit's reversal returns the same element to rest; a new one enters.
-                    PlayPresenceEnter(in pass, motion, anchor, motionElement, wasExiting && !anchorEmission.Created,
-                        anchorEmission.PlayDelaySec);
+                    PlayPresenceEnter(in pass, motion, anchor, motionElement,
+                        new PresenceReturn(wasExiting && !anchorEmission.Created, shown), anchorEmission.PlayDelaySec);
                 }
             }
 
@@ -3834,12 +3836,22 @@ namespace Velvet
             _patcher.RestoreInlineAfterExit(motionElement, motion?.ClassNames);
         }
 
+        // A child back from an exit cancelled mid-way, and what that exit drew (DrawnByExit).
+        private readonly struct PresenceReturn
+        {
+            internal PresenceReturn(bool interrupted, MotionDrawnValues? shown)
+                => (Interrupted, Shown) = (interrupted, shown);
+
+            internal bool Interrupted { get; }
+            internal MotionDrawnValues? Shown { get; }
+        }
+
         private void PlayPresenceEnter(
             in PresenceExpansion pass,
             MotionNode? motion,
             VisualElement anchor,
             VisualElement? motionElement,
-            bool wasExiting,
+            PresenceReturn returning,
             float playDelaySec)
         {
             if (ResolveEnterTransition(motion) != null)
@@ -3850,7 +3862,7 @@ namespace Velvet
                 if ((!pass.FirstRender || presence.Initial) && motion?.EnterOnMount != false
                     && !_ctx.ComponentContextStack.Get(MotionContext.EntersWithheld))
                 {
-                    DispatchPresenceEnter(in pass, motion, anchor, motionElement, wasExiting, playDelaySec);
+                    DispatchPresenceEnter(in pass, motion, anchor, motionElement, returning, playDelaySec);
                 }
                 else
                 {
@@ -3911,7 +3923,7 @@ namespace Velvet
             MotionNode motion,
             VisualElement anchor,
             VisualElement? motionElement,
-            bool wasExiting,
+            PresenceReturn returning,
             float staggerDelaySec)
         {
             // Resolved as FiberNodeFactory.ResolveMountEnter resolves them, so an anchor inheriting its labels from
@@ -3920,7 +3932,7 @@ namespace Velvet
             var animateLabel = MotionVariantResolver.LabelForChildren(motion, stack.Get(MotionContext.ActiveLabel));
             var initialLabel = MotionVariantResolver.InitialLabel(motion, stack.Get(MotionContext.InitialLabel));
             var isVariantMotion = motionElement != null && motion.Variants != null && animateLabel != null;
-            if (isVariantMotion && !wasExiting
+            if (isVariantMotion && !returning.Interrupted
                 && TryResolveVariantEnter(motion, initialLabel, animateLabel, out var fromClasses, out var toClasses,
                     out var enterTransition)
                 && enterTransition != null)
@@ -3957,7 +3969,8 @@ namespace Velvet
                         _patcher.LandInlineHold(target);
                     }
                     _ctx.StyleAnimationScheduler.PlayEnter(target, motion.Transition,
-                        ContainedEnterComplete(motion), staggerDelaySec, fromShown: wasExiting);
+                        ContainedEnterComplete(motion), staggerDelaySec, fromShown: returning.Interrupted,
+                        shown: returning.Shown);
                 });
             }
         }

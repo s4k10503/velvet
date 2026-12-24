@@ -56,6 +56,8 @@ namespace Velvet
             internal MotionRepeat Repeat { get; init; }
             // The from-pose is the one the element already shows, so the swap has no style pass to wait for.
             internal bool FromShown { get; init; }
+            // DrawnByExit's reading, for an enter replayed over a cancelled exit.
+            internal MotionDrawnValues? Shown { get; init; }
             // The per-property timings a bezier or spring play gives the channels they name, with the easing and duration an
             // entry that names none takes.
             internal IReadOnlyList<StylePropertyTransition>? PropertyOverrides { get; init; }
@@ -106,9 +108,9 @@ namespace Velvet
         // additionalDelaySec: extra delay (seconds) added on top of the StyleTransitionConfig delay, used by
         // AnimatePresenceNode.StaggerSec to sequentially delay child elements. 0 (default) means no extra delay.
         // fromShown: the element is returning from an interrupted exit, so the enter adds no from-classes and goes on
-        // from the values it shows.
+        // from the values it shows. shown: DrawnByExit's reading of that exit.
         public void PlayEnter(VisualElement? element, StyleTransitionConfig? config, Action? onComplete = null,
-            float additionalDelaySec = 0f, bool fromShown = false)
+            float additionalDelaySec = 0f, bool fromShown = false, MotionDrawnValues? shown = null)
         {
             if (element == null || config == null)
             {
@@ -146,6 +148,7 @@ namespace Velvet
                 DelaySec = config.DelaySec,
                 AdditionalDelaySec = additionalDelaySec,
                 IsExit = false,
+                Shown = shown,
             };
 
             if (DrivesTween(config.DurationSec))
@@ -1044,6 +1047,16 @@ namespace Velvet
             StartBezierVariant(in play, curve.X1, curve.Y1, curve.X2, curve.Y2, config.DurationSec);
         }
 
+        // What a driven play starts from in place of the values it reads off the element. A variant enter
+        // interrupting a spring or bezier play where no context was read starts from the values that play drew, as a
+        // spring's does (StartSpringVariant). A classic preset enter's from-classes are its own start, which Framer,
+        // having no such enter, has nothing to say about; one replayed over a cancelled exit is handed that exit's.
+        private MotionDrawnValues? ContinuedValues(in VariantPlay play, MotionSlotContext? context, bool removesToClasses)
+            => play.Shown
+                ?? (context == null && !play.IsExit && !removesToClasses
+                    ? Drawn(_pendingEnters.GetValueOrDefault(play.Element))
+                    : null);
+
         // The bezier driver's half of a play, shared by a Bezier (StartBezierVariant) and a driven Tween. planFrom /
         // planTo: the classes the plan is read from, where a preset's tokens stand in for its classes. create: the
         // state for the resolved plan, null to land the classes and complete at once. startDelaySec: how long the
@@ -1074,12 +1087,8 @@ namespace Velvet
             // duration is one such case — it completes immediately with no warning, exactly like a Tween's None.
             var state = Skewing(create(plan));
             GestureChannelMask.MarkExit(state, play.IsExit);
-            // A variant enter interrupting a spring or bezier play where no context was read starts from the values
-            // that play drew, as a spring's does (StartSpringVariant). A classic preset enter's from-classes are its
-            // own start, which Framer, having no such enter, has nothing to say about. Read before the cancel below
-            // ends it.
-            if (state != null && context == null && !play.IsExit && !removesToClasses
-                && Drawn(map.GetValueOrDefault(element)) is { } interrupted)
+            // Read before the cancel below ends the play it reads.
+            if (state != null && ContinuedValues(in play, context, removesToClasses) is { } interrupted)
             {
                 BezierTweenDriver.ContinueFrom(state, interrupted);
             }
@@ -2013,6 +2022,11 @@ namespace Velvet
             }
             return wrapped;
         }
+
+        // Read ahead of CancelExit, which drops a driven exit's inline values where the exit is still behind its delay;
+        // the element can then read a value of the exit's to-pose (pinned by
+        // Given_AClassicChildOnItsOwnClock_When_ItIsReAddedAFrameIntoItsExitDelay_Then_ItStaysAtRest).
+        public MotionDrawnValues? DrawnByExit(VisualElement element) => Drawn(_pendingExits.GetValueOrDefault(element));
 
         // Whether the given element is currently exiting.
         public bool IsExiting(VisualElement element) => _pendingExits.ContainsKey(element);

@@ -486,6 +486,32 @@ namespace Velvet.Tests
             Assert.That(settled == 1f ? element.resolvedStyle.opacity : float.NaN, Is.EqualTo(1f));
         }
 
+        [Test]
+        public void Given_AClassicChildOnItsOwnClock_When_ItIsReAddedAFrameIntoItsExitDelay_Then_ItStaysAtRest()
+        {
+            // Arrange — entered, past the delay both ways take.
+            StartFakeClock();
+            var clock = new SteppedClock();
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(DelayedReAddToggler, key: "root"),
+                new MountOptions { MotionClock = clock });
+            ForcePanelUpdate(Panel);
+            Step(clock, 2000);
+            Step(clock, 2000);
+            var element = _window.rootVisualElement.Q("m");
+            var settled = element.resolvedStyle.opacity;
+
+            // Act — removed, then back a frame later, still inside the exit's delay.
+            s_setShown.Invoke(false);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Step(clock, FrameMs);
+            s_setShown.Invoke(true);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Frame(FrameMs);
+
+            // Assert — NaN where the child had not come to rest.
+            Assert.That(settled == 1f ? element.resolvedStyle.opacity : float.NaN, Is.EqualTo(1f));
+        }
+
         private static readonly StyleTransitionConfig s_delayedFade = new()
         {
             DurationSec = 1f, DelaySec = 0.5f, Easing = EasingMode.Linear, EnterFromClass = "opacity-0",
