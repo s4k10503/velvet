@@ -436,6 +436,26 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_AMemoizedComponentWhoseOwnUpdateSuspendedWithNoBoundary_When_ItsParentUpdates_Then_NothingCommits()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            using var mounted = V.Mount(_root, V.Component(OwnKeyHostRender, key: "own-key-host"));
+            s_tickedSetKey.Invoke(1);
+            mounted.FlushStateForTest();
+            var whileSuspended = Texts();
+
+            // Act
+            s_tickedSetTick.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(Texts(), Is.EqualTo(whileSuspended),
+                "The later render renders the child with its own update and suspends again, as React keeps the old UI");
+        }
+
+        [Test]
         public void Given_AMemoizedComponentWhoseFirstMountSuspendsWithNoBoundary_When_TheResourceResolves_Then_ItRendersTheValue()
         {
             // Arrange
@@ -2135,6 +2155,29 @@ namespace Velvet.Tests
                     fallback: V.Label(text: "outer-loading"),
                     children: new VNode[] { V.Component(SelfSuspenseRender, key: "self") }),
             });
+
+        [Component(Memoize = true)]
+        private static VNode OwnKeyMemoRender()
+        {
+            var (key, setKey) = Hooks.UseState(0);
+            s_tickedSetKey = setKey;
+            var value = Hooks.Use<int>(_ => key == 0
+                ? VelvetTask.FromResult(0)
+                : (s_source = new VelvetTaskCompletionSource<int>()).Task, key);
+            return V.Label(text: "own:" + value);
+        }
+
+        [Component]
+        private static VNode OwnKeyHostRender()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_tickedSetTick = setTick;
+            return V.Div(children: new VNode[]
+            {
+                V.Component(OwnKeyMemoRender, key: "child"),
+                V.Label(text: "parent:" + tick),
+            });
+        }
 
         private static StateUpdater<int> s_tickedSetKey;
         private static StateUpdater<int> s_tickedSetTick;

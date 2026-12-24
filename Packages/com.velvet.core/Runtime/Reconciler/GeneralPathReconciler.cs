@@ -352,8 +352,8 @@ namespace Velvet
         // children reconcile under the arriving fiber, so that lookup misses and those leaves are absent from
         // the old side the removal pass reads.
         //
-        // reusedByOwner is whether the fiber that emitted the leaf rendered nothing in this pass. An element node
-        // it hands back is then the very instance it committed, which ChildReconciler's indexed and keyed passes
+        // reusedByOwner is whether the fiber that emitted the leaf rendered nothing in this pass and no pending work
+        // needs this leaf patched. An element node it hands back is then the very instance it committed, which ChildReconciler's indexed and keyed passes
         // already treat as diff-free: patching it onto its own element would reconcile every descendant against
         // itself. The element keeps the slot the old leaf held, so the placement after the walk still moves it.
         private void CommitLeaf(VNode? node, GeneralCommitState commit, ChildKey emittedKey, bool reusedByOwner)
@@ -454,8 +454,10 @@ namespace Velvet
             var key = ReconcileKeying.ScopedKey(node, position.Scope, nodeIndex, position.SlotPath);
             if (walk.Commit != null)
             {
+                // A fiber below the owner with work pending is rendered by the patch of the node that holds it.
                 CommitLeaf(node, walk.Commit, key,
-                    walk.ReusedOwner != null && ReferenceEquals(walk.ReusedOwner, _ctx.FiberStack.Current));
+                    walk.ReusedOwner != null && ReferenceEquals(walk.ReusedOwner, _ctx.FiberStack.Current)
+                        && !(walk.ReusedOwnerPendingBelow && FiberPendingWork.MayHoldFiber(node)));
             }
             else if (node != null)
             {
@@ -907,9 +909,11 @@ namespace Velvet
             public bool InNewProvider;
             public GeneralCommitState? Commit;
             // The fiber whose previous tree is being walked because it rendered nothing in this pass: a leaf it
-            // emits is the node it committed, so CommitLeaf does not patch it onto its own element. Null while
-            // the walk is inside a fiber that rendered.
+            // emits is the node it committed, which CommitLeaf does not patch onto its own element unless pending
+            // work may sit in it. Null while the walk is inside a fiber that rendered.
             public ComponentFiber? ReusedOwner;
+            // Whether a fiber below ReusedOwner had work pending where the walk entered it.
+            public bool ReusedOwnerPendingBelow;
             // Above zero inside a Suspense or an AnimatePresence, which keep a record of their own committed
             // leaves; a leaf there is patched as it was before ReusedOwner existed.
             public int ReuseSuspended;
@@ -971,6 +975,8 @@ namespace Velvet
                 InNewProvider = false;
                 Commit = null;
                 ReusedOwner = null;
+                // MUTANT_SURVIVES(equivalent, line removed): read only beside ReusedOwner, which every write of it sets.
+                ReusedOwnerPendingBelow = false;
                 ReuseSuspended = 0;
                 NewProviderOrdinal = 0;
                 OffscreenPrimaries.Clear();
@@ -1450,9 +1456,9 @@ namespace Velvet
             int nodeIndex)
         {
             var enclosingReusedOwner = walk.ReusedOwner;
-            // A fiber below with work pending is rendered by the patch of the owner's output
-            // (ComponentRegistry.ReconcileExistingFiber), so that patch is kept while one exists.
-            walk.ReusedOwner = RendersNothingHere(walk, reusedAsIs) && !FiberPendingWork.Below(fiber) ? fiber : null;
+            var enclosingPendingBelow = walk.ReusedOwnerPendingBelow;
+            walk.ReusedOwner = RendersNothingHere(walk, reusedAsIs) ? fiber : null;
+            walk.ReusedOwnerPendingBelow = walk.ReusedOwner != null && FiberPendingWork.Below(fiber);
             try
             {
                 ExpandFiberPreviousTree(walk, fiber, component, position, nodeIndex, brackets: !reusedAsIs);
@@ -1460,6 +1466,7 @@ namespace Velvet
             finally
             {
                 walk.ReusedOwner = enclosingReusedOwner;
+                walk.ReusedOwnerPendingBelow = enclosingPendingBelow;
             }
         }
 

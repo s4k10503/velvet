@@ -23,6 +23,7 @@ namespace Velvet.Tests
         private static ComponentFiber s_heldLeavesFiber;
         private static int s_owedLeafRenders;
         private static ComponentFiber s_owedLeafFiber;
+        private static ComponentFiber s_memoFiber;
 
         private VisualElement _root = null!;
 
@@ -39,6 +40,7 @@ namespace Velvet.Tests
             s_heldLeavesFiber = null;
             s_owedLeafRenders = 0;
             s_owedLeafFiber = null;
+            s_memoFiber = null;
         }
 
         private static object PendingWorkBelow(ComponentFiber fiber)
@@ -175,6 +177,50 @@ namespace Velvet.Tests
                     V.Suspense(V.Label(name: "loading", text: "loading"), new VNode[] { V.Component(Reader, key: "reader") }),
                 }),
             });
+        }
+
+        [Component(Compiler = false, Memoize = true)]
+        private static VNode MemoPanelBesideAReader()
+        {
+            s_memoFiber = FiberAmbientStack.Current;
+            return V.Fragment(
+                V.Div(name: "panel", children: new VNode[] { V.Text("one") }),
+                V.Div(name: "reading", children: new VNode[]
+                {
+                    V.Suspense(V.Label(name: "loading", text: "loading"), new VNode[] { V.Component(Reader, key: "reader") }),
+                }));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode MemoPanelOwner()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_setOrder = setTick;
+            return V.Div(name: "box", children: new VNode[]
+            {
+                V.Label(name: "tick", text: "tick:" + tick),
+                V.Component(MemoPanelBesideAReader, key: "memo"),
+            });
+        }
+
+        // A patch writes the node's name back onto the element it enters, as in the panel case above.
+        [Test]
+        public void Given_AHostPanelInAMemoBailedComponentWithAWaitingReader_When_TheOwnerRendersAgain_Then_ThePanelIsNotEntered()
+        {
+            // Arrange — the reader waits, so the memoized component stays marked through its owner's render
+            using var mounted = V.Mount(_root, V.Component(MemoPanelOwner, key: "owner"));
+            s_setReaderKey.Invoke(1);
+            mounted.FlushStateForTest();
+            mounted.FlushStateForTest();
+            var panel = _root.Q("panel");
+            panel.name = "set-on-the-element";
+
+            // Act
+            s_setOrder.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — the mark travels with the name: an unmarked component would skip the panel anyway
+            Assert.That(Equals(PendingWorkBelow(s_memoFiber), true) ? panel.name : null, Is.EqualTo("set-on-the-element"));
         }
 
         // GREEN_ON_BASE(characterization): the merge base builds the row again on every render, so the reader is reached

@@ -215,7 +215,7 @@ namespace Velvet
             // A parked pass of the fiber's own renders a memoized component too, as it does a plain one. One reached after
             // a primary being hidden has suspended stays parked, for its resume (FiberWorkLoop.ContinueReconcile).
             var parked = existingFiber.Reconciler?.HasPendingWork == true && !_ctx.IsInHidingSuspensePrimary;
-            reusedAsIs = !(propsChanged || parked || existingFiber.IsDirty || existingFiber.RenderOwed || refChanged);
+            reusedAsIs = !(propsChanged || parked || refChanged || OwesRender(existingFiber, isMemoized));
             // Rewritten even where the reconcile reaching the fiber names no Portal, which erases the stamp it
             // was given at creation. A reconcile of a fiber's own rows names the Portal they sit in
             // (FiberCommitWork.ReconcileRows), so an isolated re-render or a fallback swap inside a Portal keeps
@@ -268,6 +268,12 @@ namespace Velvet
             }
             return existingFiber;
         }
+
+        // Work a reached fiber renders for whatever the comparison of its inputs said. A memoized one renders for a pass
+        // of its own that suspended with no boundary, but not for a read a boundary waits on. A plain one has both in
+        // that comparison (FiberPendingWork.HasOwn).
+        private static bool OwesRender(ComponentFiber fiber, bool isMemoized)
+            => fiber.IsDirty || fiber.RenderOwed || isMemoized && fiber.SuspendedOn != null;
 
         private ComponentFiber CreateAndMountFiber(ComponentNode node, object identity, in FiberMountSite site)
         {
