@@ -164,7 +164,6 @@ namespace Velvet
                 // run event nor keeps it from the cancel by stopping that event
                 // (Given_AHandlerBelowTheMountThatStopsRunEvents_When_AnApplicationRuleTransitionsJustifyContent_Then_TheNextAnimationUpdateStillLandsTheNewValue).
                 root.RegisterCallback(s_onRun, TrickleDown.TrickleDown);
-                root.RegisterCallback(s_onStart, TrickleDown.TrickleDown);
                 root.RegisterCallback(s_onCancelHeld, TrickleDown.TrickleDown);
                 root.RegisterCallback(s_onEnd);
                 root.RegisterCallback(s_onAttached, listener);
