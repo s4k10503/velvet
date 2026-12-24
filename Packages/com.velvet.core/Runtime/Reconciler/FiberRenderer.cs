@@ -762,7 +762,8 @@ namespace Velvet
                 FiberBeginWork.CommitSettledHookDeps(fiber);
                 return;
             }
-            var render = new SuspenseRender(fiber, insertionBefore, passiveBefore);
+            var render = new SuspenseRender(
+                fiber, insertionBefore, passiveBefore, FiberWorkLoop.IsRenderingTransitionLane);
             if (fiber.RenderCount > 0 && context.IsInRetainingSuspensePrimary)
             {
                 FiberBeginWork.CommitSettledValues(fiber);

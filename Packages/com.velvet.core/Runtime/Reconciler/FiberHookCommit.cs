@@ -6,7 +6,8 @@ namespace Velvet
     // One fiber's render under a Suspense primary that retains what it had committed. Its hook state is committed
     // only if the Suspense shows the primary, so the two counts are the lengths of the fiber's pending-effect lists
     // before the render, which a render the Suspense discards is cut back to.
-    internal readonly record struct SuspenseRender(ComponentFiber Fiber, int InsertionBefore, int PassiveBefore);
+    internal readonly record struct SuspenseRender(
+        ComponentFiber Fiber, int InsertionBefore, int PassiveBefore, bool Transition);
 
     // Commit-of-hooks helpers: promote a settled render attempt's staged hook state to the
     // committed baseline, and run the layout-phase imperative-handle commit. Extracted from the

@@ -739,6 +739,47 @@ namespace Velvet.Tests
                 Is.EqualTo("ref-x:0 holder-layout"));
         }
 
+        [Component]
+        private static VNode OwedDependencyHolder()
+        {
+            var log = EventLog.UseLog();
+            var (dependency, setDependency) = EventLog.UseState("Dependency", 0);
+            var (_, add) = Hooks.UseOptimistic<string, string>("base", (current, action) => current + "+" + action);
+            s_add = add;
+            EventLog.UseRender("H");
+            Hooks.UseLayoutEffect(() =>
+            {
+                log.Add("lay:H");
+                return () => log.Add("lay-x:H");
+            }, new object[] { dependency });
+            return V.Div();
+        }
+
+        [Component]
+        private static VNode StarterThenOwedDependencyHolder()
+            => V.Fragment(V.Component(Starter, key: "starter"), V.Component(OwedDependencyHolder, key: "holder"));
+
+        [Test]
+        public void Given_AComponentWhoseTransitionChangesItsLayoutEffectsDependencyAndOwesItASettleRender_When_TheTransitionDrains_Then_ItsLayoutEffectRunsAgain()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(StarterThenOwedDependencyHolder)));
+            s_start.Invoke(() =>
+            {
+                s_add.Invoke("sent");
+                log.Setter<int>("Dependency").Invoke(1);
+            });
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            log.Clear();
+
+            // Act
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("render:H render:H lay-x:H lay:H"));
+        }
+
         #endregion
     }
 }
