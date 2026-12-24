@@ -507,14 +507,14 @@ namespace Velvet.Tests
             s_orderTurn = 1;
             s_orderedRowsFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             s_orderedRowsFiber.FlushStateWithTinyBudgetForTest();
-            for (var slice = 0; slice < 100 && _root.Q("rowB").Q<Label>().text == "Bv00"; slice++)
+            for (var slice = 0; slice < 100 && _root.Q("rowB").Q<Label>().text == "B0"; slice++)
             {
                 FiberWorkLoop.ContinueReconcile(s_orderedRowsFiber);
             }
             var rows = _root.Query<VisualElement>(className: "ordered-row").ToList();
-            var standing = string.Join(",", rows.ConvertAll(row => row.name + ":" + row.Q<Label>().text));
+            var standing = string.Join(",", rows.ConvertAll(row => row.Q<Label>().text));
             var notArranged = !s_orderedRowsFiber.HasPendingReconcileWorkForTest() ? "the pass did not park"
-                : standing != "rowA:Av00,rowB:Bv10" ? "the rows stood as " + standing
+                : standing != "A0,B1" ? "the rows stood as " + standing
                 : null;
             s_lastReading = null;
 
@@ -1029,7 +1029,8 @@ namespace Velvet.Tests
             return V.Fragment(rows);
         }
 
-        // One reader node instance, kept across renders, in every row.
+        // One reader node instance, kept across renders, in every row. The label ahead of it says which render its row
+        // was last patched by.
         [Component(Compiler = false)]
         private static VNode HoistedReaderRowsRender()
         {
@@ -1041,6 +1042,7 @@ namespace Velvet.Tests
             {
                 rows[i] = V.Div(key: "row" + ids[i], name: "row" + ids[i], className: "ordered-row", children: new VNode[]
                 {
+                    V.Label(text: ids[i] + turn),
                     V.Provider(s_theme, ids[i] + "v" + turn, new[] { s_hoistedReader }),
                 });
             }
