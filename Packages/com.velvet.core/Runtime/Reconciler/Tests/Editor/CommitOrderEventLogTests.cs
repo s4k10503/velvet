@@ -212,6 +212,13 @@ namespace Velvet.Tests
                 V.Div(className: "z-10", refCallback: EventLog.UseRefCallback<VisualElement>("Z")),
             });
 
+        [Component]
+        private static VNode StrictClipped()
+            => V.Div(children: new VNode[]
+            {
+                V.Div(className: "clip-path-[inset(10%)]", refCallback: EventLog.UseRefCallback<VisualElement>("K")),
+            });
+
         // Each component has all three effects and a ref, the parent's element holding the child.
         [Component]
         private static VNode StrictParent()
@@ -322,6 +329,21 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("ref:Z ref-x:Z ref:Z"));
+        }
+
+        [Test]
+        public void Given_StrictMode_When_AClippedElementWithARefMounts_Then_TheRefIsDetachedAndAttachedAgain()
+        {
+            // Arrange
+            var log = new EventLog();
+            FiberStrictMode.Enabled = true;
+
+            // Act
+            using var mounted = _renderer.Mount(log.Provide(V.Component(StrictClipped)));
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("ref:K ref-x:K ref:K"));
         }
 
         [Test]

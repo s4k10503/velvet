@@ -198,12 +198,12 @@ namespace Velvet
         {
             _container = container;
             _rows = new VisualElement[rows.TotalCount];
+            rows.CopyTo(_rows);
             _at = new Dictionary<VisualElement, int>(_rows.Length);
             _tree = new int[_rows.Length + 1];
             for (var i = 0; i < _rows.Length; i++)
             {
-                var row = rows.ElementAt(i);
-                _rows[i] = row;
+                var row = _rows[i];
                 _at[row] = i;
                 if (ReferenceEquals(row.hierarchy.parent, container) && !waiting.Contains(row)) Mark(i);
             }
