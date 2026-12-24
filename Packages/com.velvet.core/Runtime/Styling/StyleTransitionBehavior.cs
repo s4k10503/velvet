@@ -263,7 +263,6 @@ namespace Velvet
                 return;
             }
             element.RegisterCallback(s_onRestyled, TrickleDown.TrickleDown);
-            element.RegisterCallback(s_onCancelWatched, TrickleDown.TrickleDown);
             if (!element.ClassListContains(WatchClass))
             {
                 element.AddToClassList(WatchClass);
