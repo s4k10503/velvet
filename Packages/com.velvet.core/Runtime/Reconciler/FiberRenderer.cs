@@ -184,9 +184,6 @@ namespace Velvet
             // effect and a paint-tick effect against a disposed fiber.
             var subsumedReconciler = fiber.Reconciler;
             if (subsumedReconciler == null) return;
-            // Update commit: drain side runs prior cleanup + new setup (deps-comparing) without
-            // the Editor-only mount double-invoke. ScheduleRunEffects forwards the same flag so the
-            // passive (UseEffect) cleanup+setup pair fires at the next paint-tick.
             var subsumedContext = subsumedReconciler.Context;
             subsumedContext.DeferredInlineLayoutEffectFibers.Push((fiber, subsumedContext.CurrentPass));
             FiberEffects.ScheduleRunEffects(fiber);

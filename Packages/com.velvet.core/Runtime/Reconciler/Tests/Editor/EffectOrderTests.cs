@@ -511,6 +511,7 @@ namespace Velvet.Tests
 
             // Act
             using var mounted = V.Mount(_root, V.Component(ReexpansionParentRender, key: "parent"));
+            mounted.FlushEffectsForTest();
 
             // Assert
             Assert.That((s_reexpansionChildLayoutSetupCount, s_reexpansionChildLayoutCleanupCount), Is.EqualTo((2, 1)),
@@ -524,6 +525,7 @@ namespace Velvet.Tests
             // Arrange
             FiberStrictMode.Enabled = true;
             using var mounted = V.Mount(_root, V.Component(ReexpansionParentRender, key: "parent"));
+            mounted.FlushEffectsForTest();
             // Isolate the update commit's contribution from the mount double-invoke asserted above.
             s_reexpansionChildLayoutSetupCount = 0;
             s_reexpansionChildLayoutCleanupCount = 0;

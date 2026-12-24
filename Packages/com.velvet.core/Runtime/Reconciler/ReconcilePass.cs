@@ -60,6 +60,11 @@ namespace Velvet
         internal readonly HashSet<VisualElement> Shifted = new();
         // The containers a placement put rows into ahead of their recorded places (ChildListWrites.PlaceRowsOf).
         internal readonly HashSet<VisualElement> PlacedAhead = new();
+        // Read off the ops at an apply's first placement (ChildListWrites.PlanPlacements): each placed component's
+        // inserts, and the last op that takes each row out.
+        internal readonly Dictionary<ComponentFiber, List<int>> PlacementRows = new();
+        internal readonly Dictionary<VisualElement, int> LeavingAt = new();
+        internal bool PlacementsPlanned;
 
         // Where a wave records several roots' renders into the pass: the index of the first op each run belongs to, and
         // the fiber whose render recorded it, with whether that render ended with its diff parked. Apply files a failed op

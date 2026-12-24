@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
@@ -137,6 +138,23 @@ namespace Velvet.Tests
                 : Array.Empty<VNode>());
         }
 
+        [Component]
+        private static VNode Between()
+        {
+            var (shown, _) = EventLog.UseState("Shown", false);
+            return V.Div(refCallback: (Func<VisualElement, Action>)(element =>
+            {
+                s_holders.Add(element);
+                return () => s_holders.Remove(element);
+            }), children: new VNode?[]
+            {
+                V.Div(name: "A"),
+                shown ? V.Component(PlacedParent, key: "p") : null,
+                shown ? V.Component(Placed, new Named("Q"), key: "q") : null,
+                V.Div(name: "B"),
+            });
+        }
+
         // Each component has all three effects and a ref, the parent's element holding the child.
         [Component]
         private static VNode StrictParent()
@@ -175,6 +193,25 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("ins:C1:none ins:C2:none ins:P:attached"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base puts these rows in where the container's walk ends. Making
+        // ChildListWrites.AnchoredIndex return the child count reddens it: they go in behind the row already there.
+        [Test]
+        public void Given_TwoComponentsMountedBetweenSiblings_When_TheirRowsArePlaced_Then_TheTreeHoldsThemInRenderOrder()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(Between)));
+            mounted.DrainForTest();
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(true);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(string.Join(" ", s_holders[0].Children().Select(child => child.name)),
+                Is.EqualTo("A P C1 C2 Q B"));
         }
 
         [Test]

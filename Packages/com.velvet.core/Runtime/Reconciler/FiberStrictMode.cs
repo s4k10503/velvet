@@ -229,8 +229,9 @@ namespace Velvet
     // pending.
     internal sealed class StrictMounts
     {
-        // A fiber the commit mounted, or a ref it attached to an element it created.
-        private readonly record struct Mounted(ComponentFiber? Fiber, VisualElement? Element)
+        // A fiber the commit mounted, with the effects its mount queued, or a ref it attached to an element it created.
+        private readonly record struct Mounted(ComponentFiber? Fiber, VisualElement? Element,
+            List<HookEffectSlot>? Layout = null, List<HookEffectSlot>? Passive = null)
         {
             internal object Node => (object?)Fiber ?? Element!;
         }
@@ -251,9 +252,14 @@ namespace Velvet
 
         internal int Mark => _reached.Count;
 
+        // Read while the mount's effects are still queued: the queued lists, rather than the fiber's registered
+        // effects, hold the subscriptions a store hook makes too.
         internal void Reach(ComponentFiber fiber)
         {
-            if (FiberStrictMode.Enabled) _reached.Add(new Mounted(fiber, null));
+            if (!FiberStrictMode.Enabled) return;
+            _reached.Add(new Mounted(fiber, null,
+                fiber.PendingLayoutEffects is { } layout ? new List<HookEffectSlot>(layout) : null,
+                fiber.PendingEffects is { } passive ? new List<HookEffectSlot>(passive) : null));
         }
 
         internal void Reach(VisualElement element)
@@ -373,7 +379,7 @@ namespace Velvet
         private static void Run(ReconcilerContext ctx, List<Mounted> down, List<Mounted> up)
         {
             var refs = new Dictionary<VisualElement, (System.Func<VisualElement, System.Action> Callback, ComponentFiber? Owner)>();
-            foreach (var (fiber, element) in down)
+            foreach (var (fiber, element, layout, _) in down)
             {
                 if (element != null)
                 {
@@ -381,14 +387,15 @@ namespace Velvet
                 }
                 else if (IsShown(fiber!))
                 {
-                    FiberWorkLoop.RunAsMutationOrLayoutWork(fiber!, static f => TakeLayoutEffectsDown(f));
+                    FiberWorkLoop.RunAsMutationOrLayoutWork(
+                        (fiber!, layout), static s => TakeLayoutEffectsDown(s.Item1, s.layout));
                 }
             }
-            foreach (var (fiber, _) in down)
+            foreach (var (fiber, _, _, passive) in down)
             {
-                if (fiber != null && IsShown(fiber)) HookEffectExecutor.RunCleanups(fiber, fiber.Effects);
+                if (fiber != null && IsShown(fiber)) HookEffectExecutor.RunCleanups(fiber, passive);
             }
-            foreach (var (fiber, element) in up)
+            foreach (var (fiber, element, layout, _) in up)
             {
                 if (element != null)
                 {
@@ -397,26 +404,27 @@ namespace Velvet
                 else if (IsShown(fiber!))
                 {
                     if (FiberLayoutReflow.ReadsLayout(fiber!)) FiberLayoutReflow.LayOutFor(ctx, fiber!);
-                    FiberWorkLoop.RunAsMutationOrLayoutWork(fiber!, static f => SetLayoutEffectsUp(f));
+                    FiberWorkLoop.RunAsMutationOrLayoutWork(
+                        (fiber!, layout), static s => SetLayoutEffectsUp(s.Item1, s.layout));
                 }
             }
-            foreach (var (fiber, _) in up)
+            foreach (var (fiber, _, _, passive) in up)
             {
-                if (fiber?.Effects == null || !IsShown(fiber)) continue;
-                HookEffectExecutor.RunFactoriesAndClear(fiber, new List<HookEffectSlot>(fiber.Effects));
+                if (passive == null || !IsShown(fiber!)) continue;
+                HookEffectExecutor.RunFactoriesAndClear(fiber!, new List<HookEffectSlot>(passive));
             }
         }
 
         private static bool IsShown(ComponentFiber fiber) => fiber.IsMounted && !fiber.LayoutEffectsHidden;
 
-        private static void TakeLayoutEffectsDown(ComponentFiber fiber)
+        private static void TakeLayoutEffectsDown(ComponentFiber fiber, List<HookEffectSlot>? layout)
         {
-            HookEffectExecutor.RunCleanups(fiber, fiber.LayoutEffects);
+            HookEffectExecutor.RunCleanups(fiber, layout);
             if (fiber.ImperativeHandleSlots == null) return;
             foreach (var slot in fiber.ImperativeHandleSlots) slot.HandleRef?.Set(null);
         }
 
-        private static void SetLayoutEffectsUp(ComponentFiber fiber)
+        private static void SetLayoutEffectsUp(ComponentFiber fiber, List<HookEffectSlot>? layout)
         {
             if (fiber.ImperativeHandleSlots != null)
             {
@@ -428,7 +436,7 @@ namespace Velvet
                 }
             }
             HookEffectExecutor.RunFactoriesAndClear(
-                fiber, fiber.LayoutEffects == null ? null : new List<HookEffectSlot>(fiber.LayoutEffects),
+                fiber, layout == null ? null : new List<HookEffectSlot>(layout),
                 withImperativeHandles: true);
         }
     }

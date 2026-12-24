@@ -909,6 +909,9 @@ namespace Velvet
                 pass.PendingParent.Clear();
                 pass.Shifted.Clear();
                 pass.PlacedAhead.Clear();
+                pass.PlacementRows.Clear();
+                pass.LeavingAt.Clear();
+                pass.PlacementsPlanned = false;
                 foreach (var (container, marked) in pass.PendingContainers)
                 {
                     if (s_rows.TryGetValue(container, out var rows)) rows.Pending = Math.Max(0, rows.Pending - marked);
@@ -1080,6 +1083,9 @@ namespace Velvet
             return anchor;
         }
 
+        private static bool IsNewWithItsParent(ComponentFiber fiber)
+            => fiber.Parent is { IsMountRoot: false } && !fiber.Parent.HasCommitted;
+
         // Records where a fiber's turn ends among the ops, behind everything its walk recorded, for a pass whose wave runs
         // turn ends to run its insertion effects and layout cleanups at (FiberEffects.RunTurnEnd). placed is where React's
         // commit would place this component's output itself rather than inside a new ancestor's: its rows go in at this
@@ -1087,7 +1093,7 @@ namespace Velvet
         internal static void RecordTurnEnd(ComponentFiber fiber, bool placed = false)
         {
             if (s_current is not { Recording: true, Applying: false } pass) return;
-            placed = placed && !fiber.HasCommitted && fiber.Parent is not { IsMountRoot: false, HasCommitted: false }
+            placed = placed && !fiber.HasCommitted && !IsNewWithItsParent(fiber)
                 && !IsCreatedByThePass(fiber.MountPoint);
             // A placement is recorded with nothing to run too: a later component's insertion effect runs with it in place.
             if (!placed && !FiberEffects.HasTurnEndWork(fiber)) return;
@@ -1202,7 +1208,8 @@ namespace Velvet
         private static void EndTurn(ReconcilePass pass, ReconcilePass.Op end, int at)
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
-            if (end.Placement) PlaceRowsOf(pass, end.Fiber!, at, ref first);
+            // A boundary's catch earlier in this apply can have unmounted the component, leaving it no mount point.
+            if (end.Placement && end.Fiber!.IsMounted) PlaceRowsOf(pass, end.Fiber!, at, ref first);
             FiberEffects.RunTurnEnd(end.Fiber!);
             first?.Throw();
         }
@@ -1214,14 +1221,13 @@ namespace Velvet
         private static void PlaceRowsOf(ReconcilePass pass, ComponentFiber placed, int at,
             ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
         {
-            var container = ContentOf(placed.MountPoint!);
-            for (var i = at + 1; i < pass.Ops.Count; i++)
+            PlanPlacements(pass);
+            if (!pass.PlacementRows.TryGetValue(placed, out var inserts)) return;
+            foreach (var i in inserts)
             {
                 var op = pass.Ops[i];
-                if (op.Kind != ReconcilePass.OpKind.Insert || !ReferenceEquals(op.Container, container)) continue;
-                if (!pass.Owners.TryGetValue(op.Child, out var rendered) || !IsAtOrBelow(rendered.Owner, placed)) continue;
-                pass.PlacedAhead.Add(container);
-                pass.Shifted.Add(container);
+                pass.PlacedAhead.Add(op.Container);
+                pass.Shifted.Add(op.Container);
                 var meets = pass.Meets;
                 pass.Meets = 2 * (pass.Applied + i) + 1;
                 try
@@ -1244,48 +1250,64 @@ namespace Velvet
             }
         }
 
-        private static bool IsAtOrBelow(ComponentFiber fiber, ComponentFiber ancestor)
+        // Reads the ops once for every placement of the apply, so that a list of many placed rows stays linear.
+        private static void PlanPlacements(ReconcilePass pass)
         {
-            for (ComponentFiber? f = fiber; f != null; f = f.Parent)
+            if (pass.PlacementsPlanned) return;
+            pass.PlacementsPlanned = true;
+            var placed = new HashSet<ComponentFiber>();
+            foreach (var op in pass.Ops)
             {
-                if (ReferenceEquals(f, ancestor)) return true;
+                if (op.Kind == ReconcilePass.OpKind.FiberEnd && op.Placement) placed.Add(op.Fiber!);
             }
-            return false;
+            for (var i = 0; i < pass.Ops.Count; i++)
+            {
+                var op = pass.Ops[i];
+                if (op.Kind is ReconcilePass.OpKind.RemoveAt or ReconcilePass.OpKind.RemoveChild)
+                {
+                    pass.LeavingAt[op.Child] = i;
+                }
+                if (op.Kind != ReconcilePass.OpKind.Insert || !pass.Owners.TryGetValue(op.Child, out var rendered)) continue;
+                for (ComponentFiber? f = rendered.Owner; f != null; f = f.Parent)
+                {
+                    if (!placed.Contains(f)) continue;
+                    if (f.IsMounted && ReferenceEquals(op.Container, ContentOf(f.MountPoint!)))
+                    {
+                        if (!pass.PlacementRows.TryGetValue(f, out var rows)) pass.PlacementRows[f] = rows = new List<int>();
+                        rows.Add(i);
+                    }
+                    break;
+                }
+            }
         }
 
-        // In front of the first row the model holds behind the child that is already in place: one in the live list that
-        // no later op takes out again.
+        // Behind the nearest row the model holds ahead of the child that is already in place, in the live list and not
+        // taken out again by a later op; with none ahead, in front of the nearest one behind it.
         private static int AnchoredIndex(ReconcilePass pass, ReconcilePass.Op insert, int at)
         {
             var container = insert.Container;
-            if (s_rows.TryGetValue(container, out var rows))
+            var live = container.hierarchy;
+            if (!s_rows.TryGetValue(container, out var rows)) return live.childCount;
+            var position = rows.PhysicalIndexOf(insert.Child);
+            if (position < 0) return live.childCount;
+            for (var i = position - 1; i >= 0; i--)
             {
-                var behind = false;
-                for (var i = 0; i < rows.TotalCount; i++)
-                {
-                    var row = rows.ElementAt(i);
-                    if (!behind)
-                    {
-                        behind = ReferenceEquals(row, insert.Child);
-                        continue;
-                    }
-                    if (!ReferenceEquals(row.hierarchy.parent, container) || LeavesAfter(pass, row, at)) continue;
-                    return container.hierarchy.IndexOf(row);
-                }
+                var row = rows.ElementAt(i);
+                if (!StaysWhereItIs(pass, container, row, at)) continue;
+                // The row just put in is the last one while a list fills, which spares searching for it.
+                return ReferenceEquals(live[live.childCount - 1], row) ? live.childCount : live.IndexOf(row) + 1;
             }
-            return container.hierarchy.childCount;
+            for (var i = position + 1; i < rows.TotalCount; i++)
+            {
+                var row = rows.ElementAt(i);
+                if (StaysWhereItIs(pass, container, row, at)) return live.IndexOf(row);
+            }
+            return live.childCount;
         }
 
-        private static bool LeavesAfter(ReconcilePass pass, VisualElement row, int at)
-        {
-            for (var i = at + 1; i < pass.Ops.Count; i++)
-            {
-                var op = pass.Ops[i];
-                if (op.Kind is ReconcilePass.OpKind.RemoveAt or ReconcilePass.OpKind.RemoveChild
-                    && ReferenceEquals(op.Child, row)) return true;
-            }
-            return false;
-        }
+        private static bool StaysWhereItIs(ReconcilePass pass, VisualElement container, VisualElement row, int at)
+            => ReferenceEquals(row.hierarchy.parent, container)
+                && !(pass.LeavingAt.TryGetValue(row, out var leaves) && leaves > at);
 
         // Searches for the row only in a container an earlier removal threw out of with its row still there
         // (ReconcilePass.Shifted), so an apply in which no removal threw searches no child list.
