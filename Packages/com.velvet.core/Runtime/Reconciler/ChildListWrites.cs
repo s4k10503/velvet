@@ -1472,11 +1472,16 @@ namespace Velvet
             if (s_open > 0) return;
             if (context.ParkedDiffParents.Count == 0)
             {
-                s_touched.UnionWith(context.ParkedRowChecks);
+                // Added one at a time: UnionWith would allocate an enumerator at the end of a pass.
+                foreach (var kept in context.ParkedRowChecks) s_touched.Add(kept);
                 context.ParkedRowChecks.Clear();
-                passParked = false;
             }
-            Verify(carried: false, keep: passParked ? context.ParkedRowChecks : null);
+            else if (passParked)
+            {
+                Verify(carried: false, keep: context.ParkedRowChecks);
+                return;
+            }
+            VerifyTouched();
         }
 
         private static void Verify(bool carried, HashSet<VisualElement>? keep)
