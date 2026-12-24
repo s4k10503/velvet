@@ -54,6 +54,8 @@ namespace Velvet
             internal MotionPlayback? Playback { get; init; }
             // How the play repeats.
             internal MotionRepeat Repeat { get; init; }
+            // The from-pose is the one the element already shows, so the swap has no style pass to wait for.
+            internal bool FromShown { get; init; }
             // The per-property timings a bezier or spring play gives the channels they name, with the easing and duration an
             // entry that names none takes.
             internal IReadOnlyList<StylePropertyTransition>? PropertyOverrides { get; init; }
@@ -169,7 +171,8 @@ namespace Velvet
         // waitSec: the part of additionalDelaySec a BeforeChildren or AfterChildren wait makes up (VariantPlay.WaitSec).
         public void PlayVariantEnter(VisualElement? element, string[]? fromClasses, string[]? toClasses,
             StyleTransitionConfig config, Action? onComplete = null, float additionalDelaySec = 0f,
-            Action? onSwap = null, string[]? appliedClasses = null, MotionPlayback? playback = null, float waitSec = 0f)
+            Action? onSwap = null, string[]? appliedClasses = null, MotionPlayback? playback = null, float waitSec = 0f,
+            bool fromShown = false)
         {
             // A spring landing at once plays as the zero-duration tween its DurationSec already is. An instant one
             // with a delay still to wait plays as a spring that ends where it starts moving. Neither repeats
@@ -180,7 +183,7 @@ namespace Velvet
                 landsAtOnce ? TransitionType.Tween : config.Type, config.Stiffness, config.Damping, config.Mass,
                 config.BezierX1, config.BezierY1, config.BezierX2, config.BezierY2, onSwap, appliedClasses,
                 playback, config.PlayedRepeat, config.SpringSettleSec,
-                config.SpringDescription, config.PerValueDefaults, waitSec);
+                config.SpringDescription, config.PerValueDefaults, waitSec, fromShown);
         }
 
         // additionalDelaySec, here and in LandsAtOnce: the stagger the caller hands the play, which an instant
@@ -231,7 +234,8 @@ namespace Velvet
             float bezierX1 = 0.4f, float bezierY1 = 0f, float bezierX2 = 0.2f, float bezierY2 = 1f,
             Action? onSwap = null, string[]? appliedClasses = null, MotionPlayback? playback = null,
             MotionRepeat repeat = default, double? springSettleSec = null,
-            DurationSpringDescription? springDescription = null, bool perValueDefaults = false, float waitSec = 0f)
+            DurationSpringDescription? springDescription = null, bool perValueDefaults = false, float waitSec = 0f,
+            bool fromShown = false)
         {
             if (element == null)
             {
@@ -258,6 +262,7 @@ namespace Velvet
                 Easing = easing,
                 DurationSec = durationSec,
                 PerValueDefaults = perValueDefaults,
+                FromShown = fromShown,
             };
 
             if (type == TransitionType.Spring)
@@ -310,6 +315,8 @@ namespace Velvet
             var (staggerDelayMs, delayOffsetSec) = SplitNativeDelay(play.DelaySec, play.AdditionalDelaySec,
                 variantMode ? propertyOverrides : null, play.OrchestrationSec);
             var neverStarts = NeverStarts(play.AdditionalDelaySec);
+            var fromShown = play.FromShown;
+            StyleFromPoseAfresh(element, fromShown, fromClasses.Length > 0 || (variantMode && toClasses.Length > 0));
 
             // Step 1: set duration / easing as inline styles, then show the from-state. In variantMode the
             // element already carries the resting to-classes, so strip them first so they don't fight the from-state.
@@ -381,7 +388,7 @@ namespace Velvet
                     RunEnterStartAction(pending, host, variantMode, onComplete));
 
                 pending.ScheduledItem = ScheduleSwapOnceStyled(element, host, startAction, staggerDelayMs,
-                    staggerDelayMs > 0 ? staggerDelayMs : StyleAnimateDriver.TickMs);
+                    fromShown || staggerDelayMs > 0 ? staggerDelayMs : StyleAnimateDriver.TickMs);
             }
 
             // A stable host only exists once the element is attached. Off-panel at call time is the COMMON
@@ -398,9 +405,32 @@ namespace Velvet
             }
         }
 
-        // Not readonly: a getter that throws is dropped, as RunningStyleAnimations drops one.
+        // Not readonly: a delegate that throws is dropped, as RunningStyleAnimations drops one.
         private static Func<VisualElement, bool>? s_styleInitialized =
             EngineMember.ElementStyleInitialized.ResolveGetter<Func<VisualElement, bool>>();
+
+        private static readonly Action<VisualElement, bool>? s_setStyleInitialized =
+            EngineMember.ElementStyleInitialized.ResolveProperty()?.SetMethod is { } setter
+                ? (Action<VisualElement, bool>)Delegate.CreateDelegate(typeof(Action<VisualElement, bool>), setter)
+                : null;
+
+        private const string RestyleClass = "velvet-restyle";
+
+        // Has the next style pass give the element the from-pose as a first style, which starts no transition, the
+        // way CSS applies a from-class before the transition is on. It is left alone while a transition runs on it:
+        // that one goes on from the value it has reached.
+        private static void StyleFromPoseAfresh(VisualElement element, bool fromShown, bool changesClasses)
+        {
+            if (fromShown || !changesClasses || StyleInitialized(element) != true || RunningStyleAnimations.Any(element) != false
+                || s_setStyleInitialized is not { } write)
+            {
+                return;
+            }
+            write(element, false);
+            // Marks the element for that pass where the from-classes are ones it already carries.
+            element.AddToClassList(RestyleClass);
+            element.RemoveFromClassList(RestyleClass);
+        }
 
         private static bool? StyleInitialized(VisualElement element)
         {
@@ -422,11 +452,11 @@ namespace Velvet
 
         // The swap waits for a style pass that has resolved the from-pose: on an element not yet styled, a swap ahead
         // of that pass gives it its first style at the to-pose, which starts no transition
-        // (MotionEnterStartFrameTests). An element unstyled when the wait begins already carries the from-pose, so the
-        // first pass that styles it resolves that pose, and once delayMs has passed the swap runs at the first
-        // scheduler update that finds it styled, or StyleAnimateDriver.TickMs past delayMs on a panel that updates its
-        // scheduler without styling it. An element styled already, or one whose flag cannot be read, swaps once
-        // unwitnessedMs has passed.
+        // (MotionEnterStartFrameTests). An element unstyled when the wait begins, never styled or restyled by
+        // StyleFromPoseAfresh, already carries the from-pose, so the first pass that styles it resolves that pose,
+        // and once delayMs has passed the swap runs at the first scheduler update that finds it styled, or
+        // StyleAnimateDriver.TickMs past delayMs on a panel that updates its scheduler without styling it. An element
+        // styled already, or one whose flag cannot be read, swaps once unwitnessedMs has passed.
         private static IVisualElementScheduledItem ScheduleSwapOnceStyled(VisualElement element, VisualElement host,
             Action swap, long delayMs, long unwitnessedMs)
         {
@@ -600,6 +630,8 @@ namespace Velvet
                 PropertyOverrides = restoreFromOnCancel ? config.PropertyOverrides : null, OrchestrationSec = additionalDelaySec - waitSec,
                 Repeat = config.PlayedRepeat,
             }, out var timing);
+            // A variant exit's from-classes are the pose the element already shows.
+            StyleFromPoseAfresh(element, restoreFromOnCancel, fromClasses.Length > 0);
             StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Exit, Context,
                 realiseInline: !restoreFromOnCancel);
 
@@ -2106,6 +2138,9 @@ namespace Velvet
             // The stagger the play waits, from which an entry's own delay counts.
             public float OrchestrationSec { get; init; }
             public MotionRepeat Repeat { get; init; }
+
+            // The from-pose is the one the element already shows, so the swap has no style pass to wait for.
+            public bool FromShown { get; init; }
         }
 
         private (List<TimeValue> durationList, List<TimeValue>? delayList) ApplyTransitionStyles(
