@@ -48,7 +48,8 @@ namespace Velvet.Tests
             _sim = null;
         }
 
-        // GREEN_ON_BASE(characterization): the merge base removed the key at once in the aborted render and put its wait
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the merge base removed the key at once in the aborted render and put its wait
         // back. The drop of the settled ghost that render skips now puts it back.
         [Test]
         public void Given_AKeyWhoseOnlyExitWasATornDownDescendants_When_AnAbortedRenderReEmitsItsGhost_Then_ThePresenceKeepsItsExitWait()
@@ -70,6 +71,7 @@ namespace Velvet.Tests
 
         // Framer lets the exit animation of a presence unmounted with its tree run out and then calls onExitComplete;
         // the disposal cancels the animation, so it completes the exit itself, and the frames after it add nothing.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_APresenceOnAPanelWithAnExitPlaying_When_TheTreeIsDisposed_Then_OnExitCompleteRunsOnce()
         {
@@ -108,10 +110,12 @@ namespace Velvet.Tests
             });
         }
 
+        private static readonly Func<VisualElement, Action> s_abortingRef = AbortingRef.Raising("Ref cleanup throw");
+
         [Component(Compiler = false)]
         private static VNode WaitRefChildRender(bool drop)
             => V.Label(text: "child",
-                refCallback: drop ? null : _ => () => throw new InvalidOperationException("Ref cleanup throw"));
+                refCallback: drop ? null : s_abortingRef);
 
         [Component(Compiler = false, IsErrorBoundary = true)]
         private static VNode WaitBoundaryRender(int tick)

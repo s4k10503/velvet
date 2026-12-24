@@ -2836,7 +2836,9 @@ namespace Velvet
 
         // The detach half. Remove first: if a user-defined cleanup throws, leaving a stale entry would
         // cause a double-fire on the next reconcile. Remove → Invoke order preserves exception safety.
-        internal void DetachRefCallback(VisualElement element)
+        internal void DetachRefCallback(VisualElement element) => DetachRefCallback(element, FiberStack.Current);
+
+        private void DetachRefCallback(VisualElement element, ComponentFiber? from)
         {
             if (!RefCallbacks.TryGetValue(element, out var installed)) return;
             RefCallbacks.Remove(element);
@@ -2846,11 +2848,9 @@ namespace Velvet
             }
             catch (System.Exception exception)
             {
-                var owner = FiberStack.Current;
-                // A resume has no render to discard and take again, so the abort a catch here raises would leave the
-                // rows after it unpatched; there the error waits for a follow-up commit instead.
-                if (ResumeDepth > 0) ComponentBoundarySearch.CaptureAt(owner, owner, exception);
-                else ContainUserCallbackFailure(owner, exception);
+                // Queued for the follow-up commit: a catch here would abort the walk and leave the rows after it
+                // unpatched.
+                ComponentBoundarySearch.CaptureAt(from, from, exception);
             }
         }
 
@@ -2877,7 +2877,9 @@ namespace Velvet
                     ? (installed.Callback, installed.Owner)
                     : (null, null);
             if (callback == null) return;
-            DetachRefCallback(element);
+            // The installed ref's own component: the hide runs with none of the primary's on the stack, so a search
+            // from there would pass over a boundary inside the primary.
+            DetachRefCallback(element, RefCallbacks.TryGetValue(element, out var held) ? held.Owner : null);
             DropPendingRefAttach(element);
             _refsDetachedWhileHidden[element] = (callback, owner);
         }
@@ -4139,9 +4141,6 @@ namespace Velvet
         // OUTERMOST Reconcile pass across the entire fiber tree completes. Using an instance-local depth would
         // treat each fiber-owned Reconciler.Reconcile call as a fresh top-level and run that reset mid-pass.
         internal int SharedReconcileDepth { get; set; }
-
-        // Above 0 while a parked time-sliced pass is being resumed (Reconciler.ContinueReconcile).
-        internal int ResumeDepth { get; set; }
 
         // The SharedReconcileDepth the bracket of a VirtualList range rendered outside a pass holds while it is open
         // (Reconciler's BeginRangeForController), and 0 while none is. For the abort the bracket is no pass: a boundary

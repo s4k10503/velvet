@@ -50,7 +50,8 @@ namespace Velvet.Tests
             s_exitCallbacks = new List<int>();
         }
 
-        // GREEN_ON_BASE(characterization): the base put both finished exits back in their order after the abort as well.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base put both finished exits back in their order after the abort as well.
         // The removing render goes through one drain, since a later fiber's door in FlushStateForTest's walk would run
         // the settles and render the owner's drop before the render the boundary aborts.
         [Test]
@@ -72,7 +73,8 @@ namespace Velvet.Tests
             Assert.That(CommittedKeys(mounted), Is.EqualTo("a,b,c"));
         }
 
-        // GREEN_ON_BASE(characterization): the base rendered the staying children under mode="wait" instead.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base rendered the staying children under mode="wait" instead.
         // It removed the leaving child at once and put that one back where it stood.
         [Test]
         public void Given_AWaitModeRenderWithholdingTwoChildrenThatAnAbortStopped_When_ItsRemovalsArePutBack_Then_TheCommittedChildrenKeepTheirOrder()
@@ -93,7 +95,8 @@ namespace Velvet.Tests
             Assert.That(CommittedKeys(mounted), Is.EqualTo("x,y,k"));
         }
 
-        // GREEN_ON_BASE(characterization): the base put the withheld key's records back after the abort as well.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base put the withheld key's records back after the abort as well.
         // A settle a committed removal staged now runs where the next entry starts, ahead of the next render, so the
         // removing render is aborted as well, which takes its settles back and leaves both exits pending.
         [TestCase("Exiting")]
@@ -121,7 +124,8 @@ namespace Velvet.Tests
             Assert.That(Holds(mounted, record, "x"), Is.True);
         }
 
-        // GREEN_ON_BASE(characterization): the base rendered a staying child under mode="wait" rather than withholding it.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base rendered a staying child under mode="wait" rather than withholding it.
         // Its initial: false record was never taken.
         [Test]
         public void Given_AWaitModeRenderWithholdingAChildMountedUnderInitialFalseThatAnAbortStopped_When_ItsRemovalsArePutBack_Then_ThePresenceHoldsItsInitialFalseRecordAgain()
@@ -141,7 +145,8 @@ namespace Velvet.Tests
             Assert.That(Holds(mounted, "InitialBlocked", "x"), Is.True);
         }
 
-        // GREEN_ON_BASE(characterization): the base recorded no anchor for a child it removed at once.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base recorded no anchor for a child it removed at once.
         // It rendered a key coming back under mode="wait" as a re-entry, which drops the key's anchor.
         [TestCase("drop", "a")]
         [TestCase("withhold", "x")]
@@ -173,6 +178,7 @@ namespace Velvet.Tests
             Assert.That(Holds(mounted, "ExitAnchors", key), Is.False);
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AWaitModeRenderWithholdingAKeyStillLeaving_When_ItCommits_Then_ThePresenceKeepsNoMotionElementForTheKey()
         {
@@ -191,7 +197,8 @@ namespace Velvet.Tests
             Assert.That(Holds(mounted, "MotionElements", "x"), Is.False);
         }
 
-        // GREEN_ON_BASE(characterization): the base completed each removal with the callback its own render gave.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base completed each removal with the callback its own render gave.
         // It removed the key at once each time.
         [Test]
         public void Given_AKeyRemovedAddedAndRemovedAgainBeforeThePassiveFlush_When_TheFlushRuns_Then_TheLastExitCompletesWithItsOwnRendersCallback()
@@ -213,7 +220,8 @@ namespace Velvet.Tests
             Assert.That(s_exitCallbacks.LastOrDefault(), Is.EqualTo(3));
         }
 
-        // GREEN_ON_BASE(characterization): the base removed the child at once where its exit had nothing to animate.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // Before that, as characterization: the base removed the child at once where its exit had nothing to animate.
         // No settle of that exit was left to reach the later one.
         [Test]
         public void Given_AKeyWhoseQuietExitItsReturnCutShort_When_ItLeavesAgainWithAnExitAndThePassiveFlushRuns_Then_TheRunningExitKeepsItOnScreen()
@@ -248,6 +256,7 @@ namespace Velvet.Tests
 
         // Its descendant's exit is what the key's exit waits on, so cancelling it leaves the key's exit nothing to
         // settle on.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AWaitModeRenderWithholdingAKeyWhoseDescendantIsLeavingThatAnAbortStopped_When_ItsRemovalsArePutBack_Then_TheDescendantsExitIsStillRunning()
         {
@@ -274,6 +283,7 @@ namespace Velvet.Tests
                 Is.True);
         }
 
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AnExitWaitingOnThePassiveFlush_When_TheTreeIsDisposed_Then_OnExitCompleteRunsFirst()
         {
@@ -292,6 +302,7 @@ namespace Velvet.Tests
 
         // Framer lets the exit animation of a presence unmounted with its tree run out and then calls onExitComplete;
         // the disposal cancels the animation, so it completes the exit itself.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AKeyWhoseExitIsPlaying_When_TheTreeIsDisposed_Then_OnExitCompleteRuns()
         {
@@ -309,6 +320,7 @@ namespace Velvet.Tests
         }
 
         // The teardown of the descendant's element settles the same wait the disposal already settled.
+        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
         [Test]
         public void Given_AKeyLeavingThroughADescendantsExit_When_TheTreeIsDisposed_Then_OnExitCompleteRunsOnce()
         {
@@ -374,7 +386,7 @@ namespace Velvet.Tests
         }
 
         // The boundary aborts the pass of the first render at s_abortAt or later, after the presence has expanded. It
-        // is rendered only where a case sets s_abortAt: until it aborts, its ref's cleanup throws on any removal,
+        // is rendered only where a case sets s_abortAt: until it aborts, its ref's cleanup raises on any removal,
         // the tree's disposal included.
         [Component(Compiler = false)]
         private static VNode HostRender()
@@ -409,12 +421,14 @@ namespace Velvet.Tests
             => V.AnimatePresence(key: "p", mode: s_mode, initial: s_initial, onExitComplete: () => s_exitCallbacks.Add(tick),
                 children: s_children(tick));
 
-        // Its ref is removed by the render moving its tick off 0, and the cleanup fails: not a render error, so the
-        // boundary catches on the aborting path.
+        private static readonly Func<VisualElement, Action> s_abortingRef = AbortingRef.Raising("Ref cleanup throw");
+
+        // Its ref is removed by the render moving its tick off 0, whose cleanup the boundary catches on the aborting
+        // path.
         [Component(Compiler = false)]
         private static VNode RefCleanupFailsRender(int tick)
             => V.Label(text: "child",
-                refCallback: tick == 0 ? _ => () => throw new InvalidOperationException("Ref cleanup throw") : null);
+                refCallback: tick == 0 ? s_abortingRef : null);
 
         [Component(Compiler = false, IsErrorBoundary = true)]
         private static VNode AbortingBoundaryRender(int tick)
