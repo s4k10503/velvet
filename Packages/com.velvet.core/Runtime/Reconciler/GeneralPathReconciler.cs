@@ -3775,7 +3775,7 @@ namespace Velvet
                 : null;
             var anchorResting = ReferenceEquals(anchor, motionElement) ? resting : null;
             // The anchor's exit can have completed while the wait still holds for its descendants. Read before the
-            // cancels below, which leave nothing pending either way.
+            // cancels below, after which no exit reads as pending either way.
             var scheduler = _ctx.StyleAnimationScheduler;
             var completed = motion != null && !scheduler.IsExiting(anchor)
                 && (motionElement == null || !scheduler.IsExiting(motionElement));
