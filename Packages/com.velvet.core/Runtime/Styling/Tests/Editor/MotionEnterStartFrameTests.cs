@@ -504,7 +504,8 @@ namespace Velvet.Tests
 
         private static int s_exitCompletions;
 
-        private static readonly StyleTransitionConfig s_linearMinute = new() { DurationSec = 60f, Easing = EasingMode.Linear };
+        // The longest duration a play accepts.
+        private static readonly StyleTransitionConfig s_linearTenSeconds = new() { DurationSec = 10f, Easing = EasingMode.Linear };
 
         // The preset's own classes: the replayed enter's opacity-* classes would displace an opacity-* exit class.
         [Component(Compiler = false)]
@@ -513,7 +514,7 @@ namespace Velvet.Tests
             var (shown, setShown) = Hooks.UseState(true);
             s_setShown = setShown;
             var child = V.Motion(key: "c", variants: s_fade, animate: "visible", exit: "hidden",
-                transition: s_linearMinute);
+                transition: s_linearTenSeconds);
             return V.AnimatePresence(onExitComplete: () => s_exitCompletions++, children: shown
                 ? new VNode[]
                 {
