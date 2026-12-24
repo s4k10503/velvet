@@ -81,7 +81,8 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   panel has styled the element at its `initial` pose, and a `Tween` exit does the same for its exit-from pose. On an
   element styled before the play, that pose takes effect with no transition, as a CSS from-class does, and the
   transition starts from it. A swap between `animate` labels, or a variant exit, starts from the pose the element
-  shows and waits for no such pass. A panel that updates its scheduler without styling the element swaps 16 ms of the
+  shows and waits for no such pass; a label change made before an earlier one's swap ran waits 16 ms, as that
+  pose is not yet on screen. A panel that updates its scheduler without styling the element swaps 16 ms of the
   panel's clock after the stagger instead. A play on an element with a transition still running goes on from the
   value it has reached.
 - Inside `AnimatePresence`, the presence can withhold enters: `V.AnimatePresence(initial: false, …)`

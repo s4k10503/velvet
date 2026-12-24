@@ -309,14 +309,14 @@ namespace Velvet
             {
                 return;
             }
+            var fromShown = play.FromShown && !SwapStillAhead(element);
             // Cancel any existing enter animation.
             CancelEnter(element);
 
             var (staggerDelayMs, delayOffsetSec) = SplitNativeDelay(play.DelaySec, play.AdditionalDelaySec,
                 variantMode ? propertyOverrides : null, play.OrchestrationSec);
             var neverStarts = NeverStarts(play.AdditionalDelaySec);
-            var fromShown = play.FromShown;
-            StyleFromPoseAfresh(element, fromShown, fromClasses.Length > 0 || (variantMode && toClasses.Length > 0));
+            StyleFromPoseAfresh(element, play.FromShown, fromClasses.Length > 0 || (variantMode && toClasses.Length > 0));
 
             // Step 1: set duration / easing as inline styles, then show the from-state. In variantMode the
             // element already carries the resting to-classes, so strip them first so they don't fight the from-state.
@@ -404,6 +404,10 @@ namespace Velvet
                 DeferUntilAttached(element, pending, ScheduleOnHost);
             }
         }
+
+        // A label change before an earlier one's swap ran starts from that one's pose, which the element has not shown.
+        private bool SwapStillAhead(VisualElement element)
+            => _pendingEnters.TryGetValue(element, out var pending) && pending.SwapAhead;
 
         // Not readonly: a delegate that throws is dropped, as RunningStyleAnimations drops one.
         private static Func<VisualElement, bool>? s_styleInitialized =
