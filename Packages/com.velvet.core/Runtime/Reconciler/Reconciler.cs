@@ -362,7 +362,7 @@ namespace Velvet
             if (!_ctx.WaveRecords)
             {
                 FinishPass(reconciledInto, walked);
-                ChildListWrites.VerifyTouched(parked: IsParked);
+                ChildListWrites.VerifyPass(_ctx, IsParked);
                 return;
             }
             if (_ctx.PendingHostPlaceholders.Count == 0)
@@ -376,7 +376,7 @@ namespace Velvet
             try
             {
                 FinishPass(reconciledInto, walked, Owner);
-                ChildListWrites.VerifyTouched(parked);
+                ChildListWrites.VerifyPass(_ctx, parked);
             }
             finally
             {
@@ -419,7 +419,7 @@ namespace Velvet
             // MUTANT_SURVIVES(equivalent, literal): walked picks the signal a Portal's suspend ends a pass with.
             // FinishPass drops the suspend of a wave's pass that no root's render closes.
             FinishPass(reconciledInto: null, walked: true);
-            ChildListWrites.VerifyTouched(parked);
+            ChildListWrites.VerifyPass(_ctx, parked);
         }
 
         // Read before the pass applies, which clears its segments.

@@ -10,8 +10,9 @@ using System.Text.RegularExpressions;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Specifies when the row models are compared with the live lists across the slices of a time-sliced pass: whole
-    /// where the pass ends with its walk finished, and by the probes alone where it parked.
+    /// Specifies when the row models are compared with the live lists across the slices of a time-sliced pass: by the
+    /// probes alone where a pass parked, and whole once no walk of the context is parked, not by the passes that run
+    /// between the slices.
     /// </summary>
     [TestFixture]
     internal sealed class SlicedPassVerificationTests
@@ -21,6 +22,7 @@ namespace Velvet.Tests
 
         private static int s_rowCount;
         private static ComponentFiber s_fiber;
+        private static ComponentFiber s_tickerFiber;
 
         private Reconciler _reconciler = null!;
         private VisualElement _root = null!;
@@ -36,6 +38,7 @@ namespace Velvet.Tests
             _drifts = 0;
             s_rowCount = 8;
             s_fiber = null;
+            s_tickerFiber = null;
             _mounted = null;
         }
 
@@ -43,13 +46,12 @@ namespace Velvet.Tests
         public void TearDown()
         {
             Application.logMessageReceived -= CountDrift;
-            // A walk left parked keeps its drifted container for the next verification, which the unmount below and
-            // the next case both run.
+            // A case leaves its container drifted, which the unmount below can report.
             LogAssert.ignoreFailingMessages = true;
-            ChildListWrites.VerifyTouched();
-            LogAssert.ignoreFailingMessages = false;
             _mounted?.Dispose();
             _reconciler.Dispose();
+            ChildListWrites.VerifyTouched();
+            LogAssert.ignoreFailingMessages = false;
         }
 
         private void CountDrift(string message, string stack, LogType type)
@@ -66,6 +68,21 @@ namespace Velvet.Tests
             s_fiber = FiberAmbientStack.Current;
             return V.Fragment(children: Labels(s_rowCount));
         }
+
+        [Component]
+        private static VNode Ticker()
+        {
+            s_tickerFiber = FiberAmbientStack.Current;
+            return V.Label(text: "tick");
+        }
+
+        [Component]
+        private static VNode RowsBesideATicker()
+            => V.Fragment(children: new VNode[]
+            {
+                V.Component(Rows, key: "rows"),
+                V.Div(key: "beside", children: new VNode[] { V.Component(Ticker, key: "ticker") }),
+            });
 
         // The walk patches the rows it keeps before it appends, and only an append writes the container.
         private const int RowsOnceAppending = 10;
@@ -170,22 +187,62 @@ namespace Velvet.Tests
             Assert.That(_drifts, Is.EqualTo(1));
         }
 
+        // GREEN_ON_BASE(characterization): the base has compared and dropped the container by the end of the slice.
+        // Leave a parked pass's containers in the touched set and the next pass's start compares them.
         [Test]
-        public void Given_AContainerAParkedPassKept_When_ItDriftsAndAPassEndsUnparked_Then_ItIsReported()
+        public void Given_AParkedPassWhoseContainerDrifted_When_APassOfAnotherTreeRunsBetweenSlices_Then_TheDriftIsNotYetReported()
         {
             // Arrange
+            ParkWhileAppending();
+            MoveAnInteriorRow(_root);
+            using var other = new Reconciler();
+            Application.logMessageReceived += CountDrift;
+
+            // Act
+            other.Reconcile(new VisualElement(), Array.Empty<VNode>(), Labels(2));
+
+            // Assert
+            Assert.That(_reconciler.HasPendingWork ? _drifts : -1, Is.Zero);
+        }
+
+        // GREEN_ON_BASE(characterization): the base has compared and dropped the container by the end of the slice.
+        // Take the kept containers back at every pass's end and the ticker's pass compares them.
+        [Test]
+        public void Given_AParkedComponentPassWhoseContainerDrifted_When_ASiblingRendersBetweenSlices_Then_TheDriftIsNotYetReported()
+        {
+            // Arrange
+            _mounted = V.Mount(_root, V.Component(RowsBesideATicker, key: "both"));
+            var fiber = ParkAComponentWhileAppending();
+            MoveAnInteriorRow(_root);
+            Application.logMessageReceived += CountDrift;
+
+            // Act
+            s_tickerFiber.ScheduleRerenderForTest(FiberUpdatePriority.Normal);
+            FiberWorkLoop.FlushState(s_tickerFiber);
+
+            // Assert
+            Assert.That(fiber.HasPendingReconcileWorkForTest() ? _drifts : -1, Is.Zero);
+        }
+
+        [Test]
+        public void Given_AContainerAParkedPassKept_When_ItDriftsAndAPassEndsWithNothingParked_Then_ItIsReported()
+        {
+            // Arrange
+            var context = _reconciler.Context;
             var container = new VisualElement();
             for (var i = 0; i < 5; i++)
             {
                 ChildListWrites.Add(container, new VisualElement());
             }
-            ChildListWrites.VerifyTouched(parked: true);
+            context.ParkedDiffParents[this] = container;
+            ChildListWrites.VerifyPass(context, passParked: true);
+            context.ParkedDiffParents.Remove(this);
             MoveAnInteriorRow(container);
             LogAssert.Expect(LogType.Assert, new Regex(Drift));
             Application.logMessageReceived += CountDrift;
 
             // Act
-            ChildListWrites.VerifyTouched();
+            ChildListWrites.VerifyPass(context, passParked: false);
 
             // Assert
             Assert.That(_drifts, Is.EqualTo(1));
@@ -195,15 +252,17 @@ namespace Velvet.Tests
         public void Given_AForeignWriteTheProbesSee_When_AParkedPassEnds_Then_ItIsReported()
         {
             // Arrange
+            var context = _reconciler.Context;
             var container = new VisualElement();
             ChildListWrites.Add(container, new VisualElement());
             ChildListWrites.Add(container, new VisualElement());
             container[0].BringToFront();
+            context.ParkedDiffParents[this] = container;
             LogAssert.Expect(LogType.Assert, new Regex(Drift));
             Application.logMessageReceived += CountDrift;
 
             // Act
-            ChildListWrites.VerifyTouched(parked: true);
+            ChildListWrites.VerifyPass(context, passParked: true);
 
             // Assert
             Assert.That(_drifts, Is.EqualTo(1));

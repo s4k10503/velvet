@@ -2100,6 +2100,9 @@ namespace Velvet
         // carries what it swaps to the parked diff.
         internal Dictionary<object, VisualElement> ParkedDiffParents { get; } = new();
 
+        // The containers parked walks have written, still to be compared whole (ChildListWrites.VerifyPass).
+        internal HashSet<VisualElement> ParkedRowChecks { get; } = new();
+
         internal bool IsParkedParent(VisualElement parent)
         {
             foreach (var parked in ParkedDiffParents.Values)
