@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine.UIElements;
 
 namespace Velvet
@@ -23,7 +22,7 @@ namespace Velvet
 
     internal static class StyleChildOwnership
     {
-        public static void Claim(Dictionary<VisualElement, Manipulator> owners, VisualElement child,
+        public static void Claim(ElementSideTable<Manipulator> owners, VisualElement child,
             Manipulator owner)
         {
             owners.TryGetValue(child, out var previous);
@@ -44,7 +43,7 @@ namespace Velvet
         // True once the claim was this owner's and has been dropped — the caller may then reset what it
         // wrote. False leaves the child untouched: the value on it now belongs to somebody else, or to
         // nobody (the reconciler drops a removed element's claim with the rest of its side tables).
-        public static bool TryRelease(Dictionary<VisualElement, Manipulator> owners, VisualElement child,
+        public static bool TryRelease(ElementSideTable<Manipulator> owners, VisualElement child,
             Manipulator owner)
         {
             if (!owners.TryGetValue(child, out var held) || !ReferenceEquals(held, owner))

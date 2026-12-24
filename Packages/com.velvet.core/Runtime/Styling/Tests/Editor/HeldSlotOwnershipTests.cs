@@ -146,11 +146,12 @@ namespace Velvet.Tests
             Assert.That(element.style.marginRight.value.value, Is.EqualTo(5f));
         }
 
+        // GREEN_ON_BASE(refactor): only the claim table the case passes changed, to one a context holds.
         [Test]
         public void Given_AChildTwoContainersClaimInTurn_When_ItsClassesChange_Then_OnlyTheLaterOwnerReapplies()
         {
             // Arrange
-            var owners = new Dictionary<VisualElement, Manipulator>();
+            var owners = new ReconcilerContext().ChildBoxOwners;
             var child = new VisualElement();
             var first = new CountingOwner();
             var second = new CountingOwner();
@@ -164,11 +165,12 @@ namespace Velvet.Tests
             Assert.That((first.Reapplied, second.Reapplied), Is.EqualTo((0, 1)));
         }
 
+        // GREEN_ON_BASE(refactor): only the claim table the case passes changed, to one a context holds.
         [Test]
         public void Given_AChildItsOwnerReleased_When_ItsClassesChange_Then_TheFormerOwnerDoesNotReapply()
         {
             // Arrange
-            var owners = new Dictionary<VisualElement, Manipulator>();
+            var owners = new ReconcilerContext().ChildBoxOwners;
             var child = new VisualElement();
             var owner = new CountingOwner();
             StyleChildOwnership.Claim(owners, child, owner);
@@ -181,11 +183,12 @@ namespace Velvet.Tests
             Assert.That((released, owner.Reapplied), Is.EqualTo((true, 0)));
         }
 
+        // GREEN_ON_BASE(refactor): only the claim table the case passes changed, to one a context holds.
         [Test]
         public void Given_AClaimedChild_When_AClassLeavesIt_Then_ItsOwnerReapplies()
         {
             // Arrange
-            var owners = new Dictionary<VisualElement, Manipulator>();
+            var owners = new ReconcilerContext().ChildBoxOwners;
             var child = new VisualElement();
             child.AddToClassList("mr-2");
             var owner = new CountingOwner();
