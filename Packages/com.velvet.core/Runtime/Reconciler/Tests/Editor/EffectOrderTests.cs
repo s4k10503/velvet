@@ -503,6 +503,8 @@ namespace Velvet.Tests
 
         #region StrictMode double-invoke
 
+        // GREEN_ON_BASE(characterization): the base doubles a mount's layout effect too. Emptying StrictMounts.Run
+        // reddens it: the setup then runs once.
         [Test]
         public void Given_StrictMode_When_Mounted_Then_LayoutEffectDoubleInvokesSetupCleanupSetup()
         {
@@ -518,6 +520,9 @@ namespace Velvet.Tests
                 "A StrictMode mount runs setup, cleanup, setup (setup count 2, cleanup count 1)");
         }
 
+        // GREEN_ON_BASE(characterization): the base doubles nothing on an update either. Dropping the
+        // !fiber.HasCommitted term where FiberEffects records a mounted fiber for StrictMode reddens it: the update
+        // is then doubled as a mount is.
         [Test]
         public void Given_StrictMode_When_ParentReRenderReexpandsChild_Then_LayoutEffectRunsCleanupSetupOnce()
         {
@@ -533,6 +538,7 @@ namespace Velvet.Tests
             // Act
             s_reexpansionParentSet.Invoke("b");
             mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
 
             // Assert
             Assert.That((s_reexpansionChildLayoutCleanupCount, s_reexpansionChildLayoutSetupCount), Is.EqualTo((1, 1)),
