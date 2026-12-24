@@ -29,6 +29,7 @@ namespace Velvet.Tests
         private static StateUpdater<int> s_setStage;
         private static MountedTree s_self;
         private static bool s_disposeFromLayout;
+        private static VisualElement s_target;
 
         [SetUp]
         public void SetUp()
@@ -38,6 +39,7 @@ namespace Velvet.Tests
             s_third = null;
             s_self = null;
             s_disposeFromLayout = false;
+            s_target = new VisualElement();
             VNodePoolTestAccess.ClearButtonPoolForTest();
         }
 
@@ -322,6 +324,73 @@ namespace Velvet.Tests
             return V.Div(children: new[] { V.Component(Captor, "a", key: "a") });
         }
 
+        // An effect over shown that logs its cleanup, in a component that renders nothing.
+        [Component(Compiler = false)]
+        private static VNode UpdatedRenderingNothing(bool shown)
+        {
+            Hooks.UseEffect(() => (Action)(() => s_log.Add("cleanup:updated")), new object[] { shown });
+            return null;
+        }
+
+        [Component(Compiler = false)]
+        private static VNode RenderingNothingAheadOfTheElementHoldingADeletion()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setFirst = setShown;
+            return V.Fragment(
+                V.Component(UpdatedRenderingNothing, shown, key: "u"),
+                V.Div(key: "holder", children: new[] { shown ? V.Component(Leaf, key: "leaf") : null }));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode RenderingNothingInsideTheElementHoldingADeletion()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setFirst = setShown;
+            return V.Fragment(V.Div(key: "holder", children: new[]
+            {
+                V.Component(UpdatedRenderingNothing, shown, key: "u"),
+                shown ? V.Component(Leaf, key: "leaf") : null,
+            }));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode UpdatedAheadOfAPortalLosingAChild()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setFirst = setShown;
+            return V.Fragment(
+                V.Component(Updated, shown, key: "u"),
+                V.Portal(s_target, new[] { shown ? V.Component(Leaf, key: "leaf") : null }, key: "portal"));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode UpdatedAheadOfAnElementInAPortalLosingAChild()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setFirst = setShown;
+            return V.Fragment(
+                V.Component(Updated, shown, key: "u"),
+                V.Portal(s_target, new VNode[]
+                {
+                    V.Div(key: "holder", children: new[] { shown ? V.Component(Leaf, key: "leaf") : null }),
+                }, key: "portal"));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode PortalLosingAChildAheadOfAnUpdated()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setFirst = setShown;
+            return V.Fragment(
+                V.Portal(s_target, new[] { shown ? V.Component(Leaf, key: "leaf") : null }, key: "portal"),
+                V.Component(Updated, shown, key: "u"));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode HostsInAPortalTheElementHoldingADeletion()
+            => V.Portal(s_target, new VNode[] { V.Component(UpdatedAheadOfTheElementHoldingADeletion, key: "inner") });
+
         private static MountedTree Mounted(VNode node)
         {
             var mounted = V.Mount(new VisualElement(), node);
@@ -520,6 +589,97 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(string.Join(",", s_log), Is.EqualTo("cleanup:deleted,cleanup:updated"));
+        }
+
+        [Test]
+        public void Given_AnUpdatedComponentRenderingNothingAheadOfTheElementThatHeldADeletedOne_When_TheCommitsEffectsFlush_Then_TheUpdatedCleanupRunsFirst()
+        {
+            // Arrange
+            using var mounted = Mounted(V.Component(RenderingNothingAheadOfTheElementHoldingADeletion));
+
+            // Act
+            s_setFirst.Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(string.Join(",", s_log), Is.EqualTo("cleanup:updated,cleanup:deleted"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base runs the deletion ahead of a component inside the element. Drop
+        // the behindLast return of FiberEffects.StandsInFrontOf and the order flips.
+        [Test]
+        public void Given_AnUpdatedComponentRenderingNothingInsideTheElementThatHeldADeletedOne_When_TheCommitsEffectsFlush_Then_TheDeletedCleanupRunsFirst()
+        {
+            // Arrange
+            using var mounted = Mounted(V.Component(RenderingNothingInsideTheElementHoldingADeletion));
+
+            // Act
+            s_setFirst.Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(string.Join(",", s_log), Is.EqualTo("cleanup:deleted,cleanup:updated"));
+        }
+
+        [Test]
+        public void Given_AnUpdatedComponentAheadOfAPortalThatLostAChild_When_TheCommitsEffectsFlush_Then_TheUpdatedCleanupRunsFirst()
+        {
+            // Arrange
+            using var mounted = Mounted(V.Component(UpdatedAheadOfAPortalLosingAChild));
+
+            // Act
+            s_setFirst.Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(string.Join(",", s_log), Is.EqualTo("cleanup:updated,cleanup:deleted"));
+        }
+
+        [Test]
+        public void Given_AnUpdatedComponentAheadOfAPortalHoldingTheElementThatLostAChild_When_TheCommitsEffectsFlush_Then_TheUpdatedCleanupRunsFirst()
+        {
+            // Arrange
+            using var mounted = Mounted(V.Component(UpdatedAheadOfAnElementInAPortalLosingAChild));
+
+            // Act
+            s_setFirst.Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(string.Join(",", s_log), Is.EqualTo("cleanup:updated,cleanup:deleted"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base runs this Portal's deletion ahead. Have
+        // FiberEffects.UpdatedComesFirst answer true wherever the deletion has a place and the order flips.
+        [Test]
+        public void Given_APortalThatLostAChildAheadOfAnUpdatedComponent_When_TheCommitsEffectsFlush_Then_TheDeletedCleanupRunsFirst()
+        {
+            // Arrange
+            using var mounted = Mounted(V.Component(PortalLosingAChildAheadOfAnUpdated));
+
+            // Act
+            s_setFirst.Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(string.Join(",", s_log), Is.EqualTo("cleanup:deleted,cleanup:updated"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base finds the element physically under the Portal target. Compare
+        // against the start's MountPoint rather than LogicalElementTree.RowParentOf in FiberEffects.PlaceElement and
+        // the order flips.
+        [Test]
+        public void Given_AComponentInsideAPortal_When_AnUpdatedComponentPrecedesTheElementThatHeldADeletedOne_Then_TheUpdatedCleanupRunsFirst()
+        {
+            // Arrange
+            using var mounted = Mounted(V.Component(HostsInAPortalTheElementHoldingADeletion));
+
+            // Act
+            s_setFirst.Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(string.Join(",", s_log), Is.EqualTo("cleanup:updated,cleanup:deleted"));
         }
 
         [Test]

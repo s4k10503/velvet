@@ -1197,40 +1197,76 @@ namespace Velvet
             return from;
         }
 
-        // The deletion's place is the element its Container names where Start rendered that element, and otherwise
-        // Start. An updated fiber comes first where its output comes before that element (one below Start), or where it
-        // precedes Start in tree order. A Start that has unmounted since precedes no fiber of the drain, so its deletion
-        // runs ahead. The tree is read afresh for each comparison, since a cleanup run between two of them can change it.
+        // The deletion's place is the element PlaceElement names, and otherwise Start. An updated fiber comes first
+        // where its output comes before that element (one below Start), or where it precedes Start in tree order. A
+        // Start that has unmounted since precedes no fiber of the drain, so its deletion runs ahead. The tree is read
+        // afresh for each comparison, since a cleanup run between two of them can change it.
         private static bool UpdatedComesFirst(ReconcilerContext context, in StagedDeletion deletion, ComponentFiber updated)
         {
             var start = deletion.Start;
             if (start == null) return false;
-            var host = ElementStartRendered(context, deletion.Container, start);
-            if (host == null || !IsBelow(updated, start)) return PrecedesInTreeOrder(updated, start);
             var tree = LogicalElementTree.Rent(context);
-            var place = tree.PlaceOf(updated, out var behindLast);
-            var updatedFirst = place != null && tree.PlaceComesAfter(host, atEnd: false, place, behindLast);
+            var element = PlaceElement(context, tree, deletion, start);
+            var updatedFirst = false;
+            if (element == null || !IsBelow(updated, start))
+            {
+                updatedFirst = PrecedesInTreeOrder(updated, start);
+            }
+            else
+            {
+                var place = tree.PlaceOf(updated, out var behindLast);
+                if (place != null)
+                {
+                    updatedFirst = tree.PlaceComesAfter(element, atEnd: false, place, behindLast)
+                        || StandsInFrontOf(updated, element, place, behindLast);
+                }
+            }
             tree.Return();
             return updatedFirst;
         }
 
-        // The container where it lies under the element start's rows are children of and is no Portal's target: an
-        // element start rendered.
-        private static VisualElement? ElementStartRendered(
-            ReconcilerContext context, VisualElement? container, ComponentFiber start)
+        // A fiber holding no rows stands in front of the row its slot holds, which is ahead of that row itself, though
+        // PlaceOf names the two alike.
+        private static bool StandsInFrontOf(
+            ComponentFiber fiber, VisualElement element, VisualElement place, bool behindLast)
         {
-            var mount = start.MountPoint;
-            if (container == null || mount == null || !start.IsMounted || ReferenceEquals(container, mount)) return null;
-            foreach (var portal in context.PortalState.Values)
+            if (behindLast) return false;
+            // MUTANT_SURVIVES(equivalent, clause removed): a fiber below start that holds rows does not start at an
+            // element start rendered.
+            return fiber.MountSlotCount == 0 && ReferenceEquals(place, element);
+        }
+
+        // What stands for React's parent of the deletion: the container where start's rows hold it, and for a child of
+        // a Portal the Portal's placeholder, which stands where the Portal was declared. Null where neither lies under
+        // the element start's rows are children of.
+        private static VisualElement? PlaceElement(
+            ReconcilerContext context, LogicalElementTree tree, in StagedDeletion deletion, ComponentFiber start)
+        {
+            var element = deletion.Container;
+            if (element == null || !start.IsMounted || start.MountPoint == null) return null;
+            var placeholder = deletion.Fiber.OwningPortalPlaceholder;
+            if (placeholder != null && ReferenceEquals(TargetOfPortal(context, placeholder), element))
             {
-                if (ReferenceEquals(portal.Target, container)) return null;
+                element = placeholder;
             }
-            for (var e = ChildListWrites.ParentOf(container); e != null; e = ChildListWrites.ParentOf(e))
+            else
             {
-                if (ReferenceEquals(e, mount)) return container;
+                foreach (var portal in context.PortalState.Values)
+                {
+                    if (ReferenceEquals(portal.Target, element)) return null;
+                }
+            }
+            var rowParent = tree.RowParentOf(start);
+            if (ReferenceEquals(element, rowParent)) return null;
+            for (var e = tree.ParentOf(element); e != null; e = tree.ParentOf(e))
+            {
+                if (ReferenceEquals(e, rowParent)) return element;
             }
             return null;
         }
+
+        private static VisualElement? TargetOfPortal(ReconcilerContext context, VisualElement placeholder)
+            => context.PortalState.TryGetValue(placeholder, out var portal) ? portal.Target : null;
 
         private static bool IsBelow(ComponentFiber fiber, ComponentFiber ancestor)
         {
