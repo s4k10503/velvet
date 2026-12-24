@@ -2115,6 +2115,8 @@ namespace Velvet
             }
             return -1;
         }
+        // The containers parked walks have written, still to be compared whole (ChildListWrites.VerifyPass).
+        internal HashSet<VisualElement> ParkedRowChecks { get; } = new();
 
         internal bool IsParkedParent(VisualElement parent)
         {
