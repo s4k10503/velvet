@@ -482,10 +482,8 @@ namespace Velvet.Tests
                 "A Suspense waits only for the rows its own boundary is the nearest one above");
         }
 
-        // GREEN_ON_BASE(characterization): the base mounts the component again on reveal, which renders it once.
-        // What this pins is that a component the boundary kept hidden renders once for the reveal, not twice.
         [Test]
-        public void Given_AComponentInsideAnElementOfAHiddenPrimary_When_TheBoundaryReveals_Then_ItRendersOnce()
+        public void Given_AComponentInsideAnElementOfAHiddenPrimary_When_TheBoundaryReveals_Then_ItDoesNotRender()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(CountingHostRender, key: "counting-host"));
@@ -496,8 +494,8 @@ namespace Velvet.Tests
             Resolve(mounted, 5);
 
             // Assert
-            Assert.That(s_countingRenders - rendersBefore, Is.EqualTo(1),
-                "The reveal renders a hidden component it reaches once");
+            Assert.That(s_countingRenders - rendersBefore, Is.EqualTo(0),
+                "The reveal bails out on a hidden component nothing changed for");
         }
 
         // GREEN_ON_BASE(characterization): the base stops a boundary's first render at the component that suspends.

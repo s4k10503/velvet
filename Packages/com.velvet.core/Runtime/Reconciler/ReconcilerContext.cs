@@ -2350,13 +2350,14 @@ namespace Velvet
         // Returns whether the primary suspended, at its own expansion or where HoldSuspendInPrimary held it. The
         // renders the primary made come back through renders, for the caller that decides whether the Suspense
         // shows them (ResolveSuspenseRenders).
-        internal bool CloseSuspensePrimary(out List<SuspenseRender>? renders)
+        internal bool CloseSuspensePrimary(out List<SuspenseRender>? renders, out List<ComponentFiber>? mounts)
         {
             var last = _suspensePrimaries.Count - 1;
             var frame = _suspensePrimaries[last];
             _suspensePrimaries.RemoveAt(last);
             SuspenseFallbackOwner = frame.EnclosingFallbackOwner;
             renders = frame.Renders;
+            mounts = frame.Mounts;
             return frame.Suspended;
         }
 
@@ -2388,6 +2389,30 @@ namespace Velvet
 
         internal void RecordSuspenseRender(SuspenseRender render)
             => (_suspensePrimaries[^1].Renders ??= new List<SuspenseRender>()).Add(render);
+
+        // Whether any primary open on the walk retains what it had committed, and so can hide what is mounted inside it.
+        internal bool IsUnderRetainingSuspensePrimary => _suspensePrimaries.Exists(static frame => frame.Retains);
+
+        // The components mounted under a retaining primary, whose first render SettleHooks commits as it settles.
+        internal void RecordSuspenseMount(ComponentFiber fiber)
+            => (_suspensePrimaries[^1].Mounts ??= new List<ComponentFiber>()).Add(fiber);
+
+        // A primary that suspends shows none of them, so each is owed a render, as React renders afresh what it mounted
+        // in an attempt it gave up. One that shows them leaves that to the primaries open around it, while one of them
+        // retains.
+        internal void ResolveSuspenseMounts(List<ComponentFiber>? mounts, bool discard)
+        {
+            if (mounts == null) return;
+            if (discard)
+            {
+                foreach (var fiber in mounts) fiber.RenderOwed = true;
+                return;
+            }
+            if (IsUnderRetainingSuspensePrimary)
+            {
+                (_suspensePrimaries[^1].Mounts ??= new List<ComponentFiber>()).AddRange(mounts);
+            }
+        }
 
         // What this context's pass owns while it runs: the child-list writes it has recorded and the journal of its renders.
         internal ReconcilePass Pass { get; } = new();
@@ -2450,6 +2475,7 @@ namespace Velvet
             internal ComponentFiber? EnclosingFallbackOwner { get; }
             internal bool Suspended { get; set; }
             internal List<SuspenseRender>? Renders { get; set; }
+            internal List<ComponentFiber>? Mounts { get; set; }
         }
 
         // The completions of this top-level pass, an enter's that played nothing and an exit's, which run once the
@@ -2772,6 +2798,10 @@ namespace Velvet
         // unconditionally re-invoking made any state write in a ref cleanup a per-patch mid-flush write,
         // forcing consumers into deferred-correction workarounds.
         internal void SyncRefCallback(VisualElement element, System.Func<VisualElement, System.Action>? refCallback)
+            => SyncRefCallback(element, refCallback, FiberStack.Current);
+
+        private void SyncRefCallback(
+            VisualElement element, System.Func<VisualElement, System.Action>? refCallback, ComponentFiber? owner)
         {
             if (RefCallbacks.TryGetValue(element, out var installed)
                 && refCallback != null && ReferenceEquals(installed.Callback, refCallback))
@@ -2793,7 +2823,7 @@ namespace Velvet
                 return;
             }
             var entry = (Element: (VisualElement?)element, Callback: refCallback,
-                Owner: FiberStack.Current, Pass: CurrentPass);
+                Owner: owner, Pass: CurrentPass);
             if (installed.Cleanup != null && entry.Owner != null) ChildListWrites.RecordRefDetach(element, entry.Owner);
             if (_pendingRefAttachIndex.TryGetValue(element, out var queued))
             {
@@ -2825,9 +2855,10 @@ namespace Velvet
         }
 
         // The refs of the elements a Suspense keeps hidden, detached as React 18 detaches a hidden tree's host refs,
-        // each with the callback that attaches it again on the reveal.
-        private readonly Dictionary<VisualElement, System.Func<VisualElement, System.Action>> _refsDetachedWhileHidden =
-            new();
+        // each with the callback that attaches it again on the reveal and the component that rendered the element, which
+        // the reveal need not reach and which places the setup in the layout commit (FiberRefPlacement).
+        private readonly Dictionary<VisualElement,
+            (System.Func<VisualElement, System.Action> Callback, ComponentFiber? Owner)> _refsDetachedWhileHidden = new();
 
         internal void DetachRefsWhileHidden(VisualElement element)
         {
@@ -2840,13 +2871,15 @@ namespace Velvet
         // takes that setup back here.
         internal void DetachRefWhileHidden(VisualElement element)
         {
-            var callback = _pendingRefAttachIndex.TryGetValue(element, out var queued)
-                ? _pendingRefAttaches[queued].Callback
-                : RefCallbacks.TryGetValue(element, out var installed) ? installed.Callback : null;
+            var (callback, owner) = _pendingRefAttachIndex.TryGetValue(element, out var queued)
+                ? (_pendingRefAttaches[queued].Callback, _pendingRefAttaches[queued].Owner)
+                : RefCallbacks.TryGetValue(element, out var installed)
+                    ? (installed.Callback, installed.Owner)
+                    : (null, null);
             if (callback == null) return;
             DetachRefCallback(element);
             DropPendingRefAttach(element);
-            _refsDetachedWhileHidden[element] = callback;
+            _refsDetachedWhileHidden[element] = (callback, owner);
         }
 
         // Over element and every element below it, short of one a nested Suspense still hides, whose refs that
@@ -2854,9 +2887,9 @@ namespace Velvet
         // it is the one kept.
         internal void AttachRefsHiddenUnder(VisualElement element)
         {
-            if (_refsDetachedWhileHidden.Remove(element, out var callback) && !_pendingRefAttachIndex.ContainsKey(element))
+            if (_refsDetachedWhileHidden.Remove(element, out var detached) && !_pendingRefAttachIndex.ContainsKey(element))
             {
-                SyncRefCallback(element, callback);
+                SyncRefCallback(element, detached.Callback, detached.Owner);
             }
             for (var i = 0; i < ChildListWrites.HierarchyCount(element); i++)
             {
