@@ -245,9 +245,13 @@ namespace Velvet
         // One placed subtree each: its members parents first, and children first.
         private readonly List<(List<Mounted> Down, List<Mounted> Up)> _placed = new();
 
-        internal void NoteCreated(VisualElement element, ComponentFiber? owner)
+        // A ref sits on the element itself, which a z-* placeholder or a clip-path wrapper stands in the slot for.
+        internal void NoteCreated(ReconcilerContext ctx, VisualElement element, ComponentFiber? owner)
         {
-            if (FiberStrictMode.Enabled) _created[element] = owner;
+            if (!FiberStrictMode.Enabled) return;
+            _created[element] = owner;
+            if (ctx.ZLayerPlaceholders.TryGetValue(element, out var real)) _created[element = real] = owner;
+            if (ctx.WrapperToInnerMap.TryGetValue(element, out var inner)) _created[inner] = owner;
         }
 
         internal int Mark => _reached.Count;

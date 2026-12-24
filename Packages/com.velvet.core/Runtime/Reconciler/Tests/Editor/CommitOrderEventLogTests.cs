@@ -155,6 +155,63 @@ namespace Velvet.Tests
             });
         }
 
+        // Records, as its insertion effect runs, whether the holder still has the element it replaces.
+        [Component]
+        private static VNode Replacement()
+        {
+            var log = EventLog.UseLog();
+            Hooks.UseInsertionEffect((Func<Action>)(() =>
+            {
+                log.Add(s_holders[0].Q<VisualElement>("old") != null ? "ins:beside-old" : "ins:old-gone");
+                return null;
+            }), Array.Empty<object>());
+            return V.Div(name: "new");
+        }
+
+        [Component]
+        private static VNode Replaces()
+        {
+            var (shown, _) = EventLog.UseState("Shown", false);
+            return V.Div(refCallback: (Func<VisualElement, Action>)(element =>
+            {
+                s_holders.Add(element);
+                return () => s_holders.Remove(element);
+            }), children: new VNode?[]
+            {
+                shown ? V.Component(Replacement, key: "new") : V.Div(key: "old", name: "old"),
+            });
+        }
+
+        [Component]
+        private static VNode MountsStacked()
+        {
+            var (shown, _) = EventLog.UseState("Shown", false);
+            return V.Div(refCallback: (Func<VisualElement, Action>)(element =>
+            {
+                s_holders.Add(element);
+                return () => s_holders.Remove(element);
+            }), children: new VNode?[] { shown ? V.Component(Stacked, key: "z") : null });
+        }
+
+        [Component]
+        private static VNode Stacked()
+        {
+            var log = EventLog.UseLog();
+            Hooks.UseInsertionEffect((Func<Action>)(() =>
+            {
+                log.Add(s_holders[0].Q<VisualElement>("Z") != null ? "ins:Z:attached" : "ins:Z:none");
+                return null;
+            }), Array.Empty<object>());
+            return V.Div(name: "Z", className: "z-10");
+        }
+
+        [Component]
+        private static VNode StrictStacked()
+            => V.Div(children: new VNode[]
+            {
+                V.Div(className: "z-10", refCallback: EventLog.UseRefCallback<VisualElement>("Z")),
+            });
+
         // Each component has all three effects and a ref, the parent's element holding the child.
         [Component]
         private static VNode StrictParent()
@@ -196,7 +253,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base puts these rows in where the container's walk ends. Making
-        // ChildListWrites.AnchoredIndex return the child count reddens it: they go in behind the row already there.
+        // PlacementAnchors.IndexFor return the child count reddens it: they go in behind the row already there.
         [Test]
         public void Given_TwoComponentsMountedBetweenSiblings_When_TheirRowsArePlaced_Then_TheTreeHoldsThemInRenderOrder()
         {
@@ -212,6 +269,59 @@ namespace Velvet.Tests
             // Assert
             Assert.That(string.Join(" ", s_holders[0].Children().Select(child => child.name)),
                 Is.EqualTo("A P C1 C2 Q B"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base removes the replaced element before the layout commit runs the
+        // insertion effect. Making ChildListWrites.PlanPlacements apply no removal reddens it.
+        [Test]
+        public void Given_AComponentReplacingAnElement_When_ItsInsertionEffectRuns_Then_TheElementIsGone()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(Replaces)));
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(true);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("ins:old-gone"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base runs this effect at the layout commit, behind the z-* mount.
+        // Dropping the KeepBatchOrder call in ChildListWrites.RecordTurnEnd reddens it.
+        [Test]
+        public void Given_AStackedComponentMountedIntoAMountedElement_When_ItsInsertionEffectRuns_Then_ItFindsItsElement()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(MountsStacked)));
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(true);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("ins:Z:attached"));
+        }
+
+        [Test]
+        public void Given_StrictMode_When_AStackedElementWithARefMounts_Then_TheRefIsDetachedAndAttachedAgain()
+        {
+            // Arrange
+            var log = new EventLog();
+            FiberStrictMode.Enabled = true;
+
+            // Act
+            using var mounted = _renderer.Mount(log.Provide(V.Component(StrictStacked)));
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("ref:Z ref-x:Z ref:Z"));
         }
 
         [Test]
