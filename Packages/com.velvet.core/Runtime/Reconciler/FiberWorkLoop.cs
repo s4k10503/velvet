@@ -995,6 +995,7 @@ namespace Velvet
                     // would otherwise leak its own +-1 into this fiber's delta exactly like
                     // FiberCommitWork.ReconcileOwnRows's own measurement — see
                     // LogicalMountPointChildCount.
+                    resumeContext.HostCommit.CatchUpWithTarget(fiber);
                     var slice = new FiberCommitWork.RowCountWindow(fiber);
                     fiber.Reconciler.ContinueReconcileWork(fiber.PendingReconcileBudgetMs);
                     resumeContext.HostCommit.CloseRows(fiber, slice);

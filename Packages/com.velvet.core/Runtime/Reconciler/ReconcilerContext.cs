@@ -560,14 +560,20 @@ namespace Velvet
         // the ranges behind are recorded without the other code's row too, and ShiftBehind compares the two. None where
         // an end is no longer a row of the target, whose index is not the range's.
         internal static PortalRangeDrift DriftOf(PortalSlotInfo recorded)
+            => TryDriftOf(recorded, out var drift) ? drift : default;
+
+        // False where the range has no rows to read it from.
+        internal static bool TryDriftOf(PortalSlotInfo recorded, out PortalRangeDrift drift)
         {
+            drift = default;
+            if (recorded.First == null) return false;
             var read = Resolve(recorded);
             var target = recorded.Target!;
             var endsAreRows = ReferenceEquals(ChildListWrites.RowAt(target, read.SlotStart), read.First)
                 && ReferenceEquals(ChildListWrites.RowAt(target, read.SlotStart + read.SlotLength - 1), read.Last);
-            return endsAreRows
-                ? new PortalRangeDrift(read.SlotStart - recorded.SlotStart, read.SlotLength - recorded.SlotLength)
-                : default;
+            if (!endsAreRows) return false;
+            drift = new PortalRangeDrift(read.SlotStart - recorded.SlotStart, read.SlotLength - recorded.SlotLength);
+            return true;
         }
 
         // The range as it stands for a patch that is about to change its rows, which nothing reads as anchored
