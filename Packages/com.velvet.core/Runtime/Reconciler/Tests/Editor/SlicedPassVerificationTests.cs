@@ -126,6 +126,28 @@ namespace Velvet.Tests
             Assert.That(fiber.HasPendingReconcileWorkForTest() ? _drifts : -1, Is.Zero);
         }
 
+        // GREEN_ON_BASE(characterization): the base reports the drift at the slice that follows it. Drop the
+        // comparison where the wave ends and the pass that finishes a component's walk reports nothing.
+        [Test]
+        public void Given_AParkedComponentPassWhoseContainerDrifted_When_TheWalkFinishes_Then_TheDriftIsReported()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(Rows, key: "rows"));
+            var fiber = s_fiber;
+            s_rowCount = 40;
+            fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
+            fiber.FlushStateWithTinyBudgetForTest();
+            MoveAnInteriorRow(_root);
+            LogAssert.Expect(LogType.Assert, new Regex(Drift));
+            Application.logMessageReceived += CountDrift;
+
+            // Act
+            fiber.DrainTimeSlicedReconcileForTest();
+
+            // Assert
+            Assert.That(_drifts, Is.EqualTo(1));
+        }
+
         [Test]
         public void Given_AForeignWriteTheProbesSee_When_AParkedPassEnds_Then_ItIsReported()
         {
