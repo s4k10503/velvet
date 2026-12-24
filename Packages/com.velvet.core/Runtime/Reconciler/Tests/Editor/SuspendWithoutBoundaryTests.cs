@@ -77,6 +77,7 @@ namespace Velvet.Tests
             s_selfSetOwn = default;
             s_tickedSetKey = default;
             s_ownKeyRenders = 0;
+            s_ownKeySetOther = default;
             s_tickedSetTick = default;
             s_showSetShow = default;
             s_pairSetA = default;
@@ -966,8 +967,9 @@ namespace Velvet.Tests
             s_tickedSetTick.Invoke(1);
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
-            // Assert — the parent's label is read beside the count, since a parent that never rendered renders no child
-            Assert.That((s_ownKeyRenders - renders, _root.Q<Label>("parent").text), Is.EqualTo((0, "parent:1")));
+            // Assert — the count is read only beside the parent's new label, since a parent that never rendered renders
+            // no child
+            Assert.That(_root.Q<Label>("parent").text == "parent:1" ? s_ownKeyRenders - renders : -1, Is.EqualTo(0));
         }
 
         // GREEN_ON_BASE(characterization): as the case above, for a boundary that keeps its content.
@@ -985,7 +987,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That((s_ownKeyRenders - renders, _root.Q<Label>("parent").text), Is.EqualTo((0, "parent:1")));
+            Assert.That(_root.Q<Label>("parent").text == "parent:1" ? s_ownKeyRenders - renders : -1, Is.EqualTo(0));
         }
 
         [Test]
@@ -1000,6 +1002,25 @@ namespace Velvet.Tests
             // Act
             s_indicatorStart.Invoke(() => s_tickedSetTick.Invoke(1));
             mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(_root.Q<Label>("parent").text, Is.EqualTo("parent:0"));
+        }
+
+        [Test]
+        public void Given_AMemoizedComponentSuspendedUrgentlyAndThenInATransition_When_ItsParentUpdatesUrgently_Then_NothingCommits()
+        {
+            // Arrange — the transition's render folds the urgent update too, and suspends on it again
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            using var mounted = V.Mount(_root, V.Component(TransitionKeyHostRender, key: "transition-host"));
+            s_tickedSetKey.Invoke(1);
+            mounted.FlushStateForTest();
+            s_indicatorStart.Invoke(() => s_ownKeySetOther.Invoke(1));
+            mounted.FlushStateForTest();
+
+            // Act
+            s_tickedSetTick.Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
             Assert.That(_root.Q<Label>("parent").text, Is.EqualTo("parent:0"));
@@ -2218,6 +2239,8 @@ namespace Velvet.Tests
             s_ownKeyRenders++;
             var (key, setKey) = Hooks.UseState(0);
             s_tickedSetKey = setKey;
+            var (_, setOther) = Hooks.UseState(0);
+            s_ownKeySetOther = setOther;
             var value = Hooks.Use<int>(_ => key == 0
                 ? VelvetTask.FromResult(0)
                 : (s_source = new VelvetTaskCompletionSource<int>()).Task, key);
@@ -2225,6 +2248,7 @@ namespace Velvet.Tests
         }
 
         private static int s_ownKeyRenders;
+        private static StateUpdater<int> s_ownKeySetOther;
 
         [Component]
         private static VNode TransitionKeyHostRender()

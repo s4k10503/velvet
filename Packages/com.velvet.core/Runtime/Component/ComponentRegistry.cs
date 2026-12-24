@@ -277,7 +277,9 @@ namespace Velvet
 
         private static bool RendersSuspendedLane(ComponentFiber fiber)
             => FiberLane.Renders(FiberWorkLoop.RenderLane,
-                fiber.SuspendedInTransition ? FiberUpdatePriority.Transition : FiberUpdatePriority.Normal);
+                fiber.SuspendedInTransition && !fiber.SuspendedUrgently
+                    ? FiberUpdatePriority.Transition
+                    : FiberUpdatePriority.Normal);
 
         private ComponentFiber CreateAndMountFiber(ComponentNode node, object identity, in FiberMountSite site)
         {
