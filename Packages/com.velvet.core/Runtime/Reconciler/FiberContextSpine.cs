@@ -23,7 +23,7 @@ namespace Velvet
     // for its children.
     // The registry's key narrows the reconstruction to the positions this fiber could occupy; it does
     // not on its own name which one, since it answers at every container holding that position.
-    // IsInSpineChildContainer owns what separates them. Both walkers derive every key through
+    // MatchesInlineSpineChild owns what separates them. Both walkers derive every key through
     // FiberKeying so the two stay in lockstep by construction.
     internal readonly struct FiberContextSpine
     {
@@ -63,7 +63,7 @@ namespace Velvet
             // Both are therefore constants of one edge rather than readings of where the descent has
             // got to, so the key resolves SpineChild at a branch of the walk holding its position whichever
             // container that branch is in.
-            // Where another child of Ancestor holds that key in another container, IsInSpineChildContainer
+            // Where another child of Ancestor holds that key in another container, MatchesInlineSpineChild
             // separates the branches.
             internal VisualElement? PortalScope { get; init; }
             internal VisualElement? Container { get; init; }
@@ -82,6 +82,8 @@ namespace Velvet
             // range gave it.
             internal bool RootSlotUnknown { get; init; }
             internal ElementTrail Trail { get; init; }
+            // Whether Push puts the stamp on where the edge does not place SpineChild.
+            internal bool StampStandsIn { get; init; }
         }
 
         // The element nodes the walk is inside, outermost first. Expanded says whether the reconcile of the array a
@@ -91,10 +93,13 @@ namespace Velvet
         {
             internal readonly List<(long SlotPath, int NodeIndex, bool Expanded)> Elements = new();
             internal bool Expanded;
+            // Set for the second walk of an array, which takes the first branch the key matches.
+            internal bool FirstMatch;
 
             internal void Reset(VNode?[]? walked)
             {
                 Elements.Clear();
+                FirstMatch = false;
                 Expanded = walked != null && GeneralPathReconciler.NeedsExpansion(walked);
             }
         }
@@ -217,6 +222,7 @@ namespace Velvet
                         RootSlot = rootSlot,
                         RootSlotUnknown = detached.RootProviderChildrenStartAtWalkRoot,
                         Trail = s_trail,
+                        StampStandsIn = placed && stampHoldsThisEdge,
                     };
                     var detachedMark = pushed.Count;
                     FallBackUnlessPlaced(
@@ -250,11 +256,11 @@ namespace Velvet
                     RootContainer = ancestor.MountPoint,
                     RootSlot = ancestor.MountSlotStart,
                     Trail = s_trail,
+                    StampStandsIn = stampHoldsThisEdge,
                 };
                 var mark = pushed.Count;
-                s_trail.Reset(tree);
                 FallBackUnlessPlaced(
-                    tree is { Length: > 0 } && PushEnclosingProviders(tree, FiberKeying.WalkRoot, in walk),
+                    tree is { Length: > 0 } && PushFromArray(tree, singleRenderedNode: false, in walk),
                     in walk, mark, stampHoldsThisEdge ? stamp : null, ref rawPushedKeys);
             }
 
@@ -317,10 +323,19 @@ namespace Velvet
             if (nodes is not { Length: > 0 }) return false;
             // A VirtualList item is one rendered node rather than a reconciled child array.
             var walked = detached.RootProviderChildrenStartAtWalkRoot ? nodes : FiberKeying.UnwrapLoneFragment(nodes);
-            walk.Trail.Reset(walked);
-            return PushEnclosingProviders(
-                walked, FiberKeying.WalkRoot, in walk,
-                detached.RootProviderChildrenStartAtWalkRoot);
+            return PushFromArray(walked, detached.RootProviderChildrenStartAtWalkRoot, in walk);
+        }
+
+        // Where no branch is placed and no stamp stands in, the array is walked again for the first branch the key
+        // matches. singleRenderedNode is a row's item node, which no array's reconcile expanded.
+        private static bool PushFromArray(VNode?[] walked, bool singleRenderedNode, in SpineWalk walk)
+        {
+            walk.Trail.Reset(singleRenderedNode ? null : walked);
+            if (PushEnclosingProviders(walked, FiberKeying.WalkRoot, in walk, singleRenderedNode)) return true;
+            if (walk.StampStandsIn) return false;
+            walk.Claims.Clear();
+            walk.Trail.FirstMatch = true;
+            return PushEnclosingProviders(walked, FiberKeying.WalkRoot, in walk, singleRenderedNode);
         }
 
         // Whether nothing in tree can push onto the cursor, so the walk of it would push nothing whichever child it
@@ -539,8 +554,13 @@ namespace Velvet
                 registry.InlineExplicitPositionKeyBoxes);
             var resolved = registry.TryGetFiberForInlineKey(
                 walk.Ancestor, slotKey, identity, walk.PortalScope, walk.Container);
-            return ReferenceEquals(resolved, walk.SpineChild)
-                && (!registry.SharesInlineKeyElsewhere(walk.SpineChild) || IsInSpineChildContainer(in walk));
+            if (!ReferenceEquals(resolved, walk.SpineChild)) return false;
+            // The container is read only where the node leaves the branch open: a row a parked pass has patched and
+            // not yet moved stands at another slot than the one the walk gives it.
+            var own = ReferenceEquals(component, walk.SpineChild.SourceNode);
+            return walk.Trail.FirstMatch
+                || !registry.SharesInlineKeyElsewhere(walk.SpineChild, own ? component : null)
+                || IsInSpineChildContainer(in walk);
         }
 
         // Whether the elements the walk is inside are the ones SpineChild's container is inside. Read outwards from the

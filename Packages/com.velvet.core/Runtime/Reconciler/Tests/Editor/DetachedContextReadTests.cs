@@ -32,6 +32,10 @@ namespace Velvet.Tests
         private static readonly ComponentContext<string> s_around = ComponentContext<string>.Create("around");
         private static readonly IReadOnlyList<string> s_oneItem = new[] { "row" };
         private static readonly IReadOnlyList<string> s_twoItems = new[] { "first", "second" };
+        private static readonly StateUpdater<int>[] s_orderedRowSetters = new StateUpdater<int>[3];
+        private static readonly string[] s_orderedRowReadings = new string[3];
+        private static StateUpdater<int> s_setOrderTurn;
+        private static ComponentFiber s_orderedRowsFiber;
         private static readonly Dictionary<int, string> s_rowReadings = new();
         private static readonly Dictionary<int, ComponentFiber> s_rowFibers = new();
         private static readonly MountOptions s_ignoringCaughtErrors = new() { OnCaughtError = (_, _) => { } };
@@ -414,6 +418,76 @@ namespace Velvet.Tests
 
             // Assert — null where the reader did not render.
             Assert.That(s_lastReading, Is.EqualTo("b2"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes a row's own node without reading where it stands.
+        // Dropping both the node test of MatchesInlineSpineChild and the single-node trail of PushFromArray
+        // reddens it.
+        [Test]
+        public void Given_RowsEachRootedInAProvider_When_TheSecondRowsReaderRendersAlone_Then_ItReadsItsRowsNewValue()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(ProviderRootRowsRender, key: "rows"));
+            RenderRange(mounted);
+            LayOutViewport(mounted);
+            s_setSecondValue.Invoke("2");
+            mounted.FlushStateForTest();
+            s_lastReading = null;
+
+            // Act
+            s_readerSetters[1].Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — null where the reader did not render.
+            Assert.That(s_lastReading, Is.EqualTo("second2"));
+        }
+
+        [Test]
+        public void Given_OneReaderNodeInRowsEachRootedInAProvider_When_TheSecondRowsReaderRendersAlone_Then_ItReadsItsRowsNewValue()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(SharedReaderProviderRootRowsRender, key: "rows"));
+            RenderRange(mounted);
+            LayOutViewport(mounted);
+            s_setSecondValue.Invoke("2");
+            mounted.FlushStateForTest();
+            s_lastReading = null;
+
+            // Act
+            s_readerSetters[1].Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — null where the reader did not render.
+            Assert.That(s_lastReading, Is.EqualTo("second2"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes a row's own node without reading where it stands.
+        // Having MatchesInlineSpineChild read the container wherever another row holds the key reddens it.
+        [Test]
+        public void Given_AKeyedReorderParkedWithARowPatchedAndNotMoved_When_ThatRowsReaderRendersAlone_Then_ItReadsTheRowsNewValue()
+        {
+            // Arrange — row 2 goes to the front, and the pass parks once it has patched it.
+            using var mounted = V.Mount(_root, V.Component(ReorderedRowsRender, key: "rows"));
+            s_setOrderTurn.Invoke(1);
+            s_orderedRowsFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
+            s_orderedRowsFiber.FlushStateWithTinyBudgetForTest();
+            for (var slice = 0; slice < 100 && s_orderedRowReadings[2] == "2v0"; slice++)
+            {
+                FiberWorkLoop.ContinueReconcile(s_orderedRowsFiber);
+            }
+            var order = string.Join(",", _root.Query<VisualElement>(className: "ordered-row").ToList()
+                .ConvertAll(row => row.name));
+            var notArranged = !s_orderedRowsFiber.HasPendingReconcileWorkForTest() ? "the pass did not park"
+                : order != "row0,row1,row2" ? "the rows had moved: " + order
+                : null;
+            s_orderedRowReadings[2] = null;
+
+            // Act
+            s_orderedRowSetters[2].Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — an arrangement that fell short reads as what it missed.
+            Assert.That(notArranged ?? s_orderedRowReadings[2], Is.EqualTo("2v1"));
         }
 
         [Test]
@@ -880,6 +954,54 @@ namespace Velvet.Tests
                 .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers[scrollView], 200f);
 
         #region Components
+
+        [Component(Compiler = false)]
+        private static VNode ProviderRootRowsRender()
+        {
+            var (turn, setTurn) = Hooks.UseState("1");
+            s_setSecondValue = setTurn;
+            return V.VirtualList(s_twoItems, item => item, itemHeight: 50f,
+                renderer: item => V.Provider(s_theme, item + turn, new VNode[] { V.Component(LastReaderRender) }),
+                overscan: 0);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode SharedReaderProviderRootRowsRender()
+        {
+            var (turn, setTurn) = Hooks.UseState("1");
+            s_setSecondValue = setTurn;
+            var reader = V.Component(LastReaderRender);
+            return V.VirtualList(s_twoItems, item => item, itemHeight: 50f,
+                renderer: item => V.Provider(s_theme, item + turn, new VNode[] { reader }), overscan: 0);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ReorderedRowsRender()
+        {
+            s_orderedRowsFiber = FiberAmbientStack.Current;
+            var (turn, setTurn) = Hooks.UseState(0);
+            s_setOrderTurn = setTurn;
+            var ids = turn == 0 ? new[] { 0, 1, 2 } : new[] { 2, 0, 1 };
+            var rows = new VNode[ids.Length];
+            for (var i = 0; i < ids.Length; i++)
+            {
+                var id = ids[i];
+                rows[i] = V.Div(key: "row" + id, name: "row" + id, className: "ordered-row", children: new VNode[]
+                {
+                    V.Provider(s_theme, id + "v" + turn, new VNode[] { V.Component(OrderedRowReaderRender, id) }),
+                });
+            }
+            return V.Fragment(rows);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode OrderedRowReaderRender(int id)
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_orderedRowSetters[id] = setTick;
+            s_orderedRowReadings[id] = Hooks.UseContext(s_theme);
+            return V.Label(text: s_orderedRowReadings[id] + tick);
+        }
 
         [Component(Compiler = false)]
         private static VNode HostOfPortalRowsRender()

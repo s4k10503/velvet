@@ -45,7 +45,7 @@ namespace Velvet
         // FiberRenderer.Dispose recursively triggers disposal during descendant cleanup).
         private readonly Dictionary<ComponentFiber, HashSet<ComponentFiber>> _parentToInlineFibers = new();
         // How many inline fibers a parent holds at one Portal scope, position key and identity, whichever container
-        // each reconciles into: FiberContextSpine finds a spine child by that key, and tells them apart by container.
+        // each reconciles into: FiberContextSpine finds a spine child by that key, and tells them apart by node and container.
         private readonly Dictionary<(ComponentFiber parentFiber, VisualElement? portalScope, object? positionKey, object identity), int>
             _inlineKeyCounts = new();
         // Inline fibers by the container their rows share, whatever fiber or Portal placed them there:
@@ -655,8 +655,8 @@ namespace Velvet
         }
 
         // Whether another inline child of fiber's parent is registered at fiber's Portal scope, position key and
-        // identity in another container.
-        internal bool SharesInlineKeyElsewhere(ComponentFiber fiber)
+        // identity in another container, and, where node is given, with node as the node it was last reached by.
+        internal bool SharesInlineKeyElsewhere(ComponentFiber fiber, VNode? node)
         {
             if (!_inlineFiberToKey.TryGetValue(fiber, out var key) || key.parentFiber == null) return false;
             if (!_inlineKeyCounts.TryGetValue((key.parentFiber, key.portalScope, key.positionKey, key.identity), out var count)
@@ -672,7 +672,7 @@ namespace Velvet
                 {
                     continue;
                 }
-                return true;
+                if (node == null || ReferenceEquals(sibling.SourceNode, node)) return true;
             }
             return false;
         }
