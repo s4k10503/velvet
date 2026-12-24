@@ -234,6 +234,7 @@ namespace Velvet
             if (asset != null)
             {
                 element.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(asset));
+                StyleInheritedTransition.ClassWrote(element, "-unity-font-definition");
                 InlineFontLedger.Wrote(element, asset, author);
                 bold = residualBold;
                 ital = residualItalic;
@@ -248,6 +249,7 @@ namespace Velvet
                         element.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(legacy));
                     }
 
+                    StyleInheritedTransition.ClassWrote(element, "-unity-font-definition");
                     InlineFontLedger.WroteFont(element, legacy, author);
                 }
                 else
@@ -272,6 +274,7 @@ namespace Velvet
             if (needStyle)
             {
                 element.style.unityFontStyleAndWeight = ComputeFontStyle(bold, ital);
+                StyleInheritedTransition.ClassWrote(element, "-unity-font-style");
             }
             else
             {

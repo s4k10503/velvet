@@ -459,6 +459,40 @@ namespace Velvet
 
         // LineBoxFontOwner's reading of the font an element's rules and parent give it beneath its inline value, as
         // UI Toolkit's own TextUtilities.GetFontAsset reads it.
+        // StyleInheritedTransition's reads of the inherited longhands UI Toolkit interpolates.
+        internal static readonly EngineMember ComputedStyleColor =
+            ReadProperty(UIElements, ComputedStyleType, "color", "UnityEngine.Color");
+
+        internal static readonly EngineMember ComputedStyleFontSize =
+            ReadProperty(UIElements, ComputedStyleType, "fontSize", "UnityEngine.UIElements.Length");
+
+        internal static readonly EngineMember ComputedStyleLetterSpacing =
+            ReadProperty(UIElements, ComputedStyleType, "letterSpacing", "UnityEngine.UIElements.Length");
+
+        internal static readonly EngineMember ComputedStyleWordSpacing =
+            ReadProperty(UIElements, ComputedStyleType, "wordSpacing", "UnityEngine.UIElements.Length");
+
+        internal static readonly EngineMember ComputedStyleUnityParagraphSpacing =
+            ReadProperty(UIElements, ComputedStyleType, "unityParagraphSpacing", "UnityEngine.UIElements.Length");
+
+        internal static readonly EngineMember ComputedStyleUnityTextOutlineColor =
+            ReadProperty(UIElements, ComputedStyleType, "unityTextOutlineColor", "UnityEngine.Color");
+
+        internal static readonly EngineMember ComputedStyleUnityTextOutlineWidth =
+            ReadProperty(UIElements, ComputedStyleType, "unityTextOutlineWidth", "System.Single");
+
+        internal static readonly EngineMember ComputedStyleTextShadow =
+            ReadProperty(UIElements, ComputedStyleType, "textShadow", "UnityEngine.UIElements.TextShadow");
+
+        internal static readonly EngineMember ComputedStyleVisibility =
+            ReadProperty(UIElements, ComputedStyleType, "visibility", "enum:UnityEngine.UIElements.Visibility");
+
+        internal static readonly EngineMember ComputedStyleUnityFontStyleAndWeight =
+            ReadProperty(UIElements, ComputedStyleType, "unityFontStyleAndWeight", "enum:UnityEngine.FontStyle");
+
+        internal static readonly EngineMember ComputedStyleUnityMaterial =
+            ReadProperty(UIElements, ComputedStyleType, "unityMaterial", "UnityEngine.UIElements.MaterialDefinition");
+
         internal static readonly EngineMember ComputedStyleUnityFontDefinition =
             ReadProperty(UIElements, ComputedStyleType, "unityFontDefinition", "UnityEngine.UIElements.FontDefinition");
 

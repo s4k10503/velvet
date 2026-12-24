@@ -1047,7 +1047,7 @@ namespace Velvet
 
         // Each property of each rule of a non-default stylesheet matching element (of any, where includeDefault), with the
         // sheet the rule sits in and the property's name. The matcher is cleared again however the walk ends.
-        private static System.Collections.Generic.IEnumerable<(object Sheet, object Property, string Name)>
+        internal static System.Collections.Generic.IEnumerable<(object Sheet, object Property, string Name)>
             AuthorProperties(VisualElement element, bool includeDefault = false)
         {
             s_clear!.Invoke(s_extractor, null);
@@ -1074,6 +1074,25 @@ namespace Velvet
                 // holding records is cleared by the next; clearing it here only lets go of them sooner.
                 s_clear.Invoke(s_extractor, null);
             }
+        }
+
+        internal static bool CanMatch => s_extractor != null;
+
+        // Whether the declaration is the inherit or unset keyword, which leaves an inherited property inherited. False
+        // where it cannot be read.
+        internal static bool IsInheritKeyword(object sheet, object property)
+        {
+            if (s_values == null || s_valueKind == null || s_readKeyword == null)
+            {
+                return false;
+            }
+            var values = (Array)s_values.GetValue(property);
+            if (values.Length != 1 || s_valueKind.GetValue(values.GetValue(0)).ToString() != "Keyword")
+            {
+                return false;
+            }
+            var keyword = s_readKeyword.Invoke(sheet, new[] { values.GetValue(0) }).ToString();
+            return keyword == "Inherit" || keyword == "Unset";
         }
 
         // Whether every value of property reads as zero or initial, which draws no border.
