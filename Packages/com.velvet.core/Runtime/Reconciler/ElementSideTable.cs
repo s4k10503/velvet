@@ -88,7 +88,6 @@ namespace Velvet
             {
                 var count = _map.Count;
                 _map[element] = value;
-                // MUTANT_SURVIVES(equivalent): marking a bit already set changes nothing; the test spares a lookup.
                 if (_map.Count != count) _owner?.Mark(element, _bit);
             }
         }
