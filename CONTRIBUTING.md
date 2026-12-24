@@ -1636,9 +1636,9 @@ dispatched by hand onto the head, for one — waits for the next of those events
 dispatch.
 
 A completed run whose head is no longer the pull request's is left to the newer head's runs, and a head
-on a fork is refused, as `settle.py` refuses one by hand. A hand-off reaches a pull request based on a
-maintenance line only where that line holds the workflow: the pull request events run the workflow
-file the base branch holds. A completed run's merge job reaches the pull request either way.
+on a fork is refused, as `settle.py` refuses one by hand, and a fork's pull request event hands nothing off. A hand-off reaches a pull request based on a
+maintenance line only where the pull request's merge commit holds the workflow, which is the file a
+pull request event runs. A completed run's merge job reaches the pull request either way.
 
 The merge is made with the `AUTOMERGE_TOKEN` secret rather than the workflow's own token, because a
 merge made with `GITHUB_TOKEN` starts no workflow: `main` would get no push run for it, and the
