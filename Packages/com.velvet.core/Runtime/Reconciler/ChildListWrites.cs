@@ -1454,16 +1454,18 @@ namespace Velvet
         // change and rebuilt silently, since nothing tells a write Velvet made to a panel's root from the engine
         // clearing it when the panel goes.
         [Conditional("UNITY_ASSERTIONS")]
-        internal static void BeginPass() => Verify(carried: true);
+        internal static void BeginPass() => Verify(carried: true, parked: false);
 
         // The end of a top-level pass: every container its writes reached, as a write's source container or its
         // destination, is compared with its model, child for child and kind for kind. One a foreign change was
         // announced for is rebuilt silently. A difference is reported and the model rebuilt. Never throws, and never
-        // runs per op.
+        // runs per op. Where the pass parked its walk, the containers are only probed, compared whole where a probe
+        // disagrees, and kept for the pass that ends unparked: comparing them whole at every slice costs the walk the
+        // square of the child count.
         [Conditional("UNITY_ASSERTIONS")]
-        internal static void VerifyTouched() => Verify(carried: false);
+        internal static void VerifyTouched(bool parked = false) => Verify(carried: false, parked);
 
-        private static void Verify(bool carried)
+        private static void Verify(bool carried, bool parked)
         {
             if (s_open > 0) return;
             foreach (var container in s_touched)
@@ -1475,6 +1477,7 @@ namespace Velvet
                     Fill(rows, container);
                     continue;
                 }
+                if (parked && Agrees(rows, container, -1)) continue;
                 var difference = Compare(rows, container);
                 if (difference == null) continue;
                 UnityEngine.Debug.LogAssertion(
@@ -1482,7 +1485,7 @@ namespace Velvet
                 rows.Clear();
                 Fill(rows, container);
             }
-            s_touched.Clear();
+            if (!parked) s_touched.Clear();
         }
 
         private static string Describe(VisualElement element)

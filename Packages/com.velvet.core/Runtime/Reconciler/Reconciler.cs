@@ -362,7 +362,7 @@ namespace Velvet
             if (!_ctx.WaveRecords)
             {
                 FinishPass(reconciledInto, walked);
-                ChildListWrites.VerifyTouched();
+                ChildListWrites.VerifyTouched(parked: IsParked);
                 return;
             }
             if (_ctx.PendingHostPlaceholders.Count == 0)
@@ -372,10 +372,11 @@ namespace Velvet
             }
             FiberWave.KeepBatchOrder(_ctx);
             _ctx.WaveRecords = false;
+            var parked = WaveParkedAWalk();
             try
             {
                 FinishPass(reconciledInto, walked, Owner);
-                ChildListWrites.VerifyTouched();
+                ChildListWrites.VerifyTouched(parked);
             }
             finally
             {
@@ -416,8 +417,19 @@ namespace Velvet
             _ctx.Pass.RunsTurnEnds = !_ctx.WaveKeepsBatchOrder;
             // MUTANT_SURVIVES(equivalent, literal): walked picks the signal a Portal's suspend ends a pass with.
             // FinishPass drops the suspend of a wave's pass that no root's render closes.
+            var parked = WaveParkedAWalk();
             FinishPass(reconciledInto: null, walked: true);
-            ChildListWrites.VerifyTouched();
+            ChildListWrites.VerifyTouched(parked);
+        }
+
+        // Read before the pass applies, which clears its segments.
+        private bool WaveParkedAWalk()
+        {
+            foreach (var segment in _ctx.Pass.Segments)
+            {
+                if (segment.Parked) return true;
+            }
+            return false;
         }
 
         private void TakeAbort()
