@@ -25,6 +25,7 @@ namespace Velvet.Tests
         private Reconciler _reconciler = null!;
         private VisualElement _root = null!;
         private int _drifts;
+        private IDisposable _mounted;
 
         [SetUp]
         public void SetUp()
@@ -35,16 +36,19 @@ namespace Velvet.Tests
             _drifts = 0;
             s_rowCount = 8;
             s_fiber = null;
+            _mounted = null;
         }
 
         [TearDown]
         public void TearDown()
         {
             Application.logMessageReceived -= CountDrift;
-            // A walk left parked keeps its drifted container for the next verification, which is another test's.
+            // A walk left parked keeps its drifted container for the next verification, which the unmount below and
+            // the next case both run.
             LogAssert.ignoreFailingMessages = true;
             ChildListWrites.VerifyTouched();
             LogAssert.ignoreFailingMessages = false;
+            _mounted?.Dispose();
             _reconciler.Dispose();
         }
 
@@ -134,7 +138,7 @@ namespace Velvet.Tests
         public void Given_AParkedComponentPassWhoseContainerDrifted_When_TheNextSliceWritesItAndParks_Then_TheDriftIsNotYetReported()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(Rows, key: "rows"));
+            _mounted = V.Mount(_root, V.Component(Rows, key: "rows"));
             var fiber = ParkAComponentWhileAppending();
             MoveAnInteriorRow(_root);
             var before = _root.childCount;
@@ -153,7 +157,7 @@ namespace Velvet.Tests
         public void Given_AParkedComponentPassWhoseContainerDrifted_When_TheWalkFinishes_Then_TheDriftIsReported()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(Rows, key: "rows"));
+            _mounted = V.Mount(_root, V.Component(Rows, key: "rows"));
             var fiber = ParkAComponentWhileAppending();
             MoveAnInteriorRow(_root);
             LogAssert.Expect(LogType.Assert, new Regex(Drift));
