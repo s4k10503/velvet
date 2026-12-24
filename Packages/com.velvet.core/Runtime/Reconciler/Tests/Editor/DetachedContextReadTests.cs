@@ -35,6 +35,7 @@ namespace Velvet.Tests
         private static readonly StateUpdater<int>[] s_orderedRowSetters = new StateUpdater<int>[3];
         private static readonly string[] s_orderedRowReadings = new string[3];
         private static int s_orderTurn;
+        private static VNode s_hoistedReader;
         private static ComponentFiber s_orderedRowsFiber;
         private static readonly Dictionary<int, string> s_rowReadings = new();
         private static readonly Dictionary<int, ComponentFiber> s_rowFibers = new();
@@ -489,6 +490,40 @@ namespace Velvet.Tests
 
             // Assert — an arrangement that fell short reads as what it missed.
             Assert.That(notArranged ?? s_orderedRowReadings[2], Is.EqualTo("2v1"));
+        }
+
+        // GREEN_ON_BASE(characterization): with no stamp the base takes the first branch the key matches, which is
+        // the reader's own row here. Comparing the row's slot in the panel while its pass is parked reddens the
+        // patched row's case.
+        [TestCase(1, "Bv1")]
+        [TestCase(0, "Av0")]
+        public void Given_OneHoistedReaderNodeInTwoRowsParkedMidReorder_When_OneRowsReaderRendersAlone_Then_ItReadsItsRowsValue(
+            int reader, string expected)
+        {
+            // Arrange — row B goes to the front, and the pass parks once it has patched it, with row A still to patch.
+            s_orderTurn = 0;
+            s_hoistedReader = V.Component(LastReaderRender);
+            using var mounted = V.Mount(_root, V.Component(HoistedReaderRowsRender, key: "rows"));
+            s_orderTurn = 1;
+            s_orderedRowsFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
+            s_orderedRowsFiber.FlushStateWithTinyBudgetForTest();
+            for (var slice = 0; slice < 100 && _root.Q("rowB").Q<Label>().text == "Bv00"; slice++)
+            {
+                FiberWorkLoop.ContinueReconcile(s_orderedRowsFiber);
+            }
+            var rows = _root.Query<VisualElement>(className: "ordered-row").ToList();
+            var standing = string.Join(",", rows.ConvertAll(row => row.name + ":" + row.Q<Label>().text));
+            var notArranged = !s_orderedRowsFiber.HasPendingReconcileWorkForTest() ? "the pass did not park"
+                : standing != "rowA:Av00,rowB:Bv10" ? "the rows stood as " + standing
+                : null;
+            s_lastReading = null;
+
+            // Act
+            s_readerSetters[reader].Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — an arrangement that fell short reads as what it missed.
+            Assert.That(notArranged ?? s_lastReading, Is.EqualTo(expected));
         }
 
         [Test]
@@ -989,6 +1024,24 @@ namespace Velvet.Tests
                 rows[i] = V.Div(key: "row" + id, name: "row" + id, className: "ordered-row", children: new VNode[]
                 {
                     V.Provider(s_theme, id + "v" + turn, new VNode[] { V.Component(OrderedRowReaderRender, id) }),
+                });
+            }
+            return V.Fragment(rows);
+        }
+
+        // One reader node instance, kept across renders, in every row.
+        [Component(Compiler = false)]
+        private static VNode HoistedReaderRowsRender()
+        {
+            s_orderedRowsFiber = FiberAmbientStack.Current;
+            var turn = s_orderTurn;
+            var ids = turn == 0 ? new[] { "A", "B" } : new[] { "B", "A" };
+            var rows = new VNode[ids.Length];
+            for (var i = 0; i < ids.Length; i++)
+            {
+                rows[i] = V.Div(key: "row" + ids[i], name: "row" + ids[i], className: "ordered-row", children: new VNode[]
+                {
+                    V.Provider(s_theme, ids[i] + "v" + turn, new[] { s_hoistedReader }),
                 });
             }
             return V.Fragment(rows);

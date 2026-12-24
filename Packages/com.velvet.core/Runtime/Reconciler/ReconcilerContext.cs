@@ -2105,6 +2105,17 @@ namespace Velvet
         // carries what it swaps to the parked diff.
         internal Dictionary<object, VisualElement> ParkedDiffParents { get; } = new();
 
+        // ChildReconciler.ParkedSlotOf, asked of every parked diff.
+        internal int ParkedSlotOf(VisualElement parent, VisualElement row)
+        {
+            foreach (var parked in ParkedDiffParents.Keys)
+            {
+                var slot = (parked as ChildReconciler)?.ParkedSlotOf(parent, row) ?? -1;
+                if (slot >= 0) return slot;
+            }
+            return -1;
+        }
+
         internal bool IsParkedParent(VisualElement parent)
         {
             foreach (var parked in ParkedDiffParents.Values)

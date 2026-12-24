@@ -555,8 +555,7 @@ namespace Velvet
             var resolved = registry.TryGetFiberForInlineKey(
                 walk.Ancestor, slotKey, identity, walk.PortalScope, walk.Container);
             if (!ReferenceEquals(resolved, walk.SpineChild)) return false;
-            // The container is read only where the node leaves the branch open: a row a parked pass has patched and
-            // not yet moved stands at another slot than the one the walk gives it.
+            // The container is read only where the node leaves the branch open.
             var own = ReferenceEquals(component, walk.SpineChild.SourceNode);
             return walk.Trail.FirstMatch
                 || !registry.SharesInlineKeyElsewhere(walk.SpineChild, own ? component : null)
@@ -587,7 +586,10 @@ namespace Velvet
                 }
                 else if (i > 0 || !walk.RootSlotUnknown)
                 {
-                    var slot = ChildListWrites.ToLogical(parent, ChildListWrites.PhysicalIndexOf(parent, row));
+                    var parked = ctx.ParkedSlotOf(parent, row);
+                    var slot = parked >= 0
+                        ? parked
+                        : ChildListWrites.ToLogical(parent, ChildListWrites.PhysicalIndexOf(parent, row));
                     if (slot != nodeIndex + (i == 0 ? walk.RootSlot : 0)) return false;
                 }
                 container = parent;
