@@ -1239,8 +1239,8 @@ namespace Velvet
             first?.Throw();
         }
 
-        // The last op that runs code able to see where a row is. Placing behind it would show nothing, so the inserts
-        // there keep their recorded places. A patch does not count: it applies ahead of those inserts either way.
+        // The last op here that runs effects, cleanups, a ref's detach or a presence's write. A placement behind it keeps
+        // the inserts' recorded places. A patch is not counted: one recorded ahead of those inserts applies without the rows.
         private static int LastObserver(ReconcilePass pass)
         {
             if (pass.LastObserver is { } known) return known;
