@@ -1,3 +1,4 @@
+using System;
 #nullable enable
 using System.Collections.Generic;
 using UnityEngine.UIElements;
@@ -40,6 +41,8 @@ namespace Velvet
             internal bool ViaHierarchy;
             // What a Presence runs.
             internal System.Action? Write;
+            // Whether a FiberEnd places its component's rows (ChildListWrites.RecordTurnEnd).
+            internal bool Placement;
         }
 
         internal readonly List<Op> Ops = new();
@@ -56,6 +59,18 @@ namespace Velvet
         internal readonly HashSet<VisualElement> Created = new();
         // The containers a recorded removal threw out of with its row still in place (ChildListWrites.LiveIndex).
         internal readonly HashSet<VisualElement> Shifted = new();
+        // The containers an op was applied to ahead of its recorded place (ChildListWrites.WriteOutOfOrder).
+        internal readonly HashSet<VisualElement> PlacedAhead = new();
+        // Read off the ops at an apply's first placement (ChildListWrites.PlanPlacements): each placed component's
+        // inserts, and the rows whose inserts have yet to apply.
+        internal readonly Dictionary<ComponentFiber, List<int>> PlacementRows = new();
+        internal readonly HashSet<VisualElement> Waiting = new();
+        internal bool PlacementsPlanned;
+        // Read off the ops at an apply's first placement turn (ChildListWrites.LastObserver).
+        internal int? LastObserver;
+        internal readonly Dictionary<VisualElement, PlacementAnchors> Anchors = new();
+        // The rows of the recorded deletions whose teardowns have not run.
+        internal readonly HashSet<VisualElement> AwaitingTeardown = new();
 
         // Where a wave records several roots' renders into the pass: the index of the first op each run belongs to, and
         // the fiber whose render recorded it, with whether that render ended with its diff parked. Apply files a failed op
@@ -165,5 +180,88 @@ namespace Velvet
         }
 
         internal void Drop() => Journal.Abandon();
+    }
+
+    // Where the model has each row of a container written out of the recorded order, and which of those rows are in
+    // place, so that an insert finds the one it goes ahead of without searching the model, and, while a list fills,
+    // without searching the live list.
+    internal sealed class PlacementAnchors
+    {
+        private readonly VisualElement _container;
+        private readonly VisualElement[] _rows;
+        private readonly Dictionary<VisualElement, int> _at;
+        // A Fenwick tree over the model positions, counting the rows in place.
+        private readonly int[] _tree;
+        private int _inPlace;
+        // How far the last search landed from its count.
+        private int _skew;
+
+        internal PlacementAnchors(VisualElement container, ContainerRows rows, HashSet<VisualElement> waiting)
+        {
+            _container = container;
+            _rows = new VisualElement[rows.TotalCount];
+            rows.CopyTo(_rows);
+            _at = new Dictionary<VisualElement, int>(_rows.Length);
+            _tree = new int[_rows.Length + 1];
+            for (var i = 0; i < _rows.Length; i++)
+            {
+                var row = _rows[i];
+                _at[row] = i;
+                if (ReferenceEquals(row.hierarchy.parent, container) && !waiting.Contains(row)) Mark(i);
+            }
+        }
+
+        // The live index of the first row in place behind the child in the model, or the end where none is.
+        internal int IndexFor(VisualElement child)
+        {
+            var end = _container.hierarchy.childCount;
+            if (!_at.TryGetValue(child, out var position)) return end;
+            var ahead = 0;
+            for (var i = position + 1; i > 0; i -= i & -i) ahead += _tree[i];
+            return ahead == _inPlace ? end : LiveIndexOf(_rows[PositionOf(ahead + 1)], ahead);
+        }
+
+        internal void Placed(VisualElement child)
+        {
+            if (_at.TryGetValue(child, out var position)) Mark(position);
+        }
+
+        private void Mark(int position)
+        {
+            _inPlace++;
+            for (var i = position + 1; i < _tree.Length; i += i & -i) _tree[i]++;
+        }
+
+        // The model position of the rank-th row in place.
+        private int PositionOf(int rank)
+        {
+            var at = 0;
+            var step = 1;
+            while (step * 2 < _tree.Length) step *= 2;
+            for (; step > 0; step /= 2)
+            {
+                if (at + step >= _tree.Length || _tree[at + step] >= rank) continue;
+                at += step;
+                rank -= _tree[at];
+            }
+            return at;
+        }
+
+        // The rows in place ahead of this one are its index, short of the live rows not counted (a move or a teardown
+        // still to come), so the search starts there, corrected by what the last one was off by, and widens.
+        private int LiveIndexOf(VisualElement row, int counted)
+        {
+            var live = _container.hierarchy;
+            var from = Math.Clamp(counted + _skew, 0, live.childCount - 1);
+            for (var away = 0; away < live.childCount; away++)
+            {
+                var index = from + away;
+                if (index >= live.childCount || !ReferenceEquals(live[index], row)) index = from - away;
+                if (index < 0 || index >= live.childCount || !ReferenceEquals(live[index], row)) continue;
+                _skew = index - counted;
+                return index;
+            }
+            return live.childCount;
+        }
     }
 }

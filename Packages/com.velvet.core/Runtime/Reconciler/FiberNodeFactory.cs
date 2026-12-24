@@ -44,6 +44,9 @@ namespace Velvet
         {
             var element = CreateUnownedElement(node);
             var owner = _ctx.FiberStack.Current;
+#if UNITY_EDITOR
+            _ctx.StrictMounts.NoteCreated(_ctx, element, owner);
+#endif
             if (_ctx.WaveRecords && owner != null)
             {
                 _ctx.Pass.Owners[element] = (owner, _ctx.CurrentPortalPlaceholder, _ctx.Pass.PlaceBehindRecorded);

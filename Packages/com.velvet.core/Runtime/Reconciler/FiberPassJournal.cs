@@ -107,6 +107,9 @@ namespace Velvet
     internal sealed class FiberPassJournal
     {
         private readonly List<SuspenseRender> _hooks = new();
+        // The fibers of the first _indexed renders in _hooks, dropped wherever _hooks loses a render.
+        private readonly HashSet<ComponentFiber> _holding = new();
+        private int _indexed;
         private readonly List<SubsumedRender> _subsumed = new();
         // What each fiber and tenancy held before the pass first wrote it. The write sites are the setters of
         // ComponentFiber.MountSlotStart, MountSlotCount, PreviousTree, PendingOldTree, OwningPortalPlaceholder and
@@ -154,11 +157,15 @@ namespace Velvet
         // Whether a render of the fiber waits in the journal, whose hook state Close commits.
         internal bool Holds(ComponentFiber fiber)
         {
-            for (var i = _hooks.Count - 1; i >= 0; i--)
-            {
-                if (ReferenceEquals(_hooks[i].Fiber, fiber)) return true;
-            }
-            return false;
+            // Read as far as _hooks has grown, since a mount asks once for each component it places.
+            for (; _indexed < _hooks.Count; _indexed++) _holding.Add(_hooks[_indexed].Fiber);
+            return _holding.Contains(fiber);
+        }
+
+        private void Unindex()
+        {
+            _holding.Clear();
+            _indexed = 0;
         }
 
         // Called once the render has returned, so a render that threw is not in the journal: the catch that saw
@@ -234,6 +241,7 @@ namespace Velvet
             finally
             {
                 _hooks.Clear();
+                Unindex();
                 _subsumed.Clear();
                 _slots.Clear();
                 _shiftedRows.Clear();
@@ -272,6 +280,7 @@ namespace Velvet
                 DropStagedHandles(render.Fiber);
             }
             _hooks.RemoveRange(_hooksAtSegment, _hooks.Count - _hooksAtSegment);
+            Unindex();
             _subsumed.RemoveRange(_subsumedAtSegment, _subsumed.Count - _subsumedAtSegment);
         }
 

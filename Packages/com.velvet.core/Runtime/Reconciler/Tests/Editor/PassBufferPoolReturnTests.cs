@@ -76,7 +76,7 @@ namespace Velvet.Tests
             var context = mounted.Root.Reconciler.Context;
             var borrowed = context.BufferPool.RentCommitEntryList();
             context.BufferPool.ReturnCommitEntryList(borrowed);
-            context.PendingDrainLayoutEffects.Add((mounted.Root, false));
+            context.PendingDrainLayoutEffects.Add(mounted.Root);
 
             // Act
             FiberExecutionContextTestAccess.RunAsEntryForTest(() => FiberEffects.FlushDeferredDrainLayoutEffects(context));
@@ -103,9 +103,9 @@ namespace Velvet.Tests
             Assert.That(PoolHolds(pool, "_deferredEntryListPool", borrowed), Is.True);
         }
 
-        private static List<(ComponentFiber Fiber, bool IsMount)>[] OnTopInRentOrder(ReconcilerBufferPool pool, int count)
+        private static List<ComponentFiber>[] OnTopInRentOrder(ReconcilerBufferPool pool, int count)
         {
-            var lists = new List<(ComponentFiber Fiber, bool IsMount)>[count];
+            var lists = new List<ComponentFiber>[count];
             for (var i = 0; i < count; i++) lists[i] = pool.RentCommitEntryList();
             for (var i = count - 1; i >= 0; i--) pool.ReturnCommitEntryList(lists[i]);
             return lists;

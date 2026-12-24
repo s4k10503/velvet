@@ -678,7 +678,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, V.Component(PassiveCountingRender, key: "passive"));
             var context = mounted.Root.Reconciler.Context;
             using var settledPass = new Velvet.Reconciler(context);
-            context.DeferredInlineLayoutEffectFibers.Push((s_passiveCountingFiber, false, settledPass));
+            context.DeferredInlineLayoutEffectFibers.Push((s_passiveCountingFiber, settledPass));
 
             // Act — one drain, since the flush that loops would run a held effect in its second
             FiberExecutionContextTestAccess.RunAsEntryForTest(() =>

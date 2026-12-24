@@ -777,7 +777,7 @@ namespace Velvet
         FiberBatchScheduler IReconcilerBridge.SchedulerForController => _ctx.BatchScheduler;
 
         void IReconcilerBridge.HoldRowLayoutEffects()
-            => _ctx.HeldRowLayoutEffects.Push(new List<(ComponentFiber fiber, bool mountDoubleInvoke)>());
+            => _ctx.HeldRowLayoutEffects.Push(new List<ComponentFiber>());
 
         // The rows are placed, so their commits attach their elements' refs among their layout effects, as a
         // pass's commit does. A setup no held row owns is left to the commit that ends the range render

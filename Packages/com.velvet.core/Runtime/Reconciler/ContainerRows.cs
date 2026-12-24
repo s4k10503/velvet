@@ -148,6 +148,18 @@ namespace Velvet
             return block.Elements[inBlock];
         }
 
+        // One walk over the blocks, where ElementAt walks them again for each row.
+        internal void CopyTo(VisualElement[] rows)
+        {
+            var at = 0;
+            for (var b = 0; b < BlockCount; b++)
+            {
+                var block = BlockAt(b);
+                Array.Copy(block.Elements, 0, rows, at, block.Length);
+                at += block.Length;
+            }
+        }
+
         internal RowKind KindAt(int physical)
         {
             var block = BlockAtPhysical(physical, out var inBlock);

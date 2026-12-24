@@ -115,7 +115,7 @@ namespace Velvet
                 {
                     if (opensWave) FiberWave.End(context);
                 }
-                FiberEffects.CommitSubtreeEffects(fiber, mountDoubleInvoke: true);
+                FiberEffects.CommitSubtreeEffects(fiber);
             }
             finally
             {
@@ -153,8 +153,8 @@ namespace Velvet
             // reconcile entry drain it (LIFO = bottom-up) before its own layout-effect commit so the
             // root commits last.
             var mountContext = fiber.Reconciler!.Context;
-            mountContext.DeferredInlineLayoutEffectFibers.Push((fiber, IsMount: true, mountContext.CurrentPass));
-            FiberEffects.ScheduleRunEffects(fiber, mountDoubleInvoke: true);
+            mountContext.DeferredInlineLayoutEffectFibers.Push((fiber, mountContext.CurrentPass));
+            FiberEffects.ScheduleRunEffects(fiber);
         }
 
         // Synchronously re-renders an already-mounted inline fiber into the caller's batch pass and settles
@@ -184,12 +184,9 @@ namespace Velvet
             // effect and a paint-tick effect against a disposed fiber.
             var subsumedReconciler = fiber.Reconciler;
             if (subsumedReconciler == null) return;
-            // Update commit: drain side runs prior cleanup + new setup (deps-comparing) without
-            // the Editor-only mount double-invoke. ScheduleRunEffects forwards the same flag so the
-            // passive (UseEffect) cleanup+setup pair fires at the next paint-tick.
             var subsumedContext = subsumedReconciler.Context;
-            subsumedContext.DeferredInlineLayoutEffectFibers.Push((fiber, IsMount: false, subsumedContext.CurrentPass));
-            FiberEffects.ScheduleRunEffects(fiber, mountDoubleInvoke: false);
+            subsumedContext.DeferredInlineLayoutEffectFibers.Push((fiber, subsumedContext.CurrentPass));
+            FiberEffects.ScheduleRunEffects(fiber);
             SettleSubsumedFiber(fiber);
         }
 

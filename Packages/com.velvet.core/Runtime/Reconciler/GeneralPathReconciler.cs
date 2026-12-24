@@ -903,6 +903,8 @@ namespace Velvet
             public long CurrentTurn;
             public ProviderPairTable? Providers;
             public ProviderPairTable? OldProvidersForPairing;
+            // Whether the walk is inside a Provider this pass mounts, which React places with everything in it.
+            public bool InNewProvider;
             public GeneralCommitState? Commit;
             // The fiber whose previous tree is being walked because it rendered nothing in this pass: a leaf it
             // emits is the node it committed, so CommitLeaf does not patch it onto its own element. Null while
@@ -966,6 +968,7 @@ namespace Velvet
                 CurrentTurn = 0;
                 Providers = null;
                 OldProvidersForPairing = null;
+                InNewProvider = false;
                 Commit = null;
                 ReusedOwner = null;
                 ReuseSuspended = 0;
@@ -1309,7 +1312,16 @@ namespace Velvet
                 {
                     var childPosition = FiberKeying.ProviderChild(
                         position, provider.Key, nodeIndex);
-                    ExpandInlineRecursive(walk, provider.Children, childPosition);
+                    var enclosingNew = walk.InNewProvider;
+                    walk.InNewProvider |= oldProvider == null;
+                    try
+                    {
+                        ExpandInlineRecursive(walk, provider.Children, childPosition);
+                    }
+                    finally
+                    {
+                        walk.InNewProvider = enclosingNew;
+                    }
                 }
             }
             finally
@@ -1690,7 +1702,7 @@ namespace Velvet
             }
             RecordTurn(walk.Commit, fiber, 0);
             ExpandFiberTree(walk, fiber, tree, component, position, nodeIndex);
-            ChildListWrites.RecordTurnEnd(fiber);
+            ChildListWrites.RecordTurnEnd(fiber, placed: !walk.InNewProvider);
         }
 
         private void ExpandFiberTree(

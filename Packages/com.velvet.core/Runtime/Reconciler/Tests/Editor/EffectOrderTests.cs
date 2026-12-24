@@ -274,8 +274,8 @@ namespace Velvet.Tests
         [Test]
         public void Given_Siblings_When_ParentReRenders_Then_LayoutEffectsCommitLeftToRight()
         {
-            // The update-commit path drains effects post-order with the per-fiber IsMount flag false; a left-to-
-            // right sibling order must hold here too, not only on the mount path.
+            // The update-commit path drains effects post-order too; a left-to-right sibling order must hold here, not
+            // only on the mount path.
             // Arrange
             using var mounted = V.Mount(_root, V.Component(RenderSiblingParentVar, key: "parent"));
             s_log.Clear();
@@ -503,6 +503,8 @@ namespace Velvet.Tests
 
         #region StrictMode double-invoke
 
+        // GREEN_ON_BASE(characterization): the base doubles a mount's layout effect too. Emptying StrictMounts.Run
+        // reddens it: the setup then runs once.
         [Test]
         public void Given_StrictMode_When_Mounted_Then_LayoutEffectDoubleInvokesSetupCleanupSetup()
         {
@@ -511,19 +513,24 @@ namespace Velvet.Tests
 
             // Act
             using var mounted = V.Mount(_root, V.Component(ReexpansionParentRender, key: "parent"));
+            mounted.FlushEffectsForTest();
 
             // Assert
             Assert.That((s_reexpansionChildLayoutSetupCount, s_reexpansionChildLayoutCleanupCount), Is.EqualTo((2, 1)),
                 "A StrictMode mount runs setup, cleanup, setup (setup count 2, cleanup count 1)");
         }
 
+        // GREEN_ON_BASE(characterization): the base doubles nothing on an update either. Dropping the
+        // !fiber.HasCommitted term where FiberEffects records a mounted fiber for StrictMode reddens it: the update
+        // is then doubled as a mount is.
         [Test]
         public void Given_StrictMode_When_ParentReRenderReexpandsChild_Then_LayoutEffectRunsCleanupSetupOnce()
         {
-            // The update-commit path carries IsMount=false per fiber, so re-expansion must not double-invoke.
+            // The child an update re-expands was mounted by an earlier commit, so re-expansion must not double-invoke.
             // Arrange
             FiberStrictMode.Enabled = true;
             using var mounted = V.Mount(_root, V.Component(ReexpansionParentRender, key: "parent"));
+            mounted.FlushEffectsForTest();
             // Isolate the update commit's contribution from the mount double-invoke asserted above.
             s_reexpansionChildLayoutSetupCount = 0;
             s_reexpansionChildLayoutCleanupCount = 0;
@@ -531,6 +538,7 @@ namespace Velvet.Tests
             // Act
             s_reexpansionParentSet.Invoke("b");
             mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
 
             // Assert
             Assert.That((s_reexpansionChildLayoutCleanupCount, s_reexpansionChildLayoutSetupCount), Is.EqualTo((1, 1)),

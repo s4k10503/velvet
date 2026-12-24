@@ -19,8 +19,7 @@ namespace Velvet.Tests
     /// component a walk's boundary removes runs only its teardown, its cleanups ahead of its element's ref detach; a
     /// render a suspend abandons promotes no deps; and a wave whose work the layout commit has to run keeps that
     /// commit's order, where it renders a component row after its host, parks or resumes a time-sliced render, mounts a
-    /// Portal, renders what a settle owes, or mounts a component holding insertion effects under one a commit has
-    /// taken.
+    /// Portal, or renders what a settle owes.
     /// </summary>
     [TestFixture]
     internal sealed class TurnEndOrderTests
@@ -316,7 +315,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base runs a mount's insertion effects once the wave's writes have applied.
-        // Making FiberWave.KeepBatchOrderForAPlacement return at once reddens it: the effect then runs at the component's
+        // Making ChildListWrites.PlaceRowsOf return at once reddens it: the effect then runs at the component's
         // turn, ahead of the insert that places its element, which React makes first where the component itself is what
         // its commit places: new under one that commit has taken, in an element the commit does not create.
         [Test]

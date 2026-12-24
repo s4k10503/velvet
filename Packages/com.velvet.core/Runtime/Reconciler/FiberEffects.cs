@@ -32,30 +32,30 @@ namespace Velvet
         // subtree, splitting DOM mutation from layout-effect commit) edits a single
         // site instead of three. Layout effects walk bottom-up so every
         // deferred descendant commits before this fiber's own layout effects.
-        internal static void CommitSubtreeEffects(ComponentFiber fiber, bool mountDoubleInvoke = false)
+        internal static void CommitSubtreeEffects(ComponentFiber fiber)
         {
             // Inside a wave (FiberWave), defer the effect commit to the wave's commit so all fibers' renders
             // (mutations) land before any layout effect runs (commit-phase order).
             var ctx = fiber.Reconciler?.Context;
             if (ctx is { DeferDrainLayoutEffects: true })
             {
-                ctx.PendingDrainLayoutEffects.Add((fiber, mountDoubleInvoke));
+                ctx.PendingDrainLayoutEffects.Add(fiber);
                 return;
             }
             // A fiber without a reconciler has been unmounted.
             if (ctx == null) return;
             if (ctx.HeldRowLayoutEffects.Count > 0)
             {
-                ctx.HeldRowLayoutEffects.Peek().Add((fiber, mountDoubleInvoke));
+                ctx.HeldRowLayoutEffects.Peek().Add(fiber);
                 return;
             }
-            CommitAsRoot(ctx, fiber, mountDoubleInvoke);
+            CommitAsRoot(ctx, fiber);
         }
 
-        private static void CommitAsRoot(ReconcilerContext ctx, ComponentFiber fiber, bool isMount)
+        private static void CommitAsRoot(ReconcilerContext ctx, ComponentFiber fiber)
         {
             var roots = ctx.BufferPool.RentCommitEntryList();
-            roots.Add((fiber, isMount));
+            roots.Add(fiber);
             try
             {
                 CommitLayoutBatch(ctx, fiber, roots);
@@ -81,17 +81,12 @@ namespace Velvet
         // refs it has not attached yet. A row a failed or disposed range discarded is unmounted, which cleared its
         // pending lists, and CommitLayoutBatch runs no setup of an unmounted fiber, so it runs nothing. The range's
         // caller commits the stranded work after.
-        internal static void CommitHeldRowLayoutEffects(
-            ReconcilerContext ctx, List<(ComponentFiber fiber, bool mountDoubleInvoke)> held)
+        internal static void CommitHeldRowLayoutEffects(ReconcilerContext ctx, List<ComponentFiber> held)
         {
-            for (var i = 0; i < held.Count; i++)
-            {
-                var (fiber, isMount) = held[i];
-                CommitAsRoot(ctx, fiber, isMount);
-            }
+            for (var i = 0; i < held.Count; i++) CommitAsRoot(ctx, held[i]);
         }
 
-        private static void CommitDeferred(ReconcilerContext ctx, List<(ComponentFiber fiber, bool mountDoubleInvoke)> pending)
+        private static void CommitDeferred(ReconcilerContext ctx, List<ComponentFiber> pending)
         {
             // Clear in a finally so an exception leaving the commit does not leave entries to accumulate / re-run on
             // the next drain.
@@ -100,7 +95,7 @@ namespace Velvet
             {
                 for (var i = 0; i < pending.Count; i++)
                 {
-                    if (pending[i].fiber.IsMounted) roots.Add(pending[i]);
+                    if (pending[i].IsMounted) roots.Add(pending[i]);
                 }
                 CommitLayoutBatch(ctx, null, roots);
             }
@@ -156,7 +151,7 @@ namespace Velvet
                     slot.NextNeedsRecompute = true;
                 }
             }
-            ctx.DeferredInlineLayoutEffectFibers.Push((fiber, IsMount: false, ctx.CurrentPass));
+            ctx.DeferredInlineLayoutEffectFibers.Push((fiber, ctx.CurrentPass));
             ScheduleRunEffects(fiber);
         }
 
@@ -234,7 +229,7 @@ namespace Velvet
 
         private const int MaxFollowUpCommits = 50;
 
-        private static readonly List<(ComponentFiber Fiber, bool IsMount)> s_noRoots = new();
+        private static readonly List<ComponentFiber> s_noRoots = new();
 
         private static bool IsCommitOnTheStack(ReconcilerContext ctx)
             => FiberAmbientStack.Current != null
@@ -267,7 +262,7 @@ namespace Velvet
         private static void DropStrandedWork(ReconcilerContext ctx)
         {
             var stack = ctx.DeferredInlineLayoutEffectFibers;
-            var held = new List<(ComponentFiber Fiber, bool IsMount, Reconciler? Pass)>(stack.Count);
+            var held = new List<(ComponentFiber Fiber, Reconciler? Pass)>(stack.Count);
             while (stack.Count > 0)
             {
                 var entry = stack.Pop();
@@ -326,14 +321,17 @@ namespace Velvet
         // delivered right after its own setups: after the layout effects of the fallback below it, before its
         // ancestors'.
         private static void CommitLayoutBatch(
-            ReconcilerContext ctx, ComponentFiber? scope, List<(ComponentFiber Fiber, bool IsMount)> roots)
+            ReconcilerContext ctx, ComponentFiber? scope, List<ComponentFiber> roots)
         {
             UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A layout commit ran with no entry on the stack.");
             ctx.EffectCommitDepth++;
             // A catch during this commit's own setups showed a fallback this commit has not laid out, so its
             // report waits for the follow-up commit that does.
             var reportCutoff = ctx.NextCaughtErrorSequence;
-            List<(ComponentFiber Fiber, bool IsMount)>? ordered = null;
+            List<ComponentFiber>? ordered = null;
+#if UNITY_EDITOR
+            var strictMark = ctx.StrictMounts.Mark;
+#endif
             try
             {
                 ordered = TakeBatch(ctx, scope, roots);
@@ -344,9 +342,16 @@ namespace Velvet
                 // the entry holds is done.
                 for (var i = 0; i < roots.Count; i++)
                 {
-                    ScheduleRunEffects(roots[i].Fiber, roots[i].IsMount);
+                    ScheduleRunEffects(roots[i]);
                 }
                 StageInCommitOrder(ctx, ordered);
+#if UNITY_EDITOR
+                ctx.StrictMounts.Gather(ctx, strictMark,
+                    ctx.DeferredInlineLayoutEffectFibers.Count == 0 && !ctx.HasAttachableRefs());
+                // Ahead of the test for pending passive work, which what a parked pass held back is part of.
+                StageReleasedPassiveEffects(ctx);
+                if (!HasPassiveWork(ctx)) ctx.StrictMounts.Run(ctx);
+#endif
             }
             finally
             {
@@ -361,11 +366,11 @@ namespace Velvet
         // (FiberRefPlacement). A fiber a cleanup's catch unmounts in this pass has had its lists cleared by its
         // unmount, and a fiber or ref whose turn end the wave's writes ran (RunTurnEnd) has nothing left here.
         private static void RunCleanupPass(
-            ReconcilerContext ctx, List<(ComponentFiber Fiber, bool IsMount)> ordered, List<PendingRefAttach> refs)
+            ReconcilerContext ctx, List<ComponentFiber> ordered, List<PendingRefAttach> refs)
         {
             if (refs.Count == 0)
             {
-                for (var i = 0; i < ordered.Count; i++) RunFiberCleanups(ordered[i].Fiber);
+                for (var i = 0; i < ordered.Count; i++) RunFiberCleanups(ordered[i]);
                 return;
             }
             var steps = FiberRefPlacement.Interleave(ctx, ordered, refs);
@@ -376,7 +381,7 @@ namespace Velvet
                     ctx.DetachReplacedRef(steps[i].Ref.Element);
                     continue;
                 }
-                RunFiberCleanups(ordered[steps[i].FiberIndex].Fiber);
+                RunFiberCleanups(ordered[steps[i].FiberIndex]);
             }
         }
 
@@ -421,7 +426,7 @@ namespace Velvet
         // React's layout phase reaches them. Compacts the ref queue last, whether or not a setup ran, since a
         // write can leave holes in it without one.
         private static void RunLayoutSetups(
-            ReconcilerContext ctx, List<(ComponentFiber Fiber, bool IsMount)> ordered,
+            ReconcilerContext ctx, List<ComponentFiber> ordered,
             List<PendingRefAttach> refs, long reportCutoff)
         {
             try
@@ -430,7 +435,7 @@ namespace Velvet
                 {
                     for (var i = 0; i < ordered.Count; i++)
                     {
-                        RunLayoutSetup(ctx, ordered[i].Fiber, ordered[i].IsMount, reportCutoff);
+                        RunLayoutSetup(ctx, ordered[i], reportCutoff);
                     }
                     return;
                 }
@@ -443,7 +448,7 @@ namespace Velvet
         }
 
         private static void RunInterleavedSetups(
-            ReconcilerContext ctx, List<(ComponentFiber Fiber, bool IsMount)> ordered, List<LayoutStep> steps,
+            ReconcilerContext ctx, List<ComponentFiber> ordered, List<LayoutStep> steps,
             long reportCutoff)
         {
             for (var i = 0; i < steps.Count; i++)
@@ -453,22 +458,23 @@ namespace Velvet
                     ctx.RunRefAttach(steps[i].Ref.Element);
                     continue;
                 }
-                var (fiber, isMount) = ordered[steps[i].FiberIndex];
-                RunLayoutSetup(ctx, fiber, isMount, reportCutoff);
+                RunLayoutSetup(ctx, ordered[steps[i].FiberIndex], reportCutoff);
             }
         }
 
-        private static void RunLayoutSetup(ReconcilerContext ctx, ComponentFiber fiber, bool isMount, long reportCutoff)
+        private static void RunLayoutSetup(ReconcilerContext ctx, ComponentFiber fiber, long reportCutoff)
         {
             // A setup's catch can unmount a fiber later in this pass, and a boundary unmounted that way
             // must not deliver the report it still holds.
             if (!fiber.IsMounted) return;
+#if UNITY_EDITOR
+            if (!fiber.IsOffscreen && !fiber.HasCommitted) ctx.StrictMounts.Reach(fiber);
+#endif
             if (!fiber.IsOffscreen) fiber.HasCommitted = true;
             // After every cleanup of the commit, so what the insertion effects and layout cleanups wrote is in the
             // layout the setups read, and per fiber, so what an earlier setup wrote is in it too.
             if (FiberLayoutReflow.ReadsLayout(fiber)) FiberLayoutReflow.LayOutFor(ctx, fiber);
-            HookEffectExecutor.RunFactoriesAndClear(
-                fiber, fiber.PendingLayoutEffects, mountDoubleInvoke: isMount, withImperativeHandles: true);
+            HookEffectExecutor.RunFactoriesAndClear(fiber, fiber.PendingLayoutEffects, withImperativeHandles: true);
             DeliverCaughtErrors(ctx, fiber, reportCutoff);
         }
 
@@ -476,8 +482,8 @@ namespace Velvet
         // (parent before children, siblings left-to-right); a naive LIFO drain would run sibling B before
         // sibling A. What the batch does not take goes back in its push order. An effect that synchronously
         // pushes MORE deferred fibers lands on the stack for a later batch, not this already-captured one.
-        private static List<(ComponentFiber Fiber, bool IsMount)> TakeBatch(
-            ReconcilerContext ctx, ComponentFiber? scope, List<(ComponentFiber Fiber, bool IsMount)> roots)
+        private static List<ComponentFiber> TakeBatch(
+            ReconcilerContext ctx, ComponentFiber? scope, List<ComponentFiber> roots)
         {
             var stack = ctx.DeferredInlineLayoutEffectFibers;
             var bufferPool = ctx.BufferPool;
@@ -499,20 +505,19 @@ namespace Velvet
                 if (IsHeld(entry.Pass) && HoldsFiber(roots, entry.Fiber)) continue;
                 if (!IsHeld(entry.Pass) && IsInScope(entry.Fiber, scope))
                 {
-                    taken.Add((entry.Fiber, entry.IsMount));
+                    taken.Add(entry.Fiber);
                     continue;
                 }
                 stack.Push(entry);
             }
 
             // Dedup: the same fiber pushed twice (MountInline + a follow-up SubsumeFiberIntoThisPass bundled in
-            // the same reconcile pass) must drain ONCE. Walk in reverse so the last entry wins — Mount is
-            // architecturally first, so IsMount=false (the update) prevails. A root already pushed keeps its entry.
+            // the same reconcile pass) must drain ONCE, at the place of its last push.
             var pushedSet = bufferPool.RentFiberSet();
             var deduped = bufferPool.RentCommitEntryList();
             for (var i = taken.Count - 1; i >= 0; i--)
             {
-                if (pushedSet.Add(taken[i].Fiber)) deduped.Add(taken[i]);
+                if (pushedSet.Add(taken[i])) deduped.Add(taken[i]);
             }
             deduped.Reverse();
 
@@ -522,17 +527,14 @@ namespace Velvet
             // rendered as well nothing pushed it.
             for (var i = roots.Count - 1; i >= 0; i--)
             {
-                if (pushedSet.Add(roots[i].Fiber)) InsertInTreeOrder(deduped, roots[i]);
+                if (pushedSet.Add(roots[i])) InsertInTreeOrder(deduped, roots[i]);
             }
             var reports = ctx.PendingCaughtErrorReports;
             for (var i = 0; i < reports.Count; i++)
             {
                 if (IsDue(ctx, reports[i], scope) && pushedSet.Add(reports[i].Boundary))
                 {
-                    // MUTANT_SURVIVES(equivalent, literal): the mount flag reaches nothing on this boundary.
-                    // One that joins here has not rendered since its last commit, so no layout or insertion
-                    // effect of its own is pending.
-                    InsertInTreeOrder(deduped, (reports[i].Boundary, false));
+                    InsertInTreeOrder(deduped, reports[i].Boundary);
                 }
             }
 
@@ -540,7 +542,7 @@ namespace Velvet
 
             var ordered = bufferPool.RentCommitEntryList();
             OrderByNearestStagedAncestorPostOrder(
-                deduped, pushedSet, static e => e.Fiber, ordered, bufferPool.CommitEntryPostOrder);
+                deduped, pushedSet, static f => f, ordered, bufferPool.CommitEntryPostOrder);
             bufferPool.ReturnFiberSet(pushedSet);
             bufferPool.ReturnDeferredEntryList(popped);
             bufferPool.ReturnCommitEntryList(taken);
@@ -548,11 +550,11 @@ namespace Velvet
             return ordered;
         }
 
-        private static bool HoldsFiber(List<(ComponentFiber Fiber, bool IsMount)> entries, ComponentFiber fiber)
+        private static bool HoldsFiber(List<ComponentFiber> entries, ComponentFiber fiber)
         {
             for (var i = 0; i < entries.Count; i++)
             {
-                if (ReferenceEquals(entries[i].Fiber, fiber)) return true;
+                if (ReferenceEquals(entries[i], fiber)) return true;
             }
             return false;
         }
@@ -562,7 +564,7 @@ namespace Velvet
         // commit reaches them at the Portal. A run of entries carrying one Portal's placeholder moves ahead of the
         // entries before it whose output comes after that placeholder.
         private static void PlacePortalChildrenAtTheirPortals(
-            ReconcilerContext ctx, List<(ComponentFiber Fiber, bool IsMount)> deduped)
+            ReconcilerContext ctx, List<ComponentFiber> deduped)
         {
             if (ctx.PortalState.Count == 0) return;
             LogicalElementTree? tree = null;
@@ -571,16 +573,16 @@ namespace Velvet
                 var i = 0;
                 while (i < deduped.Count)
                 {
-                    var placeholder = deduped[i].Fiber.OwningPortalPlaceholder;
+                    var placeholder = deduped[i].OwningPortalPlaceholder;
                     if (placeholder == null || !ctx.PortalState.ContainsKey(placeholder))
                     {
                         i++;
                         continue;
                     }
                     var end = i + 1;
-                    while (end < deduped.Count && ReferenceEquals(deduped[end].Fiber.OwningPortalPlaceholder, placeholder)) end++;
+                    while (end < deduped.Count && ReferenceEquals(deduped[end].OwningPortalPlaceholder, placeholder)) end++;
                     var at = i;
-                    while (at > 0 && OutputComesAfter(tree ??= LogicalElementTree.Rent(ctx), placeholder, deduped[at - 1].Fiber)) at--;
+                    while (at > 0 && OutputComesAfter(tree ??= LogicalElementTree.Rent(ctx), placeholder, deduped[at - 1])) at--;
                     if (at < i)
                     {
                         // Rotated in place, the run ahead of what it passed.
@@ -607,12 +609,12 @@ namespace Velvet
         // precedes neither way, and the post-order walk groups each under the nearest fiber of the batch above
         // it wherever it sits.
         private static void InsertInTreeOrder(
-            List<(ComponentFiber Fiber, bool IsMount)> deduped, (ComponentFiber Fiber, bool IsMount) entry)
+            List<ComponentFiber> deduped, ComponentFiber entry)
         {
             var slot = deduped.Count;
             for (var i = 0; i < deduped.Count; i++)
             {
-                if (!PrecedesInTreeOrder(entry.Fiber, deduped[i].Fiber)) continue;
+                if (!PrecedesInTreeOrder(entry, deduped[i])) continue;
                 slot = i;
                 break;
             }
@@ -691,20 +693,12 @@ namespace Velvet
 
         // Schedules RunEffects exactly once at the next frame boundary.
         // Does not schedule duplicates even when multiple renders run consecutively.
-        // mountDoubleInvoke is captured here (rather than at run time) because the async
-        // effect runs after this scheduling site has returned: only the mount commit's schedule sets it true.
-        // A staging that finds the fiber's drain already scheduled keeps the flag the first one set, so a mount staged
-        // again by an update before its drain still double-invokes, as React does for a component in the commit that
-        // mounts it.
-        internal static void ScheduleRunEffects(ComponentFiber fiber, bool mountDoubleInvoke = false)
+        internal static void ScheduleRunEffects(ComponentFiber fiber)
         {
             if (fiber.PendingEffects == null || fiber.PendingEffects.Count == 0) return;
             if (fiber.EffectFlushScheduled) return;
             if (fiber.MountPoint == null) return;
             fiber.EffectFlushScheduled = true;
-#if UNITY_EDITOR
-            fiber.PendingEffectsAreMount = mountDoubleInvoke;
-#endif
             // Register the fiber into the context-level pending set and schedule a single tree-wide
             // drain (instead of one schedule.Execute(RunEffects) per fiber). The drain runs ALL
             // pending fibers' passive cleanups before ANY setup, both phases post-order
@@ -840,6 +834,9 @@ namespace Velvet
             try
             {
                 RunPassivePhases(context);
+#if UNITY_EDITOR
+                context.StrictMounts.Run(context);
+#endif
                 RunPassiveCompletions(context);
             }
             finally
@@ -926,26 +923,16 @@ namespace Velvet
             }
             RunStagedDeletions(context, deletions, nextDeletion, updated: null);
 
-            // Phase 2: all setups, post-order. Factories + the Editor-only mount double-invoke run
-            // here, after every cleanup, matching the cleanup-before-setup ordering.
+            // Phase 2: all setups, post-order, after every cleanup.
             for (var i = 0; i < ordered.Count; i++)
             {
                 var fiber = ordered[i];
                 if (!fiber.IsMounted)
                 {
                     fiber.PendingEffects?.Clear();
-#if UNITY_EDITOR
-                    fiber.PendingEffectsAreMount = false;
-#endif
                     continue;
                 }
-#if UNITY_EDITOR
-                var mountDoubleInvoke = fiber.PendingEffectsAreMount;
-                fiber.PendingEffectsAreMount = false;
-                HookEffectExecutor.RunFactoriesAndClear(fiber, fiber.PendingEffects, mountDoubleInvoke);
-#else
                 HookEffectExecutor.RunFactoriesAndClear(fiber, fiber.PendingEffects);
-#endif
             }
         }
 
@@ -999,14 +986,14 @@ namespace Velvet
         // (CommitLayoutBatch). They move to the end of the staged list in the commit's own order, the tree's, as
         // React's commit walks the tree for its passive effects as for its layout effects; what earlier commits
         // staged stays ahead of them.
-        private static void StageInCommitOrder(ReconcilerContext ctx, List<(ComponentFiber Fiber, bool IsMount)> ordered)
+        private static void StageInCommitOrder(ReconcilerContext ctx, List<ComponentFiber> ordered)
         {
             var staged = ctx.PendingPassiveEffectFibers;
             for (var i = 0; i < ordered.Count; i++)
             {
-                if (!ctx.PendingPassiveEffectFiberSet.Contains(ordered[i].Fiber)) continue;
-                staged.Remove(ordered[i].Fiber);
-                staged.Add(ordered[i].Fiber);
+                if (!ctx.PendingPassiveEffectFiberSet.Contains(ordered[i])) continue;
+                staged.Remove(ordered[i]);
+                staged.Add(ordered[i]);
             }
         }
 
@@ -1047,7 +1034,7 @@ namespace Velvet
         }
 
         // The one post-order-by-nearest-staged-ancestor implementation shared by the layout-effect drain
-        // (entries carry an IsMount flag) and the passive-effect drain (plain fibers): each staged entry is
+        // and the passive-effect drain: each staged entry is
         // grouped under its NEAREST staged ancestor — non-staged intermediates are skipped, so wrapper-mount
         // subtrees whose middle ancestors did not stage collapse naturally — then an iterative post-order
         // DFS over the resulting forest emits children before their parent into result, roots in their
@@ -1123,13 +1110,7 @@ namespace Velvet
             UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A passive flush ran with no entry on the stack.");
             fiber.EffectFlushScheduled = false;
             if (!fiber.IsMounted) return;
-#if UNITY_EDITOR
-            var mountDoubleInvoke = fiber.PendingEffectsAreMount;
-            fiber.PendingEffectsAreMount = false;
-            HookEffectExecutor.RunPendingEffects(fiber, fiber.PendingEffects, mountDoubleInvoke);
-#else
             HookEffectExecutor.RunPendingEffects(fiber, fiber.PendingEffects);
-#endif
         }
 
         // A deleted component's UseEffect cleanups, taken off it where its deletion reached it. Start is the nearest

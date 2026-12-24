@@ -1119,15 +1119,6 @@ namespace Velvet
         /// <summary>Sentinel indicating whether the asynchronous effect flush has been scheduled via schedule.Execute.</summary>
         internal bool EffectFlushScheduled { get; set; }
 
-#if UNITY_EDITOR
-        /// <summary>
-        /// Captured at async effect scheduling time: true only when the scheduled flush belongs to the mount
-        /// commit. The async effect runs after the scheduling site returns, so this carries the mount/update
-        /// distinction to <c>RunEffects</c> for the StrictMode effect double-cycle (which doubles on mount only).
-        /// </summary>
-        internal bool PendingEffectsAreMount { get; set; }
-#endif
-
         /// <summary>
         /// Ref passed by the parent via <c>V.Component&lt;TRef&gt;(componentRef:)</c>. Retrieved via the
         /// <c>ForwardedRef&lt;T&gt;()</c> hook.

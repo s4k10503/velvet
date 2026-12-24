@@ -176,16 +176,16 @@ namespace Velvet
 
         #region FiberEffects — a layout commit's entries and the post-order walk of a commit or a passive drain
 
-        private readonly ClearablePool<List<(ComponentFiber Fiber, bool IsMount)>> _commitEntryListPool = new(l => l.Clear());
-        private readonly ClearablePool<List<(ComponentFiber Fiber, bool IsMount, Reconciler? Pass)>> _deferredEntryListPool = new(l => l.Clear());
+        private readonly ClearablePool<List<ComponentFiber>> _commitEntryListPool = new(l => l.Clear());
+        private readonly ClearablePool<List<(ComponentFiber Fiber, Reconciler? Pass)>> _deferredEntryListPool = new(l => l.Clear());
 
-        public List<(ComponentFiber Fiber, bool IsMount)> RentCommitEntryList() => _commitEntryListPool.Rent();
-        public void ReturnCommitEntryList(List<(ComponentFiber Fiber, bool IsMount)> list) => _commitEntryListPool.Return(list);
+        public List<ComponentFiber> RentCommitEntryList() => _commitEntryListPool.Rent();
+        public void ReturnCommitEntryList(List<ComponentFiber> list) => _commitEntryListPool.Return(list);
 
-        public List<(ComponentFiber Fiber, bool IsMount, Reconciler? Pass)> RentDeferredEntryList() => _deferredEntryListPool.Rent();
-        public void ReturnDeferredEntryList(List<(ComponentFiber Fiber, bool IsMount, Reconciler? Pass)> list) => _deferredEntryListPool.Return(list);
+        public List<(ComponentFiber Fiber, Reconciler? Pass)> RentDeferredEntryList() => _deferredEntryListPool.Rent();
+        public void ReturnDeferredEntryList(List<(ComponentFiber Fiber, Reconciler? Pass)> list) => _deferredEntryListPool.Return(list);
 
-        internal PostOrderBuffers<(ComponentFiber Fiber, bool IsMount)> CommitEntryPostOrder { get; } = new();
+        internal PostOrderBuffers<ComponentFiber> CommitEntryPostOrder { get; } = new();
         internal PostOrderBuffers<ComponentFiber> FiberPostOrder { get; } = new();
 
         internal sealed class PostOrderBuffers<T>
