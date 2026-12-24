@@ -496,10 +496,10 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): with no stamp the base takes the first branch the key matches, which is
         // the reader's own row here. Comparing the row's slot in the panel while its pass is parked reddens the
         // patched row's case.
-        [TestCase(1, "Bv1")]
-        [TestCase(0, "Av0")]
+        [TestCase(1, "rowB", "Bv11")]
+        [TestCase(0, "rowA", "Av01")]
         public void Given_OneHoistedReaderNodeInTwoRowsParkedMidReorder_When_OneRowsReaderRendersAlone_Then_ItReadsItsRowsValue(
-            int reader, string expected)
+            int reader, string row, string expected)
         {
             // Arrange — row B goes to the front, and the pass parks once it has patched it, with row A still to patch.
             s_orderTurn = 0;
@@ -520,14 +520,14 @@ namespace Velvet.Tests
                 : standing != "rowA,rowB" ? "the rows stood as " + standing
                 : patched != "A0,B0,B1" ? "the rows patched were " + patched
                 : null;
-            s_lastReading = null;
 
             // Act
             s_readerSetters[reader].Invoke(1);
             mounted.FlushStateForTest();
 
-            // Assert — an arrangement that fell short reads as what it missed.
-            Assert.That(notArranged ?? s_lastReading, Is.EqualTo(expected));
+            // Assert — the row's own reader label, the other row's reader being free to render in the same flush; an
+            // arrangement that fell short reads as what it missed.
+            Assert.That(notArranged ?? _root.Q(row).Query<Label>().ToList()[1].text, Is.EqualTo(expected));
         }
 
         [Test]
