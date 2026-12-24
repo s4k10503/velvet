@@ -81,21 +81,27 @@ namespace Velvet
         //
         // Both lookups are by ELEMENT and are answered by the container's row model rather than by a scan of its
         // children (KeyedReorderRowReadScalingTests).
+        //
+        // What a move's detach or attach throws is captured from the component that rendered the moved row, as React
+        // captures a placement's error from above the fiber it places: rows names it where the walk expanded components
+        // into one container, and the component on the stack otherwise.
         internal void Reorder(
             VisualElement parent,
             List<(VisualElement? element, bool isExisting)> newElements,
             HashSet<int> lisIndices,
-            int slotStart)
+            int slotStart,
+            List<GeneralPathReconciler.CommittedLeaf>? rows = null)
         {
             using var queued = ChildListWrites.QueueWrite();
-            ReorderRecorded(parent, newElements, lisIndices, slotStart);
+            ReorderRecorded(parent, newElements, lisIndices, slotStart, rows);
         }
 
         private void ReorderRecorded(
             VisualElement parent,
             List<(VisualElement? element, bool isExisting)> newElements,
             HashSet<int> lisIndices,
-            int slotStart)
+            int slotStart,
+            List<GeneralPathReconciler.CommittedLeaf>? rows)
         {
             // The element that follows this whole range in the LIVE tree — the anchor for the range's right-most
             // element. The range currently occupies a contiguous block of its still-parented elements starting at
@@ -128,6 +134,7 @@ namespace Velvet
 
                 var (element, isExisting) = newElements[i];
                 if (element == null) continue;
+                using var moving = MoveScope(element, isExisting, rows, i);
                 if (isExisting && ChildListWrites.ParentOf(element) == parent)
                 {
                     var removeAt = ChildListWrites.PhysicalIndexOf(parent, element);
@@ -165,6 +172,18 @@ namespace Velvet
                     ChildListWrites.Insert(parent, end, element);
                 }
             }
+        }
+
+        private ChildListWrites.RemovalOwnerScope MoveScope(
+            VisualElement element, bool isExisting, List<GeneralPathReconciler.CommittedLeaf>? rows, int row)
+        {
+            var owner = isExisting ? rows?[row].Key.Owner ?? _ctx.FiberStack.Current : null;
+            if (owner == null) return new ChildListWrites.RemovalOwnerScope(ChildListWrites.RemovalOwner);
+            if (_ctx.WaveRecords)
+            {
+                _ctx.Pass.Owners[element] = (owner, _ctx.CurrentPortalPlaceholder, _ctx.Pass.PlaceBehindRecorded);
+            }
+            return new ChildListWrites.RemovalOwnerScope(owner);
         }
 
         // A VirtualList's writes of its rows, and the layout realign below, are recorded only where row effects wait

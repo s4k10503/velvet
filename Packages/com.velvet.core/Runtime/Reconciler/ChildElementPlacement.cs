@@ -44,14 +44,15 @@ namespace Velvet
         internal bool ComputeAnchorsAndReorder(
             VisualElement? parent,
             List<(VisualElement? element, bool isExisting)> newElements,
-            in PlacementRange range)
+            in PlacementRange range,
+            List<GeneralPathReconciler.CommittedLeaf>? rows = null)
         {
             var pool = _pool;
             var lisIndices = pool.RentIntSet();
             try
             {
                 ComputeLisAnchors(parent, newElements, in range, lisIndices);
-                return ReorderToNewElementOrder(parent, newElements, lisIndices, range.ScanStart);
+                return ReorderToNewElementOrder(parent, newElements, lisIndices, range.ScanStart, rows);
             }
             finally
             {
@@ -196,14 +197,15 @@ namespace Velvet
             VisualElement? parent,
             System.Collections.Generic.List<(VisualElement? element, bool isExisting)> newElements,
             System.Collections.Generic.HashSet<int>? lisIndices,
-            int slotStart)
+            int slotStart,
+            System.Collections.Generic.List<GeneralPathReconciler.CommittedLeaf>? rows = null)
         {
             if (parent == null || lisIndices == null) return false;
             // Every element is an anchor only when each was retained and already stands in new order, which is
             // also what PlacesOutOfCreationOrder answers false for; nothing is moved below either.
             if (lisIndices.Count == newElements.Count) return false;
             var outOfCreationOrder = PlacesOutOfCreationOrder(parent, newElements);
-            _host.Reorder(parent, newElements, lisIndices, slotStart);
+            _host.Reorder(parent, newElements, lisIndices, slotStart, rows);
             return outOfCreationOrder;
         }
 

@@ -181,6 +181,8 @@ namespace Velvet
 
         public static ChildKey Positional(long slotPath, int index) => new(null, index, slotPath, true, null);
 
+        internal ComponentFiber? Owner => _owner;
+
         internal ChildKey OwnedBy(ComponentFiber? owner) => new(_key, _index, _slotPath, _isPositional, owner);
 
         public bool Equals(ChildKey other)
