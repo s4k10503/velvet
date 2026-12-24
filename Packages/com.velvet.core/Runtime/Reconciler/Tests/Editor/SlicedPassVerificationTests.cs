@@ -41,6 +41,10 @@ namespace Velvet.Tests
         public void TearDown()
         {
             Application.logMessageReceived -= CountDrift;
+            // A walk left parked keeps its drifted container for the next verification, which is another test's.
+            LogAssert.ignoreFailingMessages = true;
+            ChildListWrites.VerifyTouched();
+            LogAssert.ignoreFailingMessages = false;
             _reconciler.Dispose();
         }
 
