@@ -271,6 +271,21 @@ namespace Velvet
 
         private bool _suspendedInTransition;
 
+        // Set where a pass outside a transition suspended with no boundary, and kept over a later transition pass's
+        // suspension, which overwrites SuspendedInTransition while that earlier update is still unapplied. Cleared
+        // with SuspendedOn.
+        internal bool SuspendedUrgently
+        {
+            get => _suspendedUrgently;
+            set
+            {
+                Reconciler?.Context.Pass.Journal.RecordBoundary(this);
+                _suspendedUrgently = value;
+            }
+        }
+
+        private bool _suspendedUrgently;
+
         // Set while a time-sliced pass that suspended with no Suspense above it still has slices to place. Its
         // scheduled resume does not run: the slices would commit a pass that has not, and the retry's render
         // places them first (FiberCommitWork.DrainPendingWork), which clears this.

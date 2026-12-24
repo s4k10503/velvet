@@ -635,6 +635,7 @@ namespace Velvet
                     // A pass of this fiber that completes renders whatever an earlier one suspended on.
                     fiber.SuspendedOn = null;
                     fiber.SuspendedInTransition = false;
+                    fiber.SuspendedUrgently = false;
                     fiber.RenderOwed = false;
                     FiberCommitWork.ParkOldTreeIfPending(fiber, reconciler, oldTree, deferReconcile);
 #if UNITY_EDITOR
@@ -977,6 +978,7 @@ namespace Velvet
             var context = fiber.Reconciler!.Context;
             fiber.SuspendedOn = context.SuspendingReader;
             fiber.SuspendedInTransition = transitionPass;
+            if (!transitionPass) fiber.SuspendedUrgently = true;
             if (context.SuspendDeclinedByRevealedBoundary)
             {
                 context.SuspendDeclinedByRevealedBoundary = false;
@@ -1010,6 +1012,7 @@ namespace Velvet
                 if (current.SuspendedInTransition) FiberWorkLoop.RequestTransitionRerender(current);
                 else FiberWorkLoop.RequestRenderFromHook(current);
                 current.SuspendedInTransition = false;
+                current.SuspendedUrgently = false;
             }
             if (!retried) return;
             if (retriedInTransition) FiberWorkLoop.RequestTransitionRerender(fiber);
