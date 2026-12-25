@@ -2448,6 +2448,40 @@ namespace Velvet
 
         // What this context's pass owns while it runs: the child-list writes it has recorded and the journal of its renders.
         internal ReconcilePass Pass { get; } = new();
+
+        // The renders a time slice parked. While one of them has work left, the pass holds what it recorded
+        // and nothing of it is committed, as React commits nothing of a tree until the whole of it has rendered.
+        internal List<Reconciler> ParkedRenders { get; } = new();
+
+        internal bool PassSuspended { get; private set; }
+
+        internal bool CompletingParkedPass { get; set; }
+
+        internal bool HasParkedRender
+        {
+            get
+            {
+                foreach (var parked in ParkedRenders)
+                {
+                    if (parked.HasPendingWork) return true;
+                }
+                return false;
+            }
+        }
+
+        internal void SuspendPass()
+        {
+            ChildListWrites.Suspend(Pass);
+            PassSuspended = true;
+        }
+
+        internal bool ResumePass()
+        {
+            if (!PassSuspended) return false;
+            PassSuspended = false;
+            ChildListWrites.Reattach(Pass);
+            return true;
+        }
         internal HeldPatches HeldPatches { get; } = new();
 
         internal BoundaryRemounts Remounts { get; }

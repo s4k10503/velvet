@@ -610,6 +610,22 @@ namespace Velvet
             s_current = pass;
         }
 
+        // Stops recording without applying: the pass keeps what it recorded until Reattach, and writes made in
+        // between go to the live list.
+        internal static void Suspend(ReconcilePass pass)
+        {
+            UnityEngine.Debug.Assert(ReferenceEquals(s_current, pass), "A pass that is not recording was suspended.");
+            pass.Recording = false;
+            s_current = null;
+        }
+
+        internal static void Reattach(ReconcilePass pass)
+        {
+            UnityEngine.Debug.Assert(s_current == null, "A pass resumed while another was recording or applying.");
+            pass.Recording = true;
+            s_current = pass;
+        }
+
         internal static bool IsCreatedByThePass(VisualElement? element)
             => element != null && s_current != null && s_current.Recording && s_current.Created.Contains(element);
 

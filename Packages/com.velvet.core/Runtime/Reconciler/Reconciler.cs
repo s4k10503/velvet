@@ -133,6 +133,7 @@ namespace Velvet
                 _ctx.BatchScheduler.SetReconcileActiveProbe(() => _ctx.SharedReconcileDepth > 0);
                 _ctx.BatchScheduler.SetIntakeDropCallback(_ctx.DropAllCaptures);
                 _ctx.BatchScheduler.SetPassiveEffectFlush(() => FiberEffects.FlushPendingPassiveEffectsWork(_ctx));
+                _ctx.BatchScheduler.SetParkedPassCompletion(() => FiberWorkLoop.CompleteParkedPass(_ctx));
                 // Brackets each drain to drive (1) the UseStore tearing guard — pinning is active only inside a
                 // drain, and each drain pass is a wave of its own — and (2) the drain's FiberWave: its renders
                 // record into one pass, which applies once they are done, and their effects commit at drain end
@@ -161,7 +162,7 @@ namespace Velvet
                         finally
                         {
                             _ctx.EndStoreSnapshotWave();
-                            MotionLayoutIdDriver.EndRender(_ctx);
+                            if (!_ctx.PassSuspended) MotionLayoutIdDriver.EndRender(_ctx);
                         }
                     });
             }
@@ -236,8 +237,11 @@ namespace Velvet
                     static s => s.Reconciler.Reconcile(s.Parent, s.Old, s.New, s.Budget, s.Start, s.Limit));
                 return;
             }
-            FiberExecutionContext.Enter(_ctx.BatchScheduler, request,
-                static s => s.Reconciler.ReconcileCatching(s.Parent, s.Old, s.New, s.Budget, s.Start, s.Limit));
+            FiberExecutionContext.Enter(_ctx.BatchScheduler, request, static s =>
+            {
+                FiberWorkLoop.CompleteParkedPass(s.Reconciler._ctx);
+                s.Reconciler.ReconcileCatching(s.Parent, s.Old, s.New, s.Budget, s.Start, s.Limit);
+            });
         }
 
         // As Reconcile, for an error boundary reconciling its own rows: a render error below it is caught inside
@@ -359,13 +363,20 @@ namespace Velvet
         {
             TakeAbort();
             if (_ctx.WaveRecords && HasPendingWork) _ctx.Pass.NoteSegmentParked(Owner);
+            if (walked && HasPendingWork && !_ctx.ParkedRenders.Contains(this)) _ctx.ParkedRenders.Add(this);
             if (!_ctx.WaveRecords)
             {
+                if (walked && _ctx.HasParkedRender)
+                {
+                    if (reconciledInto != null) PointerEventsScope.NoteReconciledInto(_ctx, reconciledInto);
+                    _ctx.SuspendPass();
+                    return;
+                }
                 FinishPass(reconciledInto, walked);
                 ChildListWrites.VerifyPass(_ctx, IsParked);
                 return;
             }
-            if (_ctx.PendingHostPlaceholders.Count == 0)
+            if (_ctx.PendingHostPlaceholders.Count == 0 || _ctx.HasParkedRender)
             {
                 if (reconciledInto != null) PointerEventsScope.NoteReconciledInto(_ctx, reconciledInto);
                 return;
@@ -390,7 +401,7 @@ namespace Velvet
         // last, and starts a run of ops of its own in it.
         private void BeginOrJoinPass()
         {
-            if (!JoinsTheWavesPass()) ChildListWrites.BeginRecording(_ctx.Pass);
+            if (!_ctx.ResumePass() && !JoinsTheWavesPass()) ChildListWrites.BeginRecording(_ctx.Pass);
             if (RendersBelowAnEarlierRoot()) FiberWave.KeepBatchOrder(_ctx);
             if (_ctx.WaveRecords) _ctx.Pass.BeginSegment(Owner);
         }
@@ -471,6 +482,7 @@ namespace Velvet
         {
             var wave = _ctx.Pass.Segments.Count > 0 ? _ctx.Pass : null;
             _ctx.PointerEventsWalkHeld++;
+            _ctx.ParkedRenders.Clear();
             // The abort flag stops sibling work inside the pass that just ended; the deferred
             // host mounts below are commit work for placeholders that SURVIVED it. A boundary
             // rollback detaches its failed subtree's placeholders (the drain's per-entry
@@ -663,6 +675,8 @@ namespace Velvet
             FiberExecutionContext.Enter(_ctx.BatchScheduler, (Reconciler: this, Budget: frameBudgetMs),
                 static s => s.Reconciler.ContinueReconcileWork(s.Budget));
         }
+
+        void IReconcilerBridge.CompleteParkedPassForController() => FiberWorkLoop.CompleteParkedPass(_ctx);
 
         internal void ContinueReconcileWork(double frameBudgetMs)
         {
@@ -999,6 +1013,9 @@ namespace Velvet
 
         public void Dispose()
         {
+            // A pass still suspended applies before its containers are torn down.
+            if (_ownsContext && _ctx.ResumePass()) ChildListWrites.EndRecording(_ctx.Pass);
+
             // Per-Reconciler pending state always needs releasing — even non-owners may have
             // suspended their own run while sharing the root's registries, and a parked run's old instances stay
             // on the shared pool's rented list until they go back (ReconcilerBufferPool.RentedOldSlotOccupants).

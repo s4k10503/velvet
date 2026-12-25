@@ -165,7 +165,7 @@ namespace Velvet
         // commit captured (CommitErrors.Capture) is rendered here as well, once the commit that threw is over.
         internal static void CommitStrandedLayoutWork(ReconcilerContext ctx)
         {
-            if (IsCommitOnTheStack(ctx)) return;
+            if (ctx.PassSuspended || IsCommitOnTheStack(ctx)) return;
             var commits = 0;
             while (true)
             {

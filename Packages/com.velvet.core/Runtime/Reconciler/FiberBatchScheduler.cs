@@ -196,6 +196,10 @@ namespace Velvet
 
         // Registers the callbacks bracketing each drain that drive the UseStore tearing-guard wave (see
         // _onDrainBegin). Called once by the owning Reconciler.
+        private Action? _completeParkedPass;
+
+        internal void SetParkedPassCompletion(Action complete) => _completeParkedPass = complete;
+
         internal void SetStoreSnapshotWaveCallbacks(Action onDrainBegin, Action onDrainEnd)
         {
             _onDrainBegin = onDrainBegin;
@@ -753,6 +757,19 @@ namespace Velvet
             }
         }
 
+        // Whether the drain would render one of these, rather than only move it to the delayed tier or set it aside.
+        private bool RendersAny(List<ComponentFiber> order, bool immediateTier)
+        {
+            foreach (var fiber in order)
+            {
+                if (!fiber.IsDirty) continue;
+                if (!immediateTier) return true;
+                if (HoldsOnlyDelayedTierLanes(fiber)) continue;
+                if (!_holdingDefaultWork || _settleRenders.Contains(fiber)) return true;
+            }
+            return false;
+        }
+
         private void Drain(List<ComponentFiber> order, HashSet<ComponentFiber>? set, bool immediateTier)
         {
             if (order.Count == 0) return;
@@ -767,6 +784,9 @@ namespace Velvet
             // (a re-entrant call is blocked by _draining before reaching here) so a nested entry cannot reset
             // the wave mid-flush.
             var openedWave = !_draining;
+            if (openedWave && RendersAny(order, immediateTier)) _completeParkedPass?.Invoke();
+            // Completing it can flush the queue this drain was called for.
+            if (order.Count == 0) return;
             if (openedWave) _onDrainBegin?.Invoke();
             _draining = true;
             try

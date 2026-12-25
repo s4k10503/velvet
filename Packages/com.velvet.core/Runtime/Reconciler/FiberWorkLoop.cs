@@ -460,8 +460,11 @@ namespace Velvet
             // A flush of one fiber renders queued work without either tier's drain, so it stands down where they do
             // (FiberBatchScheduler.DrainImmediateWork).
             if (scheduler != null && FiberExecutionContext.Threw(scheduler)) return;
-            FiberExecutionContext.Enter(scheduler, (Fiber: fiber, Budget: timeSlicedBudgetMs),
-                static state => FlushStateWork(state.Fiber, state.Budget, opensWave: true));
+            FiberExecutionContext.Enter(scheduler, (Fiber: fiber, Budget: timeSlicedBudgetMs), static state =>
+            {
+                if (state.Fiber.IsDirty) CompleteParkedPass(state.Fiber.Reconciler?.Context);
+                FlushStateWork(state.Fiber, state.Budget, opensWave: true);
+            });
         }
 
         internal static void FlushStateWork(ComponentFiber fiber)
@@ -924,6 +927,41 @@ namespace Velvet
                 // MUTANT_SURVIVES(equivalent, line removed): same reason as the restore in FlushState, whose only reader of a list is FlushOwedSettleRenders over the list it was handed.
                 s_owedSettleRenders = enclosingOwed;
                 FiberRenderer.PopFiber(pushedOnto);
+            }
+        }
+
+        // Renders what is left of the parked renders without time slicing and commits their pass, ahead of another
+        // render of the context. A render that cannot resume (suspended or hidden) has what it recorded committed
+        // as it stands.
+        internal static void CompleteParkedPass(ReconcilerContext? context)
+        {
+            if (context is not { PassSuspended: true, CompletingParkedPass: false, SharedReconcileDepth: 0 }) return;
+            context.CompletingParkedPass = true;
+            try
+            {
+                foreach (var parked in context.ParkedRenders.ToArray())
+                {
+                    if (!parked.HasPendingWork) continue;
+                    if (parked.Owner is { } fiber)
+                    {
+                        fiber.PendingReconcileBudgetMs = 0;
+                        ContinueReconcileWork(fiber, context.BatchScheduler.ImmediateIntake);
+                    }
+                    else
+                    {
+                        parked.ContinueReconcileWork(frameBudgetMs: 0);
+                    }
+                }
+                if (context.PassSuspended)
+                {
+                    FiberWave.Open(context);
+                    FiberWave.End(context, force: true);
+                    FiberWave.Commit(context);
+                }
+            }
+            finally
+            {
+                context.CompletingParkedPass = false;
             }
         }
 

@@ -316,7 +316,11 @@ namespace Velvet
                     static unmounted => Unmount(unmounted));
                 return;
             }
-            FiberExecutionContext.Enter(scheduler, fiber, static unmounted => UnmountWork(unmounted));
+            FiberExecutionContext.Enter(scheduler, fiber, static unmounted =>
+            {
+                FiberWorkLoop.CompleteParkedPass(unmounted.Reconciler?.Context);
+                UnmountWork(unmounted);
+            });
         }
 
         private static void UnmountWork(ComponentFiber fiber)
@@ -434,7 +438,11 @@ namespace Velvet
                     static disposed => Dispose(disposed));
                 return;
             }
-            FiberExecutionContext.Enter(scheduler, fiber, static disposed => DisposeWork(disposed));
+            FiberExecutionContext.Enter(scheduler, fiber, static disposed =>
+            {
+                FiberWorkLoop.CompleteParkedPass(disposed.Reconciler?.Context);
+                DisposeWork(disposed);
+            });
         }
 
         internal static void DisposeWork(ComponentFiber fiber)
@@ -1046,7 +1054,11 @@ namespace Velvet
                     static resolved => NotifyAsyncResourceCompleted(resolved));
                 return;
             }
-            FiberExecutionContext.Enter(scheduler, fiber, static resolved => NotifyAsyncResourceCompletedWork(resolved));
+            FiberExecutionContext.Enter(scheduler, fiber, static resolved =>
+            {
+                FiberWorkLoop.CompleteParkedPass(resolved.Reconciler?.Context);
+                NotifyAsyncResourceCompletedWork(resolved);
+            });
         }
 
         private static void NotifyAsyncResourceCompletedWork(ComponentFiber fiber)

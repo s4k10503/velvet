@@ -285,7 +285,11 @@ namespace Velvet
                 return;
             }
             FiberExecutionContext.Enter(scheduler, (List: this, ScrollY: scrollY, Viewport: viewportHeight),
-                static state => state.List.UpdateVisibleRangeWork(state.ScrollY, state.Viewport));
+                static state =>
+                {
+                    state.List._reconciler.CompleteParkedPassForController();
+                    state.List.UpdateVisibleRangeWork(state.ScrollY, state.Viewport);
+                });
         }
 
         // Worked out again from where the scroller is when it is made, since one range is held for however many were

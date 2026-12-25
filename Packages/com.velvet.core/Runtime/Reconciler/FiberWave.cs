@@ -32,6 +32,7 @@ namespace Velvet
             ctx.DeferDrainLayoutEffects = true;
             ctx.Pass.HoldsCaptures = true;
             ctx.Pass.Journal.Hold();
+            ctx.ResumePass();
         }
 
         // A wave runs each fiber's insertion effects and layout cleanups, and each replaced ref's detach, as its pass
@@ -53,10 +54,17 @@ namespace Velvet
         // Applies the pass the wave's renders recorded into, commits the hook state they staged, routes what the
         // writes threw and refreshes the has- regions of the flushes and the mount it rendered, each step whether or not the
         // one before it threw.
-        internal static void End(ReconcilerContext ctx)
+        // A render parked in the wave leaves the pass and everything its end commits to the wave that completes it,
+        // unless force is set.
+        internal static void End(ReconcilerContext ctx, bool force = false)
         {
             ctx.WaveOpen = false;
             ctx.WaveRecords = false;
+            if (!force && ctx.Pass.Recording && ctx.HasParkedRender)
+            {
+                ctx.SuspendPass();
+                return;
+            }
             try
             {
                 if (ctx.Pass.Recording) ctx.Root!.FinishWavePass();
@@ -91,13 +99,18 @@ namespace Velvet
             }
             finally
             {
-                MotionLayoutIdDriver.EndRender(ctx);
+                if (!ctx.PassSuspended) MotionLayoutIdDriver.EndRender(ctx);
             }
         }
 
         // The drag session's overlay join follows the layout effects but does not depend on them completing.
         internal static void CommitDeferred(ReconcilerContext ctx)
         {
+            if (ctx.PassSuspended)
+            {
+                ctx.DeferDrainLayoutEffects = false;
+                return;
+            }
             try
             {
                 // Ahead of the layout effects, which read the tree the wave committed.
@@ -120,7 +133,7 @@ namespace Velvet
         // wave's commit, as a flush outside a wave refreshes its own after its pass applies.
         internal static void RefreshHasVariants(ReconcilerContext? ctx, VisualElement? region)
         {
-            if (ctx is { WaveOpen: true })
+            if (ctx is { WaveOpen: true } or { PassSuspended: true })
             {
                 ctx.WaveHasVariantRegions.Add(region);
                 return;
