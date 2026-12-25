@@ -179,6 +179,8 @@ namespace Velvet.Tests
             Rerender();
             var wrapper = box.hierarchy.parent;
             var mask = wrapper.style.backgroundImage.value.vectorImage;
+            // Asked ahead of the act: the unwrap destroys the image, which then compares equal to null.
+            var baked = mask != null;
             s_read = () => wrapper.style.backgroundImage.value.vectorImage;
 
             // Act
@@ -186,7 +188,7 @@ namespace Velvet.Tests
             _mounted.FlushStateForTest();
 
             // Assert — the sentinel where the patch baked no mask
-            Assert.That(mask != null ? s_seen : new object(), Is.SameAs(mask));
+            Assert.That(baked ? s_seen : new object(), Is.SameAs(mask));
         }
 
         private ScrollView MountList(Change change)
