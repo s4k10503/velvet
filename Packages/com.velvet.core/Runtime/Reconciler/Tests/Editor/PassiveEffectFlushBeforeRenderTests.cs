@@ -906,7 +906,7 @@ namespace Velvet.Tests
             });
 
         [Test]
-        public void Given_AnEffectPendingAsAParkedPassResumes_When_ItSchedulesAnUpdate_Then_TheUpdateRendersBeforeTheResumedSlice()
+        public void Given_AnEffectPendingAsAParkedPassResumes_When_ItSchedulesAnUpdate_Then_TheUpdateRendersAfterThePassCompletes()
         {
             // Arrange — the writer's effect is staged after the pass parks
             s_resumeRowsShown = false;
@@ -925,8 +925,57 @@ namespace Velvet.Tests
             s_resumeListFiber.DrainTimeSlicedReconcileForTest();
 
             // Assert
-            Assert.That(s_log, Is.EqualTo(new[] { "effect:d1", "render:other:1", "render:late" }));
+            Assert.That(s_log, Is.EqualTo(new[] { "effect:d1", "render:late", "render:other:1" }));
         }
+
+        // GREEN_ON_BASE(characterization): the base rendered the starter's pending state ahead of the slice too. Making
+        // FiberBatchScheduler.FlushUpdatesQueuedAheadOfAResume do nothing reddens it.
+        [Test]
+        public void Given_AnEffectPendingAsAParkedPassResumes_When_ItStartsATransition_Then_ItsPendingRenderRunsBeforeTheResumedSlice()
+        {
+            // Arrange — the starter's effect is staged after the pass parks
+            s_resumeRowsShown = false;
+            s_lateRow = LateRowRender;
+            _mounted = V.Mount(_root, V.Component(ResumeListStarterHostRender, key: "host"));
+            _mounted.FlushEffectsForTest();
+            s_resumeRowsShown = true;
+            s_resumeListFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
+            _mounted.GetSchedulerForTest().DrainDelayedForTest();
+            s_setWriterDep.Invoke(1);
+            _mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            s_log.Clear();
+
+            // Act
+            s_resumeListFiber.DrainTimeSlicedReconcileForTest();
+
+            // Assert
+            Assert.That(s_log, Is.EqualTo(new[] { "render:starter:True", "render:late" }));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode EffectStarterRender()
+        {
+            var (dep, setDep) = Hooks.UseState(0);
+            var (_, setValue) = Hooks.UseState(0);
+            var (pending, start) = Hooks.UseTransition();
+            s_setWriterDep = setDep;
+            s_log.Add($"render:starter:{pending}");
+            Hooks.UseEffect(() =>
+            {
+                if (dep > 0) start.Invoke(() => setValue.Invoke(dep));
+                return (Action)null;
+            }, new object[] { dep });
+            return V.Label(text: "starter");
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ResumeListStarterHostRender()
+            => V.Div(children: new VNode[]
+            {
+                V.Component(ResumeListRender, key: "list"),
+                V.Component(EffectStarterRender, key: "starter"),
+            });
 
         [Component(Compiler = false)]
         private static VNode WriterOtherListHostRender()

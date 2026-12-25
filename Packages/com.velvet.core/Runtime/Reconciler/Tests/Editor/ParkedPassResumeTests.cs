@@ -179,6 +179,7 @@ namespace Velvet.Tests
             s_setReaderOwn.Invoke(1);
             mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
             mounted.FlushStateForTest();
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
             mounted.GetSchedulerForTest().DrainImmediateForTest();
             var notArranged = !s_listFiber.HasPendingReconcileWorkForTest() ? "the list was not parked"
                 : !s_listFiber.IsOffscreen ? "the parked list was not hidden"
