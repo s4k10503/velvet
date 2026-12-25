@@ -266,7 +266,8 @@ namespace Velvet.Tests
             // Arrange
             using var mounted = V.Mount(_root, V.Component(AppRender));
             var parked = ParkRows(mounted);
-            s_startRows.Invoke(() => s_setRows.Invoke(2));
+            // Started from the other component, whose isPending render leaves the rows alone.
+            s_startOther.Invoke(() => s_setRows.Invoke(2));
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Act
