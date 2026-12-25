@@ -1,5 +1,7 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -14,6 +16,8 @@ namespace Velvet.Tests
     /// <list type="bullet">
     /// <item>A Normal-lane update waits for the parked render to complete, then commits. An Urgent-lane or
     /// sync-lane update does not wait, and takes the queued Normal work with it.</item>
+    /// <item>No further transition starts while a parked one holds Normal work back, so that work renders between
+    /// them.</item>
     /// <item>The render another transition's settle owes is not held, and neither is anything behind a parked
     /// pass that suspended.</item>
     /// <item>A transition pending for five seconds renders without time slicing, a parked one included. The
@@ -255,6 +259,64 @@ namespace Velvet.Tests
             // Assert — zero where the slice did not park
             Assert.That(parked ? TransitionExpiry.Read(s_rows) : 0L, Is.EqualTo(1L));
         }
+
+        [Test]
+        public void Given_AParkedTransition_When_ItsComponentsNextTransitionComesDue_Then_TheParkedRenderIsNotForced()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(AppRender));
+            var parked = ParkRows(mounted);
+            s_startRows.Invoke(() => s_setRows.Invoke(2));
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
+
+            // Assert — null where the slice did not park
+            Assert.That(parked ? LastRow() : null, Is.EqualTo("8-0"));
+        }
+
+        [Test]
+        public void Given_AParkedTransition_When_AnotherComponentsTransitionComesDue_Then_ItWaits()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(AppRender));
+            s_startOther.Invoke(() => s_setOther.Invoke(1));
+            var parked = ParkRows(mounted);
+
+            // Act
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
+
+            // Assert — null where the slice did not park
+            Assert.That(parked ? Text("other") : null, Is.EqualTo("0:True"));
+        }
+
+        [Test]
+        public void Given_ATransitionDueBehindAParkedOne_When_ItsCallbackLeavesItWaiting_Then_ItIsAdmittedAgain()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(AppRender));
+            s_startOther.Invoke(() => s_setOther.Invoke(1));
+            var parked = ParkRows(mounted);
+            var scheduler = mounted.GetSchedulerForTest();
+            var entries = (IDictionary)Read(scheduler, "_delayedEntries");
+            Call(scheduler, "RunAdmitCallback", entries[s_other]);
+            var spent = entries[s_other];
+
+            // Act
+            Call(scheduler, "RunDelayedCallback", spent);
+
+            // Assert — null where the slice did not park or the entry was taken
+            Assert.That(parked ? entries[s_other] : null, Is.Not.Null.And.Not.SameAs(spent));
+        }
+
+        private static object Read(FiberBatchScheduler scheduler, string field)
+            => typeof(FiberBatchScheduler).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(scheduler);
+
+        private static void Call(FiberBatchScheduler scheduler, string method, object argument)
+            => typeof(FiberBatchScheduler).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(scheduler, new[] { argument });
 
         // Leaves the rows' transition queued and every other lane drained.
         private static void QueueRowsTransition(MountedTree mounted)

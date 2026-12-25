@@ -700,16 +700,20 @@ namespace Velvet
                 if (!drained && admission != null) ReadmitEntries(admission);
             }
             if (!drained) return;
-            var holding = HoldsDefaultWork();
+            // React keeps rendering the transition in progress and takes the default lane ahead of the next one, so
+            // no further transition starts while a parked one holds default work back.
+            if (HoldsDefaultWork())
+            {
+                if (admission != null) ReadmitEntries(admission);
+                return;
+            }
             var kept = 0;
             for (var i = 0; i < _delayedOrder.Count; i++)
             {
                 var fiber = _delayedOrder[i];
                 if (admission == null || _delayedEntries[fiber] == admission)
                 {
-                    // Its flush would render the held default-lane work first; that flush, when it comes, queues
-                    // the Transition lane again.
-                    if (!holding || !_immediateSet.Contains(fiber)) _delayedDue.Add(fiber);
+                    _delayedDue.Add(fiber);
                     _delayedEntries.Remove(fiber);
                 }
                 else
