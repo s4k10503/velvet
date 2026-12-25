@@ -7,15 +7,11 @@ namespace Velvet
     // The work-loop + lane scheduling driver for Velvet function components.
     // Owns re-render-request intake (from hooks / contexts / transitions), lane-priority
     // classification + queue enrollment, the flush / continue driver loop that turns pending
-    // lanes into RenderAndReconcile passes, transition-starvation promotion, and the
+    // lanes into RenderAndReconcile passes, and the
     // discrete-event Urgent gate. The render core (RenderAndReconcile) lives in FiberRenderer, with
     // hook-slot commit in FiberHookCommit; this class drives it.
     internal static class FiberWorkLoop
     {
-        // The FlushState invocation at which a continuously-pending Transition lane is promoted
-        // (see PromoteStarvedTransitionLane); it survives threshold-1 preempted flushes.
-        internal const int TransitionStarvationThreshold = 30;
-
         // Set while a discrete user-input event handler (click, change, pointer down/up, key down/up, focus/blur)
         // is executing. A hook-triggered render requested during a discrete event takes the Urgent lane and the
         // originating context's immediate batch is flushed synchronously when the handler returns, so the
@@ -135,8 +131,6 @@ namespace Velvet
         // Ambient for the reason IsRenderingTransitionLane is, and saved and restored beside it.
         internal static FiberUpdatePriority RenderLane = FiberUpdatePriority.Normal;
 
-        // A starvation-promoted drain carries Transition updates under the Normal label (HasPromotedTransition), so
-        // it renders the Transition lane.
         private static FiberUpdatePriority RenderLaneOf(FiberUpdatePriority flushingLane, bool drainsTransitionWork)
             => drainsTransitionWork ? FiberUpdatePriority.Transition : flushingLane;
 
@@ -375,15 +369,11 @@ namespace Velvet
             // otherwise inert history.
             lanes.LanesRequestedSinceReset.Add(priority);
 
-            // A coalesced re-add must NOT restart the starvation clock: it measures how long the lane
-            // has been continuously pending, so sustained re-scheduling (e.g. a per-frame
-            // transition-tier update) cannot indefinitely defeat the promotion while higher-priority
-            // work keeps preempting the flush. The genuine-enrol reset is still required: without it a
-            // lane that drained normally would inherit the previous cycle's residual count and promote
-            // early.
-            if (priority == FiberUpdatePriority.Transition && enrolled)
+            // A coalesced re-add keeps the clock, and so does the lane a parked pass asks for again: the transition
+            // has been pending since it was first queued.
+            if (priority == FiberUpdatePriority.Transition && enrolled && fiber.Reconciler?.HasPendingWork != true)
             {
-                fiber.TransitionStarvationCounter = 0;
+                lanes.TransitionPendingSince = System.Diagnostics.Stopwatch.GetTimestamp();
             }
 
             if (!fiber.IsDirty)
@@ -611,8 +601,6 @@ namespace Velvet
                 return;
             }
 
-            PromoteStarvedTransitionLane(fiber);
-
             // The lane being drained decides this flush's frame budget (Transition may time-slice;
             // Urgent / Normal stay synchronous). Capture it from the lane before removing it. With no pending
             // lane (e.g. a context-driven flush) the reconcile runs synchronously.
@@ -623,24 +611,15 @@ namespace Velvet
             if (fiber.LaneQueue.Count > 0)
             {
                 var flushingLane = fiber.LaneQueue.Min;
-                flushBudget = FiberLane.BudgetForLane(flushingLane, timeSlicedBudgetMs);
-                // A starvation-promoted lane carries the transition's own updates under the Normal label, and
-                // the marker that says so is cleared a few lines below, so read it here. Withholding a deferred
-                // value from the promoted drain would put it back behind the traffic promotion exists to escape.
-                drainsTransitionWork = flushingLane == FiberUpdatePriority.Transition
-                    || (flushingLane == FiberUpdatePriority.Normal && fiber.HasPromotedTransition);
+                flushBudget = FiberLane.IsTransitionExpired(fiber)
+                    ? FiberLane.FrameBudgetMs
+                    : FiberLane.BudgetForLane(flushingLane, timeSlicedBudgetMs);
+                drainsTransitionWork = flushingLane == FiberUpdatePriority.Transition;
                 renderLane = RenderLaneOf(flushingLane, drainsTransitionWork);
                 // A non-empty read above means Lanes was already allocated (Queue is only ever populated
                 // through EnsureLanes()), so the backing field is safe to mutate directly here — the
                 // fiber.LaneQueue accessor itself only ever hands back a read-only copy of the mask.
                 fiber.Lanes!.Queue.Remove(flushingLane);
-
-                // The promoted marker retires at the drain that commits its content — a
-                // starvation-promoted lane rides the Normal label (see HasPromotedTransition).
-                if (flushingLane == FiberUpdatePriority.Normal)
-                {
-                    fiber.HasPromotedTransition = false;
-                }
 
                 if (fiber.LaneQueue.Count > 0)
                 {
@@ -651,9 +630,6 @@ namespace Velvet
                     fiber.IsDirty = false;
                 }
 
-                // The Transition label alone is not the settled signal — starvation promotion erases it
-                // while the promoted work is still queued (possibly parked behind an Urgent drain), so
-                // the promoted marker must ALSO be clear before the pending flags may sweep.
                 if (ShouldSettleBeforeReconcile(fiber, drainsTransitionWork))
                 {
                     fiber.SettleTransitionPending();
@@ -787,9 +763,7 @@ namespace Velvet
 
         private static bool ShouldSettleBeforeReconcile(ComponentFiber fiber, bool drainsTransitionWork)
             => !drainsTransitionWork
-                && (fiber.LaneQueue.Count == 0
-                    || (!fiber.LaneQueue.Contains(FiberUpdatePriority.Transition)
-                        && !fiber.HasPromotedTransition));
+                && !fiber.LaneQueue.Contains(FiberUpdatePriority.Transition);
 
         // A flush inside a wave renders ahead of the wave's commit: a door's wave flushes the indicator once it has
         // committed (FlushAsWave), and a drain renders the tier it would flush in passes of its own.
@@ -953,6 +927,9 @@ namespace Velvet
             }
         }
 
+        private static double ResumeBudget(ComponentFiber fiber)
+            => FiberLane.IsTransitionExpired(fiber) ? FiberLane.FrameBudgetMs : fiber.PendingReconcileBudgetMs;
+
         // Resumes the parked slice and, where the pass completes, settles the transition it landed and renders what that
         // settle owes, ahead of the effect commit. Returns whether the pass completed.
         private static bool ResumeSlice(
@@ -997,12 +974,12 @@ namespace Velvet
                     // LogicalMountPointChildCount.
                     resumeContext.HostCommit.CatchUpWithTarget(fiber);
                     var slice = new FiberCommitWork.RowCountWindow(fiber);
-                    fiber.Reconciler.ContinueReconcileWork(fiber.PendingReconcileBudgetMs);
+                    fiber.Reconciler.ContinueReconcileWork(ResumeBudget(fiber));
                     resumeContext.HostCommit.CloseRows(fiber, slice);
                 }
                 else
                 {
-                    fiber.Reconciler.ContinueReconcileWork(fiber.PendingReconcileBudgetMs);
+                    fiber.Reconciler.ContinueReconcileWork(ResumeBudget(fiber));
                 }
             }
             finally
@@ -1039,34 +1016,6 @@ namespace Velvet
             host.Schedule(mountPoint, () => host.Run(mountPoint, fiber, ContinueReconcile));
         }
 
-        private static void PromoteStarvedTransitionLane(ComponentFiber fiber)
-        {
-            if (!fiber.LaneQueue.Contains(FiberUpdatePriority.Transition))
-            {
-                fiber.TransitionStarvationCounter = 0;
-                return;
-            }
-
-            fiber.TransitionStarvationCounter++;
-
-            if (fiber.TransitionStarvationCounter >= TransitionStarvationThreshold)
-            {
-                // Promote to Normal so the starved work coalesces with the very traffic that kept
-                // preempting it and drains in this flush (the caller drains the queue's minimum next;
-                // co-pending Urgent drains still go first, parking the promoted lane on the immediate
-                // tier, not back behind the sustained stream that starved it). An expired lane must
-                // flush synchronously, abandoning time-slicing, so starvation is bounded no matter how
-                // relentless the higher-priority traffic is. The promoted marker keeps the settle sweep
-                // honest about the erased Transition label (see HasPromotedTransition), so isPending
-                // still clears at (not before) the commit that renders the promoted content.
-                // Contains(Transition) above guarantees Lanes was already allocated; mutate the backing
-                // field directly, as the fiber.LaneQueue accessor only hands back a read-only copy.
-                fiber.Lanes!.Queue.Remove(FiberUpdatePriority.Transition);
-                fiber.Lanes.Queue.Add(FiberUpdatePriority.Normal);
-                fiber.HasPromotedTransition = true;
-                fiber.TransitionStarvationCounter = 0;
-            }
-        }
 
         // Wrapper that runs internal SetState at Transition priority.
         // UseState setters (etc.) called during updates are scheduled on the lowest-priority Lane, whichever
@@ -1233,7 +1182,7 @@ namespace Velvet
         // Asynchronous StartTransition (an async callback: StartTransition(async () => ...)).
         // isPending stays true across every await inside asyncUpdates and is cleared once the returned task
         // completes and every fiber its callback enrolled has discharged that work — by committing it, by
-        // unmounting, or by the scheduler dropping the starvation-promoted lane it rode at the update-depth
+        // unmounting, or by the scheduler dropping its lanes at the update-depth
         // cap. Unmounting the declaring component clears the flag ahead of any of that, the release taking
         // the slot off this call (ReleaseTransitionSlotOwnership). The
         // updates the action makes before it first suspends are scheduled on the Transition lane (see

@@ -664,7 +664,6 @@ namespace Velvet.Tests
             });
             mounted.GetSchedulerForTest().DrainImmediateForTest();
             s_rows.FlushStateWithTinyBudgetForTest();
-            s_holder.TransitionStarvationCounter = FiberWorkLoop.TransitionStarvationThreshold - 1;
             s_setQueued.Invoke(1);
             s_queuedCommits.Clear();
 

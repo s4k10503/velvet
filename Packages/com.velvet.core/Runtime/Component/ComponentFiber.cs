@@ -68,7 +68,7 @@ namespace Velvet
 
         /// <summary>
         /// Enrolls <paramref name="priority"/>. Returns true iff it was not already enrolled — callers key
-        /// first-enrollment-vs-coalesced-re-add decisions (e.g. the transition-starvation clock reset in
+        /// first-enrollment-vs-coalesced-re-add decisions (e.g. where a transition's expiry starts, in
         /// <see cref="FiberWorkLoop.ScheduleRerender"/>) off this return value.
         /// </summary>
         internal bool Add(FiberUpdatePriority priority)
@@ -118,19 +118,14 @@ namespace Velvet
         // The two differ exactly when a request coalesces onto a lane already pending, and that is the case a
         // subsuming render's settle has to keep — see FiberRenderer.SubsumeFiberIntoThisPass.
         public FiberLaneSet LanesRequestedSinceReset;
-        public int TransitionStarvationCounter;
-        // The settle sweep keys off the Transition label's presence, which starvation promotion erases
-        // (relabelling the lane to Normal) while the promoted work may still be queued — e.g. parked
-        // behind a co-pending Urgent drain. Without this marker the sweep would read the erased label
-        // as "settled" and clear isPending before the promoted content commits.
-        public bool HasPromotedTransition;
+        // The Stopwatch timestamp the pending transition's expiry counts from, 0 where none was ever queued.
+        public long TransitionPendingSince;
 
         public void Clear()
         {
             Queue.Clear();
             LanesRequestedSinceReset.Clear();
-            TransitionStarvationCounter = 0;
-            HasPromotedTransition = false;
+            TransitionPendingSince = 0;
         }
     }
 
@@ -678,7 +673,7 @@ namespace Velvet
         /// Releases every transition slot waiting on this fiber's Transition work and clears the pending flag
         /// on those left with nothing outstanding anywhere. Called where that work is established as
         /// committed, and from the two places it will never commit from: unmount, and the scheduler dropping
-        /// a starvation-promoted lane at its update-depth cap.
+        /// its lanes at its update-depth cap.
         /// </summary>
         internal void DischargeTransitionEnrolments(bool requestLocalRender = false)
         {
@@ -737,6 +732,7 @@ namespace Velvet
             FiberWorkLoop.ScheduleRerender(
                 fiber,
                 FiberWorkLoop.IsInDiscreteEvent ? FiberUpdatePriority.Urgent : FiberUpdatePriority.Normal);
+            fiber.Reconciler?.Context.BatchScheduler.NoteSettleRender(fiber);
         }
 
         /// <summary>
@@ -878,18 +874,6 @@ namespace Velvet
                 fiber.EnrolledTransitionSlots?.Remove(slot);
             }
             slot.EnrolledFibers.Clear();
-        }
-
-        internal int TransitionStarvationCounter
-        {
-            get => Lanes?.TransitionStarvationCounter ?? 0;
-            set => EnsureLanes().TransitionStarvationCounter = value;
-        }
-
-        internal bool HasPromotedTransition
-        {
-            get => Lanes?.HasPromotedTransition ?? false;
-            set => EnsureLanes().HasPromotedTransition = value;
         }
 
         // The cursors (and AsyncSlotCursor) as the last render that passed HookCountSentinel.ValidateAndCommit

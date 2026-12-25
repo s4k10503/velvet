@@ -16,9 +16,8 @@ namespace Velvet.Tests
     /// <item>Lane routing by tier: Urgent and Normal enroll on the immediate (next-frame) tier; Transition
     /// enrolls on the delayed tier. Each tier's drain flushes only its own lanes.</item>
     /// <item>An Urgent lane drains and clears the dirty flag; once the queue is empty a further flush is a no-op.</item>
-    /// <item>Transition updates require a delayed flush and coalesce on the same fiber, and a starved Transition
-    /// lane is promoted to Normal — and drained — by the flush that reaches the starvation threshold, however
-    /// often the lane was re-scheduled while pending.</item>
+    /// <item>Transition updates require a delayed flush and coalesce on the same fiber, and Normal updates that
+    /// keep outranking a pending Transition lane leave it a Transition lane.</item>
     /// <item>A fiber's lane queue drains lowest-value-first, one lane per flush; an Urgent update added to a
     /// fiber already on the delayed tier also enrolls it on the immediate tier so a synchronous immediate flush
     /// can commit it.</item>
@@ -379,125 +378,24 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_StarvedTransition_When_NormalUpdatesReachThreshold_Then_TransitionIsPromotedAndDrainedInThatFlush()
+        public void Given_ATransitionOutrankedByNormalUpdates_When_ManyFlushesHavePassed_Then_ItIsStillATransition()
         {
             // Arrange
             s_simpleInitial = "initial";
             using var mounted = V.Mount(_root, V.Component(SimpleRender, key: "simple"));
-            Assume.That(s_simpleRenderCount, Is.EqualTo(1), "Precondition: the mount rendered once");
             s_simpleStartTransition.Invoke(() => s_simpleSetValue.Invoke("transition-update"));
-            const int threshold = 30;
-            for (var i = 0; i < threshold - 1; i++)
+            for (var i = 0; i < 39; i++)
             {
                 s_simpleSetValue.Invoke($"normal-{i}");
                 mounted.FlushStateForTest();
             }
-            var renderCountBeforeFinal = s_simpleRenderCount;
+            s_simpleSetValue.Invoke("normal-last");
 
-            // Act — the flush that reaches the threshold promotes the starved lane to Normal and drains
-            // it in the same pass; a mere hand-off to another still-outranked lane would keep losing to
-            // the sustained Normal traffic.
-            s_simpleSetValue.Invoke($"normal-{threshold - 1}");
+            // Act
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.AreEqual((renderCountBeforeFinal + 2, false), (s_simpleRenderCount, s_simpleFiber.IsDirty),
-                "The promoted content coalesces with the preempting Normal render, then the pending-clear "
-                + "render leaves no lane queued");
-        }
-
-        // GREEN_ON_BASE(refactor): only the first pass calls the starter, whose Urgent pending render the base has
-        // not got; the later passes re-add the lane directly, which is the coalesced re-add the case is about.
-        [Test]
-        public void Given_SustainedTransitionRescheduling_When_NormalPreemptionReachesThreshold_Then_TransitionLaneIsPromoted()
-        {
-            // Arrange
-            s_simpleInitial = "initial";
-            using var mounted = V.Mount(_root, V.Component(SimpleRender, key: "simple"));
-            Assume.That(s_simpleRenderCount, Is.EqualTo(1), "Precondition: the mount rendered once");
-            const int threshold = 30;
-
-            // Act — the first pass genuinely enrols the Transition lane; every later pass re-signals
-            // transition intent as a coalesced re-add onto the still-pending lane, while a fresh Normal
-            // update preempts each flush, so the Transition lane never drains on its own. The starvation
-            // clock measures continuous pendency, so the coalesced re-adds must not restart it: the
-            // threshold flush must still promote and drain the starved lane.
-            for (var i = 0; i < threshold; i++)
-            {
-                if (i == 0)
-                {
-                    s_simpleStartTransition.Invoke(() => s_simpleSetValue.Invoke("transition-0"));
-                }
-                else
-                {
-                    s_simpleFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
-                }
-                s_simpleSetValue.Invoke($"normal-{i}");
-                mounted.FlushStateForTest();
-            }
-
-            // Assert — the threshold flush promoted the starved lane to Normal and drained it in the
-            // same pass, leaving nothing pending (a promote that merely re-queued it on a still-outranked
-            // lane would keep starving under the sustained Normal traffic).
-            Assert.AreEqual((false, false),
-                (s_simpleFiber.LaneQueue.Contains(FiberUpdatePriority.Transition), s_simpleFiber.IsDirty),
-                "Sustained Transition re-scheduling under Normal preemption must not defeat the "
-                + "starvation promotion — the threshold flush drains the starved lane");
-        }
-
-        [Test]
-        public void Given_StarvedTransitionPromotedBehindUrgent_When_ThresholdFlushDrainsUrgent_Then_IsPendingSurvives()
-        {
-            // Arrange
-            s_simpleInitial = "initial";
-            using var mounted = V.Mount(_root, V.Component(SimpleRender, key: "simple"));
-            Assume.That(s_simpleRenderCount, Is.EqualTo(1), "Precondition: the mount rendered once");
-            s_simpleStartTransition.Invoke(() => s_simpleSetValue.Invoke("transition-update"));
-            const int threshold = 30;
-            for (var i = 0; i < threshold - 1; i++)
-            {
-                s_simpleSetValue.Invoke($"normal-{i}");
-                mounted.FlushStateForTest();
-            }
-
-            // Act — the threshold flush finds an Urgent co-pending: promotion erases the Transition label
-            // (relabelling the lane to Normal), the flush drains Urgent first, and the promoted work stays
-            // queued one more pass.
-            s_simpleFiber.ScheduleRerenderForTest(FiberUpdatePriority.Urgent);
-            mounted.FlushStateForTest();
-
-            // Assert — the settle sweep must not read the erased Transition label as settled: isPending
-            // survives until the commit that renders the promoted content.
-            Assert.AreEqual((true, true),
-                (s_simpleFiber.IsTransitionPending, s_simpleFiber.LaneQueue.Contains(FiberUpdatePriority.Normal)),
-                "isPending survives the Urgent drain while the promoted lane is still queued");
-        }
-
-        [Test]
-        public void Given_StarvedTransitionPromotedBehindUrgent_When_ThePromotedLaneDrains_Then_IsPendingClears()
-        {
-            // Arrange — same shape as the survival test above, driven one flush further.
-            s_simpleInitial = "initial";
-            using var mounted = V.Mount(_root, V.Component(SimpleRender, key: "simple"));
-            Assume.That(s_simpleRenderCount, Is.EqualTo(1), "Precondition: the mount rendered once");
-            s_simpleStartTransition.Invoke(() => s_simpleSetValue.Invoke("transition-update"));
-            const int threshold = 30;
-            for (var i = 0; i < threshold - 1; i++)
-            {
-                s_simpleSetValue.Invoke($"normal-{i}");
-                mounted.FlushStateForTest();
-            }
-            s_simpleFiber.ScheduleRerenderForTest(FiberUpdatePriority.Urgent);
-            mounted.FlushStateForTest();
-            Assume.That(s_simpleFiber.IsTransitionPending, Is.True,
-                "Precondition: isPending survived the Urgent drain");
-
-            // Act — drain the promoted lane: this is the commit that renders the promoted content.
-            mounted.FlushStateForTest();
-
-            // Assert — the promoted marker retires with its drain; the sweep must not skip forever.
-            Assert.IsFalse(s_simpleFiber.IsTransitionPending,
-                "isPending clears at the commit that drains the promoted lane");
+            Assert.That(s_simpleFiber.LaneQueue.Contains(FiberUpdatePriority.Transition), Is.True);
         }
 
         #endregion

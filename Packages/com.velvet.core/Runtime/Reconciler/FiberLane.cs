@@ -21,6 +21,18 @@ namespace Velvet
         // paused commit never runs UseLayoutEffect against a not-yet-attached UseRef.
         internal const double TimeSlicedBudgetMs = 5;
 
+        // React's transitionLaneExpirationMs: a transition pending this long renders without time slicing. Its
+        // priority does not change.
+        internal const int TransitionExpirationMs = 5000;
+
+        internal static bool IsTransitionExpired(ComponentFiber fiber)
+        {
+            var since = fiber.Lanes?.TransitionPendingSince ?? 0;
+            return since != 0
+                && System.Diagnostics.Stopwatch.GetTimestamp() - since
+                    >= System.Diagnostics.Stopwatch.Frequency / 1000 * TransitionExpirationMs;
+        }
+
         // The highest-priority pending lane on the fiber (lowest enum value wins); Transition when the
         // lane queue is empty. Shared by ScheduleRerender's escalation check.
         internal static FiberUpdatePriority GetHighestPendingPriority(ComponentFiber fiber)

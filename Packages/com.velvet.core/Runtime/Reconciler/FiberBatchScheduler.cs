@@ -13,8 +13,7 @@ namespace Velvet
     // whatever the immediate tier still holds before its own queue. The immediate tier registers one
     // schedule.Execute callback per pending batch, the Transition tier one per admission and one per drain,
     // and each drain takes its whole batch in one pass. The per-fiber lane queue is still popped one lane per
-    // FiberWorkLoop.FlushState call inside the drain, so lane priority ordering and starvation promotion are
-    // preserved.
+    // FiberWorkLoop.FlushState call inside the drain, so lane priority ordering is preserved.
     internal sealed class FiberBatchScheduler
     {
         // Cap on the drain-until-quiet passes one DrainImmediate performs — the
@@ -48,22 +47,17 @@ namespace Velvet
         private readonly List<ComponentFiber> _immediateOrder = new();
         private readonly HashSet<ComponentFiber> _immediateSet = new();
         private readonly List<ComponentFiber> _delayedOrder = new();
-        private readonly Dictionary<ComponentFiber, DelayedEntry> _delayedEntries = new();
+        private readonly Dictionary<ComponentFiber, DelayedAdmission> _delayedEntries = new();
         private readonly List<ComponentFiber> _delayedDue = new();
         private bool _immediateScheduled;
 
-        // A Transition-tier entry and the drain registration it waits for (see ScheduleDelayed).
-        private readonly struct DelayedEntry
-        {
-            internal readonly DelayedAdmission Admission;
-            internal readonly int Deferrals;
-
-            internal DelayedEntry(DelayedAdmission admission, int deferrals)
-            {
-                Admission = admission;
-                Deferrals = deferrals;
-            }
-        }
+        // The roots of the passes a time slice parked, which hold default-lane work back (HoldsDefaultWork).
+        private readonly List<ComponentFiber> _parked = new();
+        // Queued renders a transition's settle owes, which belong to its commit and so are not held back.
+        private readonly HashSet<ComponentFiber> _settleRenders = new();
+        // Raised for an immediate drain that leaves default-lane work queued, and what that drain has set aside.
+        private bool _holdingDefaultWork;
+        private readonly List<ComponentFiber> _held = new();
 
         // One registered Transition-tier callback. RegisteredIn is the PanelSchedulerCallback it was registered
         // from, or 0 for the admission a request made outside this panel's passes waits in.
@@ -298,24 +292,52 @@ namespace Velvet
         // panel's passes, so it waits one pass more: for an admission this panel's next pass runs, which
         // registers the drain for a pass after that. TransitionFrameSchedulingTests holds both.
         // The bound: a queued fiber moves to the admission its latest request chose, so an urgent update
-        // arriving every frame would keep it moving indefinitely. FiberWorkLoop's starvation promotion stops
-        // that only for a fiber whose own flush the update preempts, not for one an ancestor's render
-        // subsumes, so after TransitionStarvationThreshold moves the entry stays where it is.
+        // arriving every frame would keep it moving indefinitely. Once its transition has expired
+        // (FiberLane.IsTransitionExpired) the entry stays where it is.
         internal void ScheduleDelayed(ComponentFiber fiber)
         {
             if (fiber?.MountPoint == null) return;
-            var queued = _delayedEntries.TryGetValue(fiber, out var entry);
-            if (queued && entry.Deferrals >= FiberWorkLoop.TransitionStarvationThreshold) return;
+            var queued = _delayedEntries.ContainsKey(fiber);
+            if (queued && FiberLane.IsTransitionExpired(fiber)) return;
             var admission = Host.InPassOf(_anchor) ? AdmissionForNextPass() : Unadmitted();
-            if (!queued)
+            if (!queued) _delayedOrder.Add(fiber);
+            _delayedEntries[fiber] = admission;
+        }
+
+        internal void NoteParkedPass(ComponentFiber fiber)
+        {
+            if (!_parked.Contains(fiber)) _parked.Add(fiber);
+        }
+
+        internal void NoteSettleRender(ComponentFiber fiber)
+        {
+            if (_immediateSet.Contains(fiber)) _settleRenders.Add(fiber);
+        }
+
+        // A parked pass whose resume can still run. One that suspended, was hidden, or sits on a panel the
+        // drains are not scheduled on has no resume to wait for.
+        private bool HasParkedTransition()
+        {
+            _parked.RemoveAll(static fiber => !fiber.IsMounted || fiber.Reconciler?.HasPendingWork != true);
+            foreach (var fiber in _parked)
             {
-                _delayedOrder.Add(fiber);
-                _delayedEntries[fiber] = new DelayedEntry(admission, 0);
+                var resumes = !fiber.ParkedPassSuspended && !fiber.IsOffscreen;
+                if (resumes && fiber.MountPoint?.panel == _anchor?.panel) return true;
             }
-            else if (entry.Admission != admission)
+            return false;
+        }
+
+        // React's getNextLanes does not let a default-lane update interrupt a transition render in progress, and
+        // a sync-lane render takes the pending default lane with it (SyncUpdateLanes).
+        private bool HoldsDefaultWork()
+        {
+            if (_syncLaneQueued || !HasParkedTransition()) return false;
+            foreach (var fiber in _immediateOrder)
             {
-                _delayedEntries[fiber] = new DelayedEntry(admission, entry.Deferrals + 1);
+                var lanes = fiber.LaneQueue;
+                if (lanes.Count > 0 && lanes.Min == FiberUpdatePriority.Urgent) return false;
             }
+            return true;
         }
 
         private DelayedAdmission AdmissionForNextPass()
@@ -423,10 +445,9 @@ namespace Velvet
                 for (var i = 0; i < _delayedOrder.Count; i++)
                 {
                     var fiber = _delayedOrder[i];
-                    var entry = _delayedEntries[fiber];
-                    if (entry.Admission == admission)
+                    if (_delayedEntries[fiber] == admission)
                     {
-                        _delayedEntries[fiber] = new DelayedEntry(AdmissionForNextPass(), entry.Deferrals);
+                        _delayedEntries[fiber] = AdmissionForNextPass();
                     }
                 }
             }
@@ -517,6 +538,25 @@ namespace Velvet
             // another frame callback for one would only fire an empty drain next frame (dead
             // scheduler churn that also skews the coalescing counter).
             _nestedPasses = 0;
+            var wasHolding = _holdingDefaultWork;
+            _holdingDefaultWork = HoldsDefaultWork();
+            try
+            {
+                DrainImmediatePassesAndSyncWork(ref renderedSyncLane);
+            }
+            finally
+            {
+                _holdingDefaultWork = wasHolding;
+                foreach (var fiber in _held)
+                {
+                    if (_immediateSet.Add(fiber)) _immediateOrder.Add(fiber);
+                }
+                _held.Clear();
+            }
+        }
+
+        private void DrainImmediatePassesAndSyncWork(ref bool renderedSyncLane)
+        {
             DrainImmediatePassesUpTo(ref renderedSyncLane);
             while (true)
             {
@@ -572,11 +612,7 @@ namespace Velvet
                     // lanes are dropped: a fiber can be queued this deep with an unrelated Transition
                     // lane still pending (the runaway's commits may write bystanders each pass), and
                     // wiping that lane would strand its delayed-tier work (a StartTransition left
-                    // isPending forever). A Transition lane that starvation-promoted to Normal DURING
-                    // the runaway (the cap exceeds the starvation threshold) is dropped with it, but its writes stay
-                    // queued in their slots: the flush that promoted it either drained them or rendered an Urgent
-                    // lane that skipped them and asked for the Transition lane again, so that lane survives the drop,
-                    // and the pending-flag sweep below spares an async action still in flight. The runaway update
+                    // isPending forever). The runaway update
                     // itself stays queued in its slot too, and the next render of that component folds it in.
                     DropImmediateIntake();
                     throw new InvalidOperationException(NestedUpdateLimitMessage);
@@ -597,6 +633,7 @@ namespace Velvet
             _onIntakeDropped?.Invoke();
             _immediateOrder.Clear();
             _immediateSet.Clear();
+            _settleRenders.Clear();
             _externalStoreRenderQueued = false;
             for (var i = 0; i < droppedFibers.Length; i++)
             {
@@ -606,9 +643,6 @@ namespace Velvet
                 // would mutate a throwaway value instead of the backing queue.
                 dropped.Lanes?.Queue.Remove(FiberUpdatePriority.Urgent);
                 dropped.Lanes?.Queue.Remove(FiberUpdatePriority.Normal);
-                // The promoted marker retires with the dropped Normal it rode, or it would keep
-                // skipping the settle sweep for as long as any surviving lane stays queued.
-                dropped.HasPromotedTransition = false;
                 // MUTANT_SURVIVES(unreachable, equality): a fiber left dirty with an empty queue is re-enrolled by a Normal update; see IsDirty below.
                 if (dropped.LaneQueue.Count == 0)
                 {
@@ -630,10 +664,9 @@ namespace Velvet
             for (var i = 0; i < _delayedOrder.Count; i++)
             {
                 var fiber = _delayedOrder[i];
-                var entry = _delayedEntries[fiber];
-                if (entry.Admission != spent) continue;
+                if (_delayedEntries[fiber] != spent) continue;
                 next ??= Host.InPassOf(_anchor) ? AdmissionForNextPass() : Unadmitted();
-                _delayedEntries[fiber] = new DelayedEntry(next, entry.Deferrals);
+                _delayedEntries[fiber] = next;
             }
         }
 
@@ -667,13 +700,16 @@ namespace Velvet
                 if (!drained && admission != null) ReadmitEntries(admission);
             }
             if (!drained) return;
+            var holding = HoldsDefaultWork();
             var kept = 0;
             for (var i = 0; i < _delayedOrder.Count; i++)
             {
                 var fiber = _delayedOrder[i];
-                if (admission == null || _delayedEntries[fiber].Admission == admission)
+                if (admission == null || _delayedEntries[fiber] == admission)
                 {
-                    _delayedDue.Add(fiber);
+                    // Its flush would render the held default-lane work first; that flush, when it comes, queues
+                    // the Transition lane again.
+                    if (!holding || !_immediateSet.Contains(fiber)) _delayedDue.Add(fiber);
                     _delayedEntries.Remove(fiber);
                 }
                 else
@@ -709,7 +745,7 @@ namespace Velvet
                 if (!DrainImmediateWork()) return false;
                 if (rounds == NestedUpdateLimit) return true;
                 FlushPendingPassiveEffectsWork();
-                if (_immediateOrder.Count == 0) return true;
+                if (_immediateOrder.Count == 0 || HoldsDefaultWork()) return true;
             }
         }
 
@@ -756,6 +792,12 @@ namespace Velvet
                     }
                     // Not mirrored on the delayed tier: skipping a delayed entry that holds Normal or Urgent work
                     // would hold that work back rather than keep it from running early.
+                    if (immediateTier && _holdingDefaultWork && !_settleRenders.Contains(fiber))
+                    {
+                        _held.Add(fiber);
+                        continue;
+                    }
+                    _settleRenders.Remove(fiber);
                     FiberWorkLoop.FlushStateWork(fiber);
                     // Unlike a fiber an ancestor's render subsumes, a component row that render moves still renders
                     // by its own entry, so once a fiber above one the last walk passed through has rendered, what
@@ -1004,6 +1046,8 @@ namespace Velvet
         internal void Remove(ComponentFiber fiber)
         {
             if (_immediateSet.Remove(fiber)) _immediateOrder.Remove(fiber);
+            _settleRenders.Remove(fiber);
+            _parked.Remove(fiber);
             if (_delayedEntries.Remove(fiber)) _delayedOrder.Remove(fiber);
             if (_immediateOrder.Count == 0) _externalStoreRenderQueued = false;
         }

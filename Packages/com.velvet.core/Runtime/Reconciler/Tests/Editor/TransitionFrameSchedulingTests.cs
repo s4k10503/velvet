@@ -18,8 +18,8 @@ namespace Velvet.Tests
     /// else — a discrete handler's flush, another panel's callback, a call from outside every panel — on the pass
     /// after that.</item>
     /// <item>An urgent update reaching a component whose deferred value is already queued for the coming pass
-    /// commits in that pass without the deferred value, which moves to the pass after — until it has moved as
-    /// often as FiberWorkLoop's starvation bound, after which it stays and commits.</item>
+    /// commits in that pass without the deferred value, which moves to the pass after — until its transition
+    /// has expired, after which it stays and commits.</item>
     /// <item>A request stays outside every pass after a frame callback's tick has run, and a cleared scheduler
     /// queues a fiber it held afresh.</item>
     /// <item>Requests made outside every pass share one admission, and requests made inside one callback share
@@ -48,6 +48,7 @@ namespace Velvet.Tests
         private static TransitionStarter s_start;
         private static StateUpdater<int> s_setInput;
         private static StateUpdater<int> s_setTick;
+        private static ComponentFiber s_deferredChild;
         private static StateUpdater<string> s_setGatedQuery;
         private static StateUpdater<int> s_setGatedChildTick;
         private static int s_chainRenders;
@@ -369,28 +370,27 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AParentUpdatedEveryFrameAboveADeferredChild_When_TheDeferralBoundIsReached_Then_TheChildCommitsOnThatFrameAndNotBefore()
+        public void Given_AParentUpdatedEveryFrameAboveADeferredChild_When_ItsTransitionExpires_Then_TheChildCommitsOnThatFrameAndNotBefore()
         {
             // Arrange — every frame the parent's urgent render hands the child a new value, which moves the
-            // child's queued deferred render to the pass after; the first request makes the entry, so the
-            // move that reaches the bound is the one on frame bound + 1, and the request on frame bound + 2
-            // leaves the entry on the drain that runs in that same pass
+            // child's queued deferred render to the pass after, until the transition has expired
             using var mounted = V.Mount(_sim.rootVisualElement, V.Component(DeferredParentRender, key: "parent"));
-            var frames = StarvationThreshold.Read() + 1;
+            const int frames = 40;
             for (var i = 0; i < frames; i++)
             {
                 s_setTick.Invoke(v => v + 1);
                 _sim.FrameUpdateMs(FrameMs);
             }
-            var beforeTheBound = Text("child-a");
+            var beforeExpiry = Text("child-a");
+            TransitionExpiry.Age(s_deferredChild, 6);
 
             // Act
             s_setTick.Invoke(v => v + 1);
             _sim.FrameUpdateMs(FrameMs);
 
             // Assert
-            Assert.That((beforeTheBound, Text("child-a")), Is.EqualTo(("0", (frames + 1).ToString())),
-                "A deferred value an urgent update keeps moving stays put once it has moved as often as the bound");
+            Assert.That((beforeExpiry, Text("child-a")), Is.EqualTo(("0", (frames + 1).ToString())),
+                "A deferred value an urgent update keeps moving stays put once its transition has expired");
         }
 
         // GREEN_ON_BASE(characterization): the base's next registration already committed the update.
@@ -561,6 +561,7 @@ namespace Velvet.Tests
         [Component(Compiler = false)]
         private static VNode DeferredChildARender(int value)
         {
+            s_deferredChild = FiberAmbientStack.Current;
             var deferred = Hooks.UseDeferredValue(value);
             return V.Label(name: "child-a", text: deferred.ToString());
         }

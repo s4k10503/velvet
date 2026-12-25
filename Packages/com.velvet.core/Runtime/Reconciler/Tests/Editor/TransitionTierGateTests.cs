@@ -19,8 +19,6 @@ namespace Velvet.Tests
     /// TransitionFrameSchedulingTests' deferred-child-queued-beside-its-parent case.</item>
     /// <item>The same holds for immediate work a delayed drain's commit spawns, and for an entry whose
     /// Transition lane no tier held.</item>
-    /// <item>A fiber whose Transition lane sits behind Normal work still drains in the immediate tier, so
-    /// starvation promotion reaches it there.</item>
     /// <item>Unmounting the child before the delayed drain takes it off that tier.</item>
     /// </list>
     /// </summary>
@@ -38,9 +36,6 @@ namespace Velvet.Tests
         private static bool s_writeOnBystanderCommit;
         private static readonly List<string> s_renderLog = new();
 
-        private static StateUpdater<string> s_starvedSetValue;
-        private static TransitionStarter s_starvedStart;
-        private static ComponentFiber s_starvedFiber;
 
         [SetUp]
         public void SetUp()
@@ -55,9 +50,6 @@ namespace Velvet.Tests
             s_childRenders = 0;
             s_writeOnBystanderCommit = false;
             s_renderLog.Clear();
-            s_starvedSetValue = default;
-            s_starvedStart = default;
-            s_starvedFiber = null;
         }
 
         [Test]
@@ -173,38 +165,6 @@ namespace Velvet.Tests
                 "The skip enrols the entry on the delayed tier itself");
         }
 
-        // GREEN_ON_BASE(characterization): the base also promoted a starved lane in the immediate drain.
-        // Gate on `LaneQueue.Contains(FiberUpdatePriority.Transition)` rather than on `Min` and this reddens.
-        // The loop counts flushes through the fiber's own starvation counter, since the head's first drain
-        // flushes the pending render beside the Normal lane, which the base has not got.
-        [Test]
-        public void Given_ATransitionStarvedBehindNormalWork_When_TheThresholdImmediateDrainRuns_Then_ThePromotedWorkDrainsThere()
-        {
-            // Arrange — only the immediate tier drains, so nothing but promotion can reach the Transition lane
-            using var mounted = V.Mount(_root, V.Component(StarvedRender, key: "starved"));
-            var scheduler = mounted.GetSchedulerForTest();
-            s_starvedStart.Invoke(() => s_starvedSetValue.Invoke("transition"));
-            for (var i = 0;
-                 i < StarvationThreshold.Read() && s_starvedFiber.TransitionStarvationCounter < StarvationThreshold.Read() - 1;
-                 i++)
-            {
-                s_starvedSetValue.Invoke($"normal-{i}");
-                scheduler.DrainImmediateForTest();
-            }
-            s_starvedSetValue.Invoke("normal-last");
-            var starvedBefore = s_starvedFiber.LaneQueue.Contains(FiberUpdatePriority.Transition);
-
-            // Act
-            scheduler.DrainImmediateForTest();
-
-            // Assert
-            Assert.That(
-                (starvedBefore, s_starvedFiber.LaneQueue.Contains(FiberUpdatePriority.Transition),
-                 s_starvedFiber.IsDirty),
-                Is.EqualTo((true, false, false)),
-                "A fiber holding Normal work flushes in the immediate drain, where its starved lane is promoted");
-        }
-
         // GREEN_ON_BASE(characterization): the base also dropped an unmounted child from the delayed tier.
         // Delete `_delayedOrder.Remove(fiber)` from `FiberBatchScheduler.Remove` and this reddens.
         [Test]
@@ -285,17 +245,6 @@ namespace Velvet.Tests
             var deferred = Hooks.UseDeferredValue(query);
             s_renderLog.Add($"child:{deferred}");
             return V.Label(name: "child-out", text: $"{deferred}:{tick}");
-        }
-
-        [Component(Compiler = false)]
-        private static VNode StarvedRender()
-        {
-            s_starvedFiber = FiberAmbientStack.Current;
-            var (value, setValue) = Hooks.UseState("initial");
-            var (_, start) = Hooks.UseTransition();
-            s_starvedSetValue = setValue;
-            s_starvedStart = start;
-            return V.Label(text: value);
         }
     }
 }

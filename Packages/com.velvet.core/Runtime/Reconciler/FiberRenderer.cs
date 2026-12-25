@@ -217,11 +217,6 @@ namespace Velvet
             {
                 fiber.Lanes.Queue.RetainAll(fiber.Lanes.LanesRequestedSinceReset);
                 fiber.Lanes.LanesRequestedSinceReset.Clear();
-                // The subsuming render committed the state of the lanes it rendered, so any
-                // starvation-promoted work is satisfied too — a marker left true on the now-clean fiber
-                // would mis-time a LATER transition's settle (its sweep would be skipped while other lanes
-                // queue).
-                fiber.Lanes.HasPromotedTransition = false;
             }
 
             if (fiber.LaneQueue.Count > 0)
