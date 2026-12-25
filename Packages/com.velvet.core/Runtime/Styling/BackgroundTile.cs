@@ -15,14 +15,17 @@ namespace Velvet
         internal static float Room(VisualElement element, bool vertical)
         {
             var style = element.resolvedStyle;
-            if (ImageSize(style.backgroundImage) is not { } image)
+            var own = ProjectedCornerFace.OwnLayerOf(element);
+            if (ImageSize(own?.Image ?? style.backgroundImage) is not { } image)
             {
                 return 0f;
             }
+            var size = own?.Size ?? style.backgroundSize;
+            var tiling = own?.Repeat ?? style.backgroundRepeat;
             var box = element.layout.size;
-            var tile = Rounded(Sized(image, box, style.backgroundSize), box, style.backgroundSize, style.backgroundRepeat);
+            var tile = Rounded(Sized(image, box, size), box, size, tiling);
             var axis = vertical ? 1 : 0;
-            var repeat = vertical ? style.backgroundRepeat.y : style.backgroundRepeat.x;
+            var repeat = vertical ? tiling.y : tiling.x;
             var room = box[axis] - (repeat == Repeat.Round ? box[axis] / Count(box[axis], tile[axis]) : tile[axis]);
             return float.IsFinite(room) ? room : 0f;
         }

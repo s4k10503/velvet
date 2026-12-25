@@ -160,7 +160,6 @@ namespace Velvet.Tests
         [TestCase("bg-position-[10px_left_top]")]
         [TestCase("bg-position-[left_top_center]")]
         [TestCase("bg-position-[_]")]
-        [TestCase("bg-position-[calc(50%+1em)]")]
         [TestCase("bg-[0]")]
         public void Given_AValueThatIsNoPosition_When_Parsed_Then_ItIsNoClass(string className)
         {

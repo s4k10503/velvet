@@ -23,6 +23,7 @@ namespace Velvet.Tests
 
         private EditorPanelSimulator _sim;
         private MountedTree _mounted;
+        private Texture2D _image;
 
         [SetUp]
         public void SetUp()
@@ -41,6 +42,10 @@ namespace Velvet.Tests
             _mounted = null;
             _sim?.Dispose();
             _sim = null;
+            if (_image != null)
+            {
+                UnityEngine.Object.DestroyImmediate(_image);
+            }
         }
 
         [Component]
@@ -201,6 +206,95 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(First.style.backgroundPositionY.value.offset.value, Is.EqualTo(40f));
+        }
+
+        // A 40px by 20px image at its own size in a 200px by 100px box leaves 160px across and 80px down.
+        private VisualElement ShowingAnImage(string position)
+        {
+            Mount("text-[20px] w-[300px] h-[200px]", "w-[200px] h-[100px] " + position);
+            _image = new Texture2D(40, 20);
+            First.style.backgroundImage = new StyleBackground(_image);
+            First.style.backgroundSize = new BackgroundSize(Length.Auto(), Length.Auto());
+            for (var i = 0; i < 4; i++)
+            {
+                _sim.FrameUpdateMs(16);
+            }
+            return First;
+        }
+
+        [TestCase("bg-position-[calc(50%+10px)_calc(25%+5px)]", 90f)]
+        [TestCase("bg-position-[right_calc(50%+1em)_top]", 100f)]
+        [TestCase("bg-[calc(100%-10px)]", 150f)]
+        [TestCase("bg-position-[min(50%,30px)]", 30f)]
+        public void Given_AHorizontalPositionMixingAPercentAndALength_When_Settled_Then_ThePercentIsOfTheRoomTheImageLeaves(
+            string position, float expected)
+        {
+            // Act
+            var element = ShowingAnImage(position);
+
+            // Assert
+            Assert.That(element.style.backgroundPositionX.value.offset.value, Is.EqualTo(expected).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AVerticalPositionMixingAPercentAndALength_When_Settled_Then_ThePercentIsOfTheRoomDownTheBox()
+        {
+            // Act
+            var element = ShowingAnImage("bg-position-[calc(50%+10px)_calc(25%+5px)]");
+
+            // Assert
+            Assert.That(element.style.backgroundPositionY.value.offset.value, Is.EqualTo(25f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_APositionMixingAPercentAndALength_When_TheImageSizeChanges_Then_ItIsMeasuredAgain()
+        {
+            // Arrange
+            var element = ShowingAnImage("bg-position-[calc(50%+10px)]");
+
+            // Act — a 100px wide image leaves 100px across.
+            element.style.backgroundSize = new BackgroundSize(Length.Pixels(100f), Length.Pixels(20f));
+            for (var i = 0; i < 4; i++)
+            {
+                _sim.FrameUpdateMs(16);
+            }
+
+            // Assert
+            Assert.That(element.style.backgroundPositionX.value.offset.value, Is.EqualTo(60f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_APositionMixingAPercentAndALength_When_OnlyTheImageHeightChanges_Then_TheVerticalIsMeasuredAgain()
+        {
+            // Arrange
+            var element = ShowingAnImage("bg-position-[left_top_calc(25%+5px)]");
+
+            // Act — a 60px high image leaves 40px down.
+            element.style.backgroundSize = new BackgroundSize(Length.Pixels(40f), Length.Pixels(60f));
+            for (var i = 0; i < 4; i++)
+            {
+                _sim.FrameUpdateMs(16);
+            }
+
+            // Assert
+            Assert.That(element.style.backgroundPositionY.value.offset.value, Is.EqualTo(15f).Within(1e-3f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base writes nothing for this class at any time.
+        // Dropping the layout test from StyleArbitraryValueResolver.TryMeasurePositionOffset reddens this case.
+        [Test]
+        public void Given_APositionMixingAPercentAndALength_When_AppliedBeforeAnyLayout_Then_NoOffsetIsWritten()
+        {
+            // Arrange — on the panel, with no frame yet to lay it out.
+            var element = new VisualElement();
+            _sim.rootVisualElement.Add(element);
+
+            // Act
+            StyleArbitraryValueResolver.ApplyClassToken(element, "bg-position-[calc(50%+10px)]", StyleLayerPriority.Base,
+                addToClassListFallback: false);
+
+            // Assert
+            Assert.That(element.style.backgroundPositionX.keyword, Is.EqualTo(StyleKeyword.Null));
         }
 
         [TestCase("bg-radial-[circle_2em_at_center,#ff0000,#0000ff]")]

@@ -3921,7 +3921,7 @@ namespace Velvet
             if (!IsFilter(property) && property != ArbitraryProperty.FilterCustom
                 && TryWinningLayer(map, property, out var measured) && measured.Measured)
             {
-                map.RelativePoll ??= new RelativeLengthPoll(element, ReresolveRelativeLengths);
+                map.RelativePoll ??= StartRelativePoll(element);
             }
             if (property == ArbitraryProperty.TranslateX || property == ArbitraryProperty.TranslateY
                 || property == ArbitraryProperty.Translate)
@@ -3939,7 +3939,7 @@ namespace Velvet
             {
                 if (FilterMeasures(map))
                 {
-                    map.RelativePoll ??= new RelativeLengthPoll(element, ReresolveRelativeLengths);
+                    map.RelativePoll ??= StartRelativePoll(element);
                 }
                 ApplyCombinedFilter(element, map);
                 return;
@@ -3978,6 +3978,23 @@ namespace Velvet
             {
                 map.ColorWatch ??= new ColorReferenceWatch(element, ReresolveColorReferences);
             }
+        }
+
+        private static RelativeLengthPoll StartRelativePoll(VisualElement element)
+            => new(element, ReresolveRelativeLengths, () => BackgroundRoomReading(element));
+
+        // The room a background-position percentage is of moves with the image, its size and its repeat, none of which
+        // the poll's own capture reads.
+        private static int BackgroundRoomReading(VisualElement element)
+        {
+            if (!s_layers.TryGetValue(element, out var map)
+                || !TryWinningLayer(map, ArbitraryProperty.BackgroundPosition, out var position))
+            {
+                return 0;
+            }
+            var x = position.Expression is { ReadsPercentage: true } ? BackgroundTile.Room(element, false) : 0f;
+            var y = position.Expression2 is { ReadsPercentage: true } ? BackgroundTile.Room(element, true) : 0f;
+            return HashCode.Combine(x, y);
         }
 
         // Reused by every tick: a tick runs alone and resolves nothing re-entrantly.
@@ -5076,16 +5093,26 @@ namespace Velvet
             var y = new Length(style.Value2, style.Unit2);
             if (style.Expression != null)
             {
-                if (!StyleRelativeLengths.TryMeasure(element, style.Expression, out var measured)) return;
+                if (!TryMeasurePositionOffset(element, style.Expression, vertical: false, out var measured)) return;
                 x = new Length(measured);
             }
             if (style.Expression2 != null)
             {
-                if (!StyleRelativeLengths.TryMeasure(element, style.Expression2, out var measured)) return;
+                if (!TryMeasurePositionOffset(element, style.Expression2, vertical: true, out var measured)) return;
                 y = new Length(measured);
             }
             StyleAnimateDriver.WriteBackgroundPosition(element,
                 new BackgroundPosition(style.PositionXKeyword, x), new BackgroundPosition(style.PositionYKeyword, y));
+        }
+
+        // A percentage in a math function here is of the box less the image (BackgroundTile.Room), and no offset is
+        // written before the element has been laid out to have one.
+        private static bool TryMeasurePositionOffset(VisualElement element, StyleLengthExpression offset, bool vertical,
+            out float pixels)
+        {
+            pixels = 0f;
+            return !float.IsNaN(element.layout.width) && StyleRelativeLengths.TryMeasure(element, offset,
+                offset.ReadsPercentage ? BackgroundTile.Room(element, vertical) : 0f, out pixels);
         }
 
         // A transform origin the element measures takes its percentages of the element's own box.
