@@ -2508,22 +2508,54 @@ namespace Velvet.Tests
             return V.Fragment(children: children);
         }
 
-        // The arrangement at the end of a slice that parks the pass sorts the band, though the parked diff keeps
-        // every slot occupant where it is.
-        [TestCase("z-30", "z-20", 0, TestName = "TheChangedElementIsPatchedInTheFirstSlice")]
-        [TestCase("z-10", "z-5", 1, TestName = "TheChangedElementIsPatchedInAResumedSlice")]
-        public void Given_AParkedTimeSlicedPass_When_AZChangeWithinTheBandWasPatchedInASlice_Then_TheBandIsInOrderBeforeThePassFinishes(
+        [TestCase("z-30", "z-20", 0, TestName = "AZChangeRecordedInTheFirstSliceIsNotShownWhileParked")]
+        [TestCase("z-10", "z-5", 1, TestName = "AZChangeRecordedInAResumedSliceIsNotShownWhileParked")]
+        public void Given_AParkedTimeSlicedPass_When_AZChangeWithinTheBandWasPatchedInASlice_Then_TheBandKeepsItsOrder(
             string aAfter, string bAfter, int resumes)
         {
-            // Arrange — a at z-10 and b at z-20 mount in that order; the tiny budget parks after one node.
+            // Arrange
+            using var mounted = MountSlicedBand(out var front);
+
+            // Act
+            var parked = ParkAZChange(aAfter, bAfter, resumes);
+
+            // Assert — null where the pass is no longer parked
+            Assert.That(parked ? Names(front) : null, Is.EqualTo("a,b"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base sorts the band while the pass is parked and ends it in this order
+        // too; what the case pins is that the held change reaches the band when the pass completes.
+        [TestCase("z-30", "z-20", 0, TestName = "AZChangeRecordedInTheFirstSliceIsShownOnCompletion")]
+        [TestCase("z-10", "z-5", 1, TestName = "AZChangeRecordedInAResumedSliceIsShownOnCompletion")]
+        public void Given_AParkedTimeSlicedPass_When_ItCompletesAfterAZChangeWithinTheBand_Then_TheBandIsInTheNewOrder(
+            string aAfter, string bAfter, int resumes)
+        {
+            // Arrange
+            using var mounted = MountSlicedBand(out var front);
+            var parked = ParkAZChange(aAfter, bAfter, resumes);
+
+            // Act
+            s_sliceFiber.DrainTimeSlicedReconcileForTest();
+
+            // Assert — null where the pass never parked
+            Assert.That(parked ? Names(front) : null, Is.EqualTo("b,a"));
+        }
+
+        // a at z-10 and b at z-20 mount in that order.
+        private static MountedTree MountSlicedBand(out BandView front)
+        {
             s_sliceAClass = "z-10";
             s_sliceBClass = "z-20";
             var root = new VisualElement();
-            using var mounted = V.Mount(root, V.Component(SlicedLayerHost, key: "root"));
-            var front = Band(root, front: true);
+            var mounted = V.Mount(root, V.Component(SlicedLayerHost, key: "root"));
+            front = Band(root, front: true);
             Assume.That(Names(front), Is.EqualTo("a,b"), "Precondition: mounted in z order");
+            return mounted;
+        }
 
-            // Act
+        // The tiny budget parks after one node. True where the pass is still parked after the resumes.
+        private static bool ParkAZChange(string aAfter, string bAfter, int resumes)
+        {
             s_sliceAClass = aAfter;
             s_sliceBClass = bAfter;
             s_sliceFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
@@ -2532,10 +2564,7 @@ namespace Velvet.Tests
             {
                 FiberWorkLoop.ContinueReconcile(s_sliceFiber);
             }
-            Assume.That(s_sliceFiber.HasPendingReconcileWorkForTest(), Is.True, "Precondition: the pass is still parked");
-
-            // Assert
-            Assert.That(Names(front), Is.EqualTo("b,a"));
+            return s_sliceFiber.HasPendingReconcileWorkForTest();
         }
 
         [TestCase(false, TestName = "AnUnkeyedDiffResumes")]
