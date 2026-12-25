@@ -82,7 +82,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_ANormalUpdateQueuedDuringAParkedTransition_When_UrgentWorkIsQueuedWithIt_Then_BothCommit()
         {
-            // Arrange — a second starter's pending render is Urgent, off the sync lane
+            // Arrange — an Urgent render queued outside a discrete event leaves the sync lane unmarked
             using var mounted = V.Mount(_root, V.Component(AppRender));
             var parked = ParkRows(mounted);
             s_setOther.Invoke(1);
