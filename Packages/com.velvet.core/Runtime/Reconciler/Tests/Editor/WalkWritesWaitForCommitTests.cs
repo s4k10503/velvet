@@ -154,7 +154,7 @@ namespace Velvet.Tests
             Rerender();
 
             // Assert
-            Assert.That(s_seen, Is.EqualTo(40f));
+            Assert.That(s_seen, Is.EqualTo(100f));
         }
 
         [Test]
@@ -199,6 +199,8 @@ namespace Velvet.Tests
         {
             _mounted = V.Mount(_window.rootVisualElement,
                 V.Component(clippedFirst ? UnclippingRender : ClippingRender));
+            // The second layout pass lays out the wrapper, and the mask is baked from the box it gets.
+            ForcePanelUpdate(_window.rootVisualElement.panel);
             ForcePanelUpdate(_window.rootVisualElement.panel);
             return _window.rootVisualElement.Q<VisualElement>("box");
         }
@@ -253,8 +255,8 @@ namespace Velvet.Tests
             return V.Div(children: new VNode[]
             {
                 V.Div(name: "box", className: clipped
-                    ? "w-[40px] h-[40px] clip-path-[circle(50%)]"
-                    : "w-[40px] h-[40px]"),
+                    ? "w-[100px] h-[50px] clip-path-[polygon(50%_0%,100%_100%,0%_100%)]"
+                    : "w-[100px] h-[50px]"),
                 V.Component(ProbeRender, key: "probe"),
             });
         }
