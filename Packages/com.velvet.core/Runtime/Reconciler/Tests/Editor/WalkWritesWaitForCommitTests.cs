@@ -174,15 +174,18 @@ namespace Velvet.Tests
         [Test]
         public void Given_AClippedElement_When_ARerenderUnclipsIt_Then_TheRenderReadsItStillMasked()
         {
-            // Arrange
-            var wrapper = MountBox(clippedFirst: true).hierarchy.parent;
+            // Arrange — clipped by a patch of a laid-out box, which bakes the mask as it wraps
+            var box = MountBox(clippedFirst: false);
+            Rerender();
+            var wrapper = box.hierarchy.parent;
             var mask = wrapper.style.backgroundImage.value.vectorImage;
             s_read = () => wrapper.style.backgroundImage.value.vectorImage;
 
             // Act
-            Rerender();
+            s_setChanged.Invoke(false);
+            _mounted.FlushStateForTest();
 
-            // Assert — the sentinel where the mount baked no mask
+            // Assert — the sentinel where the patch baked no mask
             Assert.That(mask != null ? s_seen : new object(), Is.SameAs(mask));
         }
 
@@ -199,8 +202,6 @@ namespace Velvet.Tests
         {
             _mounted = V.Mount(_window.rootVisualElement,
                 V.Component(clippedFirst ? UnclippingRender : ClippingRender));
-            // The second layout pass lays out the wrapper, and the mask is baked from the box it gets.
-            ForcePanelUpdate(_window.rootVisualElement.panel);
             ForcePanelUpdate(_window.rootVisualElement.panel);
             return _window.rootVisualElement.Q<VisualElement>("box");
         }
