@@ -105,7 +105,7 @@ namespace Velvet
         // diff names the slot by its occupant from here on; the mask waits for the classes (RefreshClipMaskOnPatch).
         internal void ApplyClipWrapperOnPatch(VisualElement element, string[] classNames)
         {
-            var clipWrapped = _ctx.ClipPathBindings.TryGetValue(element, out var binding) && !binding.Correction;
+            var clipWrapped = ClipBindingOf(element) != null;
             if (clipWrapped != StyleClipPathClass.WantsClipWrapper(classNames))
             {
                 ApplyClipPathOnPatch(element, classNames);
@@ -117,11 +117,19 @@ namespace Velvet
         internal bool RefreshClipMaskOnPatch(VisualElement element, string[] classNames)
         {
             var wantWrap = StyleClipPathClass.WantsClipWrapper(classNames);
-            if (wantWrap && _ctx.ClipPathBindings.TryGetValue(element, out var binding) && !binding.Correction)
+            var binding = ClipBindingOf(element);
+            if (wantWrap && binding != null)
             {
                 RefreshClipSpec(element, binding);
             }
             return wantWrap;
+        }
+
+        // The element's clip-path wrapper binding, a layoutId correction's not being one.
+        private ClipPathBinding? ClipBindingOf(VisualElement element)
+        {
+            _ctx.ClipPathBindings.TryGetValue(element, out var binding);
+            return binding?.Correction == false ? binding : null;
         }
 
         private void RefreshClipSpec(VisualElement element, ClipPathBinding binding)
