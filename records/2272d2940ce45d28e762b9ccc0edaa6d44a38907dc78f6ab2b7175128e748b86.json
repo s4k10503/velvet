@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode: 1 failed: Given_AHundredLiveClassArrays_When_EachHasBeenRead_Then_TheTableStillHoldsMostOfThem",
+ "file": "eaaa522bbfb89492a676324a4a4c6fda0b5c7d8806316ef9c3ae5346e7c526c9",
+ "killers": [
+  {
+   "case": "Velvet.Tests.StyleClassFamiliesTests.Given_AHundredLiveClassArrays_When_EachHasBeenRead_Then_TheTableStillHoldsMostOfThem",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/StyleClassFamiliesTests.cs": "8e31ac1a5363ed7a420bb9085933cee65b08cc825da1ed9288d8e355e071c614",
+    "Packages/com.velvet.core/TestUtilities/StyleUtilityTableProbe.cs": "58593d5382fa23d3309ac2c37e52681c1ac9f00e9cc3f7b201711b900e539707"
+   }
+  }
+ ],
+ "measured_by": "51696071404",
+ "mutant": {
+  "after": ";",
+  "before": "_shiftedBehindOpen.Clear();",
+  "column": 12,
+  "line": 162,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "87fea5561eba81cf9a7737618a06863699cef3ccbd4bfb0c84c09cc379a88c4b",
+ "verdict": "killed"
+}

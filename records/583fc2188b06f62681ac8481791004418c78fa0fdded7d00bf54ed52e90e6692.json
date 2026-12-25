@@ -1,0 +1,46 @@
+{
+ "detail": "EditMode: 2 failed among the 326 case(s) that ran the site: Given_ABoundaryAboveAComponentWhoseVirtualListRowsBothThrowAsTheyDetach_When_ADrainRemovesTheList_Then_TheBoundaryReportsEachRowsError, Given_AVirtualListWhoseTwoRowsThrowAsTheyDetachUnderAReconcilerNoRootOwns_When_AReconcileRemovesTheList_Then_TheFirstErrorIsThrownOnceBothHaveDetached",
+ "file": "7c25ad9a63ef9119e4707ba37dab8449cbcb3a32975ea432f2d124d0de9fe0e6",
+ "killers": [
+  {
+   "case": "Velvet.Tests.DisposeDetachErrorTests.Given_ABoundaryAboveAComponentWhoseVirtualListRowsBothThrowAsTheyDetach_When_ADrainRemovesTheList_Then_TheBoundaryReportsEachRowsError",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DisposeDetachErrorTests.cs": "645f0df3eaf2eac0c7a1eaf3a43080b2d29389244966cf86d7b22b17e962b946",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DisposeDetachErrorTests.Given_AVirtualListWhoseTwoRowsThrowAsTheyDetachUnderAReconcilerNoRootOwns_When_AReconcileRemovesTheList_Then_TheFirstErrorIsThrownOnceBothHaveDetached",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DisposeDetachErrorTests.cs": "645f0df3eaf2eac0c7a1eaf3a43080b2d29389244966cf86d7b22b17e962b946",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  }
+ ],
+ "measured_by": "51696071404",
+ "mutant": {
+  "after": ";",
+  "before": "ChildListWrites.Clear(_visibleContainer);",
+  "column": 12,
+  "line": 763,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberVirtualListController.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "87fea5561eba81cf9a7737618a06863699cef3ccbd4bfb0c84c09cc379a88c4b",
+ "verdict": "killed"
+}

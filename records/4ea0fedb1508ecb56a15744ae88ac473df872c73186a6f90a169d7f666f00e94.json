@@ -2,7 +2,7 @@
  "detail": "EditMode survived; PlayMode: -",
  "file": "d716d71e3fffc6c99d754ee16da75ce4f2ae5df1a966cdf141ca1ba4555ec69b",
  "killers": [],
- "measured_by": "51625595742",
+ "measured_by": "51696071404",
  "mutant": {
   "after": ";",
   "before": "DetachedHost.CommitCapturesOf(fiber, fallbackTree);",
@@ -16,6 +16,6 @@
  "platform": "PlayMode",
  "schema": 3,
  "stood": null,
- "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "tests": "87fea5561eba81cf9a7737618a06863699cef3ccbd4bfb0c84c09cc379a88c4b",
  "verdict": "survived"
 }

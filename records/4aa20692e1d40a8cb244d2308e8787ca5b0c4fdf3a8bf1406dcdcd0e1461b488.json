@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "aab5bf7e802d47682f11f93d64d79b31cca96b62f81e0f9470062ae195e606c1",
+ "killers": [],
+ "measured_by": "51696071404",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 43,
+  "line": 338,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberContextSpine.cs",
+  "shadowed": [
+   "guard removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "87fea5561eba81cf9a7737618a06863699cef3ccbd4bfb0c84c09cc379a88c4b",
+ "verdict": "survived"
+}

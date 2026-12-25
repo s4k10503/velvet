@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed: Given_AContainerAParkedPassKept_When_ItDriftsAndAPassEndsWithNothingParked_Then_ItIsReported",
+ "file": "83b6b892315d61c5ed04c86657d27a66a7e2154c8f7e4ea3470b3ee8d30192d6",
+ "killers": [
+  {
+   "case": "Velvet.Tests.SlicedPassVerificationTests.Given_AContainerAParkedPassKept_When_ItDriftsAndAPassEndsWithNothingParked_Then_ItIsReported",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SlicedPassVerificationTests.cs": "693aff5fefa62d447d14a4d12a04f611a37626a7e8608df8e485ba1e8a5b2e0b",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51696071404",
+ "mutant": {
+  "after": ";",
+  "before": "foreach (var kept in context.ParkedRowChecks) s_touched.Add(kept);",
+  "column": 16,
+  "line": 1476,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "87fea5561eba81cf9a7737618a06863699cef3ccbd4bfb0c84c09cc379a88c4b",
+ "verdict": "killed"
+}

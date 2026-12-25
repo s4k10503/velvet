@@ -1,0 +1,36 @@
+{
+ "detail": "EditMode: 2 failed: Given_AKeyedPassParkedAheadOfItsChangedRow_When_ARowIsInsertedAheadOfTheList_Then_TheChangedRowsOwnElementTakesThePatch, Given_AnIndexedPassParkedAheadOfItsChangedRow_When_ARowIsInsertedAheadOfTheList_Then_TheChangedRowsOwnElementTakesThePatch",
+ "file": "83b6b892315d61c5ed04c86657d27a66a7e2154c8f7e4ea3470b3ee8d30192d6",
+ "killers": [
+  {
+   "case": "Velvet.Tests.FlatPassOldInstanceReadTests.Given_AKeyedPassParkedAheadOfItsChangedRow_When_ARowIsInsertedAheadOfTheList_Then_TheChangedRowsOwnElementTakesThePatch",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FlatPassOldInstanceReadTests.cs": "59b1ae18c7eb21e46c5c440557e3f09dfd09282607a64340c3d5fb541f9e52ee",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FlatPassOldInstanceReadTests.Given_AnIndexedPassParkedAheadOfItsChangedRow_When_ARowIsInsertedAheadOfTheList_Then_TheChangedRowsOwnElementTakesThePatch",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FlatPassOldInstanceReadTests.cs": "59b1ae18c7eb21e46c5c440557e3f09dfd09282607a64340c3d5fb541f9e52ee",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  }
+ ],
+ "measured_by": "51696071404",
+ "mutant": {
+  "after": ";",
+  "before": "pass.PendingContainers.Clear();",
+  "column": 16,
+  "line": 948,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "87fea5561eba81cf9a7737618a06863699cef3ccbd4bfb0c84c09cc379a88c4b",
+ "verdict": "killed"
+}

@@ -1,0 +1,46 @@
+{
+ "detail": "EditMode: 3 failed among the 633 case(s) that ran the site: Given_APortalPatchedBehindOtherCodesRow_When_AnEmptyPortalBehindItFills_Then_ItsRowStandsInItsPlace, Given_ARangeThatCaughtUpAheadOfAnotherThatDid_When_AnEmptyPortalBehindBothFills_Then_ItsRowStandsInItsPlace, Given_ARenderParkedInAPortalAsARowIsPutAhead_When_ItResumes_Then_ItPatchesItsOwnRows",
+ "file": "eaaa522bbfb89492a676324a4a4c6fda0b5c7d8806316ef9c3ae5346e7c526c9",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalOtherCodeRowCatchUpTests.Given_APortalPatchedBehindOtherCodesRow_When_AnEmptyPortalBehindItFills_Then_ItsRowStandsInItsPlace",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalOtherCodeRowCatchUpTests.cs": "60989648289b9af012894b69a556ba68f7a3d986106d8f0e753075ff5fd38e81",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PortalOtherCodeRowCatchUpTests.Given_ARangeThatCaughtUpAheadOfAnotherThatDid_When_AnEmptyPortalBehindBothFills_Then_ItsRowStandsInItsPlace",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalOtherCodeRowCatchUpTests.cs": "60989648289b9af012894b69a556ba68f7a3d986106d8f0e753075ff5fd38e81",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PortalOtherCodeRowCatchUpTests.Given_ARenderParkedInAPortalAsARowIsPutAhead_When_ItResumes_Then_ItPatchesItsOwnRows",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalOtherCodeRowCatchUpTests.cs": "60989648289b9af012894b69a556ba68f7a3d986106d8f0e753075ff5fd38e81",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51696071404",
+ "mutant": {
+  "after": ";",
+  "before": "first = ChildListWrites.RowAt(info.Target, start);",
+  "column": 16,
+  "line": 553,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "87fea5561eba81cf9a7737618a06863699cef3ccbd4bfb0c84c09cc379a88c4b",
+ "verdict": "killed"
+}
