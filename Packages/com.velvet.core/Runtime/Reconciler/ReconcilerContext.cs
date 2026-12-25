@@ -1009,8 +1009,8 @@ namespace Velvet
         // node instead (ElementNodes).
         internal ElementSideTable<(long SlotPath, int NodeIndex)> WalkPlaces { get; } = new();
 
-        // The node each element was last created or patched from, for FiberContextSpine to find an element a walk
-        // that expands nothing placed. Its slot does not say: a keyed diff moves it, and a removal shifts it.
+        // The element or Provider node an element was last created or patched from, for FiberContextSpine to find one a
+        // walk that expands nothing placed. Its slot does not say: a keyed diff moves it, and a removal shifts it.
         internal ElementSideTable<VNode> ElementNodes { get; } = new();
 
         internal void RecordElementNode(VisualElement element, VNode? node)
