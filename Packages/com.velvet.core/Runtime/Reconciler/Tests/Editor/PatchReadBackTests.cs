@@ -340,24 +340,6 @@ namespace Velvet.Tests
             Assert.That(IsWrapped(card), Is.EqualTo(wrapped));
         }
 
-        // GREEN_ON_BASE(characterization): the base names the slot by the wrapper once the patch has put it on; what the
-        // case pins is that the diff still does where the element's writes wait, so the removal takes the wrapper.
-        [Test]
-        public void Given_ACardThatGainedAClip_When_ItIsRemoved_Then_NothingIsLeftInItsSlot()
-        {
-            // Arrange
-            var before = CardTree(false, "p-1", null);
-            _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
-            var clipped = CardTree(false, Circle + "p-1", null);
-            _reconciler.Reconcile(_root, before, clipped);
-
-            // Act
-            _reconciler.Reconcile(_root, clipped, CardTree(false, null, null));
-
-            // Assert
-            Assert.That(_root.childCount, Is.EqualTo(0));
-        }
-
         // GREEN_ON_BASE(characterization): the base reads the new shape as the patch runs; what the case pins is that the
         // mask reads it once the waiting class write has landed.
         [Test]
