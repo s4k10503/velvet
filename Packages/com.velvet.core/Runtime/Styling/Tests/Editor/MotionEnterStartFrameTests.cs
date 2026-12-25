@@ -8,13 +8,12 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Specifies the frame a tween enter or exit swaps in: at the first scheduler update after the element has been
-    /// styled at its from-pose and any stagger has passed, whether the commit that played it ran inside a scheduler
-    /// update or outside one, and after StyleAnimateDriver.TickMs on a panel that styles nothing. A from-pose the
-    /// element already shows needs no such pass, and one an enter gives a styled element with no transition running
-    /// starts none, while an exit and a replayed enter go on from what the element shows. Frames are 8 ms, shorter
-    /// than that wait, so a swap waiting it out starts its transition a frame later than one that follows the style
-    /// pass.
+    /// Specifies the frame a tween enter or exit swaps in and the pose it starts from: at the first scheduler update
+    /// after any stagger has passed, once the panel's styles have been applied, whether the commit that played it ran
+    /// inside a scheduler update or outside one and whether or not the panel runs a style pass of its own. An enter,
+    /// and a preset exit, starts from a from-pose taking effect with no transition, while a replayed enter and an exit
+    /// replacing an unfinished enter go on from what the element shows. Frames are 8 ms, shorter than the 16 ms
+    /// a scheduler tick takes.
     /// </summary>
     internal sealed class MotionEnterStartFrameTests : PanelTestBase
     {
@@ -168,8 +167,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): in these frames the base swaps after the element's first style pass.
-        // Swap with no wait, as `host.schedule.Execute(startAction)`, and this reddens: the repaint's scheduler update
-        // ahead of that pass swaps, and the element is first styled at its animate pose.
+        // Drop `FiberLayoutReflow.TryApplyStyles(element.panel);` from ScheduleSwap and this reddens: the repaint's
+        // scheduler update ahead of that pass swaps, and the element is first styled at its animate pose.
         [Test]
         public void Given_AStandaloneMotionMountedOutsideASchedulerUpdate_When_TwoFramesRun_Then_ItHasNotReachedItsAnimatePose()
         {
@@ -180,24 +179,23 @@ namespace Velvet.Tests
             Assert.That(opacity, Is.LessThan(1f));
         }
 
-        // GREEN_ON_BASE(characterization): the base swaps a tick after the play whether or not the element was styled.
-        // Drop `|| waitedMs >= delayMs + StyleAnimateDriver.TickMs` from ScheduleSwapOnceStyled and this reddens.
         [Test]
-        public void Given_AMotionOnAPanelThatStylesNothing_When_ATickOfItsClockPasses_Then_TheEnterSwapsToItsAnimatePose()
+        public void Given_AMotionOnAPanelThatUpdatesOnlyItsScheduler_When_FramesFollowTheSwap_Then_ItIsStillFadingIn()
         {
             // Arrange
             StartFakeClock();
             _mounted = V.Mount(_window.rootVisualElement, EnteringMotion());
             var element = _window.rootVisualElement.Q("m");
-            var styled = typeof(VisualElement)
-                .GetProperty("styleInitialized", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(element);
 
-            // Act
+            // Act — one scheduler update a tick after the mount, with no style pass before it.
             UseFrameFakeClockHost.Ms += StyleAnimateDriver.TickMs;
             EditorPanelTestHelpers.DriveSchedulerOnce(Panel);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(FrameMs);
 
-            // Assert — null where the element had a style already, or its flag could not be read.
-            Assert.That(styled is false ? element.ClassListContains("opacity-100") : (bool?)null, Is.EqualTo(true));
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.LessThan(1f));
         }
     
         [Test]
@@ -244,7 +242,7 @@ namespace Velvet.Tests
         }
     
         // GREEN_ON_BASE(characterization): the base swaps a styled element's staggered enter once its delay has passed.
-        // Compare `waitedMs > delayMs` in ScheduleSwapOnceStyled and this reddens: the update at the delay waits on.
+        // Delay ScheduleSwap's item by `delayMs + 1` and this reddens: the update at the delay waits on.
         [Test]
         public void Given_AStaggeredEnterWhoseElementIsStyledBeforeItsDelayRunsOut_When_TheUpdateAtItsDelayRuns_Then_ItSwaps()
         {
@@ -264,36 +262,8 @@ namespace Velvet.Tests
             Assert.That(element.ClassListContains("opacity-100"), Is.True);
         }
 
-        // GREEN_ON_BASE(characterization): the base waits a tick before swapping an enter on a styled element.
-        // Swap with no wait, as `host.schedule.Execute(startAction)`, and this reddens: the repaint's scheduler update
-        // swaps before the style pass that follows it.
         [Test]
-        public void Given_AnEnterOnAnElementAlreadyStyled_When_TheRepaintUpdatesTheSchedulerBeforeStyling_Then_ItHasNotSwapped()
-        {
-            // Arrange — a sibling added after the play changes the hierarchy, so the repaint's pass updates the
-            // scheduler before it styles.
-            StartFakeClock();
-            var element = Unstyled();
-            element.AddToClassList("opacity-100");
-            ForcePanelUpdate(Panel);
-            _scheduler = new StyleAnimationScheduler();
-            _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, s_linearSecond);
-            _window.rootVisualElement.Add(new VisualElement());
-            var updated = false;
-            _window.rootVisualElement.schedule.Execute(() => updated = true);
-
-            // Act
-            ForcePanelUpdate(Panel);
-
-            // Assert — null where the repaint's pass ran no scheduler update.
-            Assert.That(updated ? element.ClassListContains("opacity-0") : (bool?)null, Is.EqualTo(true));
-        }
-
-        // GREEN_ON_BASE(characterization): the base swaps an enter on a styled element at the update a tick after it.
-        // Make the swap due only where `waitedMs > delayMs + StyleAnimateDriver.TickMs`, styled or not, and this
-        // reddens: that update waits on.
-        [Test]
-        public void Given_AnEnterOnAnElementAlreadyStyled_When_TheUpdateATickAfterItRuns_Then_ItSwaps()
+        public void Given_AnEnterOnAnElementAlreadyStyled_When_TheNextSchedulerUpdateRuns_Then_ItSwaps()
         {
             // Arrange
             StartFakeClock();
@@ -302,16 +272,35 @@ namespace Velvet.Tests
             ForcePanelUpdate(Panel);
             _scheduler = new StyleAnimationScheduler();
             _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, s_linearSecond);
-            ForcePanelUpdate(Panel);
             // Whether the play took its to-class off, which the swap puts back.
             var stripped = !element.ClassListContains("opacity-100");
 
             // Act
-            UseFrameFakeClockHost.Ms += StyleAnimateDriver.TickMs;
+            UseFrameFakeClockHost.Ms += FrameMs;
             EditorPanelTestHelpers.DriveSchedulerOnce(Panel);
 
             // Assert — null where the play left its to-class on, so its presence would say nothing of the swap.
             Assert.That(stripped ? element.ClassListContains("opacity-100") : (bool?)null, Is.EqualTo(true));
+        }
+
+        [Test]
+        public void Given_ALabelChangeBeforeAnEarlierOnesSwapRan_When_TheNextSchedulerUpdateRuns_Then_ItSwaps()
+        {
+            // Arrange — the second play starts from the first one's pose, which no style pass has shown.
+            StartFakeClock();
+            var element = Styled("opacity-100");
+            _scheduler = new StyleAnimationScheduler();
+            _scheduler.PlayVariantEnter(element, new[] { "opacity-100" }, new[] { "opacity-0" }, s_linearSecond,
+                fromShown: true);
+            _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-50" }, s_linearSecond,
+                fromShown: true);
+
+            // Act
+            UseFrameFakeClockHost.Ms += FrameMs;
+            EditorPanelTestHelpers.DriveSchedulerOnce(Panel);
+
+            // Assert
+            Assert.That(element.ClassListContains("opacity-50"), Is.True);
         }
 
         // An element on the panel the panel has styled, carrying one class of the bundled sheet.
@@ -405,8 +394,8 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.GreaterThan(0.5f));
         }
 
-        // GREEN_ON_BASE(characterization): the base exits from the value the element shows. Have PlayExit call
-        // StyleFromPoseAfresh and this reddens: the element takes its exit-from pose at once.
+        // GREEN_ON_BASE(characterization): the base exits from the value the element shows. Pass restoreFromOnCancel
+        // alone to PlayExit's StyleFromPoseAfresh and this reddens: the element takes its exit-from pose at once.
         [Test]
         public void Given_AnEnterThatHasNotSwapped_When_AnExitPlaysInItsPlace_Then_ItDoesNotShowTheExitFromPose()
         {
@@ -427,6 +416,66 @@ namespace Velvet.Tests
 
             // Assert — NaN where the enter was not holding the element at its from-pose.
             Assert.That(held == 0f ? element.resolvedStyle.opacity : float.NaN, Is.LessThan(0.5f));
+        }
+
+        [Test]
+        public void Given_APresetExitWhoseFromClassItDoesNotShow_When_ThreeFramesRun_Then_ItFadesFromTheFromClass()
+        {
+            // Arrange — played outside a scheduler update, so the first frame's update runs ahead of its style pass.
+            StartFakeClock();
+            var element = Styled("flex-row");
+            _scheduler = new StyleAnimationScheduler();
+
+            // Act
+            _scheduler.PlayExit(element, FadeOutFrom("opacity-50"), onComplete: null);
+            Frame(FrameMs);
+            Frame(FrameMs);
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.InRange(0.25f, 0.5f));
+        }
+
+        [Test]
+        public void Given_AnEnterStoppedByATeardown_When_APresetExitPlaysOnTheElement_Then_ItFadesFromTheFromClass()
+        {
+            // Arrange — the cleaner cancels both flavours; the element is then used again.
+            StartFakeClock();
+            var element = Styled("flex-row");
+            _scheduler = new StyleAnimationScheduler();
+            _scheduler.PlayEnter(element, s_classicLinearSecond, additionalDelaySec: 1f);
+            _scheduler.CancelEnter(element);
+            _scheduler.CancelExitForTeardown(element);
+            ForcePanelUpdate(Panel);
+
+            // Act
+            _scheduler.PlayExit(element, FadeOutFrom("opacity-50"), onComplete: null);
+            Frame(FrameMs);
+            Frame(FrameMs);
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.InRange(0.25f, 0.5f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base exits from the value the element shows. Pass enterInterrupted
+        // alone to PlayExit's StyleFromPoseAfresh and this reddens: the element takes its exit-from pose at once.
+        [Test]
+        public void Given_AVariantExitWhosePoseTheElementDoesNotShow_When_ThreeFramesRun_Then_ItFadesFromWhatItShows()
+        {
+            // Arrange
+            StartFakeClock();
+            var element = Styled("flex-row");
+            _scheduler = new StyleAnimationScheduler();
+
+            // Act
+            _scheduler.PlayExit(element, FadeOutFrom("opacity-50"), onComplete: null, restoreFromOnCancel: true);
+            Frame(FrameMs);
+            Frame(FrameMs);
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.GreaterThan(0.75f));
         }
 
         [Test]

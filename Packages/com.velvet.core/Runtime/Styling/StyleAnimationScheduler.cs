@@ -70,6 +70,9 @@ namespace Velvet
 
         private readonly Dictionary<VisualElement, PendingAnimation> _pendingExits = new();
         private readonly Dictionary<VisualElement, PendingAnimation> _pendingEnters = new();
+        // Elements whose enter CancelEnter stopped unfinished: the PlayExit that replaces it goes on from what the
+        // element shows. A play's self-cancel goes through CancelPending and leaves no mark.
+        private readonly HashSet<VisualElement> _interruptedEnters = new();
         // The Spring and Bezier plays CancelPlay stopped at their starting values, kept until ReleaseHeld.
         private readonly Dictionary<VisualElement, PendingAnimation> _held = new();
         // Scoped to this scheduler instance so a leaked or double-returned rent stays contained to it instead
@@ -315,9 +318,8 @@ namespace Velvet
             {
                 return;
             }
-            var fromShown = play.FromShown && !SwapStillAhead(element);
             // Cancel any existing enter animation.
-            CancelEnter(element);
+            CancelPending(_pendingEnters, element);
 
             var (staggerDelayMs, delayOffsetSec) = SplitNativeDelay(play.DelaySec, play.AdditionalDelaySec,
                 variantMode ? propertyOverrides : null, play.OrchestrationSec);
@@ -339,7 +341,7 @@ namespace Velvet
             StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Animation, Context,
                 realiseInline: !variantMode);
 
-            // Step 2: swap classes once ScheduleSwapOnceStyled lets it (fires the CSS transition).
+            // Step 2: swap classes at the swap ScheduleSwap runs (fires the CSS transition).
             var pending = new PendingAnimation
             {
                 FromClasses = fromClasses,
@@ -393,8 +395,7 @@ namespace Velvet
                 var startAction = new Action(() =>
                     RunEnterStartAction(pending, host, variantMode, onComplete));
 
-                pending.ScheduledItem = ScheduleSwapOnceStyled(element, host, startAction, staggerDelayMs,
-                    fromShown || staggerDelayMs > 0 ? staggerDelayMs : StyleAnimateDriver.TickMs);
+                pending.ScheduledItem = ScheduleSwap(element, host, startAction, staggerDelayMs);
             }
 
             // A stable host only exists once the element is attached. Off-panel at call time is the COMMON
@@ -411,10 +412,6 @@ namespace Velvet
             }
         }
 
-        // A label change before an earlier one's swap ran starts from that one's pose, which the element has not shown.
-        private bool SwapStillAhead(VisualElement element)
-            => _pendingEnters.TryGetValue(element, out var pending) && pending.SwapAhead;
-
         // Not readonly: a delegate that throws is dropped, as RunningStyleAnimations drops one.
         private static Func<VisualElement, bool>? s_styleInitialized =
             EngineMember.ElementStyleInitialized.ResolveGetter<Func<VisualElement, bool>>();
@@ -428,8 +425,8 @@ namespace Velvet
 
         // Has the next style pass give the element the from-pose as a first style, which starts no transition, the
         // way CSS applies a from-class before the transition is on. It is left alone while a transition runs on it:
-        // that one goes on from the value it has reached. Only an enter asks for this: an exit goes on from what the
-        // element shows, which may be short of its from-pose.
+        // that one goes on from the value it has reached, and where fromShown says the element goes on from what it
+        // shows, which may be short of its from-pose.
         private static void StyleFromPoseAfresh(VisualElement element, bool fromShown, bool changesClasses)
         {
             if (fromShown || !changesClasses || StyleInitialized(element) != true || RunningStyleAnimations.Any(element) != false
@@ -461,40 +458,23 @@ namespace Velvet
             }
         }
 
-        // The swap waits for a style pass that has resolved the from-pose: on an element not yet styled, a swap ahead
-        // of that pass gives it its first style at the to-pose, which starts no transition
-        // (MotionEnterStartFrameTests). An element unstyled when the wait begins, never styled or restyled by
-        // StyleFromPoseAfresh, already carries the from-pose, so the first pass that styles it resolves that pose,
-        // and once delayMs has passed the swap runs at the first scheduler update that finds it styled, or
-        // StyleAnimateDriver.TickMs past delayMs on a panel that updates its scheduler without styling it. An element
-        // styled already, or one whose flag cannot be read, swaps once unwitnessedMs has passed.
-        private static IVisualElementScheduledItem ScheduleSwapOnceStyled(VisualElement element, VisualElement host,
-            Action swap, long delayMs, long unwitnessedMs)
+        // Applies the panel's styles ahead of the swap, so the from-pose is resolved whether or not the panel has run a
+        // style pass since the play (MotionEnterStartFrameTests): a swap ahead of that pass would give an element not
+        // yet styled its first style at the to-pose, which starts no transition.
+        private static IVisualElementScheduledItem ScheduleSwap(VisualElement element, VisualElement host,
+            Action swap, long delayMs)
         {
-            var unstyledAtStart = StyleInitialized(element) == false;
-            var waitedMs = 0L;
-            IVisualElementScheduledItem? polling = null;
-            polling = host.schedule.Execute((TimerState ts) =>
+            var item = host.schedule.Execute(() =>
             {
-                waitedMs += ts.deltaTime;
-                var due = unstyledAtStart
-                    ? waitedMs >= delayMs && (StyleInitialized(element) == true
-                        || waitedMs >= delayMs + StyleAnimateDriver.TickMs)
-                    : waitedMs >= unwitnessedMs;
-                if (!due)
-                {
-                    return;
-                }
-                polling!.Pause();
+                FiberLayoutReflow.TryApplyStyles(element.panel);
                 swap();
-            }).Every(0);
-            // MUTANT_SURVIVES(equivalent): the due test alone decides the swap; this only skips polling through the delay.
-            polling.ExecuteLater(Math.Min(delayMs, unwitnessedMs));
-            return polling;
+            });
+            item.ExecuteLater(delayMs);
+            return item;
         }
 
-        // The deferred-swap body PlayEnterInternal's ScheduleOnHost runs once attached (after the stagger delay, or
-        // once ScheduleSwapOnceStyled lets it): swaps the from/to classes (firing the CSS transition), starts the
+        // The deferred-swap body PlayEnterInternal's ScheduleOnHost runs once attached and after the stagger delay:
+        // swaps the from/to classes (firing the CSS transition), starts the
         // shadow co-fade tick, then schedules the completion timeout.
         private void RunEnterStartAction(PendingAnimation pending, VisualElement host, bool variantMode,
             Action? onComplete)
@@ -571,6 +551,7 @@ namespace Velvet
                 return;
             }
 
+            var enterInterrupted = _interruptedEnters.Remove(element);
             var play = new VariantPlay
             {
                 Element = element,
@@ -641,10 +622,13 @@ namespace Velvet
                 PropertyOverrides = restoreFromOnCancel ? config.PropertyOverrides : null, OrchestrationSec = additionalDelaySec - waitSec,
                 Repeat = config.PlayedRepeat,
             }, out var timing);
+            // A preset exit's from-pose takes effect with no transition, as a CSS from-class does, while a variant
+            // exit goes on from what the element shows, as Framer's does.
+            StyleFromPoseAfresh(element, enterInterrupted || restoreFromOnCancel, fromClasses.Length > 0);
             StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Exit, Context,
                 realiseInline: !restoreFromOnCancel);
 
-            // Step 2: swap classes once ScheduleSwapOnceStyled lets it.
+            // Step 2: swap classes at the swap ScheduleSwap runs.
             var pending = new PendingAnimation
             {
                 FromClasses = fromClasses,
@@ -695,8 +679,7 @@ namespace Velvet
                 var startAction = new Action(() => RunExitStartAction(pending, host, onComplete));
 
                 // Delayed by the stagger offset, so each removed child fades on its turn.
-                pending.ScheduledItem = ScheduleSwapOnceStyled(element, host, startAction, staggerDelayMs,
-                    staggerDelayMs);
+                pending.ScheduledItem = ScheduleSwap(element, host, startAction, staggerDelayMs);
             }
 
             // A stable host only exists once the element is attached. If it is off-panel at exit start (the
@@ -840,8 +823,8 @@ namespace Velvet
                 MotionSpringDriver.InheritVelocity(state, context.NativeVelocity);
             }
 
-            // Cancel any existing animation of this SAME flavor first (mirrors PlayEnterInternal's
-            // CancelEnter(element) / PlayExit's CancelExit(element) self-cancel).
+            // Cancel any existing animation of this SAME flavor first (mirrors PlayEnterInternal's and PlayExit's
+            // self-cancel).
             CancelPending(map, element, animateReversal: isExit);
 
             // Land the classes at rest either way — nothing recognized to animate (or invalid spring
@@ -1747,10 +1730,18 @@ namespace Velvet
             CancelPending(_pendingExits, element, animateReversal: true, forTeardown: true);
             // A held play's values would otherwise go to the pool with the element.
             ReleaseHeld(element);
+            _interruptedEnters.Remove(element);
         }
 
         // Cancels the enter animation on the given element and removes the applied CSS classes and inline styles.
-        public void CancelEnter(VisualElement element) => CancelPending(_pendingEnters, element);
+        public void CancelEnter(VisualElement element)
+        {
+            if (_pendingEnters.ContainsKey(element))
+            {
+                _interruptedEnters.Add(element);
+            }
+            CancelPending(_pendingEnters, element);
+        }
 
         // Reached only from PlayVariantEnter's tween path when the duration is not playable. It cancels an earlier
         // tween variant enter whose swap has not run, which would otherwise put that enter's target classes back
@@ -2036,6 +2027,7 @@ namespace Velvet
         {
             CancelAllInMap(_pendingExits);
             CancelAllInMap(_pendingEnters);
+            _interruptedEnters.Clear();
             foreach (var element in new List<VisualElement>(_held.Keys))
             {
                 ReleaseHeld(element);
