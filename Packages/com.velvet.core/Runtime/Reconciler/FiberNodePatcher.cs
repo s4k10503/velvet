@@ -911,10 +911,10 @@ namespace Velvet
             var old = OldSet(previous, newVariantClasses);
             var appliedOld = old.Merged;
             var oldVariantClasses = old.VariantClasses;
-            // Staged on the element path's terms. A staged half's landing of the running play's named properties waits for its recorded first half, which
-            // CommitPre replays ahead of the class sync it times. Nor is a Motion of a presence child that returns from
-            // an exit staged: the walk cancels that exit once the child is patched, and a swap starting at the commit
-            // would come behind the cancel.
+            // A staged half's landing of the running play's named properties waits for its recorded first half, which
+            // CommitPre replays ahead of the class sync it times. A Motion of a presence child that returns from an
+            // exit is not staged: the walk cancels that exit once the child is patched, and a swap starting at the
+            // commit would come behind the cancel.
             patch.Staged = !_ctx.PresenceChildReturns && ChildListWrites.StagesPatch(element);
             LandHeldUnlessStaged(patch);
             if (playedTransition != null && !patch.Staged)
