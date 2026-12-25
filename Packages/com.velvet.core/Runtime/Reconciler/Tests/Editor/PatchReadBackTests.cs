@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
+using UnityEngine;
 using UnityEngine.UIElements;
+using Velvet.TestUtilities;
 
 namespace Velvet.Tests
 {
@@ -242,6 +245,207 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(_root.Q<ScrollView>("list").ClassListContains("p-2"), Is.True);
+        }
+
+        private static void PressPointer(VisualElement target)
+        {
+            using var evt = PointerDownEvent.GetPooled();
+            target.SimulateEvent(evt);
+        }
+
+        private static VNode[] HandlerTree(Action handler, VNode? later = null)
+        {
+            var rows = new List<VNode>
+            {
+                V.VirtualList(ListItems, item => item, 20f, item => V.Label(text: item), name: "list",
+                    events: new FiberEventBinding[] { new PointerDownBinding { Handler = _ => handler() } }),
+            };
+            if (later != null) rows.Add(later);
+            return rows.ToArray();
+        }
+
+        [Test]
+        public void Given_AVirtualListWhoseHandlerChanges_When_ALaterRowIsCreatedInThePass_Then_TheOldHandlerStillRuns()
+        {
+            // Arrange
+            var ran = "nothing";
+            var before = HandlerTree(() => ran = "old");
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
+            var list = _root.Q<ScrollView>("list");
+
+            // Act
+            _reconciler.Reconcile(_root, before, HandlerTree(() => ran = "new",
+                V.ScrollView(onCreated: _ => PressPointer(list))));
+
+            // Assert
+            Assert.That(ran, Is.EqualTo("old"));
+        }
+
+        private const string Circle = "clip-path-[circle(50%)] ";
+
+        private static VNode[] CardTree(bool motion, string? className, string? layoutId, VNode? later = null)
+        {
+            var rows = new List<VNode>();
+            if (className != null)
+            {
+                rows.Add(motion
+                    ? V.Motion(key: "card", name: "card", className: className, layoutId: layoutId)
+                    : V.Div(key: "card", name: "card", className: className));
+            }
+            if (later != null) rows.Add(later);
+            return rows.ToArray();
+        }
+
+        private static bool IsWrapped(VisualElement card)
+            => card.parent.ClassListContains(FiberWrapperElementAppliers.ClipPathWrapperClass);
+
+        [TestCase(false, Circle + "p-1", Circle + "p-2", null)]
+        [TestCase(false, "p-1", Circle + "p-2", null)]
+        [TestCase(false, Circle + "p-1", "p-2", null)]
+        [TestCase(true, Circle + "p-1", Circle + "p-2", null)]
+        [TestCase(true, "p-1", "p-2", "card")]
+        public void Given_ACardWithAClipOrALayoutId_When_ALaterRowIsCreatedInThePass_Then_ItStillHoldsTheOldClass(
+            bool motion, string from, string to, string? layoutId)
+        {
+            // Arrange
+            var before = CardTree(motion, from, layoutId);
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
+            var card = _root.Q<VisualElement>("card");
+            var seen = true;
+
+            // Act
+            _reconciler.Reconcile(_root, before,
+                CardTree(motion, to, layoutId, V.ScrollView(onCreated: _ => seen = card.ClassListContains("p-2"))));
+
+            // Assert
+            Assert.That(seen, Is.False);
+        }
+
+        // GREEN_ON_BASE(characterization): the base wraps or unwraps as the patch runs; what the case pins is that the
+        // wrapper still follows the classes where their write waits for the end of the pass.
+        [TestCase("p-1", Circle + "p-2", true)]
+        [TestCase(Circle + "p-1", "p-2", false)]
+        public void Given_ACardWhoseClipChanges_When_TheReconcileReturns_Then_ItsWrapperFollows(
+            string from, string to, bool wrapped)
+        {
+            // Arrange
+            var before = CardTree(false, from, null);
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
+            var card = _root.Q<VisualElement>("card");
+
+            // Act
+            _reconciler.Reconcile(_root, before, CardTree(false, to, null));
+
+            // Assert
+            Assert.That(IsWrapped(card), Is.EqualTo(wrapped));
+        }
+
+        // GREEN_ON_BASE(characterization): the base names the slot by the wrapper once the patch has put it on; what the
+        // case pins is that the diff still does where the element's writes wait, so the removal takes the wrapper.
+        [Test]
+        public void Given_ACardThatGainedAClip_When_ItIsRemoved_Then_NothingIsLeftInItsSlot()
+        {
+            // Arrange
+            var before = CardTree(false, "p-1", null);
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
+            var clipped = CardTree(false, Circle + "p-1", null);
+            _reconciler.Reconcile(_root, before, clipped);
+
+            // Act
+            _reconciler.Reconcile(_root, clipped, CardTree(false, null, null));
+
+            // Assert
+            Assert.That(_root.childCount, Is.EqualTo(0));
+        }
+
+        // GREEN_ON_BASE(characterization): the base reads the new shape as the patch runs; what the case pins is that the
+        // mask reads it once the waiting class write has landed.
+        [Test]
+        public void Given_AClippedCardWhoseShapeChanges_When_TheReconcileReturns_Then_ItsMaskReadsTheNewShape()
+        {
+            // Arrange
+            var before = CardTree(false, Circle, null);
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
+            var card = _root.Q<VisualElement>("card");
+
+            // Act
+            _reconciler.Reconcile(_root, before, CardTree(false, "clip-path-[circle(20%)]", null));
+
+            // Assert
+            Assert.That(_reconciler.Context.ClipPathBindings[card].Spec?.Source, Does.Contain("20%"));
+        }
+
+        private static VNode[] PortalRowsTree(VisualElement target, VNode? later, params string[] keys)
+        {
+            var portalRows = new List<VNode>();
+            foreach (var key in keys)
+            {
+                portalRows.Add(V.Div(key: key, name: key, className: "last:on"));
+            }
+            var rows = new List<VNode> { V.Portal(target, portalRows.ToArray()) };
+            if (later != null) rows.Add(later);
+            return rows.ToArray();
+        }
+
+        [Test]
+        public void Given_APortalThatAppendsARow_When_ALaterRowIsCreatedInThePass_Then_ThePreviousLastRowStillMatches()
+        {
+            // Arrange
+            var target = new VisualElement();
+            var before = PortalRowsTree(target, null, "a");
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
+            var first = target.Q<VisualElement>("a");
+            var seen = false;
+
+            // Act
+            _reconciler.Reconcile(_root, before, PortalRowsTree(target,
+                V.ScrollView(onCreated: _ => seen = first.ClassListContains("on")), "a", "b"));
+
+            // Assert
+            Assert.That(seen, Is.True);
+        }
+
+        private static VNode[] WorldTree(Vector3 position, VNode? later = null)
+        {
+            var rows = new List<VNode> { V.WorldSpace(position, key: "world") };
+            if (later != null) rows.Add(later);
+            return rows.ToArray();
+        }
+
+        [Test]
+        public void Given_AWorldSpaceThatMoves_When_ALaterRowIsCreatedInThePass_Then_ItsHostHasNotMoved()
+        {
+            // Arrange
+            using var host = new HeadlessEditorPanelHost();
+            var before = WorldTree(Vector3.zero);
+            _reconciler.Reconcile(host.Root, Array.Empty<VNode>(), before);
+            var document = _reconciler.Context.WorldSpaceBindings.Values.Single().Document;
+            var seen = Vector3.down;
+
+            // Act
+            _reconciler.Reconcile(host.Root, before,
+                WorldTree(Vector3.one, V.ScrollView(onCreated: _ => seen = document.transform.position)));
+
+            // Assert
+            Assert.That(seen, Is.EqualTo(Vector3.zero));
+        }
+
+        // GREEN_ON_BASE(characterization): the base moves the host as the patch runs; what the case pins is that the
+        // waiting move lands.
+        [Test]
+        public void Given_AWorldSpaceThatMoves_When_TheReconcileReturns_Then_ItsHostHasMoved()
+        {
+            // Arrange
+            using var host = new HeadlessEditorPanelHost();
+            var before = WorldTree(Vector3.zero);
+            _reconciler.Reconcile(host.Root, Array.Empty<VNode>(), before);
+            var document = _reconciler.Context.WorldSpaceBindings.Values.Single().Document;
+
+            // Act
+            _reconciler.Reconcile(host.Root, before, WorldTree(Vector3.one));
+
+            // Assert
+            Assert.That(document.transform.position, Is.EqualTo(Vector3.one));
         }
 
         private static VNode[] MotionTree(bool active)

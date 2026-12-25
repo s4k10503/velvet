@@ -76,23 +76,14 @@ namespace Velvet
                 return false;
             }
 
+            if (wantWrap && wrapped)
+            {
+                RefreshClipSpec(element, binding!);
+                return true;
+            }
             // The at-rest shape from the live class list (base clip; a variant-only clip is null here and is
             // applied transiently by ReResolveClipPathLive on its state). A null spec = no mask, wrapper kept.
             StyleClipPathClass.TryExtractLive(element, out var spec);
-
-            if (wantWrap && wrapped)
-            {
-                if ((binding.Spec?.Source) != (spec?.Source))
-                {
-                    binding.Spec = spec;
-                    // Force the next sync to re-evaluate even at the same box size (cached if seen before).
-                    binding.BakedWidth = -1f;
-                    binding.BakedHeight = -1f;
-                    SyncClipPathGeometry(element, binding);
-                }
-                ClipPathLayoutBox.SyncClasses(element);
-                return true;
-            }
             if (wantWrap)
             {
                 // Neither the shadow nor the ring needs tearing down here: both are wrapper-less and both run
@@ -108,6 +99,43 @@ namespace Velvet
             // Wrapped, but no clip token (base or variant) remains: unwrap.
             UnwrapClipPathInPlace(element, binding);
             return false;
+        }
+
+        // The walk's half of a staged patch: the wrapper goes on or comes off with the pass's child-list writes, so the
+        // diff names the slot by its occupant from here on; the mask waits for the classes (RefreshClipMaskOnPatch).
+        internal void ApplyClipWrapperOnPatch(VisualElement element, string[] classNames)
+        {
+            var clipWrapped = _ctx.ClipPathBindings.TryGetValue(element, out var binding) && !binding.Correction;
+            if (clipWrapped != StyleClipPathClass.WantsClipWrapper(classNames))
+            {
+                ApplyClipPathOnPatch(element, classNames);
+            }
+        }
+
+        // The commit's half, answering as ApplyClipPathOnPatch does. It moves no element: a patch held by a parked pass
+        // can run over a wrapper a later render has put on or taken off.
+        internal bool RefreshClipMaskOnPatch(VisualElement element, string[] classNames)
+        {
+            var wantWrap = StyleClipPathClass.WantsClipWrapper(classNames);
+            if (wantWrap && _ctx.ClipPathBindings.TryGetValue(element, out var binding) && !binding.Correction)
+            {
+                RefreshClipSpec(element, binding);
+            }
+            return wantWrap;
+        }
+
+        private void RefreshClipSpec(VisualElement element, ClipPathBinding binding)
+        {
+            StyleClipPathClass.TryExtractLive(element, out var spec);
+            if ((binding.Spec?.Source) != (spec?.Source))
+            {
+                binding.Spec = spec;
+                // Force the next sync to re-evaluate even at the same box size (cached if seen before).
+                binding.BakedWidth = -1f;
+                binding.BakedHeight = -1f;
+                SyncClipPathGeometry(element, binding);
+            }
+            ClipPathLayoutBox.SyncClasses(element);
         }
 
         // Re-resolves a clipped element's mask from its LIVE class list — invoked when a variant manipulator

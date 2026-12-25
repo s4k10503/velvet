@@ -707,7 +707,7 @@ namespace Velvet
         {
             if (PendingIndexedState == null && PendingKeyedState == null)
             {
-                _patcher.ApplyStructuralVariants(parent!);
+                _patcher.ApplyStructuralVariantsAtCommit(parent!);
             }
         }
 

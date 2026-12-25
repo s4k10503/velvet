@@ -134,6 +134,12 @@ namespace Velvet
         internal bool ApplyClipPathOnPatch(VisualElement element, string[] classNames)
             => _clipPath.ApplyClipPathOnPatch(element, classNames);
 
+        internal void ApplyClipWrapperOnPatch(VisualElement element, string[] classNames)
+            => _clipPath.ApplyClipWrapperOnPatch(element, classNames);
+
+        internal bool RefreshClipMaskOnPatch(VisualElement element, string[] classNames)
+            => _clipPath.RefreshClipMaskOnPatch(element, classNames);
+
         internal void ReResolveClipPathLive(VisualElement element)
             => _clipPath.ReResolveClipPathLive(element);
 
