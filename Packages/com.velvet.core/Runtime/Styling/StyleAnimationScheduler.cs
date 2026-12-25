@@ -624,7 +624,7 @@ namespace Velvet
             }, out var timing);
             // A preset exit's from-pose takes effect with no transition, as a CSS from-class does, while a variant
             // exit goes on from what the element shows, as Framer's does.
-            StyleFromPoseAfresh(element, enterInterrupted || restoreFromOnCancel, fromClasses.Length > 0);
+            StyleFromPoseAfresh(element, enterInterrupted || restoreFromOnCancel, fromClasses.Length != 0);
             StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Exit, Context,
                 realiseInline: !restoreFromOnCancel);
 
@@ -2027,7 +2027,6 @@ namespace Velvet
         {
             CancelAllInMap(_pendingExits);
             CancelAllInMap(_pendingEnters);
-            _interruptedEnters.Clear();
             foreach (var element in new List<VisualElement>(_held.Keys))
             {
                 ReleaseHeld(element);
