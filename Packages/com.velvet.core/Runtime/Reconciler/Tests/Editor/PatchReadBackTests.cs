@@ -405,6 +405,62 @@ namespace Velvet.Tests
             Assert.That(seen, Is.True);
         }
 
+        private static readonly ComponentContext<int> s_provided = ComponentContext<int>.Create(0);
+
+        private static VNode[] ProvidedRowsTree(VNode? later, params string[] keys)
+        {
+            var provided = new List<VNode>();
+            foreach (var key in keys)
+            {
+                provided.Add(V.Div(key: key, name: key, className: "last:on"));
+            }
+            var rows = new List<VNode> { V.Provider(s_provided, 1, provided.ToArray(), key: "provider") };
+            if (later != null) rows.Add(later);
+            return rows.ToArray();
+        }
+
+        [Test]
+        public void Given_AProviderThatAppendsARow_When_ALaterRowIsCreatedInThePass_Then_ThePreviousLastRowStillMatches()
+        {
+            // Arrange
+            var before = ProvidedRowsTree(null, "a");
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
+            var first = _root.Q<VisualElement>("a");
+            var seen = false;
+
+            // Act
+            _reconciler.Reconcile(_root, before,
+                ProvidedRowsTree(V.ScrollView(onCreated: _ => seen = first.ClassListContains("on")), "a", "b"));
+
+            // Assert
+            Assert.That(seen, Is.True);
+        }
+
+        private static VNode[] LayerTree(PanelFocusOrder order, VNode? later = null)
+        {
+            var rows = new List<VNode> { V.Portal(UILayer.Overlay, focusOrder: order, key: "layer") };
+            if (later != null) rows.Add(later);
+            return rows.ToArray();
+        }
+
+        [Test]
+        public void Given_ALayerPortalThatBecomesChained_When_ALaterRowIsCreatedInThePass_Then_ItsPlaceholderIsNotYetAStop()
+        {
+            // Arrange
+            using var host = new HeadlessEditorPanelHost();
+            var before = LayerTree(PanelFocusOrder.Appended);
+            _reconciler.Reconcile(host.Root, Array.Empty<VNode>(), before);
+            var placeholder = host.Root[0];
+            var seen = true;
+
+            // Act
+            _reconciler.Reconcile(host.Root, before,
+                LayerTree(PanelFocusOrder.Chained, V.ScrollView(onCreated: _ => seen = placeholder.focusable)));
+
+            // Assert
+            Assert.That(seen, Is.False);
+        }
+
         private static VNode[] WorldTree(Vector3 position, VNode? later = null)
         {
             var rows = new List<VNode> { V.WorldSpace(position, key: "world") };
