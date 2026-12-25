@@ -1004,6 +1004,29 @@ namespace Velvet
         // The RelationalSourceSets hooking each relational source element (see RelationalSourceSet).
         public Dictionary<VisualElement, List<RelationalSourceSet>> RelationalVariantSources { get; } = new();
 
+        // The position an expanded walk committed each element with children at, for FiberContextSpine to tell which of
+        // two places holding one component key it is in. An element a walk that expands nothing places is found by its
+        // node instead (ElementNodes).
+        internal ElementSideTable<(long SlotPath, int NodeIndex)> WalkPlaces { get; } = new();
+
+        // The element or Provider node an element was last created or patched from, for FiberContextSpine to find one a
+        // walk that expands nothing placed. Its slot does not say: a keyed diff moves it, and a removal shifts it.
+        internal ElementSideTable<VNode> ElementNodes { get; } = new();
+
+        internal void RecordElementNode(VisualElement element, VNode? node)
+        {
+            if (node is not (BaseElementNode or ContextProviderNode)) return;
+            ElementNodes[ContentElementOf(element)] = node;
+        }
+
+        // The element itself, under the z-layer placeholder and the wrappers that hold its slot.
+        internal VisualElement ContentElementOf(VisualElement row)
+        {
+            if (ZLayerPlaceholders.TryGetValue(row, out var relocated)) row = relocated;
+            while (WrapperToInnerMap.TryGetValue(row, out var inner)) row = inner;
+            return row;
+        }
+
         // Structural variants (first:/last:/odd:/even:/only:/[&:nth-child(N)]:) declared on a CHILD but
         // evaluated against its position among siblings. Each such child registers its parsed rules here at
         // config time; the container's post-children pass (ApplyStructuralVariants) re-derives every rule's
@@ -4223,6 +4246,8 @@ namespace Velvet
             BufferPool = new ReconcilerBufferPool();
             HostCommit = new HostCommitQueue(this);
             _pureElementSideTables.Enroll(StructuralVariants);
+            _pureElementSideTables.Enroll(WalkPlaces);
+            _pureElementSideTables.Enroll(ElementNodes);
             _pureElementSideTables.Enroll(HasClassVariants);
             _pureElementSideTables.Enroll(AttributeVariants);
             _pureElementSideTables.Enroll(DataAttributes);

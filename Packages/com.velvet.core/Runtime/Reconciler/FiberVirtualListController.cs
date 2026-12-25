@@ -99,6 +99,7 @@ namespace Velvet
             MeasureItems();
             _spacer = new VisualElement { style = { flexShrink = 0 } };
             _visibleContainer = new VisualElement { style = { position = Position.Absolute } };
+            if (detachedHost != null) detachedHost.RowContainer = _visibleContainer;
             _horizontal = node.Horizontal;
             _scrollView.mode = _horizontal ? ScrollViewMode.Horizontal : ScrollViewMode.Vertical;
             SizeSpacer();

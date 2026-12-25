@@ -57,14 +57,14 @@ namespace Velvet
             internal List<ContextProviderNode> Pushed { get; init; }
             internal ComponentRegistry Registry { get; init; }
             internal FiberMemoCache MemoCache { get; init; }
+            internal ReconcilerContext Context { get; init; }
             // The Portal scope and container members of SpineChild's own registration key, read back
             // from the registry rather than derived here — ComponentRegistry.TryGetInlineKey owns why.
             // Both are therefore constants of one edge rather than readings of where the descent has
-            // got to, so the key resolves SpineChild at every container holding the same position and
-            // cannot say which of them the walk is in. MatchesInlineSpineChild separates them by the
-            // node instead, where OwnOutput says that node can be compared, and where a stamp can stand in
-            // (CanFallBack), declines what the node cannot separate. Elsewhere two occurrences a declaring
-            // body builds from one shared node instance stay unseparated and the walk takes the first.
+            // got to, so the key resolves SpineChild at a branch of the walk holding its position whichever
+            // container that branch is in.
+            // Where another child of Ancestor holds that key in another container, MatchesInlineSpineChild
+            // separates the branches.
             internal VisualElement? PortalScope { get; init; }
             internal VisualElement? Container { get; init; }
 
@@ -75,19 +75,39 @@ namespace Velvet
             // One instance shared by every Push, cleared at each edge. An element's children are reconciled by a
             // new walk, so PushScope starts their occurrence count over where that walk's claim does.
             internal InlineKeyClaims Claims { get; init; }
-            // Whether Push puts the stamp on where the edge cannot place SpineChild, which lets MatchesInlineSpineChild
-            // decline an occurrence it cannot tell from another.
-            internal bool CanFallBack { get; init; }
-            internal EdgeMatch Match { get; init; }
+            // Where the walked array's own rows go, and the slot its first one holds there.
+            internal VisualElement? RootContainer { get; init; }
+            internal int RootSlot { get; init; }
+            // Set for a VirtualList row, whose walked array is the row's own node, standing at whichever slot the
+            // range gave it.
+            internal bool RootSlotUnknown { get; init; }
+            internal ElementTrail Trail { get; init; }
+            // Whether Push puts the stamp on where the edge does not place SpineChild.
+            internal bool StampStandsIn { get; init; }
         }
 
-        // Set by MatchesInlineSpineChild where the occurrence it stopped at is one node placed at two of them.
-        private sealed class EdgeMatch
+        // The element nodes the walk is inside, outermost first. Expanded says whether the reconcile of the array a
+        // node sits in expanded it, in which case the node's element is found by the position
+        // ReconcilerContext.WalkPlaces holds for it, and otherwise by the node (IsElementOf).
+        private sealed class ElementTrail
         {
-            internal bool Ambiguous;
+            internal readonly List<(long SlotPath, int NodeIndex, bool Expanded, VNode Node, VNode?[] Siblings)>
+                Elements = new();
+            internal bool Expanded;
+            // The array holding the node the walk is at.
+            internal VNode?[] Siblings = System.Array.Empty<VNode>();
+            // Set for the second walk of an array, which takes the first branch the key matches.
+            internal bool FirstMatch;
+
+            internal void Reset(VNode?[]? walked)
+            {
+                Elements.Clear();
+                FirstMatch = false;
+                Expanded = walked != null && GeneralPathReconciler.NeedsExpansion(walked);
+            }
         }
 
-        private static readonly EdgeMatch s_match = new();
+        private static readonly ElementTrail s_trail = new();
 
         // Occurrence of an explicit component key while one spine edge is walked.
         private sealed class InlineKeyClaims
@@ -168,7 +188,6 @@ namespace Velvet
             for (var i = 0; i < spine.Count; i++)
             {
                 claims.Clear();
-                s_match.Ambiguous = false;
                 var ancestor = spine[i];
                 var child = i + 1 < spine.Count ? spine[i + 1] : target;
                 // An edge that finds no node for a child the registry places rebuilds nothing between ancestor and
@@ -188,6 +207,7 @@ namespace Velvet
                     // A row mounted into a wrapper of its own is the item node itself, with nothing around it to find.
                     var placed = registry.TryGetInlineKey(
                         child, out _, out _, out var detachedScope, out var detachedContainer);
+                    var (rootContainer, rootSlot) = DetachedRoot(ctx, detached.Host);
                     var detachedWalk = new SpineWalk
                     {
                         Ancestor = detached.Anchor,
@@ -196,17 +216,22 @@ namespace Velvet
                         Pushed = pushed,
                         Registry = registry,
                         MemoCache = memoCache,
+                        Context = ctx,
                         PortalScope = detachedScope,
                         Container = detachedContainer,
                         OwnOutput = null,
                         Claims = claims,
-                        CanFallBack = placed && stampHoldsThisEdge,
-                        Match = s_match,
+                        RootContainer = rootContainer,
+                        RootSlot = rootSlot,
+                        RootSlotUnknown = detached.RootProviderChildrenStartAtWalkRoot,
+                        Trail = s_trail,
+                        StampStandsIn = placed && stampHoldsThisEdge,
                     };
                     var detachedMark = pushed.Count;
                     FallBackUnlessPlaced(
                         PushDetachedEdge(detached, in detachedWalk, rawPushedKeys ??= new List<object>()),
-                        in detachedWalk, detachedMark, stamp, ref rawPushedKeys);
+                        in detachedWalk, detachedMark, placed && stampHoldsThisEdge ? stamp : null,
+                        ref rawPushedKeys);
                     continue;
                 }
 
@@ -226,35 +251,47 @@ namespace Velvet
                     Pushed = pushed,
                     Registry = registry,
                     MemoCache = memoCache,
+                    Context = ctx,
                     PortalScope = childScope,
                     Container = childContainer,
                     OwnOutput = tree,
                     Claims = claims,
-                    CanFallBack = stampHoldsThisEdge,
-                    Match = s_match,
+                    RootContainer = ancestor.MountPoint,
+                    RootSlot = ancestor.MountSlotStart,
+                    Trail = s_trail,
+                    StampStandsIn = stampHoldsThisEdge,
                 };
                 var mark = pushed.Count;
                 FallBackUnlessPlaced(
-                    tree is { Length: > 0 } && PushEnclosingProviders(tree, FiberKeying.WalkRoot, in walk),
-                    in walk, mark, stamp, ref rawPushedKeys);
+                    tree is { Length: > 0 } && PushFromArray(tree, singleRenderedNode: false, in walk),
+                    in walk, mark, stampHoldsThisEdge ? stamp : null, ref rawPushedKeys);
             }
 
             bufferPool.ReturnFiberList(spine);
             claims.Reset();
+            s_trail.Reset(null);
             return new FiberContextSpine(stack, pushed, rawPushedKeys, bufferPool);
         }
 
         private static readonly InlineKeyClaims s_claims = new();
 
-        // An edge that stopped at an occurrence it cannot tell from another takes what it pushed from mark on back off,
-        // and reads as one that found nothing.
+        // An edge that found nothing takes what it pushed from mark on back off, and pushes stamp where one stands in.
         private static void FallBackUnlessPlaced(
             bool found, in SpineWalk walk, int mark, DetachedMountContext? stamp, ref List<object>? rawPushedKeys)
         {
-            if (found && !walk.Match.Ambiguous) return;
+            if (found) return;
             for (var i = walk.Pushed.Count - 1; i >= mark; i--) walk.Pushed[i].PopContext(walk.Stack);
             walk.Pushed.RemoveRange(mark, walk.Pushed.Count - mark);
-            if (walk.CanFallBack) PushStamp(walk.Stack, stamp!, ref rawPushedKeys);
+            if (stamp != null) PushStamp(walk.Stack, stamp, ref rawPushedKeys);
+        }
+
+        // Where a detached host's children go: a list's rows into its own container, a Portal's into its range.
+        private static (VisualElement? Container, int Slot) DetachedRoot(ReconcilerContext ctx, DetachedHost host)
+        {
+            if (host.RowContainer != null) return (host.RowContainer, 0);
+            return host.Placeholder != null && ctx.PortalState.TryGetValue(host.Placeholder, out var range)
+                ? (FiberNodePatcher.PortalContainerOf(range.Target), range.SlotStart)
+                : (null, 0);
         }
 
         // The stamp taken last on the way down to target, and how many edges above target its fiber sits.
@@ -288,10 +325,20 @@ namespace Velvet
         {
             if (nodes is not { Length: > 0 }) return false;
             // A VirtualList item is one rendered node rather than a reconciled child array.
-            return PushEnclosingProviders(
-                detached.RootProviderChildrenStartAtWalkRoot ? nodes : FiberKeying.UnwrapLoneFragment(nodes),
-                FiberKeying.WalkRoot, in walk,
-                detached.RootProviderChildrenStartAtWalkRoot);
+            var walked = detached.RootProviderChildrenStartAtWalkRoot ? nodes : FiberKeying.UnwrapLoneFragment(nodes);
+            return PushFromArray(walked, detached.RootProviderChildrenStartAtWalkRoot, in walk);
+        }
+
+        // Where no branch is placed and no stamp stands in, the array is walked again for the first branch the key
+        // matches. singleRenderedNode is a row's item node, which no array's reconcile expanded.
+        private static bool PushFromArray(VNode?[] walked, bool singleRenderedNode, in SpineWalk walk)
+        {
+            walk.Trail.Reset(singleRenderedNode ? null : walked);
+            if (PushEnclosingProviders(walked, FiberKeying.WalkRoot, in walk, singleRenderedNode)) return true;
+            if (walk.StampStandsIn) return false;
+            walk.Claims.Clear();
+            walk.Trail.FirstMatch = true;
+            return PushEnclosingProviders(walked, FiberKeying.WalkRoot, in walk, singleRenderedNode);
         }
 
         // Whether nothing in tree can push onto the cursor, so the walk of it would push nothing whichever child it
@@ -378,6 +425,7 @@ namespace Velvet
         {
             for (var nodeIndex = 0; nodeIndex < nodes.Length; nodeIndex++)
             {
+                walk.Trail.Siblings = nodes;
                 if (PushEnclosingProvidersForNode(
                         nodes[nodeIndex], nodeIndex, position, in walk,
                         rootProviderChildrenStartAtWalkRoot))
@@ -425,7 +473,7 @@ namespace Velvet
                     return PushSuspenseSubtree(suspense, nodeIndex, position, in walk);
 
                 case MotionNode motion:
-                    return PushMotionSubtree(motion, in walk);
+                    return PushMotionSubtree(motion, nodeIndex, position, in walk);
 
                 case BaseElementNode element:
                 {
@@ -434,8 +482,7 @@ namespace Velvet
                     // FiberStack.Current stays `ancestor`, so a Component among them is still a direct
                     // child fiber of `ancestor`.
                     if (element.Children is not { Length: > 0 }) return false;
-                    return PushInFreshScope(
-                        FiberKeying.UnwrapLoneFragment(element.Children), FiberKeying.WalkRoot, in walk);
+                    return PushInFreshScope(element, element.Children, position, nodeIndex, in walk);
                 }
 
                 case AnimatePresenceNode presence:
@@ -465,8 +512,7 @@ namespace Velvet
             {
                 // Children starting at the walk root are the ones a Provider reconciled as an element reconciles.
                 var found = childrenStartAtWalkRoot
-                    ? PushInFreshScope(
-                        FiberKeying.UnwrapLoneFragment(provider.Children), FiberKeying.WalkRoot, in walk)
+                    ? PushInFreshScope(provider, provider.Children, position, nodeIndex, in walk)
                     : PushEnclosingProviders(
                         provider.Children,
                         FiberKeying.ProviderChild(position, provider.Key, nodeIndex),
@@ -513,14 +559,92 @@ namespace Velvet
             var resolved = registry.TryGetFiberForInlineKey(
                 walk.Ancestor, slotKey, identity, walk.PortalScope, walk.Container);
             if (!ReferenceEquals(resolved, walk.SpineChild)) return false;
-            if (!walk.CanFallBack) return true;
-            // The key is looked up in the child's own container, so where another child of Ancestor holds it in another
-            // container the key places the child only at the child's own node, and nowhere where that node stands in
-            // both.
+            // The container is read only where the node leaves the branch open.
             var own = ReferenceEquals(component, walk.SpineChild.SourceNode);
-            if (!registry.SharesInlineKeyElsewhere(walk.SpineChild, own ? component : null)) return true;
-            if (own) walk.Match.Ambiguous = true;
-            return own;
+            return walk.Trail.FirstMatch
+                || !registry.SharesInlineKeyElsewhere(walk.SpineChild, own ? component : null)
+                || IsInSpineChildContainer(in walk);
+        }
+
+        // Whether the elements the walk is inside are the ones SpineChild's container is inside. Read outwards from the
+        // container, one element to a level, up to the container the walked array's own rows go into.
+        private static bool IsInSpineChildContainer(in SpineWalk walk)
+        {
+            var ctx = walk.Context;
+            var container = walk.Container;
+            var elements = walk.Trail.Elements;
+            for (var i = elements.Count - 1; i >= 0; i--)
+            {
+                if (container == null) return false;
+                var element = ElementPuttingChildrenIn(container);
+                var row = RowOf(ctx, element);
+                var parent = ChildListWrites.ParentOf(row);
+                if (parent == null) return false;
+                var (slotPath, nodeIndex, expanded, node, siblings) = elements[i];
+                if (expanded)
+                {
+                    if (!ctx.WalkPlaces.TryGetValue(element, out var place) || place != (slotPath, nodeIndex))
+                    {
+                        return false;
+                    }
+                }
+                else if (i > 0 || !walk.RootSlotUnknown)
+                {
+                    if (!IsElementOf(ctx, element, node)) return false;
+                    // The slot is read only where a sibling is indistinguishable by node.
+                    if (IsRepeated(node, siblings)
+                        && ChildListWrites.ToLogical(parent, ChildListWrites.PhysicalIndexOf(parent, row))
+                            != nodeIndex + (i == 0 ? walk.RootSlot : 0))
+                    {
+                        return false;
+                    }
+                }
+                container = parent;
+            }
+            return ReferenceEquals(container, walk.RootContainer);
+        }
+
+        // By instance for a node a walk is handed again, and by key for one rendered anew: the walked array can be a
+        // render behind or ahead of the one the element was last patched from.
+        private static bool IsElementOf(ReconcilerContext ctx, VisualElement element, VNode node)
+            => ctx.ElementNodes.TryGetValue(element, out var recorded) && SameSibling(recorded, node);
+
+        private static bool SameSibling(VNode? sibling, VNode node)
+            => ReferenceEquals(sibling, node)
+                || node.Key != null && sibling?.Key == node.Key && sibling.GetType() == node.GetType();
+
+        private static bool IsRepeated(VNode node, VNode?[] siblings)
+        {
+            var seen = 0;
+            foreach (var sibling in siblings)
+            {
+                if (SameSibling(sibling, node)) seen++;
+            }
+            return seen > 1;
+        }
+
+        // The element whose children go into container: the outermost one naming it as its contentContainer.
+        private static VisualElement ElementPuttingChildrenIn(VisualElement container)
+        {
+            var element = container;
+            for (var above = container.hierarchy.parent; above != null; above = above.hierarchy.parent)
+            {
+                if (ReferenceEquals(above.contentContainer, container)) element = above;
+            }
+            return element;
+        }
+
+        // What stands for element in its parent's child list: its outermost wrapper, or the placeholder that holds
+        // the slot of a relocated one.
+        private static VisualElement RowOf(ReconcilerContext ctx, VisualElement element)
+        {
+            var row = element;
+            while (ChildListWrites.ParentOf(row) is { } above && ctx.WrapperToInnerMap.TryGetValue(above, out var inner)
+                && ReferenceEquals(inner, row))
+            {
+                row = above;
+            }
+            return FiberZLayerCoordinator.PlaceholderOf(ctx, row) ?? row;
         }
 
         private static bool PushMemoInner(
@@ -575,7 +699,8 @@ namespace Velvet
         // re-rendering in isolation reads the ancestor's active label instead of dropping to the default.
         // Mirrors PushProviderSubtree (push, descend its fresh child scope, pop if the spine child is not
         // beneath it).
-        private static bool PushMotionSubtree(MotionNode motion, in SpineWalk walk)
+        private static bool PushMotionSubtree(
+            MotionNode motion, int nodeIndex, WalkPosition position, in SpineWalk walk)
         {
             var stack = walk.Stack;
             var motionLabel = MotionVariantResolver.LabelForChildren(motion, stack.Get(MotionContext.ActiveLabel));
@@ -607,8 +732,7 @@ namespace Velvet
             {
                 // A Motion is an element: its children reconcile in their own walk, so the occurrence count
                 // starts over with them.
-                if (PushInFreshScope(
-                        FiberKeying.UnwrapLoneFragment(motion.Children), FiberKeying.WalkRoot, in walk))
+                if (PushInFreshScope(motion, motion.Children, position, nodeIndex, in walk))
                 {
                     return true;
                 }
@@ -667,16 +791,24 @@ namespace Velvet
 
         // Element children, and a Provider reconciled as an element, open a walk of their own.
         // Their occurrence count starts at zero there; this scope does the same.
-        private static bool PushInFreshScope(VNode?[] nodes, WalkPosition position, in SpineWalk walk)
+        private static bool PushInFreshScope(
+            VNode node, VNode?[] children, WalkPosition position, int nodeIndex, in SpineWalk walk)
         {
+            var trail = walk.Trail;
+            var expanded = trail.Expanded;
+            var nodes = FiberKeying.UnwrapLoneFragment(children);
+            trail.Elements.Add((position.SlotPath, nodeIndex, expanded, node, trail.Siblings));
+            trail.Expanded = GeneralPathReconciler.NeedsExpansion(nodes);
             walk.Claims.PushScope();
             try
             {
-                return PushEnclosingProviders(nodes, position, in walk);
+                return PushEnclosingProviders(nodes, FiberKeying.WalkRoot, in walk);
             }
             finally
             {
                 walk.Claims.PopScope();
+                trail.Elements.RemoveAt(trail.Elements.Count - 1);
+                trail.Expanded = expanded;
             }
         }
     }

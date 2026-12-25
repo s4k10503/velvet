@@ -356,7 +356,9 @@ namespace Velvet
         // needs this leaf patched. An element node it hands back is then the very instance it committed, which ChildReconciler's indexed and keyed passes
         // already treat as diff-free: patching it onto its own element would reconcile every descendant against
         // itself. The element keeps the slot the old leaf held, so the placement after the walk still moves it.
-        private void CommitLeaf(VNode? node, GeneralCommitState commit, ChildKey emittedKey, bool reusedByOwner)
+        private void CommitLeaf(
+            VNode? node, GeneralCommitState commit, ChildKey emittedKey, bool reusedByOwner,
+            (long SlotPath, int NodeIndex) place)
         {
             // A walk a catch on the aborting path stopped commits no further leaf: a leaf matched by slot would
             // patch whatever the fallback's reconcile left at that slot.
@@ -404,6 +406,7 @@ namespace Velvet
             // only the keys of Committed entries, which a leaf whose create or patch throws never reaches.
             commit.NewKeys.Add(key);
             commit.Committed.Add(new CommittedLeaf(oldIndex, linear && oldIndex == ordinal, key));
+            if (node is BaseElementNode { Children: { Length: > 0 } }) RecordWalkPlace(commit, place);
         }
 
         // React's reconcileChildrenArray: while each leaf so far took the old leaf at its own index, a leaf
@@ -457,7 +460,8 @@ namespace Velvet
                 // A fiber below the owner with work pending is rendered by the patch of the node that holds it.
                 CommitLeaf(node, walk.Commit, key,
                     walk.ReusedOwner != null && ReferenceEquals(walk.ReusedOwner, _ctx.FiberStack.Current)
-                        && !(walk.ReusedOwnerPendingBelow && FiberPendingWork.MayHoldFiber(node)));
+                        && !(walk.ReusedOwnerPendingBelow && FiberPendingWork.MayHoldFiber(node)),
+                    (position.SlotPath, nodeIndex));
             }
             else if (node != null)
             {
@@ -471,6 +475,12 @@ namespace Velvet
                 walk.OwnersOut.Add(_ctx.FiberStack.Current);
                 walk.TurnsOut?.Add(TurnAt(position));
             }
+        }
+
+        // Writes where this walk committed the leaf added last to commit, for ReconcilerContext.WalkPlaces.
+        private void RecordWalkPlace(GeneralCommitState commit, (long SlotPath, int NodeIndex) place)
+        {
+            _ctx.WalkPlaces[_ctx.ContentElementOf(commit.NewElements[commit.NewElements.Count - 1].element!)] = place;
         }
 
         // Rolls a speculative subtree's commits back to preCount entries. A
