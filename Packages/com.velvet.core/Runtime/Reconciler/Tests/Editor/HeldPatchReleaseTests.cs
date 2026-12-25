@@ -27,6 +27,7 @@ namespace Velvet.Tests
         private static bool s_uppercaseRows;
         private static bool s_rowSwapsWhenClicked;
         private static bool s_portalInRow0;
+        private static bool s_liftedRow0;
         private static int s_readerRenders;
         private static VisualElement s_portalTarget;
         private static VelvetTaskCompletionSource<int> s_source;
@@ -48,6 +49,7 @@ namespace Velvet.Tests
             s_uppercaseRows = false;
             s_rowSwapsWhenClicked = false;
             s_portalInRow0 = false;
+            s_liftedRow0 = false;
             s_readerRenders = 0;
             s_portalTarget = new VisualElement();
             s_source = new VelvetTaskCompletionSource<int>();
@@ -201,6 +203,22 @@ namespace Velvet.Tests
             Assert.That(parked ? ShownText("a0") : null, Is.EqualTo("A0:1+"));
         }
 
+        [Test]
+        public void Given_AParkedTransitionThatPatchedARelocatedRow_When_TheFirstSliceReturns_Then_TheRowStillHoldsItsOldClass()
+        {
+            // Arrange
+            s_liftedRow0 = true;
+            using var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
+            var row = _root.Q<VisualElement>("row0");
+            var relocated = FiberZLayerCoordinator.PlaceholderOf(s_listFibers["a"].Reconciler!.Context, row) != null;
+
+            // Act
+            var parked = ParkFirstList();
+
+            // Assert — null where the row was not relocated or the first slice did not park after patching it
+            Assert.That(relocated && parked ? row.ClassListContains("p-2") : (bool?)null, Is.False);
+        }
+
         // True where list a's first slice parked having rendered its first row at the new generation.
         private static bool ParkFirstList()
         {
@@ -263,8 +281,9 @@ namespace Velvet.Tests
                 var children = i == 0 && s_portalInRow0 && generation == 1
                     ? new VNode[] { row, V.Portal(s_portalTarget, new VNode[] { V.Component(ReaderRender, key: "reader") }) }
                     : new VNode[] { row };
-                rows[i] = V.Div(key: "row" + i, className: s_uppercaseRows && generation == 1 ? "uppercase" : null,
-                    children: children);
+                var className = s_uppercaseRows && generation == 1 ? "uppercase" : null;
+                if (s_liftedRow0 && i == 0) className = generation == 1 ? "absolute z-10 p-2" : "absolute z-10";
+                rows[i] = V.Div(key: "row" + i, name: "row" + i, className: className, children: children);
             }
             return V.Fragment(children: rows);
         }

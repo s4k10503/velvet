@@ -163,6 +163,87 @@ namespace Velvet.Tests
             Assert.That(_root.Q<VisualElement>("box").ClassListContains("rounded"), Is.True);
         }
 
+        private static VNode[] LiftedTree(bool motion, string extra, VNode? later = null)
+        {
+            var className = "absolute z-10 " + extra;
+            var rows = new List<VNode>
+            {
+                V.Div(name: "parent", className: "relative", children: new VNode[]
+                {
+                    motion ? V.Motion(name: "lifted", className: className) : V.Div(name: "lifted", className: className),
+                    V.Div(name: "ordinary"),
+                }),
+            };
+            if (later != null) rows.Add(later);
+            return rows.ToArray();
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_ARelocatedRowWhoseClassChanges_When_ALaterRowIsCreatedInThePass_Then_ItStillHoldsTheOldClass(
+            bool motion)
+        {
+            // Arrange
+            var before = LiftedTree(motion, "p-1");
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
+            var lifted = _root.Q<VisualElement>("lifted");
+            var relocated = FiberZLayerCoordinator.PlaceholderOf(_reconciler.Context, lifted) != null;
+            var seen = true;
+
+            // Act
+            _reconciler.Reconcile(_root, before,
+                LiftedTree(motion, "p-2", V.ScrollView(onCreated: _ => seen = lifted.ClassListContains("p-2"))));
+
+            // Assert — null where the element was not relocated ahead of the second pass
+            Assert.That(relocated ? seen : (bool?)null, Is.False);
+        }
+
+        private static readonly string[] ListItems = { "a" };
+
+        private static VNode[] ListTree(string className, VNode? later = null)
+        {
+            var rows = new List<VNode>
+            {
+                V.VirtualList(ListItems, item => item, 20f, item => V.Label(text: item), name: "list",
+                    className: className),
+            };
+            if (later != null) rows.Add(later);
+            return rows.ToArray();
+        }
+
+        [Test]
+        public void Given_AVirtualListWhoseClassChanges_When_ALaterRowIsCreatedInThePass_Then_ItsScrollViewStillHoldsTheOldClass()
+        {
+            // Arrange
+            var before = ListTree("p-1");
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
+            var list = _root.Q<ScrollView>("list");
+            var seen = true;
+
+            // Act
+            _reconciler.Reconcile(_root, before,
+                ListTree("p-2", V.ScrollView(onCreated: _ => seen = list.ClassListContains("p-2"))));
+
+            // Assert
+            Assert.That(seen, Is.False);
+        }
+
+        // GREEN_ON_BASE(characterization): the base writes the class as the patch runs; what the case pins is that the
+        // recorded write reaches the ScrollView by the time the reconcile returns.
+        [Test]
+        public void Given_AVirtualListWhoseClassChanges_When_TheReconcileReturns_Then_ItsScrollViewHoldsTheNewClass()
+        {
+            // Arrange
+            var before = ListTree("p-1");
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), before);
+
+            // Act
+            _reconciler.Reconcile(_root, before, ListTree("p-2"));
+
+            // Assert
+            Assert.That(_root.Q<ScrollView>("list").ClassListContains("p-2"), Is.True);
+        }
+
         private static VNode[] MotionTree(bool active)
             => new VNode[]
             {

@@ -209,12 +209,14 @@ namespace Velvet
                     var scrollView = (ScrollView)patch.Element;
                     var oldVirtualList = (VirtualListNode)patch.OldNode!;
                     var newVirtualList = (VirtualListNode)patch.NewNode!;
-                    RebindEvents(scrollView, newVirtualList.Events);
-
-                    // The ScrollView persists across patches, so re-sync its class-driven styling the
-                    // same way ElementNode does. DiffClassList (inside the helper) is non-destructive —
-                    // delta only, never ClearClassList — so the ScrollView's built-in USS classes survive.
-                    SyncClassDrivenStyling(scrollView, oldVirtualList.ClassNames, newVirtualList.ClassNames);
+                    var pending = new PendingPatch(this, scrollView, oldVirtualList, newVirtualList, _ctx.CleanupSerial);
+                    if (ChildListWrites.StagesPatch(scrollView))
+                    {
+                        ChildListWrites.RecordPatchPost(pending);
+                        break;
+                    }
+                    _ctx.HeldPatches.Land(scrollView);
+                    CommitVirtualList(scrollView, oldVirtualList, newVirtualList);
                     break;
                 }
                 case SelfPatchKind.Portal:
@@ -421,11 +423,12 @@ namespace Velvet
             patch.Kind = SelfPatchKind.Element;
             patch.Slot = _ctx.ZLayerPlaceholders.TryGetValue(element, out var placed) ? placed : element;
             patch.Self = _wrappers.ResolveWrapped(patch.Slot);
-            // An element that is in its own slot and neither is nor is about to be wrapped in a clip wrapper, which is
-            // parent surgery the walk's return value reports, and that the pass records writes for.
-            patch.Staged = ReferenceEquals(patch.Self, element) && ReferenceEquals(patch.Slot, element)
-                && !_ctx.ClipPathBindings.ContainsKey(element) && !StyleClipPathClass.WantsClipWrapper(newNode.ClassNames)
-                && ChildListWrites.StagesPatch(element);
+            // An element that neither is nor is about to be wrapped in a clip wrapper, which is parent surgery the walk's
+            // return value reports, and that the pass records writes for. A z-layer relocation is settled at the commit.
+            patch.Staged = ReferenceEquals(patch.Self, patch.Slot)
+                && !_ctx.ClipPathBindings.ContainsKey(patch.Self)
+                && !StyleClipPathClass.WantsClipWrapper(newNode.ClassNames)
+                && ChildListWrites.StagesPatch(patch.Self);
             LandHeldUnlessStaged(patch);
             PatchBaseElement(ref patch, oldNode, newNode, oldNode.ClassNames, newNode.ClassNames);
         }
@@ -564,7 +567,7 @@ namespace Velvet
         {
             // The has-variant scans and the gap and child-variant manipulators configured below read the live state of the
             // element's descendants, whose patch halves are recorded while the pass records: an element patched at once
-            // (a Motion, a relocated or wrapped element) reaches here then, and its passes are recorded behind theirs.
+            // (a wrapped element, or a Motion that cannot stage) reaches here then, and its passes are recorded behind theirs.
             if (ChildListWrites.IsRecording)
             {
                 ChildListWrites.RecordPatchTail(new PendingPatch(this, element, oldClassNames, newClassNames, clipActive,
@@ -724,13 +727,27 @@ namespace Velvet
             ApplyFlexMinSizeManipulator(patch.Element, System.Array.Empty<string>());
         }
 
-        // The writes a recorded PatchPost makes where the pass applies its ops: the element node's second half, and the
-        // queueing of its stacking settle, which reads the class tables the halves leave and so goes wherever they do
-        // (HeldPatches).
+        // The writes to a V.VirtualList's ScrollView, which takes its class-driven styling and its bindings as an element
+        // does. DiffClassList (inside the helper) is delta only, never ClearClassList, so the ScrollView's built-in USS
+        // classes survive.
+        private void CommitVirtualList(VisualElement scrollView, VirtualListNode oldNode, VirtualListNode newNode)
+        {
+            RebindEvents(scrollView, newNode.Events);
+            SyncClassDrivenStyling(scrollView, oldNode.ClassNames, newNode.ClassNames);
+        }
+
+        // The writes a recorded PatchPost makes where the pass applies its ops: a VirtualList's ScrollView, or the element
+        // node's second half and the queueing of its stacking settle, which reads the class tables the halves leave and so
+        // goes wherever they do (HeldPatches).
         internal void CommitPost(in PendingPatch patch)
         {
             if (CleanedSince(patch))
             {
+                return;
+            }
+            if (patch.NewNode is VirtualListNode newList)
+            {
+                CommitVirtualList(patch.Element, (VirtualListNode)patch.OldNode!, newList);
                 return;
             }
             var anchored = ((BaseElementNode)patch.NewNode!).Props?.Anchored != null;
@@ -864,14 +881,14 @@ namespace Velvet
             var old = OldSet(previous, newVariantClasses);
             var appliedOld = old.Merged;
             var oldVariantClasses = old.VariantClasses;
-            // Staged on the element path's terms, read off the applied set this half resolved: the element is its
-            // own slot, no clip wrapper is or will be wanted (that is parent surgery), and neither side carries a
+            // Staged on the element path's terms, read off the applied set this half resolved: no clip wrapper is or
+            // will be wanted (that is parent surgery), and neither side carries a
             // layoutId (its correction is parent surgery too, and its tail already records separately). A staged
             // half's landing of the running play's named properties waits for its recorded first half, which
             // CommitPre replays ahead of the class sync it times. Nor is a Motion of a presence child that returns from
             // an exit staged: the walk cancels that exit once the child is patched, and a swap starting at the commit
             // would come behind the cancel.
-            patch.Staged = ReferenceEquals(patch.Self, patch.Element) && ReferenceEquals(patch.Slot, patch.Element)
+            patch.Staged = ReferenceEquals(patch.Self, patch.Slot)
                 && !_ctx.ClipPathBindings.ContainsKey(element) && !StyleClipPathClass.WantsClipWrapper(appliedNew)
                 && oldNode.LayoutId == null && newNode.LayoutId == null
                 && !_ctx.PresenceChildReturns && ChildListWrites.StagesPatch(element);
