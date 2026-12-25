@@ -1,0 +1,49 @@
+{
+ "detail": "EditMode: 3 failed among the 23 case(s) that ran the site: Given_StrictModeAndATokenTakingFunction_When_AReaderMounts_Then_ItsSecondSubscriptionStartsANewRequest_FetchedCount, Given_StrictModeAndATokenTakingFunction_When_AReaderMounts_Then_ItsSecondSubscriptionStartsANewRequest_RendersAData, Given_StrictModeAndATokenTakingFunction_When_AReaderMounts_Then_ItsSecondSubscriptionStartsANewRequest_Tokens0IsCancellationRequested",
+ "file": "6ce39936c8916a07e7d8a2d802932570fa3af5c05596112e02d3991695fec101",
+ "killers": [
+  {
+   "case": "Velvet.Tests.UseQueryHookTests.Given_StrictModeAndATokenTakingFunction_When_AReaderMounts_Then_ItsSecondSubscriptionStartsANewRequest_FetchedCount",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseQueryHookTests.cs": "ff6981733a1e16d29a64a49e4f8dde10e09fdeeee21d6793942337d8c34d4a37",
+    "Packages/com.velvet.core/TestUtilities/ContainedFailureLog.cs": "623706a4b6e77e60fac7e83f93a59bf4d7050a549fd238f0de705adb0795fbae",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.UseQueryHookTests.Given_StrictModeAndATokenTakingFunction_When_AReaderMounts_Then_ItsSecondSubscriptionStartsANewRequest_RendersAData",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseQueryHookTests.cs": "ff6981733a1e16d29a64a49e4f8dde10e09fdeeee21d6793942337d8c34d4a37",
+    "Packages/com.velvet.core/TestUtilities/ContainedFailureLog.cs": "623706a4b6e77e60fac7e83f93a59bf4d7050a549fd238f0de705adb0795fbae",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.UseQueryHookTests.Given_StrictModeAndATokenTakingFunction_When_AReaderMounts_Then_ItsSecondSubscriptionStartsANewRequest_Tokens0IsCancellationRequested",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseQueryHookTests.cs": "ff6981733a1e16d29a64a49e4f8dde10e09fdeeee21d6793942337d8c34d4a37",
+    "Packages/com.velvet.core/TestUtilities/ContainedFailureLog.cs": "623706a4b6e77e60fac7e83f93a59bf4d7050a549fd238f0de705adb0795fbae",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51625595742",
+ "mutant": {
+  "after": ";",
+  "before": "list.Add(member);",
+  "column": 16,
+  "line": 353,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberStrictMode.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "verdict": "killed"
+}

@@ -2,7 +2,7 @@
  "detail": "EditMode survived; PlayMode: -",
  "file": "6c70a269748b3dfe1e8147d2cc974f3c6685a302ecf4e43a051f2066e1043e2d",
  "killers": [],
- "measured_by": "51519440050",
+ "measured_by": "51625595742",
  "mutant": {
   "after": ";",
   "before": "foreach (var table in _tables) table.DropAll();",
@@ -16,6 +16,6 @@
  "platform": "PlayMode",
  "schema": 3,
  "stood": null,
- "tests": "6b42a64ce0f7c791d966d8ac06b7ced8da6688bfab32d686fdd66c17be7ff5c2",
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
  "verdict": "survived"
 }

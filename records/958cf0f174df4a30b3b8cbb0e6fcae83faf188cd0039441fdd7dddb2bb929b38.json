@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed: Given_StrictMode_When_ANestedComponentRenders_Then_NoFiberIsLeftOnTheStack; 1 other editor(s) were up",
+ "file": "7785d255e75c2d31f364a41c1e094242b7e2ce5612e5245d85d7ce084cb168a2",
+ "killers": [
+  {
+   "case": "Velvet.Tests.FiberStackBalanceTests.Given_StrictMode_When_ANestedComponentRenders_Then_NoFiberIsLeftOnTheStack",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FiberStackTests.cs": "5557e9559ec2725a2c369791a83e55c3a10c334dd369e5257d5c5e6ce6b76fc2",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  }
+ ],
+ "measured_by": "51625595742",
+ "mutant": {
+  "after": ";",
+  "before": "diagnosticCommittedTree = BodyOutput(walksCommittedOutput, newTree);",
+  "column": 20,
+  "line": 645,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberRenderer.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "verdict": "killed"
+}

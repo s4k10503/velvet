@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 376 case(s) that ran the site: Given_ComponentWithLayoutEffect_When_Mounted_Then_EffectRunsOnce",
+ "file": "9a43d856748c2b8705730ed5a3b3975f078569bf98798019334e7ee356a0312d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.FunctionalComponentRegressionTests.Given_ComponentWithLayoutEffect_When_Mounted_Then_EffectRunsOnce",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/FunctionalComponentRegressionTests.cs": "c017641209aa40b92dc55b2fc41f2609307ba36dd9d5bd7dc1962f5090baca9f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51625595742",
+ "mutant": {
+  "after": "<=",
+  "before": "<",
+  "column": 29,
+  "line": 206,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilePass.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "verdict": "killed"
+}

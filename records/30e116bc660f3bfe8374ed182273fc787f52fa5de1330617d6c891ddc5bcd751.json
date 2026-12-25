@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed among the 875 case(s) that ran the site: Given_AMemoizedForwardRefChild_When_TheParentPassesADifferentRefWithEqualProps_Then_TheNewRefIsPopulated",
+ "file": "7785d255e75c2d31f364a41c1e094242b7e2ce5612e5245d85d7ce084cb168a2",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ComponentMemoPropsBailTests.Given_AMemoizedForwardRefChild_When_TheParentPassesADifferentRefWithEqualProps_Then_TheNewRefIsPopulated",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentMemoPropsBailTests.cs": "62e4e233b9fbdf30c61c31a9f852bd461eca250033b3222122eb23c826f8df38",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+   }
+  }
+ ],
+ "measured_by": "51625595742",
+ "mutant": {
+  "after": ";",
+  "before": "subsumedContext.DeferredInlineLayoutEffectFibers.Push((fiber, subsumedContext.CurrentPass));",
+  "column": 12,
+  "line": 188,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberRenderer.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "verdict": "killed"
+}

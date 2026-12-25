@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "f16df9de2436b556681d5ef93a4196f7320548a45c06c8fdb357a0e359c6863d",
+ "killers": [],
+ "measured_by": "51625595742",
+ "mutant": {
+  "after": ";",
+  "before": "at += block.Length;",
+  "column": 16,
+  "line": 159,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ContainerRows.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "verdict": "survived"
+}

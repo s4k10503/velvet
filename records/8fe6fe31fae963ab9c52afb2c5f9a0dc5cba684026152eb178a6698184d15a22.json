@@ -1,0 +1,38 @@
+{
+ "detail": "EditMode: 2 failed among the 4 case(s) that ran the site: Given_APortalPatchedBehindOtherCodesRow_When_AnEmptyPortalBehindItFills_Then_ItsRowStandsInItsPlace, Given_ARangeThatCaughtUpAheadOfAnotherThatDid_When_AnEmptyPortalBehindBothFills_Then_ItsRowStandsInItsPlace",
+ "file": "7b73c4960049257cc6580e67239d05bd40f40f4013c8b11402efbd4fa4e7e811",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalOtherCodeRowCatchUpTests.Given_APortalPatchedBehindOtherCodesRow_When_AnEmptyPortalBehindItFills_Then_ItsRowStandsInItsPlace",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalOtherCodeRowCatchUpTests.cs": "60989648289b9af012894b69a556ba68f7a3d986106d8f0e753075ff5fd38e81",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PortalOtherCodeRowCatchUpTests.Given_ARangeThatCaughtUpAheadOfAnotherThatDid_When_AnEmptyPortalBehindBothFills_Then_ItsRowStandsInItsPlace",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalOtherCodeRowCatchUpTests.cs": "60989648289b9af012894b69a556ba68f7a3d986106d8f0e753075ff5fd38e81",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51625595742",
+ "mutant": {
+  "after": ";",
+  "before": "behind.Add(pair);",
+  "column": 20,
+  "line": 163,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberCommitWork.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "verdict": "killed"
+}

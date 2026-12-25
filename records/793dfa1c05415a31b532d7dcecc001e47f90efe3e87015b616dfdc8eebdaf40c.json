@@ -1,0 +1,82 @@
+{
+ "detail": "EditMode: 6 failed among the 19 case(s) that ran the site: Given_AComponentInsideAPortal_When_AnUpdatedComponentPrecedesTheElementThatHeldADeletedOne_Then_TheUpdatedCleanupRunsFirst, Given_AnUpdatedComponentAheadOfAPortalHoldingTheElementThatLostAChild_When_TheCommitsEffectsFlush_Then_TheUpdatedCleanupRunsFirst, Given_AnUpdatedComponentAheadOfAPortalThatLostAChild_When_TheCommitsEffectsFlush_Then_TheUpdatedCleanupRunsFirst",
+ "file": "09ff96bd72e6403bc1c1ab48d3cbd2a0e800534b29029c34f9e95426a17aa86b",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PassiveDeletionCleanupTests.Given_AComponentInsideAPortal_When_AnUpdatedComponentPrecedesTheElementThatHeldADeletedOne_Then_TheUpdatedCleanupRunsFirst",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassiveDeletionCleanupTests.cs": "0928cbb7d59b30e9c71ded96a40e5e4854eb1403aa54dfd4da078370339e6a29",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PassiveDeletionCleanupTests.Given_AnUpdatedComponentAheadOfAPortalHoldingTheElementThatLostAChild_When_TheCommitsEffectsFlush_Then_TheUpdatedCleanupRunsFirst",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassiveDeletionCleanupTests.cs": "0928cbb7d59b30e9c71ded96a40e5e4854eb1403aa54dfd4da078370339e6a29",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PassiveDeletionCleanupTests.Given_AnUpdatedComponentAheadOfAPortalThatLostAChild_When_TheCommitsEffectsFlush_Then_TheUpdatedCleanupRunsFirst",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassiveDeletionCleanupTests.cs": "0928cbb7d59b30e9c71ded96a40e5e4854eb1403aa54dfd4da078370339e6a29",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PassiveDeletionCleanupTests.Given_AnUpdatedComponentAheadOfAPortalThatLostAPortal_When_TheCommitsEffectsFlush_Then_TheUpdatedCleanupRunsFirst",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassiveDeletionCleanupTests.cs": "0928cbb7d59b30e9c71ded96a40e5e4854eb1403aa54dfd4da078370339e6a29",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PassiveDeletionCleanupTests.Given_AnUpdatedComponentAheadOfTheElementThatHeldADeletedOne_When_TheCommitsEffectsFlush_Then_TheUpdatedCleanupRunsFirst",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassiveDeletionCleanupTests.cs": "0928cbb7d59b30e9c71ded96a40e5e4854eb1403aa54dfd4da078370339e6a29",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PassiveDeletionCleanupTests.Given_AnUpdatedComponentRenderingNothingAheadOfTheElementThatHeldADeletedOne_When_TheCommitsEffectsFlush_Then_TheUpdatedCleanupRunsFirst",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassiveDeletionCleanupTests.cs": "0928cbb7d59b30e9c71ded96a40e5e4854eb1403aa54dfd4da078370339e6a29",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  }
+ ],
+ "measured_by": "51625595742",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 40,
+  "line": 1279,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberEffects.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "verdict": "killed"
+}

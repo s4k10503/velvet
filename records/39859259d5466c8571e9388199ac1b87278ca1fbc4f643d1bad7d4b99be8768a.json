@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "27543ddd03adf084b32fec77da238f826c5d420d1c51e996f3e131eca677f6e7",
+ "killers": [],
+ "measured_by": "51625595742",
+ "mutant": {
+  "after": "",
+  "before": "if (ReferenceEquals(fiber.OwningPortalPlaceholder, placeholder)) return;",
+  "column": 12,
+  "line": 369,
+  "operator": "guard removed",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentRegistry.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "verdict": "survived"
+}

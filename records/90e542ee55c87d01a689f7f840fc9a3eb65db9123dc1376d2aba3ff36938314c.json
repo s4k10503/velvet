@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "5bde3393b134c96a3d63857143fbb3057a60d6525aa0050b60e1062073af8b61",
+ "killers": [],
+ "measured_by": "51625595742",
+ "mutant": {
+  "after": ";",
+  "before": "foreach (var row in detached.Rows) _rowOwners.TryAdd(row, owner);",
+  "column": 16,
+  "line": 160,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DeletionCommit.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "verdict": "survived"
+}

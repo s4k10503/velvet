@@ -1,11 +1,12 @@
 {
- "detail": "EditMode: 1 failed among the 305 case(s) that ran the site: Given_AnAnimatePresenceInsideARegistryPortal_When_TheIdIsRegisteredElsewhereAndBack_Then_TheDepartedChildIsNotResurrected",
+ "detail": "EditMode: 1 failed among the 302 case(s) that ran the site: Given_AnAnimatePresenceInsideARegistryPortal_When_TheIdIsRegisteredElsewhereAndBack_Then_TheDepartedChildIsNotResurrected",
  "file": "d71790ff8490add6e281158e36bfb1c23679002f1e8284ce950cef1af35536a7",
  "killers": [
   {
    "case": "Velvet.Tests.AnimatePresenceStateRetirementTests.Given_AnAnimatePresenceInsideARegistryPortal_When_TheIdIsRegisteredElsewhereAndBack_Then_TheDepartedChildIsNotResurrected",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/AnimatePresenceStateRetirementTests.cs": "563e37c166bc70d5f28ca71963843601f0651cf1461b142b8168d5d39db00561",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/AnimatePresenceStateRetirementTests.cs": "7ef5b665d122a8c61f5503f67ec709fae0c39b827b459e3f59c409f2ea2fc109",
+    "Packages/com.velvet.core/TestUtilities/AbortingRef.cs": "b9331e747dd234db61efba418a86312d006d4b5adb711c64ebac1d0d6ea2671e",
     "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
     "Packages/com.velvet.core/TestUtilities/ContainedFailureLog.cs": "623706a4b6e77e60fac7e83f93a59bf4d7050a549fd238f0de705adb0795fbae",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
@@ -13,7 +14,7 @@
    }
   }
  ],
- "measured_by": "47268109329",
+ "measured_by": "51625595742",
  "mutant": {
   "after": ";",
   "before": "ForgetPortalPlaceholder(element);",
@@ -27,6 +28,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "3402cd5cbdf68b77ec5bb88911fc69a47ef58607cc894f4a0d8d391c6d58c50d",
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
  "verdict": "killed"
 }

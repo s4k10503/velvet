@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed: Given_AToggleAddedByAChildsAttachCallback_When_ItIsSetWithoutNotifying_Then_TheHasCheckedPayloadApplies",
+ "file": "4a4b7f3ba12b387df8d4030f24339532e09e89b5889375fece97dfb29ec20666",
+ "killers": [
+  {
+   "case": "Velvet.Tests.HasCheckedCallbackAddedToggleTests.Given_AToggleAddedByAChildsAttachCallback_When_ItIsSetWithoutNotifying_Then_TheHasCheckedPayloadApplies",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HasCheckedCallbackAddedToggleTests.cs": "f37995b91c8ccf472092b9070c1c1021d53e91edba7b639a811b5568e46e6f74",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "51625595742",
+ "mutant": {
+  "after": ";",
+  "before": "watched.Poll = panel.visualTree.schedule.Execute(() => Poll(panel, watched)).Every(0);",
+  "column": 12,
+  "line": 163,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/RelationalTreeWatch.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "verdict": "killed"
+}

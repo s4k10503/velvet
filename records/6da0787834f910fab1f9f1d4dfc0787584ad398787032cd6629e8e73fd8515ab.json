@@ -1,11 +1,37 @@
 {
- "detail": "EditMode: 3 failed among the 4 case(s) that ran the site: Given_ABoundaryShowingAFallbackForACapturedError_When_TheFallbacksContentThrowsAsItFirstRenders_Then_TheBoundaryAboveReportsThatErrorAndTheTakedowns, Given_ABoundaryWhoseFallbackSuspended_When_TheFallbacksContentThrowsOnTheRetry_Then_TheBoundaryAboveCatchesThatErrorAlone, Given_ABoundaryWhoseSuspendedFallbacksSwapTookADetachError_When_TheFallbacksContentThrowsOnTheRetry_Then_TheBoundaryAboveReportsBoth",
+ "detail": "EditMode: 7 failed among the 11 case(s) that ran the site: Given_ABoundaryShowingAFallbackForACapturedError_When_TheFallbacksContentThrowsAsItFirstRenders_Then_TheBoundaryAboveReportsThatErrorAndTheTakedowns, Given_ABoundaryUnderASuspenseThatCatchesTheErrorOfAFallbackBelowInItsParentsWalk_When_ItsOwnFallbackSuspendsAndTheReadResolves_Then_ItReportsTheCatchAndThenWhatTheSwapBelowTookDown, Given_ABoundaryUnderASuspenseWhoseOwnWalkCatchesTheErrorOfAFallbackBelow_When_ItsOwnFallbackSuspendsAndTheReadResolves_Then_ItReportsTheCatchAndThenWhatTheSwapBelowTookDown",
  "file": "d716d71e3fffc6c99d754ee16da75ce4f2ae5df1a966cdf141ca1ba4555ec69b",
  "killers": [
   {
    "case": "Velvet.Tests.FallbackSwapTakedownErrorTests.Given_ABoundaryShowingAFallbackForACapturedError_When_TheFallbacksContentThrowsAsItFirstRenders_Then_TheBoundaryAboveReportsThatErrorAndTheTakedowns",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FallbackSwapTakedownErrorTests.cs": "226c95985a6b2e68796e1c7d98fc3e37e89894f8474cc03f1ede59b91edbf0ff",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FallbackSwapTakedownErrorTests.cs": "7c2323dcd5368382d9680c173435151d3aeaf77f6e53d77f9c9c89f5fb5b3675",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/UseFrameFakeClockHost.cs": "832e6d1a29eac04e37d6f7a12601c3572a72772621452748e332bb8c2d3d1194"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FallbackSwapTakedownErrorTests.Given_ABoundaryUnderASuspenseThatCatchesTheErrorOfAFallbackBelowInItsParentsWalk_When_ItsOwnFallbackSuspendsAndTheReadResolves_Then_ItReportsTheCatchAndThenWhatTheSwapBelowTookDown",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FallbackSwapTakedownErrorTests.cs": "7c2323dcd5368382d9680c173435151d3aeaf77f6e53d77f9c9c89f5fb5b3675",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/UseFrameFakeClockHost.cs": "832e6d1a29eac04e37d6f7a12601c3572a72772621452748e332bb8c2d3d1194"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FallbackSwapTakedownErrorTests.Given_ABoundaryUnderASuspenseWhoseOwnWalkCatchesTheErrorOfAFallbackBelow_When_ItsOwnFallbackSuspendsAndTheReadResolves_Then_ItReportsTheCatchAndThenWhatTheSwapBelowTookDown",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FallbackSwapTakedownErrorTests.cs": "7c2323dcd5368382d9680c173435151d3aeaf77f6e53d77f9c9c89f5fb5b3675",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
@@ -18,7 +44,33 @@
   {
    "case": "Velvet.Tests.FallbackSwapTakedownErrorTests.Given_ABoundaryWhoseFallbackSuspended_When_TheFallbacksContentThrowsOnTheRetry_Then_TheBoundaryAboveCatchesThatErrorAlone",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FallbackSwapTakedownErrorTests.cs": "226c95985a6b2e68796e1c7d98fc3e37e89894f8474cc03f1ede59b91edbf0ff",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FallbackSwapTakedownErrorTests.cs": "7c2323dcd5368382d9680c173435151d3aeaf77f6e53d77f9c9c89f5fb5b3675",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/UseFrameFakeClockHost.cs": "832e6d1a29eac04e37d6f7a12601c3572a72772621452748e332bb8c2d3d1194"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FallbackSwapTakedownErrorTests.Given_ABoundaryWhoseFallbackThrowsInsideAWalkThatExpandsTheBoundaryAbove_When_ItsSwapTakesDownAListRowWhoseRefCleanupThrows_Then_TheBoundaryAboveReportsBothErrors",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FallbackSwapTakedownErrorTests.cs": "7c2323dcd5368382d9680c173435151d3aeaf77f6e53d77f9c9c89f5fb5b3675",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/UseFrameFakeClockHost.cs": "832e6d1a29eac04e37d6f7a12601c3572a72772621452748e332bb8c2d3d1194"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FallbackSwapTakedownErrorTests.Given_ABoundaryWhoseFallbackThrowsInsideTheWalkOfAnotherBoundary_When_ItsSwapTakesDownAListRowWhoseRefCleanupThrows_Then_TheBoundaryAboveReportsBothErrors",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FallbackSwapTakedownErrorTests.cs": "7c2323dcd5368382d9680c173435151d3aeaf77f6e53d77f9c9c89f5fb5b3675",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
@@ -31,7 +83,7 @@
   {
    "case": "Velvet.Tests.FallbackSwapTakedownErrorTests.Given_ABoundaryWhoseSuspendedFallbacksSwapTookADetachError_When_TheFallbacksContentThrowsOnTheRetry_Then_TheBoundaryAboveReportsBoth",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FallbackSwapTakedownErrorTests.cs": "226c95985a6b2e68796e1c7d98fc3e37e89894f8474cc03f1ede59b91edbf0ff",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/FallbackSwapTakedownErrorTests.cs": "7c2323dcd5368382d9680c173435151d3aeaf77f6e53d77f9c9c89f5fb5b3675",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
@@ -42,7 +94,7 @@
    }
   }
  ],
- "measured_by": "51519440050",
+ "measured_by": "51625595742",
  "mutant": {
   "after": "==",
   "before": "!=",
@@ -59,6 +111,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "6b42a64ce0f7c791d966d8ac06b7ced8da6688bfab32d686fdd66c17be7ff5c2",
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
  "verdict": "killed"
 }

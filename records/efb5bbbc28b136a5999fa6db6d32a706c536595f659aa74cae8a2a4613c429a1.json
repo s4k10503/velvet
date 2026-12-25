@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "7785d255e75c2d31f364a41c1e094242b7e2ce5612e5245d85d7ce084cb168a2",
+ "killers": [],
+ "measured_by": "51625595742",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 36,
+  "line": 547,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberRenderer.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "verdict": "survived"
+}

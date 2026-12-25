@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 229 case(s) that ran the site: Given_APortalPatchedBehindOtherCodesRow_When_AnEmptyPortalBehindItFills_Then_ItsRowStandsInItsPlace",
+ "file": "be45f3eb3965d02cc7d9c9db27541bed9f84aabf4d2f366eb5c04a23fdad15ee",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalOtherCodeRowCatchUpTests.Given_APortalPatchedBehindOtherCodesRow_When_AnEmptyPortalBehindItFills_Then_ItsRowStandsInItsPlace",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalOtherCodeRowCatchUpTests.cs": "60989648289b9af012894b69a556ba68f7a3d986106d8f0e753075ff5fd38e81",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51625595742",
+ "mutant": {
+  "after": ";",
+  "before": "_ctx.HostCommit.CatchUpBeforePatch(placeholder, target);",
+  "column": 12,
+  "line": 1724,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "verdict": "killed"
+}

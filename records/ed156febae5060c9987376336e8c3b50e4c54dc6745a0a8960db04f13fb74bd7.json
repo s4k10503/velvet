@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode: the editor was killed at 1671s, 1.5 times the baseline's 1111s plus 5s, with no readable result",
+ "file": "1fa38ff11f82a3be498148cbcdf8bd35366382df23885069b13f32a67f0bafde",
+ "killers": [],
+ "measured_by": "51625595742",
+ "mutant": {
+  "after": ";",
+  "before": "RunImperativeHandleSlot(fiber, slots[next++]);",
+  "column": 16,
+  "line": 170,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberHookCommit.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "verdict": "killed (timed out)"
+}
