@@ -77,12 +77,15 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   without its variant classes. Its `animate` pose applying no class leaves nothing to enter to. `enterOnMount:
   false` mounts a Motion, and the Motions below it across a presence, at their resting pose with no enter, as
   Framer's `initial={false}` does; `transition: StyleTransitionConfig.None` does the same for a single Motion.
-- A `Tween` enter or exit swaps to its target pose at the first scheduler update once any stagger has passed, after
-  applying the panel's styles, so the from-pose is resolved even on a panel that runs no style pass of its own. An
-  enter's `initial` pose, and a preset exit's exit-from pose, take effect with no transition, as a CSS from-class
-  does, and the transition starts from them. A variant exit, a swap between `animate` labels, the enter replayed for
-  a child re-added mid-exit, and an exit replacing an enter that has not finished start from the pose the element
-  shows. A play on an element with a transition still running goes on from the value it has reached.
+- A `Tween` enter swaps to its `animate` pose, once any stagger has passed, at the first scheduler update after the
+  panel has styled the element at its `initial` pose; a `Tween` exit of an element not yet styled waits the same way
+  for its exit-from pose. On an element styled before, an enter's `initial` pose and a preset exit's exit-from pose
+  take effect with no transition, as a CSS from-class does, and the transition starts from it. A variant exit, a
+  swap between `animate` labels, the enter replayed for a child re-added mid-exit, and an exit replacing an enter
+  that has not finished start from the pose the element shows; a label change made before an earlier one's swap ran
+  waits 16 ms, as that pose is not yet on screen. A panel that updates its scheduler without styling the element has
+  it styled 16 ms of the panel's clock after the stagger, ahead of the swap. A play on an element with a transition
+  still running goes on from the value it has reached.
 - Inside `AnimatePresence`, the presence can withhold enters: `V.AnimatePresence(initial: false, …)`
   suppresses them for the children its first render mounts, like Framer's `<AnimatePresence initial={false}>`
   (see *Exits* below).

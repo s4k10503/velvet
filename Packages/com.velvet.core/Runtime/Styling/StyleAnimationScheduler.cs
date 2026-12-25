@@ -318,6 +318,7 @@ namespace Velvet
             {
                 return;
             }
+            var fromShown = play.FromShown && !SwapStillAhead(element);
             // Cancel any existing enter animation.
             CancelPending(_pendingEnters, element);
 
@@ -341,7 +342,7 @@ namespace Velvet
             StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Animation, Context,
                 realiseInline: !variantMode);
 
-            // Step 2: swap classes at the swap ScheduleSwap runs (fires the CSS transition).
+            // Step 2: swap classes once ScheduleSwapOnceStyled lets it (fires the CSS transition).
             var pending = new PendingAnimation
             {
                 FromClasses = fromClasses,
@@ -395,7 +396,8 @@ namespace Velvet
                 var startAction = new Action(() =>
                     RunEnterStartAction(pending, host, variantMode, onComplete));
 
-                pending.ScheduledItem = ScheduleSwap(element, host, startAction, staggerDelayMs);
+                pending.ScheduledItem = ScheduleSwapOnceStyled(element, host, startAction, staggerDelayMs,
+                    fromShown || staggerDelayMs > 0 ? staggerDelayMs : StyleAnimateDriver.TickMs);
             }
 
             // A stable host only exists once the element is attached. Off-panel at call time is the COMMON
@@ -411,6 +413,10 @@ namespace Velvet
                 DeferUntilAttached(element, pending, ScheduleOnHost);
             }
         }
+
+        // A label change before an earlier one's swap ran starts from that one's pose, which the element has not shown.
+        private bool SwapStillAhead(VisualElement element)
+            => _pendingEnters.TryGetValue(element, out var pending) && pending.SwapAhead;
 
         // Not readonly: a delegate that throws is dropped, as RunningStyleAnimations drops one.
         private static Func<VisualElement, bool>? s_styleInitialized =
@@ -458,23 +464,45 @@ namespace Velvet
             }
         }
 
-        // Applies the panel's styles ahead of the swap, so the from-pose is resolved whether or not the panel has run a
-        // style pass since the play (MotionEnterStartFrameTests): a swap ahead of that pass would give an element not
-        // yet styled its first style at the to-pose, which starts no transition.
-        private static IVisualElementScheduledItem ScheduleSwap(VisualElement element, VisualElement host,
-            Action swap, long delayMs)
+        // The swap waits for a style pass that has resolved the from-pose: on an element not yet styled, a swap ahead
+        // of that pass gives it its first style at the to-pose, which starts no transition
+        // (MotionEnterStartFrameTests). An element unstyled when the wait begins, never styled or restyled by
+        // StyleFromPoseAfresh, already carries the from-pose, so the first pass that styles it resolves that pose,
+        // and once delayMs has passed the swap runs at the first scheduler update that finds it styled. A panel that
+        // updates its scheduler without styling it has its styles applied here, StyleAnimateDriver.TickMs past
+        // delayMs, ahead of the swap. An element
+        // styled already, or one whose flag cannot be read, swaps once unwitnessedMs has passed.
+        private static IVisualElementScheduledItem ScheduleSwapOnceStyled(VisualElement element, VisualElement host,
+            Action swap, long delayMs, long unwitnessedMs)
         {
-            var item = host.schedule.Execute(() =>
+            var unstyledAtStart = StyleInitialized(element) == false;
+            var waitedMs = 0L;
+            IVisualElementScheduledItem? polling = null;
+            polling = host.schedule.Execute((TimerState ts) =>
             {
-                FiberLayoutReflow.TryApplyStyles(element.panel);
+                waitedMs += ts.deltaTime;
+                var due = unstyledAtStart
+                    ? waitedMs >= delayMs && (StyleInitialized(element) == true
+                        || waitedMs >= delayMs + StyleAnimateDriver.TickMs)
+                    : waitedMs >= unwitnessedMs;
+                if (!due)
+                {
+                    return;
+                }
+                polling!.Pause();
+                if (StyleInitialized(element) == false)
+                {
+                    FiberLayoutReflow.TryApplyStyles(element.panel);
+                }
                 swap();
-            });
-            item.ExecuteLater(delayMs);
-            return item;
+            }).Every(0);
+            // MUTANT_SURVIVES(equivalent): the due test alone decides the swap; this only skips polling through the delay.
+            polling.ExecuteLater(Math.Min(delayMs, unwitnessedMs));
+            return polling;
         }
 
-        // The deferred-swap body PlayEnterInternal's ScheduleOnHost runs once attached and after the stagger delay:
-        // swaps the from/to classes (firing the CSS transition), starts the
+        // The deferred-swap body PlayEnterInternal's ScheduleOnHost runs once attached (after the stagger delay, or
+        // once ScheduleSwapOnceStyled lets it): swaps the from/to classes (firing the CSS transition), starts the
         // shadow co-fade tick, then schedules the completion timeout.
         private void RunEnterStartAction(PendingAnimation pending, VisualElement host, bool variantMode,
             Action? onComplete)
@@ -628,7 +656,7 @@ namespace Velvet
             StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Exit, Context,
                 realiseInline: !restoreFromOnCancel);
 
-            // Step 2: swap classes at the swap ScheduleSwap runs.
+            // Step 2: swap classes once ScheduleSwapOnceStyled lets it.
             var pending = new PendingAnimation
             {
                 FromClasses = fromClasses,
@@ -679,7 +707,8 @@ namespace Velvet
                 var startAction = new Action(() => RunExitStartAction(pending, host, onComplete));
 
                 // Delayed by the stagger offset, so each removed child fades on its turn.
-                pending.ScheduledItem = ScheduleSwap(element, host, startAction, staggerDelayMs);
+                pending.ScheduledItem = ScheduleSwapOnceStyled(element, host, startAction, staggerDelayMs,
+                    staggerDelayMs);
             }
 
             // A stable host only exists once the element is attached. If it is off-panel at exit start (the

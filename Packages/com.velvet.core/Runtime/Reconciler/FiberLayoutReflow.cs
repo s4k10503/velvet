@@ -53,10 +53,7 @@ namespace Velvet
         // Does nothing where TryLayOut would refuse.
         internal static void TryApplyStyles(IPanel? panel)
         {
-            if (panel != null && PanelLayoutOf(panel) is { } layout)
-            {
-                layout.TryApplyStyles();
-            }
+            if (panel != null) PanelLayoutOf(panel)?.TryApplyStyles();
         }
 
         // Whether element's panel is as the last pass left it, and a later write by the caller, which the pass need not run

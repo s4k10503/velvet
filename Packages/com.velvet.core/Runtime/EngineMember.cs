@@ -199,8 +199,8 @@ namespace Velvet
         internal static readonly EngineMember HasRunningStyleAnimations =
             ReadProperty(UIElements, VisualElementType, "hasRunningAnimations", "System.Boolean");
 
-        // Which StyleAnimationScheduler clears to have an element styled before a tween enter or exit take that play's
-        // from-pose as a first style.
+        // StyleAnimationScheduler's wait for a tween enter's or exit's from-pose to be styled, and which it clears
+        // to have an element styled before an enter or a preset exit take that pose as a first style.
         internal static readonly EngineMember ElementStyleInitialized =
             WrittenProperty(UIElements, VisualElementType, "styleInitialized", "System.Boolean");
 
