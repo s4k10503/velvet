@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed: Given_ADeletionOfAComponentHoldingAPortal_When_ItHasEnded_Then_NoPooledWalkKeepsWhatItsWalkOverTheRootsHeld(\"_portalRowsRead\")",
+ "file": "5bde3393b134c96a3d63857143fbb3057a60d6525aa0050b60e1062073af8b61",
+ "killers": [
+  {
+   "case": "Velvet.Tests.DeletionCommitStateTests.Given_ADeletionOfAComponentHoldingAPortal_When_ItHasEnded_Then_NoPooledWalkKeepsWhatItsWalkOverTheRootsHeld(\"_portalRowsRead\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DeletionCommitStateTests.cs": "040b359e3a6f445c6a4e45d64693f3fcf4a74425de4c6c02e3c15b9dc3741c97",
+    "Packages/com.velvet.core/TestUtilities/DeletionCommitPool.cs": "9906a3a5111d0c9012dd0a9c09d66ad2b0ff04b7b25056cafe11b88de750ec7e",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51783452715",
+ "mutant": {
+  "after": ";",
+  "before": "ClearAndTrim(_portalRowsRead);",
+  "column": 12,
+  "line": 617,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DeletionCommit.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "e8f2db5f70d91b0772528133149f1b27ce4274b73e321a614d92160449f68f46",
+ "verdict": "killed"
+}

@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed among the 34 case(s) that ran the site: Given_AComponentsOwnUpdateMountingAChildWhoseFirstRenderThrows_When_ABoundaryAboveItCatchesOnTheAbortingPath_Then_TheChildIsDisposed",
+ "file": "059342832b5274ed28d63e8f3adc4e808666fa0058a57a42dad931bea903ff06",
+ "killers": [
+  {
+   "case": "Velvet.Tests.BoundaryCatchScopeTests.Given_AComponentsOwnUpdateMountingAChildWhoseFirstRenderThrows_When_ABoundaryAboveItCatchesOnTheAbortingPath_Then_TheChildIsDisposed",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/BoundaryCatchScopeTests.cs": "5aca736bb0f00e84a19f1f596699d1b51154144eaaaf8c84a27034c9676e43ff",
+    "Packages/com.velvet.core/TestUtilities/AbortingRef.cs": "b9331e747dd234db61efba418a86312d006d4b5adb711c64ebac1d0d6ea2671e",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51783452715",
+ "mutant": {
+  "after": ";",
+  "before": "FiberRenderer.DisposeWork(fiber);",
+  "column": 16,
+  "line": 331,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentRegistry.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "e8f2db5f70d91b0772528133149f1b27ce4274b73e321a614d92160449f68f46",
+ "verdict": "killed"
+}

@@ -1,8 +1,19 @@
 {
- "detail": "EditMode survived; PlayMode: -",
+ "detail": "EditMode: 1 failed: Given_AHolderRenderedAheadOfASubsumedDescendant_When_ThatDescendantsWorkSettlesTheTransition_Then_TheHolderAndItsReaderShowThePassthroughAtThatCommit",
  "file": "8d09995a2f04ae1cc604200a4cebb05043437bba5a75a152df0ab502ec2066a3",
- "killers": [],
- "measured_by": "51696071404",
+ "killers": [
+  {
+   "case": "Velvet.Tests.UseOptimisticRevertCommitTests.Given_AHolderRenderedAheadOfASubsumedDescendant_When_ThatDescendantsWorkSettlesTheTransition_Then_TheHolderAndItsReaderShowThePassthroughAtThatCommit",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseOptimisticRevertCommitTests.cs": "d241aa4c9a715dd61b05fb1fc6d09c0bb966fedda32f75edbf547d01a436e888",
+    "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51783452715",
  "mutant": {
   "after": ";",
   "before": "_reportedChecked = value;",
@@ -13,9 +24,9 @@
   "shadowed": []
  },
  "mutator": 10,
- "platform": "PlayMode",
+ "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "87fea5561eba81cf9a7737618a06863699cef3ccbd4bfb0c84c09cc379a88c4b",
- "verdict": "survived"
+ "tests": "e8f2db5f70d91b0772528133149f1b27ce4274b73e321a614d92160449f68f46",
+ "verdict": "killed"
 }

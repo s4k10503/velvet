@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 38 case(s) that ran the site: Given_StrictModeAndAParkedPassThatMountedAChild_When_AnUpdateCompletesThePassAndRendersTheChildAgain_Then_ItsMountEffectIsDoubleInvoked",
+ "file": "6ce39936c8916a07e7d8a2d802932570fa3af5c05596112e02d3991695fec101",
+ "killers": [
+  {
+   "case": "Velvet.Tests.EffectOrderTests.Given_StrictModeAndAParkedPassThatMountedAChild_When_AnUpdateCompletesThePassAndRendersTheChildAgain_Then_ItsMountEffectIsDoubleInvoked",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/EffectOrderTests.cs": "dc37ba3db53d98908e7e25b5d7da88db6bc87f43d028f8b2f7807fca20c47f95",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "51783452715",
+ "mutant": {
+  "after": ";",
+  "before": "ctx.EffectCommitDepth--;",
+  "column": 16,
+  "line": 379,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberStrictMode.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "e8f2db5f70d91b0772528133149f1b27ce4274b73e321a614d92160449f68f46",
+ "verdict": "killed"
+}
