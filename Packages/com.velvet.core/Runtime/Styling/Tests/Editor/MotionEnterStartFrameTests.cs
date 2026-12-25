@@ -10,10 +10,10 @@ namespace Velvet.Tests
     /// <summary>
     /// Specifies the frame a tween enter or exit swaps in and the pose it starts from: at the first scheduler update
     /// after any stagger has passed, once the panel's styles have been applied, whether the commit that played it ran
-    /// inside a scheduler update or outside one and whether or not the panel runs a style pass of its own. An enter,
-    /// and a preset exit, starts from a from-pose taking effect with no transition, while a replayed enter and an exit
-    /// replacing an unfinished enter go on from what the element shows. Frames are 8 ms, shorter than the 16 ms
-    /// a scheduler tick takes.
+    /// inside a scheduler update or outside one and whether or not the panel runs a style pass of its own. A from-pose
+    /// an enter or a preset exit gives a styled element takes effect with no transition, while a replayed enter, a
+    /// variant exit and an exit replacing an unfinished enter go on from what the element shows. Frames are 8 ms,
+    /// shorter than StyleAnimateDriver.TickMs.
     /// </summary>
     internal sealed class MotionEnterStartFrameTests : PanelTestBase
     {
