@@ -829,6 +829,10 @@ namespace Velvet
             return true;
         }
 
+        // Records a write behind the ops recorded so far, to be made where they apply. Only where IsRecording.
+        internal static void RecordWrite(Action write)
+            => s_current!.Ops.Add(new ReconcilePass.Op { Write = write, Kind = ReconcilePass.OpKind.Write });
+
         // An op recorded while the ops of a wave's pass apply belongs to the root whose op is applying.
         private static void RecordBehindApplyingRoot(ReconcilePass pass)
         {
@@ -1198,7 +1202,7 @@ namespace Velvet
                 return;
             }
             if (op.Kind == ReconcilePass.OpKind.Held) return;
-            if (op.Kind == ReconcilePass.OpKind.Presence)
+            if (op.Kind is ReconcilePass.OpKind.Presence or ReconcilePass.OpKind.Write)
             {
                 op.Write!();
                 return;

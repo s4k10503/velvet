@@ -827,13 +827,16 @@ namespace Velvet
             => _ctx.HostCommit.ClearListRows(container);
 
         // Ahead of a rewrite of the rows by index, as FiberZLayerCoordinator.NoteChildrenReconciled is ahead of a diff.
+        void IReconcilerBridge.WriteForController(VisualElement element, System.Action write)
+            => _ctx.HostCommit.WriteAtCommit(element, write);
+
         void IReconcilerBridge.BeginRowPlacementForController(VisualElement container)
             => FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, container);
 
         void IReconcilerBridge.EndRowPlacementForController(VisualElement container)
         {
             ItemMountPlace.Placements++;
-            NodePatcher.ApplyStructuralVariants(container);
+            _ctx.HostCommit.WriteAtCommit(container, () => NodePatcher.ApplyStructuralVariants(container));
         }
 
         // The structural half of FiberNodePatcher.RestyleTreeAround, which holds no patcher of its own.

@@ -43,6 +43,9 @@ namespace Velvet
         void InsertRowAtSlotForController(VisualElement container, int slot, VisualElement row);
         void ClearRowsForController(VisualElement container);
 
+        // HostCommitQueue.WriteAtCommit.
+        void WriteForController(VisualElement element, System.Action write);
+
         // Called before the controller's rewrite of the container's rows, which leaves standing what holds no slot
         // of its own.
         void BeginRowPlacementForController(VisualElement container);

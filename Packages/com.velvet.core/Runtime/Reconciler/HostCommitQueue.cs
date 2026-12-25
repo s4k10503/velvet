@@ -244,6 +244,23 @@ namespace Velvet
             if (!ChildListWrites.RecordPresence(owner, Apply)) write();
         }
 
+        // A walk's write to an element of the live tree waits for the recorded ops, as a React render leaves the DOM
+        // alone; one to an element not in it yet is made at once. A write whose element was torn down before it
+        // applies is dropped, so it cannot reach a pooled element.
+        internal void WriteAtCommit(VisualElement element, System.Action write)
+        {
+            if (!ChildListWrites.IsRecording || element.hierarchy.parent == null)
+            {
+                write();
+                return;
+            }
+            var serial = _ctx.CleanupSerial;
+            ChildListWrites.RecordWrite(() =>
+            {
+                if (!_ctx.CleanedSince(element, serial)) write();
+            });
+        }
+
         // Ends the pass's recording where FinishPass starts: what the pass recorded goes to the live lists, whether its
         // walk returned or threw. A render that parked holds its patch writes until its diff completes (HeldPatches).
         // finishing is the reconciler whose FinishPass this is.

@@ -134,8 +134,11 @@ namespace Velvet
             var previousRef = _node.ListRef;
             _node = newNode ?? throw new ArgumentNullException(nameof(newNode));
             // A ref the list no longer names lets go of the handle, as React detaches a replaced ref.
-            ReleaseRef(previousRef);
-            newNode.ListRef?.Set(_handle);
+            _reconciler.WriteForController(_scrollView, () =>
+            {
+                ReleaseRef(previousRef);
+                newNode.ListRef?.Set(_handle);
+            });
             MeasureItems();
             if (_horizontal != newNode.Horizontal) FlipAxis();
             SizeSpacer();
@@ -238,8 +241,12 @@ namespace Velvet
         private void SizeSpacer()
         {
             var length = (float)OffsetOf(_node.Items.Count);
-            _spacer.style.height = _horizontal ? StyleKeyword.Null : length;
-            _spacer.style.width = _horizontal ? length : StyleKeyword.Null;
+            var horizontal = _horizontal;
+            _reconciler.WriteForController(_spacer, () =>
+            {
+                _spacer.style.height = horizontal ? StyleKeyword.Null : length;
+                _spacer.style.width = horizontal ? length : StyleKeyword.Null;
+            });
         }
 
         // The rows keep the length the last rebuild wrote along the old axis, which nothing writes again.
@@ -250,11 +257,16 @@ namespace Velvet
             {
                 var row = _renderedElements[i];
                 if (row == null) continue;
-                if (_horizontal) row.style.width = StyleKeyword.Null;
-                else row.style.height = StyleKeyword.Null;
+                var horizontal = _horizontal;
+                _reconciler.WriteForController(row, () =>
+                {
+                    if (horizontal) row.style.width = StyleKeyword.Null;
+                    else row.style.height = StyleKeyword.Null;
+                });
             }
             _horizontal = !_horizontal;
-            _scrollView.mode = _horizontal ? ScrollViewMode.Horizontal : ScrollViewMode.Vertical;
+            var mode = _horizontal ? ScrollViewMode.Horizontal : ScrollViewMode.Vertical;
+            _reconciler.WriteForController(_scrollView, () => _scrollView.mode = mode);
             RememberAxisState();
             MeasureViewport();
         }
@@ -733,12 +745,16 @@ namespace Velvet
             }
             _slotRows.Clear();
             var offset = (float)OffsetOf(newFirst);
-            var container = _visibleContainer.style;
-            container.flexDirection = _horizontal ? FlexDirection.Row : StyleKeyword.Null;
-            container.top = _horizontal ? 0 : offset;
-            container.left = _horizontal ? offset : 0;
-            container.bottom = _horizontal ? 0 : StyleKeyword.Null;
-            container.right = _horizontal ? StyleKeyword.Null : 0;
+            var horizontal = _horizontal;
+            _reconciler.WriteForController(_visibleContainer, () =>
+            {
+                var container = _visibleContainer.style;
+                container.flexDirection = horizontal ? FlexDirection.Row : StyleKeyword.Null;
+                container.top = horizontal ? 0 : offset;
+                container.left = horizontal ? offset : 0;
+                container.bottom = horizontal ? 0 : StyleKeyword.Null;
+                container.right = horizontal ? StyleKeyword.Null : 0;
+            });
 
             // The rows staying are what the list holds now, in the range's order, so each slot before the one a row is
             // put at already holds the row the range gives it.
@@ -747,8 +763,12 @@ namespace Velvet
             {
                 if (_rangeOccupants[i] is not { } occupant) continue;
                 var length = (float)(OffsetOf(newFirst + i + 1) - OffsetOf(newFirst + i));
-                if (_horizontal) newElements[i].style.width = length;
-                else newElements[i].style.height = length;
+                var row = newElements[i];
+                _reconciler.WriteForController(row, () =>
+                {
+                    if (horizontal) row.style.width = length;
+                    else row.style.height = length;
+                });
                 if (!_rowsStaying.Contains(occupant)) _reconciler.InsertRowAtSlotForController(_visibleContainer, slot, occupant);
                 slot++;
             }

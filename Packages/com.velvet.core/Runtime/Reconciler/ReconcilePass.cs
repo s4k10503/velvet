@@ -15,7 +15,7 @@ namespace Velvet
     // the pass (FiberWave), and a render that would have opened it completes or drops a segment of it instead.
     internal sealed class ReconcilePass
     {
-        internal enum OpKind : byte { Insert, RemoveAt, RemoveChild, PatchPre, PatchPost, PatchTail, Teardown, FiberBegin, FiberEnd, RefDetach, Swap, Held, Realign, Presence }
+        internal enum OpKind : byte { Insert, RemoveAt, RemoveChild, PatchPre, PatchPost, PatchTail, Teardown, FiberBegin, FiberEnd, RefDetach, Swap, Held, Realign, Presence, Write }
 
         internal static bool IsPatch(OpKind kind) => kind is OpKind.PatchPre or OpKind.PatchPost or OpKind.PatchTail;
 
@@ -39,7 +39,7 @@ namespace Velvet
             internal int Index;
             internal OpKind Kind;
             internal bool ViaHierarchy;
-            // What a Presence runs.
+            // What a Presence or a Write runs.
             internal System.Action? Write;
             // Whether a FiberEnd places its component's rows (ChildListWrites.RecordTurnEnd).
             internal bool Placement;

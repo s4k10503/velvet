@@ -67,7 +67,7 @@ namespace Velvet
                 {
                     return false;
                 }
-                MotionLayoutIdDriver.BeforeReseat(element, _ctx);
+                _ctx.HostCommit.WriteAtCommit(element, () => MotionLayoutIdDriver.BeforeReseat(element, _ctx));
                 UnwrapClipPathInPlace(element, binding);
                 wrapped = false;
             }
@@ -178,6 +178,8 @@ namespace Velvet
             // (spec null at rest) leaves overflow visible so the unclipped element is not rectangle-clipped;
             // SyncClipPathGeometry toggles overflow as the mask comes and goes.
             wrapper.style.overflow = spec != null ? Overflow.Hidden : Overflow.Visible;
+            // Read ahead of the reparenting below, which gives an element still being built a parent.
+            var live = element.hierarchy.parent != null;
             ChildListWrites.Add(wrapper, element); // reparents element from its current parent (if any) into the wrapper
 
             var binding = new ClipPathBinding(wrapper) { Spec = spec, Inner = element, Correction = correction };
@@ -189,7 +191,8 @@ namespace Velvet
 
             _ctx.ClipPathBindings[element] = binding;
             _ctx.WrapperToInnerMap[wrapper] = element;
-            ClipPathLayoutBox.Adopt(element, binding);
+            if (live) _ctx.HostCommit.WriteAtCommit(element, () => ClipPathLayoutBox.Adopt(element, binding));
+            else ClipPathLayoutBox.Adopt(element, binding);
 
             // Off-panel / pre-layout the size is unknown (NaN) and the sync no-ops; on a patch-time
             // wrap of an already-laid-out element it bakes immediately.
@@ -239,14 +242,16 @@ namespace Velvet
         private void UnwrapClipPathInPlace(VisualElement element, ClipPathBinding binding)
         {
             var wrapper = binding.Wrapper;
-            binding.DisposeImage();
+            // Not through WriteAtCommit, which would drop it for a torn-down element and leave the baked images.
+            if (ChildListWrites.IsRecording && element.hierarchy.parent != null) ChildListWrites.RecordWrite(binding.DisposeImage);
+            else binding.DisposeImage();
             if (binding.OnGeometry != null)
             {
                 element.UnregisterCallback(binding.OnGeometry);
             }
             _ctx.ClipPathBindings.Remove(element);
             _ctx.WrapperToInnerMap.Remove(wrapper);
-            ClipPathLayoutBox.Release(element, binding);
+            _ctx.HostCommit.WriteAtCommit(element, () => ClipPathLayoutBox.Release(element, binding));
             WrapperInfrastructure.RemoveWrapperRestoreInner(element, wrapper);
         }
 

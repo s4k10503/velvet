@@ -848,7 +848,7 @@ namespace Velvet
                 if (wants) ClipPathLayoutBox.SyncClasses(element);
                 return;
             }
-            MotionLayoutIdDriver.BeforeReseat(element, _ctx);
+            _ctx.HostCommit.WriteAtCommit(element, () => MotionLayoutIdDriver.BeforeReseat(element, _ctx));
             if (wants) _appliers.WrapLayoutIdCorrectionInPlace(element);
             else _appliers.UnwrapLayoutIdCorrectionInPlace(element);
         }

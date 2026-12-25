@@ -7,6 +7,9 @@
   from an exit; a `V.VirtualList` ScrollView's classes and events; the `first:`, `last:` and `nth-` variants of the
   rows of a Portal's target and of a container a component re-renders into; a `V.WorldSpace` host's placement, size
   and focus order; and the focus order of a `V.Portal(layer:)`.
+- A re-render now also applies with those writes, so that such a component reads the previous values: a
+  `V.VirtualList`'s scroll mode, spacer, row sizes, ref and row variants, and the inline styles and mask a
+  `clip-path` wrapper moves or drops as it goes on or comes off.
 - A Normal-priority update no longer renders between the time slices of a parked transition: it renders once the
   transition has completed, ahead of any transition queued meanwhile, or together with Urgent or sync-lane work.
 - A transition is no longer promoted to Normal priority after thirty flushes. One pending for five seconds renders
