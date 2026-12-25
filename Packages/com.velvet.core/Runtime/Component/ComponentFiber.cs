@@ -118,7 +118,7 @@ namespace Velvet
         // The two differ exactly when a request coalesces onto a lane already pending, and that is the case a
         // subsuming render's settle has to keep — see FiberRenderer.SubsumeFiberIntoThisPass.
         public FiberLaneSet LanesRequestedSinceReset;
-        // The Stopwatch timestamp the pending transition's expiry counts from, 0 where none was ever queued.
+        // The Stopwatch timestamp the pending transition's expiry counts from, 0 before one is queued.
         public long TransitionPendingSince;
 
         public void Clear()

@@ -314,15 +314,15 @@ namespace Velvet
             if (_immediateSet.Contains(fiber)) _settleRenders.Add(fiber);
         }
 
-        // A parked pass whose resume can still run. One that suspended, was hidden, or sits on a panel the
-        // drains are not scheduled on has no resume to wait for.
+        // A parked pass whose resume can still run. One that suspended, was hidden, or sits off every panel
+        // while the drains run on one has no resume to wait for.
         private bool HasParkedTransition()
         {
             _parked.RemoveAll(static fiber => !fiber.IsMounted || fiber.Reconciler?.HasPendingWork != true);
             foreach (var fiber in _parked)
             {
                 var resumes = !fiber.ParkedPassSuspended && !fiber.IsOffscreen;
-                if (resumes && Host.SharesScheduler(fiber.MountPoint, _anchor)) return true;
+                if (resumes && Host.RunsAlongside(fiber.MountPoint, _anchor)) return true;
             }
             return false;
         }

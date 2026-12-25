@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
@@ -332,8 +334,8 @@ namespace Velvet.Tests
     }
 
     /// <summary>
-    /// A parked pass whose container sits on no panel while the root is on one holds nothing back: the panel
-    /// that drains the queue runs no resume for it.
+    /// A parked pass in a Portal target holds Normal work back while its own panel can resume it, the root's
+    /// panel or another; one whose target sits off every panel while the root is on one holds nothing back.
     /// </summary>
     [TestFixture]
     internal sealed class TransitionInterruptionPanelTests : PanelTestBase
@@ -363,6 +365,39 @@ namespace Velvet.Tests
 
             // Assert — null where the slice did not park
             Assert.That(parked ? _window.rootVisualElement.Q<Label>("other").text : null, Is.EqualTo("1"));
+        }
+
+        [Test]
+        public void Given_APassParkedInAPortalTargetOnAnotherPanel_When_ANormalUpdateIsDrained_Then_TheUpdateWaits()
+        {
+            // Arrange
+            var other = ScriptableObject.CreateInstance<OtherWindow>();
+            other.Show();
+            try
+            {
+                s_target = other.rootVisualElement;
+                _mounted = V.Mount(_window.rootVisualElement, V.Component(HostRender));
+                s_startRows.Invoke(() => s_setRows.Invoke(1));
+                _mounted.GetSchedulerForTest().DrainImmediateForTest();
+                s_rows.FlushStateWithTinyBudgetForTest();
+                var parked = s_rows.HasPendingReconcileWorkForTest();
+                s_setOther.Invoke(1);
+
+                // Act
+                _mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+                // Assert — null where the slice did not park
+                Assert.That(parked ? _window.rootVisualElement.Q<Label>("other").text : null, Is.EqualTo("0"));
+            }
+            finally
+            {
+                _mounted.Dispose();
+                other.Close();
+            }
+        }
+
+        private sealed class OtherWindow : EditorWindow
+        {
         }
 
         [Component(Compiler = false)]

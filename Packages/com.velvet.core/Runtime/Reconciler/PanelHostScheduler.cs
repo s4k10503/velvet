@@ -25,6 +25,6 @@ namespace Velvet
 
         public bool InPassOf(VisualElement? on) => PanelSchedulerCallback.InPassOf(on);
 
-        public bool SharesScheduler(VisualElement? a, VisualElement? b) => a?.panel == b?.panel;
+        public bool RunsAlongside(VisualElement? on, VisualElement? beside) => on?.panel != null || beside?.panel == null;
     }
 }
