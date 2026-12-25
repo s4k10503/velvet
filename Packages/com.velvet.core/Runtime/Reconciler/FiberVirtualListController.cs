@@ -23,6 +23,8 @@ namespace Velvet
         // The fiber that rendered V.VirtualList, which the rows parent under; null where no component was rendering
         // it. DetachedHost is null only for a controller a unit test builds directly, whose rows render under no
         // context.
+        // The ref holding the handle, which a re-render's ref replaces only where its write is made.
+        private Ref<VirtualListHandle>? _attachedRef;
         private readonly ComponentFiber? _hostFiber;
         // The DetachedRow of each row, keyed by the element the buffers hold for it.
         private readonly Dictionary<VisualElement, DetachedRow> _rows = new();
@@ -119,6 +121,7 @@ namespace Velvet
 
             _handle = new VirtualListHandle(this, scrollView);
             node.ListRef?.Set(_handle);
+            _attachedRef = node.ListRef;
         }
 
         // What the walks that reach the list capture around it, for the rows' renders.
@@ -131,14 +134,8 @@ namespace Velvet
                 return;
             }
 
-            var previousRef = _node.ListRef;
             _node = newNode ?? throw new ArgumentNullException(nameof(newNode));
-            // A ref the list no longer names lets go of the handle, as React detaches a replaced ref.
-            _reconciler.WriteForController(_scrollView, () =>
-            {
-                ReleaseRef(previousRef);
-                newNode.ListRef?.Set(_handle);
-            });
+            _reconciler.WriteForController(_scrollView, AttachRef);
             MeasureItems();
             if (_horizontal != newNode.Horizontal) FlipAxis();
             SizeSpacer();
@@ -179,9 +176,17 @@ namespace Velvet
             _scrollView.verticalScroller.valueChanged -= OnVerticalScrollValueChanged;
             _scrollView.horizontalScroller.valueChanged -= OnHorizontalScrollValueChanged;
             _scrollView.contentContainer.UnregisterCallback<GeometryChangedEvent>(OnContentGeometryChanged);
-            ReleaseRef(_node.ListRef);
+            ReleaseRef(_attachedRef);
 
             ClearRenderedItems();
+        }
+
+        // A ref the list no longer names lets go of the handle, as React detaches a replaced ref.
+        private void AttachRef()
+        {
+            ReleaseRef(_attachedRef);
+            _attachedRef = _node.ListRef;
+            _attachedRef?.Set(_handle);
         }
 
         // A list mounted in this one's place under a new key has set the ref already: the removal of this one
