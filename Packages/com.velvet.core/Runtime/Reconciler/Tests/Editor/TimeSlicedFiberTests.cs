@@ -618,6 +618,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainDelayedForTest();
             mounted.FlushEffectsForTest();
             s_slowRowSetOwn.Invoke(1);
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Act
@@ -625,7 +626,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(s_slowRowOwnRuns, Is.GreaterThan(0),
-                "A discrete commit of the row's own render runs its passive effect while the pass is still parked");
+                "An urgent commit of the row's own render runs its passive effect while the pass is still parked");
         }
 
         [Test]

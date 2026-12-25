@@ -322,7 +322,7 @@ namespace Velvet
             foreach (var fiber in _parked)
             {
                 var resumes = !fiber.ParkedPassSuspended && !fiber.IsOffscreen;
-                if (resumes && fiber.MountPoint?.panel == _anchor?.panel) return true;
+                if (resumes && Host.SharesScheduler(fiber.MountPoint, _anchor)) return true;
             }
             return false;
         }

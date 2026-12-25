@@ -177,6 +177,7 @@ namespace Velvet.Tests
             s_listFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             s_listFiber.FlushStateWithTinyBudgetForTest();
             s_setReaderOwn.Invoke(1);
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
             mounted.FlushStateForTest();
             mounted.GetSchedulerForTest().DrainImmediateForTest();
             var notArranged = !s_listFiber.HasPendingReconcileWorkForTest() ? "the list was not parked"

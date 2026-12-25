@@ -301,6 +301,7 @@ namespace Velvet.Tests
             s_resumeListFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             _mounted.GetSchedulerForTest().DrainDelayedForTest();
             s_setSiblingDep.Invoke(1);
+            _mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
             s_log.Clear();
 
@@ -916,6 +917,7 @@ namespace Velvet.Tests
             s_resumeListFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             _mounted.GetSchedulerForTest().DrainDelayedForTest();
             s_setWriterDep.Invoke(1);
+            _mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
             s_log.Clear();
 

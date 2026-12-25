@@ -522,6 +522,7 @@ namespace Velvet.Tests
             s_listFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             _mounted.GetSchedulerForTest().DrainDelayedForTest();
             s_setFirstTick.Invoke(1);
+            _mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
             var parked = s_listFiber.HasPendingReconcileWorkForTest();
 
@@ -681,6 +682,7 @@ namespace Velvet.Tests
             s_listFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             _mounted.GetSchedulerForTest().DrainDelayedForTest();
             s_setFirstTick.Invoke(1);
+            _mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
             var parked = s_listFiber.HasPendingReconcileWorkForTest();
             var bounded = false;

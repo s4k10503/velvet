@@ -24,5 +24,7 @@ namespace Velvet
         public void Run<T>(VisualElement? on, T state, Action<T> body) => PanelSchedulerCallback.Run(on, state, body);
 
         public bool InPassOf(VisualElement? on) => PanelSchedulerCallback.InPassOf(on);
+
+        public bool SharesScheduler(VisualElement? a, VisualElement? b) => a?.panel == b?.panel;
     }
 }

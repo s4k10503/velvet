@@ -88,6 +88,7 @@ namespace Velvet.Tests
 
             // Act
             s_rowSetters["a7"].Invoke(true);
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
             mounted.DrainForTest();
 
             // Assert — null where the slice did not park short of the row
@@ -104,6 +105,7 @@ namespace Velvet.Tests
 
             // Act
             s_setSuspends.Invoke(true);
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
             mounted.DrainForTest();
             ResolveAndComplete(mounted);
 

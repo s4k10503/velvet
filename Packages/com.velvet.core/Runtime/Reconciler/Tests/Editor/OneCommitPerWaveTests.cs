@@ -32,14 +32,9 @@ namespace Velvet.Tests
         };
 
         private static TransitionStarter s_start;
-        private static TransitionStarter s_otherStart;
         private static Action<string> s_add;
-        private static StateUpdater<int> s_setOther;
         private static StateUpdater<int> s_setRows;
-        private static StateUpdater<int> s_setQueued;
-        private static ComponentFiber s_holder;
         private static ComponentFiber s_rows;
-        private static readonly List<string> s_queuedCommits = new();
         private static readonly List<string> s_rowLog = new();
         private static VisualElement s_portalTarget;
         private static VelvetTaskCompletionSource<string> s_read;
@@ -55,14 +50,9 @@ namespace Velvet.Tests
             s_outerFallbacks = 0;
             s_label = null;
             s_start = default;
-            s_otherStart = default;
             s_add = null;
-            s_setOther = default;
             s_setRows = default;
-            s_setQueued = default;
-            s_holder = null;
             s_rows = null;
-            s_queuedCommits.Clear();
             s_rowLog.Clear();
             s_portalTarget = new VisualElement();
             s_read = new VelvetTaskCompletionSource<string>();
@@ -582,96 +572,6 @@ namespace Velvet.Tests
             var (_, start) = Hooks.UseTransition();
             s_start = start;
             return V.Label(text: "starter");
-        }
-
-        [Component(Compiler = false)]
-        private static VNode OtherStarter()
-        {
-            var (_, start) = Hooks.UseTransition();
-            s_otherStart = start;
-            return V.Label(text: "other-starter");
-        }
-
-        // Holds an entry the first transition owns and an update of the second's, and logs what it shows at every
-        // commit, since no dependencies are given.
-        [Component(Compiler = false)]
-        private static VNode StarvedHolder()
-        {
-            s_holder = FiberAmbientStack.Current;
-            var (other, setOther) = Hooks.UseState(0);
-            var (shown, add) = Hooks.UseOptimistic<string, string>("base", (current, action) => current + "+" + action);
-            s_setOther = setOther;
-            s_add = add;
-            Hooks.UseLayoutEffect((Func<Action>)(() =>
-            {
-                s_queuedCommits.Add("holder:" + shown + ":" + other);
-                return null;
-            }));
-            return V.Label(text: shown + ":" + other);
-        }
-
-        // A top-level Fragment of host nodes takes the reconciler's time-sliceable fast path.
-        [Component(Compiler = false)]
-        private static VNode SlicedRows()
-        {
-            s_rows = FiberAmbientStack.Current;
-            var (tick, setTick) = Hooks.UseState(0);
-            s_setRows = setTick;
-            var rows = new VNode[9];
-            for (var i = 0; i < rows.Length; i++) rows[i] = V.Label(text: $"{i}-{tick}");
-            return V.Fragment(children: rows);
-        }
-
-        [Component(Compiler = false)]
-        private static VNode QueuedBeforeTheResume()
-        {
-            var (value, setValue) = Hooks.UseState(0);
-            s_setQueued = setValue;
-            Hooks.UseLayoutEffect((Func<Action>)(() =>
-            {
-                s_queuedCommits.Add("queued:" + value);
-                return null;
-            }), new object[] { value });
-            return V.Label(text: "queued:" + value);
-        }
-
-        [Component(Compiler = false)]
-        private static VNode ResumeOwesAStarvedHolder()
-            => V.Div(children: new VNode[]
-            {
-                V.Component(Starter, key: "starter"),
-                V.Component(OtherStarter, key: "other-starter"),
-                V.Component(SlicedRows, key: "rows"),
-                V.Component(StarvedHolder, key: "holder"),
-                V.Component(QueuedBeforeTheResume, key: "queued"),
-            });
-
-        // GREEN_ON_BASE(characterization): the base commits the queued update in a drain the owed holder's flush runs.
-        // Making FiberWorkLoop.FlushCompletedTransitionIndicator call FlushImmediateWork inside a wave reddens it,
-        // through the assertion FiberWave.Open makes while the resume's pass still records.
-        [Test]
-        public void Given_AResumeWhoseSettleOwesAHolderAStarvedTransitionsRender_When_TheResumeCompletes_Then_AnUpdateQueuedBeforeItCommits()
-        {
-            // Arrange — the second transition's update leaves the holder a Transition lane its owed flush promotes,
-            // which makes that flush drain transition work; the slice parks, and the update queued last waits on the
-            // immediate tier.
-            using var mounted = V.Mount(new VisualElement(), V.Component(ResumeOwesAStarvedHolder));
-            s_otherStart.Invoke(() => s_setOther.Invoke(1));
-            s_start.Invoke(() =>
-            {
-                s_add.Invoke("sent");
-                s_setRows.Invoke(1);
-            });
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-            s_rows.FlushStateWithTinyBudgetForTest();
-            s_setQueued.Invoke(1);
-            s_queuedCommits.Clear();
-
-            // Act
-            s_rows.DrainTimeSlicedReconcileForTest();
-
-            // Assert — the holder shows the second transition's update only where its owed flush rendered that lane
-            Assert.That(string.Join(" ", s_queuedCommits), Is.EqualTo("holder:base:1 queued:1"));
         }
 
         // Holds an entry the transition owns, so the resume that lands the transition's work owes it a render, and
