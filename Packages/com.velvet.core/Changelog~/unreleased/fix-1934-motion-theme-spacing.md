@@ -7,5 +7,5 @@
 - A `V.Motion` pose overrides a base class of the project's spacing scale, as it does a bracket: a base `pt-gutter`
   beside a pose `p-8` held the top edge.
 - A tween enter or exit whose pose names a spacing class of the project's theme shows that pose, which it left out.
-- `inset-s-5` beside a declared `--spacing-s-5` gives the start edge the `5` step and the other edges `--spacing-s-5`,
+- Where no other class sets an inset, `inset-s-5` beside a declared `--spacing-s-5` gives the start edge the `5` step and the other edges `--spacing-s-5`,
   as Tailwind's two rules do. The other inset, `gap-x-*` / `gap-y-*` and `translate-x-*` / `translate-y-*` utilities follow it.

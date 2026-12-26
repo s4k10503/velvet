@@ -288,8 +288,8 @@ one (`p-4`, `max-h-4`, `basis-4`, `inset-x-4`, `space-x-4`, `translate-x-4`, `ps
 the bundled `--space-N` scale gives the step. `--*: initial` removes the numeric scale unless the project declares
 `--spacing`.
 
-A key can make one class name two utilities, and both apply, as in Tailwind. With `--spacing-s-5: 40px` declared,
-`inset-s-5` is `inset-s-*` of `5` and `inset-*` of `s-5`: the start edge takes the step and the other three take 40px.
+A key can make one class name two utilities. Where no other class sets one of their edges, both apply, as in
+Tailwind. With `--spacing-s-5: 40px` declared, `inset-s-5` is `inset-s-*` of `5` and `inset-*` of `s-5`: the start edge takes the step and the other three take 40px.
 The same holds for `inset-x-*` / `inset-y-*` and the other logical insets, `gap-x-*` / `gap-y-*` and
 `translate-x-*` / `translate-y-*`. The utility with the shorter prefix sorts first, where its own property does.
 
