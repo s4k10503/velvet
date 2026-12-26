@@ -3876,7 +3876,7 @@ namespace Velvet
                     // value is the target.
                     var seeded = new HookDeferredValueSlot<T> { Current = initialValue, Pending = value, HasPending = true };
                     fiber.DeferredValueSlots.Add(seeded);
-                    FiberWorkLoop.RequestTransitionRerender(fiber);
+                    RequestDeferredRender(fiber);
                     return initialValue;
                 }
 
@@ -3922,8 +3922,15 @@ namespace Velvet
             // It will be committed on the next Transition flush.
             typed.Pending = value;
             typed.HasPending = true;
-            FiberWorkLoop.RequestTransitionRerender(fiber);
+            RequestDeferredRender(fiber);
             return typed.Current;
+        }
+
+        // Asked for where the render is kept: one that is given up asks again when it is retried.
+        private static void RequestDeferredRender(ComponentFiber fiber)
+        {
+            Action request = () => FiberWorkLoop.RequestTransitionRerender(fiber);
+            if (!fiber.Reconciler!.Context.Pass.Journal.RecordBodyWrite(kept: request, givenUp: null)) request();
         }
 
         #endregion

@@ -138,15 +138,21 @@ namespace Velvet
 
     // The resources a component's Hooks.Use slots hold, with the ones it set aside by slot.
     internal readonly record struct AsyncReads(
-        List<IFiberAsyncResource>? Slots, Dictionary<int, IFiberAsyncResource>? Stashed)
+        List<IFiberAsyncResource>? Slots, Dictionary<int, IFiberAsyncResource>? Stashed,
+        List<(int Index, IFiberAsyncResource Resource, bool Replaced)>? SetAside)
     {
-        internal bool IsEmpty => Slots is not { Count: > 0 } && Stashed is not { Count: > 0 };
+        internal bool IsEmpty => Slots is not { Count: > 0 } && Stashed is not { Count: > 0 }
+            && SetAside is not { Count: > 0 };
 
         internal void BindTo(Action onCompleted)
         {
             if (Slots != null)
             {
                 foreach (var read in Slots) read.OnCompleted = onCompleted;
+            }
+            if (SetAside != null)
+            {
+                foreach (var aside in SetAside) aside.Resource.OnCompleted = onCompleted;
             }
             if (Stashed == null) return;
             foreach (var read in Stashed.Values) read.OnCompleted = onCompleted;
@@ -157,6 +163,10 @@ namespace Velvet
             if (Slots != null)
             {
                 foreach (var read in Slots) read.Dispose();
+            }
+            if (SetAside != null)
+            {
+                foreach (var aside in SetAside) aside.Resource.Dispose();
             }
             if (Stashed == null) return;
             foreach (var read in Stashed.Values) read.Dispose();

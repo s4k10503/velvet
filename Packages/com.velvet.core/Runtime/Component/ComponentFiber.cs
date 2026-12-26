@@ -353,42 +353,91 @@ namespace Velvet
         // different key, and an unmount, dispose it.
         private Dictionary<int, IFiberAsyncResource>? _stashedAsync;
 
-        // Replaces the slot's resource, which presented another key than the one now asked for. Returns the stashed
-        // resource of that key when there is one; otherwise null, and the caller starts a new one.
+        // Resources out of their slot by index: Replaced, where the render that asked for another is yet to be kept or
+        // given up, and otherwise asked for by a render that was given up, whose retry takes its own back.
+        private List<(int Index, IFiberAsyncResource Resource, bool Replaced)>? _setAsideAsync;
+
+        // Replaces the slot's resource, which presented another key than the one now asked for. Returns the resource of
+        // that key where one is kept out of the slot; otherwise null, and the caller starts a new one. What the render
+        // has no more use for is disposed where the render is kept.
         internal FiberAsyncResource<T>? RestoreOrRetireAsync<T>(int index, IFiberAsyncResource? existing, object key)
         {
             var inTransition = FiberWorkLoop.IsRenderingTransitionLane;
-            FiberAsyncResource<T>? restored = null;
+            var setAsideBefore = _setAsideAsync?.ToArray();
             var stashed = TakeStashedAsync(index);
-            if (stashed != null)
+            var stashedBefore = stashed;
+            var restored = TakeSetAsideAsync<T>(index, key);
+            if (restored == null && stashed != null)
             {
                 restored = WhenKeyed<T>(stashed, key);
-                if (restored == null) RetainOrDisposeStashed(index, stashed, inTransition);
+                if (restored != null) stashed = null;
             }
-            if (existing == null) return restored;
-            if (inTransition || !existing.StartedByTransition || existing.Status != FiberAsyncResourceStatus.Pending)
+            if (existing != null && !inTransition && existing.StartedByTransition
+                && existing.Status == FiberAsyncResourceStatus.Pending)
             {
-                existing.Dispose();
-                return restored;
+                Replace(index, stashed);
+                stashed = existing;
             }
-            _stashedAsync ??= new Dictionary<int, IFiberAsyncResource>();
-            TakeStashedAsync(index)?.Dispose();
-            _stashedAsync[index] = existing;
+            else
+            {
+                Replace(index, existing);
+            }
+            if (inTransition) Replace(index, stashed);
+            else StashAsync(index, stashed);
+            var recorded = Reconciler?.Context.Pass.Journal.RecordBodyWrite(
+                kept: () => DisposeSetAside(index, inTransition),
+                givenUp: () => GiveUpReplacement(index, existing, stashedBefore, setAsideBefore));
+            if (recorded != true) DisposeSetAside(index, inTransition);
             return restored;
         }
 
-        private IFiberAsyncResource? TakeStashedAsync(int index)
+        private void Replace(int index, IFiberAsyncResource? resource)
         {
-            if (_stashedAsync == null) return null;
-            if (!_stashedAsync.TryGetValue(index, out var stashed)) return null;
-            _stashedAsync.Remove(index);
-            return stashed;
+            if (resource != null) (_setAsideAsync ??= new()).Add((index, resource, Replaced: true));
         }
 
-        private void RetainOrDisposeStashed(int index, IFiberAsyncResource stashed, bool inTransition)
+        private void DisposeSetAside(int index, bool inTransition)
         {
-            if (inTransition) stashed.Dispose();
-            else _stashedAsync![index] = stashed;
+            _setAsideAsync?.RemoveAll(aside =>
+            {
+                // A transition's resource waits for the transition's own retry.
+                if (aside.Index != index || (!aside.Replaced && !inTransition && aside.Resource.StartedByTransition)) return false;
+                aside.Resource.Dispose();
+                return true;
+            });
+        }
+
+        private void GiveUpReplacement(int index, IFiberAsyncResource? existing, IFiberAsyncResource? stashed,
+            (int Index, IFiberAsyncResource Resource, bool Replaced)[]? setAside)
+        {
+            // An unmount disposed the slots, or CarriedReads took them.
+            if (index >= AsyncSlots.Count) return;
+            var askedFor = AsyncSlots[index];
+            AsyncSlots[index] = existing!;
+            TakeStashedAsync(index);
+            StashAsync(index, stashed);
+            _setAsideAsync = setAside == null ? new() : new(setAside);
+            if (!HoldsAsync(askedFor)) _setAsideAsync.Add((index, askedFor, Replaced: false));
+        }
+
+        private FiberAsyncResource<T>? TakeSetAsideAsync<T>(int index, object key)
+        {
+            if (_setAsideAsync == null) return null;
+            for (var i = 0; i < _setAsideAsync.Count; i++)
+            {
+                if (_setAsideAsync[i].Index != index || WhenKeyed<T>(_setAsideAsync[i].Resource, key) is not { } keyed) continue;
+                _setAsideAsync.RemoveAt(i);
+                return keyed;
+            }
+            return null;
+        }
+
+        private IFiberAsyncResource? TakeStashedAsync(int index)
+            => _stashedAsync != null && _stashedAsync.Remove(index, out var stashed) ? stashed : null;
+
+        private void StashAsync(int index, IFiberAsyncResource? resource)
+        {
+            if (resource != null) (_stashedAsync ??= new Dictionary<int, IFiberAsyncResource>())[index] = resource;
         }
 
         private static FiberAsyncResource<T>? WhenKeyed<T>(IFiberAsyncResource resource, object key)
@@ -399,7 +448,8 @@ namespace Velvet
         }
 
         internal bool HoldsAsync(IFiberAsyncResource resource)
-            => AsyncSlots.Contains(resource) || _stashedAsync?.ContainsValue(resource) == true;
+            => AsyncSlots.Contains(resource) || _stashedAsync?.ContainsValue(resource) == true
+                || _setAsideAsync?.Exists(aside => ReferenceEquals(aside.Resource, resource)) == true;
 
         internal FiberLaneSet LanesOfScheduledUpdates()
         {
@@ -413,9 +463,11 @@ namespace Velvet
         internal AsyncReads TakeAsync(Action onCompleted)
         {
             var taken = new AsyncReads(
-                AsyncSlots.Count == 0 ? null : new List<IFiberAsyncResource>(AsyncSlots), _stashedAsync);
+                AsyncSlots.Count == 0 ? null : new List<IFiberAsyncResource>(AsyncSlots), _stashedAsync,
+                _setAsideAsync);
             AsyncSlots.Clear();
             _stashedAsync = null;
+            _setAsideAsync = null;
             taken.BindTo(onCompleted);
             return taken;
         }
@@ -425,6 +477,7 @@ namespace Velvet
             reads.BindTo(AsyncResourceCompleted);
             if (reads.Slots != null) AsyncSlots.AddRange(reads.Slots);
             _stashedAsync = reads.Stashed;
+            _setAsideAsync = reads.SetAside;
         }
 
         internal void DisposeAsyncSlots()
@@ -433,6 +486,11 @@ namespace Velvet
             {
                 foreach (var stashed in _stashedAsync.Values) stashed.Dispose();
                 _stashedAsync.Clear();
+            }
+            if (_setAsideAsync != null)
+            {
+                foreach (var aside in _setAsideAsync) aside.Resource.Dispose();
+                _setAsideAsync.Clear();
             }
             for (var i = 0; i < AsyncSlots.Count; i++)
             {
