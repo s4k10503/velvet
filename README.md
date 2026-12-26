@@ -79,9 +79,9 @@ stores, where they can be tested without a UI.
 
 **Rx is a library rather than a pattern**, and it can do the carrying in both MVP and MVVM: the UI
 subscribes to a value and disposes of the subscription later. `UseState` and `UseStore` cover that
-use, and `UseStore` unsubscribes when the component unmounts. Rx still fits where timing is the
-problem, such as combining or throttling events. Bring its result back on the main thread, then write
-it to a store, or keep the latest value and read that with `UseSyncExternalStore`
+use, and `UseStore` unsubscribes when the component unmounts. A stream you already have can still feed
+a component: bring its result back on the main thread, then write it to a store, or keep the latest
+value and read that with `UseSyncExternalStore`
 ([External stores](Packages/com.velvet.core/Documentation~/react-migration.md#external-stores)).
 
 </details>
