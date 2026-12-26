@@ -17,5 +17,13 @@
 - An update whose render suspends with no `V.Suspense` above it commits nothing. The rows, effects, props and new
   components of the parts that rendered ahead of the read used to stay, and the components rendered in the same frame
   used to commit without it. The update renders again when the read settles or with the next update, and a component it
-  mounts again takes up the resource it had started. A render that mounts a `V.Portal` or a `V.WorldSpace` ahead
-  of the read still commits what it rendered ahead of that mount.
+  mounts again takes up the resource it had started. An update that changes the key of a read and suspends keeps the
+  resource on screen, where it used to be disposed.
+- An update of a component below a `V.Suspense` that suspends no longer commits what it rendered ahead of the read
+  before the fallback shows.
+- The children of a `V.Portal` and of a `V.WorldSpace` a render mounts now render where the render reaches them, ahead
+  of the components behind them, as React's do. They used to render once the rest of the render had.
+- A `V.VirtualList` range a scroll asks for that suspends with no `V.Suspense` above the list now leaves the rows shown
+  before the scroll in place until the read settles. The list used to show the new range without the row that read.
+- Where the part a render removes holds a `V.Portal`, and where a Portal's target changes, the cleanups of the effects,
+  refs and components removed now run at the commit. They used to run while the render was still going.

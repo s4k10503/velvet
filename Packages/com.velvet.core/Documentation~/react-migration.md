@@ -1193,20 +1193,16 @@ releases that pending state when its displayed children are removed.
 
 Where an update's render suspends with no Suspense expansion inside it to catch the signal — the render
 of the component that updated, or of one below it that the render reaches, in any slice of a time-sliced
-render — the nearest boundary above the updated component renders again, and the updated component renders
-again inside it. With no boundary above it, the Editor logs a warning and nothing of the render commits, as in
-React: every component it rendered keeps the output, props, state and effects it last committed, the ones it mounted
+render — nothing of the render commits. The nearest boundary above the updated component renders again, and the
+updated component renders again inside it. With no boundary above it, the Editor logs a warning and, as in React,
+every component it rendered keeps the output, props, state and effects it last committed, the ones it mounted
 are gone, and the updates that asked for it wait, a transition's with `isPending` still true. That covers the other
 components that rendered with it, and every slice of a time-sliced render. The updates render again when the read that
 stopped the render settles, or with the next update made outside a render; a transition's wait apart from the others',
 so an urgent update meanwhile renders without them. A resource read by a component the render mounted is kept for the
 render that mounts it again, and is cancelled once a render commits without that component or its parent unmounts.
-
-The exception is a render that mounts a `V.Portal` or a `V.WorldSpace`. What rendered ahead of that mount is in place
-once it mounts, so a suspend behind it, in its children or in a component that renders later, leaves that committed.
-Where the child of a mounted Portal suspends, the Portal holds none of its children, the Portals mounted behind it in the pass mount as they
-would have, and the retry mounts the children by patching it. A time-sliced render that parked before that suspend
-keeps the rows it placed and places no more until its retry, which resumes it and mounts the children the same way.
+A range a scroll brings into a `V.VirtualList` waits the same way: the rows shown before the scroll stay until the
+read settles.
 
 The boundary is the nearest one above the component whose read
 suspended, so a component that renders its own `V.Suspense` reveals through the boundary above it, and a component in a boundary's fallback
