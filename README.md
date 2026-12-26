@@ -60,23 +60,27 @@ public static VNode Render()
 
 </details>
 
-### Coming from MVP, MVVM or Rx
+### Coming from MVP or MVVM
 
-Part of what these patterns do in Unity is carry state to a screen that exists separately from it. A
-component is computed from the state, so that part of the work goes away:
+MVP and MVVM divide the code around a screen that exists separately from its state, so part of that
+code carries the state across. A component is computed from the state, and that part goes away.
 
 <details>
-<summary><b>What each pattern's work becomes, and what to keep</b></summary>
+<summary><b>What each part becomes, what to keep, and where Rx fits</b></summary>
 
 | Today | In Velvet |
 |---|---|
 | **MVP** — a Presenter writes each change into the View | The component returns what the View should be |
 | **MVVM** — bindings, change notification and value converters connect the View to a ViewModel | The component reads the state, and a C# expression formats it |
-| **Rx** — the UI subscribes to values and disposes of each subscription | `UseState` and `UseStore` re-render the component; `UseStore` unsubscribes when it unmounts |
 
-What they are good at besides that still applies. Keep rules that are not about the screen in plain C#
-classes and stores, where they can be tested without a UI. Keep Rx where timing is the problem, such as
-combining or throttling events, and write the result to a store or read it with `UseSyncExternalStore`.
+The separation is still worth having. Keep rules that are not about the screen in plain C# classes and
+stores, where they can be tested without a UI.
+
+**Rx is a library rather than a pattern**, and in Unity it often does the carrying in either one: the
+UI subscribes to a value and disposes of the subscription later. `UseState` and `UseStore` cover that
+use, and `UseStore` unsubscribes when the component unmounts. Rx still fits where timing is the
+problem, such as combining or throttling events. Write its result to a store, or read it with
+`UseSyncExternalStore`.
 
 </details>
 
