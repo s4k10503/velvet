@@ -947,6 +947,12 @@ Three consequences worth knowing before writing one:
 
 Since C# has no JSX syntax, Velvet builds the VNode tree through `V.*` method calls.
 
+A child list is a C# array, so a long-form factory takes `children: new VNode?[] { ... }`. The shorthand
+overloads take their children as `params` arguments instead, with no array written out: `V.Div`,
+`V.Button`, `V.ScrollView` and `V.Custom<T>` after a class string, and `V.Fragment(a, b)`. Deep nesting
+is split the way it is in React: extract each section into its own `[Component]` (or a private
+`static VNode` helper) so the entry render lists sections instead of nesting them.
+
 ### 2-1. Basic Elements
 
 | React (JSX) | Velvet | Notes |

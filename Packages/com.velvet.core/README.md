@@ -182,10 +182,8 @@ VelvetStyleUtilities.AttachTo(rootElement);
 V.Mount(rootElement, CounterApp());
 ```
 
-For the Zustand-style `Store` + `UseStore` example (shared state across components), see the
-repository root README's
-[Store (Zustand-style)](https://github.com/s4k10503/velvet/blob/main/README.md#store-zustand-style)
-section.
+For the Zustand-style `Store` + `UseStore` example (shared state across components), see
+[Shared state](Documentation~/react-migration.md#5-2-shared-state--store--usestore-zustand-style).
 
 ---
 
