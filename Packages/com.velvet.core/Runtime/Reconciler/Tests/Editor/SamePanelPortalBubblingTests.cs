@@ -443,6 +443,7 @@ namespace Velvet.Tests
         [Component]
         private static VNode GrowthPortalChildRender() => V.Div(name: "growth-pc");
 
+        // GREEN_ON_BASE(refactor): only the comments and a precondition message of this case changed.
         [Test]
         public void Given_RegistryPortalMountedWithNoChildren_When_ALaterPatchAddsAChild_Then_LogicalAncestorHandlerFires()
         {

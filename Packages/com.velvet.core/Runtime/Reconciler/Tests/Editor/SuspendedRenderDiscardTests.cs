@@ -97,6 +97,7 @@ namespace Velvet.Tests
                 Is.Empty);
         }
 
+        // GREEN_ON_BASE(characterization): the base starts the read once as well.
         [Test]
         public void Given_AReaderAGivenUpRenderMounted_When_TheRetryMountsItAgain_Then_ItTakesUpTheResourceItStarted()
         {
@@ -131,6 +132,7 @@ namespace Velvet.Tests
             Assert.That($"{Texts()} cancelled={s_token.IsCancellationRequested}", Is.EqualTo("host:2 cancelled=True"));
         }
 
+        // GREEN_ON_BASE(characterization): the base cancels the read at the unmount as well.
         [Test]
         public void Given_AReaderAGivenUpRenderMounted_When_TheTreeUnmounts_Then_ItsResourceIsCancelled()
         {
@@ -149,6 +151,7 @@ namespace Velvet.Tests
                 Is.EqualTo("starts=1 cancelled=True"));
         }
 
+        // GREEN_ON_BASE(characterization): the base leaves the read running as well.
         [Test]
         public void Given_AReaderAGivenUpTransitionMounted_When_AnUrgentRenderCommits_Then_ItsResourceIsKept()
         {
@@ -197,6 +200,7 @@ namespace Velvet.Tests
             Assert.That($"{Texts()} starts={s_starts}", Is.EqualTo("key 0:10 starts=2"));
         }
 
+        // GREEN_ON_BASE(characterization): the base ends with the new read shown and the old one cancelled as well.
         [Test]
         public void Given_AReadWhoseKeyAGivenUpUpdateChanged_When_TheNewReadSettles_Then_TheRetryShowsItAndCancelsTheOld()
         {
@@ -230,6 +234,7 @@ namespace Velvet.Tests
             Assert.That($"{renders}+{s_renders - renders}", Is.EqualTo("2+0"));
         }
 
+        // GREEN_ON_BASE(characterization): the base renders the deferred value once the retry has committed as well.
         [Test]
         public void Given_AGivenUpUpdateADeferredValueFollows_When_TheRetryCommits_Then_TheDeferredValueCatchesUp()
         {

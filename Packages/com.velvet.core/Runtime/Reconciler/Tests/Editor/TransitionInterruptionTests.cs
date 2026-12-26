@@ -134,6 +134,7 @@ namespace Velvet.Tests
             Assert.That(parked ? Text("other") : null, Is.EqualTo("1:False"));
         }
 
+        // GREEN_ON_BASE(characterization): the base renders the waiting update in the same drain.
         [Test]
         public void Given_AParkedTransition_When_ASecondTransitionAndAnUpdateFollow_Then_TheUpdateRendersWithThem()
         {
@@ -243,6 +244,7 @@ namespace Velvet.Tests
             Assert.That(parked ? TransitionExpiry.Read(s_rows) : 0L, Is.EqualTo(1L));
         }
 
+        // GREEN_ON_BASE(characterization): the base ends the drain with both transitions shown as well.
         [Test]
         public void Given_AParkedTransition_When_ItsComponentsNextTransitionComesDue_Then_BothTransitionsCommitTogether()
         {

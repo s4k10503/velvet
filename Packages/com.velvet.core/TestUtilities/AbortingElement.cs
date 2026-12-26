@@ -10,7 +10,7 @@ namespace Velvet.TestUtilities
     internal static class AbortingElement
     {
         public static VNode Raising(string message)
-            => V.ScrollView(key: "aborting", onCreated: _ => ComponentBoundarySearch.PropagateFromOwner(
-                FiberAmbientStack.Current, new InvalidOperationException(message)));
+            => V.ScrollView(key: "aborting", onCreated: element => ComponentBoundarySearch.PropagateFromOwner(
+                (ComponentFiber)element.userData, new InvalidOperationException(message)));
     }
 }

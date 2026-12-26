@@ -7,7 +7,7 @@ namespace Velvet.Tests
     /// <summary>
     /// Specifies how a fiber keeps a pending resource a transition's render started while a render of another lane
     /// shows the slot's other key: which resource a later render of the slot gets back, which are disposed, and what
-    /// an unmount does with the ones still kept.
+    /// an unmount and a discarded render do with the ones still kept.
     /// </summary>
     [TestFixture]
     internal sealed class ComponentFiberAsyncStashTests
@@ -196,6 +196,22 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Stash(fiber).Count, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_AStashedResource_When_ADiscardTakesTheFibersReads_Then_ItReportsItsSettlementToWhatTookIt()
+        {
+            // Arrange
+            var fiber = new ComponentFiber();
+            var stashed = new FakeResource { StartedByTransition = true };
+            Stash(fiber)[0] = stashed;
+            System.Action onSettled = () => { };
+
+            // Act
+            fiber.TakeAsync(onSettled);
+
+            // Assert
+            Assert.That(stashed.OnCompleted, Is.SameAs(onSettled));
         }
     }
 }

@@ -114,6 +114,7 @@ namespace Velvet.Tests
             return fiber;
         }
 
+        // GREEN_ON_BASE(characterization): the base reports a drift only where the pass completes as well.
         [Test]
         public void Given_AParkedPassWhoseContainerDrifted_When_TheNextSliceParks_Then_TheDriftIsNotYetReported()
         {
@@ -150,6 +151,7 @@ namespace Velvet.Tests
             Assert.That(_drifts, Is.EqualTo(1));
         }
 
+        // GREEN_ON_BASE(characterization): the base reports a drift only where the pass completes as well.
         [Test]
         public void Given_AParkedComponentPassWhoseContainerDrifted_When_TheNextSliceParks_Then_TheDriftIsNotYetReported()
         {

@@ -54,6 +54,7 @@ namespace Velvet.Tests
             Assert.That($"{Texts(_root)} target {s_target.childCount}", Is.EqualTo("loading target 0"));
         }
 
+        // GREEN_ON_BASE(characterization): the base mounts the children at the reveal as well.
         [Test]
         public void Given_ASuspenseAroundAPortalWhoseChildSuspended_When_TheReadSettles_Then_TheTargetHoldsItsChildren()
         {
@@ -68,6 +69,7 @@ namespace Velvet.Tests
             Assert.That($"{Texts(_root)} target {Texts(s_target)}", Is.EqualTo("beside target row|read 5"));
         }
 
+        // GREEN_ON_BASE(characterization): the base leaves the target empty and shows the fallback as well.
         [Test]
         public void Given_APortalAheadOfAReadInAnElementUnderASuspense_When_ItMounts_Then_TheTargetHoldsNoneOfItsChildren()
         {
@@ -92,12 +94,13 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, V.ErrorBoundary(_ => V.Label(text: "caught"), new VNode[]
             {
                 V.Portal(s_target, new VNode[] { V.Label(text: "row"), V.Component(ThrowerRender) }),
-            }));
+            }), CaughtErrors.Unlogged);
 
             // Assert
             Assert.That($"{Texts(_root)} target {s_target.childCount}", Is.EqualTo("caught target 0"));
         }
 
+        // GREEN_ON_BASE(characterization): the base cleans up the children a Portal leaves behind at the commit as well.
         [Test]
         public void Given_APortalMovedToAnotherTarget_When_ALaterComponentRenders_Then_TheChildrenLeftBehindAreNotCleanedUpYet()
         {
@@ -113,6 +116,7 @@ namespace Velvet.Tests
             Assert.That(string.Join(",", s_log), Is.EqualTo("behind 1,cleaned up"));
         }
 
+        // GREEN_ON_BASE(characterization): the base moves the children to the new target as well.
         [Test]
         public void Given_APortalMovedToAnotherTarget_When_TheRenderCommits_Then_ItsChildrenAreInTheNewTargetAlone()
         {
@@ -144,6 +148,7 @@ namespace Velvet.Tests
             Assert.That(string.Join(",", s_log), Is.EqualTo("behind 2,cleaned up"));
         }
 
+        // GREEN_ON_BASE(characterization): the base empties the parent as well.
         [Test]
         public void Given_ARemovedElementHoldingAPortalIntoItsOwnParent_When_TheRenderCommits_Then_TheParentHoldsNeither()
         {
@@ -161,6 +166,7 @@ namespace Velvet.Tests
             Assert.That($"{held}>{s_own.childCount}", Is.EqualTo("2>0"));
         }
 
+        // GREEN_ON_BASE(characterization): the base runs no layout effect of an update its Suspense hides either.
         [Test]
         public void Given_AnUpdateBelowASuspenseThatSuspends_When_TheFallbackShows_Then_NoLayoutEffectOfThatUpdateRan()
         {

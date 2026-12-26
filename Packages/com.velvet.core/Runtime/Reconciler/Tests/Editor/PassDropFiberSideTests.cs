@@ -196,13 +196,14 @@ namespace Velvet.Tests
         [Test]
         public void Given_APrimaryWhoseReaderStartsWaiting_When_ThePassThatHidesItIsRolledBack_Then_NothingTheJournalRecordedDiffersFromBefore()
         {
-            // Arrange
+            // Arrange — the reader's own flush is given up with the pass it journals into, and asks the Suspense to
+            // render, whose pass hides the primary
             using var mounted = V.Mount(_root, V.Component(HidingHostRender, key: "host"));
+            s_setKey.Invoke(1);
+            mounted.FlushStateForTest();
             var harness = PassDropHarness.Open(mounted);
 
             // Act
-            s_setKey.Invoke(1);
-            mounted.FlushStateForTest();
             mounted.FlushStateForTest();
             var differences = harness.Drop(JournalFamilies.Trees);
 

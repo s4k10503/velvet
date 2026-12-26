@@ -33,7 +33,7 @@ namespace Velvet.Tests
             s_source = new VelvetTaskCompletionSource<int>();
         }
 
-        // GREEN_ON_BASE(characterization): the base already restores the node; deleting `fiber.SourceNode = SourceNode;` from FiberInputs.WriteTo reddens it.
+        // GREEN_ON_BASE(characterization): the base restores the node with an update of any lane showing the reader; deleting `fiber.SourceNode = SourceNode;` from FiberInputs.WriteTo reddens it.
         [Test]
         public void Given_AComponentRenderedAheadOfASuspendNothingCaught_When_ItRendersAloneBeforeTheResolve_Then_ItReadsTheProvidersValue()
         {

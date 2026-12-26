@@ -34,7 +34,8 @@ namespace Velvet.Tests
     /// the layout effects of its own fallback.</item>
     /// <item>A boundary a parked transition has mounted reports in the commit that completes the transition. The
     /// passive effect of a child the parked pass mounted is held with the pass, so its error is caught only once
-    /// the pass has completed.</item>
+    /// the pass has completed. An urgent commit throws the parked render away, so a boundary it was yet to reach
+    /// reports without waiting for it.</item>
     /// <item>A chain of follow-up commits stops at React's nested-update limit of 50 with a "Maximum update depth
     /// exceeded" exception. Once it has, the next entry neither runs the chain again nor delivers the report it
     /// left. A chain of fallbacks whose layout effects throw back into their boundary is stopped by the
@@ -505,6 +506,29 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(string.Join(", ", s_order), Is.EqualTo("fallback, caught"));
+        }
+
+        [Test]
+        public void Given_AParkedTransitionThatPutsASlowRowAheadOfABoundary_When_TheBoundarysChildCommitsAnUrgentUpdateWhoseEffectThrows_Then_ItReportsAfterItsFallbackWithTheParkedRenderGone()
+        {
+            // Arrange — the slow row parks the slice before it reaches the boundary
+            s_child = () => V.Component(ThrowInPassiveSetupOnUpdateRender, key: "child");
+            _mounted = V.Mount(_root, V.Component(SlowRowAheadOfBoundaryListRender, key: "list"), RecordingOrder);
+            s_listTick = 1;
+            s_listFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
+            _mounted.GetSchedulerForTest().DrainDelayedForTest();
+            var parked = s_listFiber.HasPendingReconcileWorkForTest();
+            s_setFirstTick.Invoke(1);
+            _mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            _mounted.FlushEffectsForTest();
+
+            // Assert — "no interruption" where the slice did not park, or is parked still
+            var interrupted = parked && !s_listFiber.HasPendingReconcileWorkForTest();
+            Assert.That(
+                interrupted ? string.Join(", ", s_order) : "no interruption", Is.EqualTo("fallback, caught"));
         }
 
         [Test]
@@ -995,6 +1019,29 @@ namespace Velvet.Tests
             System.Threading.Thread.Sleep(SlowRenderMs);
             Hooks.UseEffect((Func<Action>)(() => throw new InvalidOperationException("boom")), Array.Empty<object>());
             return V.Label(text: "ok");
+        }
+
+        [Component(Compiler = false)]
+        private static VNode SlowRowAheadOfBoundaryListRender()
+        {
+            s_listFiber = FiberAmbientStack.Current;
+            var boundaryRow = V.Div(key: "boundary", children: new VNode[]
+            {
+                V.Component(LayoutFallbackBoundaryRender, key: "boundary"),
+            });
+            if (s_listTick == 0) return V.Fragment(children: new VNode[] { boundaryRow });
+            return V.Fragment(children: new VNode[]
+            {
+                V.Div(key: "slow", children: new VNode[] { V.Component(SlowRender, key: "slow") }),
+                boundaryRow,
+            });
+        }
+
+        [Component]
+        private static VNode SlowRender()
+        {
+            System.Threading.Thread.Sleep(SlowRenderMs);
+            return V.Label(text: "slow");
         }
 
         [Component(Compiler = false)]

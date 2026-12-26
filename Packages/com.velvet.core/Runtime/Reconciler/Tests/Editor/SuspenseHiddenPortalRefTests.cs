@@ -81,6 +81,7 @@ namespace Velvet.Tests
             Assert.That(s_outerAttaches == 1 ? whileHidden : -1, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): only the message of the assertion changed.
         [Test]
         public void Given_APortalInsideAPortalChildMountedWhileItsPrimaryIsHidden_When_TheBoundaryReveals_Then_TheInnerRefAttachesOnlyThen()
         {

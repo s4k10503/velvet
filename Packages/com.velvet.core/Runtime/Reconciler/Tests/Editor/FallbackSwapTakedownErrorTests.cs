@@ -1323,6 +1323,7 @@ namespace Velvet.Tests
                 V.Component(ThrowsInRenderWhen, throws, key: "child"));
         }
 
+        // GREEN_ON_BASE(characterization): the base reports the error once as well.
         [Test]
         public void Given_ABoundaryWhoseCatchWasGivenUpAsItsFallbackSuspended_When_ItCatchesTheErrorAgainAndItsFallbackCommits_Then_TheErrorIsReportedOnce()
         {

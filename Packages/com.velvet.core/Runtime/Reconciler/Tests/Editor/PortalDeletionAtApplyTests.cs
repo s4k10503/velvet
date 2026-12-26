@@ -328,9 +328,8 @@ namespace Velvet.Tests
             Assert.That(!attached || manipulators.ContainsKey(hovered), Is.False);
         }
 
-        // GREEN_ON_BASE(refactor): the base takes down in the walk every removal that holds a Portal, wherever its target is.
         [Test]
-        public void Given_ADeletedRowHoldingAPortalIntoAnElementInsideIt_When_TheParentStopsRenderingIt_Then_ThePortalsCleanupsRunBeforeARowAfterItRenders()
+        public void Given_ADeletedRowHoldingAPortalIntoAnElementInsideIt_When_TheParentStopsRenderingIt_Then_ThePortalsCleanupsRunAfterARowAfterItRenders()
         {
             // Arrange
             var log = new EventLog();
@@ -344,7 +343,7 @@ namespace Velvet.Tests
             _mounted.DrainForTest();
 
             // Assert
-            Assert.That(log.ToString(), Is.EqualTo("ins-x:D lay-x:D render:W="));
+            Assert.That(log.ToString(), Is.EqualTo("render:W= ins-x:D lay-x:D"));
         }
 
         [Test]

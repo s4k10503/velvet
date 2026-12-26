@@ -210,6 +210,7 @@ namespace Velvet.Tests
             mounted.Dispose();
         }
 
+        // GREEN_ON_BASE(characterization): the base ends with the range the scroll asked for as well.
         [Test]
         public void Given_AScrollThatSuspendedInAPortalRow_When_TheReadSettles_Then_TheRangeItAskedForIsShown()
         {

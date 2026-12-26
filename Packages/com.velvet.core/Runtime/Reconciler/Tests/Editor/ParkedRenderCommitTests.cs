@@ -110,6 +110,7 @@ namespace Velvet.Tests
             Assert.That(s_rows.HasPendingReconcileWorkForTest() ? -1 : Rows(), Is.EqualTo(RowCount));
         }
 
+        // GREEN_ON_BASE(characterization): the base adds the rows in the end as well.
         [Test]
         public void Given_ATransitionAnUrgentUpdateInterrupted_When_TheTransitionTierDrains_Then_TheRowsAreAdded()
         {

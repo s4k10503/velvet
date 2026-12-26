@@ -936,6 +936,7 @@ namespace Velvet.Tests
             RuntimeStateProbe.ClearPortalRegistry();
         }
 
+        // GREEN_ON_BASE(characterization): the base commits each row and the content once as well, the content ahead of the rows.
         [Test]
         public void Given_AnUnkeyedGrowThatParksBehindAPortal_When_ItResumes_Then_EachRowAndThePortalsContentCommitOnce()
         {
@@ -960,6 +961,7 @@ namespace Velvet.Tests
                 "The parked pass goes on behind the Portal");
         }
 
+        // GREEN_ON_BASE(characterization): the base commits each row and the content once as well, the content ahead of the rows.
         [Test]
         public void Given_AKeyedGrowThatParksBehindAPortal_When_ItResumes_Then_EachRowAndThePortalsContentCommitOnce()
         {

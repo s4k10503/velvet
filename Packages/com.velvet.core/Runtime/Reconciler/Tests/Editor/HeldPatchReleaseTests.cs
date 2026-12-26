@@ -26,7 +26,7 @@ namespace Velvet.Tests
         private static bool s_secondList;
         private static bool s_uppercaseRows;
         private static bool s_rowSwapsWhenClicked;
-        private static bool s_portalInRow0;
+        private static bool s_portalInLastRow;
         private static bool s_liftedRow0;
         private static int s_readerRenders;
         private static VisualElement s_portalTarget;
@@ -48,7 +48,7 @@ namespace Velvet.Tests
             s_secondList = false;
             s_uppercaseRows = false;
             s_rowSwapsWhenClicked = false;
-            s_portalInRow0 = false;
+            s_portalInLastRow = false;
             s_liftedRow0 = false;
             s_readerRenders = 0;
             s_portalTarget = new VisualElement();
@@ -76,7 +76,8 @@ namespace Velvet.Tests
             Assert.That(parked ? RowText("a0") : null, Is.EqualTo("a0:1+"));
         }
 
-        // GREEN_ON_BASE(characterization): the base held a wave's patches where the context's own reconciler had parked,
+        // GREEN_ON_BASE(characterization): the base shows an urgent update of the row at once too. It held a wave's patches
+        // where the context's own reconciler had parked,
         // and under V.Mount, the one mount that owns a context, that is the mount's wrapper, which renders no hook and is
         // scheduled on the urgent lane alone, so it never slices.
         [Test]
@@ -95,6 +96,7 @@ namespace Velvet.Tests
             Assert.That(parked ? RowText("a7") : null, Is.EqualTo("a7:0+"));
         }
 
+        // GREEN_ON_BASE(characterization): the base ends with the transition's value as well.
         [Test]
         public void Given_AParkedTransitionThatPatchedARow_When_AnotherComponentSuspendsAndTheTransitionCompletes_Then_TheRowShowsTheTransitionsValue()
         {
@@ -116,10 +118,10 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base dropped the held patches here too, but the suspend abandoned the
         // segment the list's render owned, which put row 0's props back and owed it a render, so the retry wrote it.
         [Test]
-        public void Given_ATransitionWhoseFirstSliceParkedAndWhosePortalSuspendedInItsDrain_When_TheResourceResolvesAndThePassCompletes_Then_TheRowShowsTheTransitionsValue()
+        public void Given_ATransitionWhoseFirstSliceParkedAndWhoseLastRowSuspendedInAPortal_When_TheResourceResolvesAndThePassCompletes_Then_TheRowShowsTheTransitionsValue()
         {
             // Arrange
-            s_portalInRow0 = true;
+            s_portalInLastRow = true;
             using var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
             LogAssert.Expect(LogType.Warning, new Regex(NoSuspenseBoundary));
             var parked = ParkFirstList();
@@ -282,7 +284,7 @@ namespace Velvet.Tests
             for (var i = 0; i < RowCount; i++)
             {
                 var row = V.Component(RowRender, new RowProps(props.Prefix, i, generation), key: "row");
-                var children = i == 0 && s_portalInRow0 && generation == 1
+                var children = i == RowCount - 1 && s_portalInLastRow && generation == 1
                     ? new VNode[] { row, V.Portal(s_portalTarget, new VNode[] { V.Component(ReaderRender, key: "reader") }) }
                     : new VNode[] { row };
                 var className = s_uppercaseRows && generation == 1 ? "uppercase" : null;

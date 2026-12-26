@@ -329,6 +329,7 @@ namespace Velvet.Tests
         private static VNode ResumeListHostRender()
             => V.Div(children: new VNode[] { V.Component(ResumeListRender, key: "list") });
 
+        // GREEN_ON_BASE(characterization): the base runs the effect ahead of the resumed slice as well.
         [Test]
         public void Given_APassiveEffectPendingWhileATransitionPassIsParked_When_ThePassResumes_Then_TheEffectRunsBeforeTheResumedSliceRenders()
         {

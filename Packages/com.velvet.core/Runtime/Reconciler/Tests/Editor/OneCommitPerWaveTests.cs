@@ -543,11 +543,8 @@ namespace Velvet.Tests
             return V.Label(text: "child");
         }
 
-        // GREEN_ON_BASE(characterization): the base mounts a row's Portal where the range a scroll renders ends.
-        // Making FiberRenderer.MountWork pass opensWave: true reddens it, through the assertion FiberWave.Open makes at
-        // the depth the range's bracket has raised.
         [Test]
-        public void Given_AVirtualListWhoseFirstRowHoldsAPortal_When_AScrollRendersBothRows_Then_ThePortalsChildRendersAfterBothRows()
+        public void Given_AVirtualListWhoseFirstRowHoldsAPortal_When_AScrollRendersBothRows_Then_ThePortalsChildRendersAheadOfTheSecondRow()
         {
             // Arrange — a headless mount measures no viewport, so the list renders no row until the range update.
             var root = new VisualElement();
@@ -564,7 +561,7 @@ namespace Velvet.Tests
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 100f);
 
             // Assert
-            Assert.That(string.Join(" ", s_rowLog), Is.EqualTo("render:a render:b render:portal-child"));
+            Assert.That(string.Join(" ", s_rowLog), Is.EqualTo("render:a render:portal-child render:b"));
         }
 
         // Declares the transition apart from the holder, so the render that takes the indicator down is not the

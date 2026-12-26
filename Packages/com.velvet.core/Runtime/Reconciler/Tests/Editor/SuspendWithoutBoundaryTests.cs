@@ -1097,7 +1097,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_APortalWhoseChildSuspendsAheadOfAnotherOnTheSameTarget_When_TheMountingPassEnds_Then_TheOtherPortalHasMounted()
+        public void Given_APortalWhoseChildSuspendsAheadOfAnotherOnTheSameTarget_When_TheMountingPassEnds_Then_TheTargetHoldsNeither()
         {
             // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
@@ -1110,14 +1110,15 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(NamesOf(s_portalTarget), Is.EqualTo("second-a"),
-                "The suspended Portal holds nothing, and the one queued behind it mounts as it would have");
+            Assert.That(NamesOf(s_portalTarget), Is.Empty,
+                "A render that suspends with no boundary commits nothing, the Portal beside the suspended one included");
         }
 
+        // GREEN_ON_BASE(characterization): the base ends in the same order, from a target that already held the second row.
         [Test]
         public void Given_APortalWhoseChildSuspendsAheadOfAnotherOnTheSameTarget_When_TheResourceResolves_Then_TheRetryMountsThePortalsOwnRowsAheadOfTheOthers()
         {
-            // Arrange — the other Portal's row sits where the suspended one's range starts
+            // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             s_portalTarget = new VisualElement { name = "portal-target" };
             using var mounted = V.Mount(_root, V.Component(TwoPortalsHostRender, key: "two-portals-host"));
@@ -1131,7 +1132,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(NamesOf(s_portalTarget), Is.EqualTo("first-a|child:5|second-a"),
-                "The retry builds the first Portal's rows rather than patching them onto the row of the one beside it");
+                "The retry mounts both Portals, each in the place its render gives it");
         }
 
         [Test]
@@ -1342,19 +1343,13 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AParkedPassWhoseMountedPortalChildSuspendsWithNoBoundary_When_TheResourceResolves_Then_TheHostHoldsEachRowOnceAndThePortalHoldsTheChild()
+        public void Given_ATimeSlicedPassWhoseLaterSliceSuspendsInAPortal_When_TheResourceResolves_Then_TheHostHoldsEachRowOnceAndThePortalHoldsTheChild()
         {
             // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
-            s_portalTarget = new VisualElement { name = "portal-target" };
-            s_sourceA = new VelvetTaskCompletionSource<int>();
-            using var mounted = V.Mount(_root, V.Component(ParkedListRender, key: "parked-list"));
-            var fiber = s_parkedListFiber;
-            s_parkedRowCount = 41;
-            fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
-            fiber.FlushStateWithTinyBudgetForTest();
-            var parked = fiber.HasPendingReconcileWorkForTest();
-            fiber.DrainTimeSlicedReconcileForTest();
+            var (mounted, fiber) = MountOneRowAndParkFortyOneAroundAPortal();
+            ResumeUntilThePortalsChildReads(fiber);
+            var suspended = s_parkedReads == 1;
 
             // Act
             s_sourceA.TrySetResult(5);
@@ -1362,8 +1357,9 @@ namespace Velvet.Tests
             fiber.DrainTimeSlicedReconcileForTest();
 
             // Assert
-            Assert.That((parked, _root.childCount, NamesOf(s_portalTarget)), Is.EqualTo((true, 41, "child:5")),
+            Assert.That(suspended ? $"{_root.childCount} rows, {NamesOf(s_portalTarget)}" : null, Is.EqualTo("41 rows, child:5"),
                 "The retry renders every row again, the pass given up having placed none");
+            mounted.Dispose();
         }
 
         [Test]
@@ -1836,6 +1832,7 @@ namespace Velvet.Tests
             Assert.That($"{Texts()} effects={s_wholeSiblingSetups}", Is.EqualTo("host:0|read:0 effects=0"));
         }
 
+        // GREEN_ON_BASE(characterization): the base shows nothing of a first mount that suspends either.
         [Test]
         public void Given_AFirstMountWhoseReaderSuspendsWithNoBoundary_When_ItHasRendered_Then_NothingOfItShows()
         {
@@ -1851,6 +1848,7 @@ namespace Velvet.Tests
             Assert.That($"{Texts()} effects={s_wholeSiblingSetups}", Is.EqualTo(" effects=0"));
         }
 
+        // GREEN_ON_BASE(characterization): the base ends in the same tree, having shown part of it before the read settled.
         [Test]
         public void Given_AnUpdateThatSuspendedWithNoBoundary_When_TheResourceResolves_Then_TheWholeOfItShows()
         {

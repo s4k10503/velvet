@@ -251,7 +251,7 @@ namespace Velvet.Tests
 
         #region Resume from the panel scheduler
 
-        // GREEN_ON_BASE(characterization): the base resumes a parked pass from the panel scheduler. Drop
+        // GREEN_ON_BASE(characterization): the base resumes a parked pass from the panel scheduler until the list is whole. Drop
         // `ScheduleParkedPassResume(fiber);` and the tick has nothing to run.
         [Test]
         public void Given_AParkedTransitionPassOnAPanel_When_ThePanelSchedulerTicks_Then_TheResumesCommitTheList()
@@ -274,7 +274,7 @@ namespace Velvet.Tests
             Assert.That(host.Root.childCount, Is.EqualTo(400));
         }
 
-        // GREEN_ON_BASE(characterization): the base schedules the next slice when a resume leaves work pending. Drop
+        // GREEN_ON_BASE(characterization): the base schedules a next slice each time a resume leaves work pending. Drop
         // `ScheduleNextSlice(mountPoint, fiber);` and the tick finds nothing registered by the slices before it. A
         // slice run by hand stands in for the one the parked pass's own registration would have run, so the case
         // does not also depend on that registration.
@@ -609,7 +609,7 @@ namespace Velvet.Tests
                 "The commit that completes the pass lets the effect it held run");
         }
 
-        // GREEN_ON_BASE(characterization): the base runs the effect at the earlier flush, so the click's own
+        // GREEN_ON_BASE(characterization): the base runs the effect at the earlier flush, so the urgent update's own
         // commit finds it run already. Drop the `IsHeld(entry.Pass) && roots.Exists(...)` line from TakeBatch and
         // this reddens.
         [Test]
@@ -1276,6 +1276,7 @@ namespace Velvet.Tests
             return V.Fragment(children: children);
         }
 
+        // GREEN_ON_BASE(characterization): the base reads the row's committed value as well.
         [Test]
         public void Given_AParkedKeyedListWhoseRowsCarryProviders_When_ARowPastTheParkPointReRendersAlone_Then_ItReadsItsOwnRowsCommittedProvider()
         {

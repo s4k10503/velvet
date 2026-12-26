@@ -546,6 +546,7 @@ namespace Velvet.Tests
             Assert.That(notArranged ?? _root.Q("rowA").Query<Label>().ToList()[1].text, Is.EqualTo("Av01"));
         }
 
+        // GREEN_ON_BASE(characterization): the base reads the row's own value as well.
         [Test]
         public void Given_APassParkedAfterRemovingARowAhead_When_TheSecondKeptRowsReaderRendersAlone_Then_ItReadsItsRowsValue()
         {

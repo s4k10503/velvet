@@ -50,6 +50,7 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("k0 o1"));
         }
 
+        // GREEN_ON_BASE(characterization): the base ends with both updates shown as well.
         [Test]
         public void Given_ATransitionThatCommittedPastAWaitingUpdate_When_TheReadSettles_Then_BothShow()
         {
@@ -92,6 +93,7 @@ namespace Velvet.Tests
             Assert.That($"{waiting} then {Texts()}", Is.EqualTo("pending True|k0 then caught boom|k1"));
         }
 
+        // GREEN_ON_BASE(characterization): the base keeps the committed state across the suspended transition as well.
         [Test]
         public void Given_AStateDeclaredBehindTheRead_When_ATransitionOfTheReadsKeyIsGivenUp_Then_TheStateKeepsWhatItCommitted()
         {
