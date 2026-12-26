@@ -125,8 +125,11 @@ namespace Velvet.Tests
 
         #region Child error bubbles to parent boundary
 
-        [Test]
-        public void Given_ChildErrorNoChildBoundary_When_Rendered_Then_ParentErrorElementSurfaces()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same labels.
+        [TestCase("parent-error", true, TestName = "Given_ChildErrorNoChildBoundary_When_Rendered_Then_ParentErrorElementSurfaces")]
+        [TestCase("parent-layout", false, TestName = "Given_ChildErrorNoChildBoundary_When_Rendered_Then_ParentNormalElementIsReplaced")]
+        [TestCase("child", false, TestName = "Given_ChildErrorNoChildBoundary_When_Rendered_Then_RoutesBelowBoundaryDoNotRender")]
+        public void Given_ChildErrorNoChildBoundary_When_Rendered_Then_OnlyTheParentsErrorElementRenders(string label, bool rendered)
         {
             // Arrange
             var router = BuildParentBoundaryRouter();
@@ -135,35 +138,7 @@ namespace Velvet.Tests
             using var mounted = MountWithRouter(router);
 
             // Assert
-            Assert.That(HasLabel(_root, "parent-error"), Is.True,
-                "The parent's ErrorElement catches the child loader error");
-        }
-
-        [Test]
-        public void Given_ChildErrorNoChildBoundary_When_Rendered_Then_ParentNormalElementIsReplaced()
-        {
-            // Arrange
-            var router = BuildParentBoundaryRouter();
-
-            // Act
-            using var mounted = MountWithRouter(router);
-
-            // Assert
-            Assert.That(HasLabel(_root, "parent-layout"), Is.False,
-                "The parent's normal Element is replaced by its ErrorElement at the boundary");
-        }
-
-        [Test]
-        public void Given_ChildErrorNoChildBoundary_When_Rendered_Then_RoutesBelowBoundaryDoNotRender()
-        {
-            // Arrange
-            var router = BuildParentBoundaryRouter();
-
-            // Act
-            using var mounted = MountWithRouter(router);
-
-            // Assert
-            Assert.That(HasLabel(_root, "child"), Is.False, "Routes below the boundary do not render");
+            Assert.That(HasLabel(_root, label), Is.EqualTo(rendered));
         }
 
         [Test]
@@ -199,8 +174,12 @@ namespace Velvet.Tests
 
         #region Child error caught at child boundary
 
-        [Test]
-        public void Given_ChildHasOwnBoundary_When_Rendered_Then_ParentRendersNormally()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same labels.
+        [TestCase("parent-layout", true, TestName = "Given_ChildHasOwnBoundary_When_Rendered_Then_ParentRendersNormally")]
+        [TestCase("child-error", true, TestName = "Given_ChildHasOwnBoundary_When_Rendered_Then_ChildErrorElementRendersAtChild")]
+        [TestCase("parent-error", false, TestName = "Given_ChildHasOwnBoundary_When_Rendered_Then_ParentErrorElementDoesNotFire")]
+        [TestCase("child", false, TestName = "Given_ChildHasOwnBoundary_When_Rendered_Then_ChildNormalElementIsReplaced")]
+        public void Given_ChildHasOwnBoundary_When_Rendered_Then_OnlyTheChildIsReplacedByItsErrorElement(string label, bool rendered)
         {
             // Arrange
             var router = BuildChildBoundaryRouter();
@@ -209,49 +188,7 @@ namespace Velvet.Tests
             using var mounted = MountWithRouter(router);
 
             // Assert
-            Assert.That(HasLabel(_root, "parent-layout"), Is.True,
-                "The parent renders normally because the boundary is the child, not the parent");
-        }
-
-        [Test]
-        public void Given_ChildHasOwnBoundary_When_Rendered_Then_ChildErrorElementRendersAtChild()
-        {
-            // Arrange
-            var router = BuildChildBoundaryRouter();
-
-            // Act
-            using var mounted = MountWithRouter(router);
-
-            // Assert
-            Assert.That(HasLabel(_root, "child-error"), Is.True,
-                "The child's own ErrorElement renders at the child position (no over-bubbling)");
-        }
-
-        [Test]
-        public void Given_ChildHasOwnBoundary_When_Rendered_Then_ParentErrorElementDoesNotFire()
-        {
-            // Arrange
-            var router = BuildChildBoundaryRouter();
-
-            // Act
-            using var mounted = MountWithRouter(router);
-
-            // Assert
-            Assert.That(HasLabel(_root, "parent-error"), Is.False,
-                "The parent's ErrorElement does not fire because the child caught its own error");
-        }
-
-        [Test]
-        public void Given_ChildHasOwnBoundary_When_Rendered_Then_ChildNormalElementIsReplaced()
-        {
-            // Arrange
-            var router = BuildChildBoundaryRouter();
-
-            // Act
-            using var mounted = MountWithRouter(router);
-
-            // Assert
-            Assert.That(HasLabel(_root, "child"), Is.False, "The child's normal Element is replaced by its ErrorElement");
+            Assert.That(HasLabel(_root, label), Is.EqualTo(rendered));
         }
 
         // GREEN_ON_BASE(characterization): an Outlet below the boundary already rendered nothing.
@@ -349,8 +286,11 @@ namespace Velvet.Tests
 
         #region Parent error at parent boundary
 
-        [Test]
-        public void Given_ParentErrorsWithOwnBoundary_When_Rendered_Then_ParentErrorElementRendersAtParent()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same labels.
+        [TestCase("parent-error", true, TestName = "Given_ParentErrorsWithOwnBoundary_When_Rendered_Then_ParentErrorElementRendersAtParent")]
+        [TestCase("parent-layout", false, TestName = "Given_ParentErrorsWithOwnBoundary_When_Rendered_Then_ParentNormalElementIsReplaced")]
+        [TestCase("child", false, TestName = "Given_ParentErrorsWithOwnBoundary_When_Rendered_Then_ChildBelowBoundaryDoesNotRender")]
+        public void Given_ParentErrorsWithOwnBoundary_When_Rendered_Then_OnlyTheParentsErrorElementRenders(string label, bool rendered)
         {
             // Arrange
             var router = BuildParentErrorsRouter();
@@ -359,33 +299,7 @@ namespace Velvet.Tests
             using var mounted = MountWithRouter(router);
 
             // Assert
-            Assert.That(HasLabel(_root, "parent-error"), Is.True, "The parent's ErrorElement renders at the parent's position");
-        }
-
-        [Test]
-        public void Given_ParentErrorsWithOwnBoundary_When_Rendered_Then_ParentNormalElementIsReplaced()
-        {
-            // Arrange
-            var router = BuildParentErrorsRouter();
-
-            // Act
-            using var mounted = MountWithRouter(router);
-
-            // Assert
-            Assert.That(HasLabel(_root, "parent-layout"), Is.False, "The parent's normal Element is replaced by its ErrorElement");
-        }
-
-        [Test]
-        public void Given_ParentErrorsWithOwnBoundary_When_Rendered_Then_ChildBelowBoundaryDoesNotRender()
-        {
-            // Arrange
-            var router = BuildParentErrorsRouter();
-
-            // Act
-            using var mounted = MountWithRouter(router);
-
-            // Assert
-            Assert.That(HasLabel(_root, "child"), Is.False, "The child below the boundary does not render");
+            Assert.That(HasLabel(_root, label), Is.EqualTo(rendered));
         }
 
         private Router BuildParentErrorsRouter()
@@ -411,8 +325,12 @@ namespace Velvet.Tests
 
         #region Deep child error bubbles past ancestor without boundary
 
-        [Test]
-        public void Given_DeepChildError_When_Rendered_Then_AncestorAboveBoundaryRendersNormally()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same labels.
+        [TestCase("grandparent-layout", true, TestName = "Given_DeepChildError_When_Rendered_Then_AncestorAboveBoundaryRendersNormally")]
+        [TestCase("parent-error", true, TestName = "Given_DeepChildError_When_Rendered_Then_NearestAncestorBoundaryCatchesIt")]
+        [TestCase("parent-layout", false, TestName = "Given_DeepChildError_When_Rendered_Then_BoundaryNormalElementIsReplaced")]
+        [TestCase("child", false, TestName = "Given_DeepChildError_When_Rendered_Then_RoutesBelowBoundaryDoNotRender")]
+        public void Given_DeepChildError_When_Rendered_Then_TheNearestAncestorBoundaryReplacesItsRoute(string label, bool rendered)
         {
             // Arrange
             var router = BuildDeepChainRouter();
@@ -421,47 +339,7 @@ namespace Velvet.Tests
             using var mounted = MountWithRouter(router);
 
             // Assert
-            Assert.That(HasLabel(_root, "grandparent-layout"), Is.True, "Ancestors above the boundary render normally");
-        }
-
-        [Test]
-        public void Given_DeepChildError_When_Rendered_Then_NearestAncestorBoundaryCatchesIt()
-        {
-            // Arrange
-            var router = BuildDeepChainRouter();
-
-            // Act
-            using var mounted = MountWithRouter(router);
-
-            // Assert
-            Assert.That(HasLabel(_root, "parent-error"), Is.True,
-                "The nearest ancestor errorElement (parent) catches the deep child error");
-        }
-
-        [Test]
-        public void Given_DeepChildError_When_Rendered_Then_BoundaryNormalElementIsReplaced()
-        {
-            // Arrange
-            var router = BuildDeepChainRouter();
-
-            // Act
-            using var mounted = MountWithRouter(router);
-
-            // Assert
-            Assert.That(HasLabel(_root, "parent-layout"), Is.False, "The boundary route's normal Element is replaced by its ErrorElement");
-        }
-
-        [Test]
-        public void Given_DeepChildError_When_Rendered_Then_RoutesBelowBoundaryDoNotRender()
-        {
-            // Arrange
-            var router = BuildDeepChainRouter();
-
-            // Act
-            using var mounted = MountWithRouter(router);
-
-            // Assert
-            Assert.That(HasLabel(_root, "child"), Is.False, "Routes below the boundary do not render");
+            Assert.That(HasLabel(_root, label), Is.EqualTo(rendered));
         }
 
         private Router BuildDeepChainRouter()

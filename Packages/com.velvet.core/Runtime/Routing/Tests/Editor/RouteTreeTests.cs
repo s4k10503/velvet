@@ -11,21 +11,24 @@ namespace Velvet.Tests
     {
         #region Basic matching
 
-        [Test]
-        public void Given_FlatRoutes_When_MatchingExactPath_Then_ReturnsThatRoute()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("/", "about", "/about", "about", TestName = "Given_FlatRoutes_When_MatchingExactPath_Then_ReturnsThatRoute")]
+        [TestCase("users/:id", "users/new", "/users/new", "users/new", TestName = "Given_DynamicDeclaredBeforeStatic_When_PathMatchesStatic_Then_StaticWins")]
+        [TestCase("users/:id", "users/new", "/users/42", "users/:id", TestName = "Given_DynamicAndStaticSiblings_When_PathOnlyMatchesDynamic_Then_DynamicWins")]
+        public void Given_TwoSiblingRoutes_When_Matched_Then_TheMoreSpecificMatchWins(string first, string second, string url, string expected)
         {
             // Arrange
             var tree = new RouteTree(new[]
             {
-                Route("/"),
-                Route("about"),
+                Route(first),
+                Route(second),
             });
 
             // Act
-            var result = tree.Match("/about");
+            var result = tree.Match(url);
 
             // Assert
-            Assert.That(result[0].Route.Path, Is.EqualTo("about"));
+            Assert.That(result[0].Route.Path, Is.EqualTo(expected));
         }
 
         [Test]
@@ -125,17 +128,22 @@ namespace Velvet.Tests
 
         #region Parameters
 
-        [Test]
-        public void Given_ParameterRoute_When_MatchingConcretePath_Then_ExtractsParamValue()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("avatar/:id", "/avatar/123", "id", "123", TestName = "Given_ParameterRoute_When_MatchingConcretePath_Then_ExtractsParamValue")]
+        [TestCase("users/:id", "/Users/5", "id", "5", TestName = "Given_DefaultParamRouteWithLiteralPrefix_When_PrefixCaseDiffers_Then_MatchesAndExtractsParam")]
+        [TestCase("Files/*", "/files/a.png", "*", "a.png", TestName = "Given_DefaultSplatRoute_When_LiteralPrefixCaseDiffers_Then_MatchesAndCapturesTail")]
+        [TestCase("files/*", "/files/a/b/c", "*", "a/b/c", TestName = "Given_SplatRoute_When_TailHasMultipleSegments_Then_CapturesWholeTail")]
+        [TestCase("users/:id?", "/users/42", "id", "42", TestName = "Given_OptionalParamRoute_When_ValuePresent_Then_CapturesValue")]
+        public void Given_ARouteWithAParam_When_Matched_Then_TheParamIsCaptured(string route, string url, string param, string expected)
         {
             // Arrange
-            var tree = new RouteTree(new[] { Route("avatar/:id") });
+            var tree = new RouteTree(new[] { Route(route) });
 
             // Act
-            var result = tree.Match("/avatar/123");
+            var result = tree.Match(url);
 
             // Assert
-            Assert.That(result[0].Params["id"], Is.EqualTo("123"));
+            Assert.That(result[0].Params[param], Is.EqualTo(expected));
         }
 
         [Test]
@@ -247,27 +255,19 @@ namespace Velvet.Tests
 
         #region Case sensitivity
 
-        [Test]
-        public void Given_DefaultLiteralRoute_When_QueriedWithDifferentCase_Then_Matches()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("About", "/about", TestName = "Given_DefaultLiteralRoute_When_QueriedWithDifferentCase_Then_Matches")]
+        [TestCase("About", "/About", TestName = "Given_DefaultLiteralRoute_When_QueriedWithSameCase_Then_Matches")]
+        [TestCase("Docs/intro?", "/DOCS/INTRO", TestName = "Given_DefaultOptionalLiteralRoute_When_QueriedWithDifferentCase_Then_Matches")]
+        [TestCase("docs/intro?", "/docs/intro", TestName = "Given_OptionalLiteralRoute_When_SegmentPresent_Then_Matches")]
+        [TestCase("docs/intro?", "/docs", TestName = "Given_OptionalLiteralRoute_When_SegmentAbsent_Then_Matches")]
+        public void Given_ALiteralRoute_When_QueriedWithAPathItCovers_Then_Matches(string route, string url)
         {
             // Arrange
-            var tree = new RouteTree(new[] { Route("About") });
+            var tree = new RouteTree(new[] { Route(route) });
 
             // Act
-            var result = tree.Match("/about");
-
-            // Assert
-            Assert.That(result, Is.Not.Null);
-        }
-
-        [Test]
-        public void Given_DefaultLiteralRoute_When_QueriedWithSameCase_Then_Matches()
-        {
-            // Arrange
-            var tree = new RouteTree(new[] { Route("About") });
-
-            // Act
-            var result = tree.Match("/About");
+            var result = tree.Match(url);
 
             // Assert
             Assert.That(result, Is.Not.Null);
@@ -287,19 +287,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(result, Is.Not.Null);
-        }
-
-        [Test]
-        public void Given_DefaultParamRouteWithLiteralPrefix_When_PrefixCaseDiffers_Then_MatchesAndExtractsParam()
-        {
-            // Arrange
-            var tree = new RouteTree(new[] { Route("users/:id") });
-
-            // Act
-            var result = tree.Match("/Users/5");
-
-            // Assert
-            Assert.That(result[0].Params["id"], Is.EqualTo("5"));
         }
 
         [Test]
@@ -323,32 +310,6 @@ namespace Velvet.Tests
 
             // Act
             var result = tree.Match("/About");
-
-            // Assert
-            Assert.That(result, Is.Not.Null);
-        }
-
-        [Test]
-        public void Given_DefaultSplatRoute_When_LiteralPrefixCaseDiffers_Then_MatchesAndCapturesTail()
-        {
-            // Arrange
-            var tree = new RouteTree(new[] { Route("Files/*") });
-
-            // Act
-            var result = tree.Match("/files/a.png");
-
-            // Assert
-            Assert.That(result[0].Params["*"], Is.EqualTo("a.png"));
-        }
-
-        [Test]
-        public void Given_DefaultOptionalLiteralRoute_When_QueriedWithDifferentCase_Then_Matches()
-        {
-            // Arrange
-            var tree = new RouteTree(new[] { Route("Docs/intro?") });
-
-            // Act
-            var result = tree.Match("/DOCS/INTRO");
 
             // Assert
             Assert.That(result, Is.Not.Null);
@@ -470,19 +431,6 @@ namespace Velvet.Tests
         #region Splat
 
         [Test]
-        public void Given_SplatRoute_When_TailHasMultipleSegments_Then_CapturesWholeTail()
-        {
-            // Arrange
-            var tree = new RouteTree(new[] { Route("files/*") });
-
-            // Act
-            var result = tree.Match("/files/a/b/c");
-
-            // Assert
-            Assert.That(result[0].Params["*"], Is.EqualTo("a/b/c"));
-        }
-
-        [Test]
         public void Given_SplatRoute_When_TailIsEmpty_Then_CapturesEmptyString()
         {
             // Arrange
@@ -516,19 +464,6 @@ namespace Velvet.Tests
         #endregion
 
         #region Optional
-
-        [Test]
-        public void Given_OptionalParamRoute_When_ValuePresent_Then_CapturesValue()
-        {
-            // Arrange
-            var tree = new RouteTree(new[] { Route("users/:id?") });
-
-            // Act
-            var result = tree.Match("/users/42");
-
-            // Assert
-            Assert.That(result[0].Params["id"], Is.EqualTo("42"));
-        }
 
         [Test]
         public void Given_OptionalParamRoute_When_ValueAbsent_Then_KeyIsNotCaptured()
@@ -625,32 +560,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_OptionalLiteralRoute_When_SegmentPresent_Then_Matches()
-        {
-            // Arrange
-            var tree = new RouteTree(new[] { Route("docs/intro?") });
-
-            // Act
-            var result = tree.Match("/docs/intro");
-
-            // Assert
-            Assert.That(result, Is.Not.Null);
-        }
-
-        [Test]
-        public void Given_OptionalLiteralRoute_When_SegmentAbsent_Then_Matches()
-        {
-            // Arrange
-            var tree = new RouteTree(new[] { Route("docs/intro?") });
-
-            // Act
-            var result = tree.Match("/docs");
-
-            // Assert
-            Assert.That(result, Is.Not.Null);
-        }
-
-        [Test]
         public void Given_OptionalLiteralRoute_When_SegmentAbsent_Then_TheBaseIsThePathTheUrlHeld()
         {
             // Arrange — the base is what a relative navigation resolves against, so a segment the URL
@@ -699,40 +608,6 @@ namespace Velvet.Tests
         #endregion
 
         #region Ranking by specificity
-
-        [Test]
-        public void Given_DynamicDeclaredBeforeStatic_When_PathMatchesStatic_Then_StaticWins()
-        {
-            // Arrange
-            var tree = new RouteTree(new[]
-            {
-                Route("users/:id"),
-                Route("users/new"),
-            });
-
-            // Act
-            var result = tree.Match("/users/new");
-
-            // Assert
-            Assert.That(result[0].Route.Path, Is.EqualTo("users/new"));
-        }
-
-        [Test]
-        public void Given_DynamicAndStaticSiblings_When_PathOnlyMatchesDynamic_Then_DynamicWins()
-        {
-            // Arrange
-            var tree = new RouteTree(new[]
-            {
-                Route("users/:id"),
-                Route("users/new"),
-            });
-
-            // Act
-            var result = tree.Match("/users/42");
-
-            // Assert
-            Assert.That(result[0].Route.Path, Is.EqualTo("users/:id"));
-        }
 
         [Test]
         public void Given_DynamicAndStaticSiblings_When_PathOnlyMatchesDynamic_Then_CapturesParam()

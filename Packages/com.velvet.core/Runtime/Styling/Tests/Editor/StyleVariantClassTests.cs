@@ -313,37 +313,18 @@ namespace Velvet.Tests
             Assert.That((key, value), Is.EqualTo(("expr", "a=b")));
         }
 
-        [Test]
-        public void Given_StateVariant_When_Parsed_Then_IsNotAttribute()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("hover:bg-mark", TestName = "Given_StateVariant_When_Parsed_Then_IsNotAttribute")]
+        // has-[:checked]: is a sibling bracket variant but a different namespace; it must not be claimed here.
+        [TestCase("has-[:checked]:bg-mark", TestName = "Given_HasVariant_When_Parsed_Then_IsNotAttribute")]
+        // The ']' is the last character, so there is no payload after the variant ':'.
+        [TestCase("data-[state=open]:", TestName = "Given_DataWithEmptyPayload_When_Parsed_Then_IsNotClaimed")]
+        // A leading '=' means an empty key, which is rejected.
+        [TestCase("data-[=open]:bg-mark", TestName = "Given_DataWithEmptyKey_When_Parsed_Then_IsNotClaimed")]
+        [TestCase("data-[]:bg-mark", TestName = "Given_DataWithEmptyBracket_When_Parsed_Then_IsNotClaimed")]
+        public void Given_ATokenThatIsNoAttributeVariant_When_Parsed_Then_IsNotClaimed(string className)
         {
-            Assert.That(StyleAttributeVariantClass.IsAttribute("hover:bg-mark"), Is.False);
-        }
-
-        [Test]
-        public void Given_HasVariant_When_Parsed_Then_IsNotAttribute()
-        {
-            // has-[:checked]: is a sibling bracket variant but a different namespace; it must not be claimed here.
-            Assert.That(StyleAttributeVariantClass.IsAttribute("has-[:checked]:bg-mark"), Is.False);
-        }
-
-        [Test]
-        public void Given_DataWithEmptyPayload_When_Parsed_Then_IsNotClaimed()
-        {
-            // The ']' is the last character, so there is no payload after the variant ':'.
-            Assert.That(StyleAttributeVariantClass.IsAttribute("data-[state=open]:"), Is.False);
-        }
-
-        [Test]
-        public void Given_DataWithEmptyKey_When_Parsed_Then_IsNotClaimed()
-        {
-            // A leading '=' means an empty key, which is rejected.
-            Assert.That(StyleAttributeVariantClass.IsAttribute("data-[=open]:bg-mark"), Is.False);
-        }
-
-        [Test]
-        public void Given_DataWithEmptyBracket_When_Parsed_Then_IsNotClaimed()
-        {
-            Assert.That(StyleAttributeVariantClass.IsAttribute("data-[]:bg-mark"), Is.False);
+            Assert.That(StyleAttributeVariantClass.IsAttribute(className), Is.False);
         }
 
         [Test]
@@ -417,31 +398,17 @@ namespace Velvet.Tests
             Assert.That(payload, Is.EqualTo("bg-mark"));
         }
 
-        [Test]
-        public void Given_HasHover_When_Parsed_Then_IsNotClaimed()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("hover:bg-mark", TestName = "Given_StateVariant_When_Parsed_Then_IsNotHas")]
+        // :hover is intentionally unsupported (no reliable descendant-hover signal without per-frame
+        // pointer hit-testing), so the token does not parse.
+        [TestCase("has-[:hover]:bg-mark", TestName = "Given_HasHover_When_Parsed_Then_IsNotClaimed")]
+        // The ']' is the last character, so there is no payload after the variant ':'.
+        [TestCase("has-[:checked]:", TestName = "Given_HasWithEmptyPayload_When_Parsed_Then_IsNotClaimed")]
+        [TestCase("has-[]:bg-mark", TestName = "Given_HasWithEmptySelector_When_Parsed_Then_IsNotClaimed")]
+        public void Given_ATokenThatIsNoHasVariant_When_Parsed_Then_IsNotClaimed(string className)
         {
-            // :hover is intentionally unsupported (no reliable descendant-hover signal without per-frame
-            // pointer hit-testing), so the token does not parse.
-            Assert.That(StyleHasVariantClass.IsHas("has-[:hover]:bg-mark"), Is.False);
-        }
-
-        [Test]
-        public void Given_StateVariant_When_Parsed_Then_IsNotHas()
-        {
-            Assert.That(StyleHasVariantClass.IsHas("hover:bg-mark"), Is.False);
-        }
-
-        [Test]
-        public void Given_HasWithEmptyPayload_When_Parsed_Then_IsNotClaimed()
-        {
-            // The ']' is the last character, so there is no payload after the variant ':'.
-            Assert.That(StyleHasVariantClass.IsHas("has-[:checked]:"), Is.False);
-        }
-
-        [Test]
-        public void Given_HasWithEmptySelector_When_Parsed_Then_IsNotClaimed()
-        {
-            Assert.That(StyleHasVariantClass.IsHas("has-[]:bg-mark"), Is.False);
+            Assert.That(StyleHasVariantClass.IsHas(className), Is.False);
         }
 
         [Test]
@@ -526,51 +493,22 @@ namespace Velvet.Tests
             Assert.That(payload, Is.EqualTo("flex-row"));
         }
 
-        [Test]
-        public void Given_StateVariant_When_Parsed_Then_IsNotSupports()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("hover:bg-mark", TestName = "Given_StateVariant_When_Parsed_Then_IsNotSupports")]
+        // data-[..]: is a sibling bracket variant but a different prefix; it must not be claimed here.
+        [TestCase("data-[state=open]:bg-mark", TestName = "Given_AttributeVariant_When_Parsed_Then_IsNotSupports")]
+        // The ']' is the last character, so there is no payload after the variant ':'.
+        [TestCase("supports-[display:flex]:", TestName = "Given_SupportsWithEmptyPayload_When_Parsed_Then_IsNotClaimed")]
+        // The bracket holds a bare token with no property:value ':', so the declaration is malformed.
+        [TestCase("supports-[flex]:bg-mark", TestName = "Given_SupportsWithNoDeclarationColon_When_Parsed_Then_IsNotClaimed")]
+        // A leading ':' inside the bracket means an empty property, which is rejected.
+        [TestCase("supports-[:flex]:bg-mark", TestName = "Given_SupportsWithEmptyProperty_When_Parsed_Then_IsNotClaimed")]
+        // A trailing ':' inside the bracket (declaration "display:") means an empty value, rejected.
+        [TestCase("supports-[display:]:bg-mark", TestName = "Given_SupportsWithEmptyValue_When_Parsed_Then_IsNotClaimed")]
+        [TestCase("supports-[]:bg-mark", TestName = "Given_SupportsWithEmptyBracket_When_Parsed_Then_IsNotClaimed")]
+        public void Given_ATokenThatIsNoSupportsVariant_When_Parsed_Then_IsNotClaimed(string className)
         {
-            Assert.That(StyleSupportsVariantClass.IsSupports("hover:bg-mark"), Is.False);
-        }
-
-        [Test]
-        public void Given_AttributeVariant_When_Parsed_Then_IsNotSupports()
-        {
-            // data-[..]: is a sibling bracket variant but a different prefix; it must not be claimed here.
-            Assert.That(StyleSupportsVariantClass.IsSupports("data-[state=open]:bg-mark"), Is.False);
-        }
-
-        [Test]
-        public void Given_SupportsWithEmptyPayload_When_Parsed_Then_IsNotClaimed()
-        {
-            // The ']' is the last character, so there is no payload after the variant ':'.
-            Assert.That(StyleSupportsVariantClass.IsSupports("supports-[display:flex]:"), Is.False);
-        }
-
-        [Test]
-        public void Given_SupportsWithNoDeclarationColon_When_Parsed_Then_IsNotClaimed()
-        {
-            // The bracket holds a bare token with no property:value ':', so the declaration is malformed.
-            Assert.That(StyleSupportsVariantClass.IsSupports("supports-[flex]:bg-mark"), Is.False);
-        }
-
-        [Test]
-        public void Given_SupportsWithEmptyProperty_When_Parsed_Then_IsNotClaimed()
-        {
-            // A leading ':' inside the bracket means an empty property, which is rejected.
-            Assert.That(StyleSupportsVariantClass.IsSupports("supports-[:flex]:bg-mark"), Is.False);
-        }
-
-        [Test]
-        public void Given_SupportsWithEmptyValue_When_Parsed_Then_IsNotClaimed()
-        {
-            // A trailing ':' inside the bracket (declaration "display:") means an empty value, rejected.
-            Assert.That(StyleSupportsVariantClass.IsSupports("supports-[display:]:bg-mark"), Is.False);
-        }
-
-        [Test]
-        public void Given_SupportsWithEmptyBracket_When_Parsed_Then_IsNotClaimed()
-        {
-            Assert.That(StyleSupportsVariantClass.IsSupports("supports-[]:bg-mark"), Is.False);
+            Assert.That(StyleSupportsVariantClass.IsSupports(className), Is.False);
         }
 
         // GREEN_ON_BASE(characterization): the base reads a floor or ceiling on a default breakpoint outside a scope too.
