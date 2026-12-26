@@ -43,8 +43,8 @@ inherited colour is read when the element's shadow is drawn.
 The presets are Tailwind v4's `--shadow-*` and `--inset-shadow-*` theme values. An `inset-shadow-*`, an
 `inset-ring-*` and a `shadow-*` on one element are all drawn, listed in that order, and each `-none` (or
 `inset-ring-0`) removes its own family's layers alone. A layer of a bracketed shadow without a colour is drawn in
-`currentColor`. A negative blur, a percentage, or any layer that does not read rejects the whole bracket, as the
-browser drops a `box-shadow` value it cannot read.
+`currentColor`. A negative blur, a percentage, or any layer that does not read rejects the whole bracket; what a rejected one takes with it is in
+[styling-arbitrary-lengths.md](styling-arbitrary-lengths.md#a-rejected-value).
 
 A colour class, a `/N` and a `-inherit` reach a layer of a bracket only where Tailwind writes the colour variable
 into it: a layer holding a colour, or two lengths and at most one other part. A length Tailwind does not read as one

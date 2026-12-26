@@ -201,7 +201,7 @@ See [react-migration.md §2](Packages/com.velvet.core/Documentation~/react-migra
 ## Design philosophy
 
 "Names match but behaviour does not" is treated as a trap to avoid: drift is resolved toward React.
-See the [package README](Packages/com.velvet.core/README.md#design-philosophy) for the full rationale,
+See the [design philosophy guide](Packages/com.velvet.core/Documentation~/design-philosophy.md) for the full rationale,
 when Velvet does deviate, and what it intentionally does not do.
 
 ## Documentation

@@ -168,14 +168,12 @@ ends, the filter its layers compose, variant layers included, is written at once
 shows again until it ends. This is CSS's order: a transition applies only while no animation runs on the property,
 and an animation's start or end starts no transition.
 
-> **`transition-filter` does not combine with another `transition-*` utility.** They all set the
-> same `transition-property`, and at equal specificity the one Tailwind emits later, which the bundled
-> sheet declares later, wins outright rather than merging — `transition-filter transition-opacity`
+> **`transition-filter` does not combine with another `transition-*` utility.** One of them
+> wins outright ([motion.md](motion.md) owns the order) — `transition-filter transition-opacity`
 > resolves to the opacity list, which silently takes filter changes back to instant. Note also that pinning the property
 > means `transition-filter` transitions *only* `filter`: the element's colours, transforms and
 > geometry stop transitioning, which is what CSS does too. Put the other properties' transitions on a
-> different element, or hand-author a `transition-property` naming `filter` alongside them, in a stylesheet
-> that loads after the bundled utilities so it wins the cascade.
+> different element.
 
 Both animators interpolate the filter list by the CSS rule: functions pair by position, and a filter added or
 removed at the **end** of the list fades in from, or out to, its neutral value — `contrast` from and to `1` under
