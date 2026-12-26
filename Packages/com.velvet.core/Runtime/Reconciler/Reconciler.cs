@@ -685,6 +685,7 @@ namespace Velvet
             _childReconciler.CollectParkedCreations(created);
             _childReconciler.DiscardPendingIndexedState();
             _childReconciler.DiscardPendingKeyedState();
+            _childReconciler.DropBoundaryReproductionsOwedByThisPark();
         }
 
         // Releases elements a discarded pass created, with the components mounted under them.

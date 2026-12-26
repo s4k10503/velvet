@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -909,6 +910,25 @@ namespace Velvet.Tests
             Assert.That(
                 (firstParked, secondParked, PresenceParentNamesOf(ctx)),
                 Is.EqualTo((true, true, "first")));
+        }
+
+        [Test]
+        public void Given_AParkedDiffThatRemovedAPresenceFromAnInnerContainer_When_AFreshPassDiscardsIt_Then_ItsEntryStays()
+        {
+            // Arrange — the first slice walks the inner container, whose presence leaves it, and parks on the rows.
+            using var reconciler = new Reconciler();
+            var first = new VisualElement { name = "first" };
+            var committed = Rows("row-").Prepend(V.Div(name: "inner", children: new VNode[] { Presence("a") })).ToArray();
+            reconciler.Reconcile(first, Array.Empty<VNode>(), committed, frameBudgetMs: 0);
+            var removing = Rows("moved-").Prepend(V.Div(name: "inner")).ToArray();
+            reconciler.Reconcile(first, committed, removing, frameBudgetMs: 0.001);
+            var parked = reconciler.HasPendingWork;
+
+            // Act
+            reconciler.Reconcile(new VisualElement(), Array.Empty<VNode>(), new VNode[] { V.Label() });
+
+            // Assert — null where nothing parked, which the expected value cannot equal.
+            Assert.That(parked ? PresenceParentNamesOf(reconciler.Context) : null, Is.EqualTo("inner"));
         }
 
         // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.

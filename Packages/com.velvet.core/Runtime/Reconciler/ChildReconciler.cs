@@ -800,6 +800,9 @@ namespace Velvet
             _ctx.BufferPool.ReturnOldSlotOccupants(state.OldOccupants);
         }
 
+        // A discarded park runs none of the removals it owed, so the next park's settle must not find them.
+        internal void DropBoundaryReproductionsOwedByThisPark() => _boundaryOwedByThisPark.Clear();
+
         // The elements a parked keyed diff created and has yet to record an insert for.
         internal void CollectParkedCreations(HashSet<VisualElement> into)
         {

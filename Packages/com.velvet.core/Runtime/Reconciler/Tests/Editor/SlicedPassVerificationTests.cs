@@ -203,23 +203,23 @@ namespace Velvet.Tests
             Assert.That(_reconciler.HasPendingWork ? _drifts : -1, Is.Zero);
         }
 
-        // GREEN_ON_BASE(characterization): the base has compared and dropped the container by the end of the slice.
-        // Take the kept containers back at every pass's end and the ticker's pass compares them.
         [Test]
-        public void Given_AParkedComponentPassWhoseContainerDrifted_When_ASiblingRendersBetweenSlices_Then_TheDriftIsNotYetReported()
+        public void Given_AParkedComponentPassWhoseContainerDrifted_When_ASiblingRendersBetweenSlices_Then_ThePassCommitsFirstAndReportsTheDrift()
         {
             // Arrange
             _mounted = V.Mount(_root, V.Component(RowsBesideATicker, key: "both"));
             var fiber = ParkAComponentWhileAppending();
             MoveAnInteriorRow(_root);
+            var parked = fiber.HasPendingReconcileWorkForTest();
+            LogAssert.Expect(LogType.Assert, new Regex(Drift));
             Application.logMessageReceived += CountDrift;
 
             // Act
             s_tickerFiber.ScheduleRerenderForTest(FiberUpdatePriority.Normal);
             FiberWorkLoop.FlushState(s_tickerFiber);
 
-            // Assert
-            Assert.That(fiber.HasPendingReconcileWorkForTest() ? _drifts : -1, Is.Zero);
+            // Assert — -1 where nothing parked, which the expected value cannot equal.
+            Assert.That(parked ? _drifts : -1, Is.EqualTo(1));
         }
 
         [Test]
