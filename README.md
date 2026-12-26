@@ -22,6 +22,9 @@ UI Toolkit moved Unity's UI off GameObjects. The code around it still tends to s
 elements: find one, change it, and remember every other place that has to change with it. React
 turned that around on the web, and Velvet does the same here: start from the state.
 
+<details>
+<summary><b>The same screen, written both ways</b></summary>
+
 Written against the elements, each change to the data also has to repair the screen:
 
 ```csharp
@@ -55,10 +58,15 @@ public static VNode Render()
 }
 ```
 
+</details>
+
 ### Coming from MVP, MVVM or Rx
 
 Part of what these patterns do in Unity is carry state to a screen that exists separately from it. A
 component is computed from the state, so that part of the work goes away:
+
+<details>
+<summary><b>What each pattern's work becomes, and what to keep</b></summary>
 
 | Today | In Velvet |
 |---|---|
@@ -69,6 +77,8 @@ component is computed from the state, so that part of the work goes away:
 What they are good at besides that still applies. Keep rules that are not about the screen in plain C#
 classes and stores, where they can be tested without a UI. Keep Rx where timing is the problem, such as
 combining or throttling events, and write the result to a store or read it with `UseSyncExternalStore`.
+
+</details>
 
 ### Why Velvet — who it's for
 
@@ -200,6 +210,9 @@ for the complete hook-by-hook mapping (all of `UseReducer` / `UseLayoutEffect` /
 `UseInsertionEffect` / `UseMemo` / `UseTransition` / `UseDeferredValue` / `UseOptimistic` /
 `UseId` / `UseImperativeHandle` / `UseSyncExternalStore`, plus semantic-difference notes):
 
+<details>
+<summary><b>A sample of the hooks, and the ones React itself does not have</b></summary>
+
 | React | Velvet |
 |-------|--------|
 | `useState` | `UseState` |
@@ -214,10 +227,15 @@ data-fetching cases the React ecosystem usually hands to third-party libraries �
 `UseMutation` (react-query-style async-mutation lifecycle), and `UseQuery` / `UseSuspenseQuery` (react-query-style cached
 queries over a `QueryClient`).
 
+</details>
+
 ### Store (Zustand-style)
 
 A `Store<T>` holds immutable state and notifies subscribers on change. `UseStore` binds a component
 to a selected slice, re-rendering only when that slice changes:
+
+<details>
+<summary><b>A counter store and a component that reads it</b></summary>
 
 ```csharp
 public sealed record CounterState(int Count);
@@ -237,9 +255,14 @@ VNode CounterApp(CounterStore store) =>
     });
 ```
 
+</details>
+
 ### Utility-first styling
 
 Styling is composed entirely from utility classes — no per-component USS files.
+
+<details>
+<summary><b>What the styling covers: variants, container queries, transforms and transitions</b></summary>
 
 - **StyleUtilities** — utility classes shipped with the package.
 - **`StyleClassNames.Class`** — conditional class composition.
@@ -248,6 +271,8 @@ Styling is composed entirely from utility classes — no per-component USS files
 - **Variants** — Tailwind-style prefixes: state (`hover:` / `focus:` / `active:` / `checked:`), theme (`dark:`), responsive (`sm:` / `md:` / `lg:` / `xl:` / `2xl:`), relational (`group-` / `peer-`), and stacked (`dark:hover:`, order-independent). See [styling-variants.md](Packages/com.velvet.core/Documentation~/styling-variants.md).
 - **Container queries** — `@container` (apply via `VelvetResponsive.ContainerClass`; `@container/name` to name it) marks an element a query container, and its descendants' `@sm:` … `@7xl:`, `@min-*:` and `@max-*:` variants (`@md/name:` for a named one) evaluate against **that** element's width, as in Tailwind v4. `sm:` … `2xl:` always measure the viewport. Toggling the marker in a `className` re-points descendants that are already attached.
 - **Transforms & transitions** — `scale-*` / `translate-*` / `rotate-*`, `transition-*` / `duration-*` / `ease-*`. The transform utilities write the `translate` / `scale` / `rotate` properties, and `transition-transform` transitions all three together, as CSS's `transition-property: transform` does. UI Toolkit's transition of a property it can only switch, such as `flex-direction`, on an element Velvet renders is cancelled at the panel's next animation update unless `transition-discrete` applies ([motion.md](Packages/com.velvet.core/Documentation~/motion.md#discrete-properties-transition-discrete)).
+
+</details>
 
 ### Animation (Framer Motion)
 
@@ -303,12 +328,17 @@ See [Packages/com.velvet.core/README.md](Packages/com.velvet.core/README.md#desi
 the full rationale — the three pillars, and what Velvet intentionally does not do (no new UXML/USS
 authoring, no runtime-object control).
 
+<details>
+<summary><b>Writing children without JSX</b></summary>
+
 **Children without JSX.** A child list is a C# array, so a long-form factory takes
 `children: new VNode?[] { ... }`. The shorthand overloads take their children as `params` arguments
 instead, with no array written out: `V.Div`, `V.Button`, `V.ScrollView` and `V.Custom<T>` after a
 class string, and `V.Fragment(a, b)` for `<>{a}{b}</>`. Deep nesting is split the way it is in React:
 extract each section into its own `[Component]` (or a private `static VNode` helper) so the entry
 render lists sections instead of nesting them.
+
+</details>
 
 ## Documentation
 
@@ -325,6 +355,9 @@ Framework documentation ships with the package under
 
 This repository is the **development project** for Velvet — a minimal Unity project that embeds the
 package so it can be developed and tested in isolation.
+
+<details>
+<summary><b>The folders, what is published, and how to develop</b></summary>
 
 ```
 .
@@ -356,6 +389,8 @@ framework's internal test harness is not a shipped deliverable.
 To develop: install Unity 6000.3.23f1, open this repository as a Unity project, and edit the
 embedded package in place under `Packages/com.velvet.core/`. Run the test suites from
 **Window ▸ General ▸ Test Runner**.
+
+</details>
 
 ## Status & contributing
 
