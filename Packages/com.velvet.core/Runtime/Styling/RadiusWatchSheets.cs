@@ -197,7 +197,7 @@ namespace Velvet
                 if (!s_reported)
                 {
                     s_reported = true;
-                    Debug.LogWarning($"Velvet could not derive a watch sheet from '{source.name}', so a radius that arrives there without a size change waits for the next one, and the first transition it starts for a property UI Toolkit can only switch lands an update late: {exception.Message}");
+                    Debug.LogWarning($"Velvet could not derive a radius watch sheet from '{source.name}', so a radius that arrives there without a size change waits for the next one, and the first transition it starts for a property UI Toolkit can only switch lands an update late: {exception.Message}");
                 }
             }
             return derived.Sheet;

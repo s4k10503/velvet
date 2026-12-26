@@ -739,18 +739,21 @@ namespace Velvet.Tests
         [Test]
         public void Given_AnElementOnlyAnApplicationRuleTimes_When_ItsJustifyContentClassFirstChanges_Then_ItHearsNoTransitionEventForIt()
         {
-            // Arrange
+            // Arrange — opacity changes on a second element, since a run event of the first one's own for another property
+            // can have it watched ahead of justify-content's.
             AttachSheet(AppTimed);
-            var element = Mounted("app-justify justify-start opacity-100");
-            var heard = On(element);
-            Swap(element, ("justify-start", "justify-end"), ("opacity-100", "opacity-0"));
+            var element = Mounted("app-justify justify-start");
+            var fading = Mounted("app-justify opacity-100");
+            var (heard, control) = (On(element), On(fading));
+            Swap(element, "justify-start", "justify-end");
+            Swap(fading, "opacity-100", "opacity-0");
 
             // Act
             RunAQuarterSecond(element);
             RunAQuarterSecond(element);
 
-            // Assert — -1 where it heard none for opacity either.
-            Assert.That(heard.Opacity > 0 ? heard.Justify : -1, Is.EqualTo(0));
+            // Assert — -1 where the second element heard no event of its transition.
+            Assert.That(control.Opacity > 0 ? heard.Justify : -1, Is.EqualTo(0));
         }
 
         [Test]
@@ -787,11 +790,11 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ATextChildATypeRuleTimes_When_ItsJustifyContentClassFirstChanges_Then_TheStylePassThatRestylesItLandsTheNewValue()
+        public void Given_ATextChildOnlyAnApplicationRuleTimes_When_ItsJustifyContentClassFirstChanges_Then_TheStylePassThatRestylesItLandsTheNewValue()
         {
             // Arrange — a fresh label, since one out of the pool can still be watched by the radius fit.
             VNodePoolTestAccess.ClearLabelPoolForTest();
-            AttachSheet("Label { transition-property: justify-content, opacity; transition-duration: 1s; }");
+            AttachSheet(".velvet-label { transition-property: justify-content, opacity; transition-duration: 1s; }");
             var root = NewRoot();
             Mount(root, V.Div(children: new VNode[] { V.Text("text") }));
             var label = Attached(root.Q<Label>());
