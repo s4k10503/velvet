@@ -861,7 +861,7 @@ namespace Velvet
             // swap names on neither side (see Resolve's own doc).
             var restingTranslate = element.style.translate.value;
             var context = ReadSlotContext(element, fromClasses, toClasses);
-            var slots = context ?? MotionSlotContext.ReadImportant(element, fromClasses, toClasses);
+            var slots = context ?? MotionSlotContext.ReadImportant(element, fromClasses, toClasses, Context);
             slots.ForExit = isExit;
             slots.RestingSkew = RestingSkew(element);
             var plan = MotionSpringClassParser.ResolveResting(fromClasses, toClasses, restingTranslate, slots);
@@ -1128,7 +1128,7 @@ namespace Velvet
             // names on neither side rests at the element's own current inline translate rather than snapping to 0.
             var restingTranslate = element.style.translate.value;
             var context = ReadSlotContext(element, planFrom, planTo);
-            var slots = context ?? MotionSlotContext.ReadImportant(element, planFrom, planTo);
+            var slots = context ?? MotionSlotContext.ReadImportant(element, planFrom, planTo, Context);
             slots.ForExit = play.IsExit;
             slots.RestingSkew = RestingSkew(element);
             var plan = MotionSpringClassParser.ResolveResting(planFrom, planTo, restingTranslate, slots);
@@ -1566,6 +1566,7 @@ namespace Velvet
         private void HandOver(VisualElement element, PendingAnimation held, MotionSpringClassParser.SpringPlan plan,
             MotionSpringClassParser.SpringPlan start, string[]? fromClasses, string[]? toClasses)
         {
+            using var themeScope = StyleThemeTokens.Use(Context, element);
             var named = FiberNodePatcher.LonghandsOf(fromClasses ?? Array.Empty<string>())
                 .Union(FiberNodePatcher.LonghandsOf(toClasses ?? Array.Empty<string>()));
             if (held.Spring != null)
@@ -1644,7 +1645,7 @@ namespace Velvet
         internal MotionSlotContext SlotContext(VisualElement element, string[]? fromClasses, string[]? toClasses)
         {
             var slots = ReadSlotContext(element, fromClasses, toClasses)
-                ?? MotionSlotContext.ReadImportant(element, fromClasses, toClasses);
+                ?? MotionSlotContext.ReadImportant(element, fromClasses, toClasses, Context);
             slots.RestingSkew = RestingSkew(element);
             return slots;
         }
@@ -1679,7 +1680,7 @@ namespace Velvet
         // inherit no native velocity; SlotContext stands ReadImportant's in for it in the plan alone.
         private MotionSlotContext? ReadSlotContext(VisualElement element, string[]? fromClasses, string[]? toClasses)
             => MotionSlotContext.Read(element, fromClasses, toClasses, slot => DrivenByRunningPlay(element, slot),
-                slot => DrivenByLivePlay(element, slot));
+                slot => DrivenByLivePlay(element, slot), Context);
 
         // A held play counts, so the slots it holds read as its values rather than as resting inline holders.
         private bool DrivenByRunningPlay(VisualElement element, ArbitraryProperty slot)

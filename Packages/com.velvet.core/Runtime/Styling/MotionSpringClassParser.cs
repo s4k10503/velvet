@@ -235,9 +235,12 @@ namespace Velvet
         internal static SpringPlan ResolveResting(string[]? fromClasses, string[]? toClasses, Translate restingTranslate,
             MotionSlotContext? context = null)
         {
-            var written = WrittenBy(fromClasses).Union(WrittenBy(toClasses));
-            var from = Scan(fromClasses, context, written);
-            var to = Scan(toClasses, context, written);
+            using var themeScope = context != null ? context.UseTheme() : StyleThemeTokens.Use(null);
+            var fromTokens = Tokens(fromClasses, context);
+            var toTokens = Tokens(toClasses, context);
+            var written = WrittenBy(fromTokens).Union(WrittenBy(toTokens));
+            var from = Scan(fromTokens, context, written);
+            var to = Scan(toTokens, context, written);
 
             var reading = context is { Attached: true } ? context : null;
             var plan = new SpringPlan();
@@ -246,9 +249,38 @@ namespace Velvet
             PairTranslate(in from, in to, restingTranslate, reading, ref plan);
             plan.Scale = PairAxis(in from, in to, ArbitraryProperty.Scale, 1f, reading, out _);
             plan.Rotate = PairAxis(in from, in to, ArbitraryProperty.Rotate, 0f, reading, out _);
-            PairScaleAxes(fromClasses, toClasses, context, reading, ref plan);
+            PairScaleAxes(fromTokens, toTokens, context, reading, ref plan);
             PairSkew(fromClasses, toClasses, context, ref plan);
             return plan;
+        }
+
+        // The classes of one side as the element's theme reads them. The place each carries is the one in Tailwind's
+        // order, not the position written: two inline tokens of one property settle as the mounted element settles them
+        // (StyleInlineSheetOrder).
+        private static List<MotionPoseToken> Tokens(string[]? classes, MotionSlotContext? context)
+        {
+            var tokens = new List<MotionPoseToken>();
+            if (classes == null)
+            {
+                return tokens;
+            }
+            var places = StyleRuleOrder.OrdinalsOf(classes, out var generals);
+            for (var i = 0; i < classes.Length; i++)
+            {
+                if (string.IsNullOrEmpty(classes[i]))
+                {
+                    continue;
+                }
+                if (context == null)
+                {
+                    tokens.Add(new MotionPoseToken(classes[i], classes[i], places[i]));
+                }
+                else
+                {
+                    context.AddTokens(classes[i], places[i], generals?[i] ?? places[i], tokens);
+                }
+            }
+            return tokens;
         }
 
         // The skew channels of a swap. An axis neither side writes rests where it is; one a side writes runs between
@@ -638,9 +670,9 @@ namespace Velvet
             }
         }
 
-        private static bool TryReadScale(string[]? swapClasses, MotionSlotContext? context, out ScaleReading reading)
+        private static bool TryReadScale(List<MotionPoseToken> swapTokens, MotionSlotContext? context, out ScaleReading reading)
         {
-            var holders = new ScaleHolders(CollectImportantClasses(swapClasses ?? Array.Empty<string>(), context));
+            var holders = new ScaleHolders(CollectImportantClasses(swapTokens, context));
             if (context != null)
             {
                 foreach (var cls in context.RestingClasses())
@@ -651,13 +683,9 @@ namespace Velvet
                     }
                 }
             }
-            if (swapClasses != null)
+            foreach (var token in swapTokens)
             {
-                var places = StyleRuleOrder.OrdinalsOf(swapClasses);
-                for (var i = 0; i < swapClasses.Length; i++)
-                {
-                    holders.Add(swapClasses[i], places[i], swapped: true);
-                }
+                holders.Add(token.Class, token.Place, swapped: true);
             }
             reading = holders.Any ? holders.Read() : default;
             return holders.Any;
@@ -665,11 +693,11 @@ namespace Velvet
 
         // Replaces the uniform scale channel with an x and a y one where a side names an axis of its own. The sides
         // are read here rather than through the slot claims, which keep one winner per slot.
-        private static void PairScaleAxes(string[]? fromClasses, string[]? toClasses, MotionSlotContext? context,
-            MotionSlotContext? reading, ref SpringPlan plan)
+        private static void PairScaleAxes(List<MotionPoseToken> fromTokens, List<MotionPoseToken> toTokens,
+            MotionSlotContext? context, MotionSlotContext? reading, ref SpringPlan plan)
         {
-            var hasFrom = TryReadScale(fromClasses, context, out var from);
-            var hasTo = TryReadScale(toClasses, context, out var to);
+            var hasFrom = TryReadScale(fromTokens, context, out var from);
+            var hasTo = TryReadScale(toTokens, context, out var to);
             if (!(from.PerAxis || to.PerAxis))
             {
                 return;
@@ -796,38 +824,31 @@ namespace Velvet
 
         private static bool IsSubset(StyleLonghandSet part, StyleLonghandSet whole) => part.Union(whole) == whole;
 
-        private static StyleLonghandSet WrittenBy(string[]? classes)
+        private static StyleLonghandSet WrittenBy(List<MotionPoseToken> tokens)
         {
             var written = StyleLonghandSet.Empty;
-            if (classes == null) return written;
-            for (var i = 0; i < classes.Length; i++)
+            foreach (var token in tokens)
             {
-                if (!string.IsNullOrEmpty(classes[i]) && TryRank(classes[i], i, out var token))
+                if (TryRank(token.Class, token.Place, out var ranked))
                 {
-                    written = written.Union(token.Written);
+                    written = written.Union(ranked.Written);
                 }
             }
             return written;
         }
 
-        private static SideScan Scan(string[]? classes, MotionSlotContext? context, StyleLonghandSet written)
+        private static SideScan Scan(List<MotionPoseToken> tokens, MotionSlotContext? context, StyleLonghandSet written)
         {
             var claims = s_claims;
             Array.Clear(claims, 0, claims.Length);
-            var importantClasses = CollectImportantClasses(classes ?? Array.Empty<string>(), context);
+            var importantClasses = CollectImportantClasses(tokens, context);
             if (context != null)
             {
                 ClaimResting(context, claims, in importantClasses);
             }
-            if (classes != null)
+            foreach (var token in tokens)
             {
-                // The place in Tailwind's order, not the position written: two inline tokens of one property settle as
-                // the mounted element settles them (StyleInlineSheetOrder).
-                var places = StyleRuleOrder.OrdinalsOf(classes);
-                for (var i = 0; i < classes.Length; i++)
-                {
-                    Claim(classes[i], places[i], claims, in importantClasses, swapped: true, context);
-                }
+                Claim(token, claims, in importantClasses, swapped: true, context);
             }
 
             var swappedAxes = 0;
@@ -884,12 +905,17 @@ namespace Velvet
         // MotionSlotContextTests pins resting holders against swapped stylesheet and inline tokens.
         private static void ClaimResting(MotionSlotContext context, SlotClaim[] claims, in StyleLonghandSet importantClasses)
         {
+            var resting = new List<MotionPoseToken>();
             foreach (var cls in context.RestingClasses())
             {
                 if (context.Attached || cls.StartsWith("!", StringComparison.Ordinal))
                 {
-                    Claim(cls, 0, claims, in importantClasses, context: context);
+                    context.AddTokens(cls, 0, 0, resting);
                 }
+            }
+            foreach (var token in resting)
+            {
+                Claim(token, claims, in importantClasses, context: context);
             }
             for (var i = 0; i < claims.Length; i++)
             {
@@ -1001,13 +1027,12 @@ namespace Velvet
             return claim.Readable ? claim.Value.Unit : LengthUnit.Pixel;
         }
 
-        private static StyleLonghandSet CollectImportantClasses(string[] classes, MotionSlotContext? context)
+        private static StyleLonghandSet CollectImportantClasses(List<MotionPoseToken> tokens, MotionSlotContext? context)
         {
             var written = StyleLonghandSet.Empty;
-            for (var i = 0; i < classes.Length; i++)
+            foreach (var pose in tokens)
             {
-                if (string.IsNullOrEmpty(classes[i]) || !TryRank(classes[i], i, out var token)
-                    || !token.Important || token.Inline)
+                if (!TryRank(pose.Class, pose.Place, out var token) || !token.Important || token.Inline)
                 {
                     continue;
                 }
@@ -1026,11 +1051,11 @@ namespace Velvet
             return written;
         }
 
-        private static void Claim(string className, int index, SlotClaim[] claims,
+        private static void Claim(MotionPoseToken pose, SlotClaim[] claims,
             in StyleLonghandSet importantClasses, bool swapped = false, MotionSlotContext? context = null)
         {
-            if (string.IsNullOrEmpty(className)
-                || !TryRank(className, index, out var token))
+            if (string.IsNullOrEmpty(pose.Class)
+                || !TryRank(pose.Class, pose.Place, out var token))
             {
                 return;
             }
@@ -1038,7 +1063,7 @@ namespace Velvet
             {
                 return;
             }
-            var read = ReadToken(className, context);
+            var read = ReadToken(pose.Reads, context);
             for (var i = 0; i < claims.Length; i++)
             {
                 var slot = s_slots[i];

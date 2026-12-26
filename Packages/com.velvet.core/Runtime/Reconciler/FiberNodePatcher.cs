@@ -357,6 +357,8 @@ namespace Velvet
         // .ResolveApplied always concatenates a fresh array) hits this path on every patch.
         internal void SyncClassDrivenStyling(VisualElement element, string[] oldClasses, string[] newClasses)
         {
+            // A swap's onSwap writes the pose it held outside any pass, where a theme class is still told from a plain one.
+            using var themeScope = StyleThemeTokens.Use(_ctx);
             (oldClasses, newClasses) = (AsWritten(element, oldClasses), AsWritten(element, newClasses));
             var changed = DiffClassList(element, oldClasses, newClasses);
             if (changed)
@@ -1185,6 +1187,7 @@ namespace Velvet
         private MotionHeldInline? TryHoldInline(VisualElement element, string[]? baseClasses,
             string[] fromVariantClasses, MotionAppliedClassSet target)
         {
+            using var themeScope = StyleThemeTokens.Use(_ctx);
             var heldTokens = CollectInlineResolved(fromVariantClasses);
             if (SameTokens(heldTokens, CollectInlineResolved(target.VariantClasses)))
             {
@@ -1249,6 +1252,7 @@ namespace Velvet
         // RestoreInlineAfterExit nothing to write back; PlayVariantEnter's onSwap says which plays those are.
         internal Action? PlanInlineExit(VisualElement element, string[]? baseClasses, string[] exitVariantClasses)
         {
+            using var themeScope = StyleThemeTokens.Use(_ctx);
             var exitTokens = CollectInlineResolved(exitVariantClasses);
             if (SameTokens(exitTokens, CollectInlineResolved(RestingClassSet(element, baseClasses).VariantClasses)))
             {
@@ -1256,6 +1260,7 @@ namespace Velvet
             }
             return () =>
             {
+                using var swapScope = StyleThemeTokens.Use(_ctx);
                 var resting = RestingClassSet(element, baseClasses);
                 SyncClassDrivenStyling(element, resting.Merged, WithExitTokens(baseClasses, resting, exitTokens));
                 _ctx.MotionInlineExits[element] = exitTokens;
@@ -1270,6 +1275,7 @@ namespace Velvet
         {
             if (_ctx.MotionInlineExits.Remove(element, out var exitTokens))
             {
+                using var themeScope = StyleThemeTokens.Use(_ctx);
                 var resting = RestingClassSet(element, baseClasses);
                 SyncClassDrivenStyling(element, WithExitTokens(baseClasses, resting, exitTokens), resting.Merged);
             }
@@ -1284,13 +1290,18 @@ namespace Velvet
             List<string>? tokens = null;
             foreach (var cls in classes)
             {
-                if (TryGetInlineResolvedCore(cls, out _, out _))
+                if (IsWrittenInline(cls))
                 {
                     (tokens ??= new List<string>()).Add(cls);
                 }
             }
             return tokens?.ToArray() ?? Array.Empty<string>();
         }
+
+        // Whether the class sync writes cls as inline style rather than putting it on the class list: a value the
+        // resolver parses, or a theme class (StyleThemeClass), which its custom-property reader writes.
+        private static bool IsWrittenInline(string cls)
+            => TryGetInlineResolvedCore(cls, out var core, out _) || StyleThemeClass.OwnsPlainToken(core);
 
         private static bool SameTokens(string[] a, string[] b)
             => ContainsAll(a, b) && ContainsAll(b, a);
@@ -1324,7 +1335,7 @@ namespace Velvet
             composed.AddRange(StyleSpacingPrecedence.WithoutOverriddenBase(baseClasses, variantClasses, heldTokens));
             foreach (var cls in variantClasses)
             {
-                if (!TryGetInlineResolvedCore(cls, out _, out _))
+                if (!IsWrittenInline(cls))
                 {
                     composed.Add(cls);
                 }
@@ -2026,6 +2037,10 @@ namespace Velvet
                         longhands = longhands.Union(StyleArbitraryLonghands.Of(style.Property));
                     }
                 }
+                else if (StyleThemeClass.Normalize(core) is { } themed)
+                {
+                    longhands = longhands.Union(ReaderLonghands(themed)).Union(ReaderLonghands(StyleThemeClass.General(core)));
+                }
                 else if (StyleUtilityProperties.TryGet(core, out var rule) && rule.Gate == StyleUtilityGate.None)
                 {
                     longhands = longhands.Union(rule.Properties);
@@ -2033,6 +2048,12 @@ namespace Velvet
             }
             return longhands;
         }
+
+        private static StyleLonghandSet ReaderLonghands(string? utility)
+            => utility != null
+                && StyleArbitraryValueResolver.TryParseComposed(StyleCustomProperties.SortableOf(utility) ?? utility, out var style)
+                ? StyleArbitraryLonghands.Of(style.Property)
+                : StyleLonghandSet.Empty;
 
         internal static bool IsInlineResolved(string rawCls) => TryGetInlineResolvedCore(rawCls, out _, out _);
 

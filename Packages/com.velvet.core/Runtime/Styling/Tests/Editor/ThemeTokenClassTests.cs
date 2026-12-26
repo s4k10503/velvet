@@ -396,7 +396,7 @@ namespace Velvet.Tests
         [TestCase("-inset-e-2", "right", -6f)]
         [TestCase("inset-bs-7", "top", 10f)]
         [TestCase("-inset-be-guttertest", "bottom", -10f)]
-        [TestCase("inset-s-5", "left", 15f)] // The sheet declares --spacing-s-5 too, which inset-* would read.
+        [TestCase("inset-s-5", "left", 15f)] // The sheet declares --spacing-s-5 too, which inset-* reads for the other edges.
         [TestCase("!mbs-4", "margin-top", 12f)]
         [TestCase("first:inset-bs-4", "top", 12f)]
         public void Given_AProjectSpacingScale_When_ABlockAxisOrInsetLogicalUtilityIsMounted_Then_ItsEdgeTakesTheProjectsStep(
