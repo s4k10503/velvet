@@ -993,6 +993,11 @@ namespace Velvet
             fiber.SuspendedOn = context.SuspendingReader;
             fiber.SuspendedInTransition = transitionPass;
             if (!transitionPass) fiber.SuspendedUrgently = true;
+            if (context.WaveOpen)
+            {
+                context.SuspendDiscardsWave = true;
+                context.SuspendedInWave.Add(fiber);
+            }
             if (context.SuspendDeclinedByRevealedBoundary)
             {
                 context.SuspendDeclinedByRevealedBoundary = false;
@@ -1012,6 +1017,7 @@ namespace Velvet
         // to reach it.
         private static void RetrySuspendedPasses(ComponentFiber fiber)
         {
+            fiber.Reconciler?.Context.ReleaseHeldUpdates();
             var retried = false;
             var retriedInTransition = false;
             for (var current = fiber; current != null; current = current.Parent)

@@ -355,6 +355,11 @@ namespace Velvet
         internal static void ScheduleRerender(ComponentFiber fiber, FiberUpdatePriority priority)
         {
             fiber.RenderBodyBesideRetry();
+            // An update from outside every render takes the updates a suspend held with it.
+            if (!ChildListWrites.PassIsOpen && fiber.Reconciler?.Context is { SharedReconcileDepth: 0 } held)
+            {
+                held.ReleaseHeldUpdates();
+            }
             // Record the current highest priority before adding.
             // If the same Lane already exists, Add returns false (coalesced).
             var prevHighest = FiberLane.GetHighestPendingPriority(fiber);
@@ -1008,7 +1013,34 @@ namespace Velvet
         internal static void DiscardParkedPass(ReconcilerContext context)
         {
             if (!context.ResumePass()) return;
+            DiscardRecordedPass(context, suspended: false);
+        }
+
+        // React commits nothing of a render that suspends with no boundary to catch it: the screen keeps what it
+        // showed, and every update of that render waits with the one that suspended.
+        internal static void DiscardSuspendedPass(ReconcilerContext context)
+        {
+            context.ResumePass();
+            context.KeepsSuspendingReader = true;
+            try
+            {
+                DiscardRecordedPass(context, suspended: true);
+            }
+            finally
+            {
+                context.KeepsSuspendingReader = false;
+            }
+        }
+
+        private static void DiscardRecordedPass(ReconcilerContext context, bool suspended)
+        {
             var pass = context.Pass;
+            // Written by SuspendPassOwner during the pass, which the journal would otherwise take back.
+            var reads = new List<(ComponentFiber Fiber, ComponentFiber? On, bool InTransition, bool Urgently)>();
+            foreach (var fiber in context.SuspendedInWave)
+            {
+                reads.Add((fiber, fiber.SuspendedOn, fiber.SuspendedInTransition, fiber.SuspendedUrgently));
+            }
             var parked = context.ParkedRenders.ToArray();
             var interrupted = new List<ComponentFiber>();
             foreach (var reconciler in parked)
@@ -1017,7 +1049,7 @@ namespace Velvet
                 if (reconciler.Owner is { } fiber)
                 {
                     // Ahead of the drop below, so the request keeps the transition's clock.
-                    ScheduleRerender(fiber, FiberUpdatePriority.Transition);
+                    if (!suspended) ScheduleRerender(fiber, FiberUpdatePriority.Transition);
                     interrupted.Add(fiber);
                     fiber.PendingReconcileBudgetMs = 0;
                     fiber.PendingReconcileDrainsTransitionWork = false;
@@ -1042,7 +1074,23 @@ namespace Velvet
             pass.Journal.Discard(owed);
             // A component whose own update the discarded render folded is asked for again, its parent's render
             // reaching it or not.
-            foreach (var fiber in owed) ScheduleRerender(fiber, FiberUpdatePriority.Transition);
+            foreach (var fiber in owed)
+            {
+                if (!suspended) ScheduleRerender(fiber, FiberUpdatePriority.Transition);
+            }
+            if (suspended)
+            {
+                foreach (var (fiber, on, inTransition, urgently) in reads)
+                {
+                    fiber.SuspendedOn = on;
+                    fiber.SuspendedInTransition = inTransition;
+                    fiber.SuspendedUrgently = urgently;
+                }
+                context.HeldUpdates.AddRange(owed);
+                context.HeldUpdates.AddRange(interrupted);
+                foreach (var (fiber, _, _, _) in reads) context.HeldUpdates.Add(fiber);
+                context.SuspendedInWave.Clear();
+            }
             pass.Failures.Clear();
             pass.HeldCaptures.Clear();
             pass.HoldsCaptures = false;

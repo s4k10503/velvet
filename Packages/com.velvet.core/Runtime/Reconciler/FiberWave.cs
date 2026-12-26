@@ -60,6 +60,14 @@ namespace Velvet
         {
             ctx.WaveOpen = false;
             ctx.WaveRecords = false;
+            if (ctx.SuspendDiscardsWave)
+            {
+                ctx.SuspendDiscardsWave = false;
+                ctx.WaveHasVariantRegions.Clear();
+                if (ctx.Pass.Recording || ctx.PassSuspended) FiberWorkLoop.DiscardSuspendedPass(ctx);
+                ctx.SuspendedInWave.Clear();
+                return;
+            }
             if (!force && ctx.Pass.Recording && ctx.HasParkedRender)
             {
                 ctx.SuspendPass();

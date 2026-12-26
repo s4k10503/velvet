@@ -2482,6 +2482,53 @@ namespace Velvet
             PassSuspended = true;
         }
 
+        // Set where a suspend no boundary catches ends a wave, which then applies nothing of it (FiberWave.End).
+        internal bool SuspendDiscardsWave { get; set; }
+
+        // The fibers whose renders such a suspend gave up.
+        internal List<ComponentFiber> SuspendedInWave { get; } = new();
+
+        // The components whose updates a discarded wave held: React renders them with the suspended one, so they
+        // wait for its resolve or for another update.
+        internal List<ComponentFiber> HeldUpdates { get; } = new();
+
+        internal bool ReleasingHeldUpdates { get; set; }
+
+        // Set while a discard takes back a suspended wave, whose reader and the fibers above it stay registered:
+        // the read they hold is what asks for the retry.
+        internal bool KeepsSuspendingReader { get; set; }
+
+        internal bool KeptBySuspend(ComponentFiber fiber)
+        {
+            if (!KeepsSuspendingReader) return false;
+            for (var current = SuspendingReader; current != null; current = current.Parent)
+            {
+                if (ReferenceEquals(current, fiber)) return true;
+            }
+            return false;
+        }
+
+        internal void ReleaseHeldUpdates()
+        {
+            if (HeldUpdates.Count == 0 || ReleasingHeldUpdates) return;
+            var held = HeldUpdates.ToArray();
+            HeldUpdates.Clear();
+            ReleasingHeldUpdates = true;
+            try
+            {
+                foreach (var fiber in held)
+                {
+                    if (fiber.IsDisposed || !fiber.IsMounted) continue;
+                    FiberWorkLoop.ScheduleRerender(fiber,
+                        fiber.SuspendedInTransition ? FiberUpdatePriority.Transition : FiberUpdatePriority.Normal);
+                }
+            }
+            finally
+            {
+                ReleasingHeldUpdates = false;
+            }
+        }
+
         internal bool ResumePass()
         {
             if (!PassSuspended) return false;

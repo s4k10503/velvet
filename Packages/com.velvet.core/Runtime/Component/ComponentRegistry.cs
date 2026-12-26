@@ -856,7 +856,7 @@ namespace Velvet
         private void DisposeOnDiscard(ComponentFiber fiber)
             => ChildListWrites.OnDiscard(() =>
             {
-                if (!fiber.IsDisposed) DisposeFiberInternal(fiber);
+                if (!fiber.IsDisposed && !_ctx.KeptBySuspend(fiber)) DisposeFiberInternal(fiber);
             });
 
         private void RecordDisposal(List<ComponentFiber> doomed)

@@ -77,6 +77,9 @@ namespace Velvet.Tests
             s_selfSetOwn = default;
             s_tickedSetKey = default;
             s_ownKeyRenders = 0;
+            s_wholeSetTick = default;
+            s_wholeInitialTick = 0;
+            s_wholeSiblingSetups = 0;
             s_ownKeySetOther = default;
             s_tickedSetTick = default;
             s_showSetShow = default;
@@ -1832,6 +1835,92 @@ namespace Velvet.Tests
                 ?.GetValue(fiber) != null;
 
         private string Texts() => string.Join("|", _root.Query<Label>().ToList().Select(label => label.text));
+
+        [Test]
+        public void Given_AnUpdateThatMountsASiblingBesideAReaderThatSuspendsWithNoBoundary_When_ItHasRendered_Then_NothingOfItShows()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            using var mounted = V.Mount(_root, V.Component(WholeHostRender, key: "host"));
+
+            // Act
+            s_wholeSetTick.Invoke(1);
+            mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
+
+            // Assert
+            Assert.That($"{Texts()} effects={s_wholeSiblingSetups}", Is.EqualTo("host:0|read:0 effects=0"));
+        }
+
+        [Test]
+        public void Given_AFirstMountWhoseReaderSuspendsWithNoBoundary_When_ItHasRendered_Then_NothingOfItShows()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            s_wholeInitialTick = 1;
+
+            // Act
+            using var mounted = V.Mount(_root, V.Component(WholeHostRender, key: "host"));
+            mounted.FlushEffectsForTest();
+
+            // Assert
+            Assert.That($"{Texts()} effects={s_wholeSiblingSetups}", Is.EqualTo(" effects=0"));
+        }
+
+        [Test]
+        public void Given_AnUpdateThatSuspendedWithNoBoundary_When_TheResourceResolves_Then_TheWholeOfItShows()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            using var mounted = V.Mount(_root, V.Component(WholeHostRender, key: "host"));
+            s_wholeSetTick.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Act
+            s_source.TrySetResult(5);
+            mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
+
+            // Assert
+            Assert.That($"{Texts()} effects={s_wholeSiblingSetups}", Is.EqualTo("host:1|sibling|read:5 effects=1"));
+        }
+
+        private static StateUpdater<int> s_wholeSetTick;
+        private static int s_wholeInitialTick;
+        private static int s_wholeSiblingSetups;
+
+        [Component]
+        private static VNode WholeHostRender()
+        {
+            var (tick, setTick) = Hooks.UseState(s_wholeInitialTick);
+            s_wholeSetTick = setTick;
+            return V.Div(children: new VNode[]
+            {
+                V.Label(text: "host:" + tick),
+                tick == 0 ? null : V.Component(WholeSiblingRender, key: "sibling"),
+                V.Component(WholeReaderRender, tick, key: "reader"),
+            });
+        }
+
+        [Component]
+        private static VNode WholeSiblingRender()
+        {
+            Hooks.UseEffect((Func<Action>)(() =>
+            {
+                s_wholeSiblingSetups++;
+                return null;
+            }), Array.Empty<object>());
+            return V.Label(text: "sibling");
+        }
+
+        [Component]
+        private static VNode WholeReaderRender(int tick)
+        {
+            var value = Hooks.Use<int>(_ => tick == 0
+                ? VelvetTask.FromResult(0)
+                : (s_source = new VelvetTaskCompletionSource<int>()).Task, tick);
+            return V.Label(text: "read:" + value);
+        }
 
         // Memoized, so a pass above re-renders it only for being marked dirty.
         [Component(Memoize = true)]
