@@ -31,9 +31,10 @@ namespace Velvet
             "inset-x-", "inset-y-", "space-x-", "space-y-", "translate-x-", "translate-y-", "gap-x-", "gap-y-", "min-w-",
             "min-h-", "max-w-", "max-h-", "scroll-px-", "scroll-py-", "scroll-pt-", "scroll-pr-", "scroll-pb-", "scroll-pl-",
             "scroll-ps-", "scroll-pe-", "scroll-mx-", "scroll-my-", "scroll-mt-", "scroll-mr-", "scroll-mb-", "scroll-ml-",
-            "scroll-ms-", "scroll-me-", "scroll-p-", "scroll-m-", "basis-", "size-", "ps-", "pe-", "ms-", "me-", "px-", "py-",
-            "pt-", "pr-", "pb-", "pl-", "p-", "mx-", "my-", "mt-", "mr-", "mb-", "ml-", "m-", "gap-", "start-", "end-", "top-",
-            "right-", "bottom-", "left-", "inset-", "w-", "h-",
+            "scroll-ms-", "scroll-me-", "scroll-p-", "scroll-m-", "basis-", "size-", "ps-", "pe-", "pbs-", "pbe-", "ms-", "me-",
+            "mbs-", "mbe-", "px-", "py-", "pt-", "pr-", "pb-", "pl-", "p-", "mx-", "my-", "mt-", "mr-", "mb-", "ml-", "m-",
+            "gap-", "start-", "end-", "top-", "right-", "bottom-", "left-", "inset-bs-", "inset-be-", "inset-s-", "inset-e-",
+            "inset-", "w-", "h-",
         };
 
         // Longest prefix first, so border-b-primary reads the colour of the bottom side before border- could take
