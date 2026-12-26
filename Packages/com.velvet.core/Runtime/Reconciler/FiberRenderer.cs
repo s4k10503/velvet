@@ -579,6 +579,7 @@ namespace Velvet
             var frameStack = fiber.Reconciler?.Context.ComponentContextStack;
             var enclosingFrame = frameStack?.EnterFrame(null) ?? default;
             var ownedPass = OpenPass(fiber);
+            RecordRenderForDiscard(fiber);
             try
             {
                 using var _ = s_renderMarker.Auto();
@@ -746,6 +747,12 @@ namespace Velvet
             fiber.RenderCount++;
         }
 
+        // Taken before the body runs, for a pass that can still be discarded.
+        private static void RecordRenderForDiscard(ComponentFiber fiber)
+        {
+            if (fiber.Reconciler?.Context is { Pass: { Discardable: true } pass }) pass.Journal.RecordRender(fiber);
+        }
+
         // The pass of the context, when this render is the outermost on it and so completes or drops it, or completes or
         // drops its own renders of a pass a wave holds (FiberPassJournal).
         private static ReconcilePass? OpenPass(ComponentFiber fiber)
@@ -805,7 +812,7 @@ namespace Velvet
                 context.RecordSuspenseRender(render);
                 fiber.RenderUndecided = true;
             }
-            else if ((deferReconcile || ownsJournal) && context.Pass.Journal.Records)
+            else if ((deferReconcile || ownsJournal || context.Pass.Discardable) && context.Pass.Journal.Records)
             {
                 FiberBeginWork.CommitSettledValues(fiber);
                 context.Pass.Journal.RecordHooks(render);

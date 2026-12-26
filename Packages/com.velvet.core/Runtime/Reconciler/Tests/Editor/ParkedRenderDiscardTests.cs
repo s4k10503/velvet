@@ -97,7 +97,14 @@ namespace Velvet.Tests
         private sealed class Snapshot
         {
             // Pools and counters that move with any render.
-            private static readonly HashSet<string> s_skipped = new() { "BufferPool" };
+            // What a render stages or counts and nothing reads ahead of the next one writing it, and the flag of a
+            // passive drain already asked of the host.
+            private static readonly HashSet<string> s_skipped = new()
+            {
+                "BufferPool", "_stopwatch", "PassiveEffectDrainScheduled", "Applied",
+                "_stagedDependencies", "_isStagingDependencies", "_nextValue", "_nextBaseState", "_nextBaseQueue",
+                "_beforeValue", "_beforeBaseState", "_beforeBaseQueue",
+            };
 
             private readonly ConditionalWeakTable<object, string> _ids = new();
             private int _next;
@@ -106,7 +113,7 @@ namespace Velvet.Tests
             {
                 var lines = new List<string>();
                 var reading = new Reading();
-                reading.Add(context, Id(context));
+                reading.Add(context, Id(context), "the test");
                 while (reading.Pending.Count > 0) Describe(reading.Pending.Dequeue(), reading, lines);
                 Tree("tree", root, lines);
                 return lines;
@@ -156,7 +163,8 @@ namespace Velvet.Tests
                             ? field.Name.Substring(1, field.Name.IndexOf('>') - 1)
                             : field.Name;
                         if (s_skipped.Contains(member)) continue;
-                        lines.Add($"{name}.{member} = {Value(field.GetValue(target), reading)}");
+                        var owner = $"{name}.{member}";
+                        lines.Add($"{reading.Named(name)}.{member} = {Value(field.GetValue(target), reading, owner)}");
                     }
                 }
             }
@@ -178,26 +186,27 @@ namespace Velvet.Tests
                 for (var i = 0; i < read.Count; i++)
                 {
                     var place = ordered ? i.ToString() : "";
-                    lines.Add($"{name}[{place}] = {Value(read[i], reading)}");
+                    lines.Add($"{reading.Named(name)}[{place}] = {Value(read[i], reading, name)}");
                 }
             }
 
             // The text a value compares by; an object with fields or items of its own is queued to be described.
-            private string Value(object value, Reading reading)
+            // owner names where the value was first read from, so a difference in an object says who holds it.
+            private string Value(object value, Reading reading, string owner)
             {
                 if (value == null) return "null";
                 var type = value.GetType();
                 if (type.IsPrimitive || type.IsEnum || value is string || value is decimal) return value.ToString();
                 if (value is VisualElement || value is Delegate || value is UnityEngine.Object) return Id(value);
-                if (type.IsValueType) return Struct(value, reading);
+                if (type.IsValueType) return Struct(value, reading, owner);
                 if (value is IEnumerable || type.Assembly == typeof(ReconcilerContext).Assembly)
                 {
-                    reading.Add(value, Id(value));
+                    reading.Add(value, Id(value), owner);
                 }
                 return Id(value);
             }
 
-            private string Struct(object value, Reading reading)
+            private string Struct(object value, Reading reading, string owner)
             {
                 var type = value.GetType();
                 var text = new StringBuilder("(");
@@ -205,7 +214,7 @@ namespace Velvet.Tests
                 {
                     try
                     {
-                        foreach (var item in items) text.Append(Value(item, reading)).Append(';');
+                        foreach (var item in items) text.Append(Value(item, reading, owner)).Append(';');
                     }
                     catch (NullReferenceException)
                     {
@@ -216,7 +225,7 @@ namespace Velvet.Tests
                 {
                     foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
                     {
-                        text.Append(Value(field.GetValue(value), reading)).Append(';');
+                        text.Append(Value(field.GetValue(value), reading, owner)).Append(';');
                     }
                 }
                 return text.Append(')').ToString();
@@ -224,14 +233,16 @@ namespace Velvet.Tests
 
             private sealed class Reading
             {
-                private readonly HashSet<string> _queued = new();
+                private readonly Dictionary<string, string> _owners = new();
 
                 internal Queue<object> Pending { get; } = new();
 
-                internal void Add(object target, string id)
+                internal void Add(object target, string id, string owner)
                 {
-                    if (_queued.Add(id)) Pending.Enqueue(target);
+                    if (_owners.TryAdd(id, owner)) Pending.Enqueue(target);
                 }
+
+                internal string Named(string id) => $"{id}(of {_owners[id]})";
             }
         }
     }

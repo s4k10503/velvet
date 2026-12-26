@@ -1399,6 +1399,47 @@ namespace Velvet
         }
 
         // Promotes the settled attempt's reads to the committed list by swapping the two lists.
+        // What a render of this fiber overwrites as it settles, put back by the returned call.
+        internal Action CheckpointRender()
+        {
+            var renderCount = RenderCount;
+            var renderOwed = RenderOwed;
+            var hookCallCount = HookCallCount;
+            var (committed, staged) = (Dependencies, _stagedDependencies);
+            var reads = committed.ToArray();
+            var restores = new List<Action>();
+            if (CallbackSlots != null)
+            {
+                foreach (var slot in CallbackSlots)
+                {
+                    var (callback, deps) = (slot.Callback, slot.LastDeps);
+                    restores.Add(() => (slot.Callback, slot.LastDeps) = (callback, deps));
+                }
+            }
+            if (MemoSlots != null)
+            {
+                foreach (var slot in MemoSlots)
+                {
+                    var (deps, result, value) = (slot.LastDeps, slot.CachedResult, slot.CachedValue);
+                    restores.Add(() => (slot.LastDeps, slot.CachedResult, slot.CachedValue) = (deps, result, value));
+                }
+            }
+            if (MemoValueSlots != null)
+            {
+                foreach (var slot in MemoValueSlots) restores.Add(slot.Checkpoint());
+            }
+            return () =>
+            {
+                RenderCount = renderCount;
+                RenderOwed = renderOwed;
+                HookCallCount = hookCallCount;
+                (Dependencies, _stagedDependencies) = (committed, staged);
+                committed.Clear();
+                committed.AddRange(reads);
+                foreach (var restore in restores) restore();
+            };
+        }
+
         internal void CommitStagedDependencies()
         {
             if (!_isStagingDependencies) return;

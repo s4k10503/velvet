@@ -936,8 +936,19 @@ namespace Velvet
             bool urgent = false)
         {
             if (context is not { PassSuspended: true, CompletingParkedPass: false, SharedReconcileDepth: 0 }) return;
-            if (urgent || (incoming != null && Interrupts(context, incoming))) DiscardParkedPass(context);
+            if ((urgent || (incoming != null && Interrupts(context, incoming))) && CanRenderAgain(context))
+                DiscardParkedPass(context);
             else CompleteParkedPass(context);
+        }
+
+        // A parked render no component owns has nothing to ask for it again, so it is completed instead.
+        private static bool CanRenderAgain(ReconcilerContext context)
+        {
+            foreach (var parked in context.ParkedRenders)
+            {
+                if (parked.HasPendingWork && parked.Owner == null) return false;
+            }
+            return true;
         }
 
         private static bool Interrupts(ReconcilerContext context, ComponentFiber incoming)
@@ -1004,6 +1015,8 @@ namespace Velvet
                     // Ahead of the drop below, so the request keeps the transition's clock.
                     ScheduleRerender(fiber, FiberUpdatePriority.Transition);
                     interrupted.Add(fiber);
+                    fiber.PendingReconcileBudgetMs = 0;
+                    fiber.PendingReconcileDrainsTransitionWork = false;
                 }
             }
             // Newest first, so a place written twice ends at what it held before the first.
@@ -1015,7 +1028,15 @@ namespace Velvet
             foreach (var reconciler in parked) reconciler.DiscardParkedDiff(created);
             created.UnionWith(ChildListWrites.Abandon(pass));
             context.ParkedRenders.Clear();
-            pass.Journal.Discard();
+            var owed = new List<ComponentFiber>();
+            pass.Journal.Discard(owed);
+            // A component whose own update the discarded render folded is asked for again, its parent's render
+            // reaching it or not.
+            foreach (var fiber in owed) ScheduleRerender(fiber, FiberUpdatePriority.Transition);
+            pass.Failures.Clear();
+            pass.HeldCaptures.Clear();
+            pass.HoldsCaptures = false;
+            context.WaveKeepsBatchOrder = false;
             foreach (var fiber in interrupted)
             {
                 if (fiber.PendingOldTree != null) fiber.PreviousTree = fiber.PendingOldTree;

@@ -27,10 +27,27 @@ namespace Velvet
             }
 
             var poolable = plan?.PoolableOf(element) ?? PoolableOccupantOf(element);
+            // A walk whose pass can still be discarded takes nothing down: the teardown is recorded ahead of the
+            // removal, and a discard drops both.
+            if (ChildListWrites.Undoable)
+            {
+                RecordTeardownOfRemovedRow(element, poolable, plan);
+                RemoveCleaned(parent, element);
+                return;
+            }
             CleanupElement(element, element.panel, IsDiscardedAfterCleanup(element, poolable) ? element : null, plan);
             RemoveCleaned(parent, element);
             ReturnOccupantToPool(element, poolable);
         }
+
+        // Kept out of RemoveElement, whose every call would otherwise build this closure.
+        private void RecordTeardownOfRemovedRow(VisualElement element, VisualElement poolable, DeletionPlan? plan)
+            => ChildListWrites.RecordWrite(() =>
+            {
+                var discarded = IsDiscardedAfterCleanup(element, poolable) ? element : null;
+                CleanupElement(element, element.panel, discarded, plan);
+                ReturnOccupantToPool(element, poolable);
+            });
 
         // What a removal that a Teardown runs later reads now: the occupant its pool return hands back and the root a
         // discarded subtree is cleaned under, the second of which consults PortalState, which an earlier cleanup mutates.

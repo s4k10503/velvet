@@ -87,6 +87,9 @@ namespace Velvet
         public object?[]? NextDeps { get; set; }
         public bool Committed { get; set; }
         public abstract void Commit();
+
+        // Puts back what Commit overwrites.
+        public abstract Action Checkpoint();
     }
 
     internal sealed class HookMemoValueSlot<T> : HookMemoValueSlot
@@ -99,6 +102,12 @@ namespace Velvet
             Value = NextValue;
             LastDeps = NextDeps;
             Committed = true;
+        }
+
+        public override Action Checkpoint()
+        {
+            var (value, deps, committed) = (Value, LastDeps, Committed);
+            return () => (Value, LastDeps, Committed) = (value, deps, committed);
         }
     }
 
@@ -506,6 +515,9 @@ namespace Velvet
 
         // Whether a render at lane would skip an update still queued here that asked for a render.
         public abstract bool HoldsUpdateBeyond(FiberUpdatePriority lane);
+
+        // Whether an update that asked for a render is still queued here.
+        public abstract bool HoldsScheduledUpdate();
     }
 
     // An update a setter queued. Lane is the one the setter ran on. EagerState is the result the setter computed
@@ -640,7 +652,7 @@ namespace Velvet
             _baseQueue = _beforeBaseQueue;
         }
 
-        private bool HoldsScheduledUpdate() => AnyScheduled(_baseQueue) || AnyScheduled(_pending);
+        public override bool HoldsScheduledUpdate() => AnyScheduled(_baseQueue) || AnyScheduled(_pending);
 
         private static bool AnyScheduled(List<HookUpdate<TState, TAction>>? updates)
         {

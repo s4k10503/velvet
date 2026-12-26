@@ -124,6 +124,7 @@ namespace Velvet
         // The trees and the Portal stamp of a fiber are kept together: a write to any of the three records all of them.
         private readonly Dictionary<ComponentFiber, FiberTrees> _trees = new();
         private readonly Dictionary<ComponentFiber, FiberBoundaryState> _boundaries = new();
+        private readonly Dictionary<ComponentFiber, Action> _renders = new();
         private ComponentFiber? _owner;
         private bool _held;
         // Set for a pass that parked: its later slices record with no owner, since discarding the pass takes back
@@ -222,8 +223,22 @@ namespace Velvet
         }
 
         // Puts back what the pass wrote on the fiber side.
-        private void Rollback()
+        // Taken ahead of a fiber's first render of a pass that can be discarded.
+        internal void RecordRender(ComponentFiber fiber)
         {
+            if (!Records) return;
+            if (!_renders.ContainsKey(fiber)) _renders.Add(fiber, fiber.CheckpointRender());
+        }
+
+        private void Rollback(List<ComponentFiber> owed)
+        {
+            foreach (var (fiber, restore) in _renders)
+            {
+                if (fiber.IsDisposed || !fiber.IsMounted) continue;
+                restore();
+                if (HoldsScheduledUpdate(fiber)) owed.Add(fiber);
+            }
+            _renders.Clear();
             var slots = new List<KeyValuePair<ComponentFiber, (int Start, int Count)>>(_slots);
             var shifted = new List<KeyValuePair<InlineTenancy, int>>(_shiftedRows);
             var trees = new List<KeyValuePair<ComponentFiber, FiberTrees>>(_trees);
@@ -247,6 +262,17 @@ namespace Velvet
             _boundaries.Clear();
         }
 
+        private static bool HoldsScheduledUpdate(ComponentFiber fiber)
+        {
+            var slots = fiber.StateSlots;
+            if (slots == null) return false;
+            for (var i = 0; i < slots.Count; i++)
+            {
+                if (slots[i].HoldsScheduledUpdate()) return true;
+            }
+            return false;
+        }
+
         internal void Close()
         {
             try
@@ -266,6 +292,7 @@ namespace Velvet
                 _shiftedRows.Clear();
                 _trees.Clear();
                 _boundaries.Clear();
+                _renders.Clear();
                 _owner = null;
                 _held = false;
             _parked = false;
@@ -274,13 +301,14 @@ namespace Velvet
 
         // Takes back the open segment's renders, which outside a held journal are all of them.
         // Abandons every segment of a held journal and puts back what they wrote on the fibers.
-        internal void Discard()
+        // owed receives the fibers holding an update the discarded renders folded.
+        internal void Discard(List<ComponentFiber> owed)
         {
             _owner = null;
             _hooksAtSegment = 0;
             _subsumedAtSegment = 0;
             Abandon();
-            Rollback();
+            Rollback(owed);
             _held = false;
             _parked = false;
         }

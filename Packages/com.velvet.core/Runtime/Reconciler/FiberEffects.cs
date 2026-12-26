@@ -722,17 +722,17 @@ namespace Velvet
             if (context.PendingPassiveEffectFiberSet.Add(fiber))
             {
                 context.PendingPassiveEffectFibers.Add(fiber);
-                if (ChildListWrites.Undoable)
-                {
-                    ChildListWrites.OnDiscard(() =>
-                    {
-                        context.PendingPassiveEffectFiberSet.Remove(fiber);
-                        context.PendingPassiveEffectFibers.Remove(fiber);
-                    });
-                }
+                if (ChildListWrites.Undoable) DequeueOnDiscard(context, fiber);
             }
             ArmPassiveDrain(context);
         }
+
+        private static void DequeueOnDiscard(ReconcilerContext context, ComponentFiber fiber)
+            => ChildListWrites.OnDiscard(() =>
+            {
+                context.PendingPassiveEffectFiberSet.Remove(fiber);
+                context.PendingPassiveEffectFibers.Remove(fiber);
+            });
 
         // Kept out of ScheduleRunEffects, whose every call would otherwise build this closure
         // (RenderCommitAllocationTests).

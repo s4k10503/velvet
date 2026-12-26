@@ -1017,16 +1017,20 @@ namespace Velvet
         {
             if (node is not (BaseElementNode or ContextProviderNode)) return;
             var content = ContentElementOf(element);
-            if (ChildListWrites.Undoable)
-            {
-                var had = ElementNodes.TryGetValue(content, out var before);
-                ChildListWrites.OnDiscard(() =>
-                {
-                    if (had) ElementNodes[content] = before!;
-                    else ElementNodes.Remove(content);
-                });
-            }
+            if (ChildListWrites.Undoable) RestoreElementNodeOnDiscard(content);
             ElementNodes[content] = node;
+        }
+
+        // Kept out of RecordElementNode, whose every call would otherwise build this closure
+        // (RetextAllocationTests).
+        private void RestoreElementNodeOnDiscard(VisualElement content)
+        {
+            var had = ElementNodes.TryGetValue(content, out var before);
+            ChildListWrites.OnDiscard(() =>
+            {
+                if (had) ElementNodes[content] = before!;
+                else ElementNodes.Remove(content);
+            });
         }
 
         // The element itself, under the z-layer placeholder and the wrappers that hold its slot.
