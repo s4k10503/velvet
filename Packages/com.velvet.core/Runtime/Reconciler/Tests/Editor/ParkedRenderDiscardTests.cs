@@ -189,9 +189,11 @@ namespace Velvet.Tests
                 }
                 foreach (var item in read)
                 {
-                    var key = item?.GetType().GetProperty("Key")?.GetValue(item);
+                    var type = item?.GetType();
+                    var key = type is { IsGenericType: true } && type.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)
+                        ? type.GetProperty("Key").GetValue(item) : null;
                     Describe(key != null ? $"{path}[{Name(key)}]" : $"{path}[]",
-                        key != null ? item.GetType().GetProperty("Value").GetValue(item) : item,
+                        key != null ? type.GetProperty("Value").GetValue(item) : item,
                         depth + 1, seen, lines);
                 }
                 lines.Add($"{path}.count = {read.Count}");
