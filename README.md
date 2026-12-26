@@ -5,29 +5,69 @@
 [![docs](https://img.shields.io/badge/docs-API%20reference-1f6feb.svg)](https://s4k10503.github.io/velvet/)
 [![Releases](https://img.shields.io/github/release/s4k10503/velvet.svg)](https://github.com/s4k10503/velvet/releases)
 
-**A React-style declarative UI framework for Unity UI Toolkit.**
+**Declarative UI for Unity UI Toolkit: describe the screen for a state instead of patching elements.**
 
-Velvet brings React's authoring model to Unity UI Toolkit. You describe UI as the pure-function
-output of state; a Virtual DOM and reconciler diff that description and apply only the changes to
-the underlying `VisualElement` tree. Hooks, a Zustand-style store, utility-first styling, and
-compile-time memoization round out the experience — all from C#, with no UXML or USS
-authoring required.
+UI Toolkit moved Unity's UI off GameObjects. The code around it still tends to start from the
+elements: find one, change it, and remember every other place that has to change with it. Velvet
+starts from the state instead. A component is a function that returns the screen for the current
+state; Velvet compares that with what is on screen and changes only what differs.
 
-Velvet's guiding principle is **"reproduce React's semantics as faithfully as possible,"**
-deviating only where a C# / Unity constraint makes a deviation a clear improvement.
+Written against the elements, each change to the data also has to repair the screen:
 
-### Why Velvet — who it's for
+```csharp
+void OnItemAdded(Item item)
+{
+    var row = new Label(item.Name);
+    _rows.Add(item.Id, row);
+    _list.Add(row);
+    _empty.style.display = DisplayStyle.None;
+}
 
-If building Unity UI by imperatively wiring up `VisualElement`s feels like fighting state/UI
-desync bugs, Velvet is for you:
+void OnItemRemoved(string id)
+{
+    _rows[id].RemoveFromHierarchy();
+    _rows.Remove(id);
+    _empty.style.display = _rows.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+}
+```
 
-- **Web / React developers**: write Unity UI with near-zero learning cost — your React mental model
-  (components, hooks, props, context, a Zustand-style store) transfers directly.
-- **Anyone tired of state/UI desync**: "UI is a pure function of state" structurally removes a whole
-  *class* of bugs — you describe the target UI for a given state and the reconciler makes the tree
-  match, instead of hand-patching elements on every change.
-- **Anyone burned by CSS rot**: utility-first styling means no USS to author — no class-name,
-  scoping, or specificity-cascade problems to manage.
+In Velvet the same screen is one function, and adding, removing and reordering need no code of their
+own:
+
+```csharp
+[Component]
+public static VNode Render()
+{
+    var items = UseStore(s_store, s => s.Items);
+    return items.Count == 0
+        ? V.Label(text: "Empty")
+        : V.Div("flex flex-col gap-2", V.List(items, i => i.Id, i => V.Label(text: i.Name)));
+}
+```
+
+### No MVP, MVVM or Rx needed to keep the screen in sync
+
+Those patterns connect a screen that lives on its own to a state that lives elsewhere. When the
+screen is computed from the state, there is nothing left to connect:
+
+| Used for | What takes its place |
+|---|---|
+| **MVP** — a Presenter that writes state into the View | The component's return value |
+| **MVVM** — bindings, change notification, value converters | Reading the state in the component, and plain C# expressions |
+| **Rx** — subscribing the UI to values, and disposing of it | `UseState` and `UseStore`, which unsubscribes when the component unmounts |
+
+Rules that are not about the screen still belong in your own classes and stores, and an event stream
+you already have can keep feeding them.
+
+### What comes with it
+
+- **React's model** — components, hooks, context, Suspense and error boundaries follow React's
+  behavior, so what you know of React carries over.
+- **Utility-first styling** — Tailwind-style classes from C#, with no USS or UXML to write.
+- **The parts a real screen needs** — a store, routing, enter and exit animation, cached queries, and
+  editor windows for previewing and inspecting components.
+
+Velvet mounts onto any `VisualElement`, so it can start with one screen.
 
 ## Table of contents
 
@@ -168,6 +208,7 @@ public sealed class CounterStore : Store<CounterState>
 {
     public CounterStore() : base(new CounterState(Count: 0)) { }
     public void Increment() => SetState(s => s with { Count = s.Count + 1 });
+    protected override void ResetCore() => SetState(_ => new CounterState(Count: 0));
 }
 
 VNode CounterApp(CounterStore store) =>
