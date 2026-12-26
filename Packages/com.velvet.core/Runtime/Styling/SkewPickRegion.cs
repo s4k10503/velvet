@@ -50,7 +50,8 @@ namespace Velvet
     }
 
     // Each class has the name of the primitive it stands for: a type selector, in a stylesheet or in Animate, is
-    // compared with the simple name of the element's own class. PrimitiveTypeSelectorPanelTests holds it.
+    // compared with the simple name of the element's own class. PrimitiveTypeSelectorPanelTests
+    // and UseAnimateTests hold it.
     internal static class SkewPick
     {
         internal sealed class VisualElement : UnityEngine.UIElements.VisualElement, ISkewPickTarget, IRadiusFitHost
