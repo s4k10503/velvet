@@ -221,11 +221,11 @@ namespace Velvet
                 : config.Type == TransitionType.Bezier ? config.DurationSec == 0f
                 : config.SpringLandsAtOnceAfter(additionalDelaySec));
 
+        // Whether a hold is still owed: by the pending enter's swap, or by the exit that cancelled that enter ahead of
+        // the element's patch and lands the hold on its own transition.
         internal bool IsSwapPending(VisualElement element, Action onSwap)
-            // MUTANT_SURVIVES(unreachable): a registered hold's swap is always the element's pending enter.
-            // Each call that ends or replaces that enter releases, lands or replaces the hold before it returns:
-            // the swap's onSwap, ResolveInlineHold, an exit, a presence enter that cancels it, and a teardown.
-            => _pendingEnters.TryGetValue(element, out var enter) && ReferenceEquals(enter.OnSwap, onSwap);
+            => _interruptedEnters.ContainsKey(element)
+                || (_pendingEnters.TryGetValue(element, out var enter) && ReferenceEquals(enter.OnSwap, onSwap));
 
         // Variant-driven enter (initial → animate). Unlike PlayEnter, the
         // element already carries the toClasses (the resting variants[animate], applied
