@@ -16,6 +16,7 @@ namespace Velvet.TestUtilities
         /// The table was renamed or removed. A clear that reached nothing would leave a guard against copying an
         /// important class reading a core kept before its window.
         /// </exception>
+        // Bypasses: the bound — StripImportant empties the table only once it is full.
         public static void ClearForTest()
         {
             var field = typeof(StyleArbitraryValueResolver).GetField(TableFieldName,
