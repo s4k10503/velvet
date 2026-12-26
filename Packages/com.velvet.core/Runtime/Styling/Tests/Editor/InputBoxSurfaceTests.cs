@@ -77,6 +77,8 @@ namespace Velvet.Tests
         [TestCase("pl-1")]
         [TestCase("ps-3")]
         [TestCase("pe-3")]
+        [TestCase("pbs-3")]
+        [TestCase("pbe-3")]
         [TestCase("shadow-lg")]
         [TestCase("inset-shadow-sm")]
         [TestCase("ring-2")]
