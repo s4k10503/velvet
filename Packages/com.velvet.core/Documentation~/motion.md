@@ -450,10 +450,8 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   is read slot by slot — `p-8` as four edges, `size-*` as a width and a height, `rounded-*` as four
   corners, `border-*` as four widths — and each slot animates toward whichever class holds it at
   rest. Important declarations take priority for each longhand they write, including across a shorthand
-  and its longhand. Among inline-resolved tokens in the same importance band (bracket forms, `-mt-2`,
-  `translate-x-4`), the later write holds the slot, including across a shorthand and its longhand.
-  Thus `pt-[2px] p-[8px]` holds the top at 8px; reversing those tokens holds it at 2px,
-  including when an update reorders existing tokens.
+  and its longhand. Within one importance band the longhand holds its slot whichever is written first:
+  [styling-arbitrary-lengths.md](styling-arbitrary-lengths.md#a-shorthand-and-its-longhand) owns that order.
   Classes left in place participate in the cascade of the slots named by the delta. A resting inline
   value keeps its slot over a plain stylesheet utility, so `pt-[2px]` beside a `p-0` → `p-8` swap keeps its top edge. Running
   custom frames and native targets supply current values instead of ordinary resting holders, and

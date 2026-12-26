@@ -46,12 +46,11 @@ UI structure is described **exclusively in C# VNode trees**. The UI Builder + UX
 
 ### No new USS authoring
 
-Styling is **expressed only through the utility classes passed to `className`**. Creating new `.uss` files in the project is forbidden by convention.
+Styling is **expressed only through the utility classes passed to `className`**. By convention a project adds no `.uss` file of its own, except one that declares [theme tokens](styling-colors.md#theme-tokens).
 
 **Why:**
 
 - Aligning with utility-first philosophy ("don't write CSS") eliminates the naming, scoping, and decay problems wholesale
-- Styling that utility classes cannot express is consolidated as token extensions on the package side
 - Component-local CSS clashes with the utility-first philosophy and is therefore not adopted
 
 [Styling conventions](react-migration.md#4-2-styling-conventions-important) lists what
