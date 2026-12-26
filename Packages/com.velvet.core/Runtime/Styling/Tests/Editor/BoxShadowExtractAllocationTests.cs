@@ -77,6 +77,7 @@ namespace Velvet.Tests
             Assert.That(blocks, Is.EqualTo(1));
         }
 
+        // GREEN_ON_BASE(characterization): the gate this holds is the base's too, and the base kept no core to serve in its place.
         [Test]
         public void Given_AShadowPresetBesideAnImportantClassOfAnotherFamily_When_ItsLayersAreExtractedAgain_Then_NothingIsAllocated()
         {
@@ -104,6 +105,7 @@ namespace Velvet.Tests
             Assert.That(blocks, Is.Zero);
         }
 
+        // GREEN_ON_BASE(characterization): the gate this holds is the base's too, and the base kept no core to serve in its place.
         [Test]
         public void Given_AShadowPresetBesideAnImportantClassOfAnotherFamily_When_ItsColoursAreRecordedAgain_Then_NothingIsAllocated()
         {

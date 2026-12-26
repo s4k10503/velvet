@@ -371,6 +371,7 @@ namespace Velvet.Tests
             Assert.That(read, Is.EqualTo(text));
         }
 
+        // GREEN_ON_BASE(characterization): the gate this holds is the base's too, and the base kept no core to serve in its place.
         [Test]
         public void Given_AnImportantClassOfAnotherFamily_When_AClipPathIsExtracted_Then_NothingIsAllocated()
         {
@@ -384,6 +385,7 @@ namespace Velvet.Tests
             Assert.That(blocks, Is.Zero);
         }
 
+        // GREEN_ON_BASE(characterization): the gate this holds is the base's too, and the base kept no core to serve in its place.
         [Test]
         public void Given_AnImportantClassOfNoThemeFamily_When_AskedWhetherItMayDeclareVariantState_Then_NothingIsAllocated()
         {
@@ -400,6 +402,7 @@ namespace Velvet.Tests
             Assert.That(blocks, Is.Zero);
         }
 
+        // GREEN_ON_BASE(characterization): the gate this holds is the base's too, and the base kept no core to serve in its place.
         [Test]
         public void Given_AnImportantClassOfNoThemeFamily_When_AskedWhetherItDeclaresAGatePayload_Then_NothingIsAllocated()
         {
@@ -413,6 +416,7 @@ namespace Velvet.Tests
             Assert.That(blocks, Is.Zero);
         }
 
+        // GREEN_ON_BASE(characterization): the gate this holds is the base's too, and the base kept no core to serve in its place.
         [Test]
         public void Given_AnImportantClassOfNoThemeFamily_When_ItsCustomPropertyTokensAreConfigured_Then_NothingIsAllocated()
         {
@@ -433,6 +437,7 @@ namespace Velvet.Tests
         }
 
         // Measured against the same class without its bang, so this answers for the important class alone.
+        // GREEN_ON_BASE(characterization): the gate this holds is the base's too, and the base kept no core to serve in its place.
         [Test]
         public void Given_AnImportantClassOfNoThemeFamily_When_TheElementIsTrackedForThemeClasses_Then_ItAllocatesWhatThePlainClassDoes()
         {
@@ -454,6 +459,7 @@ namespace Velvet.Tests
             Assert.That(importantBlocks, Is.EqualTo(plainBlocks));
         }
 
+        // GREEN_ON_BASE(characterization): the gate this holds is the base's too, and the base kept no core to serve in its place.
         [TestCase("flex", "flex-row", "dark:-skew-x-6", "dark:shadow-lg", "dark:border-dashed", "dark:bg-gradient-to-r",
             "dark:from-blue-500", "dark:to-blue-900", "dark:animate-none")]
         [TestCase("!bg-red-500")]

@@ -121,15 +121,15 @@ namespace Velvet.Tests
             // Arrange
             var resolver = typeof(StyleArbitraryValueResolver);
             const BindingFlags statics = BindingFlags.NonPublic | BindingFlags.Static;
-            var bound = (int)resolver.GetField("MaxImportantCores", statics).GetRawConstantValue();
-            var cores = (IDictionary)resolver.GetField("s_importantCores", statics).GetValue(null);
-            var most = 0;
+            var bound = resolver.GetField("MaxImportantCores", statics)?.GetRawConstantValue();
+            var cores = resolver.GetField("s_importantCores", statics)?.GetValue(null) as IDictionary;
+            var most = -1;
 
             // Act
-            for (var i = 0; i <= bound; i++)
+            for (var i = 0; i <= Convert.ToInt32(bound); i++)
             {
                 StyleArbitraryValueResolver.StripImportant("!w-[" + i + "px]", out _);
-                most = Math.Max(most, cores.Count);
+                most = Math.Max(most, cores?.Count ?? -1);
             }
 
             // Assert

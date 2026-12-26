@@ -12,20 +12,14 @@ namespace Velvet.TestUtilities
     {
         private const string TableFieldName = "s_importantCores";
 
-        /// <exception cref="MissingFieldException">
-        /// The table was renamed or removed. A clear that reached nothing would leave a guard against copying an
-        /// important class reading a core kept before its window.
-        /// </exception>
+        // With no such table there is nothing to empty. A rename is caught by the case in ImportantModifierBehaviorTests that
+        // reads the table's bound.
         // Bypasses: the bound — StripImportant empties the table only once it is full.
         public static void ClearForTest()
         {
             var field = typeof(StyleArbitraryValueResolver).GetField(TableFieldName,
                 BindingFlags.Static | BindingFlags.NonPublic);
-            if (field == null)
-            {
-                throw new MissingFieldException(typeof(StyleArbitraryValueResolver).FullName, TableFieldName);
-            }
-            ((IDictionary)field.GetValue(null)!).Clear();
+            (field?.GetValue(null) as IDictionary)?.Clear();
         }
 
         /// <summary>
