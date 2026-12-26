@@ -239,10 +239,9 @@ namespace Velvet.Tests
             yield return Sample(motion, 0.2, beforeExitSwap);
             yield return Sample(motion, 1.0, samples);
 
-            // Assert — it leaves initial on the exit's transition, as the enter's USS classes do, rather than
-            // jumping to animate, and the exit then moves it.
-            Assert.That((AnyBetween(beforeExitSwap, 0f, 300f), AnyBetween(samples, -300f, 0f)),
-                Is.EqualTo((true, true)), string.Join(", ", beforeExitSwap) + " | " + string.Join(", ", samples));
+            // Assert — it holds initial until the exit's slot, and the exit then moves it from there.
+            Assert.That(beforeExitSwap.TrueForAll(x => x == 300f) && AnyBetween(samples, 0f, 300f)
+                && AnyBetween(samples, -300f, 0f), Is.True, string.Join(", ", beforeExitSwap) + " | " + string.Join(", ", samples));
         }
 
         // GREEN_ON_BASE(characterization): the base's enter never writes initial's translate, so the element

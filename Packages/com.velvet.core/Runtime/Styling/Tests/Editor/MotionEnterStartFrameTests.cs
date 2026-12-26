@@ -766,12 +766,13 @@ namespace Velvet.Tests
             return (element, reached > 0.3f && reached < 0.7f ? reached : float.NaN);
         }
 
-        // As a presence's removal cancels the enter, then plays the exit.
+        // As a presence's removal cancels the enter, then plays the exit, and the frame that commits them styles it.
         private void Replace(VisualElement element, bool variant, float staggerSec, StyleTransitionConfig config = null)
         {
             _scheduler.CancelEnter(element);
             _scheduler.PlayExit(element, config ?? (variant ? s_variantFadeOut : s_linearPresetFade), onComplete: null,
                 restoreFromOnCancel: variant, additionalDelaySec: staggerSec);
+            ForcePanelUpdate(Panel);
         }
 
         [TestCase(false)]
@@ -822,7 +823,6 @@ namespace Velvet.Tests
 
             // Act
             Replace(element, variant: true, staggerSec: 0f, delayed);
-            ForcePanelUpdate(Panel);
             Frame(100);
 
             // Assert
@@ -907,7 +907,6 @@ namespace Velvet.Tests
 
             // Act
             Replace(element, variant: true, staggerSec: 1f);
-            ForcePanelUpdate(Panel);
             Frame(FrameMs);
             Frame(500);
 
@@ -1010,7 +1009,8 @@ namespace Velvet.Tests
                 : Array.Empty<VNode>());
         }
 
-        // The second of two staggered children, enteredMs past the slot its enter waits half a second for.
+        // The second of two staggered children, about enteredMs past the slot its enter waits half a second for. The
+        // slot falls in a short frame: a transition an inline write starts counts from the frame before it.
         private VisualElement SecondStaggeredChild(string kind, long enteredMs)
         {
             StartFakeClock();
@@ -1020,8 +1020,8 @@ namespace Velvet.Tests
             Frame(FrameMs);
             if (enteredMs > 0)
             {
-                Frame(500);
-                Frame(FrameMs);
+                Frame(480);
+                Frame(2 * FrameMs);
                 Frame(enteredMs);
             }
             return _window.rootVisualElement.Q("b");
@@ -1031,6 +1031,7 @@ namespace Velvet.Tests
         {
             s_setShown.Invoke(shown);
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            ForcePanelUpdate(Panel);
         }
 
         [TestCase("preset")]

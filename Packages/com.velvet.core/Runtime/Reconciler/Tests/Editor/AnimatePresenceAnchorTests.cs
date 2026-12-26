@@ -1182,7 +1182,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AMotionInsideAnElementEntering_When_TheKeyIsRemovedBeforeTheEnterSwaps_Then_ItExitsFromItsRestingPose()
+        public void Given_AMotionInsideAnElementEntering_When_TheKeyIsRemovedBeforeTheEnterSwaps_Then_ItStaysAtItsInitialPoseThroughItsExit()
         {
             // Arrange — added after the first render, so its mount enter plays and strips it to its initial pose.
             // Inside an element, the Motion is not the ghost's first element, which the removal cancels anyway.
@@ -1191,12 +1191,13 @@ namespace Velvet.Tests
             keys.Set("a");
             Drain(mounted);
 
-            // Act
+            // Act — a third of the way into the 0.3 s the enter and the exit each take.
             keys.Set(string.Empty);
             Drain(mounted);
+            Frames(6);
 
-            // Assert — the enter was cancelled back to the resting pose the exit starts from.
-            Assert.That((HasClass("item", "opacity-0"), HasClass("item", "opacity-100")), Is.EqualTo((false, true)));
+            // Assert — both poses are transparent, so an enter left running, or an exit from rest, shows the item.
+            Assert.That(Root.Q<VisualElement>("item")?.resolvedStyle.opacity, Is.EqualTo(0f));
         }
 
         // GREEN_ON_BASE(characterization): a Motion behind a component added after the first render played its enter.
