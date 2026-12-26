@@ -126,6 +126,7 @@ namespace Velvet
         private readonly HashSet<ComponentFiber> _transitionRenders = new();
         private readonly Dictionary<ComponentFiber, FiberLanesBefore> _lanes = new();
         private readonly Dictionary<ComponentFiber, Action> _catches = new();
+        private readonly List<(ComponentFiber Boundary, (Exception Error, ErrorInfo Info) Caught)> _suspendedCatches = new();
         // The fibers with nothing pending but what a context value the pass rendered asked of them, which goes with it.
         private readonly HashSet<ComponentFiber> _contextMarks = new();
         // What a component's body did that is neither hook state nor an op: what to run where the pass is kept, and what
@@ -278,6 +279,15 @@ namespace Velvet
             _catches.Add(boundary, boundary.CheckpointCatch());
         }
 
+        // A catch whose fallback suspended with no Suspense walk around it to show another fallback.
+        internal void RecordSuspendedCatch(ComponentFiber boundary)
+        {
+            if (_held) _suspendedCatches.Add((boundary, boundary.CaughtError!.Value));
+        }
+
+        internal (ComponentFiber Boundary, (Exception Error, ErrorInfo Info) Caught)[] SuspendedCatches()
+            => _suspendedCatches.ToArray();
+
         // Puts back what the pass wrote on the fiber side.
         private void Rollback()
         {
@@ -315,6 +325,7 @@ namespace Velvet
                 if (!boundary.IsDisposed && boundary.IsMounted) restore();
             }
             _catches.Clear();
+            _suspendedCatches.Clear();
         }
 
         // The reports of the catches made since the journal was first held, for a discard to drop.
@@ -351,6 +362,7 @@ namespace Velvet
                 _transitionRenders.Clear();
                 _lanes.Clear();
                 _catches.Clear();
+                _suspendedCatches.Clear();
                 _contextMarks.Clear();
                 _owner = null;
                 _held = false;

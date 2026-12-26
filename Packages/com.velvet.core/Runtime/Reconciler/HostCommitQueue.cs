@@ -270,13 +270,6 @@ namespace Velvet
             ChildListWrites.EndRecording(_ctx.Pass);
         }
 
-        // A Suspense's hide of one of its outermost host elements.
-        internal void Hide(VisualElement element)
-        {
-            SuspenseHiddenElements.Hide(element);
-            _ctx.DetachRefsWhileHidden(element);
-        }
-
         internal void ApplyOffscreenChanges(List<(int Row, VisualElement Element, bool Hidden)>? displayChanges,
             List<(ComponentFiber Fiber, bool Hidden)>? offscreenChanges)
             => SuspenseOffscreenCommit.Apply(_ctx, displayChanges, offscreenChanges);
@@ -322,8 +315,12 @@ namespace Velvet
             => DeletionCommit.Begin(_ctx, _cleaner, container, slotStart, occupants, anchor);
         internal void DisposeOrphans(List<ComponentFiber> oldFibers, HashSet<ComponentFiber> newFibers)
         {
-            var orphans = oldFibers.FindAll(fiber => !newFibers.Contains(fiber));
-            if (orphans.Count > 0) _ctx.ComponentRegistry.DisposeTogether(orphans);
+            List<ComponentFiber>? orphans = null;
+            foreach (var fiber in oldFibers)
+            {
+                if (!newFibers.Contains(fiber)) (orphans ??= new List<ComponentFiber>()).Add(fiber);
+            }
+            if (orphans != null) _ctx.ComponentRegistry.DisposeTogether(orphans);
         }
     }
 }

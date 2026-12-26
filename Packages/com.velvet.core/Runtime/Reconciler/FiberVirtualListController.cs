@@ -514,6 +514,22 @@ namespace Velvet
             _reusedKeys.Clear();
         }
 
+        private void ForgetOldRow(OldRowTable table, string? key, int itemIndex)
+        {
+            switch (table)
+            {
+                case OldRowTable.ByKey:
+                    _oldNodesByKey.Remove(key!);
+                    break;
+                case OldRowTable.RepeatedKey:
+                    _oldRepeatedKeyRows.Remove((key!, itemIndex));
+                    break;
+                case OldRowTable.ByItemIndex:
+                    _oldNodesByItemIndex.Remove(itemIndex);
+                    break;
+            }
+        }
+
         // Renders each visible-range item and either patches its reused element or creates a replacement,
         // filling newNodes/newKeys/newElements in place.
         private void PatchOrReplaceVisibleItems(
@@ -531,9 +547,9 @@ namespace Velvet
             {
                 for (var i = 0; i < newCount; i++)
                 {
-                    // Rows rendered for a disposed list would be released unseen, their bodies run for
-                    // nothing.
-                    if (_isDisposed)
+                    // Rows rendered for a list that is disposed, or that the pass has deleted, would be released
+                    // unseen, their bodies run for nothing.
+                    if (_isDisposed || ChildListWrites.AwaitsTeardown(_scrollView))
                     {
                         break;
                     }
@@ -614,18 +630,7 @@ namespace Velvet
                     // The prior row leaves its table only once the slot holds an element, the order
                     // GeneralPathReconciler.CommitLeaf keeps for an old leaf it marks taken: a throw from the create
                     // or the patch above leaves it there for DiscardFailedPass to release.
-                    switch (found.table)
-                    {
-                        case OldRowTable.ByKey:
-                            _oldNodesByKey.Remove(key!);
-                            break;
-                        case OldRowTable.RepeatedKey:
-                            _oldRepeatedKeyRows.Remove((key!, itemIndex));
-                            break;
-                        case OldRowTable.ByItemIndex:
-                            _oldNodesByItemIndex.Remove(itemIndex);
-                            break;
-                    }
+                    ForgetOldRow(found.table, key, itemIndex);
 
                     // Stamp this item's newly created fibers with its own vnode so an isolated re-render can
                     // rebuild a Provider the renderer placed above the item's consumer (reused items add none).

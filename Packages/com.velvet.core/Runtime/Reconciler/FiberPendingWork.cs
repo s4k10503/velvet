@@ -19,8 +19,9 @@ namespace Velvet
             _ => true,
         };
 
+        // A mounted fiber with no render behind it is one whose first render suspended, which has no output to skip to.
         internal static bool IsPendingItself(ComponentFiber fiber)
-            => fiber.IsDirty || fiber.RenderOwed || HasOwn(fiber);
+            => fiber.IsDirty || fiber.RenderOwed || (fiber.IsMounted && fiber.RenderCount == 0) || HasOwn(fiber);
 
         // Called wherever a fiber takes work of its own: IsDirty and RenderOwed on their writes, a
         // parked reconcile from Reconciler, a pending read from Hooks.Use, and a fiber appended under a new parent.

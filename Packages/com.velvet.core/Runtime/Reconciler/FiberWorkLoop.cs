@@ -1033,7 +1033,9 @@ namespace Velvet
             {
                 context.HeldUpdates.WaitFor(context.SuspendingRead, inTransition);
             }
+            var catches = context.Pass.Journal.SuspendedCatches();
             DiscardRecordedPass(context, suspended: boundary == null);
+            if (boundary != null) ShowCaughtFallbacksUnderTheSuspense(catches);
             if (owner.IsDisposed || !owner.IsMounted) return;
             if (boundary != null)
             {
@@ -1044,6 +1046,22 @@ namespace Velvet
             else if (!context.HeldUpdates.Holds(owner) && owner.LaneQueue.Count == 0)
             {
                 context.HeldUpdates.Hold(owner, FiberUpdatePriority.Normal);
+            }
+        }
+
+        // The Suspense hides the rows a boundary below it shows until the read resolves. Rendered with what the boundary
+        // caught, those are its fallback's; rendered with its children, they would be deleted for a fallback whose catch
+        // the Suspense then forgets, and the children it reveals would have lost the update that threw.
+        private static void ShowCaughtFallbacksUnderTheSuspense(
+            (ComponentFiber Boundary, (Exception Error, ErrorInfo Info) Caught)[] catches)
+        {
+            foreach (var (boundary, caught) in catches)
+            {
+                if (boundary.IsDisposed || !boundary.IsMounted || boundary.CaughtError != null) continue;
+                boundary.CaughtError = caught;
+                boundary.CatchUnreported = true;
+                boundary.RemountsFallback = true;
+                RequestRenderFromHook(boundary);
             }
         }
 
@@ -1110,6 +1128,8 @@ namespace Velvet
             context.PendingSettles.Clear();
             context.DropBoundaryReproductions();
             context.CleanedElements.Clear();
+            // Ahead of the release below, which returns to the pools what the pass created.
+            context.PendingPoolReturns.Clear();
             context.PendingHostPlaceholders.Clear();
             context.DeclaringResolveMisses.Clear();
             context.Root!.ReleaseDiscardedCreations(created);

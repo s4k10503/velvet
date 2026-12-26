@@ -3031,12 +3031,6 @@ namespace Velvet
         private readonly Dictionary<VisualElement,
             (System.Func<VisualElement, System.Action> Callback, ComponentFiber? Owner)> _refsDetachedWhileHidden = new();
 
-        internal void DetachRefsWhileHidden(VisualElement element)
-        {
-            DetachRefWhileHidden(element);
-            for (var i = 0; i < ChildListWrites.HierarchyCount(element); i++) DetachRefsWhileHidden(ChildListWrites.HierarchyChild(element, i));
-        }
-
         // A setup still queued is taken back with the installed one. A render of the Suspense hiding an element
         // patches it like any other, queueing a setup where its callback changed, and the hide that render ends with
         // takes that setup back here.

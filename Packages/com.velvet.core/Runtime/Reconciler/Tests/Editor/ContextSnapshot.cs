@@ -19,7 +19,7 @@ namespace Velvet.Tests
         // passive drain already asked of the host.
         private static readonly HashSet<string> s_skipped = new()
         {
-            "BufferPool", "_stopwatch", "PassiveEffectDrainScheduled", "Applied",
+            "BufferPool", "_emptied", "_durationPool", "_stopwatch", "PassiveEffectDrainScheduled", "Applied",
             "PresenceChildEmissionCount", "WaveKeepsBatchOrder", "ZLayerCandidates",
             "_stagedDependencies", "_isStagingDependencies", "_nextValue", "_nextBaseState", "_nextBaseQueue",
             "_kept", "_keptDependencies", "_keptError", "_keptSequence", "_keptRenderedPending",
@@ -122,6 +122,10 @@ namespace Velvet.Tests
             if (value is VisualElement || value is Delegate || value is UnityEngine.Object) return Id(value);
             if (type.IsValueType) return Struct(value, reading, owner);
             if (LinkedListText(value, type, reading, owner) is { } links) return links;
+            // A render swaps the list it stages with the one it committed, and putting it back swaps no list again.
+            if (value is List<ContextDependency> reads) return ItemsText(reads, reading, owner);
+            // Made by the first capture and kept once empty.
+            if (value is List<DetachedHostCapture> { Count: 0 }) return "null";
             if (value is IEnumerable || type.Assembly == typeof(ReconcilerContext).Assembly)
             {
                 reading.Add(value, Id(value), owner);
@@ -135,9 +139,13 @@ namespace Velvet.Tests
             if (!type.IsGenericType) return null;
             var open = type.GetGenericTypeDefinition();
             if (open == typeof(LinkedListNode<>)) return $"node of {Value(type.GetProperty("Value")!.GetValue(value), reading, owner)}";
-            if (open != typeof(LinkedList<>)) return null;
+            return open == typeof(LinkedList<>) ? ItemsText((IEnumerable)value, reading, owner) : null;
+        }
+
+        private string ItemsText(IEnumerable items, Reading reading, string owner)
+        {
             var text = new StringBuilder("[");
-            foreach (var item in (IEnumerable)value) text.Append(Value(item, reading, owner)).Append(';');
+            foreach (var item in items) text.Append(Value(item, reading, owner)).Append(';');
             return text.Append(']').ToString();
         }
 

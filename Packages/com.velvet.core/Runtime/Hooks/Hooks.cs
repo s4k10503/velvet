@@ -3926,12 +3926,22 @@ namespace Velvet
             return typed.Current;
         }
 
-        // Asked for where the render is kept: one that is given up asks again when it is retried.
+        // A render that is given up asks again when it is retried, so its request goes with it.
         private static void RequestDeferredRender(ComponentFiber fiber)
         {
-            Action request = () => FiberWorkLoop.RequestTransitionRerender(fiber);
-            if (!fiber.Reconciler!.Context.Pass.Journal.RecordBodyWrite(kept: request, givenUp: null)) request();
+            var pending = fiber.LaneQueue.Contains(FiberUpdatePriority.Transition);
+            var dirty = fiber.IsDirty;
+            FiberWorkLoop.RequestTransitionRerender(fiber);
+            if (!pending) WithdrawIfGivenUp(fiber, dirty);
         }
+
+        private static void WithdrawIfGivenUp(ComponentFiber fiber, bool dirty)
+            => fiber.Reconciler!.Context.Pass.Journal.RecordBodyWrite(kept: null, givenUp: () =>
+            {
+                if (fiber.Lanes == null) return;
+                fiber.Lanes.Queue.Remove(FiberUpdatePriority.Transition);
+                if (fiber.LaneQueue.Count == 0) fiber.IsDirty = dirty;
+            });
 
         #endregion
 

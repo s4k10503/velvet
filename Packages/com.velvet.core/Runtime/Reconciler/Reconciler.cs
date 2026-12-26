@@ -924,9 +924,11 @@ namespace Velvet
             // THIS item's rendered vnode so the spine can re-push a Provider the renderer placed above the item's
             // consumer; anchor is the host the item fibers parent under (the registry-lookup parent the walk
             // matches the consumer against). The cursor moves past them so End's fallback does not re-stamp them.
+            // FiberNodePatcher.StampNewTopLevelChildren says which hold a stamp of their own.
             DetachedMountContext? detached = null;
             foreach (var f in host.AppendedSince(scope.Unstamped))
             {
+                if (f.DetachedMountContext != null) continue;
                 detached ??= new DetachedMountContext(
                     scope.Host, row, new[] { itemVnode }, _ctx.ComponentContextStack, host,
                     rootProviderChildrenStartAtWalkRoot: true);
@@ -947,6 +949,7 @@ namespace Velvet
                 DetachedMountContext? detached = null;
                 foreach (var f in host.AppendedSince(scope.Unstamped))
                 {
+                    if (f.DetachedMountContext != null) continue;
                     detached ??= new DetachedMountContext(scope.Host, row: null, descendantNodes: null, stack, host);
                     f.DetachedMountContext = detached;
                 }

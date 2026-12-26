@@ -1517,6 +1517,17 @@ namespace Velvet
 
         internal static void TornDown(VisualElement row) => s_current?.AwaitingTeardown.Remove(row);
 
+        // Whether a recorded deletion takes element down, or something that holds it.
+        internal static bool AwaitsTeardown(VisualElement element)
+        {
+            if (s_current is not { AwaitingTeardown: { Count: > 0 } awaiting }) return false;
+            for (var at = element; at != null; at = ParentOf(at))
+            {
+                if (awaiting.Contains(at)) return true;
+            }
+            return false;
+        }
+
         // Searches for the row only in a container an earlier removal threw out of with its row still there
         // (ReconcilePass.Shifted), so an apply in which no removal threw searches no child list.
         private static int LiveIndex(ReconcilePass pass, ReconcilePass.Op op)

@@ -182,6 +182,17 @@ namespace Velvet.Tests
                 }, key: "portal"),
                 V.Component(After, key: "after"));
 
+        [Component(Compiler = false)]
+        private static VNode VirtualListThenSibling()
+            => V.Fragment(
+                V.VirtualList(
+                    items: new[] { "R" },
+                    keySelector: item => item,
+                    itemHeight: 50f,
+                    renderer: item => V.Component(VirtualRow, new Named(item), key: item),
+                    overscan: 0),
+                V.Component(After, key: "after"));
+
         // The list renders its row again in the pass that reconciles the Portal's children, which reaches the component
         // after the list once the row's scope has ended.
         [Component]
@@ -324,6 +335,30 @@ namespace Velvet.Tests
                     log.Provide(V.Component(VirtualListInAPortalThenSibling, new ParentProps(target, false))));
                 mounted.DrainForTest();
                 var list = mounted.Root.Reconciler!.Context.VirtualListControllers[target.Q<ScrollView>()];
+                list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
+                mounted.DrainForTest();
+                log.Clear();
+
+                // Act
+                log.Setter<int>("R").Invoke(1);
+                log.Setter<int>("After").Invoke(1);
+                mounted.DrainForTest();
+
+                // Assert
+                Assert.That(log.ToString(), Is.EqualTo(
+                    "ins-x:R ins:R lay-x:R ins-x:After ins:After lay-x:After lay:R lay:After"
+                    + " eff-x:R eff-x:After eff:R eff:After"));
+            }
+
+            [Test]
+            public void Given_AVirtualListRowAndASiblingAfterTheListUpdatedTogether_When_TheyCommit_Then_TheRowsEffectsRunFirst()
+            {
+                // Arrange — a scroll mounts the row, behind the sibling in the order the fibers joined their parent
+                var log = new EventLog();
+                var container = new VisualElement();
+                using var mounted = V.Mount(container, log.Provide(V.Component(VirtualListThenSibling)));
+                mounted.DrainForTest();
+                var list = mounted.Root.Reconciler!.Context.VirtualListControllers[container.Q<ScrollView>()];
                 list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 50f);
                 mounted.DrainForTest();
                 log.Clear();

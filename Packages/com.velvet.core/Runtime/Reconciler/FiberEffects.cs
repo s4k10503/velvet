@@ -525,18 +525,20 @@ namespace Velvet
             // a drain's roots arrive in the order it flushed them, a root can sit below another root among fibers
             // that were pushed, and a boundary that caught shows its fallback without rendering, so unless it
             // rendered as well nothing pushed it.
+            LogicalElementTree? tree = null;
             for (var i = roots.Count - 1; i >= 0; i--)
             {
-                if (pushedSet.Add(roots[i])) InsertInTreeOrder(deduped, roots[i]);
+                if (pushedSet.Add(roots[i])) InsertInTreeOrder(ctx, deduped, roots[i], ref tree);
             }
             var reports = ctx.PendingCaughtErrorReports;
             for (var i = 0; i < reports.Count; i++)
             {
                 if (IsDue(ctx, reports[i], scope) && pushedSet.Add(reports[i].Boundary))
                 {
-                    InsertInTreeOrder(deduped, reports[i].Boundary);
+                    InsertInTreeOrder(ctx, deduped, reports[i].Boundary, ref tree);
                 }
             }
+            tree?.Return();
 
             var ordered = bufferPool.RentCommitEntryList();
             OrderByNearestStagedAncestorPostOrder(
@@ -561,42 +563,67 @@ namespace Velvet
         // precedes neither way, and the post-order walk groups each under the nearest fiber of the batch above
         // it wherever it sits.
         private static void InsertInTreeOrder(
-            List<ComponentFiber> deduped, ComponentFiber entry)
+            ReconcilerContext ctx, List<ComponentFiber> deduped, ComponentFiber entry, ref LogicalElementTree? tree)
         {
             var slot = deduped.Count;
             for (var i = 0; i < deduped.Count; i++)
             {
-                if (!PrecedesInTreeOrder(entry, deduped[i])) continue;
+                if (!OutputPrecedes(ctx, entry, deduped[i], ref tree)) continue;
                 slot = i;
                 break;
             }
             deduped.Insert(slot, entry);
         }
 
-        // Of two branches under one parent, the one earlier in its child list precedes. A fiber and its ancestor
-        // or descendant read false both ways, as do two fibers with no common ancestor.
-        internal static bool PrecedesInTreeOrder(ComponentFiber a, ComponentFiber b)
+        // PrecedesInTreeOrder, with two branches under one parent compared by where their output sits: a row a VirtualList
+        // mounts for a scroll joins the end of its host's Child chain, behind what the host renders after the list. A tie
+        // keeps the chain's order, as FiberBatchScheduler.OutputStartsAfter leaves it.
+        private static bool OutputPrecedes(
+            ReconcilerContext ctx, ComponentFiber a, ComponentFiber b, ref LogicalElementTree? tree)
         {
-            for (var branchOfA = a; branchOfA.Parent != null; branchOfA = branchOfA.Parent)
+            if (!TryBranchesUnderOneParent(a, b, out var branchOfA, out var branchOfB)) return false;
+            tree ??= LogicalElementTree.Rent(ctx);
+            var place = tree.PlaceOf(branchOfA, out var behindLast);
+            var otherPlace = tree.PlaceOf(branchOfB, out var otherBehindLast);
+            if (place != null && otherPlace != null)
             {
-                var parent = branchOfA.Parent;
-                ComponentFiber? branchOfB = null;
+                if (tree.PlaceComesAfter(otherPlace, otherBehindLast, place, behindLast)) return true;
+                if (tree.PlaceComesAfter(place, behindLast, otherPlace, otherBehindLast)) return false;
+            }
+            return ComesFirstInTheChildChain(branchOfA, branchOfB);
+        }
+
+        // Of two branches under one parent, the one earlier in its child list precedes. A fiber and its ancestor
+        // or descendant read false both ways, as do two fibers with no common ancestor, one of which is a staged
+        // deletion's Start that has unmounted since: a drain's fiber never meets it, so that deletion runs ahead of the
+        // fiber (RunStagedDeletions).
+        internal static bool PrecedesInTreeOrder(ComponentFiber a, ComponentFiber b)
+            => TryBranchesUnderOneParent(a, b, out var branchOfA, out var branchOfB)
+                && ComesFirstInTheChildChain(branchOfA, branchOfB);
+
+        private static bool ComesFirstInTheChildChain(ComponentFiber a, ComponentFiber b)
+        {
+            // Both are children of one parent, so the walk meets one of them.
+            for (var sibling = a.Parent!.Child; !ReferenceEquals(sibling, b); sibling = sibling!.Sibling)
+            {
+                if (ReferenceEquals(sibling, a)) return true;
+            }
+            return false;
+        }
+
+        private static bool TryBranchesUnderOneParent(
+            ComponentFiber a, ComponentFiber b, out ComponentFiber ofA, out ComponentFiber ofB)
+        {
+            for (ofA = a; ofA.Parent != null; ofA = ofA.Parent)
+            {
                 for (var x = b; x != null; x = x.Parent)
                 {
-                    if (!ReferenceEquals(x.Parent, parent)) continue;
-                    branchOfB = x;
-                    break;
+                    if (!ReferenceEquals(x.Parent, ofA.Parent)) continue;
+                    ofB = x;
+                    return !ReferenceEquals(ofA, ofB);
                 }
-                if (branchOfB == null) continue;
-                // Both are children of parent, so the walk meets one of them.
-                for (var sibling = parent.Child; !ReferenceEquals(sibling, branchOfB); sibling = sibling!.Sibling)
-                {
-                    if (ReferenceEquals(sibling, branchOfA)) return true;
-                }
-                return false;
             }
-            // Reached where b is a staged deletion's Start that has unmounted since, which a drain's fiber never meets, so
-            // that deletion runs ahead of it (RunStagedDeletions).
+            ofB = b;
             return false;
         }
 

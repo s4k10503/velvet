@@ -268,9 +268,9 @@ namespace Velvet
             return existingFiber;
         }
 
-        // Work a reached fiber renders for whatever the comparison of its inputs said.
+        // Work a reached fiber renders for whatever the comparison of its inputs said (FiberPendingWork.IsPendingItself).
         private static bool OwesRender(ComponentFiber fiber)
-            => fiber.IsDirty && !WaitsForATransition(fiber) || fiber.RenderOwed;
+            => fiber.IsDirty && !WaitsForATransition(fiber) || fiber.RenderOwed || fiber.RenderCount == 0;
 
         // React bails a component whose only pending lanes the render does not include.
         private static bool WaitsForATransition(ComponentFiber fiber)
