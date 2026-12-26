@@ -714,6 +714,12 @@ namespace Velvet
                 delayOffsetSec += heldWaitMs / 1000f;
                 staggerDelayMs = 0L;
             }
+            // The cancel of a driven enter dropped what it drew. That is put back ahead of the exit's transition and
+            // dropped again under it, which then starts from there.
+            if (replaced?.Drawn is { } drawn)
+            {
+                WriteDrawn(element, drawn);
+            }
             var (durationList, delayList) = ApplyTransitionStyles(element, new TweenSpec
             {
                 DurationSec = play.DurationSec, Easing = play.Easing, DelaySec = play.DelaySec,
@@ -722,6 +728,10 @@ namespace Velvet
                 OrchestrationSec = neverStarts ? 0f : play.OrchestrationSec,
                 Repeat = play.Repeat,
             }, out var timing);
+            if (replaced?.Drawn != null)
+            {
+                DropDrawn(element, replaced.Drawn);
+            }
             fromClasses = ShowExitStart(in play, fromClasses, replaced);
 
             // Step 2: swap classes once ScheduleSwapOnceStyled lets it.
@@ -741,6 +751,8 @@ namespace Velvet
             // caster's fading opacity. Released on completion / cancel.
             RingCoFadeCoordinator.BindRing(element, pending, RingStartOf(in play));
             _pendingExits[element] = pending;
+
+            var swapsAtOnce = replaced is { OwesInline: false };
 
             // Schedule the exit's frame callbacks on a STABLE host (the panel root), not on the exiting
             // element itself. An element-bound scheduled item pauses while its element is off the panel and
@@ -774,7 +786,7 @@ namespace Velvet
                 var startAction = new Action(() => RunExitStartAction(pending, host, onComplete));
 
                 // The enter's transition would move the element on through any animation update ahead of the swap.
-                if (replaced is { OwesInline: false } && StyleInitialized(element) == true)
+                if (swapsAtOnce && StyleInitialized(element) == true)
                 {
                     startAction();
                     return;
@@ -858,13 +870,56 @@ namespace Velvet
             pending.TimeoutItem = timeout;
         }
 
+        // The inline values a driver drew, written with the element's own transitions suspended.
+        private static void WriteDrawn(VisualElement element, MotionDrawnValues drawn)
+        {
+            MotionNativeTransitionGuard.SuspendIfIntercepted(element, drawn, MotionTransitionSlots.All);
+            if (drawn.Opacity is { } opacity)
+            {
+                MotionOpacity.Write(element, opacity.Value);
+            }
+            if (drawn.TranslateX != null || drawn.TranslateY != null)
+            {
+                element.style.translate = new Translate(new Length(drawn.TranslateX?.Value ?? 0f, drawn.TranslateXUnit),
+                    new Length(drawn.TranslateY?.Value ?? 0f, drawn.TranslateYUnit));
+            }
+            if (drawn.Scale is { } scale)
+            {
+                AuthoredTransform.SetScale(element,
+                    new Scale(new UnityEngine.Vector2(scale.Value, drawn.ScaleY?.Value ?? scale.Value)));
+            }
+            if (drawn.Rotate is { } rotate)
+            {
+                AuthoredTransform.SetRotate(element, new Rotate(Angle.Degrees(rotate.Value)));
+            }
+            drawn.Colors?.ForEach(color => StyleArbitraryValueResolver.ApplyDriven(element,
+                new ArbitraryStyle(color.Property, color.Color)));
+            drawn.Lengths?.ForEach(length => StyleArbitraryValueResolver.ApplyDriven(element,
+                new ArbitraryStyle(length.Property, length.Value, length.Unit)));
+            MotionNativeTransitionGuard.Release(element, drawn);
+        }
+
+        private void DropDrawn(VisualElement element, MotionDrawnValues drawn)
+        {
+            if (drawn.Opacity != null) MotionOpacity.Write(element, StyleKeyword.Null);
+            if (drawn.TranslateX != null || drawn.TranslateY != null) element.style.translate = StyleKeyword.Null;
+            if (drawn.Scale != null) AuthoredTransform.SetScale(element, StyleKeyword.Null);
+            if (drawn.Rotate != null) AuthoredTransform.SetRotate(element, StyleKeyword.Null);
+            drawn.Colors?.ForEach(color => StyleArbitraryValueResolver.ReleaseDriven(element, color.Property));
+            drawn.Lengths?.ForEach(length => StyleArbitraryValueResolver.ReleaseDriven(element, length.Property));
+            StyleArbitraryValueResolver.ReapplyLayeredValues(element);
+            ReapplyMotionOwnedInlineValues(element);
+            ReassertHeld(element);
+        }
+
         // Shows the pose an exit waits for its swap at, and returns the classes that swap takes off.
         private string[] ShowExitStart(in VariantPlay play, string[] fromClasses, InterruptedEnter? replaced)
         {
             var element = play.Element;
             var variant = play.RestingClasses != null;
-            if (replaced is not { FromClasses: { } enterFrom } || StyleInitialized(element) != false
-                || (!variant && replaced.RestingClasses != null))
+            var enterFrom = replaced?.FromClasses;
+            var enterResting = replaced?.RestingClasses;
+            if (enterFrom == null || StyleInitialized(element) != false || (!variant && enterResting != null))
             {
                 StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Exit, Context,
                     realiseInline: !variant);
@@ -873,9 +928,9 @@ namespace Velvet
             // The panel has not styled the enter's from-pose, so there is no value on the element to hold: it is styled
             // there first, as the enter would have had it.
             StyleAnimationClassUtils.RemoveClasses(element, fromClasses, ctx: Context);
-            StyleAnimationClassUtils.RemoveClasses(element, replaced.RestingClasses, ctx: Context);
+            StyleAnimationClassUtils.RemoveClasses(element, enterResting, ctx: Context);
             StyleAnimationClassUtils.AddClasses(element, enterFrom, StyleLayerPriority.Animation, Context,
-                realiseInline: replaced.RestingClasses == null);
+                realiseInline: enterResting == null);
             var shown = new List<string>(fromClasses);
             shown.AddRange(enterFrom);
             return shown.ToArray();
@@ -2612,7 +2667,8 @@ namespace Velvet
         // the transition has no slot to wait for.
         private static void DropHeldWait(VisualElement element, PendingAnimation pending)
         {
-            if (pending.HeldWaitMs == 0L || pending.DelayList is not { } delays)
+            var delays = pending.DelayList;
+            if (pending.HeldWaitMs == 0L || delays == null)
             {
                 return;
             }

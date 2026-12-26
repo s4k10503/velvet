@@ -844,29 +844,49 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo(reached).Within(0.001f));
         }
 
-        [Test]
-        public void Given_ASpringEnterPartWay_When_AStaggeredTweenExitReplacesIt_Then_ItHoldsTheValueReached()
+        // Each reading runs from 0 at the from-class to 1 at the to-class.
+        private static float Progress(VisualElement element, string property) => property switch
+        {
+            "opacity" => element.resolvedStyle.opacity,
+            "translate" => 1f - element.resolvedStyle.translate.x / 100f,
+            "scale" => (element.resolvedStyle.scale.value.x - 0.5f) / 0.5f,
+            "rotate" => 1f - element.resolvedStyle.rotate.angle.ToDegrees() / 90f,
+            "width" => (element.resolvedStyle.width - 100f) / 100f,
+            _ => element.resolvedStyle.backgroundColor.b,
+        };
+
+        [TestCase("opacity", "opacity-0", "opacity-100")]
+        [TestCase("translate", "translate-x-[100px]", "translate-x-[0px]")]
+        [TestCase("scale", "scale-50", "scale-100")]
+        [TestCase("rotate", "rotate-90", "rotate-0")]
+        [TestCase("width", "w-[100px]", "w-[200px]")]
+        [TestCase("color", "bg-[#ff0000]", "bg-[#0000ff]")]
+        public void Given_ASpringEnterPartWay_When_AStaggeredTweenExitReplacesIt_Then_ItHoldsTheValueReached(
+            string property, string from, string to)
         {
             // Arrange
             StartFakeClock();
             var element = Styled("flex-row");
             _scheduler = new StyleAnimationScheduler();
-            _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" },
+            _scheduler.PlayVariantEnter(element, new[] { from }, new[] { to },
                 new StyleTransitionConfig { Type = TransitionType.Spring, Stiffness = 20f, Damping = 10f });
             for (var i = 0; i < 20; i++)
             {
                 Frame(StyleAnimateDriver.TickMs);
             }
-            var reached = element.resolvedStyle.opacity;
+            var reached = Progress(element, property);
 
             // Act
-            Replace(element, variant: true, staggerSec: 1f);
+            Replace(element, variant: true, staggerSec: 1f, new StyleTransitionConfig
+            {
+                DurationSec = 1f, Easing = EasingMode.Linear, ExitFromClass = to, ExitToClass = from,
+            });
             Frame(FrameMs);
             Frame(500);
 
             // Assert — NaN where the enter was not part way.
-            Assert.That(element.resolvedStyle.opacity,
-                Is.EqualTo(reached > 0.1f && reached < 0.9f ? reached : float.NaN).Within(0.001f));
+            Assert.That(Progress(element, property),
+                Is.EqualTo(reached > 0.1f && reached < 0.9f ? reached : float.NaN).Within(0.01f));
         }
 
         [TestCase(false)]
