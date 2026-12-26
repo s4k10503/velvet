@@ -3,8 +3,7 @@
 - A re-render now writes these where its pass applies its writes, rather than while it is still rendering, so a
   component rendered later in the same pass reads the previous values: the classes, props and events of an element
   that is raised or lowered by its z-index, is inside a `clip-path` wrapper or gains or loses one; the same of such a
-  `V.Motion`, or of one with a `layoutId`, where its swap holds no class back for its play and it is not returning
-  from an exit; a `V.VirtualList` ScrollView's classes and events; the `first:`, `last:` and `nth-` variants of the
+  `V.Motion`, or of one with a `layoutId`; a `V.VirtualList` ScrollView's classes and events; the `first:`, `last:` and `nth-` variants of the
   rows of a Portal's target and of a container a component re-renders into; a `V.WorldSpace` host's placement, size
   and focus order; and the focus order of a `V.Portal(layer:)`.
 - A re-render now also applies with those writes, so that such a component reads the previous values: a
@@ -21,6 +20,9 @@
   resource on screen, where it used to be disposed.
 - An update of a component below a `V.Suspense` that suspends no longer commits what it rendered ahead of the read
   before the fallback shows.
+- A layout effect cleanup or a ref that throws as a `V.Suspense` hides its children now reaches its error boundary once
+  the hide has committed, and a boundary among the hidden children shows its fallback with the reveal. The boundary used
+  to swap its fallback in while the hide was still being applied.
 - The children of a `V.Portal` and of a `V.WorldSpace` a render mounts now render where the render reaches them, ahead
   of the components behind them, as React's do. They used to render once the rest of the render had.
 - A `V.VirtualList` range a scroll asks for that suspends with no `V.Suspense` above the list now leaves the rows shown
