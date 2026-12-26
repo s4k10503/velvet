@@ -61,10 +61,7 @@ namespace Velvet
         [EventInterest(typeof(GeometryChangedEvent), typeof(CustomStyleResolvedEvent))]
         protected override void HandleEventBubbleUp(EventBase evt)
         {
-            if (RadiusFitWatches)
-            {
-                CornerRadiusFit.OnHostEvent(this, evt);
-            }
+            CornerRadiusFit.OnHostEvent(this, evt);
         }
     }
 
@@ -92,10 +89,7 @@ namespace Velvet
             if (evt.target == this)
             {
                 _lineBox?.Handle(evt);
-                if (RadiusFitWatches)
-                {
-                    CornerRadiusFit.OnHostEvent(this, evt);
-                }
+                CornerRadiusFit.OnHostEvent(this, evt);
             }
         }
     }
@@ -130,10 +124,7 @@ namespace Velvet
             if (evt.target == this)
             {
                 _lineBox?.Handle(evt);
-                if (RadiusFitWatches)
-                {
-                    CornerRadiusFit.OnHostEvent(this, evt);
-                }
+                CornerRadiusFit.OnHostEvent(this, evt);
             }
         }
     }

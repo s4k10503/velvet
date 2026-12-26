@@ -3,16 +3,18 @@ using System;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.UIElements;
-using WatchRules = System.Collections.Generic.List<object>;
+using WatchRules = System.Collections.Generic.List<(object Rule, bool Radius, bool Timing)>;
 
 namespace Velvet
 {
-    // Gives CornerRadiusFit the style events it needs without touching a stylesheet of the application's. UI Toolkit sends an
+    // Gives CornerRadiusFit, and StyleTransitionBehavior for an element only a stylesheet times, the style events they
+    // need without touching a stylesheet of the application's. UI Toolkit sends an
     // element CustomStyleResolvedEvent when custom properties exist on it before or after its style is resolved, and a
     // custom property exists on an element once a rule that declares it matches, wherever that rule sits in the cascade.
-    // So for each stylesheet with a rule that declares a border radius a second, runtime-only sheet redeclares the selectors of
-    // those rules with the one property Property and nothing else, and is attached to the elements that hold the first. A
-    // rule that starts or stops matching an element then reaches the fit, whatever changed the match: a class from any
+    // So for each stylesheet with a rule that declares a border radius, or a transition's duration or delay, a second,
+    // runtime-only sheet redeclares the selectors of those rules with Property for the first,
+    // StyleTransitionBehavior.WatchProperty for the second and nothing else, and is attached to the elements that hold the
+    // first. A rule that starts or stops matching an element then reaches them, whatever changed the match: a class from any
     // writer, an ancestor's class, a pseudo-class. An element none of those rules matches carries no property of its own.
     //
     // A source whose content hash changes, as an in-place edit does, has a new sheet derived for it, and a sheet whose
@@ -175,7 +177,7 @@ namespace Velvet
             StyleSheet? made = null;
             try
             {
-                var rules = RadiusRules(source);
+                var rules = WatchedRules(source);
                 derived.Sheet = null;
                 if (rules.Count > 0)
                 {
@@ -195,7 +197,7 @@ namespace Velvet
                 if (!s_reported)
                 {
                     s_reported = true;
-                    Debug.LogWarning($"Velvet could not derive a radius watch sheet from '{source.name}', so a radius that arrives there without a size change waits for the next one: {exception.Message}");
+                    Debug.LogWarning($"Velvet could not derive a watch sheet from '{source.name}', so a radius that arrives there without a size change waits for the next one, and the first transition it starts for a property UI Toolkit can only switch lands an update late: {exception.Message}");
                 }
             }
             return derived.Sheet;
@@ -228,18 +230,21 @@ namespace Velvet
             UnityEngine.Object.Destroy(sheet);
         }
 
-        private static WatchRules RadiusRules(StyleSheet source)
+        private static WatchRules WatchedRules(StyleSheet source)
         {
             var found = new WatchRules();
             foreach (var rule in (Array)s_sheetRules!.GetValue(source))
             {
+                var (radius, timing) = (false, false);
                 foreach (var property in (Array)s_ruleProperties!.GetValue(rule))
                 {
-                    if (IsRadius((string)s_propertyName!.GetValue(property)))
-                    {
-                        found.Add(rule);
-                        break;
-                    }
+                    var name = (string)s_propertyName!.GetValue(property);
+                    radius |= IsRadius(name);
+                    timing |= IsTiming(name);
+                }
+                if (radius || timing)
+                {
+                    found.Add((rule, radius, timing));
                 }
             }
             return found;
@@ -249,6 +254,8 @@ namespace Velvet
             => name == "border-radius"
                 || (name.StartsWith("border-", StringComparison.Ordinal) && name.EndsWith("-radius", StringComparison.Ordinal)
                     && name.Length > "border--radius".Length);
+
+        private static bool IsTiming(string name) => name is "transition" or "transition-duration" or "transition-delay";
 
         private static StyleSheet NewSheet()
         {
@@ -262,7 +269,7 @@ namespace Velvet
         private static void Build(WatchRules rules, StyleSheet into)
         {
             var builder = Activator.CreateInstance(s_builderType!)!;
-            foreach (var rule in rules)
+            foreach (var (rule, radius, timing) in rules)
             {
                 s_beginRule!.Invoke(builder, new object[] { 0 });
                 foreach (var complex in (Array)s_ruleSelectors!.GetValue(rule))
@@ -275,19 +282,31 @@ namespace Velvet
                     }
                     s_endSelector!.Invoke(builder, null);
                 }
-                s_beginProperty!.Invoke(builder, new object[] { Property, -1 });
-                s_addFloat!.Invoke(builder, new object[] { 1f });
-                s_endProperty!.Invoke(builder, null);
+                if (radius)
+                {
+                    Declare(builder, Property);
+                }
+                if (timing)
+                {
+                    Declare(builder, StyleTransitionBehavior.WatchProperty);
+                }
                 s_endRule!.Invoke(builder, null);
             }
             s_buildTo!.Invoke(builder, new object[] { into });
-            // The property is only asked for in an element's computed style, never read as a variable, so the rules count none
+            // The properties are only asked for in an element's computed style, never read as variables, so the rules count none
             // and the variable context the elements they match inherit stays as it was (RadiusWatchSheetsPanelTests pins the
             // count and CornerRadiusFitPanelTests the event that comes anyway). Rebuilding the sheet would count it again.
             foreach (var rule in (Array)s_sheetRules!.GetValue(into))
             {
                 s_declaredVariables!.SetValue(rule, 0);
             }
+        }
+
+        private static void Declare(object builder, string property)
+        {
+            s_beginProperty!.Invoke(builder, new object[] { property, -1 });
+            s_addFloat!.Invoke(builder, new object[] { 1f });
+            s_endProperty!.Invoke(builder, null);
         }
     }
 }

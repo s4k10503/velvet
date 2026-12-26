@@ -12,9 +12,9 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Pins CSS's transition-behavior on what Velvet renders: a transition UI Toolkit starts for justify-content, which
-    /// it can only switch, lands the new value, in the style pass that starts it where Velvet gave the element its
-    /// transition or the element has run one and by the panel's next animation update otherwise, unless
-    /// transition-discrete outranks transition-normal on the element.
+    /// it can only switch, lands the new value, in the style pass that starts it where a class, a value or a rule of an
+    /// application's stylesheet gave the element its transition and by the panel's next animation update for an inline
+    /// write, unless transition-discrete outranks transition-normal on the element.
     /// </summary>
     internal sealed class TransitionDiscretePanelTests : PanelTestBase
     {
@@ -717,16 +717,89 @@ namespace Velvet.Tests
             Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
         }
 
-        [Test]
-        public void Given_AnApplicationRuleListingJustifyContent_When_TheJustifyContentClassChanges_Then_TheNextAnimationUpdateLandsTheNewValue()
+        private const string AppTimed = ".app-justify { transition-property: justify-content, opacity; transition-duration: 1s; }";
+
+        [TestCase(AppTimed)]
+        [TestCase(".app-justify { transition: justify-content 1s, opacity 1s; }")]
+        [TestCase(".app-justify { transition-property: justify-content, opacity; transition-delay: 1s; }")]
+        public void Given_AnElementOnlyAnApplicationRuleTimes_When_TheJustifyContentClassFirstChanges_Then_TheStylePassThatRestylesItLandsTheNewValue(string uss)
         {
             // Arrange
-            AttachSheet(".app-justify { transition-property: justify-content; transition-duration: 1s; }");
+            AttachSheet(uss);
+            var element = Mounted("app-justify justify-start opacity-100");
+            Swap(element, ("justify-start", "justify-end"), ("opacity-100", "opacity-0"));
+
+            // Act
+            var landed = AfterTheStylePass(element);
+
+            // Assert
+            Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        [Test]
+        public void Given_AnElementOnlyAnApplicationRuleTimes_When_ItsJustifyContentClassFirstChanges_Then_ItHearsNoTransitionEventForIt()
+        {
+            // Arrange
+            AttachSheet(AppTimed);
+            var element = Mounted("app-justify justify-start opacity-100");
+            var heard = On(element);
+            Swap(element, ("justify-start", "justify-end"), ("opacity-100", "opacity-0"));
+
+            // Act
+            RunAQuarterSecond(element);
+            RunAQuarterSecond(element);
+
+            // Assert — -1 where it heard none for opacity either.
+            Assert.That(heard.Opacity > 0 ? heard.Justify : -1, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_AnElementOnlyAnApplicationRuleTimesWhoseHandlerStopsRunEvents_When_JustifyContentIsFirstWrittenInline_Then_TheNextAnimationUpdateLandsTheNewValue()
+        {
+            // Arrange
+            AttachSheet(AppTimed);
             var element = Mounted("app-justify justify-start");
-            Swap(element, "justify-start", "justify-end");
+            element.RegisterCallback<TransitionRunEvent>(evt => evt.StopImmediatePropagation());
+            element.style.justifyContent = Justify.FlexEnd;
 
             // Act
             var landed = AfterTheNextAnimationUpdate(element);
+
+            // Assert
+            Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        [Test]
+        public void Given_AToggleOnlyAnApplicationRuleTimes_When_ItsJustifyContentClassFirstChanges_Then_TheStylePassThatRestylesItLandsTheNewValue()
+        {
+            // Arrange — a type Velvet creates that hands CornerRadiusFit no events of its own.
+            AttachSheet(AppTimed);
+            var root = NewRoot();
+            Mount(root, V.Toggle(name: "toggle", className: "app-justify justify-start opacity-100"));
+            var toggle = Attached(root.Q<Toggle>("toggle"));
+            Swap(toggle, ("justify-start", "justify-end"), ("opacity-100", "opacity-0"));
+
+            // Act
+            var landed = AfterTheStylePass(toggle);
+
+            // Assert
+            Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        [Test]
+        public void Given_ATextChildATypeRuleTimes_When_ItsJustifyContentClassFirstChanges_Then_TheStylePassThatRestylesItLandsTheNewValue()
+        {
+            // Arrange — a fresh label, since one out of the pool can still be watched by the radius fit.
+            VNodePoolTestAccess.ClearLabelPoolForTest();
+            AttachSheet("Label { transition-property: justify-content, opacity; transition-duration: 1s; }");
+            var root = NewRoot();
+            Mount(root, V.Div(children: new VNode[] { V.Text("text") }));
+            var label = Attached(root.Q<Label>());
+            label.AddToClassList("justify-end");
+            label.AddToClassList("opacity-0");
+
+            // Act
+            var landed = AfterTheStylePass(label);
 
             // Assert
             Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
@@ -1041,6 +1114,32 @@ namespace Velvet.Tests
             Assert.That(ReferenceEquals(first, second) ? heard.JustifyCancels : -1, Is.EqualTo(0));
         }
 
+        private static VNode AppLabel(string name)
+            => V.Div(children: new VNode[] { V.Label(name: name, text: name, className: "app-justify") });
+
+        [Test]
+        public void Given_APooledLabelOnlyAnApplicationRuleTimedTornDownBeforeTheCancelEventOfItsFirstRunIsSent_When_ItsNextConsumerIsRendered_Then_ThatConsumerHearsNoCancelEvent()
+        {
+            // Arrange
+            VNodePoolTestAccess.ClearLabelPoolForTest();
+            AttachSheet(AppTimed);
+            var root = NewRoot();
+            var mounted = Mount(root, AppLabel("first"));
+            var first = Attached(root.Q<Label>("first"));
+            first.style.justifyContent = Justify.FlexEnd;
+            RunAQuarterSecond(first);
+            mounted.Render(V.Div());
+            mounted.Render(AppLabel("second"));
+            var second = root.Q<Label>("second");
+            var heard = On(second);
+
+            // Act
+            RunAQuarterSecond(second);
+
+            // Assert — -1 where the pool did not hand the label back.
+            Assert.That(ReferenceEquals(first, second) ? heard.JustifyCancels : -1, Is.EqualTo(0));
+        }
+
         // Binds a delegate that throws in place of one of RunningStyleAnimations' reads, until TearDown puts the bound
         // one back; false where there is no such read, which RunningStyleAnimations is reached by name to allow.
         private bool Throwing(string field, Delegate throwing)
@@ -1086,16 +1185,17 @@ namespace Velvet.Tests
             Assert.That(replaced ? landed : NoneRan, Is.EqualTo(Justify.FlexEnd));
         }
 
+        // GREEN_ON_BASE(characterization): the base's watched element allocates as an unwatched one does.
+        // Reading the running-animation flag by reflection in RunningStyleAnimations.Any reddens this case.
         [Test]
         public void Given_AWatchedElementATransitionRunsOn_When_AClassNoRuleNamesToggles_Then_ItsStylePassesAllocateAsAnUnwatchedOnesDo()
         {
             // Arrange — both run an opacity transition under transition-property `all`, the watched one's given by
-            // utilities and the other's by an application rule, which watches nothing before the element's first run
-            // event. `all` on both, since a restyle under it allocates where one under `opacity` alone does not (the
+            // utilities and the other's by an application rule on an element Velvet did not create. `all` on both, since a restyle under it allocates where one under `opacity` alone does not (the
             // case after this one).
             AttachSheet(".app-all { transition-property: all; transition-duration: 1s; transition-timing-function: linear; }");
             var watchedElement = Mounted("transition-all opacity-100 " + OneSecond);
-            var unwatchedElement = Mounted("app-all opacity-100");
+            var unwatchedElement = Unmounted("app-all opacity-100", NewRoot());
             Swap(watchedElement, "opacity-100", "opacity-0");
             Swap(unwatchedElement, "opacity-100", "opacity-0");
             ForcePanelUpdate(watchedElement.panel);
@@ -1113,17 +1213,17 @@ namespace Velvet.Tests
             Assert.That(canary > 0 && apart ? extra : -1, Is.EqualTo(0));
         }
 
-        // GREEN_ON_BASE(characterization): the engine's restyle under `all` is the base's as well.
+        // GREEN_ON_BASE(characterization): the base's engine restyles under `all` as this change's does.
         // Nothing in Velvet reddens this case: it fails when a restyle UI Toolkit makes under `all` of an element running
         // a transition stops allocating more than one under `opacity` alone.
         [Test]
         public void Given_TwoUnwatchedElementsRunningAnOpacityTransition_When_AClassNoRuleNamesToggles_Then_TheOneUnderTransitionPropertyAllAllocatesMore()
         {
-            // Arrange — application rules, which watch nothing before an element's first run event.
+            // Arrange — on elements Velvet did not create, which nothing watches.
             AttachSheet(".app-all { transition-property: all; transition-duration: 1s; transition-timing-function: linear; }"
                 + " .app-fade { transition-property: opacity; transition-duration: 1s; transition-timing-function: linear; }");
-            var underAll = Mounted("app-all opacity-100");
-            var underOpacity = Mounted("app-fade opacity-100");
+            var underAll = Unmounted("app-all opacity-100", NewRoot());
+            var underOpacity = Unmounted("app-fade opacity-100", NewRoot());
             Swap(underAll, "opacity-100", "opacity-0");
             Swap(underOpacity, "opacity-100", "opacity-0");
             ForcePanelUpdate(underAll.panel);
