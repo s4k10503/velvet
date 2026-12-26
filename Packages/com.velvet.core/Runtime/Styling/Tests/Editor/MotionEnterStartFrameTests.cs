@@ -1291,7 +1291,7 @@ namespace Velvet.Tests
         }
 
         // left: how much of the value is left a quarter second past the slot. UI Toolkit runs a transition back to where
-        // the enter began for the half second the enter had taken, and Velvet's own run the whole second.
+        // the enter began for the half second the enter had taken; in these swaps Velvet's own run the whole second.
         [TestCase("color", 0.5f)]
         [TestCase("filter", 0.5f)]
         [TestCase("filter on its own timing", 0.75f)]
