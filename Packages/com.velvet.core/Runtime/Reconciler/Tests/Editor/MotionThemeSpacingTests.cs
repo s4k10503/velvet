@@ -515,8 +515,8 @@ namespace Velvet.Tests
             SetLabel("third");
             Tick();
 
-            // Assert
-            Assert.That(box.resolvedStyle.paddingLeft, Is.EqualTo(10f).Within(3f));
+            // Assert — opacity runs from 0 to 0.5 beside the 30px the padding has to go, so it says how far that has come.
+            Assert.That(box.style.paddingLeft.value.value - box.style.opacity.value * 60f, Is.EqualTo(10f).Within(0.05f));
         }
 
         [TestCase(TransitionType.Bezier)]
