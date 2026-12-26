@@ -3921,7 +3921,7 @@ namespace Velvet
             if (!IsFilter(property) && property != ArbitraryProperty.FilterCustom
                 && TryWinningLayer(map, property, out var measured) && measured.Measured)
             {
-                map.RelativePoll ??= StartRelativePoll(element);
+                map.RelativePoll ??= StartRelativePoll(element, map);
             }
             if (property == ArbitraryProperty.TranslateX || property == ArbitraryProperty.TranslateY
                 || property == ArbitraryProperty.Translate)
@@ -3939,7 +3939,7 @@ namespace Velvet
             {
                 if (FilterMeasures(map))
                 {
-                    map.RelativePoll ??= StartRelativePoll(element);
+                    map.RelativePoll ??= StartRelativePoll(element, map);
                 }
                 ApplyCombinedFilter(element, map);
                 return;
@@ -3980,15 +3980,14 @@ namespace Velvet
             }
         }
 
-        private static RelativeLengthPoll StartRelativePoll(VisualElement element)
-            => new(element, ReresolveRelativeLengths, () => BackgroundRoomReading(element));
+        private static RelativeLengthPoll StartRelativePoll(VisualElement element, LayerMap map)
+            => new(element, ReresolveRelativeLengths, () => BackgroundRoomReading(element, map));
 
         // The room a background-position percentage is of moves with the image, its size and its repeat, none of which
         // the poll's own capture reads.
-        private static int BackgroundRoomReading(VisualElement element)
+        private static int BackgroundRoomReading(VisualElement element, LayerMap map)
         {
-            if (!s_layers.TryGetValue(element, out var map)
-                || !TryWinningLayer(map, ArbitraryProperty.BackgroundPosition, out var position))
+            if (!TryWinningLayer(map, ArbitraryProperty.BackgroundPosition, out var position))
             {
                 return 0;
             }
@@ -5106,7 +5105,7 @@ namespace Velvet
         }
 
         // A percentage in a math function here is of the box less the image (BackgroundTile.Room), and no offset is
-        // written before the element has been laid out to have one.
+        // measured before the element has been laid out.
         private static bool TryMeasurePositionOffset(VisualElement element, StyleLengthExpression offset, bool vertical,
             out float pixels)
         {

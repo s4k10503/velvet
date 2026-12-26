@@ -160,12 +160,6 @@ namespace Velvet
         public static StyleColor InlineOf(VisualElement element, int slot, StyleColor inline)
             => s_states.TryGetValue(element, out var state) ? state.Colors[slot].Own : inline;
 
-        // The image and placement of an element whose face holds its image slots, or null where the slots hold them.
-        public static BackgroundLayer? OwnLayerOf(VisualElement element)
-            => s_states.TryGetValue(element, out var state) && state.Tail == null
-                ? OwnLayer(element, state.Own, state.Begun)
-                : (BackgroundLayer?)null;
-
         // Paints the element's face with the given radii, fitted to its box, until End, its colours carried over dtSec
         // more. Returns false, having ended any face it painted, where the element's background image is one this does
         // not paint.

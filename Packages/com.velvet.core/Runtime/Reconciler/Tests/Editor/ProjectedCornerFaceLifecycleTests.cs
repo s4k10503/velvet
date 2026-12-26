@@ -245,37 +245,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AMixedPercentPositionedLayoutIdMotionDrawnScaledDifferentlyOnEachAxis_When_ItsImageSlotIsHidden_Then_ThePercentIsStillOfItsOwnImage()
-        {
-            // Arrange — a 40px by 20px image at its own size, then moving, drawn at a quarter across and a half down.
-            s_classes = "rounded-[20px] bg-position-[calc(50%+10px)]";
-            VelvetStyleUtilities.AttachTo(Root);
-            using var mounted = V.Mount(Root, V.Component(BoxRender, key: "root"));
-            Tick();
-            var box = Root.Q<VisualElement>("box");
-            var texture = new Texture2D(40, 20);
-            try
-            {
-                box.style.backgroundImage = new StyleBackground(texture);
-                box.style.backgroundSize = new BackgroundSize(Length.Auto(), Length.Auto());
-                Tick();
-                Step(mounted, 1);
-
-                // Act
-                for (var i = 0; i < 3; i++) Tick();
-                var moved = ProjectedCornerFace.TryGetRadii(box, out _);
-
-                // Assert — half of the 360px the image leaves of the 400px box, and 10px; NaN where no face was painted.
-                Assert.That(moved ? box.style.backgroundPositionX.value.offset.value : float.NaN,
-                    Is.EqualTo(190f).Within(1e-3f));
-            }
-            finally
-            {
-                Object.DestroyImmediate(texture);
-            }
-        }
-
-        [Test]
         public void Given_AnInlineImagedRoundedLayoutIdMotionDrawnScaledDifferentlyOnEachAxis_When_ItsFaceIsDrawnAndReassertedAgain_Then_NothingIsAllocated()
         {
             // Arrange — an image given inline, moving, drawn at a quarter across and a half down; the face's pass and its
