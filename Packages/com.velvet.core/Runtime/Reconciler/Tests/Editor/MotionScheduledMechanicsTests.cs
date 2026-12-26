@@ -7550,10 +7550,10 @@ namespace Velvet.Tests
             // Arrange — the modal's exit plays nothing, so it waits for the card to land and for its commit.
             UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
             s_modalTransition = StyleTransitionConfig.None;
-            s_closeRead = new VelvetTaskCompletionSource<int>();
             s_modalOpen = false;
             using var mounted = V.Mount(Root, V.Component(CardModalRender, key: "root"));
             Tick();
+            s_closeRead = new VelvetTaskCompletionSource<int>();
             s_modalOpen = true;
             RenderShared(mounted);
             AdvancePast(1f);

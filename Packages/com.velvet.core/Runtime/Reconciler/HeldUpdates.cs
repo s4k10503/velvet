@@ -11,7 +11,15 @@ namespace Velvet
         private sealed class Waiting
         {
             internal readonly List<(ComponentFiber Fiber, FiberUpdatePriority Lane)> Updates = new();
+            // Kept when the updates are released, as React keeps a listener on each promise a render stopped at: one
+            // that settles retries whatever its lanes wait for by then.
             internal readonly List<IFiberAsyncResource> Reads = new();
+
+            // The reads the updates waiting now stopped at.
+            internal readonly List<IFiberAsyncResource> StoppedAt = new();
+
+            // A disposed read never settles.
+            internal void DropDisposedReads() => Reads.RemoveAll(static read => read.OnCompleted == null);
         }
 
         private readonly Waiting _urgent = new();
@@ -27,8 +35,10 @@ namespace Velvet
 
         internal void WaitFor(IFiberAsyncResource read, bool inTransition)
         {
-            var reads = Of(inTransition).Reads;
-            if (!reads.Contains(read)) reads.Add(read);
+            var waiting = Of(inTransition);
+            waiting.DropDisposedReads();
+            if (!waiting.Reads.Contains(read)) waiting.Reads.Add(read);
+            if (!waiting.StoppedAt.Contains(read)) waiting.StoppedAt.Add(read);
         }
 
         internal bool Holds(ComponentFiber fiber) => Holds(_urgent, fiber) || Holds(_transition, fiber);
@@ -45,7 +55,7 @@ namespace Velvet
         // Whether a transition waits for a read of the fiber's.
         internal bool TransitionWaitsForAReadOf(ComponentFiber fiber)
         {
-            foreach (var read in _transition.Reads)
+            foreach (var read in _transition.StoppedAt)
             {
                 if (fiber.HoldsAsync(read)) return true;
             }
@@ -61,22 +71,16 @@ namespace Velvet
         // A read that settles retries only the updates that wait for it.
         internal void ReleaseSettled()
         {
-            if (AnySettled(_urgent)) Release(_urgent);
-            if (AnySettled(_transition)) Release(_transition);
+            if (TakeSettled(_urgent)) Release(_urgent);
+            if (TakeSettled(_transition)) Release(_transition);
         }
 
-        private static bool AnySettled(Waiting waiting)
-        {
-            foreach (var read in waiting.Reads)
-            {
-                if (read.Status != FiberAsyncResourceStatus.Pending) return true;
-            }
-            return false;
-        }
+        private static bool TakeSettled(Waiting waiting)
+            => waiting.Reads.RemoveAll(static read => read.Status != FiberAsyncResourceStatus.Pending) > 0;
 
         private static void Release(Waiting waiting)
         {
-            waiting.Reads.Clear();
+            waiting.StoppedAt.Clear();
             if (waiting.Updates.Count == 0) return;
             var updates = waiting.Updates.ToArray();
             waiting.Updates.Clear();

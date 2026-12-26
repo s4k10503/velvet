@@ -1113,17 +1113,19 @@ namespace Velvet
         // The work each fiber had as the discarded pass reached it, asked for again, but for the lanes of a pass a
         // suspend gave up, which wait for the read with it.
         private static void RestoreLanes(
-            ReconcilerContext context, List<(ComponentFiber Fiber, FiberLanesBefore Before)> lanes, bool suspended)
+            ReconcilerContext context,
+            List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)> lanes, bool suspended)
         {
-            foreach (var (fiber, before) in lanes)
+            foreach (var (fiber, before, contextMarked) in lanes)
             {
                 if (fiber.IsDisposed || !fiber.IsMounted) continue;
                 var pending = before.Queue;
-                var marked = context.Pass.Journal.IsContextMarked(fiber);
-                if (!marked) pending.UnionWith(fiber.LaneQueue);
+                fiber.PendingReconcileBudgetMs = 0;
+                fiber.PendingReconcileDrainsTransitionWork = false;
+                if (!contextMarked) pending.UnionWith(fiber.LaneQueue);
                 pending.UnionWith(fiber.LanesOfScheduledUpdates());
                 fiber.Lanes?.Queue.Clear();
-                var dirty = before.IsDirty || (fiber.IsDirty && !marked);
+                var dirty = before.IsDirty || (fiber.IsDirty && !contextMarked);
                 fiber.IsDirty = false;
                 context.BatchScheduler.Remove(fiber);
                 for (var lane = FiberUpdatePriority.Urgent; lane <= FiberUpdatePriority.Transition; lane++)

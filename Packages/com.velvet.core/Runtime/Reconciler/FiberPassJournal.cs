@@ -171,7 +171,6 @@ namespace Velvet
         {
             if (_owner != null || _held) return;
             _held = true;
-            _contextMarks.Clear();
             _firstCatch = nextCaughtErrorSequence;
         }
 
@@ -353,16 +352,17 @@ namespace Velvet
 
         // Abandons every segment of a held journal and puts back what they wrote on the fibers. Returns the work each
         // fiber had waiting before the pass took it.
-        internal List<(ComponentFiber Fiber, FiberLanesBefore Before)> Discard()
+        internal List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)> Discard()
         {
             _owner = null;
             _hooksAtSegment = 0;
             _subsumedAtSegment = 0;
             Abandon();
             Rollback();
-            var lanes = new List<(ComponentFiber Fiber, FiberLanesBefore Before)>();
-            foreach (var (fiber, before) in _lanes) lanes.Add((fiber, before));
+            var lanes = new List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)>();
+            foreach (var (fiber, before) in _lanes) lanes.Add((fiber, before, _contextMarks.Contains(fiber)));
             _lanes.Clear();
+            _contextMarks.Clear();
             _held = false;
             _parked = false;
             return lanes;

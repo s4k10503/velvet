@@ -1346,7 +1346,7 @@ namespace Velvet.Tests
             RecordingWhatItThrows(mounted.DrainForTest, log.Add);
 
             // Assert
-            Assert.That(log.ToString(), Is.EqualTo("| caught:A:render:Child caught:A:cleanup:R"));
+            Assert.That(log.ToString(), Is.EqualTo("| caught:A:render:Child caught:A:ref:D caught:A:cleanup:R"));
         }
 
         private static bool s_siblingReads;
