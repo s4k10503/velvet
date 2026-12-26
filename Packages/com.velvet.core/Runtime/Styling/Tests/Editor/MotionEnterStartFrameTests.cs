@@ -4,6 +4,7 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Velvet.Editor;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -15,8 +16,8 @@ namespace Velvet.Tests
     /// StyleAnimateDriver.TickMs has passed. A from-pose takes effect with no transition on a styled element, while a
     /// replayed enter, a variant exit, a preset exit and an exit replacing an unfinished enter go on from what the
     /// element shows, a preset exit on a driven clock included, and a re-added key sends that last one back to its
-    /// resting pose. An exit replacing an unfinished enter holds the value the enter had reached until its stagger and
-    /// delay have passed, on the panel clock too. Frames are 8 ms, shorter than that wait, so a swap
+    /// resting pose. An exit replacing an unfinished enter holds what it moves at the value the enter had reached until
+    /// its stagger and delay have passed, on the panel clock too, and what it does not move runs on. Frames are 8 ms, shorter than that wait, so a swap
     /// waiting it out starts its transition a frame later than one that follows the style pass.
     /// </summary>
     internal sealed class MotionEnterStartFrameTests : PanelTestBase
@@ -45,10 +46,16 @@ namespace Velvet.Tests
         private static StateUpdater<bool> s_setShown;
 
         private StyleAnimationScheduler _scheduler;
+        private StyleSheet _applicationSheet;
 
         public override void TearDown()
         {
             _scheduler?.CancelAll();
+            if (_applicationSheet != null)
+            {
+                UnityEngine.Object.DestroyImmediate(_applicationSheet);
+                _applicationSheet = null;
+            }
             base.TearDown();
         }
 
@@ -451,7 +458,8 @@ namespace Velvet.Tests
 
         // A driven variant exit that replaces an enter half way, played half way and then cancelled, as a re-added key
         // cancels it. reversalMs is how far into the reversal the clock has stepped when this returns.
-        private VisualElement ReAddedAfterReplacingAnEnter(string from, string to, long reversalMs)
+        private VisualElement ReAddedAfterReplacingAnEnter(string from, string to, long reversalMs,
+            TransitionType exitType = TransitionType.Tween)
         {
             StartFakeClock();
             var clock = new SteppedClock();
@@ -463,7 +471,7 @@ namespace Velvet.Tests
             _scheduler.CancelEnter(element);
             var exit = new StyleTransitionConfig
             {
-                DurationSec = 1f, Easing = EasingMode.Linear, ExitFromClass = to, ExitToClass = from,
+                Type = exitType, DurationSec = 1f, Easing = EasingMode.Linear, ExitFromClass = to, ExitToClass = from,
             };
             _scheduler.PlayExit(element, exit, onComplete: null, restoreFromOnCancel: true);
             Step(clock, FrameMs);
@@ -496,6 +504,20 @@ namespace Velvet.Tests
 
             // Assert — blue is half in the color the exit started from, and whole at rest.
             Assert.That(element.resolvedStyle.backgroundColor.b, Is.InRange(0.55f, 0.95f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base's spring exit starts at its from-pose, which is where it heads back
+        // to. Pass `keepsRest: false` in ContinueSpring and this reddens: the reversal settles at the mid-enter value.
+        [TestCase("opacity", "opacity-0", "opacity-100")]
+        [TestCase("color", "bg-[#ff0000]", "bg-[#0000ff]")]
+        public void Given_ASpringExitThatReplacedAnEnter_When_ItsKeyComesBack_Then_ItSettlesAtItsRestingPose(
+            string property, string from, string to)
+        {
+            // Act
+            var element = ReAddedAfterReplacingAnEnter(from, to, reversalMs: 5000, TransitionType.Spring);
+
+            // Assert
+            Assert.That(Progress(element, property), Is.EqualTo(1f).Within(0.01f));
         }
 
         [Test]
@@ -889,6 +911,66 @@ namespace Velvet.Tests
                 Is.EqualTo(reached > 0.1f && reached < 0.9f ? reached : float.NaN).Within(0.01f));
         }
 
+        [TestCase("opacity", "opacity-0", "opacity-100")]
+        [TestCase("translate", "translate-x-[100px]", "translate-x-[0px]")]
+        [TestCase("scale", "scale-50", "scale-100")]
+        [TestCase("rotate", "rotate-90", "rotate-0")]
+        [TestCase("width", "w-[100px]", "w-[200px]")]
+        [TestCase("color", "bg-[#ff0000]", "bg-[#0000ff]")]
+        public void Given_ASpringEnterPartWay_When_AStaggeredSpringExitReplacesIt_Then_ItHoldsTheValueReached(
+            string property, string from, string to)
+        {
+            // Arrange
+            StartFakeClock();
+            var element = Styled("flex-row");
+            _scheduler = new StyleAnimationScheduler();
+            var spring = new StyleTransitionConfig
+            {
+                Type = TransitionType.Spring, Stiffness = 20f, Damping = 10f, ExitFromClass = to, ExitToClass = from,
+            };
+            _scheduler.PlayVariantEnter(element, new[] { from }, new[] { to }, spring);
+            for (var i = 0; i < 20; i++)
+            {
+                Frame(StyleAnimateDriver.TickMs);
+            }
+            var reached = Progress(element, property);
+
+            // Act
+            Replace(element, variant: true, staggerSec: 1f, spring);
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(Progress(element, property),
+                Is.EqualTo(reached > 0.1f && reached < 0.9f ? reached : float.NaN).Within(0.01f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base runs the whole enter on through the exit's wait. Hand
+        // StyleTransitionInterpolation.Held `null` for its properties in StyleTransitionHold's constructor and this
+        // reddens: the scale waits with the opacity.
+        [Test]
+        public void Given_AnEnterMovingTwoValues_When_AStaggeredExitMovingOneReplacesIt_Then_TheOtherRunsOnToRest()
+        {
+            // Arrange
+            StartFakeClock();
+            var element = Styled("flex-row");
+            _scheduler = new StyleAnimationScheduler();
+            _scheduler.PlayVariantEnter(element, new[] { "opacity-0", "scale-50" }, new[] { "opacity-100", "scale-100" },
+                s_linearSecond);
+            Frame(StyleAnimateDriver.TickMs);
+            Frame(FrameMs);
+            Frame(500);
+            var partWay = element.resolvedStyle.scale.value.x < 0.9f;
+
+            // Act
+            Replace(element, variant: true, staggerSec: 5f);
+            Frame(FrameMs);
+            Frame(700);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(partWay ? element.resolvedStyle.scale.value.x : float.NaN, Is.EqualTo(1f).Within(0.001f));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void Given_AnEnterStillWaitingItsStagger_When_AStaggeredExitReplacesIt_Then_ItHoldsTheEntersFromPose(
@@ -915,7 +997,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base's exit has not swapped, so its cancel leaves the enter to run on.
-        // Drop the `DropHeldWait` call and this reddens: the reversal waits out the stagger at the value held.
+        // Return 0 from StyleTransitionHold.End without its Resume and this reddens: the enter stays where it was held.
         [TestCase(false)]
         [TestCase(true)]
         public void Given_AStaggeredExitHoldingAnEntersValue_When_ItIsCancelledInItsWait_Then_ItReturnsToRest(bool variant)
@@ -935,28 +1017,88 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo(1f));
         }
 
-        // GREEN_ON_BASE(characterization): the base swaps every class at the slot. Have `WaitsForSlot` answer false and
-        // the first case reddens; schedule no `slot` in RunExitStartAction and the second does.
-        [TestCase(500, false)]
-        [TestCase(1000, true)]
-        public void Given_AStaggeredExitReplacingAnEnter_When_ItsPoseNamesAPosition_Then_ThePositionChangesAtItsSlot(
-            int elapsedMs, bool changed)
+        // GREEN_ON_BASE(characterization): the base's exit pose has shown the resting value since the exit started.
+        // Have ApplyTransitionStyles leave a zero duration at 0 ms rather than 1 and this reddens: the value goes back
+        // on the "all" entry's ten seconds.
+        [Test]
+        public void Given_AStaggeredExitLandingItsOpacityAtOnce_When_ItIsCancelledInItsWait_Then_TheOpacityGoesBackAtOnce()
         {
-            // Arrange
-            var (element, _) = HalfFadedIn(variant: true);
-            var leavesTheFlow = new StyleTransitionConfig
+            // Arrange — over an enter still waiting its own stagger at opacity 0.
+            StartFakeClock();
+            var element = Unstyled();
+            _scheduler = new StyleAnimationScheduler();
+            _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, s_linearSecond,
+                additionalDelaySec: 1f);
+            Frame(FrameMs);
+            Replace(element, variant: true, staggerSec: 1f, new StyleTransitionConfig
             {
-                DurationSec = 1f, Easing = EasingMode.Linear, ExitFromClass = "opacity-100",
-                ExitToClass = "opacity-0 absolute",
+                DurationSec = 10f, Easing = EasingMode.Linear, ExitFromClass = "opacity-100", ExitToClass = "opacity-0",
+                PropertyOverrides = new[] { new StylePropertyTransition("opacity", durationSec: 0f) },
+            });
+            Frame(FrameMs);
+            Frame(500);
+
+            // Act
+            _scheduler.CancelExit(element);
+            Frame(FrameMs);
+            Frame(FrameMs);
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(1f));
+        }
+
+        private static bool Shows(VisualElement element, string cls) => cls switch
+        {
+            "absolute" => element.resolvedStyle.position == Position.Absolute,
+            "italic" => element.resolvedStyle.unityFontStyleAndWeight == FontStyle.Italic,
+            _ => element.resolvedStyle.flexDirection == FlexDirection.RowReverse,
+        };
+
+        // GREEN_ON_BASE(characterization): the base swaps every class at the slot. Pass `0L` for both waits
+        // PlayTransitionExit gives ScheduleSwapOnceStyled and the cases at 500 redden; drop AddClasses(ToClasses) from
+        // RunExitStartAction and those past the slot do.
+        [TestCase("absolute", 500, false)]
+        [TestCase("absolute", 1800, true)]
+        [TestCase("italic", 500, false)]
+        [TestCase("italic", 1800, true)]
+        [TestCase("app-reversed", 500, false)]
+        [TestCase("app-reversed", 1800, true)]
+        public void Given_AStaggeredExitReplacingAnEnter_When_ItsPoseSwitchesAProperty_Then_ThePropertySwitchesAfterItsSlot(
+            string cls, int elapsedMs, bool switched)
+        {
+            // Arrange — the last class is an application's own.
+            var (element, reached) = HalfFadedIn(variant: true);
+            _applicationSheet = ApplicationSheet();
+            _window.rootVisualElement.styleSheets.Add(_applicationSheet);
+            var exit = new StyleTransitionConfig
+            {
+                DurationSec = 1f, Easing = EasingMode.Linear, ExitFromClass = "opacity-100", ExitToClass = "opacity-0 " + cls,
             };
 
             // Act
-            Replace(element, variant: true, staggerSec: 1f, leavesTheFlow);
+            Replace(element, variant: true, staggerSec: 1f, exit);
             Frame(FrameMs);
             Frame(elapsedMs);
+            Frame(FrameMs);
 
-            // Assert
-            Assert.That(element.ClassListContains("absolute"), Is.EqualTo(changed));
+            // Assert — null where the enter was not part way.
+            Assert.That(float.IsNaN(reached) ? (bool?)null : Shows(element, cls), Is.EqualTo(switched));
+        }
+
+        private static StyleSheet ApplicationSheet()
+        {
+            var sheet = ScriptableObject.CreateInstance<StyleSheet>();
+            var impl = Activator.CreateInstance(StockStyleSheetImport.Impl!, true)!;
+            try
+            {
+                StockStyleSheetImport.Import!.Invoke(impl, new object[] { sheet, ".app-reversed { flex-direction: row-reverse; }" });
+            }
+            catch (TargetInvocationException)
+            {
+                // The importer reports through its context, which this instance has none of; what it stored is used.
+            }
+            return sheet;
         }
 
         [TestCase(TransitionType.Tween)]
@@ -984,40 +1126,106 @@ namespace Velvet.Tests
             Assert.That(binding.Overlay.style.opacity.value, Is.EqualTo(reached).Within(0.001f));
         }
 
-        private static readonly Dictionary<string, MotionVariant> s_inlineFade = new()
+        // The hidden and the visible pose of the kinds that move one value other than a preset's opacity.
+        private static readonly Dictionary<string, (string Hidden, string Visible)> s_poses = new()
         {
-            ["hidden"] = "opacity-[0.2]",
-            ["visible"] = "opacity-[0.9]",
+            ["variant"] = ("opacity-0", "opacity-100"),
+            ["inline"] = ("opacity-[0.2]", "opacity-[0.9]"),
+            ["color"] = ("bg-[#ff0000]", "bg-[#0000ff]"),
+            ["rotate"] = ("rotate-90", "rotate-0"),
+            ["width"] = ("w-[100px]", "w-[200px]"),
+            ["filter"] = ("brightness-[0]", "brightness-[1]"),
+            ["filter on its own timing"] = ("brightness-[0]", "brightness-[1]"),
+            ["backdrop"] = ("backdrop-brightness-0", "backdrop-brightness-100"),
+            ["discrete"] = ("opacity-0 justify-end", "opacity-100 justify-start"),
         };
 
-        private static VNode StaggeredChild(string key, string kind) => kind switch
+        private static VNode StaggeredChild(string key, string kind)
         {
-            "preset" => V.Motion(key: key, name: key, transition: s_linearPresetFade),
-            "variant" => V.Motion(key: key, name: key, variants: s_fade, initial: "hidden", animate: "visible",
-                exit: "hidden", transition: s_linearSecond),
-            _ => V.Motion(key: key, name: key, variants: s_inlineFade, initial: "hidden", animate: "visible",
-                exit: "hidden", transition: s_linearSecond),
+            if (kind == "preset")
+            {
+                return V.Motion(key: key, name: key, transition: s_linearPresetFade);
+            }
+            var (hidden, visible) = s_poses[kind];
+            // The entry's duration differs from the play's, so that UI Toolkit does not run the filter (EngineTimesFilterWrites).
+            var transition = kind == "filter on its own timing"
+                ? new StyleTransitionConfig
+                {
+                    DurationSec = 2f, Easing = EasingMode.Linear,
+                    PropertyOverrides = new[] { new StylePropertyTransition("filter", 1f, EasingMode.Linear) },
+                }
+                : s_linearSecond;
+            return V.Motion(key: key, name: key, className: "transition-discrete",
+                variants: new Dictionary<string, MotionVariant>
+                {
+                    ["hidden"] = hidden, ["visible"] = visible, ["gone"] = "opacity-0 justify-center",
+                },
+                initial: "hidden", animate: "visible", exit: kind == "discrete" ? "gone" : "hidden", transition: transition);
+        }
+
+        // What the child shows of the value its kind moves.
+        private float Reading(VisualElement element, string kind) => kind switch
+        {
+            "preset" or "variant" or "inline" => element.resolvedStyle.opacity,
+            "filter" or "filter on its own timing" => FirstBrightness(element),
+            "backdrop" => _mounted.Root.Reconciler.Context.BackdropBindings[element].Layer.Shown()[0].A,
+            _ => Progress(element, kind),
         };
+
+        private static float FirstBrightness(VisualElement element)
+        {
+            foreach (var function in element.resolvedStyle.filter)
+            {
+                return function.GetParameter(0).floatValue;
+            }
+            return float.NaN;
+        }
 
         private static string s_kind;
+        private static AnimatePresenceMode s_mode;
+        private static StateUpdater<string> s_setOrder;
+
+        // The panel's own time, as the default clock is to a scheduler, read off the clock the cases step.
+        private sealed class PanelClock : MotionClock
+        {
+            public override double NowSec => UseFrameFakeClockHost.Ms / 1000.0;
+
+            internal override bool StepsOnPanelTime => true;
+        }
 
         [Component(Compiler = false)]
         private static VNode StaggeredToggler()
         {
             var (shown, setShown) = Hooks.UseState(true);
             s_setShown = setShown;
-            return V.AnimatePresence(staggerSec: 0.5f, children: shown
+            return V.AnimatePresence(staggerSec: 0.5f, mode: s_mode, children: shown
                 ? new[] { StaggeredChild("a", s_kind), StaggeredChild("b", s_kind) }
                 : Array.Empty<VNode>());
         }
 
+        [Component(Compiler = false)]
+        private static VNode OrderedToggler()
+        {
+            var (order, setOrder) = Hooks.UseState("abcd");
+            s_setOrder = setOrder;
+            var children = new List<VNode>();
+            foreach (var key in order)
+            {
+                children.Add(StaggeredChild(key.ToString(), "variant"));
+            }
+            return V.AnimatePresence(delayChildrenSec: 1f, children: children.ToArray());
+        }
+
         // The second of two staggered children, about enteredMs past the slot its enter waits half a second for. The
         // slot falls in a short frame: a transition an inline write starts counts from the frame before it.
-        private VisualElement SecondStaggeredChild(string kind, long enteredMs)
+        private VisualElement SecondStaggeredChild(string kind, long enteredMs,
+            AnimatePresenceMode mode = AnimatePresenceMode.Sync)
         {
             StartFakeClock();
             s_kind = kind;
-            _mounted = V.Mount(_window.rootVisualElement, V.Component(StaggeredToggler, key: "root"));
+            s_mode = mode;
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(StaggeredToggler, key: "root"),
+                new MountOptions { MotionClock = new PanelClock() });
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
             if (enteredMs > 0)
@@ -1036,14 +1244,25 @@ namespace Velvet.Tests
             ForcePanelUpdate(Panel);
         }
 
-        [TestCase("preset")]
-        [TestCase("variant")]
-        [TestCase("inline")]
-        public void Given_AStaggeredChildHalfFadedIn_When_ItIsRemoved_Then_ItHoldsTheValueReachedUntilItsSlot(string kind)
+        [TestCase("preset", AnimatePresenceMode.Sync)]
+        [TestCase("variant", AnimatePresenceMode.Sync)]
+        [TestCase("inline", AnimatePresenceMode.Sync)]
+        [TestCase("color", AnimatePresenceMode.Sync)]
+        [TestCase("filter", AnimatePresenceMode.Sync)]
+        [TestCase("filter on its own timing", AnimatePresenceMode.Sync)]
+        [TestCase("backdrop", AnimatePresenceMode.Sync)]
+        [TestCase("preset", AnimatePresenceMode.PopLayout)]
+        [TestCase("variant", AnimatePresenceMode.PopLayout)]
+        [TestCase("inline", AnimatePresenceMode.PopLayout)]
+        [TestCase("color", AnimatePresenceMode.PopLayout)]
+        [TestCase("rotate", AnimatePresenceMode.PopLayout)]
+        [TestCase("width", AnimatePresenceMode.PopLayout)]
+        public void Given_AStaggeredChildHalfEntered_When_ItIsRemoved_Then_ItHoldsTheValueReachedUntilItsSlot(
+            string kind, AnimatePresenceMode mode)
         {
             // Arrange
-            var element = SecondStaggeredChild(kind, enteredMs: 500);
-            var reached = element.resolvedStyle.opacity;
+            var element = SecondStaggeredChild(kind, enteredMs: 500, mode);
+            var reached = Reading(element, kind);
 
             // Act
             Show(false);
@@ -1051,17 +1270,105 @@ namespace Velvet.Tests
             Frame(300);
 
             // Assert — NaN where the enter was not part way.
-            Assert.That(element.resolvedStyle.opacity,
+            Assert.That(Reading(element, kind),
                 Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached : float.NaN).Within(0.001f));
         }
 
-        [TestCase("preset", 0f)]
-        [TestCase("variant", 0f)]
-        [TestCase("inline", 0.2f)]
-        public void Given_AStaggeredChildNotYetEntering_When_ItIsRemoved_Then_ItHoldsItsInitialPose(string kind, float initial)
+        [TestCase("color")]
+        [TestCase("filter")]
+        [TestCase("filter on its own timing")]
+        [TestCase("backdrop")]
+        public void Given_AStaggeredChildHalfEntered_When_ItsExitsSlotPasses_Then_ItMovesFromTheValueReached(string kind)
         {
             // Arrange
-            var element = SecondStaggeredChild(kind, enteredMs: 0);
+            var element = SecondStaggeredChild(kind, enteredMs: 500);
+            var reached = Reading(element, kind);
+
+            // Act — a transition back to where the enter began runs for the half second the enter had taken.
+            Show(false);
+            Frame(FrameMs);
+            Frame(500);
+            Frame(FrameMs);
+            Frame(250);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(Reading(element, kind),
+                Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached / 2f : float.NaN).Within(0.07f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base's exit waits its stagger ahead of its swap alone. Add
+        // `play.OrchestrationSec` to the DelayOffsetSec PlayTransitionExit hands its transition and this reddens: the
+        // switch comes half a second later.
+        [Test]
+        public void Given_AStaggeredChildUnderTransitionDiscrete_When_ItsExitIsPastHalfWay_Then_ItsJustifyContentHasSwitched()
+        {
+            // Arrange — removed before its enter switches justify-content, half way through.
+            var element = SecondStaggeredChild("discrete", enteredMs: 200);
+
+            // Act
+            Show(false);
+            Frame(FrameMs);
+            Frame(500);
+            Frame(FrameMs);
+            Frame(700);
+
+            // Assert
+            Assert.That(element.resolvedStyle.justifyContent, Is.EqualTo(Justify.Center));
+        }
+
+        private void Order(string order)
+        {
+            s_setOrder.Invoke(order);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            ForcePanelUpdate(Panel);
+        }
+
+        [Test]
+        public void Given_AnExitWaitingItsSlot_When_AReorderMovesItsElement_Then_ItHoldsTheValueReached()
+        {
+            // Arrange
+            StartFakeClock();
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(OrderedToggler, key: "root"));
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(980);
+            Frame(2 * FrameMs);
+            Frame(500);
+            var element = _window.rootVisualElement.Q("b");
+            var reached = element.resolvedStyle.opacity;
+            Order("acd");
+            Frame(FrameMs);
+            var moves = 0;
+            element.RegisterCallback<AttachToPanelEvent>(_ => moves++);
+
+            // Act
+            Order("dca");
+            Frame(FrameMs);
+            Order("cad");
+            Frame(FrameMs);
+            Order("acd");
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert — NaN where no reorder moved the element, or the enter was not part way.
+            var arranged = moves > 0 && reached > 0.3f && reached < 0.7f;
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(arranged ? reached : float.NaN).Within(0.001f));
+        }
+
+        [TestCase("preset", 0f, AnimatePresenceMode.Sync)]
+        [TestCase("variant", 0f, AnimatePresenceMode.Sync)]
+        [TestCase("inline", 0.2f, AnimatePresenceMode.Sync)]
+        [TestCase("color", 0f, AnimatePresenceMode.Sync)]
+        [TestCase("variant", 0f, AnimatePresenceMode.PopLayout)]
+        [TestCase("inline", 0.2f, AnimatePresenceMode.PopLayout)]
+        [TestCase("color", 0f, AnimatePresenceMode.PopLayout)]
+        [TestCase("rotate", 0f, AnimatePresenceMode.PopLayout)]
+        [TestCase("width", 0f, AnimatePresenceMode.PopLayout)]
+        public void Given_AStaggeredChildNotYetEntering_When_ItIsRemoved_Then_ItHoldsItsInitialPose(string kind,
+            float initial, AnimatePresenceMode mode)
+        {
+            // Arrange
+            var element = SecondStaggeredChild(kind, enteredMs: 0, mode);
 
             // Act
             Show(false);
@@ -1069,7 +1376,7 @@ namespace Velvet.Tests
             Frame(300);
 
             // Assert
-            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(initial).Within(0.001f));
+            Assert.That(Reading(element, kind), Is.EqualTo(initial).Within(0.001f));
         }
 
         // GREEN_ON_BASE(characterization): the base's child drifts to its resting pose on its own while it waits.

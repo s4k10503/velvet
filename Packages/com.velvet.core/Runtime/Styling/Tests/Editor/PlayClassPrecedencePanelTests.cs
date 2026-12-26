@@ -321,16 +321,14 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(characterization): the base too ranks a gesture class with the element's own, beneath an exit's.
+        // GREEN_ON_BASE(characterization): the base ranks a gesture class with the element's own, beneath a play's.
         // Showing an exit's classes in the play band beneath the gesture band (StyleLayerPriority.Animation) reddens
         // this case.
         [Test]
         public void Given_AHoveredMotionScaledUp_When_ItExitsToAScaleClass_Then_ItReachesTheExitsScale()
         {
-            // Arrange — its enter over, so that the exit swaps at the next step rather than as it replaces the enter.
+            // Arrange
             var element = MountOnFakeClock(V.Component(HoveredExit));
-            Step(element);
-            Step(element);
             Hover(element);
             var hovered = element.ClassListContains("scale-105");
 
