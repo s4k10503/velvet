@@ -952,6 +952,9 @@ is split the way it is in React: extract each section into its own `[Component]`
 | `<p>` / `<h1>` | `V.Label()` | UI Toolkit `Label` type |
 | `<>{a}{b}</>` | `V.Fragment(a, b)` | `V.Fragment(children, key: "k")` is `<Fragment key="k">` |
 
+A type selector in a stylesheet of your own matches the elements in this table by the type each produces, as a
+`button { … }` rule matches a `<button>`: `Label { … }`, `Button.primary { … }`, `VisualElement > Label { … }`.
+
 `V.TextField`'s `placeholder:`, `maxLength:`, `isReadOnly:`, `isDelayed:`, `multiline:`, `keyboardType:`
 and `autoCorrection:` are **undeclared** when null, not reset: null is not `placeholder=""`, not
 `maxLength: -1`, not `isReadOnly: false` and not `multiline: false`. A member no render has declared

@@ -1,0 +1,6 @@
+/* The rules PrimitiveTypeSelectorPanelTests reads: each names an element by its type. */
+VisualElement { max-width: 301px; }
+Label { max-width: 302px; }
+Button { max-width: 303px; }
+VisualElement.type-host > Label { max-height: 201px; }
+Button.type-host Label { max-height: 202px; }

@@ -195,7 +195,7 @@ namespace Velvet
         // The type pooling dispatches on: the Button and Label subclasses Velvet itself builds (SkewPickRegion.cs) are
         // the primitives they stand for, where any other subclass keeps its own type and stays out of the pool.
         private static Type PoolingType(VisualElement element)
-            => element is SkewPickButton ? typeof(Button) : element is SkewPickLabel ? typeof(Label) : element.GetType();
+            => element is SkewPick.Button ? typeof(Button) : element is SkewPick.Label ? typeof(Label) : element.GetType();
 
         private enum PoolKind { None, TextField, Toggle, Slider, SliderInt, Button, Label }
 

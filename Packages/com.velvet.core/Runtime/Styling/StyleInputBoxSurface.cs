@@ -28,7 +28,7 @@ namespace Velvet
     internal static class StyleInputBoxSurface
     {
         private static readonly string[] s_paddings =
-            { "p-", "px-", "py-", "pt-", "pr-", "pb-", "pl-", "ps-", "pe-" };
+            { "p-", "px-", "py-", "pt-", "pr-", "pb-", "pl-", "ps-", "pe-", "pbs-", "pbe-" };
 
         private static readonly StyleLonghandSet s_boxLonghands = MotionNativeTransitionGuard.SetOf(
             StyleLonghand.Color, StyleLonghand.Opacity, StyleLonghand.Translate, StyleLonghand.Rotate,
