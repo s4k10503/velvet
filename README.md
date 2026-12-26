@@ -55,19 +55,20 @@ public static VNode Render()
 }
 ```
 
-### No MVP, MVVM or Rx needed to keep the screen in sync
+### Coming from MVP, MVVM or Rx
 
-Those patterns connect a screen that lives on its own to a state that lives elsewhere. When the
-screen is computed from the state, there is nothing left to connect:
+Part of what these patterns do in Unity is carry state to a screen that exists separately from it. A
+component is computed from the state, so that part of the work goes away:
 
-| Used for | What takes its place |
+| Today | In Velvet |
 |---|---|
-| **MVP** — a Presenter that writes state into the View | The component's return value |
-| **MVVM** — bindings, change notification, value converters | Reading the state in the component, and plain C# expressions |
-| **Rx** — subscribing the UI to values, and disposing of it | `UseState` and `UseStore`, which unsubscribes when the component unmounts |
+| **MVP** — a Presenter writes each change into the View | The component returns what the View should be |
+| **MVVM** — bindings, change notification and value converters connect the View to a ViewModel | The component reads the state, and a C# expression formats it |
+| **Rx** — the UI subscribes to values and disposes of each subscription | `UseState` and `UseStore` re-render the component; `UseStore` unsubscribes when it unmounts |
 
-Rules that are not about the screen still belong in your own classes and stores, and an event stream
-you already have can keep feeding them.
+What they are good at besides that still applies. Keep rules that are not about the screen in plain C#
+classes and stores, where they can be tested without a UI. Keep Rx where timing is the problem, such as
+combining or throttling events, and write the result to a store or read it with `UseSyncExternalStore`.
 
 ### Why Velvet — who it's for
 
