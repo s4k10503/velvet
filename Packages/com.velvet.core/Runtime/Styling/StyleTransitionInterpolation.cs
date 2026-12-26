@@ -583,7 +583,7 @@ namespace Velvet
                 Start = Closed(EngineMember.AnimationStyleStart, style);
                 End = Closed(EngineMember.AnimationStyleEnd, style);
                 ReversingStart = Closed(EngineMember.AnimationStyleReversingStart, style);
-                // Where it does not resolve, nothing is held.
+                // Where it does not resolve, no transition is held.
                 Current = ClosedIfResolved(EngineMember.AnimationCurrentValue, style);
                 // Where it does not resolve, a transition the element's leaving the panel ended stays ended.
                 StartTransition = EngineMember.AnimationValuesStartTransition.ResolveMethod() is { } start

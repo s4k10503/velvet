@@ -1152,6 +1152,12 @@ namespace Velvet.Tests
             ["omitted filter"] = ("opacity-0 brightness-[0]", "opacity-100 brightness-[1]"),
             ["repeated scale"] = ("opacity-0 scale-50", "opacity-100 scale-110"),
             ["omitted scale beside an application's class"] = ("opacity-0 scale-50", "opacity-100 scale-100 app-shown"),
+            ["omitted padding"] = ("p-16", "p-0 opacity-100"),
+            ["omitted margin"] = ("m-16", "m-0 opacity-100"),
+            ["omitted radius"] = ("rounded-3xl", "rounded-none opacity-100"),
+            ["omitted border width"] = ("border-[64px]", "border-[0px] opacity-100"),
+            ["omitted minimum width"] = ("min-w-16", "min-w-0 opacity-100"),
+            ["a button's omitted padding"] = ("p-16", "p-0 opacity-100"),
         };
 
         // The exit pose of the kinds whose exit is not their hidden pose.
@@ -1163,6 +1169,12 @@ namespace Velvet.Tests
             ["omitted filter"] = "opacity-0",
             ["omitted scale beside an application's class"] = "opacity-0",
             ["repeated scale"] = "opacity-0 scale-110",
+            ["omitted padding"] = "opacity-0",
+            ["omitted margin"] = "opacity-0",
+            ["omitted radius"] = "opacity-0",
+            ["omitted border width"] = "opacity-0",
+            ["omitted minimum width"] = "opacity-0",
+            ["a button's omitted padding"] = "opacity-0",
         };
 
         private static readonly StyleTransitionConfig s_classicOmittingScale = new()
@@ -1190,12 +1202,15 @@ namespace Velvet.Tests
                     PropertyOverrides = new[] { new StylePropertyTransition("filter", 1f, EasingMode.Linear) },
                 }
                 : s_linearSecond;
-            return V.Motion(key: key, name: key, className: "transition-discrete",
+            // A radius is fitted to the box, which an empty child has none of.
+            var className = kind == "omitted radius" ? "transition-discrete w-40 h-40" : "transition-discrete";
+            return V.Motion(key: key, name: key, className: className,
                 variants: new Dictionary<string, MotionVariant>
                 {
                     ["hidden"] = hidden, ["visible"] = visible, ["gone"] = s_exits.GetValueOrDefault(kind, hidden),
                 },
-                initial: "hidden", animate: "visible", exit: "gone", transition: transition);
+                initial: "hidden", animate: "visible", exit: "gone", transition: transition,
+                elementType: kind.StartsWith("a button's", StringComparison.Ordinal) ? typeof(Button) : null);
         }
 
         // What the child shows of the value its kind moves.
@@ -1320,6 +1335,11 @@ namespace Velvet.Tests
         {
             "omitted filter" => FirstBrightness(element),
             "repeated scale" => (element.resolvedStyle.scale.value.x - 0.5f) / 0.6f,
+            "omitted padding" or "a button's omitted padding" => 1f - element.resolvedStyle.paddingLeft / 64f,
+            "omitted margin" => 1f - element.resolvedStyle.marginLeft / 64f,
+            "omitted radius" => 1f - element.resolvedStyle.borderTopLeftRadius / 24f,
+            "omitted border width" => 1f - element.resolvedStyle.borderLeftWidth / 64f,
+            "omitted minimum width" => 1f - element.resolvedStyle.minWidth.value / 64f,
             _ => Progress(element, "scale"),
         };
 
@@ -1330,6 +1350,11 @@ namespace Velvet.Tests
         [TestCase("omitted filter")]
         [TestCase("repeated scale")]
         [TestCase("omitted scale beside an application's class")]
+        [TestCase("omitted padding")]
+        [TestCase("omitted margin")]
+        [TestCase("omitted radius")]
+        [TestCase("omitted border width")]
+        [TestCase("omitted minimum width")]
         [TestCase("classic omitting scale")]
         public void Given_AStaggeredChildHalfEntered_When_ItsExitLeavesAValueWhereItWasHeading_Then_ThatValueRunsOn(
             string kind)
@@ -1368,6 +1393,23 @@ namespace Velvet.Tests
 
             // Assert — NaN where the enter was not part way.
             Assert.That(element.resolvedStyle.opacity,
+                Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached : float.NaN).Within(0.001f));
+        }
+
+        [Test]
+        public void Given_AStaggeredButtonHalfEntered_When_ItsExitOmitsItsZeroPadding_Then_ThePaddingHolds()
+        {
+            // Arrange — without the class the button goes back to its own padding.
+            var element = SecondStaggeredChild("a button's omitted padding", enteredMs: 500);
+            var reached = Unchanged(element, "a button's omitted padding");
+
+            // Act
+            Show(false);
+            Frame(FrameMs);
+            Frame(300);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(Unchanged(element, "a button's omitted padding"),
                 Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached : float.NaN).Within(0.001f));
         }
 

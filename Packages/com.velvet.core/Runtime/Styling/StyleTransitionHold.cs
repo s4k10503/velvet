@@ -36,12 +36,12 @@ namespace Velvet
             // the element has with no class writing it.
             private readonly struct Token
             {
-                public Token(string cls)
+                public Token(string cls, bool plain)
                 {
                     Class = cls;
                     Writes = By(cls);
                     Value = FiberNodePatcher.ValueKey(cls);
-                    IsUnset = Moved.IsUnset(cls);
+                    IsUnset = Moved.IsUnset(cls, plain);
                 }
 
                 public readonly string Class;
@@ -51,10 +51,11 @@ namespace Velvet
             }
 
             // The values a swap of from for to changes. resting: every class the element rests with.
-            internal static Moved Between(string[] from, string[] to, IEnumerable<string> resting)
+            internal static Moved Between(VisualElement element, string[] from, string[] to, IEnumerable<string> resting)
             {
-                var (before, after) = (Read(from), Read(to));
-                var under = Read(resting).FindAll(own => !before.Exists(cls => cls.Class == own.Class)
+                var plain = element.GetType() == typeof(VisualElement) || element is SkewPick.VisualElement;
+                var (before, after) = (Read(from, plain), Read(to, plain));
+                var under = Read(resting, plain).FindAll(own => !before.Exists(cls => cls.Class == own.Class)
                     && !after.Exists(cls => cls.Class == own.Class));
                 // A class whose writes are unknown may change what no other class of the two poses writes.
                 var unknown = Differ(before, after, under, static cls => cls._anything);
@@ -80,13 +81,13 @@ namespace Velvet
                 return moved;
             }
 
-            // A variant's class stays on through the swap.
-            private static List<Token> Read(IEnumerable<string> classes)
+            // Skips a class under a variant prefix, such as hover:scale-105.
+            private static List<Token> Read(IEnumerable<string> classes, bool plain)
             {
                 var tokens = new List<Token>();
                 foreach (var cls in MotionPresetClasses.Expand(new List<string>(classes).ToArray()))
                 {
-                    if (cls.Length > 0 && !StyleVariantClass.IsVariant(cls)) tokens.Add(new Token(cls));
+                    if (cls.Length > 0 && !StyleVariantClass.IsVariant(cls)) tokens.Add(new Token(cls, plain));
                 }
                 return tokens;
             }
@@ -104,7 +105,9 @@ namespace Velvet
                     || under.Exists(cls => writes(cls.Writes) && !cls.IsUnset);
             }
 
-            private static bool IsUnset(string cls)
+            // plain: a VisualElement and not a control, whose own stylesheet, a Button's or a TextField's, gives it a
+            // padding, margin, radius, border or minimum size that a zero stands over.
+            private static bool IsUnset(string cls, bool plain)
             {
                 var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
                 if (StyleBackdropClass.IsBackdropClass(core))
@@ -129,9 +132,24 @@ namespace Velvet
                 {
                     return false;
                 }
+                if (plain && style.Value == 0f && !style.Auto && IsZeroWithNoClass(StyleArbitraryLonghands.Of(style.Property)))
+                {
+                    return true;
+                }
                 return style.Property == ArbitraryProperty.BackgroundColor ? style.Color.a == 0f
                     : s_unset.TryGetValue(style.Property, out var unset) && style.Value == unset;
             }
+
+            // A minimum size with no class is auto, which holds a plain element to no minimum, as zero does.
+            private static readonly StyleLonghandSet s_zero = StyleArbitraryLonghands.Of(ArbitraryProperty.Padding)
+                .Union(StyleArbitraryLonghands.Of(ArbitraryProperty.Margin))
+                .Union(StyleArbitraryLonghands.Of(ArbitraryProperty.BorderRadius))
+                .Union(StyleArbitraryLonghands.Of(ArbitraryProperty.BorderWidth))
+                .Union(StyleArbitraryLonghands.Of(ArbitraryProperty.MinWidth))
+                .Union(StyleArbitraryLonghands.Of(ArbitraryProperty.MinHeight));
+
+            private static bool IsZeroWithNoClass(StyleLonghandSet longhands)
+                => !longhands.IsEmpty && s_zero.Union(longhands) == s_zero;
 
             private static bool IsNeutral(BackdropOp op)
                 => op.Function != BackdropFunction.DropShadow && op.Measured == null

@@ -594,7 +594,7 @@ namespace Velvet.Tests
             if (ReadExitResting == null || MovedByAnExit == null) return false;
             var moved = MovedByAnExit.GetMethod("Between", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, new[]
             {
-                new[] { "opacity-100", "scale-100" }, new[] { "opacity-0" },
+                element, new[] { "opacity-100", "scale-100" }, new[] { "opacity-0" },
                 ReadExitResting.Invoke(new StyleAnimationScheduler(), new object[] { element }),
             });
             return (bool)MovedByAnExit.GetMethod("Overlaps", BindingFlags.NonPublic | BindingFlags.Instance)!

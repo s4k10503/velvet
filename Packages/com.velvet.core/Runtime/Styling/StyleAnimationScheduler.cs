@@ -764,7 +764,9 @@ namespace Velvet
             }
             // What the exit moves is held where the enter left it until the swap, and the rest of the enter runs on.
             var moved = replaced != null
-                ? StyleTransitionHold.Moved.Between(play.FromClasses, play.ToClasses, RestingClassesOf(element)) : null;
+                ? StyleTransitionHold.Moved.Between(element, play.FromClasses, play.ToClasses,
+                    RestingClassesOf(element))
+                : null;
             fromClasses = ShowExitStart(in play, fromClasses, replaced, moved, out var withheld);
 
             // Step 2: swap classes once ScheduleSwapOnceStyled lets it.

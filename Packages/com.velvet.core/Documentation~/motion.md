@@ -84,12 +84,10 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   between `animate` labels, the enter replayed for a child re-added mid-exit, and a `Tween` exit replacing an enter
   that has not finished start from the pose the element shows, on a driven clock too; a preset's exit-from classes
   are not applied. An exit replacing an unfinished enter holds the opacity, translate, scale, rotation, size and color
-  it changes where the enter had brought them until its stagger and delay have passed, and exits from there. Under a
-  `Tween` exit, one of these its swap leaves where the enter was heading, such as a scale of 1 its pose omits, runs on
-  to there meanwhile. A label change made before an earlier one's swap ran
-  waits 16 ms, as that pose is not yet on screen. A panel that updates its scheduler without styling the element has
-  it styled 16 ms of the panel's clock after the stagger, ahead of the swap. A play on an element with a transition
-  still running goes on from the value it has reached.
+  it changes where the enter had brought them until its stagger and delay have passed, and exits from there. A label
+  change made before an earlier one's swap ran waits 16 ms, as that pose is not yet on screen. A panel that updates its
+  scheduler without styling the element has it styled 16 ms of the panel's clock after the stagger, ahead of the swap.
+  A play on an element with a transition still running goes on from the value it has reached.
 - Inside `AnimatePresence`, the presence can withhold enters: `V.AnimatePresence(initial: false, …)`
   suppresses them for the children its first render mounts, like Framer's `<AnimatePresence initial={false}>`
   (see *Exits* below).
