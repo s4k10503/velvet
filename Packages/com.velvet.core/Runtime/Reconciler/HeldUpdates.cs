@@ -68,7 +68,7 @@ namespace Velvet
             Release(_transition);
         }
 
-        // A read that settles retries only the updates that wait for it.
+        // Urgent and transition apart: a read retries the updates of the kind of render that stopped at it.
         internal void ReleaseSettled()
         {
             if (TakeSettled(_urgent)) Release(_urgent);

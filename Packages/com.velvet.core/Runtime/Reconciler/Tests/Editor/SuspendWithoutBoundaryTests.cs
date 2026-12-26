@@ -1045,7 +1045,7 @@ namespace Velvet.Tests
 
             // Act
             s_otherSource.TrySetResult(7);
-            mounted.FlushStateForTest();
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert — the render count tells a retry that suspended again from a resolve that retried nothing
             Assert.That($"{s_twoReadersRenders - rendersBefore} {Texts()}", Is.EqualTo("1 child:0|reader:0|outer:0"),
