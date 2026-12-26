@@ -191,7 +191,11 @@ namespace Velvet
         public IEnumerable<string> RestingClasses()
         {
             var resting = new List<string>();
-            foreach (var cls in StyleCustomProperties.RecordedClasses(_element))
+            // While a swap holds the pose it leaves (MotionHeldInline), the list recorded has the base classes that pose
+            // overrides left out of it.
+            var written = _context != null && _context.MotionHeldInline.TryGetValue(_element, out var hold)
+                ? hold.Target : StyleCustomProperties.RecordedClasses(_element);
+            foreach (var cls in written)
             {
                 var core = StyleArbitraryValueResolver.StripImportant(cls ?? string.Empty, out _);
                 if (!_swapped.Contains(core) && StyleThemeClass.OwnsPlainToken(core)) resting.Add(cls!);

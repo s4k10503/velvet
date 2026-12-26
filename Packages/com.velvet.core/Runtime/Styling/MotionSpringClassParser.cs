@@ -844,7 +844,7 @@ namespace Velvet
             var importantClasses = CollectImportantClasses(tokens, context);
             if (context != null)
             {
-                ClaimResting(context, claims, in importantClasses);
+                ClaimResting(context, claims, in importantClasses, tokens);
             }
             foreach (var token in tokens)
             {
@@ -903,10 +903,13 @@ namespace Velvet
         }
 
         // MotionSlotContextTests pins resting holders against swapped stylesheet and inline tokens.
-        private static void ClaimResting(MotionSlotContext context, SlotClaim[] claims, in StyleLonghandSet importantClasses)
+        private static void ClaimResting(MotionSlotContext context, SlotClaim[] claims, in StyleLonghandSet importantClasses,
+            List<MotionPoseToken> pose)
         {
             var resting = new List<MotionPoseToken>();
-            foreach (var cls in context.RestingClasses())
+            var posed = pose.ConvertAll(token => token.Class).ToArray();
+            var own = new List<string>(context.RestingClasses()).ToArray();
+            foreach (var cls in StyleSpacingPrecedence.WithoutOverriddenBase(own, posed))
             {
                 if (context.Attached || cls.StartsWith("!", StringComparison.Ordinal))
                 {

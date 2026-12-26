@@ -1014,8 +1014,8 @@ namespace Velvet
         private static bool Waits(MotionSlotContext slots, PendingAnimation? continued)
             => slots.AwaitsTheme || continued?.PlanStart != null;
 
-        // The plan of a play on element. The translate it rests at is read here, ahead of the class swap: a base
-        // translate-y-8 beside a pose pair that only touches translate-x is what the axis the pair does not name rests at.
+        // The plan of a play on element, off whose inline translate an axis the pair does not name takes the value it rests
+        // at, as a base translate-y-8 gives beside a pose pair that only touches translate-x.
         private MotionSpringClassParser.SpringPlan Plan(VisualElement element, string[] fromClasses, string[] toClasses,
             MotionSlotContext slots, IMotionPaintLease? paint)
         {
@@ -1692,7 +1692,7 @@ namespace Velvet
                 : BezierTweenDriver.EndsAtFrom(pending.Bezier!);
             if (!holdsFromValues)
             {
-                pending.Playback!.Untrack(pending);
+                pending.Playback?.Untrack(pending);
             }
             if (pending.Spring != null)
             {

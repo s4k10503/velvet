@@ -208,8 +208,8 @@ namespace Velvet
             Bind(target, new Consumer(utility, priority, declaration, order, context, themed: themed) { Token = core });
         }
 
-        // The rule place of the second utility of a variant's theme class, read off target's own
-        // class list, which a payload another element's class put here ([&>*]:) is looked up in too.
+        // The rule place of the second utility of a variant's theme class, read off target's own class list, which a
+        // payload another element's class put here ([&>*]:) is looked up in too.
         private static int GeneralDeclaration(VisualElement target, int declaration, ReconcilerContext? context)
             => declaration != StyleVariantPayload.NoDeclaration && context != null
                 && context.VariantGateClasses.TryGetValue(target, out var source) && source.Reconciled is { } classes

@@ -104,6 +104,20 @@ namespace Velvet.Tests
             };
         }
 
+        // A box that leaves on its to pose once the label is no longer the first.
+        [Component]
+        private static VNode Leaving()
+        {
+            var label = Hooks.UseStore(s_store, s => s.Label);
+            return V.AnimatePresence(children: new VNode[]
+            {
+                label == "from"
+                    ? V.Motion(key: "box", name: "m", className: s_base, variants: s_poses, animate: "from", exit: "to",
+                        transition: s_transition, enterOnMount: false)
+                    : null,
+            });
+        }
+
         private VisualElement Mount(string sheet, string from, string to, StyleTransitionConfig transition)
         {
             Root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(sheet));
@@ -378,6 +392,7 @@ namespace Velvet.Tests
         [TestCase("!pt-4", "p-0", "p-8", "padding-left", 0f, 24f)]
         [TestCase("p-8", "p-2", "", "padding-left", 6f, 24f)]
         [TestCase("p-guttertest", "p-2", "", "padding-left", 6f, 10f)]
+        [TestCase("pt-4", "p-2", "", "padding-top", 6f, 12f)]
         public void Given_ABaseClassOfTheProjectsScale_When_ABezierPlaysBetweenPoses_Then_ItTravelsToWhatTheElementRestsAt(
             string baseClass, string from, string to, string property, float start, float expected)
         {
@@ -390,6 +405,25 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Target(box, Property(property), start), Is.EqualTo(expected).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_ABaseSideOfTheProjectsScale_When_AnExitPoseNamesTheWholeBox_Then_TheSideTravelsToThePosesValue()
+        {
+            // Arrange
+            Root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(RootSheet));
+            s_transition = s_bezier;
+            s_base = "pt-4";
+            s_poses = new Dictionary<string, MotionVariant> { ["from"] = "opacity-0", ["to"] = "opacity-100 p-8" };
+            _mounted = V.Mount(Root, V.Component(Leaving, key: "root"));
+            Ticks(2);
+
+            // Act
+            SetLabel("none");
+            Ticks(10);
+
+            // Assert
+            Assert.That(Target(Root.Q<VisualElement>("m"), Property("padding-top"), start: 12f), Is.EqualTo(24f).Within(0.05f));
         }
 
         [TestCase("p-8", "p-2", "p-4", "padding-left", 12f)]
