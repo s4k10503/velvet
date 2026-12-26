@@ -939,6 +939,8 @@ namespace Velvet.Tests
                 Is.EqualTo((false, true)));
         }
 
+        // GREEN_ON_BASE(characterization): the base's exit swaps at that update too. Play the exit on the fragment's first
+        // element in place of its Motion and this reddens.
         [Test]
         public void Given_AKeyedFragmentPlacingALabelAheadOfItsMotion_When_ItsKeyIsRemoved_Then_TheMotionPlaysTheExit()
         {
@@ -948,12 +950,13 @@ namespace Velvet.Tests
             using var mounted = V.Mount(Root, V.Component(LabelFirstFragmentHost, key: "root"));
             Frames(40);
 
-            // Act
+            // Act — the removing render, then the update that swaps the exit's classes.
             keys.Set(string.Empty);
             Drain(mounted);
+            Frames(1);
 
-            // Assert — the Fade preset's exit has started on the Motion and not on the Label.
-            Assert.That((HasClass("caption", "anim-fade-exit-from"), HasClass("item", "anim-fade-exit-from")),
+            // Assert — the Fade preset's exit has swapped on the Motion and not on the Label.
+            Assert.That((HasClass("caption", "anim-fade-exit-to"), HasClass("item", "anim-fade-exit-to")),
                 Is.EqualTo((false, true)));
         }
 

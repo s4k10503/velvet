@@ -45,6 +45,8 @@ namespace Velvet
         public readonly Color From;
         public readonly Color To;
         public readonly BezierTweenChannel Progress;
+        // The color a reversal heads to where that is not From, as BezierTweenChannel.RestingTarget is.
+        public Color? Rest { get; init; }
 
         ArbitraryProperty IPropertyChannel.Property => Property;
         IGestureMaskable IPropertyChannel.Channel => Progress;
@@ -526,7 +528,7 @@ namespace Velvet
                 : MotionPropertyInterpolation.LerpColor(channel.From, channel.To,
                     Mathf.LerpUnclamped(channel.Progress.From, channel.Progress.To,
                         Eased(state, channel.Progress, SharedEased(state))));
-            var fresh = new BezierColorChannel(channel.Property, from, channel.To);
+            var fresh = new BezierColorChannel(channel.Property, from, channel.To) { Rest = channel.Rest };
             Restart(state, fresh.Progress, channel.Progress.Timing);
             colors[index] = fresh;
             return true;
@@ -621,31 +623,38 @@ namespace Velvet
         /// <summary>
         /// Starts each channel of <paramref name="next"/> that <paramref name="interrupted"/> draws from the value
         /// drawn, the bezier sibling of <see cref="MotionSpringDriver.ContinueFrom"/> less the velocity a tween does
-        /// not carry. A length in another unit keeps its own start.
+        /// not carry. A length in another unit keeps its own start. <paramref name="fromDrawn"/> as
+        /// <see cref="MotionSpringDriver.ContinueFrom"/>'s: false leaves each channel the pose a cancelled exit heads
+        /// back to.
         /// </summary>
-        public static void ContinueFrom(BezierTweenState next, MotionDrawnValues interrupted)
+        public static void ContinueFrom(BezierTweenState next, MotionDrawnValues interrupted, bool fromDrawn)
         {
-            Continue(next.Opacity, interrupted.Opacity);
-            Continue(next.TranslateX, interrupted.TranslateXUnit == next.TranslateX?.Unit ? interrupted.TranslateX : null);
-            Continue(next.TranslateY, interrupted.TranslateYUnit == next.TranslateY?.Unit ? interrupted.TranslateY : null);
-            Continue(next.Scale, interrupted.Scale);
-            Continue(next.ScaleY, interrupted.ScaleY ?? interrupted.Scale);
-            Continue(next.Rotate, interrupted.Rotate);
-            Continue(next.SkewX, interrupted.SkewX);
-            Continue(next.SkewY, interrupted.SkewY);
+            Continue(next.Opacity, interrupted.Opacity, fromDrawn);
+            Continue(next.TranslateX, interrupted.TranslateXUnit == next.TranslateX?.Unit ? interrupted.TranslateX : null,
+                fromDrawn);
+            Continue(next.TranslateY, interrupted.TranslateYUnit == next.TranslateY?.Unit ? interrupted.TranslateY : null,
+                fromDrawn);
+            Continue(next.Scale, interrupted.Scale, fromDrawn);
+            Continue(next.ScaleY, interrupted.ScaleY ?? interrupted.Scale, fromDrawn);
+            Continue(next.Rotate, interrupted.Rotate, fromDrawn);
+            Continue(next.SkewX, interrupted.SkewX, fromDrawn);
+            Continue(next.SkewY, interrupted.SkewY, fromDrawn);
             if (next.Lengths != null)
             {
                 foreach (var length in next.Lengths)
                 {
                     if (interrupted.LengthOf(length.Property, length.Unit) is { } drawn && drawn.SameUnit)
                     {
-                        length.Value.From = length.Value.RestingTarget = drawn.Value;
+                        Continue(length.Value, (drawn.Value, 0f), fromDrawn);
                     }
                 }
             }
             interrupted.ContinueColors(next.Colors, color => color.Property, (color, drawn) =>
             {
-                var continued = new BezierColorChannel(color.Property, drawn, color.To);
+                var continued = new BezierColorChannel(color.Property, drawn, color.To)
+                {
+                    Rest = fromDrawn ? null : color.From,
+                };
                 continued.Progress.Timing = color.Progress.Timing;
                 return continued;
             });
@@ -658,11 +667,15 @@ namespace Velvet
             }
         }
 
-        private static void Continue(BezierTweenChannel? next, (float Value, float Velocity)? interrupted)
+        private static void Continue(BezierTweenChannel? next, (float Value, float Velocity)? interrupted, bool fromDrawn)
         {
             if (next != null && interrupted is { } drawn)
             {
-                next.From = next.RestingTarget = drawn.Value;
+                next.From = drawn.Value;
+                if (fromDrawn)
+                {
+                    next.RestingTarget = drawn.Value;
+                }
                 // A spring an entry gave the channel rests over the travel left.
                 next.Timing = next.Timing?.OverTravel(next.To - next.From);
             }
@@ -695,7 +708,7 @@ namespace Velvet
             RetargetChannel(state, state.SkewY, shared);
             if (state.Colors != null)
             {
-                foreach (var c in state.Colors) RetargetChannel(state, c.Progress, shared);
+                for (var i = 0; i < state.Colors.Count; i++) RetargetColor(state, i, shared);
             }
             if (state.Lengths != null)
             {
@@ -713,6 +726,26 @@ namespace Velvet
             }
             state.ElapsedSec = 0f;
             state.Repeat = default;
+        }
+
+        // Reverses the color channel at index, replacing it where it rests elsewhere than it started.
+        private static void RetargetColor(BezierTweenState state, int index, float shared)
+        {
+            var channel = state.Colors![index];
+            var reached = MotionPropertyInterpolation.LerpColor(channel.From, channel.To,
+                Mathf.LerpUnclamped(channel.Progress.From, channel.Progress.To, Eased(state, channel.Progress, shared)));
+            RetargetChannel(state, channel.Progress, shared);
+            if (channel.Rest is not { } rest)
+            {
+                return;
+            }
+            // The progress runs back to zero, so the resting color goes there and the one reached at one.
+            var back = new BezierColorChannel(channel.Property, rest, reached);
+            back.Progress.From = 1f;
+            back.Progress.To = 0f;
+            back.Progress.Timing = channel.Progress.Timing;
+            back.Progress.Masked = channel.Progress.Masked;
+            state.Colors[index] = back;
         }
 
         private static void RetargetChannel(BezierTweenState state, BezierTweenChannel? channel, float shared)
