@@ -867,22 +867,27 @@ namespace Velvet
             var plan = MotionSpringClassParser.ResolveResting(fromClasses, toClasses, restingTranslate, slots);
             plan = StartFromHeld(element, plan, fromClasses, toClasses);
             plan.Paint = Context?.PaintLeases?.Open(element, fromClasses, toClasses, isExit);
+            var (repeat, perValueDefaults) = (play.Repeat, play.PerValueDefaults);
+            var (overrides, orchestrationSec) = (play.PropertyOverrides, play.OrchestrationSec);
             // An invalid configuration (see ValidateSpringParameters) degrades exactly like an empty plan
             // below: no state is built, so the shared "land the classes, complete immediately" branch handles
             // it without a separate code path.
-            var state = Skewing(ValidateSpringParameters(stiffness, damping, mass)
-                ? MotionSpringDriver.WithOverrides(
-                    MotionSpringDriver.Create(plan, stiffness, damping, mass, play.Repeat, settleSec, description,
-                        play.PerValueDefaults),
-                    play.PropertyOverrides, play.DelaySec, play.OrchestrationSec)
-                : null);
+            MotionSpringState? Create(MotionSpringClassParser.SpringPlan from) => Skewing(
+                ValidateSpringParameters(stiffness, damping, mass)
+                    ? MotionSpringDriver.WithOverrides(
+                        MotionSpringDriver.Create(from, stiffness, damping, mass, repeat, settleSec, description,
+                            perValueDefaults),
+                        overrides, delaySec, orchestrationSec)
+                    : null);
+            var state = Create(plan);
             GestureChannelMask.MarkExit(state, isExit);
             // A spring or bezier play this one interrupts hands on its velocity, and a native transition its rate, both
             // read before the cancel and the class swap below end them. The interrupted play's values are an enter's
             // start only where no context was read: a context reads the start of each slot a running play drives
             // off the screen (MotionSpringClassParser.HoldsExplicitStart), which an inline write over the play's
             // frame moves and the play's own values do not (MotionSlotContextTests).
-            if (state != null && Drawn(map.GetValueOrDefault(element)) is { } interrupted)
+            var interrupted = Drawn(map.GetValueOrDefault(element));
+            if (state != null && interrupted != null)
             {
                 MotionSpringDriver.ContinueFrom(state, interrupted, fromDrawn: !isExit && context == null);
             }
@@ -981,14 +986,110 @@ namespace Velvet
                 });
             }
 
+            Start(element, pending, map, slots.AwaitsTheme
+                ? () => Replace(element, pending, state,
+                    Create(PlanAgain(element, fromClasses, toClasses, restingTranslate, slots, plan.Paint)),
+                    interrupted, fromDrawn: !isExit)
+                : null, ScheduleStart);
+        }
+
+        // Runs start now or once the element attaches, after replan where the play waits for its theme (StartOnceStyled).
+        private static void Start(VisualElement element, PendingAnimation pending,
+            Dictionary<VisualElement, PendingAnimation> map, Action? replan, Action start)
+        {
+            Action begin = replan == null ? start : () => StartOnceStyled(element, pending, map, replan, start);
             if (element.panel != null)
             {
-                ScheduleStart();
+                begin();
             }
             else
             {
-                DeferUntilAttached(element, pending, ScheduleStart);
+                DeferUntilAttached(element, pending, begin);
             }
+        }
+
+        // The plan again, from the values the poses take once the cascade has reached the element. slots and paint are
+        // the first plan's.
+        private MotionSpringClassParser.SpringPlan PlanAgain(VisualElement element, string[] fromClasses,
+            string[] toClasses, Translate restingTranslate, MotionSlotContext slots, IMotionPaintLease? paint)
+        {
+            var again = MotionSlotContext.ReadImportant(element, fromClasses, toClasses, Context);
+            (again.ForExit, again.RestingSkew) = (slots.ForExit, slots.RestingSkew);
+            var plan = MotionSpringClassParser.ResolveResting(fromClasses, toClasses, restingTranslate, again);
+            plan.Paint = paint;
+            return plan;
+        }
+
+        // Puts next in place of the state a play has not started moving yet. The paint lease goes on with next, so the
+        // state it leaves must not release it.
+        private void Replace(VisualElement element, PendingAnimation pending, MotionSpringState state,
+            MotionSpringState? next, MotionDrawnValues? interrupted, bool fromDrawn)
+        {
+            if (Skewing(next) == null)
+            {
+                return;
+            }
+            GestureChannelMask.MarkExit(next, _pendingExits.ContainsValue(pending));
+            if (interrupted != null)
+            {
+                MotionSpringDriver.ContinueFrom(next!, interrupted, fromDrawn);
+            }
+            next!.OnSettled = state.OnSettled;
+            state.Paint = null;
+            MotionSpringDriver.ClearInlineOverrides(element, state);
+            pending.Spring = next;
+            MotionSpringDriver.ApplyCurrentValues(element, next);
+        }
+
+        private void Replace(VisualElement element, PendingAnimation pending, BezierTweenState state,
+            BezierTweenState? next, MotionDrawnValues? interrupted, bool fromDrawn)
+        {
+            if (Skewing(next) == null)
+            {
+                return;
+            }
+            GestureChannelMask.MarkExit(next, _pendingExits.ContainsValue(pending));
+            if (interrupted != null)
+            {
+                BezierTweenDriver.ContinueFrom(next!, interrupted, fromDrawn);
+            }
+            next!.OnSettled = state.OnSettled;
+            state.Paint = null;
+            BezierTweenDriver.ClearInlineOverrides(element, state);
+            pending.Bezier = next;
+            BezierTweenDriver.ApplyCurrentValues(element, next);
+        }
+
+        // Starts a play whose poses read a theme variable before the element's first style pass (a mount enter under a
+        // class that declares it): at the first frame that finds the element styled, or the one after a frame that did
+        // not, since a pass runs between the two whether or not it left the element a layout to tell it by.
+        private static void StartOnceStyled(VisualElement element, PendingAnimation pending,
+            Dictionary<VisualElement, PendingAnimation> map, Action replan, Action start)
+        {
+            var host = element.panel?.visualTree;
+            if (host == null)
+            {
+                return;
+            }
+            var waited = false;
+            IVisualElementScheduledItem? waiting = null;
+            waiting = host.schedule.Execute(() =>
+            {
+                if (!map.TryGetValue(element, out var current) || !ReferenceEquals(current, pending))
+                {
+                    waiting!.Pause();
+                    return;
+                }
+                if (!waited && !StyleCustomProperties.HasStylesheetContext(element))
+                {
+                    waited = true;
+                    return;
+                }
+                waiting!.Pause();
+                replan();
+                start();
+            }).Every(StyleAnimateDriver.TickMs);
+            pending.ScheduledItem = waiting;
         }
 
         // Starts a bezier-driven variant enter/exit (StyleTransitionConfig.Type == Bezier). Structurally the
@@ -1140,7 +1241,9 @@ namespace Velvet
             var state = Skewing(create(plan));
             GestureChannelMask.MarkExit(state, play.IsExit);
             // Read before the cancel below ends the play it reads.
-            if (state != null && ContinuedValues(in play, context, removesToClasses) is { } interrupted)
+            var interrupted = ContinuedValues(in play, context, removesToClasses);
+            var replacesEnter = play.ReplacesEnter;
+            if (state != null && interrupted != null)
             {
                 BezierTweenDriver.ContinueFrom(state, interrupted, fromDrawn: !play.ReplacesEnter);
             }
@@ -1214,14 +1317,11 @@ namespace Velvet
                 });
             }
 
-            if (element.panel != null)
-            {
-                ScheduleStart();
-            }
-            else
-            {
-                DeferUntilAttached(element, pending, ScheduleStart);
-            }
+            Start(element, pending, map, slots.AwaitsTheme
+                ? () => Replace(element, pending, state,
+                    create(PlanAgain(element, planFrom, planTo, restingTranslate, slots, plan.Paint)),
+                    interrupted, fromDrawn: !replacesEnter)
+                : null, ScheduleStart);
         }
 
         // Starts the recurring spring tick on the panel root — the stable host, mirroring the shadow co-fade

@@ -357,7 +357,7 @@ namespace Velvet
         // .ResolveApplied always concatenates a fresh array) hits this path on every patch.
         internal void SyncClassDrivenStyling(VisualElement element, string[] oldClasses, string[] newClasses)
         {
-            // A swap's onSwap writes the pose it held outside any pass, where a theme class is still told from a plain one.
+            // A swap's onSwap gets here outside any pass, and only a scope tells a theme class from a plain one.
             using var themeScope = StyleThemeTokens.Use(_ctx);
             (oldClasses, newClasses) = (AsWritten(element, oldClasses), AsWritten(element, newClasses));
             var changed = DiffClassList(element, oldClasses, newClasses);
@@ -4489,6 +4489,7 @@ namespace Velvet
         }
 
         private static readonly List<string> s_placedScratch = new();
+        private static readonly List<string> s_placedTokens = new();
         private static readonly List<int> s_placedAt = new();
         private static readonly List<int> s_placedSlot = new();
 
@@ -4506,11 +4507,21 @@ namespace Velvet
             s_placedScratch.Clear();
             s_placedAt.Clear();
             s_placedSlot.Clear();
+            s_placedTokens.Clear();
             foreach (var token in tokens)
             {
-                s_placedAt.Add(StyleCustomProperties.PlaceOf(element, token));
-                s_placedSlot.Add(StyleFamilyOrder.SlotOf(token));
+                // By place, since a reader that resolves again moves its payload to the end of tokens.
+                var place = StyleCustomProperties.PlaceOf(element, token);
+                var at = s_placedAt.Count;
+                while (at > 0 && s_placedAt[at - 1] > place)
+                {
+                    at--;
+                }
+                s_placedAt.Insert(at, place);
+                s_placedSlot.Insert(at, StyleFamilyOrder.SlotOf(token));
+                s_placedTokens.Insert(at, token);
             }
+            tokens = s_placedTokens;
             for (var j = 0; j < classNames.Length; j++)
             {
                 if (!Kept(classNames[j], withheld))

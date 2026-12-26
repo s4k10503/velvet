@@ -223,10 +223,13 @@ namespace Velvet
             private readonly int _count;
             private readonly string _candidate;
             private readonly string _leaf;
+            private readonly bool _general;
 
-            private SortKey(List<(long, string)> values, List<int> properties, int count, string candidate, string leaf)
+            private SortKey(List<(long, string)> values, List<int> properties, int count, string candidate, string leaf,
+                bool general = false)
             {
                 _leaf = leaf;
+                _general = general;
                 _values = values;
                 _properties = properties;
                 _count = count;
@@ -257,7 +260,8 @@ namespace Velvet
                 return new SortKey(values, properties, count, candidate, leaf);
             }
 
-            // The key of the class's second utility, which Tailwind emits under the same candidate.
+            // The key of the class's second utility, which Tailwind emits under the same candidate. It goes ahead of the
+            // first where nothing else tells them apart, as for a gap, whose property this order does not name.
             public SortKey? General()
             {
                 if (StyleThemeClass.General(StyleArbitraryValueResolver.StripImportant(_leaf, out _)) is not { } general)
@@ -265,7 +269,7 @@ namespace Velvet
                     return null;
                 }
                 var (properties, count) = PropertySortOf(general);
-                return new SortKey(_values, properties, count, _candidate, general);
+                return new SortKey(_values, properties, count, _candidate, general, general: true);
             }
 
             public int CompareTo(SortKey other)
@@ -281,7 +285,12 @@ namespace Velvet
                     return byProperty;
                 }
                 var byCount = other._count.CompareTo(_count);
-                return byCount != 0 ? byCount : StyleCandidateOrder.Compare(_candidate, other._candidate);
+                if (byCount != 0)
+                {
+                    return byCount;
+                }
+                var byCandidate = StyleCandidateOrder.Compare(_candidate, other._candidate);
+                return byCandidate != 0 ? byCandidate : other._general.CompareTo(_general);
             }
 
             private static int CompareValues(List<(long Rank, string Value)> a, List<(long Rank, string Value)> z)

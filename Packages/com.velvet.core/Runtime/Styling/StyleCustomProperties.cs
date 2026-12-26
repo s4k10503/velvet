@@ -54,11 +54,11 @@ namespace Velvet
         {
             // The class token the consumer was bound for, which is what it leaves by: what a theme class reads as
             // changes with the sheets.
-            public readonly string Token;
+            public string Token { get; init; }
             // Whether this is the token's second utility (StyleThemeClass.General), and the rule place its token was
             // bound at, which that utility's own Declaration differs from.
-            public readonly bool General;
-            public readonly int TokenDeclaration;
+            public bool General { get; init; }
+            public int TokenDeclaration { get; init; }
             public readonly string Utility;
             public readonly long Priority;
             public readonly int Declaration;
@@ -114,15 +114,14 @@ namespace Velvet
             // another (TrackInherited); null while no inline value stands for it.
             public ArbitraryStyle? Inherited;
 
-            public Consumer(string token, string utility, long priority, int declaration, int order,
-                ReconcilerContext? context, bool themed = false, int? generalDeclaration = null)
+            public Consumer(string utility, long priority, int declaration, int order, ReconcilerContext? context,
+                bool themed = false)
             {
-                Token = token;
-                General = generalDeclaration != null;
+                Token = utility;
                 TokenDeclaration = declaration;
                 Utility = utility;
                 Priority = priority;
-                Declaration = generalDeclaration ?? declaration;
+                Declaration = declaration;
                 Order = order;
                 Context = context;
                 Shape = UtilityShape.Of(utility);
@@ -203,10 +202,10 @@ namespace Velvet
             var themed = core.IndexOf('[') < 0 && core.IndexOf('(') < 0;
             if (StyleThemeClass.General(core) is { } general)
             {
-                Bind(target, new Consumer(core, general, priority, declaration, order, context, themed,
-                    GeneralDeclaration(target, declaration, context)));
+                Bind(target, new Consumer(general, priority, GeneralDeclaration(target, declaration, context), order,
+                    context, themed) { Token = core, General = true, TokenDeclaration = declaration });
             }
-            Bind(target, new Consumer(core, utility, priority, declaration, order, context, themed));
+            Bind(target, new Consumer(utility, priority, declaration, order, context, themed: themed) { Token = core });
         }
 
         // The rule place of the second utility of a variant's theme class, read off the class list the variant came

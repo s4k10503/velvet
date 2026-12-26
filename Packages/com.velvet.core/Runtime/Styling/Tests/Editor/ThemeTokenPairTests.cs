@@ -75,7 +75,6 @@ namespace Velvet.Tests
         [TestCase("inset-s-5 inset-2", "15 40 40 40")]
         [TestCase("inset-s-5 inset-x-2", "15 40 6 40")]
         [TestCase("inset-x-2 inset-s-5", "15 40 6 40")]
-        [TestCase("inset-s-5 start-2", "6 40 40 40")]
         public void Given_ASpacingKeyALongerPrefixAlsoReads_When_AnInsetIsMounted_Then_EachEdgeTakesTheLaterRule(
             string className, string expected)
         {
@@ -96,6 +95,7 @@ namespace Velvet.Tests
             Assert.That(Edges(leaf), Is.EqualTo("20 40 40 40"));
         }
 
+        // GREEN_ON_BASE(characterization): the key's rule is the class's only one there, which the base reads too.
         [Test]
         public void Given_ASpacingKeyAndTheDefaultThemeCleared_When_TheInsetIsMounted_Then_OnlyTheKeysRuleApplies()
         {

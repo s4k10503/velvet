@@ -244,6 +244,24 @@ namespace Velvet.Tests
             Assert.That(Target(box, Property("padding-left")), Is.EqualTo(20f).Within(0.05f));
         }
 
+        // The root's unit is what a play planned before the element is in the tree finds first.
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_AMotionEnteringUnderAClassThatDeclaresTheRootsUnitAgain_When_ItsPoseNamesAStep_Then_ItTravelsToThatClasssValue(
+            TransitionType type)
+        {
+            // Arrange
+            s_enters = true;
+            Root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(ScopedSheet));
+            var box = Mount(RootSheet, "opacity-0 p-0", "opacity-100 p-4", type == TransitionType.Spring ? s_spring : s_bezier);
+
+            // Act
+            Ticks(15);
+
+            // Assert
+            Assert.That(Target(box, Property("padding-left")), Is.EqualTo(20f).Within(0.05f));
+        }
+
         [Test]
         public void Given_ATweenEnter_When_ItsFromPoseNamesAStep_Then_TheElementStartsAtTheProjectsValue()
         {

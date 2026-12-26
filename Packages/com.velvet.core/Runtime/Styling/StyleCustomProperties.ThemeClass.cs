@@ -30,16 +30,29 @@ namespace Velvet
 
         /// <summary>
         /// The payloads a bracketed utility gives on <paramref name="element"/>, none where a var() in it resolves to
-        /// nothing. An element not in the tree yet holds no variable context, so it reads the theme root's.
+        /// nothing. An element the cascade has not reached yet holds no variable context, so it reads the theme root's, and
+        /// what a rule declares last for a variable the root has not.
         /// </summary>
         internal static string[] ResolveUtility(ReconcilerContext? context, VisualElement element, string utility)
         {
-            var consumer = new Consumer(utility, utility, StyleLayerPriority.Base, StyleVariantPayload.NoDeclaration,
+            var consumer = new Consumer(utility, StyleLayerPriority.Base, StyleVariantPayload.NoDeclaration,
                 StyleVariantPayload.NoDeclaration, context, themed: true);
-            var resolved = Builds(element, consumer)
-                || (element.panel == null && context?.ThemeRoot is { } root && Builds(root, consumer));
+            bool resolved;
+            var outer = s_readsDeclared;
+            s_readsDeclared = !HasStylesheetContext(element);
+            try
+            {
+                resolved = Builds(s_readsDeclared && context?.ThemeRoot is { } root ? root : element, consumer);
+            }
+            finally
+            {
+                s_readsDeclared = outer;
+            }
             return (resolved ? Split(consumer, s_built.ToString()) : null) ?? Array.Empty<string>();
         }
+
+        // Set while a utility resolves for an element the cascade has not reached (ResolveUtility).
+        private static bool s_readsDeclared;
 
         private static bool Builds(VisualElement element, Consumer consumer)
         {

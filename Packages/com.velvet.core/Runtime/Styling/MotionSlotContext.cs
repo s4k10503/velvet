@@ -113,6 +113,8 @@ namespace Velvet
         public void AddTokens(string cls, int place, int general, List<MotionPoseToken> into)
         {
             var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
+            AwaitsTheme |= !Attached && (ReadsVariable(StyleThemeClass.Normalize(core)) || ReadsVariable(StyleThemeClass.General(core))
+                || StyleThemeClass.Redeclared(core) != null) && !StyleCustomProperties.HasStylesheetContext(_element);
             if (!StyleCustomProperties.TryResolveThemeClass(_context, _element, core, out var second, out var first))
             {
                 into.Add(new MotionPoseToken(cls, ReadsAs(cls, core), place));
@@ -133,6 +135,12 @@ namespace Velvet
                 into.Add(new MotionPoseToken(token, token, at));
             }
         }
+
+        // Whether a class was read, off a panel, off a variable the element's cascade has not given it yet, so its value
+        // may be another once it has.
+        public bool AwaitsTheme { get; private set; }
+
+        private static bool ReadsVariable(string? utility) => utility != null && utility.Contains("var(");
 
         private string ReadsAs(string cls, string core)
             => StyleThemeClass.Redeclared(core) is { } redeclared
