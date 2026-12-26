@@ -1215,8 +1215,9 @@ stopped the render settles, or with the next update made outside a render; a tra
 so an urgent update meanwhile renders without them. A resource read by a component the render mounted is kept for the
 render that mounts it again, and is cancelled once a render commits without that component or its parent unmounts.
 
-The exception is a render that mounts a `V.Portal` whose child suspends. The child renders after the rest, whose rows
-are then in place: the Portal holds none of its children, the Portals mounted behind it in the pass mount as they
+The exception is a render that mounts a `V.Portal` or a `V.WorldSpace`. What rendered ahead of that mount is in place
+once it mounts, so a suspend behind it, in its children or in a component that renders later, leaves that committed.
+Where the child of a mounted Portal suspends, the Portal holds none of its children, the Portals mounted behind it in the pass mount as they
 would have, and the retry mounts the children by patching it. A time-sliced render that parked before that suspend
 keeps the rows it placed and places no more until its retry, which resumes it and mounts the children the same way.
 

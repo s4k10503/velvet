@@ -17,5 +17,5 @@
 - An update whose render suspends with no `V.Suspense` above it commits nothing. The rows, effects, props and new
   components of the parts that rendered ahead of the read used to stay, and the components rendered in the same frame
   used to commit without it. The update renders again when the read settles or with the next update, and a component it
-  mounts again takes up the resource it had started. A render that mounts a `V.Portal` whose child suspends still
-  commits what it rendered ahead of that child.
+  mounts again takes up the resource it had started. A render that mounts a `V.Portal` or a `V.WorldSpace` ahead
+  of the read still commits what it rendered ahead of that mount.
