@@ -115,8 +115,9 @@ namespace Velvet.Tests
             Assert.That(parked ? RowText("a0") : null, Is.EqualTo("a0:1"));
         }
 
-        // GREEN_ON_BASE(characterization): the base dropped the held patches here too, but the suspend abandoned the
-        // segment the list's render owned, which put row 0's props back and owed it a render, so the retry wrote it.
+        // GREEN_ON_BASE(characterization): the base ends with the transition's value too. It dropped the held patches, but
+        // the suspend abandoned the segment the list's render owned, which put row 0's props back and owed it a render,
+        // so the retry wrote it.
         [Test]
         public void Given_ATransitionWhoseFirstSliceParkedAndWhoseLastRowSuspendedInAPortal_When_TheResourceResolvesAndThePassCompletes_Then_TheRowShowsTheTransitionsValue()
         {

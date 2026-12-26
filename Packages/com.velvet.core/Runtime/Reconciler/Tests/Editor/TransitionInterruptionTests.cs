@@ -287,23 +287,20 @@ namespace Velvet.Tests
             var parked = ParkRows(mounted);
             var scheduler = mounted.GetSchedulerForTest();
             var entries = (IDictionary)Read(scheduler, "_delayedEntries");
-            Call(scheduler, "RunAdmitCallback", entries[s_other]);
-            var spent = entries[s_other];
+            scheduler.TryRunAdmitCallbackForTest();
+            var spent = Read(scheduler, "_admittedForNextPass");
 
             // Act
-            Call(scheduler, "RunDelayedCallback", spent);
+            scheduler.RunDelayedCallbackForTest();
 
             // Assert — null where the slice did not park or the entry was taken
-            Assert.That(parked ? entries[s_other] : null, Is.Not.Null.And.Not.SameAs(spent));
+            Assert.That(parked && entries.Contains(s_other) ? Read(scheduler, "_admittedForNextPass") : null,
+                Is.Not.Null.And.Not.SameAs(spent));
         }
 
         private static object Read(FiberBatchScheduler scheduler, string field)
             => typeof(FiberBatchScheduler).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)
                 .GetValue(scheduler);
-
-        private static void Call(FiberBatchScheduler scheduler, string method, object argument)
-            => typeof(FiberBatchScheduler).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(scheduler, new[] { argument });
 
         // Leaves the rows' transition queued and every other lane drained.
         private static void QueueRowsTransition(MountedTree mounted)

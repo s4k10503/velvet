@@ -193,6 +193,7 @@ namespace Velvet.Tests
                 V.Div(name: "list", children: new VNode[] { V.Component(WaitingReaderRender, key: "reader") }),
             });
 
+        // GREEN_ON_BASE(characterization): the base rolls the pass that hides the primary back as completely.
         [Test]
         public void Given_APrimaryWhoseReaderStartsWaiting_When_ThePassThatHidesItIsRolledBack_Then_NothingTheJournalRecordedDiffersFromBefore()
         {

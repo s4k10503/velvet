@@ -43,7 +43,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base already clears isPending at the retry's commit; deleting the SuspendPassOwner call in the suspend catch of FiberWorkLoop.RenderFlushedFiber reddens it.
         [Test]
-        public void Given_ATransitionWhoseFirstSliceParkedBeforeItsPortalChildSuspended_When_TheResourceResolvesAndThePassCommits_Then_IsPendingClears()
+        public void Given_ATransitionWhoseFirstSliceSuspendedInAPortal_When_TheResourceResolvesAndThePassCommits_Then_IsPendingClears()
         {
             // Arrange
             using var mounted = MountAndSuspendWithThePortalFirst();
@@ -55,12 +55,12 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That((pendingWhileSuspended, s_isPending), Is.EqualTo((true, false)),
-                "The transition stays pending while its pass is suspended and parked, and the commit that finally lands it takes the indicator down");
+                "The transition stays pending while its pass is suspended, and the commit that finally lands it takes the indicator down");
         }
 
         // GREEN_ON_BASE(characterization): the base already clears isPending at the retry's commit; this pins it with the Portal late enough that resumed slices park again ahead of it; deleting the SuspendPassOwner call in the suspend branch of FiberWorkLoop.ContinueReconcileWork's catch reddens it.
         [Test]
-        public void Given_ATransitionWhoseLaterSliceParkedAndThenSuspendedInThePortalDrain_When_TheResourceResolvesAndThePassCommits_Then_IsPendingClears()
+        public void Given_ATransitionWhoseLaterSliceSuspendedInAPortal_When_TheResourceResolvesAndThePassCommits_Then_IsPendingClears()
         {
             // Arrange
             using var mounted = MountAndSuspendWithThePortalLate();
@@ -76,7 +76,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base already runs the host's effect once per committed tick; deleting the SuspendPassOwner call in the suspend catch of FiberWorkLoop.RenderFlushedFiber reddens it.
         [Test]
-        public void Given_ATransitionWhoseFirstSliceParkedBeforeItsPortalChildSuspended_When_TheScheduledResumeRunsAndTheResourceResolves_Then_TheHostsEffectRunsOncePerTick()
+        public void Given_ATransitionWhoseFirstSliceSuspendedInAPortal_When_TheScheduledResumeRunsAndTheResourceResolves_Then_TheHostsEffectRunsOncePerTick()
         {
             // Arrange
             using var mounted = MountAndSuspendWithThePortalFirst();
@@ -92,7 +92,7 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base already runs the host's effect once per committed tick; this pins it with the Portal late enough that resumed slices park again ahead of it; deleting the SuspendPassOwner call in the suspend branch of FiberWorkLoop.ContinueReconcileWork's catch reddens it.
         [Test]
-        public void Given_ATransitionWhoseLaterSliceParkedAndThenSuspendedInThePortalDrain_When_TheResourceResolves_Then_TheHostsEffectRunsOncePerTick()
+        public void Given_ATransitionWhoseLaterSliceSuspendedInAPortal_When_TheResourceResolves_Then_TheHostsEffectRunsOncePerTick()
         {
             // Arrange
             using var mounted = MountAndSuspendWithThePortalLate();
@@ -136,17 +136,15 @@ namespace Velvet.Tests
                 "A component mounted by slices that parked before the suspend runs its effect with the retry's commit, once");
         }
 
-        // The first slice parks behind the Portal row. The Portal mounts where the slices have rendered the whole
-        // list and commit it, so the last slice is the one that suspends.
+        // The first slice is the one that suspends, with the rows behind the Portal's still to render.
         private MountedTree MountAndSuspendWithThePortalFirst()
         {
             var mounted = MountAndStartTheTransition(PortalFirst);
             s_fiber.FlushStateWithTinyBudgetForTest();
-            s_fiber.DrainTimeSlicedReconcileForTest();
             return mounted;
         }
 
-        // The slices park behind the Portal row too before the last one suspends.
+        // Slices park ahead of the Portal's row before the one that reaches it suspends.
         private MountedTree MountAndSuspendWithThePortalLate()
         {
             var mounted = MountAndStartTheTransition(PortalLate);

@@ -979,9 +979,6 @@ namespace Velvet.Tests
                 "A pooled element's next consumer is shown and hidden by its own anchoring");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
-        // Before that, as characterization: the base gives up every pass in which a mounting row suspends.
-        // What this pins is that only a Suspense keeping the children it showed holds a row's suspend.
         [Test]
         public void Given_AVirtualListRowWithNoSuspenseAbove_When_ItSuspendsAsItMounts_Then_TheHostsPassIsGivenUp()
         {

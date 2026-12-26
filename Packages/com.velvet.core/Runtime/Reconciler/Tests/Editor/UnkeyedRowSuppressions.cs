@@ -18,7 +18,7 @@ using System.Diagnostics.CodeAnalysis;
 [assembly: SuppressMessage("Velvet.Reconciler", "VEL600", Scope = "member", Target = "~M:Velvet.Tests.TimeSlicedFiberTests.FontRowsRender")]
 [assembly: SuppressMessage("Velvet.Reconciler", "VEL600", Scope = "member", Target = "~M:Velvet.Tests.TimeSlicedFiberTests.RefOrderingRender")]
 [assembly: SuppressMessage("Velvet.Reconciler", "VEL600", Scope = "member", Target = "~M:Velvet.Tests.TimeSlicedFiberTests.TransitionListRender")]
-[assembly: SuppressMessage("Velvet.Reconciler", "VEL600", Scope = "member", Target = "~M:Velvet.Tests.TimeSlicedPortalDrainParkTests.IndexedListRender")]
+[assembly: SuppressMessage("Velvet.Reconciler", "VEL600", Scope = "member", Target = "~M:Velvet.Tests.TimeSlicedPortalParkTests.IndexedListRender")]
 [assembly: SuppressMessage("Velvet.Reconciler", "VEL600", Scope = "member", Target = "~M:Velvet.Tests.TimeSlicedReconcilerTests.BuildLabelArray(System.Int32)")]
 [assembly: SuppressMessage("Velvet.Reconciler", "VEL600", Scope = "member", Target = "~M:Velvet.Tests.UnkeyedElementSlotTests.Grows(System.Int32)")]
 [assembly: SuppressMessage("Velvet.Reconciler", "VEL600", Scope = "member", Target = "~M:Velvet.Tests.ZIndexStackingTests.CrossParkARender")]

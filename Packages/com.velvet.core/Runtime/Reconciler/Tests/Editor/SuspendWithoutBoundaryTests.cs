@@ -1342,6 +1342,7 @@ namespace Velvet.Tests
                 "The reader mounts under an element the component creates, so the component is reached through its parent chain and released with the reader");
         }
 
+        // GREEN_ON_BASE(characterization): the base ends with each row once and the child in the target as well.
         [Test]
         public void Given_ATimeSlicedPassWhoseLaterSliceSuspendsInAPortal_When_TheResourceResolves_Then_TheHostHoldsEachRowOnceAndThePortalHoldsTheChild()
         {
