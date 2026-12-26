@@ -47,6 +47,8 @@ namespace Velvet.Tests
         private static StyleTransitionConfig s_transition;
         private static string s_host;
         private static bool s_enters;
+        private static string s_base;
+        private static int s_entered;
 
         private MountedTree _mounted;
 
@@ -59,6 +61,8 @@ namespace Velvet.Tests
             s_transition = null;
             s_host = Host;
             s_enters = false;
+            s_base = null;
+            s_entered = 0;
         }
 
         public override void TearDown()
@@ -75,9 +79,29 @@ namespace Velvet.Tests
             return V.Div(name: "host", className: s_host, children: new VNode[]
             {
                 s_enters
-                    ? V.Motion(name: "m", variants: s_poses, initial: "from", animate: "to", transition: s_transition)
-                    : V.Motion(name: "m", variants: s_poses, animate: label, transition: s_transition, enterOnMount: false),
+                    ? V.Motion(name: "m", className: s_base, variants: s_poses, initial: "from",
+                        animate: label == "from" ? "to" : label, transition: s_transition, onEnterComplete: () => s_entered++)
+                    : V.Motion(name: "m", className: s_base, variants: s_poses, animate: label, transition: s_transition,
+                        enterOnMount: false),
             });
+        }
+
+        // A label that rests outside the class declaring the unit, then none, then one that enters inside it.
+        [Component]
+        private static VNode Handover()
+        {
+            var label = Hooks.UseStore(s_store, s => s.Label);
+            return label switch
+            {
+                "from" => V.Motion(key: "first", name: "m", elementType: typeof(Label), variants: s_poses, animate: "to",
+                    transition: s_transition, enterOnMount: false),
+                "to" => V.Div(key: "second", className: Host, children: new VNode[]
+                {
+                    V.Motion(name: "m", elementType: typeof(Label), variants: s_poses, initial: "from", animate: "to",
+                        transition: s_transition),
+                }),
+                _ => null,
+            };
         }
 
         private VisualElement Mount(string sheet, string from, string to, StyleTransitionConfig transition)
@@ -99,6 +123,23 @@ namespace Velvet.Tests
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
             return box;
         }
+
+        private void SetLabel(string label)
+        {
+            s_store.Set(label);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+        }
+
+        // Both sheets, so that a pose read before the element is styled finds the root's 3px and one read after it finds
+        // the 5px of the class the element sits under.
+        private VisualElement MountUnderRedeclaredUnit(string from, string to, StyleTransitionConfig transition)
+        {
+            Root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(ScopedSheet));
+            return Mount(RootSheet, from, to, transition);
+        }
+
+        private static StyleTransitionConfig Driven(TransitionType type)
+            => type == TransitionType.Spring ? s_spring : s_bezier;
 
         private void Ticks(int count)
         {
@@ -122,6 +163,7 @@ namespace Velvet.Tests
         private static Func<IStyle, StyleLength> Property(string name) => name switch
         {
             "padding-left" => style => style.paddingLeft,
+            "padding-top" => style => style.paddingTop,
             "margin-top" => style => style.marginTop,
             "width" => style => style.width,
             "left" => style => style.left,
@@ -328,6 +370,192 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Root.Q<VisualElement>("m").style.paddingLeft.value.value, Is.EqualTo(10f));
+        }
+
+        [TestCase("p-8", "p-2", "p-4", "padding-left", 6f, 12f)]
+        [TestCase("pt-4", "p-0", "p-8", "padding-top", 0f, 24f)]
+        [TestCase("pt-guttertest", "p-0", "p-8", "padding-top", 0f, 24f)]
+        [TestCase("!pt-4", "p-0", "p-8", "padding-left", 0f, 24f)]
+        [TestCase("p-8", "p-2", "", "padding-left", 6f, 24f)]
+        [TestCase("p-guttertest", "p-2", "", "padding-left", 6f, 10f)]
+        public void Given_ABaseClassOfTheProjectsScale_When_ABezierPlaysBetweenPoses_Then_ItTravelsToWhatTheElementRestsAt(
+            string baseClass, string from, string to, string property, float start, float expected)
+        {
+            // Arrange
+            s_base = baseClass;
+            var box = Play(RootSheet, "opacity-0 " + from, "opacity-100 " + to, s_bezier);
+
+            // Act
+            Ticks(10);
+
+            // Assert
+            Assert.That(Target(box, Property(property), start), Is.EqualTo(expected).Within(0.05f));
+        }
+
+        [TestCase("p-8", "p-2", "p-4", "padding-left", 12f)]
+        [TestCase("pt-4", "p-0", "p-8", "padding-top", 24f)]
+        [TestCase("pt-guttertest", "p-0", "p-8", "padding-top", 24f)]
+        [TestCase("inset-s-5", "inset-0", "inset-2", "right", 6f)]
+        [TestCase("inset-s-5", "left-0", "left-2", "right", 40f)]
+        [TestCase("p-8", "p-2", "", "padding-left", 24f)]
+        public void Given_ABaseClassOfTheProjectsScale_When_APlayBetweenPosesEnds_Then_ThePoseHoldsTheSidesItNames(
+            string baseClass, string from, string to, string property, float expected)
+        {
+            // Arrange
+            s_base = baseClass;
+            var box = Play(RootSheet, "opacity-0 " + from, "opacity-100 " + to, s_bezier);
+
+            // Act
+            AdvancePast(0.4f);
+
+            // Assert
+            Assert.That(Property(property)(box.style).value.value, Is.EqualTo(expected));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_AMotionEnteringUnderAClassThatDeclaresTheRootsUnitAgain_When_ItsFirstFrameIsDrawn_Then_ItShowsItsFromPoseInThatClasssUnit(
+            TransitionType type)
+        {
+            // Arrange
+            s_enters = true;
+            var box = MountUnderRedeclaredUnit("opacity-0 p-2", "opacity-100 p-4", Driven(type));
+
+            // Act
+            Tick();
+
+            // Assert
+            Assert.That(box.resolvedStyle.paddingLeft, Is.EqualTo(10f).Within(0.01f));
+        }
+
+        [Test]
+        public void Given_ALabelThatRestedUnderAnotherUnit_When_ItIsRentedAgainAndEntersUnderAClasssUnit_Then_ItTravelsToThatClasssValue()
+        {
+            // Arrange
+            Root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(RootSheet));
+            Root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(ScopedSheet));
+            s_transition = s_bezier;
+            s_poses = new Dictionary<string, MotionVariant> { ["from"] = "opacity-0 p-0", ["to"] = "opacity-100 p-4" };
+            _mounted = V.Mount(Root, V.Component(Handover, key: "root"));
+            Ticks(2);
+            var first = Root.Q<VisualElement>("m");
+            SetLabel("none");
+
+            // Act
+            SetLabel("to");
+            Ticks(10);
+
+            // Assert — NaN where the second label is not the one the first was.
+            var second = Root.Q<VisualElement>("m");
+            Assert.That(ReferenceEquals(first, second) ? Target(second, Property("padding-left")) : float.NaN,
+                Is.EqualTo(20f).Within(0.05f));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_AMotionNoFrameHasStyledYet_When_ItsLabelChanges_Then_ItTravelsToTheValueOfTheClassItIsUnder(
+            TransitionType type)
+        {
+            // Arrange
+            var box = MountUnderRedeclaredUnit("opacity-0 p-0", "opacity-100 p-4", Driven(type));
+
+            // Act
+            SetLabel("to");
+            Ticks(15);
+
+            // Assert
+            Assert.That(Target(box, Property("padding-left")), Is.EqualTo(20f).Within(0.05f));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_AnEnterNoFrameHasStyledYet_When_TheLabelChanges_Then_TheNewPlayStartsFromTheEntersFromPose(
+            TransitionType type)
+        {
+            // Arrange
+            s_enters = true;
+            var box = MountUnderRedeclaredUnit("opacity-0 p-2", "opacity-100 p-4", Driven(type));
+            s_poses["third"] = "opacity-50 p-8";
+
+            // Act
+            SetLabel("third");
+            Tick();
+
+            // Assert
+            Assert.That(box.resolvedStyle.paddingLeft, Is.EqualTo(10f).Within(3f));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_AnEnterOffThePanel_When_TheLabelChangesBeforeTheTreeIsAdded_Then_TheNewPlayStartsFromTheEntersFromPose(
+            TransitionType type)
+        {
+            // Arrange
+            s_enters = true;
+            s_transition = Driven(type);
+            s_poses = new Dictionary<string, MotionVariant>
+            {
+                ["from"] = "opacity-0 p-2", ["to"] = "opacity-100 p-4", ["third"] = "opacity-50 p-8",
+            };
+            var detached = new VisualElement();
+            detached.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(RootSheet));
+            detached.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(ScopedSheet));
+            _mounted = V.Mount(detached, V.Component(Box, key: "root"));
+            SetLabel("third");
+
+            // Act
+            Root.Add(detached);
+            Tick();
+
+            // Assert
+            Assert.That(detached.Q<VisualElement>("m").resolvedStyle.paddingLeft, Is.EqualTo(10f).Within(0.01f));
+        }
+
+        [Test]
+        public void Given_ABaseTranslateOfTheUnitAClassDeclares_When_AMotionEntersAlongTheOtherAxis_Then_TheBaseAxisStaysAtThatClasssValue()
+        {
+            // Arrange
+            s_enters = true;
+            s_base = "translate-y-4";
+            var box = MountUnderRedeclaredUnit("opacity-0 translate-x-0", "opacity-100 translate-x-2", s_bezier);
+
+            // Act
+            Ticks(10);
+
+            // Assert — NaN where the enter is not under way.
+            Assert.That(box.style.opacity.value is > 0.05f and < 0.95f ? box.style.translate.value.y.value : float.NaN,
+                Is.EqualTo(20f));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_AnEnterWhoseFromPoseNamesNothingItsToPoseMoves_When_ItsElementIsStyled_Then_ItCompletes(TransitionType type)
+        {
+            // Arrange
+            s_enters = true;
+            MountUnderRedeclaredUnit("flex", "p-4", Driven(type));
+            var before = s_entered;
+
+            // Act
+            Ticks(3);
+
+            // Assert — -1 where the enter completed without waiting for the styles.
+            Assert.That(before == 0 ? s_entered : -1, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Given_AnEnterWaitingForItsFirstStyles_When_TheTreeIsDisposed_Then_TheElementKeepsNoSheetOfTheWait()
+        {
+            // Arrange
+            s_enters = true;
+            var box = MountUnderRedeclaredUnit("opacity-0 p-2", "opacity-100 p-4", s_bezier);
+            var waiting = box.styleSheets.count;
+
+            // Act
+            _mounted.Dispose();
+
+            // Assert — -1 where the enter was not waiting.
+            Assert.That(waiting == 1 ? box.styleSheets.count : -1, Is.EqualTo(0));
         }
     }
 }

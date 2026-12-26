@@ -1222,5 +1222,21 @@ namespace Velvet.Tests
             // Assert
             Assert.That(RenderedTextProbe.Of(inside), Does.Contain("line-height"));
         }
+
+        [Test]
+        public void Given_AnElementStyledUnderAThemeClass_When_ItIsReturnedToThePool_Then_ItHoldsNoStylesheetContext()
+        {
+            // Arrange
+            Attach(ScopedSheet);
+            var leaf = Mount("p-4");
+            var styled = StyleCustomProperties.HasStylesheetContext(leaf);
+
+            // Act
+            leaf.RemoveFromHierarchy();
+            FiberElementPoolReset.ResetCommonState(leaf);
+
+            // Assert — null where the arrangement's element never held one.
+            Assert.That(styled ? StyleCustomProperties.HasStylesheetContext(leaf) : (bool?)null, Is.EqualTo((bool?)false));
+        }
     }
 }

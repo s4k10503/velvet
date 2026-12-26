@@ -825,12 +825,16 @@ namespace Velvet
             // A Motion a presence mounted already leaving keeps resting at its initial pose while it exits.
             string[] newVariantClasses;
             StyleTransitionConfig? swapTransition;
-            var appliedNew = _ctx.PresenceMountsLeaving
-                ? MotionVariantResolver.ResolveAppliedAt(newNode,
-                    MotionVariantResolver.InitialLabel(newNode, _ctx.ComponentContextStack.Get(MotionContext.InitialLabel)),
-                    out newVariantClasses, out swapTransition)
-                : MotionVariantResolver.ResolveApplied(newNode, motionAmbient,
-                    out newVariantClasses, out swapTransition);
+            string[] appliedNew;
+            using (StyleThemeTokens.Use(_ctx))
+            {
+                appliedNew = _ctx.PresenceMountsLeaving
+                    ? MotionVariantResolver.ResolveAppliedAt(newNode,
+                        MotionVariantResolver.InitialLabel(newNode, _ctx.ComponentContextStack.Get(MotionContext.InitialLabel)),
+                        out newVariantClasses, out swapTransition)
+                    : MotionVariantResolver.ResolveApplied(newNode, motionAmbient,
+                        out newVariantClasses, out swapTransition);
+            }
             // Diff against the previously-APPLIED set (base + resolved variant), not the raw ClassNames — so a
             // changed effective label swaps the variant classes even when this node's base classes are equal.
             // When no entry exists (variant-less, never stored) the baseline is the node's base classes with no
@@ -1175,6 +1179,7 @@ namespace Velvet
                 return (syncOld, appliedNew, null);
             }
 
+            using var themeScope = StyleThemeTokens.Use(_ctx);
             kept.Applied = ComposeWithHeldTokens(baseClasses ?? Array.Empty<string>(), newVariantClasses,
                 kept.HeldTokens);
             kept.Target = appliedNew;

@@ -208,8 +208,8 @@ namespace Velvet
             Bind(target, new Consumer(utility, priority, declaration, order, context, themed: themed) { Token = core });
         }
 
-        // The rule place of the second utility of a variant's theme class, read off the class list the variant came
-        // from. A payload another element's class put here ([&>*]:) keeps the class's place.
+        // The rule place of the second utility of a variant's theme class, read off target's own
+        // class list, which a payload another element's class put here ([&>*]:) is looked up in too.
         private static int GeneralDeclaration(VisualElement target, int declaration, ReconcilerContext? context)
             => declaration != StyleVariantPayload.NoDeclaration && context != null
                 && context.VariantGateClasses.TryGetValue(target, out var source) && source.Reconciled is { } classes
@@ -256,12 +256,16 @@ namespace Velvet
             }
         }
 
-        // Records the class list a reconcile applied to element, for Settle.
+        // Records the class list a reconcile applied to element, for Settle and for a play that reads the theme classes
+        // the element rests on (MotionSlotContext.RestingClasses).
         public static void RecordClasses(VisualElement element, string[] classNames)
         {
             s_classes.Remove(element);
             s_classes.Add(element, classNames);
         }
+
+        internal static string[] RecordedClasses(VisualElement element)
+            => s_classes.TryGetValue(element, out var classes) ? classes : Array.Empty<string>();
 
         // The place among the element's rules (StyleRuleOrder) of the base-layer reader whose resolved payload is
         // token, or -1 where no such reader applies it. A payload a class-driven pass reads from the composed class
@@ -485,6 +489,17 @@ namespace Velvet
 
         private static void ReresolveInlineSubtree(VisualElement root)
         {
+            ReresolveInline(root);
+            var children = root.hierarchy;
+            for (var i = 0; i < children.childCount; i++)
+            {
+                ReresolveInlineSubtree(children[i]);
+            }
+        }
+
+        // Brings the inline values root's readers write up to its variable context, ahead of the tick that would.
+        internal static void ReresolveInline(VisualElement root)
+        {
             if (s_consumers.TryGetValue(root, out var consumers))
             {
                 var deferred = false;
@@ -503,11 +518,6 @@ namespace Velvet
                 {
                     root.schedule.Execute(() => ReresolveAll(root));
                 }
-            }
-            var children = root.hierarchy;
-            for (var i = 0; i < children.childCount; i++)
-            {
-                ReresolveInlineSubtree(children[i]);
             }
         }
 

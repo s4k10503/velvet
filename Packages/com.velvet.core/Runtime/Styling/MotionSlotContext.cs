@@ -33,6 +33,7 @@ namespace Velvet
         private readonly HashSet<ArbitraryProperty> _importantInlineBySwap = new();
 
         private readonly ReconcilerContext? _context;
+        private readonly bool _unstyled;
 
         private MotionSlotContext(VisualElement element, Func<ArbitraryProperty, bool> drivenByRunningPlay,
             bool attached, ReconcilerContext? context)
@@ -42,6 +43,7 @@ namespace Velvet
             _drivenByRunningPlay = drivenByRunningPlay;
             _drivenByLivePlay = drivenByRunningPlay;
             Attached = attached;
+            _unstyled = StyleAnimationScheduler.StyleInitialized(element) == false;
         }
 
         // False for ReadImportant's: a play planned off a panel takes from it only the important declarations of the
@@ -113,8 +115,8 @@ namespace Velvet
         public void AddTokens(string cls, int place, int general, List<MotionPoseToken> into)
         {
             var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
-            AwaitsTheme |= !Attached && (ReadsVariable(StyleThemeClass.Normalize(core)) || ReadsVariable(StyleThemeClass.General(core))
-                || StyleThemeClass.Redeclared(core) != null) && !StyleCustomProperties.HasStylesheetContext(_element);
+            AwaitsTheme |= _unstyled && (ReadsVariable(StyleThemeClass.Normalize(core)) || ReadsVariable(StyleThemeClass.General(core))
+                || StyleThemeClass.Redeclared(core) != null);
             if (!StyleCustomProperties.TryResolveThemeClass(_context, _element, core, out var second, out var first))
             {
                 into.Add(new MotionPoseToken(cls, ReadsAs(cls, core), place));
@@ -136,8 +138,8 @@ namespace Velvet
             }
         }
 
-        // Whether a class was read, off a panel, off a variable the element's cascade has not given it yet, so its value
-        // may be another once it has.
+        // Whether a class reads a variable the element's cascade has not given it yet: it has had no style pass since it
+        // was attached, or none at all, so the value may be another once it has.
         public bool AwaitsTheme { get; private set; }
 
         private static bool ReadsVariable(string? utility) => utility != null && utility.Contains("var(");
@@ -185,9 +187,15 @@ namespace Velvet
             }
         }
 
+        // The classes the element rests on outside the swap: those on its class list, and those its theme writes inline.
         public IEnumerable<string> RestingClasses()
         {
             var resting = new List<string>();
+            foreach (var cls in StyleCustomProperties.RecordedClasses(_element))
+            {
+                var core = StyleArbitraryValueResolver.StripImportant(cls ?? string.Empty, out _);
+                if (!_swapped.Contains(core) && StyleThemeClass.OwnsPlainToken(core)) resting.Add(cls!);
+            }
             foreach (var cls in _element.GetClasses())
             {
                 if (!_swapped.Contains(cls))

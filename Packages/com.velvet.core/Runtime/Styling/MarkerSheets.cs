@@ -8,7 +8,7 @@ namespace Velvet
     // Runtime-built stylesheets of one rule, a class selector declaring one custom property, which is what makes UI
     // Toolkit send CustomStyleResolvedEvent to an element carrying the class on a panel without the bundled
     // stylesheet too: FiberFontScope's for an inheritor, StyleTransitionBehavior's for an element that can run a
-    // transition. A reader of an element's sheets skips them through IsMarker.
+    // transition, FirstStylePass's for one waiting for its style. A reader of an element's sheets skips them through IsMarker.
     internal static class MarkerSheets
     {
         // The specificity of a single class selector in a stylesheet the importer builds, as SnappedBorderSheets gives it.
@@ -30,7 +30,7 @@ namespace Velvet
         private static readonly PropertyInfo? s_isDefault = EngineMember.StyleSheetIsDefault.ResolveProperty();
 
         // Each sheet is named for its class, which is how one built in an earlier domain is known.
-        private static readonly string[] s_names = { FiberFontScope.MarkerClass, StyleTransitionBehavior.WatchClass };
+        private static readonly string[] s_names = { FiberFontScope.MarkerClass, StyleTransitionBehavior.WatchClass, FirstStylePass.MarkerClass };
 
         internal static bool Builds { get; } = s_builderType != null && s_beginRule != null && s_beginSelector != null
             && s_addSelector != null && s_endSelector != null && s_beginProperty != null && s_addFloat != null
