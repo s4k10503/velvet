@@ -80,8 +80,11 @@ namespace Velvet.Tests
         [Test]
         public void Given_AnImportantClassOfAnotherFamily_When_TheBoxShadowIsReadAgain_Then_NothingIsAllocated()
         {
+            // Arrange
+            var classNames = new[] { "!bg-red-500" };
+
             // Act
-            var blocks = WarmBlocks(new[] { "!bg-red-500" });
+            var blocks = ImportantCoreTestAccess.WarmBlocksWithNoCoreKept(() => StyleRingClass.ReadBoxShadow(classNames));
 
             // Assert
             Assert.That(blocks, Is.Zero);

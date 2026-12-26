@@ -19,14 +19,7 @@ namespace Velvet
             return StyleClassFamilies.Has(classNames, StyleClassFamily.ZIndex);
         }
 
-        internal static bool IsZIndexToken(string cls) => StyleIntegerUtility.IsTokenClass(cls, Prefix);
-
-        // Whether cls is one HasZIndexClass counts as a z-* utility.
-        public static bool IsZIndexClass(string cls)
-        {
-            return !string.IsNullOrEmpty(cls)
-                && StyleIntegerUtility.IsToken(StyleArbitraryValueResolver.StripImportant(cls, out _), Prefix);
-        }
+        internal static bool IsZIndexClass(string cls) => StyleIntegerUtility.IsTokenClass(cls, Prefix);
 
         // Resolves the z-* value the cascade would: an important token (!z-10 / z-10!) beats every plain one
         // wherever it sits, and within either group the later class wins. Returns false when no z utility is

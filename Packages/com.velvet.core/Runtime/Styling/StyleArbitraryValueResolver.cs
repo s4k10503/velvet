@@ -27,8 +27,7 @@ namespace Velvet
         // array-scanned subsystem utilities, the font, text-effect, z-*, gap-* and divide-* families strip
         // the bang themselves and let an important token win over the element's plain ones
         // (StyleFontClass.TryExtract, StyleTextEffectClass.Parse, StyleZIndexClass.TryExtract,
-        // StyleGridClass.ExtractGaps, StyleDivideClass.TryExtract); shadow-* and clip-path-* do not
-        // recognize the bang at all.
+        // StyleGridClass.ExtractGaps, StyleDivideClass.TryExtract).
         public static string StripImportant(string className, out bool important)
         {
             important = false;
@@ -37,27 +36,59 @@ namespace Velvet
                 return className;
             }
 
-            if (className[0] == '!' || className[className.Length - 1] == '!')
+            var bangAtAnEnd = className[0] == '!' || className[className.Length - 1] == '!';
+            if (!bangAtAnEnd && className.IndexOf(":!", StringComparison.Ordinal) < 0)
             {
-                var core = ImportantCore(className.AsSpan());
-                important = core.Length != className.Length;
-                return important ? core.ToString() : className;
+                return className;
+            }
+            if (s_importantCores.TryGetValue(className, out var known))
+            {
+                important = true;
+                return known;
             }
 
-            // Tailwind's spelling behind variants (hover:!w-4), whose bang opens the utility after the last variant.
-            // An empty last variant (:!w-4) names no variant, so Tailwind generates no rule for the token either.
-            if (className.IndexOf(":!", StringComparison.Ordinal) >= 0)
+            var bang = bangAtAnEnd ? BangAtAnEnd(className) : BangBehindVariants(className);
+            if (bang < 0)
             {
-                var variants = StyleSpacingPrecedence.VariantsLength(className);
-                if (variants > 1 && variants < className.Length && className[variants] == '!'
-                    && className[variants - 2] != ':')
-                {
-                    important = true;
-                    return className.Remove(variants, 1);
-                }
+                return className;
             }
+            important = true;
+            var core = className.Remove(bang, 1);
+            if (s_importantCores.Count >= MaxImportantCores)
+            {
+                s_importantCores.Clear();
+            }
+            s_importantCores.Add(className, core);
+            return core;
+        }
 
-            return className;
+        // The cores StripImportant has cut, by the token as written: several readers of one patch strip the same
+        // tokens, and a core depends on nothing but its token's text. Emptied when full, so a stream of distinct
+        // tokens neither grows it without limit nor keeps the tokens in use from being held again.
+        private const int MaxImportantCores = 1024;
+
+        private static readonly Dictionary<string, string> s_importantCores = new(StringComparer.Ordinal);
+
+        // Where the bang ImportantCore leaves out stands, or -1 where it leaves the token whole.
+        private static int BangAtAnEnd(string className)
+        {
+            if (ImportantCore(className.AsSpan()).Length == className.Length)
+            {
+                return -1;
+            }
+            return className[0] == '!' ? 0 : className.Length - 1;
+        }
+
+        // Tailwind's spelling behind variants (hover:!w-4), whose bang opens the utility after the last variant; -1
+        // where none stands there. An empty last variant (:!w-4) names no variant, so Tailwind generates no rule for
+        // the token either.
+        private static int BangBehindVariants(string className)
+        {
+            var variants = StyleSpacingPrecedence.VariantsLength(className);
+            return variants > 1 && variants < className.Length && className[variants] == '!'
+                && className[variants - 2] != ':'
+                ? variants
+                : -1;
         }
 
         // StripImportant's core without the copy, for a reader comparing it against names and prefixes holding no

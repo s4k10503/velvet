@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
@@ -377,7 +378,7 @@ namespace Velvet.Tests
             var classNames = new[] { "!bg-red-500" };
 
             // Act
-            var blocks = WarmBlocks(() => StyleClipPathClass.TryExtract(classNames, out _));
+            var blocks = ImportantCoreTestAccess.WarmBlocksWithNoCoreKept(() => StyleClipPathClass.TryExtract(classNames, out _));
 
             // Assert
             Assert.That(blocks, Is.Zero);
@@ -393,7 +394,7 @@ namespace Velvet.Tests
             var classNames = new[] { "!flex" };
 
             // Act
-            var blocks = WarmBlocks(() => mayDeclare(classNames));
+            var blocks = ImportantCoreTestAccess.WarmBlocksWithNoCoreKept(() => mayDeclare(classNames));
 
             // Assert
             Assert.That(blocks, Is.Zero);
@@ -406,7 +407,7 @@ namespace Velvet.Tests
             var classNames = new[] { "!flex" };
 
             // Act
-            var blocks = WarmBlocks(() => StyleVariantPayload.DeclaresGatePayload(classNames));
+            var blocks = ImportantCoreTestAccess.WarmBlocksWithNoCoreKept(() => StyleVariantPayload.DeclaresGatePayload(classNames));
 
             // Assert
             Assert.That(blocks, Is.Zero);
@@ -425,7 +426,7 @@ namespace Velvet.Tests
             var classNames = new[] { "!flex" };
 
             // Act
-            var blocks = WarmBlocks(() => configure(element, classNames));
+            var blocks = ImportantCoreTestAccess.WarmBlocksWithNoCoreKept(() => configure(element, classNames));
 
             // Assert
             Assert.That(blocks, Is.Zero);
@@ -444,10 +445,10 @@ namespace Velvet.Tests
             var element = new VisualElement();
             var plain = new[] { "flex" };
             var important = new[] { "!flex" };
-            var plainBlocks = WarmBlocks(() => track(element, plain));
+            var plainBlocks = ImportantCoreTestAccess.WarmBlocksWithNoCoreKept(() => track(element, plain));
 
             // Act
-            var importantBlocks = WarmBlocks(() => track(element, important));
+            var importantBlocks = ImportantCoreTestAccess.WarmBlocksWithNoCoreKept(() => track(element, important));
 
             // Assert
             Assert.That(importantBlocks, Is.EqualTo(plainBlocks));
@@ -464,9 +465,14 @@ namespace Velvet.Tests
             params string[] classNames)
         {
             // Arrange
-            // StyleClassFamilies keeps a reading by the array's identity, so each window reads a copy it has kept none for.
+            // StyleClassFamilies keeps a reading by the array's identity, so each window reads a copy it has kept none for,
+            // and with no core kept, so a predicate that cuts one is counted.
             var fresh = classNames;
-            void Copy() => fresh = (string[])classNames.Clone();
+            void Copy()
+            {
+                fresh = (string[])classNames.Clone();
+                ImportantCoreTestAccess.ClearForTest();
+            }
             void ReadFamilies() => StyleClassFamilies.Has(fresh, StyleClassFamily.Stacking);
             for (var i = 0; i < 64; i++)
             {
@@ -476,6 +482,57 @@ namespace Velvet.Tests
 
             // Act
             var blocks = GCAllocationProbe.MedianBlocksDuring(Copy, ReadFamilies);
+
+            // Assert
+            Assert.That(blocks, Is.Zero);
+        }
+
+        private static readonly (string Name, string Token, Action<string[]> Read)[] ImportantReads =
+        {
+            ("Skew", "skew-x-6", c => StyleSkewClass.TryExtract(c, out _)),
+            ("PointerEvents", "pointer-events-none", c => StylePointerEventsClass.Read(c)),
+            ("Backdrop", "backdrop-blur-sm", c => StyleBackdropClass.TryExtract(c, out _)),
+            ("Gap", "gap-2", c => StyleGapClass.Extract(c)),
+            ("Divide", "divide-x-2", c => StyleDivideClass.TryExtract(c, out _)),
+            ("Order", "order-3", c => StyleOrderClass.TryExtract(c, out _, out _)),
+            ("ZIndex", "z-10", c => StyleZIndexClass.TryExtract(c, out _)),
+            ("Shadow", "shadow-md", c => StyleShadowClass.TryExtract(c, out _)),
+            ("InsetRing", "inset-ring", c => StyleShadowClass.TryExtract(c, out _)),
+        };
+
+        private static IEnumerable<TestCaseData> ImportantReadCases()
+        {
+            foreach (var (name, token, read) in ImportantReads)
+            {
+                yield return new TestCaseData("!" + token, token, read).SetName(
+                    "Given_ALeadingBang_When_The" + name + "ClassesAreParsedAgain_Then_ItAllocatesWhatThePlainClassDoes");
+                yield return new TestCaseData(token + "!", token, read).SetName(
+                    "Given_ATrailingBang_When_The" + name + "ClassesAreParsedAgain_Then_ItAllocatesWhatThePlainClassDoes");
+            }
+        }
+
+        // Measured against the same class without its bang, so this answers for the copy of an important class alone.
+        [TestCaseSource(nameof(ImportantReadCases))]
+        public void Given_AnImportantClass_When_ItsFamilyIsParsedAgain_Then_ItAllocatesWhatThePlainClassDoes(
+            string important, string plain, Action<string[]> read)
+        {
+            // Arrange
+            var plainClasses = new[] { plain };
+            var importantClasses = new[] { important };
+            var plainBlocks = WarmBlocks(() => read(plainClasses));
+
+            // Act
+            var importantBlocks = WarmBlocks(() => read(importantClasses));
+
+            // Assert
+            Assert.That(importantBlocks, Is.EqualTo(plainBlocks));
+        }
+
+        [Test]
+        public void Given_ABangBehindAVariant_When_StrippedAgain_Then_NothingIsAllocated()
+        {
+            // Act
+            var blocks = WarmBlocks(() => StyleArbitraryValueResolver.StripImportant("hover:!skew-x-6", out _));
 
             // Assert
             Assert.That(blocks, Is.Zero);

@@ -84,7 +84,7 @@ namespace Velvet.Tests
             var classNames = new[] { "!bg-red-500", "shadow-lg" };
 
             // Act
-            var blocks = WarmBlocks(() => StyleShadowClass.TryExtract(classNames, out _));
+            var blocks = ImportantCoreTestAccess.WarmBlocksWithNoCoreKept(() => StyleShadowClass.TryExtract(classNames, out _));
 
             // Assert
             Assert.That(blocks, Is.Zero);
@@ -112,7 +112,7 @@ namespace Velvet.Tests
             var classNames = new[] { "!bg-red-500", "shadow-lg" };
 
             // Act
-            var blocks = WarmBlocks(() => BoxShadowSilhouette.RecordDeclaredColours(element, classNames));
+            var blocks = ImportantCoreTestAccess.WarmBlocksWithNoCoreKept(() => BoxShadowSilhouette.RecordDeclaredColours(element, classNames));
 
             // Assert
             Assert.That(blocks, Is.Zero);
