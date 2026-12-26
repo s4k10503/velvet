@@ -52,8 +52,8 @@ utility is inert.
 percentage; a negative or fractional one is written in brackets (`from-[-50%]`, `via-[12.5%]`). A stop may
 also sit at a length in `px`, `rem` (1rem is 16px, as elsewhere) or an absolute unit (`in`, `cm`, `mm`, `pt`,
 `pc`, `Q`, at CSS's fixed ratios), negative allowed, written in brackets (`from-[20px]`, `via-[-1rem]`), or
-a math function (`from-[calc(1rem+4px)]`), or a length only the element can measure (`em`, `vw`, a
-percentage mixed with a length), read once it is on a panel
+a math function, a percentage mixed with a length included (`from-[calc(1rem+4px)]`,
+`from-[calc(50%+10px)]`), or a length only the element can measure (`em`, `vw`), read once it is on a panel
 ([styling-arbitrary-lengths.md](styling-arbitrary-lengths.md)). With only one of `from-` and `to-` given, the other end
 is that colour made transparent, and `via-` alone fades in from and out to its own transparent colour.
 
