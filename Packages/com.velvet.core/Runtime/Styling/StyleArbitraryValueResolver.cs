@@ -2666,8 +2666,10 @@ namespace Velvet
         }
 
         // Ends a driver's ownership of property and nulls what it wrote. The caller re-asserts the element's own
-        // layers and holds over the property afterwards (ReapplyLayeredValues).
-        internal static void ReleaseDriven(VisualElement element, ArbitraryProperty property)
+        // layers and holds over the property afterwards (ReapplyLayeredValues). keepsLayered leaves a property a layer
+        // holds for that to overwrite: a transition is lost through the unset value between the two, as in
+        // FiberNodePatcher.RemoveOutgoingClass.
+        internal static void ReleaseDriven(VisualElement element, ArbitraryProperty property, bool keepsLayered = false)
         {
             var slots = HeldSlotGroups.SlotsOf(property);
             DivideDashPainter.Drive(element, slots, null);
@@ -2676,7 +2678,10 @@ namespace Velvet
                 map.Holds?.Release(slots);
                 map.Driven?.Remove(property);
             }
-            ClearInline(element, property);
+            if (!keepsLayered || !HasLayer(element, property))
+            {
+                ClearInline(element, property);
+            }
             SilhouetteFaceStash.Retake(element);
         }
 

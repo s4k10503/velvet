@@ -905,8 +905,9 @@ namespace Velvet
             if (drawn.TranslateX != null || drawn.TranslateY != null) element.style.translate = StyleKeyword.Null;
             if (drawn.Scale != null) AuthoredTransform.SetScale(element, StyleKeyword.Null);
             if (drawn.Rotate != null) AuthoredTransform.SetRotate(element, StyleKeyword.Null);
-            drawn.Colors?.ForEach(color => StyleArbitraryValueResolver.ReleaseDriven(element, color.Property));
-            drawn.Lengths?.ForEach(length => StyleArbitraryValueResolver.ReleaseDriven(element, length.Property));
+            drawn.Colors?.ForEach(color => StyleArbitraryValueResolver.ReleaseDriven(element, color.Property, keepsLayered: true));
+            drawn.Lengths?.ForEach(length => StyleArbitraryValueResolver.ReleaseDriven(element, length.Property,
+                keepsLayered: true));
             StyleArbitraryValueResolver.ReapplyLayeredValues(element);
             ReapplyMotionOwnedInlineValues(element);
             ReassertHeld(element);
