@@ -549,17 +549,15 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ATransitionedEnterPartWay_When_ARepeatingExitReplacesIt_Then_ItDrawsWhatTheElementShows()
+        public void Given_AnEnterHeldAtItsFromPose_When_ARepeatingExitReplacesIt_Then_ItDrawsWhatTheElementShows()
         {
-            // Arrange — the enter runs on UI Toolkit's transition, which no driver draws; the exit repeats, so one does.
+            // Arrange — no transition runs on the held element and no driver draws it; the exit repeats, so one does.
             StartFakeClock();
-            var element = Styled("flex-row");
+            var element = Unstyled();
             _scheduler = new StyleAnimationScheduler();
-            _scheduler.PlayEnter(element, s_classicLinearSecond);
+            _scheduler.PlayEnter(element, s_classicLinearSecond, additionalDelaySec: 1f);
             Frame(FrameMs);
-            Frame(FrameMs);
-            Frame(500);
-            var shown = element.resolvedStyle.opacity;
+            var held = element.resolvedStyle.opacity;
             var repeating = new StyleTransitionConfig
             {
                 DurationSec = 1f, Easing = EasingMode.Linear, Repeat = 1f, ExitFromClass = "opacity-100",
@@ -570,9 +568,8 @@ namespace Velvet.Tests
             _scheduler.CancelEnter(element);
             _scheduler.PlayExit(element, repeating, onComplete: null);
 
-            // Assert — NaN where the enter was not part way.
-            var partWay = shown > 0.1f && shown < 0.9f;
-            Assert.That(partWay ? element.style.opacity.value : float.NaN, Is.EqualTo(shown).Within(0.01f));
+            // Assert — NaN where the enter was not holding the element at its from-pose.
+            Assert.That(held == 0f ? element.style.opacity.value : float.NaN, Is.EqualTo(0f));
         }
 
         [Test]
