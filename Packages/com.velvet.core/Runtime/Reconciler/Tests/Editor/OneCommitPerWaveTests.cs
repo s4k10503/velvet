@@ -11,7 +11,7 @@ namespace Velvet.Tests
     /// component reads what an earlier one's deletion cleanup or patch had not yet changed, as React renders the
     /// components one update reaches before it commits, and a render a resume's settle owes another component commits
     /// with the resume. The guards below hold what the single pass has to keep: a component a deletion earlier in the
-    /// wave takes does not render, a suspend nothing catches gives up only the renders of the component it reached, a
+    /// wave takes does not render, a suspend nothing catches gives up every render of the wave, a
     /// Portal whose child suspends still hands that suspend to the component that queued it, a VirtualList's rows render
     /// into the range rather than a wave of their own, a flush the wave owes renders without draining the tier inside
     /// the wave, a flush of one component leaves another's queued update to the tier's drain, a boundary a farther one
@@ -225,23 +225,24 @@ namespace Velvet.Tests
         private static VNode CommitterThenSuspender()
             => V.Fragment(V.Component(Committer, key: "committer"), V.Component(SuspendsWithNothingAbove, key: "suspender"));
 
-        // GREEN_ON_BASE(characterization): the base closes the first component's journal before the second renders.
-        // Taking FiberPassJournal.Abandon back to the start of the journal, rather than of the open segment, reddens it.
         [Test]
-        public void Given_AComponentThatCommitsAndALaterOneThatSuspendsWithNothingToCatchIt_When_OneDrainRendersBoth_Then_TheFirstComponentsEffectsStillRun()
+        public void Given_AComponentAndALaterOneThatSuspendsWithNothingToCatchItInOneDrain_When_TheReadResolves_Then_TheFirstComponentsEffectsRunWithIt()
         {
             // Arrange
             var log = new EventLog();
             using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(CommitterThenSuspender)));
             log.Clear();
-
-            // Act
             log.Setter<int>("Committed").Invoke(1);
             log.Setter<bool>("Reads").Invoke(true);
             mounted.GetSchedulerForTest().DrainImmediateForTest();
+            log.Add("|");
+
+            // Act
+            s_read.TrySetResult("ready");
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That(log.ToString(), Is.EqualTo("ins-x:C ins:C lay-x:C lay:C"));
+            Assert.That(log.ToString(), Is.EqualTo("| ins-x:C ins-x:S ins:C ins:S lay-x:C lay-x:S lay:C lay:S"));
         }
 
         [Component]
@@ -346,6 +347,7 @@ namespace Velvet.Tests
         [Component]
         private static VNode HandsItsValueDown()
         {
+            EventLog.UseTransition("Handing");
             var (value, _) = EventLog.UseState("Handed", 0);
             return V.Component(ReadsItsProps, value, key: "reader");
         }
@@ -356,18 +358,19 @@ namespace Velvet.Tests
                 V.Component(HandsItsValueDown, key: "hander"),
                 V.Component(SuspendsWithNothingAbove, key: "suspender"));
 
-        // GREEN_ON_BASE(characterization): the base closes the first component's journal before the second renders.
-        // Leaving `_subsumedAtSegment` where it was in FiberPassJournal.TryOpen reddens it: the suspend's abandon then
-        // writes the earlier props back over the child the first component rendered.
         [Test]
-        public void Given_AComponentThatHandsAValueToAChildAndALaterOneThatSuspendsWithNothingToCatchIt_When_TheChildRendersOnItsOwnAfterTheDrain_Then_ItReadsTheValueHandedToIt()
+        public void Given_ATransitionThatHandsAValueToAChildAheadOfOneThatSuspendsWithNothingToCatchIt_When_TheChildRendersOnItsOwn_Then_ItReadsTheValueLastCommitted()
         {
             // Arrange
             var log = new EventLog();
             using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(HanderThenSuspender)));
-            log.Setter<int>("Handed").Invoke(1);
-            log.Setter<bool>("Reads").Invoke(true);
+            log.Transition("Handing").Invoke(() =>
+            {
+                log.Setter<int>("Handed").Invoke(1);
+                log.Setter<bool>("Reads").Invoke(true);
+            });
             mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
             log.Clear();
 
             // Act
@@ -375,7 +378,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That(log.ToString(), Is.EqualTo("render:Props=1"));
+            Assert.That(log.ToString(), Is.EqualTo("render:Props=0"));
         }
 
         [Component]

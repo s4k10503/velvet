@@ -57,6 +57,7 @@ namespace Velvet.Tests
             s_outerFiber = null;
             s_innerSetOwn = default;
             s_outerSetTick = default;
+            s_outerStart = default;
             s_innerMemoized = false;
             s_unmemoizedChildRenders = 0;
             s_innerShowsLabel = false;
@@ -881,16 +882,16 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AnUpdateThatSuspendedBelowAMemoizedComponent_When_ThatComponentRendersAloneBeforeTheResolve_Then_ItRendersWithThePropsItLastCommitted()
+        public void Given_ATransitionThatSuspendedBelowAMemoizedComponent_When_ThatComponentRendersAloneBeforeTheResolve_Then_ItRendersWithThePropsItLastCommitted()
         {
             // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             s_innerShowsLabel = true;
             using var mounted = V.Mount(_root, V.Component(OuterMemoizedChainRender, key: "outer"));
-            s_outerSetTick.Invoke(1);
-            FiberWorkLoop.FlushState(s_outerFiber);
+            s_outerStart.Invoke(() => s_outerSetTick.Invoke(1));
+            mounted.FlushStateForTest();
 
-            // Act — the component's own update, with the resource still pending
+            // Act — the component's own urgent update, which leaves the suspended transition waiting
             s_innerSetOwn.Invoke(1);
             mounted.FlushStateForTest();
 
@@ -1050,7 +1051,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_APassSuspendedOnOneReadAndAnotherComponentsOwnPassSuspended_When_TheOtherResourceResolves_Then_TheFirstPassIsNotRetried()
+        public void Given_APassSuspendedOnOneReadAndAnotherComponentsOwnPassSuspended_When_TheOtherResourceResolves_Then_NothingCommitsAheadOfTheFirstRead()
         {
             // Arrange — the reader's own pass suspends first, then the outer pass suspends on the other read ahead
             // of it
@@ -1067,9 +1068,9 @@ namespace Velvet.Tests
             s_otherSource.TrySetResult(7);
             mounted.FlushStateForTest();
 
-            // Assert — the reader's retry is folded in, since a resolve that retried nothing leaves the count too
-            Assert.That((s_twoReadersRenders - rendersBefore, Texts()), Is.EqualTo((0, "child:0|reader:7|outer:0")),
-                "A resolve retries the passes that suspended on the resolving component's read, not every one above it");
+            // Assert — the render count tells a retry that suspended again from a resolve that retried nothing
+            Assert.That($"{s_twoReadersRenders - rendersBefore} {Texts()}", Is.EqualTo("1 child:0|reader:0|outer:0"),
+                "Both updates render together, so neither commits while one of them still waits");
         }
 
         [Test]
@@ -2060,6 +2061,8 @@ namespace Velvet.Tests
         private static VNode OuterMemoizedChainRender()
         {
             s_outerFiber = FiberAmbientStack.Current;
+            var (_, start) = Hooks.UseTransition();
+            s_outerStart = start;
             var (tick, setTick) = Hooks.UseState(0);
             s_outerSetTick = setTick;
             return V.Div(children: new VNode[]
@@ -2102,6 +2105,7 @@ namespace Velvet.Tests
 
         // No props, so the outer pass bails on it unless an update of its own is owed. The reader below it suspends on
         // that state.
+        private static TransitionStarter s_outerStart;
         private static int s_innerPassiveSetups;
         private static readonly Ref<string> s_innerHandle = new();
         private static int s_innerHandleCreates;
