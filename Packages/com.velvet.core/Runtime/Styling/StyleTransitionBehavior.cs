@@ -18,8 +18,9 @@ namespace Velvet
     /// <see cref="StyleInheritedTransition"/>.
     /// </summary>
     /// <remarks>
-    /// A transition a style pass starts on an element <see cref="Watch"/> marks is cancelled in that pass, so the frame
-    /// it paints shows the new value and no transition event is sent for it
+    /// A transition a style pass starts on an element <see cref="Watch"/> marks, or one a rule of an application's
+    /// stylesheet times (<see cref="FollowRules"/>), is cancelled in that pass, so the frame it paints
+    /// shows the new value and no transition event is sent for it
     /// (TransitionDiscretePanelTests' Given_AnElementTransitioningAll_When_ItsJustifyContentClassChanges cases). One an
     /// inline write starts on such an element is cancelled from its run event at the panel's next animation update, by a
     /// trickle-down handler of the element's own, which stops the run, start and cancel events ahead of the element's
@@ -34,7 +35,8 @@ namespace Velvet
         internal const string Normal = "transition-normal";
 
         internal const string WatchClass = "velvet-transition-watch";
-        private const string WatchProperty = "--velvet-transition-watch";
+        internal const string WatchProperty = "--velvet-transition-watch";
+        private static readonly CustomStyleProperty<float> s_watchProperty = new(WatchProperty);
 
         /// <summary>
         /// The longhands UI Toolkit only switches partway through a transition, but for visibility and
@@ -67,6 +69,8 @@ namespace Velvet
         private static readonly EventCallback<TransitionCancelEvent> s_onCancelHere = OnCancelHere;
         private static readonly EventCallback<TransitionEndEvent> s_onEnd = OnEnd;
         private static readonly EventCallback<CustomStyleResolvedEvent> s_onRestyled = OnRestyled;
+        private static readonly EventCallback<CustomStyleResolvedEvent> s_onStyled =
+            static evt => FollowRules((VisualElement)evt.currentTarget);
         private static readonly EventCallback<AttachToPanelEvent, Listener> s_onAttached =
             static (evt, listener) => Place(listener, evt.destinationPanel);
         private static readonly EventCallback<DetachFromPanelEvent, Listener> s_onDetached =
@@ -254,13 +258,70 @@ namespace Velvet
                 return;
             }
             element.RegisterCallback(s_onRestyled, TrickleDown.TrickleDown);
-            element.RegisterCallback(s_onRunHere, TrickleDown.TrickleDown);
-            element.RegisterCallback(s_onStartHere, TrickleDown.TrickleDown);
-            element.RegisterCallback(s_onCancelHere, TrickleDown.TrickleDown);
+            Listen(element);
             if (!element.ClassListContains(WatchClass))
             {
                 element.AddToClassList(WatchClass);
             }
+        }
+
+        private static void Listen(VisualElement element)
+        {
+            element.RegisterCallback(s_onRunHere, TrickleDown.TrickleDown);
+            element.RegisterCallback(s_onStartHere, TrickleDown.TrickleDown);
+            element.RegisterCallback(s_onCancelHere, TrickleDown.TrickleDown);
+        }
+
+        /// <summary>
+        /// Handles a style pass of an element Velvet created, watched or not, which CornerRadiusFit hands on, or of one
+        /// <see cref="FollowPasses"/> registered. Where a rule
+        /// of an application's stylesheet that times transitions matches the element, RadiusWatchSheets gives it
+        /// WatchProperty, and the transitions the pass started are decided here. The element takes no WatchClass, which
+        /// would have it matched again.
+        /// </summary>
+        internal static void FollowRules(VisualElement element)
+        {
+            if (element.ClassListContains(WatchClass) || !element.customStyle.TryGetValue(s_watchProperty, out _)
+                || WatchSheet() == null)
+            {
+                return;
+            }
+            Listen(element);
+            Restyled(element);
+        }
+
+        /// <summary>
+        /// Has the style passes of an element the radius fit does not observe handed to <see cref="FollowRules"/>.
+        /// </summary>
+        internal static void FollowPasses(VisualElement element) => element.RegisterCallback(s_onStyled);
+
+        /// <summary>
+        /// <see cref="FollowPasses"/> for the input box of a field, whose own rules an application's stylesheet can time and
+        /// which the control builds rather than Velvet.
+        /// </summary>
+        internal static void FollowInputBox(VisualElement element)
+        {
+            if (InputBoxOf(element) is { } box)
+            {
+                FollowPasses(box);
+            }
+        }
+
+        // Read in the hierarchy, since a radio group's own children go into its box.
+        private static VisualElement? InputBoxOf(VisualElement element)
+        {
+            if (!element.ClassListContains(BaseField<bool>.ussClassName))
+            {
+                return null;
+            }
+            for (var i = 0; i < element.hierarchy.childCount; i++)
+            {
+                if (element.hierarchy[i].ClassListContains(BaseField<bool>.inputUssClassName))
+                {
+                    return element.hierarchy[i];
+                }
+            }
+            return null;
         }
 
         /// <summary>
@@ -270,7 +331,7 @@ namespace Velvet
         internal static void Unwatch(VisualElement element)
         {
             Forget(element);
-            if (StyleInputBoxSurface.IsControl(element) && StyleInputBoxSurface.TryGetBox(element, out var box))
+            if (InputBoxOf(element) is { } box)
             {
                 Forget(box);
             }
@@ -314,10 +375,14 @@ namespace Velvet
         // (Given_ARunningAnimationFlagThatThrows_When_AWatchedElementsJustifyContentClassChanges_Then_TheNextAnimationUpdateLandsTheNewValue).
         private static void OnRestyled(CustomStyleResolvedEvent evt)
         {
-            if (evt.currentTarget is not VisualElement element)
+            if (evt.currentTarget is VisualElement element)
             {
-                return;
+                Restyled(element);
             }
+        }
+
+        private static void Restyled(VisualElement element)
+        {
             // Ahead of the gate below: an element that inherits a transition of its ancestor's runs none of its own yet.
             if (StyleInheritedTransition.Concerns(element) && Held(element))
             {

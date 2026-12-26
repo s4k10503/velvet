@@ -336,9 +336,9 @@ namespace Velvet
         }
 
         /// <summary>
-        /// Has each descendant with a transition of its own for a longhand the element runs follow that run. One timed
-        /// by a stylesheet alone is not watched until then, and so has had no style pass to follow from: its run is
-        /// dated back to the element's style change.
+        /// Has each descendant with a transition of its own for a longhand the element runs follow that run. One Velvet
+        /// did not create, timed by a stylesheet alone, is not watched until then, and so has had no style pass to follow
+        /// from: its run is dated back to the element's style change.
         /// </summary>
         internal static void Reach(VisualElement element)
         {
