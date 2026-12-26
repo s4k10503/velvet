@@ -35,7 +35,7 @@ In C#, methods conventionally use PascalCase, so the names always differ from Re
 | `useInsertionEffect(fn, deps)` | `Hooks.UseInsertionEffect(fn, deps)` | Nearly equivalent. Runs synchronously after render, before every `UseLayoutEffect` of the same commit. For style injection; must not read layout or refs |
 | `useOptimistic(state, updateFn)` | `Hooks.UseOptimistic(state, applyOptimistic)` | Returns `(optimisticState, addOptimistic)`. Every render folds the pass-through state through the outstanding entries in the order `addOptimistic` received them, so an entry still outstanding lands on the authoritative state as it now is rather than on the state it was added over. An entry added while a `startTransition` callback runs — an `async` action's up to the point it first suspends — other than from the callbacks of a commit or passive effect flush the callback runs that the `useTransition` row names, where it finds no transition open, belongs to the innermost transition open there whose `isPending` is lit, and is discarded when that transition settles, or when no `async` action is left in flight (below): whether or not the pass-through state changed, and whether the action succeeded or faulted. An entry added where no such transition is open while an `async` action is in flight — that action's own code past a suspension included — belongs to every action in flight together. As in React, the actions in flight are entangled: a transition that settles while any is in flight hands its entries to them, so they are discarded once none is left, the last completing. An action counts from its start until its task completes, whether or not the component that started it is still mounted, as React's entangled scope waits on the promise: one awaiting a task that never completes holds every later transition's entries, its component's unmount included, until the next Play Mode entry. Before this an unmount gave the action up. The render `addOptimistic` requests is an ordinary one at the priority a setter called there would take outside a transition, so the value shows before the transition commits; an entry whose transition settles before any render showed it — a synchronous callback that queued nothing — is shown by that render and discarded by the component's next Transition-lane render. An entry nothing owns is discarded by the component's next Transition-lane render too; added where it finds no transition open it logs a warning in the editor, and added in a callback whose starter's component has unmounted it does not. A Transition-lane drain that lands the last work a transition queued renders the component it drains, and any component its pass renders, without that transition's entries, so that commit already shows them gone as React's revert lane does. Where that settle lands inside a flush or inside the terminal slice of a time-sliced reconcile, each component holding the entries is rendered without them before that commit's layout effects run: a holder the pass does not reach, and one it rendered before the settle, included. A holder that is unmounted, hidden under a fallback or in a detached host keeps its render for the scheduler, and so does a settle no flush lands, an `async` action completing for one: those revert in a later commit, after the layout effects of the one that settled |
 | `useCallback(fn, deps)` | `Hooks.UseCallback(fn, deps)` | Nearly equivalent. In a C# 9 assembly the type argument is inferred for a parameterless `Action` lambda or method group, and for a lambda with typed parameters that is a `Func` of one to three parameters or an `Action` of two or three. Every other lambda or method group takes it explicitly there, as `Hooks.UseCallback<T>(fn, deps)`: a parameterless `Func`, a one-parameter `Action`, a lambda with untyped parameters, a method group with parameters, and a lambda of any other delegate type. A value that already has a delegate type — a delegate variable, or a cast lambda — takes no type argument either: it binds the overload named for its shape where there is one, and `UseCallback<T>` otherwise. No overload takes one type argument, since beside `UseCallback<T>` it would be a candidate for every such explicit call and take some of them over |
-| `useContext(Context)` | `Hooks.UseContext(context)` | React parity. Propagates Provider value changes live (a masked consumer — shadowed by an inner Provider — is still re-rendered, but it live-reads the same value, so the reconciler diffs it to a no-op) |
+| `useContext(Context)` | `Hooks.UseContext(context)` | React parity. Propagates Provider value changes live; see the note below |
 | `useTransition()` | `Hooks.UseTransition()` | React parity on the returned tuple: `(isPending, startTransition)` in the same order as React's `[isPending, startTransition]`. The callback marks the updates it schedules synchronously, whichever component owns the state they write — a setter received as a prop included, and a starter still held after the component that declared it unmounted — matching React's ambient transition flag. That last case marks the writes without lighting an `isPending` nobody is left to render. An update made in a commit or a passive effect flush that runs before the callback returns, by whatever the callback calls that renders or flushes at once — a `V.Mount` among them — is not marked where a layout effect, a ref callback, a `UseEffect` or the cleanup of any of them makes it, as React clears the current transition for its commit and for its passive flush: one a layout effect, a ref callback or the cleanup of either makes takes the sync lane as it does outside a transition, and an `addOptimistic` called from those callbacks finds no transition open. The marked writes are queued on the Transition lane, so no render of another lane shows them: Local State below owns what an urgent render before the transition commits shows. As in React, the marking ends where the callback hands control back — for an `async` action, the point it first suspends: it keeps `isPending` true until the task completes, but an update it makes after an `await` that suspended it falls outside the scope its callback opened, so that update takes the Normal lane unless it lands in some other scope — a discrete handler's, or a further `startTransition` call, which is what React's reference tells callers to write for them. An `await` of a `VelvetTask` suspends even where the task had already completed, as JavaScript's `await` resumes in a microtask once the code that called `startTransition` has returned: inside a discrete handler the continuation runs after the handler returns and ahead of the handler's flush, and elsewhere on the main thread's next tick, so the update after it falls outside the scope. An `await` of a completed `Task`, a ValueTask or `Awaitable` does not suspend, because C# continues inline wherever an awaiter it is handed reports completion and those awaiters are not Velvet's: the callback runs on past such an await still inside the scope, and that update is a transition, with `isPending` staying lit until it commits. Wrapping post-`await` updates in the starter makes the two paths agree, since a joined call is a transition on both. An error the callback throws, or an `async` action faults with, is not seen by the caller: it is thrown from the declaring component's next Transition-lane render to the error boundary above it, as React's `startTransition` dispatches it as the `isPending` update where the callback returns. The outcome rendered is that of the call whose callback returned last, an `async` action's included: a later call takes down an error not yet rendered, and an action that settles after a later call returned is not rendered. Once the declaring component has unmounted, the error is dropped, as React's dispatch to an unmounted component does nothing. An update from elsewhere that lands while the action awaits keeps its own priority, discrete input included, and a second `UseTransition()` slot started there is an independent transition with its own `isPending`. `isPending` follows the updates the slot's own callback scheduled, not the Transition lane: a synchronous callback that scheduled no update settles as soon as it returns, and a `UseDeferredValue` in the same component holding that lane does not keep the flag lit. Where those updates landed on other components, the flag stays lit until each of them has discharged that work — committed through its terminal reconcile slice, unmounted with no commit left to make, or had the scheduler drop it at the update-depth cap; two such components wait on each other, so what settles them is the last of those commits rather than the first. For an `async` action the flag stays lit until the task completes as well, and the declaring component re-renders once whichever of the two lands last. Calling the starter renders the declaring component with `isPending` true, on the Urgent lane and ahead of the transition's own render, as React renders it on the sync lane through the optimistic update `startTransition` dispatches before it runs the callback; the writes the callback queued stay on the Transition lane, so that render shows the state from before them. The render is asked for as the call hands control back, and only for a flag still lit there: an `async` action that returned a pending task, queued work or left a joined `async` call open asks for it, and so does a synchronous callback that queued work or left such a call open, while a synchronous callback that queued nothing has settled by then. A call that joins a transition already open asks for no render of its own. **Velvet deviation:** a synchronous callback that queued nothing and left no `async` call open settles as it returns and renders nothing, where React renders the flag true and then false. And the render that commits the transition's writes still reads the flag lit, with a follow-up render asked for by that commit reading it cleared, where React's transition render reads it cleared along with the new state. An `async` action that suspends keeps the flag lit from its call until its task completes; one that never suspends is the synchronous case. A same-starter async call joined before an outer action completes keeps that lifecycle open until the joined call completes too |
 | `useDeferredValue(value)` / `useDeferredValue(value, initialValue)` | `Hooks.UseDeferredValue<T>(value)` / `Hooks.UseDeferredValue<T>(value, initialValue)` | React parity. Defers the commit of `value` changes through the Transition lane, returning the previous committed value during an urgent re-render, while a render on the Transition lane commits and returns the value it is handed — a value built afresh on every render included; the `initialValue` overload returns it on the first render only, then immediately schedules a transition toward `value`. Change detection is `Object.is`, the same default comparer as `Hooks.UseStore`, with no comparer argument of its own |
 | `useSyncExternalStore(subscribe, getSnapshot)` | `Hooks.UseSyncExternalStore<T>(subscribe, getSnapshot)` | Reads a store Velvet does not own: `subscribe` takes the change callback and returns the unsubscribe action, and `getSnapshot` must return a cached snapshot. Velvet's `Store<T>` keeps `Hooks.UseStore`. See [External stores](#external-stores) for subscription identity, the main-thread rule and lanes |
@@ -258,8 +258,7 @@ call started elsewhere under `Online` continues on the main thread.
 
 The readings come from `NetworkSignals`, which an application replaces once for every mutation and every
 query, and from the policy's `IsOnline` / `IsFocused`, which replace them for one. Both are polled once per
-frame. Online is `Application.internetReachability` not being `NotReachable`, which can read a local-network-only
-server as unreachable, and visible is the rule [§1-2b](#1-2b-cached-queries--hooksusequery) states. The reading gates the retries of every `RetryPolicy`, a
+frame. [§1-2b](#1-2b-cached-queries--hooksusequery) states what each reads. The reading gates the retries of every `RetryPolicy`, a
 `RetryPolicy.RunAsync` around a `Hooks.Use` loader included.
 
 While a call waits, `MutationResult.IsPaused` is true, and `FailureCount` / `FailureReason` follow v5's reducer:
@@ -592,9 +591,9 @@ is shown; `RefetchIntervalInBackground` fetches anyway. When the application bec
 hidden, or the device comes back online, a mounted query fetches again under `RefetchOnWindowFocus` /
 `RefetchOnReconnect`: `IfStale`, the default, when its data is stale, `Always` whatever its age, `Never`
 not at all; set them on one query or for every query on `QueryClientOptions`. That refetch joins a request
-in flight. `NetworkSignals` holds both readings: online is `Application.internetReachability`, and visible
-is as v5's focus manager reads `document.visibilityState` rather than focus: a window that has lost focus but
-is still shown is visible, so alt-tabbing pauses and refetches nothing. Velvet asks each platform:
+in flight. `NetworkSignals` holds both readings: online is `Application.internetReachability` not being
+`NotReachable`, which can read a local-network-only server as unreachable, and visible is as v5's focus manager reads `document.visibilityState` rather than focus: a window that has lost focus but
+is still shown is visible, so alt-tabbing neither pauses nor refetches anything. Velvet asks each platform:
 a mobile platform for `Application.isFocused`, since a backgrounded app has lost it; Windows whether the
 main thread's top-level window is minimized; macOS whether NSApplication is hidden or, when it has windows,
 none is both visible and not miniaturized (no windows reads as visible). Linux and WebGL have no reading and
@@ -680,7 +679,7 @@ to match. `QueryKey` leads the entry's key, or equals it under `Exact`. `Type` i
 enabled query reads and `Inactive` for the rest. `Stale` is the staleness of the query reading the entry (any
 one reading it stale), and for an entry nothing reads, whether it has no data or was invalidated.
 `FetchStatus` is `Fetching` while a request is in flight and running, `Paused` while it waits for the
-connection or the application's visibility (below), and `Idle` otherwise. `Predicate` is handed the entry's
+connection or the application's visibility (above), and `Idle` otherwise. `Predicate` is handed the entry's
 `Query`.
 
 **The query cache.** `QueryCache` holds the client's entries, one `Query` each, the same instance for as long
@@ -802,23 +801,8 @@ operators or buffering — see `StoreStateNotifier<T>`), corresponding to Zustan
 | `set(newState)` | `SetState(s => s with { ... })` (protected, inside the Store) |
 | `get()` | `store.Current` (snapshot) / `store.Subscribe(...)` / `store.Select(...)` (change notifications) |
 
-The Store is registered in DI via VContainer and distributed with `V.Provider` at the page root / orchestrator. Components receive it via `Hooks.UseContext` and subscribe to a selector via `Hooks.UseStore` (equivalent to React's `useContext` + `useStore`):
-
-```csharp
-public static readonly ComponentContext<CounterStore> CounterStoreContext = ComponentContext<CounterStore>.Create();
-
-[Component]
-private static VNode CounterComponentRender()
-{
-    var store = Hooks.UseContext(CounterStoreContext);
-    var count = Hooks.UseStore(store, s => s.Count);
-    return V.Label(text: count.ToString());
-}
-
-// Provider site (e.g., page root)
-V.Provider(CounterStoreContext, _counterStore,
-    children: new[] { V.Component(CounterComponentRender, key: "counter") })
-```
+Register the store in DI, distribute it with `V.Provider`, and read it with `Hooks.UseContext` and
+`Hooks.UseStore`: [§5-2](#5-2-shared-state--store--usestore-zustand-style) has the whole example.
 
 If the selector's return value equals the previous one, no re-render occurs. The default comparer is
 `Object.is` rather than value equality, so a selector returning a fresh `record class` instance of
@@ -1125,7 +1109,7 @@ VEL600 is a compile-time warning at each `V.*` factory call building a node with
 > `[Component(Memoize = true)]` is equivalent to **React.memo**, bailing out of parent-driven re-render when props are shallow-equal to the previous ones (opt-in). A component that is not memoized is not re-rendered by its parent's re-render either when the parent hands it the node it last rendered from — a node in a bailed component's output, or one the inner automatic memoization below returned from its cache; as in React, it renders again only for work of its own, such as an update or a change to a context it reads.  
 > **Inner automatic memoization** (equivalent to React Compiler) is **default-on** for all `[Component]`; the ILPP caches VNode construction keyed on the component's props and hook-derived inputs, compared per [§1-4](#1-4-what-a-dependency-list-means). No annotation needed. `ComponentAttribute.Compiler` states what a render whose inputs compare equal shows, and which components are left unwoven. To exclude a specific Component, use `[Component(Compiler = false)]` (equivalent to React's `"use no memo"`).
 >
-> **Velvet deviation:** the scopes are cut at calls that build a `VNode`, not at every expression. React Compiler caches any value a scope computes; here a computation that does not end in a `VNode` — a LINQ query, a formatted string — is recomputed whenever the scope reading it, or the body as a whole, misses. A props record is keyed by the members the scope reads where they are fields or automatic properties; any other read keys the scope on the record, and a parent's re-run builds a fresh one. [memoization.md](memoization.md#automatic-memoization-of-a-component-body) states what a scope is, what keeps one from being cached, and how to read the report listing what was left out. To keep other work cached across a change, split it out by hand: `V.Memoized(factory, deps)`, `Hooks.UseMemo`, or a child component declared `[Component(Memoize = true)]` (or mounted through `V.Memo`).
+> [memoization.md](memoization.md#automatic-memoization-of-a-component-body) states what is cached, what each scope is keyed on, what keeps one from being cached, and how to read the report listing what was left out. To keep other work cached across a change, split it out by hand: `V.Memoized(factory, deps)`, `Hooks.UseMemo`, or a child component declared `[Component(Memoize = true)]` (or mounted through `V.Memo`).
 >
 > A props change accepted by the component comparison invalidates its inner VNode cache. A float member changing from `0f` to `-0f` therefore rebuilds the output even when the enclosing record struct considers those props equal.
 >
@@ -1171,7 +1155,7 @@ A container of direct plain elements warns once for each repeated sibling key, o
 | react-error-boundary's `resetErrorBoundary(...args)`, `resetKeys` and `onReset` | `var reset = Hooks.UseErrorBoundaryReset(resetKeys, onReset)` in a `[Component(IsErrorBoundary = true)]` component, beside `Hooks.UseFallback` | `reset` is an `ErrorBoundaryReset`, reference-stable, which converts to an `Action` for `onClick`. `reset.Invoke(args)` while the boundary shows its fallback calls the last committed render's `onReset` with `ErrorBoundaryResetReason.ImperativeApi` and those `Args`, then queues the reset as a state update on the lane the call is made on, so two calls in one handler both call `onReset`, and a reset made in `startTransition` is taken by the transition's render while an urgent render before it keeps the fallback; while the boundary shows its children it does nothing. A render of the boundary, while it shows a fallback for an error caught before that render, that passes keys differing from those its last committed render passed — in length, or in an element compared with `Object.is` semantics — commits that fallback, then, where the boundary still holds the error, calls `onReset` with `ErrorBoundaryResetReason.Keys`, `Prev` and `Next` and queues the reset, as react-error-boundary does from `componentDidUpdate`; keys that change in the render a child throws in do not undo that catch, and a reset queued beside a key change in one handler is the only one that calls `onReset`. The children the fallback replaced mount again, so their state starts over and a `Hooks.Use` among them loads again |
 | react-error-boundary's `useErrorBoundary()` | `var api = Hooks.UseErrorBoundary()` below a boundary | The boundary is the nearest `[Component(IsErrorBoundary = true)]` component or `V.ErrorBoundary` above the caller, passing over the boundaries Velvet renders for routing as react-error-boundary's context passes over React Router's; a component in a boundary's fallback content finds that boundary. `api.ShowBoundary(error)` — from an event handler or a continuation on the main thread — makes the caller throw `error` on its next render, which reaches the boundaries above the caller as any render error does: the first that shows a fallback for it catches it, and one that declines passes it up. `api.ResetBoundary()` invokes the boundary's reset with no arguments. With no such boundary above, it throws `InvalidOperationException` |
 | react-error-boundary's `<ErrorBoundary fallbackRender={({ error, resetErrorBoundary }) => …} resetKeys onReset>` | `V.ErrorBoundary(fallbackRender: (error, reset) => ..., children, resetKeys, onReset)` | The reset, keys and `onReset` behave as on `Hooks.UseErrorBoundaryReset`. Each render of the parent hands either `V.ErrorBoundary` overload the fallback and children of that call |
-| Class Component + `componentDidCatch` | `Hooks.UseEffect` + try-catch, or logging via an error-notification Store | When you want to log side effects from a functional component, do it inside an effect. What every caught error goes to is the root's `OnCaughtError`, in the next row |
+| Class Component + `componentDidCatch` | The boundary's own `Hooks.UseEffect`, or the root's `OnCaughtError` (next row) | The `Hooks.UseFallback` callback only returns the fallback, as `getDerivedStateFromError` does; log from the effect or from `OnCaughtError` |
 | `createRoot(container, { onCaughtError })` | `V.Mount(target, tree, new MountOptions { OnCaughtError = (ex, info) => ... })` | Called when a boundary in the tree catches an error, in the commit that shows its fallback: after the fallback's layout effects and before those of the boundary's ancestors, where React calls it. A boundary that an ancestor boundary replaces before that commit reports nothing, as in React. A boundary that a time-sliced transition mounted or re-rendered, catching before the transition completes, reports in the commit that completes it, after its own layout effects. `info` carries the `ComponentStack` and `ErrorBoundary`, the name of the boundary that caught it. Without a handler, the error is logged with `Debug.LogException`: the entry reads as the caught exception itself, and its stack trace goes on to name the boundary and the component stack. An exception the handler throws is logged |
 | `createRoot(container, { onUncaughtError })`, and an error no boundary catches | `V.Mount(target, tree, new MountOptions { OnUncaughtError = (ex, info) => ... })` | An error no error boundary catches — thrown while rendering, by an effect or its cleanup, by a ref callback, by a `Hooks.UseImperativeHandle` factory, or by anything else Velvet hands to the nearest boundary — unmounts the whole tree, as React's root renders `null`: its effect cleanups run as on any unmount, and `target` is left without the tree's elements. The handler is then called with the error and an `ErrorInfo` whose `ErrorBoundary` is empty, before the unmounted components' `UseEffect` cleanups, which run after the commit, as React's do. An error a cleanup throws during that unmount is reported after it, and one thrown while `MountedTree.Dispose` runs is reported once every cleanup has run, as React reports one `root.unmount()` raises after the unmount commits. Without a handler, the error is logged with `Debug.LogException`, followed in the Editor and a development build by a warning naming the component that threw, as React's development build warns. An exception the handler throws is logged. An event handler's exception reaches no boundary and unmounts nothing, as in React. Dispose the handle and mount again to show the tree again |
 
@@ -1235,10 +1219,6 @@ above. The warning above is not logged for this case, and a boundary above the u
 not a transition's, show the fallback. This holds when the Suspense is rendered by the component the transition
 updates or by one it renders; an update made by a component below the Suspense still shows the fallback.
 
-> **Note — Error Boundary mapping**  
-> Velvet uses the same explicit opt-in model as React. The `V.ErrorBoundary(fallback, children)` helper wraps children inline; for a boundary whose fallback reads its own state, use a static method annotated with `[Component(IsErrorBoundary = true)]` combined with `Hooks.UseFallback(ex => ...)`.<br/>
-> Velvet's `UseFallback` is equivalent to React's `getDerivedStateFromError` (a pure function that simply returns a fallback VNode). Handle side effects separately inside a `UseEffect`.
-
 ---
 
 ## 3. Lifecycle Mapping
@@ -1250,7 +1230,7 @@ Like React's functional components, Velvet adopts a hook-based lifecycle model (
 | `componentDidMount` | `Hooks.UseEffect(fn, Array.Empty<object>())` | Empty deps means it runs once on mount |
 | `componentWillUnmount` | The return value of `Hooks.UseEffect` (a cleanup delegate) | Return the cleanup from the same hook. Equivalent to React |
 | A callback ref, `ref={el => …}` | `refCallback:` on an element factory | Attaches in the layout commit after the reconcile pass rather than where the pass creates or patches the element, so every cleanup a pass owes runs before any setup it owes — including when the pass is spread over several frames. A read taken *during* the pass — another component's render body, an `onCreated:`, a `wrapElement:` — therefore sees what the previous pass left, as React's `ref.current` does during render. A second `refCallback:` setup is not such a read: the commit runs the setups in the order of its walk, children before the element holding them and siblings left to right, so each sees what the ones before it just wrote. A layout effect runs between them where its component sits in that walk, as the `useLayoutEffect` row of section 1-1 states; effects run after the commit and find every ref attached. A frame-budgeted flush defers the commit to the slice that completes the pass, which is also the slice the setups run in. The returned `Action` is the cleanup, run when the element leaves the tree, when the tree is disposed, when a `V.Suspense` hides it (the setup runs again when the boundary reveals it, as React 18 detaches and attaches the refs of a tree it hides), or when the callback's identity changes — that last one in the commit that attaches the new callback, where the `useLayoutEffect` row of section 1-1 places it (at the end of the pass where no layout commit follows it, ahead of every setup), so a pass's own patches still see what the old setup published; the same delegate instance across renders leaves the installed ref untouched, which is what `Ref<T>.SetElement` is for |
-| `componentDidCatch(error, info)` | Catch descendant render errors via the `fallback` callback of `V.ErrorBoundary`, or via `Hooks.UseFallback` inside a boundary component (`[Component(IsErrorBoundary = true)]`) | The intended semantics is catching descendant render exceptions. Log side effects in the boundary's own `Hooks.UseEffect`; a handler for every caught error is the root's `OnCaughtError` ([§2-5](#2-5-suspense--error-boundary)) |
+| `componentDidCatch(error, info)` | The boundary's own `Hooks.UseEffect`, or the root's `OnCaughtError` | See [§2-5](#2-5-suspense--error-boundary) |
 | `getDerivedStateFromError(error)` | `V.ErrorBoundary(fallback, children)` or `[Component(IsErrorBoundary = true)]` + `Hooks.UseFallback` | For a root boundary directly under mount, the helper is more concise |
 
 ---
@@ -1268,7 +1248,7 @@ It excludes hand-written UXML/USS from its design and expresses all styles with 
 | `clsx(...)` / `classnames(...)` | `StyleClassNames.Class(...)` | Conditional class composition |
 | `class-variance-authority` (cva) | `StyleRecipe` | variants + compoundVariants |
 | cva's slot support | `StyleSlotRecipe` | Variant management for multiple slots |
-| `theme.extend` in `tailwind.config.ts` | `:root` variables in `_tokens.uss` | Design token extension |
+| `theme.extend` in `tailwind.config.ts` | Theme tokens in a stylesheet of your own | [styling-colors.md](styling-colors.md#theme-tokens) |
 | Tailwind JIT's `w-[120px]` | Same syntax + `StyleArbitraryValueResolver` | Arbitrary values can be used as-is |
 | Fractions (`w-1/2`, `left-1/2`, `-translate-x-1/2`) | Same syntax | Resolved as an inline percent. Sizing (`w-`, `h-`, `size-`, `min-w-`, `min-h-`, `max-w-`, `max-h-`, `basis-`), position (`top-`, `right-`, `bottom-`, `left-`, `inset-`, `inset-x-`, `inset-y-`) and translate (`translate-`, `translate-x-`, `translate-y-`) take any `a/b` of whole numbers with a non-zero denominator, as Tailwind does (`left-3/2` is 150%). Position and translate also take the negated form (`-left-1/2`); position also takes `full` / `-full` (`left-full` is 100%, `-left-full` is -100%) and `auto` (`top-auto`, written inline, so it overrides a `top-4` the stylesheet supplies and leaves the element where one with no offset sits; it is not a `V.Motion` length channel). `auto` resets the offset to the engine's unset value, UI Toolkit's initial value for these properties. In a `flex` or `flex-col` container, an `absolute` element with no offset on an axis sits at the static position css-flexbox gives a child of a flex container: across the container's content edges, and along its main axis as its sole flex item (so `justify-*` and `items-*` place it, and a preceding in-flow sibling does not move it). No `block` utility exists, so CSS's block-flow static position, after the preceding siblings, does not arise. A `grid` container is a wrapping flex row ([styling-flexbox-and-gap.md](styling-flexbox-and-gap.md)), and where an `absolute` child of one sits is not claimed. `AbsoluteStaticPositionPanelTests` pins the flex cases. The logical `inset-s-`, `inset-e-`, `inset-bs-` and `inset-be-` take the fractions, `full` and `auto` an inset takes ([§4-1a](#4-1a-logical-direction-utilities)). Not supported: `1/0` |
 | `hover:` / `focus:` / `active:` / `checked:` state variants | Same prefixes | Driven by the element's own pointer / focus state (the payload is an ordinary utility) |
@@ -1297,16 +1277,14 @@ physical one it equals there, and nothing flips under a right-to-left language.
 Each takes the values its physical utility takes in Velvet: the spacing scale (`ms-4`, `ms-px`), a bracket value
 (`ps-[12px]`), `auto` on a margin or an inset, `full` and the fractions on an inset (`start-1/2`), the radius scale
 including the bare `rounded-e`, and a minus sign on a margin or an inset (`-ms-4`, `-start-1/2`). A step the physical
-utility lacks, such as `ms-4.1` or `border-s-3`, is left unresolved as it is there; `border-s-0` is the exception,
-resolving to a zero width though the stylesheet declares no `border-l-0`. Variants and the `!` modifier apply
-as they do to the physical utility. A logical utility resolves as inline style, so its scale comes from C#
-mirrors of `--space-*`, `--radius-*` and the `border-l` widths rather than from the stylesheet: a custom
-stylesheet that redefines `--space-4` moves `ml-4` and leaves `ms-4` where it was.
+utility lacks, such as `ms-4.1` or `border-s-3`, is left unresolved as it is there. Variants and the `!` modifier apply
+as they do to the physical utility. A logical utility resolves as inline style, so a custom
+stylesheet that redefines `--space-4` moves `ml-4` and leaves `ms-4` where it was. `--spacing` moves both `ml-4` and `ms-4`
+([styling-arbitrary-lengths.md](styling-arbitrary-lengths.md#a-projects-spacing-scale)).
 
 - **Ranking.** Two rules of one variant rank order by the property Tailwind sorts them by: a shorthand
   (`m-4`, `px-4`, `inset-0`, `rounded-lg`, `border-2`) first, then the logical property, then the edge, so
-  `hover:m-4 hover:ms-2` leaves `ms-2` on the start edge and `hover:ml-8 hover:ms-4` leaves `ml-8` there. Two physical base
-  utilities on one edge still tie as [styling-variants.md](styling-variants.md) describes. At one priority in one
+  `hover:m-4 hover:ms-2` leaves `ms-2` on the start edge and `hover:ml-8 hover:ms-4` leaves `ml-8` there. At one priority in one
   `className`, `ml-8 ms-4` gives the edge to `ml-8`, as Tailwind does:
   [styling-arbitrary-lengths.md](styling-arbitrary-lengths.md#a-shorthand-and-its-longhand) owns that order.
 - **Not resolved.** `scroll-ms-*` and the other `scroll-m*` / `scroll-p*` utilities, because UI Toolkit has no
@@ -1336,16 +1314,13 @@ width, so `border-t-[3px]` is unchanged. Variants and the `!` modifier apply.
   bottom red under it.
   Two of these at the base rank order the same way, whichever is written first: `border-b-red-500 border-[#00f]`
   leaves the bottom red, and `border-s-red-500 border-l-[#00f]` the left `#00f`.
-- **Where it differs.** A palette name is read from a C# copy of the bundled palette rather than from the
-  `--color-*` token, so a custom stylesheet that redefines `--color-red-500` moves `border-red-500` and leaves
-  `border-b-red-500` where it was. A per-side color is not itself one of the `V.Motion` color channels
-  [motion.md](motion.md) lists. `current`, `inherit` and the semantic tokens are not resolved yet, for the
-  sides or for the shorthand.
+- **Colors.** [styling-colors.md](styling-colors.md) owns which colors a side takes.
 
 ### 4-2. Styling Conventions (Important)
 
-A core principle of Velvet styling is to **not create new `.uss` files**.  
-When you need to add USS beyond the existing `StyleUtilities.uss` / `_tokens.uss`, consider the following options in order of priority:
+A core principle of Velvet styling is to **not create new `.uss` files** for a component. A stylesheet that
+declares [theme tokens](styling-colors.md#theme-tokens) is the exception.  
+When the bundled utilities do not cover a style, consider the following options in order of priority:
 
 1. **Arbitrary value** — check whether you can express it with an arbitrary value such as `w-[120px]`
 2. **A PR adding a utility to the Velvet package** — if it is general-purpose, propose adding a token/utility
@@ -1353,7 +1328,7 @@ When you need to add USS beyond the existing `StyleUtilities.uss` / `_tokens.uss
 
 | React | Velvet | Notes |
 |-------|--------|------|
-| Don't create `.css` files beyond `globals.css` | **No new `.uss`** | Project convention |
+| Don't create `.css` files beyond `globals.css` | **No new `.uss`** beyond one for theme tokens | Project convention |
 | CSS Modules / styled-components | **Not adopted** | Intentionally excluded as it conflicts with the Tailwind philosophy |
 | `style={{ backgroundColor: c }}` (inline) | `styles: new StyleOverrides { BackgroundColor = c }` | Covers background image, repeat and nine-slice, background colour and text colour; see [styling-backgrounds.md](styling-backgrounds.md#styleoverrides). Use as a last resort |
 | `style={{ padding: 16 }}` (inline) | Class `p-4` or `p-[16px]`; for a property `StyleOverrides` has no member for, `refCallback:` + `element.style.xxx` | The imperative escape hatch. Use as a last resort |
@@ -1370,7 +1345,7 @@ live framework — see [preview-tooling.md](preview-tooling.md) for the full gui
 | Storybook (a "story") | Velvet Preview window — a `[VelvetPreview]` static method returning `VNode` | **Window ▸ Velvet ▸ Preview.** Live-renders without Play Mode |
 | Storybook global decorators / `preview.js` | `[VelvetPreviewSetup]` | Runs for each full story mount and is retained during args updates; returns `IDisposable` / `Action` / `void` |
 | Storybook Controls / Args | The Controls addon + a story's single "args" object | Reflects the args type into live editor knobs and re-renders on edit |
-| Storybook Viewport | The Viewport addon | Simulates responsive widths by sizing the canvas and marking it a viewport scope (`VelvetResponsive.ViewportClass`), which `sm:`…`2xl:` then measure |
+| Storybook Viewport | The Viewport addon | Simulates responsive widths ([preview-tooling.md](preview-tooling.md#viewport)) |
 | React DevTools | Velvet DevTools | **Window ▸ Velvet ▸ DevTools Inspector.** VNode-tree inspector + state-history time travel |
 | Visual-regression snapshots (e.g. Chromatic / Storybook test-runner) | Registry-driven screenshot capture | Reuses the same `[VelvetPreview]` registry to render each story off-screen to a PNG |
 
@@ -1639,7 +1614,7 @@ const button = cva("btn rounded-full font-bold", {
 
 | Kind of difference | Summary |
 |-----------|------|
-| Styling convention (no new USS) | Strictly utility-first; creating new `.uss` files is prohibited |
+| Styling convention (no new USS) | Utility-first; see [§4-2](#4-2-styling-conventions-important) |
 | Component declaration style | Functional only (a static method annotated with `[Component]`). Equivalent to React's functional components; class components are not adopted |
 
 ### APIs Out of Scope for This Migration Guide (documented separately)
@@ -1656,6 +1631,6 @@ Since concrete API names stay in sync more easily with the implementation, refer
 
 ## Appendix: Policy on Aligning with React Behavior
 
-The [package README's design philosophy](https://github.com/s4k10503/velvet/blob/main/Packages/com.velvet.core/README.md#design-philosophy) states the policy.
+[Design philosophy](design-philosophy.md) states the policy.
 
 The differences this guide keeps from React are documented inline above. Where the tables list a Velvet-only addition — the `keySelector` `V.List` takes, the factory `V.When` takes — it sits beside the plain C# counterpart rather than replacing it.

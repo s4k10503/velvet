@@ -137,8 +137,9 @@ ring, Tailwind emitting `ring-[5PX]` first, while `ring-[length:2] ring-4` disca
 is no length or percentage (`from-[length:red]`) returns the stop to its initial position: 0%, 50% or 100%.
 
 Only what the browser rejects counts. A function other than `var()`, `currentColor` or a colour name Velvet does
-not read (`ring-[oklch(62.3%_0.214_259.815)]`, `ring-[rebeccapurple]`), and a length in a unit a stop cannot place
-(`via-[length:2em]`), discard nothing, and Velvet leaves such a class unread. A `var()` is resolved first, and the
+not read (`ring-[oklch(62.3%_0.214_259.815)]`, `ring-[rebeccapurple]`) discards nothing, and Velvet leaves
+such a class unread; a stop position in a unit the element measures (`via-[length:2em]`) is left out until the
+element is on a panel. A `var()` is resolved first, and the
 value it resolves to is the one judged ([styling-custom-properties.md](styling-custom-properties.md)).
 
 Tailwind composes four more families through one declaration each: `translate-*`, `translate-x-*` and
@@ -317,7 +318,7 @@ becomes `w-[100%]` and `rounded-t-lg` becomes `rounded-t-[8px]` (`rounded-t-full
 selector on it (`.pt-2 > .x`) and `ClassListContains("pt-2")` stop seeing it, though the unrewritten classes of
 the list are unchanged. And the rewrite writes the pixel value of the step as Velvet's scale gives it, so a
 stylesheet that redefines `--space-2` moves `pt-2` and leaves `pt-[8px]` where it was (`--radius-lg` and
-`rounded-t-[8px]` likewise), the same limit as the logical utilities have ([react-migration.md](react-migration.md)).
+`rounded-t-[8px]` likewise), the limit a logical spacing utility has with `--space-N` ([react-migration.md](react-migration.md)).
 
 The rule is made where a shorthand and a longhand meet in one `className` string; these differ:
 - A logical utility (`ps-*`, `ms-*`, `start-*`, the block forms) beside the physical utility of its own side
