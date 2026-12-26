@@ -2155,12 +2155,7 @@ namespace Velvet
             var slots = fiber.AsyncSlots;
             var index = fiber.NextAsyncSlotIndex();
             HookCountSentinel.ThrowIfPastCommittedCount(fiber);
-            // Cache on the Fiber to avoid allocating a closure on every render.
-            var onCompleted = fiber.AsyncResourceCompletedCallback ??= () =>
-            {
-                if (fiber.IsDisposed) return;
-                FiberRenderer.NotifyAsyncResourceCompleted(fiber);
-            };
+            var onCompleted = fiber.AsyncResourceCompleted;
 
             FiberAsyncResource<T> resource;
             if (index >= slots.Count)
@@ -2226,6 +2221,7 @@ namespace Velvet
                     throw resource.Error!;
                 default:
                     fiber.Reconciler!.Context.SuspendingReader = fiber;
+                    fiber.Reconciler.Context.SuspendingRead = resource;
                     FiberPendingWork.MarkAncestors(fiber);
                     throw FiberSuspendSignal.Instance;
             }

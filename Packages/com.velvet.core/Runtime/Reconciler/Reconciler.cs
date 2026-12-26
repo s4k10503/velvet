@@ -286,6 +286,11 @@ namespace Velvet
                 NodePatcher.ApplyStructuralVariantsAtCommit(parent);
                 walked = true;
             }
+            catch (FiberSuspendSignal)
+            {
+                if (isTopLevel) FiberRenderer.GiveUpTheWaveOf(_ctx, Owner);
+                throw;
+            }
             finally
             {
                 _ctx.SharedReconcileDepth--;
@@ -378,12 +383,13 @@ namespace Velvet
                 ChildListWrites.VerifyPass(_ctx, IsParked);
                 return;
             }
-            if (_ctx.PendingHostPlaceholders.Count == 0 || _ctx.HasParkedRender)
+            if (_ctx.PendingHostPlaceholders.Count == 0 || _ctx.HasParkedRender || _ctx.SuspendDiscardsWave)
             {
                 if (reconciledInto != null) PointerEventsScope.NoteReconciledInto(_ctx, reconciledInto);
                 return;
             }
             FiberWave.KeepBatchOrder(_ctx);
+            _ctx.WaveApplied = true;
             _ctx.WaveRecords = false;
             var parked = WaveParkedAWalk();
             try
@@ -751,6 +757,11 @@ namespace Velvet
                     ChildPass.ContinueKeyed(frameBudgetMs);
                 }
                 resumed = true;
+            }
+            catch (FiberSuspendSignal)
+            {
+                if (isTopLevel) FiberRenderer.GiveUpTheWaveOf(_ctx, Owner);
+                throw;
             }
             finally
             {

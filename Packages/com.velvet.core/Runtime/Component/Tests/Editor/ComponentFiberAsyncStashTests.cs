@@ -17,6 +17,7 @@ namespace Velvet.Tests
             public FiberAsyncResourceStatus Status { get; init; } = FiberAsyncResourceStatus.Pending;
             public object ResourceKey { get; init; } = "fake";
             public bool StartedByTransition { get; init; }
+            public System.Action? OnCompleted { get; set; }
             public int Disposals { get; private set; }
 
             public void Dispose() => Disposals++;

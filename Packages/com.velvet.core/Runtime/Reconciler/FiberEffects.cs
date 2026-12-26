@@ -732,6 +732,7 @@ namespace Velvet
             {
                 context.PendingPassiveEffectFiberSet.Remove(fiber);
                 context.PendingPassiveEffectFibers.Remove(fiber);
+                fiber.EffectFlushScheduled = false;
             });
 
         // Kept out of ScheduleRunEffects, whose every call would otherwise build this closure

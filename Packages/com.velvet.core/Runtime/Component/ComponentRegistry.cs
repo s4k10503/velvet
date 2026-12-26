@@ -295,6 +295,7 @@ namespace Velvet
             // rethrows, so a write placed after the try would not run for it.
             fiber.SourceNode = node;
             fiber.SourceTree = _ctx.CurrentFiberTree;
+            _ctx.CarriedReads.Claim(fiber.Parent, site.PositionKey, identity, fiber);
 
             try
             {
@@ -405,6 +406,7 @@ namespace Velvet
         private void RegisterFiber(in FiberMountSite site, object identity, ComponentFiber fiber)
         {
             var anchor = site.Anchor;
+            if (ChildListWrites.Undoable) _ctx.Pass.Mounted.Add(new MountedInPass(fiber, site.PositionKey, identity));
             // Written from the same source on both halves of GetOrCreate — see the carry half in
             // ReconcileExistingFiber for why one write cannot serve.
             fiber.OwningPortalPlaceholder = _ctx.CurrentPortalPlaceholder;
@@ -863,10 +865,19 @@ namespace Velvet
             DisposeTogether(snapshot);
         }
 
+        // What a discarded pass mounted and no element it created holds: a component mounted into an element that stays.
+        internal void DisposeMounts(List<MountedInPass> mounted)
+        {
+            foreach (var (fiber, _, _) in mounted)
+            {
+                if (!fiber.IsDisposed) DisposeFiberInternal(fiber);
+            }
+        }
+
         private void DisposeOnDiscard(ComponentFiber fiber)
             => ChildListWrites.OnDiscard(() =>
             {
-                if (!fiber.IsDisposed && !_ctx.KeptBySuspend(fiber)) DisposeFiberInternal(fiber);
+                if (!fiber.IsDisposed) DisposeFiberInternal(fiber);
             });
 
         private void RecordDisposal(List<ComponentFiber> doomed)

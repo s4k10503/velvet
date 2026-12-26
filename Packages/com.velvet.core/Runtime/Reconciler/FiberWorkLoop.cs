@@ -354,12 +354,15 @@ namespace Velvet
 
         internal static void ScheduleRerender(ComponentFiber fiber, FiberUpdatePriority priority)
         {
+            // React's markRootUpdated: an update no render made has every suspended lane render again.
+            if (fiber.Reconciler?.Context is { WaveOpen: false } context) context.HeldUpdates.Release();
+            Enrol(fiber, priority);
+        }
+
+        // ScheduleRerender less the release, for a render asked for again rather than for an update.
+        internal static void Enrol(ComponentFiber fiber, FiberUpdatePriority priority)
+        {
             fiber.RenderBodyBesideRetry();
-            // An update from outside every render takes the updates a suspend held with it.
-            if (!ChildListWrites.PassIsOpen && fiber.Reconciler?.Context is { SharedReconcileDepth: 0 } held)
-            {
-                held.ReleaseHeldUpdates();
-            }
             // Record the current highest priority before adding.
             // If the same Lane already exists, Add returns false (coalesced).
             var prevHighest = FiberLane.GetHighestPendingPriority(fiber);
@@ -546,7 +549,7 @@ namespace Velvet
             if (!fiber.IsMounted) return;
             // A deletion an earlier render of the wave recorded takes the fiber down where the wave applies, and React
             // renders nothing of a fiber its render deletes.
-            if (fiber.IsBeingDeleted) return;
+            if (fiber.IsBeingDeleted || WaitsForARead(fiber)) return;
             if (!fiber.IsDirty)
             {
                 // The commit that completes a parked render settles what it was rendering.
@@ -617,6 +620,7 @@ namespace Velvet
             var drainsTransitionWork = false;
             var renderLane = FiberUpdatePriority.Normal;
 
+            context?.Pass.Journal.RecordLanes(fiber);
             if (fiber.LaneQueue.Count > 0)
             {
                 var flushingLane = fiber.LaneQueue.Min;
@@ -666,6 +670,18 @@ namespace Velvet
                 context!.BatchScheduler.FlushImmediateWork();
             }
             if (!endsEnclosingCommit) FiberEffects.CommitStrandedLayoutWork(context!);
+        }
+
+        // A wave a read has given up renders nothing more, as React's render stops there, and what it had yet to render
+        // waits with the rest of it. A fiber whose work all waits has nothing to flush, and the transition that work
+        // belongs to is still pending.
+        private static bool WaitsForARead(ComponentFiber fiber)
+        {
+            var context = fiber.Reconciler?.Context;
+            if (context == null) return false;
+            if (!context.SuspendDiscardsWave) return !fiber.IsDirty && context.HeldUpdates.Holds(fiber);
+            context.Pass.Journal.RecordLanes(fiber);
+            return true;
         }
 
         // The flush is a wave of its own (FiberWave), ended once it and the renders a settle owes have rendered, and
@@ -867,6 +883,12 @@ namespace Velvet
                     {
                         completed = ResumeSlice(fiber, mountPoint, owed);
                     }
+                    catch (FiberSuspendSignal)
+                    {
+                        if (!resumeContext.SuspendDiscardsWave) throw;
+                        FiberRenderer.SuspendPassOwner(fiber, fiber.PendingReconcileDrainsTransitionWork);
+                        completed = false;
+                    }
                     finally
                     {
                         FiberWave.End(resumeContext);
@@ -948,9 +970,11 @@ namespace Velvet
         }
 
         // A parked render no component owns has nothing to ask for it again, so it is completed instead, unless the
-        // render that interrupts it is its own Reconciler's, whose new output replaces it.
+        // render that interrupts it is its own Reconciler's, whose new output replaces it. So is one parked in a wave
+        // that applied part of itself already, whose journal spans both parts.
         private static bool CanRenderAgain(ReconcilerContext context, Reconciler? superseding)
         {
+            if (context.WaveApplied) return false;
             foreach (var parked in context.ParkedRenders)
             {
                 if (!parked.HasPendingWork || ReferenceEquals(parked, superseding)) continue;
@@ -1021,26 +1045,14 @@ namespace Velvet
         internal static void DiscardSuspendedPass(ReconcilerContext context)
         {
             context.ResumePass();
-            context.KeepsSuspendingReader = true;
-            try
-            {
-                DiscardRecordedPass(context, suspended: true);
-            }
-            finally
-            {
-                context.KeepsSuspendingReader = false;
-            }
+            var inTransition = context.SuspendedInTransition;
+            if (context.SuspendingRead != null) context.HeldUpdates.WaitFor(context.SuspendingRead, inTransition);
+            DiscardRecordedPass(context, suspended: true);
         }
 
         private static void DiscardRecordedPass(ReconcilerContext context, bool suspended)
         {
             var pass = context.Pass;
-            // Written by SuspendPassOwner during the pass, which the journal would otherwise take back.
-            var reads = new List<(ComponentFiber Fiber, ComponentFiber? On, bool InTransition, bool Urgently)>();
-            foreach (var fiber in context.SuspendedInWave)
-            {
-                reads.Add((fiber, fiber.SuspendedOn, fiber.SuspendedInTransition, fiber.SuspendedUrgently));
-            }
             var parked = context.ParkedRenders.ToArray();
             var interrupted = new List<ComponentFiber>();
             foreach (var reconciler in parked)
@@ -1048,13 +1060,13 @@ namespace Velvet
                 if (!reconciler.HasPendingWork) continue;
                 if (reconciler.Owner is { } fiber)
                 {
-                    // Ahead of the drop below, so the request keeps the transition's clock.
-                    if (!suspended) ScheduleRerender(fiber, FiberUpdatePriority.Transition);
                     interrupted.Add(fiber);
                     fiber.PendingReconcileBudgetMs = 0;
                     fiber.PendingReconcileDrainsTransitionWork = false;
                 }
             }
+            var mounted = new List<MountedInPass>(pass.Mounted);
+            context.CarriedReads.Carry(mounted, !suspended || context.SuspendedInTransition);
             // Newest first, so a place written twice ends at what it held before the first.
             for (var i = pass.Undo.Count - 1; i >= 0; i--) pass.Undo[i]();
             for (var i = pass.ElementNodesBefore.Count - 1; i >= 0; i--)
@@ -1065,32 +1077,14 @@ namespace Velvet
             }
             foreach (var fiber in interrupted) context.BatchScheduler.ForgetParkedPass(fiber);
             context.DeferredInlineLayoutEffectFibers.Clear();
+            context.PendingDrainLayoutEffects.Clear();
             context.PendingZLayerResorts.Clear();
             var created = new HashSet<UnityEngine.UIElements.VisualElement>();
             foreach (var reconciler in parked) reconciler.DiscardParkedDiff(created);
             created.UnionWith(ChildListWrites.Abandon(pass));
             context.ParkedRenders.Clear();
-            var owed = new List<ComponentFiber>();
-            pass.Journal.Discard(owed);
-            // A component whose own update the discarded render folded is asked for again, its parent's render
-            // reaching it or not.
-            foreach (var fiber in owed)
-            {
-                if (!suspended) ScheduleRerender(fiber, FiberUpdatePriority.Transition);
-            }
-            if (suspended)
-            {
-                foreach (var (fiber, on, inTransition, urgently) in reads)
-                {
-                    fiber.SuspendedOn = on;
-                    fiber.SuspendedInTransition = inTransition;
-                    fiber.SuspendedUrgently = urgently;
-                }
-                context.HeldUpdates.AddRange(owed);
-                context.HeldUpdates.AddRange(interrupted);
-                foreach (var (fiber, _, _, _) in reads) context.HeldUpdates.Add(fiber);
-                context.SuspendedInWave.Clear();
-            }
+            var lanes = pass.Journal.Discard();
+            context.PendingCaughtErrorReports.RemoveAll(report => pass.Journal.IsCatchOfThisPass(report.Sequence));
             pass.Failures.Clear();
             pass.HeldCaptures.Clear();
             pass.HoldsCaptures = false;
@@ -1108,7 +1102,45 @@ namespace Velvet
             context.PendingHostPlaceholders.Clear();
             context.DeclaringResolveMisses.Clear();
             context.Root!.ReleaseDiscardedCreations(created);
+            context.ComponentRegistry.DisposeMounts(mounted);
             FiberEffects.ReleaseHoldsOfDiscardedPass(context);
+            RestoreLanes(context, lanes, suspended);
+        }
+
+        // The work each fiber had as the discarded pass reached it, asked for again, but for the lanes of a pass a
+        // suspend gave up, which wait for the read with it.
+        private static void RestoreLanes(
+            ReconcilerContext context, List<(ComponentFiber Fiber, FiberLanesBefore Before)> lanes, bool suspended)
+        {
+            foreach (var (fiber, before) in lanes)
+            {
+                if (fiber.IsDisposed || !fiber.IsMounted) continue;
+                var pending = before.Queue;
+                pending.UnionWith(fiber.LaneQueue);
+                pending.UnionWith(fiber.LanesOfScheduledUpdates());
+                fiber.Lanes?.Queue.Clear();
+                var dirty = before.IsDirty || fiber.IsDirty;
+                fiber.IsDirty = false;
+                context.BatchScheduler.Remove(fiber);
+                for (var lane = FiberUpdatePriority.Urgent; lane <= FiberUpdatePriority.Transition; lane++)
+                {
+                    if (!pending.Contains(lane)) continue;
+                    if (suspended && (lane == FiberUpdatePriority.Transition) == context.SuspendedInTransition)
+                    {
+                        context.HeldUpdates.Hold(fiber, lane);
+                        continue;
+                    }
+                    Enrol(fiber, lane);
+                    // The transition has been pending since it was first queued.
+                    if (lane == FiberUpdatePriority.Transition && before.TransitionPendingSince != 0)
+                    {
+                        fiber.Lanes!.TransitionPendingSince = before.TransitionPendingSince;
+                    }
+                }
+                // Dirty with no lane, as a context change leaves the consumers its walk reaches.
+                if (dirty && pending.Count == 0) fiber.IsDirty = true;
+                fiber.SuspenseRetry = before.SuspenseRetry;
+            }
         }
 
         private static double ResumeBudget(ComponentFiber fiber)

@@ -111,13 +111,23 @@ namespace Velvet
         }
     }
 
-    internal abstract class HookDeferredValueSlot { }
+    internal abstract class HookDeferredValueSlot
+    {
+        // Puts back, where the returned call runs, what a render writes here.
+        internal abstract Action Checkpoint();
+    }
 
     internal sealed class HookDeferredValueSlot<T> : HookDeferredValueSlot
     {
         public T Current = default!;
         public T? Pending;
         public bool HasPending;
+
+        internal override Action Checkpoint()
+        {
+            var (current, pending, hasPending) = (Current, Pending, HasPending);
+            return () => (Current, Pending, HasPending) = (current, pending, hasPending);
+        }
     }
 
     internal abstract class HookOptimisticSlot
@@ -135,6 +145,9 @@ namespace Velvet
         }
 
         internal abstract void Retire(HookTransitionSlot owner);
+
+        // Puts back, where the returned call runs, the entries and their owners.
+        internal abstract Action Checkpoint();
 
         internal abstract void Reown(HookTransitionSlot from, HookTransitionSlot to);
 
@@ -205,6 +218,20 @@ namespace Velvet
                     entry.Owner = null;
                 }
             }
+        }
+
+        internal override Action Checkpoint()
+        {
+            var entries = Entries.ConvertAll(static entry => (Entry: entry, entry.Owner, entry.Rendered));
+            return () =>
+            {
+                Entries.Clear();
+                foreach (var (entry, owner, rendered) in entries)
+                {
+                    (entry.Owner, entry.Rendered) = (owner, rendered);
+                    Entries.Add(entry);
+                }
+            };
         }
 
         internal override void Reown(HookTransitionSlot from, HookTransitionSlot to)
@@ -286,6 +313,25 @@ namespace Velvet
                 && !FiberWorkLoop.AsyncActionsInFlight.IsPending
                 && EnrolledFibers is { Count: 1 }
                 && ReferenceEquals(EnrolledFibers[0], drainingFiber);
+
+        // Puts back, where the returned call runs, what a settle of this transition takes away.
+        internal Action Checkpoint()
+        {
+            var pending = _isPending;
+            var enrolled = EnrolledFibers?.ToArray() ?? Array.Empty<ComponentFiber>();
+            var dependents = OptimisticDependents?.ToArray() ?? Array.Empty<HookOptimisticSlot>();
+            var entries = Array.ConvertAll(dependents, static dependent => dependent.Checkpoint());
+            return () =>
+            {
+                _isPending = pending;
+                foreach (var fiber in enrolled)
+                {
+                    if (!fiber.IsDisposed && fiber.IsMounted) fiber.EnrolTransitionSlot(this);
+                }
+                foreach (var dependent in dependents) EnrolOptimisticDependent(dependent);
+                foreach (var restore in entries) restore();
+            };
+        }
 
         private void RetireOptimisticEntries()
         {
@@ -518,6 +564,9 @@ namespace Velvet
 
         // Whether an update that asked for a render is still queued here.
         public abstract bool HoldsScheduledUpdate();
+
+        // The lanes of the updates still queued here that asked for a render, less those a rebase replays.
+        public abstract FiberLaneSet LanesOfScheduledUpdates();
     }
 
     // An update a setter queued. Lane is the one the setter ran on. EagerState is the result the setter computed
@@ -530,6 +579,7 @@ namespace Velvet
         public bool HasEagerState;
         public TState EagerState = default!;
         public bool Scheduled;
+        public bool Replayed;
 
         // The copy a rebase keeps of an update that was applied after one that was skipped. Urgent is never
         // skipped by a render, so the update is never taken back out of the state.
@@ -540,6 +590,7 @@ namespace Velvet
             HasEagerState = HasEagerState,
             EagerState = EagerState,
             Scheduled = Scheduled,
+            Replayed = true,
         };
     }
 
@@ -653,6 +704,23 @@ namespace Velvet
         }
 
         public override bool HoldsScheduledUpdate() => AnyScheduled(_baseQueue) || AnyScheduled(_pending);
+
+        public override FiberLaneSet LanesOfScheduledUpdates()
+        {
+            var lanes = default(FiberLaneSet);
+            AddScheduledLanes(_baseQueue, ref lanes);
+            AddScheduledLanes(_pending, ref lanes);
+            return lanes;
+        }
+
+        private static void AddScheduledLanes(List<HookUpdate<TState, TAction>>? updates, ref FiberLaneSet lanes)
+        {
+            if (updates == null) return;
+            foreach (var update in updates)
+            {
+                if (update.Scheduled && !update.Replayed) lanes.Add(update.Lane);
+            }
+        }
 
         private static bool AnyScheduled(List<HookUpdate<TState, TAction>>? updates)
         {

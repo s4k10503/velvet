@@ -31,8 +31,8 @@ namespace Velvet
             ctx.WaveKeepsBatchOrder = false;
             ctx.DeferDrainLayoutEffects = true;
             ctx.Pass.HoldsCaptures = true;
-            ctx.Pass.Journal.Hold();
-            ctx.ResumePass();
+            ctx.Pass.Journal.Hold(ctx.NextCaughtErrorSequence);
+            if (!ctx.ResumePass()) ctx.WaveApplied = false;
         }
 
         // A wave runs each fiber's insertion effects and layout cleanups, and each replaced ref's detach, as its pass
@@ -64,8 +64,7 @@ namespace Velvet
             {
                 ctx.SuspendDiscardsWave = false;
                 ctx.WaveHasVariantRegions.Clear();
-                if (ctx.Pass.Recording || ctx.PassSuspended) FiberWorkLoop.DiscardSuspendedPass(ctx);
-                ctx.SuspendedInWave.Clear();
+                FiberWorkLoop.DiscardSuspendedPass(ctx);
                 return;
             }
             if (!force && ctx.Pass.Recording && ctx.HasParkedRender)

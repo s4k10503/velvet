@@ -64,6 +64,9 @@ namespace Velvet
         // What ReconcilerContext.ElementNodes held for an element before the pass wrote it; null where it held nothing.
         internal readonly List<(VisualElement Content, VNode? Node)> ElementNodesBefore = new();
         internal readonly List<Action> Undo = new();
+        // The components the pass mounted, and the elements whose children a suspend left unfinished, which no op inserts.
+        internal readonly List<MountedInPass> Mounted = new();
+        internal readonly List<VisualElement> Unfinished = new();
         // The containers a recorded removal threw out of with its row still in place (ChildListWrites.LiveIndex).
         internal readonly HashSet<VisualElement> Shifted = new();
         // The containers an op was applied to ahead of its recorded place (ChildListWrites.WriteOutOfOrder).

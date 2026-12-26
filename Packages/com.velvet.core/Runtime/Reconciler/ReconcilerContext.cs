@@ -2367,6 +2367,9 @@ namespace Velvet
         // reaches with no boundary suspended on — see FiberRenderer.SuspendPassOwner.
         internal ComponentFiber? SuspendingReader;
 
+        // The read itself.
+        internal IFiberAsyncResource? SuspendingRead;
+
         // Set where a Suspense gives a transition's pass up rather than hide the primary it shows, so the pass that
         // receives the signal with no boundary above it does not report a missing boundary.
         internal bool SuspendDeclinedByRevealedBoundary;
@@ -2482,52 +2485,23 @@ namespace Velvet
             PassSuspended = true;
         }
 
-        // Set where a suspend no boundary catches ends a wave, which then applies nothing of it (FiberWave.End).
+        // Set where a suspend no boundary catches stops a wave, which then applies nothing (FiberWave.End).
         internal bool SuspendDiscardsWave { get; set; }
 
-        // The fibers whose renders such a suspend gave up.
-        internal List<ComponentFiber> SuspendedInWave { get; } = new();
+        // Whether the wave such a suspend stopped rendered a transition.
+        internal bool SuspendedInTransition { get; set; }
 
-        // The components whose updates a discarded wave held: React renders them with the suspended one, so they
-        // wait for its resolve or for another update.
-        internal List<ComponentFiber> HeldUpdates { get; } = new();
+        // Set once a Portal's or a WorldSpace node's mount has applied what the wave had recorded
+        // (Reconciler.FinishTopLevelPass), which no discard takes back.
+        internal bool WaveApplied { get; set; }
 
-        internal bool ReleasingHeldUpdates { get; set; }
+        internal bool WaveCanBeGivenUp => WaveOpen && WaveRecords && !WaveApplied;
 
-        // Set while a discard takes back a suspended wave, whose reader and the fibers above it stay registered:
-        // the read they hold is what asks for the retry.
-        internal bool KeepsSuspendingReader { get; set; }
+        internal HeldUpdates HeldUpdates { get; } = new();
 
-        internal bool KeptBySuspend(ComponentFiber fiber)
-        {
-            if (!KeepsSuspendingReader) return false;
-            for (var current = SuspendingReader; current != null; current = current.Parent)
-            {
-                if (ReferenceEquals(current, fiber)) return true;
-            }
-            return false;
-        }
+        internal CarriedReads CarriedReads => _carriedReads ??= new CarriedReads(this);
 
-        internal void ReleaseHeldUpdates()
-        {
-            if (HeldUpdates.Count == 0 || ReleasingHeldUpdates) return;
-            var held = HeldUpdates.ToArray();
-            HeldUpdates.Clear();
-            ReleasingHeldUpdates = true;
-            try
-            {
-                foreach (var fiber in held)
-                {
-                    if (fiber.IsDisposed || !fiber.IsMounted) continue;
-                    FiberWorkLoop.ScheduleRerender(fiber,
-                        fiber.SuspendedInTransition ? FiberUpdatePriority.Transition : FiberUpdatePriority.Normal);
-                }
-            }
-            finally
-            {
-                ReleasingHeldUpdates = false;
-            }
-        }
+        private CarriedReads? _carriedReads;
 
         internal bool ResumePass()
         {

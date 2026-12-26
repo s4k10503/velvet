@@ -1,0 +1,168 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+
+namespace Velvet
+{
+    // The resources Hooks.Use started in components a discarded render mounted. The components go, and the render that
+    // retries mounts them again: it takes the resources up at the same places, where starting them anew would suspend
+    // it on reads that are never the ones that settled. A place is the components from one the discard kept down to the
+    // reader, by position key and identity.
+    internal sealed class CarriedReads
+    {
+        private sealed class Mount
+        {
+            internal object? PositionKey;
+            internal object Identity = null!;
+            internal bool InTransition;
+            internal AsyncReads Reads;
+            internal List<Mount>? Below;
+
+            internal bool IsEmpty => Reads.IsEmpty && Below is not { Count: > 0 };
+
+            internal void Dispose()
+            {
+                Reads.Dispose();
+                if (Below == null) return;
+                foreach (var mount in Below) mount.Dispose();
+            }
+        }
+
+        private readonly ReconcilerContext _ctx;
+        private readonly Dictionary<ComponentFiber, List<Mount>> _below = new();
+        private readonly Action _onSettled;
+
+        internal CarriedReads(ReconcilerContext ctx)
+        {
+            _ctx = ctx;
+            _onSettled = OnSettled;
+        }
+
+        // Called before the discard disposes the mounts, which would dispose what they read.
+        internal void Carry(List<MountedInPass> mounted, bool inTransition)
+        {
+            var mounts = new Dictionary<ComponentFiber, Mount>();
+            foreach (var (fiber, positionKey, identity) in mounted)
+            {
+                if (fiber.IsDisposed || mounts.ContainsKey(fiber)) continue;
+                _below.Remove(fiber, out var unclaimed);
+                mounts.Add(fiber, new Mount
+                {
+                    PositionKey = positionKey,
+                    Identity = identity,
+                    InTransition = inTransition,
+                    Reads = fiber.TakeAsync(_onSettled),
+                    Below = unclaimed,
+                });
+            }
+            foreach (var (fiber, _, _) in mounted)
+            {
+                if (!mounts.TryGetValue(fiber, out var mount) || fiber.Parent == null) continue;
+                if (!mounts.TryGetValue(fiber.Parent, out var above)) continue;
+                var siblings = above.Below ??= new List<Mount>();
+                if (!siblings.Contains(mount)) siblings.Add(mount);
+            }
+            foreach (var (fiber, mount) in mounts)
+            {
+                if (fiber.Parent == null)
+                {
+                    mount.Reads.Dispose();
+                    continue;
+                }
+                if (mounts.ContainsKey(fiber.Parent) || !Prune(mount)) continue;
+                if (!_below.TryGetValue(fiber.Parent, out var kept)) _below[fiber.Parent] = kept = new List<Mount>();
+                kept.Add(mount);
+            }
+        }
+
+        // Returns whether anything is left to carry.
+        private static bool Prune(Mount mount)
+        {
+            mount.Below?.RemoveAll(static below => !Prune(below));
+            return !mount.IsEmpty;
+        }
+
+        // Called ahead of the first render of a component mounted under parent.
+        internal void Claim(ComponentFiber? parent, object? positionKey, object identity, ComponentFiber fiber)
+        {
+            if (parent == null || !_below.TryGetValue(parent, out var mounts)) return;
+            for (var i = 0; i < mounts.Count; i++)
+            {
+                var mount = mounts[i];
+                if (!Equals(mount.PositionKey, positionKey) || !Equals(mount.Identity, identity)) continue;
+                mounts.RemoveAt(i);
+                if (mounts.Count == 0) _below.Remove(parent);
+                fiber.AdoptAsync(mount.Reads);
+                if (mount.Below is { Count: > 0 }) _below[fiber] = mount.Below;
+                return;
+            }
+        }
+
+        // A committed render that did not mount a place again has no use for what was read there, but for a transition's,
+        // which a render of another lane does not decide.
+        internal void DropUnclaimed(ComponentFiber rendered, bool inTransition)
+        {
+            if (!_below.TryGetValue(rendered, out var mounts)) return;
+            for (var i = mounts.Count - 1; i >= 0; i--)
+            {
+                if (mounts[i].InTransition && !inTransition) continue;
+                var mount = mounts[i];
+                mounts.RemoveAt(i);
+                mount.Dispose();
+            }
+            if (mounts.Count == 0) _below.Remove(rendered);
+        }
+
+        internal void DisposeBelow(ComponentFiber unmounted)
+        {
+            if (!_below.Remove(unmounted, out var mounts)) return;
+            foreach (var mount in mounts) mount.Dispose();
+        }
+
+        private void OnSettled()
+        {
+            if (_ctx.IsDisposed) return;
+            if (FiberExecutionContext.IsSet)
+            {
+                FiberExecutionContext.Hold(FiberExecutionContext.Request.Resolve, this, _ctx.BatchScheduler, this,
+                    static held => held.OnSettled());
+                return;
+            }
+            FiberExecutionContext.Enter(_ctx.BatchScheduler, _ctx, static ctx =>
+            {
+                FiberWorkLoop.CompleteParkedPass(ctx);
+                ctx.HeldUpdates.ReleaseSettled();
+            });
+        }
+    }
+
+    // The resources a component's Hooks.Use slots hold, with the ones it set aside by slot.
+    internal readonly record struct AsyncReads(
+        List<IFiberAsyncResource>? Slots, Dictionary<int, IFiberAsyncResource>? Stashed)
+    {
+        internal bool IsEmpty => Slots is not { Count: > 0 } && Stashed is not { Count: > 0 };
+
+        internal void BindTo(Action onCompleted)
+        {
+            if (Slots != null)
+            {
+                foreach (var read in Slots) read.OnCompleted = onCompleted;
+            }
+            if (Stashed == null) return;
+            foreach (var read in Stashed.Values) read.OnCompleted = onCompleted;
+        }
+
+        internal void Dispose()
+        {
+            if (Slots != null)
+            {
+                foreach (var read in Slots) read.Dispose();
+            }
+            if (Stashed == null) return;
+            foreach (var read in Stashed.Values) read.Dispose();
+        }
+    }
+
+    // A component a pass mounted, with where it is registered (ComponentRegistry.RegisterFiber).
+    internal readonly record struct MountedInPass(ComponentFiber Fiber, object? PositionKey, object Identity);
+}

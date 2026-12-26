@@ -64,6 +64,8 @@ namespace Velvet
             }
         }
 
+        internal void UnionWith(FiberLaneSet other) => _mask |= other._mask;
+
         internal readonly bool Contains(FiberUpdatePriority priority) => (_mask & (1 << (int)priority)) != 0;
 
         /// <summary>
@@ -456,6 +458,35 @@ namespace Velvet
             return ObjectIs.AreEqualObjects(typed.ResourceKey, key) ? typed : null;
         }
 
+        internal bool HoldsAsync(IFiberAsyncResource resource)
+            => AsyncSlots.Contains(resource) || _stashedAsync?.ContainsValue(resource) == true;
+
+        internal FiberLaneSet LanesOfScheduledUpdates()
+        {
+            var lanes = default(FiberLaneSet);
+            if (StateSlots == null) return lanes;
+            foreach (var slot in StateSlots) lanes.UnionWith(slot.LanesOfScheduledUpdates());
+            return lanes;
+        }
+
+        // Hands the resources over rather than dispose them, onCompleted taking the place of this fiber's callback.
+        internal AsyncReads TakeAsync(Action onCompleted)
+        {
+            var taken = new AsyncReads(
+                AsyncSlots.Count == 0 ? null : new List<IFiberAsyncResource>(AsyncSlots), _stashedAsync);
+            AsyncSlots.Clear();
+            _stashedAsync = null;
+            taken.BindTo(onCompleted);
+            return taken;
+        }
+
+        internal void AdoptAsync(AsyncReads reads)
+        {
+            reads.BindTo(AsyncResourceCompleted);
+            if (reads.Slots != null) AsyncSlots.AddRange(reads.Slots);
+            _stashedAsync = reads.Stashed;
+        }
+
         internal void DisposeAsyncSlots()
         {
             if (_stashedAsync != null)
@@ -502,7 +533,12 @@ namespace Velvet
         /// Cache field for the onCompleted callback of <see cref="Hooks.Use{T}"/> (Suspense) across re-renders,
         /// reducing GC allocations from per-render to once per fiber (zero-allocation design).
         /// </summary>
-        internal Action? AsyncResourceCompletedCallback;
+        private Action? _asyncResourceCompleted;
+
+        internal Action AsyncResourceCompleted => _asyncResourceCompleted ??= () =>
+        {
+            if (!IsDisposed) FiberRenderer.NotifyAsyncResourceCompleted(this);
+        };
 
         /// <summary>
         /// Per-call-position transition slots for <see cref="Hooks.UseTransition"/>. Each call gets its own
@@ -681,6 +717,7 @@ namespace Velvet
             {
                 return;
             }
+            UnsettleOnDiscard(EnrolledTransitionSlots);
             foreach (var slot in EnrolledTransitionSlots)
             {
                 slot.EnrolledFibers?.Remove(this);
@@ -768,9 +805,21 @@ namespace Velvet
             {
                 return;
             }
+            UnsettleOnDiscard(TransitionSlots);
             foreach (var slot in TransitionSlots)
             {
                 SettleIfNothingOutstanding(slot);
+            }
+        }
+
+        // A settle ahead of a wave's commit is part of the render, which a suspend can still give up.
+        private void UnsettleOnDiscard(List<HookTransitionSlot> slots)
+        {
+            var context = Reconciler?.Context;
+            if (context is not { WaveCanBeGivenUp: true }) return;
+            foreach (var slot in slots)
+            {
+                if (slot.IsPending || slot.HasQueuedWork) context.Pass.Undo.Add(slot.Checkpoint());
             }
         }
 
@@ -1408,7 +1457,6 @@ namespace Velvet
             _isStagingDependencies = true;
         }
 
-        // Promotes the settled attempt's reads to the committed list by swapping the two lists.
         // What a render of this fiber overwrites as it settles, put back by the returned call.
         internal Action CheckpointRender()
         {
@@ -1438,6 +1486,14 @@ namespace Velvet
             {
                 foreach (var slot in MemoValueSlots) restores.Add(slot.Checkpoint());
             }
+            if (DeferredValueSlots != null)
+            {
+                foreach (var slot in DeferredValueSlots) restores.Add(slot.Checkpoint());
+            }
+            if (OptimisticSlots != null)
+            {
+                foreach (var slot in OptimisticSlots) restores.Add(slot.Checkpoint());
+            }
             return () =>
             {
                 RenderCount = renderCount;
@@ -1450,6 +1506,28 @@ namespace Velvet
             };
         }
 
+        // What this boundary holds of the errors it caught, put back by the returned call.
+        internal Action CheckpointCatch()
+        {
+            var caught = CaughtError;
+            var (unreported, reportedFromCarry, remounts) = (CatchUnreported, CatchReportedFromCarry, RemountsFallback);
+            var earlier = CarriedEarlierCaptures == null ? null : new List<(Exception, ErrorInfo)>(CarriedEarlierCaptures);
+            var captures = PendingCaptures == null ? null : new List<(Exception, ErrorInfo, long)>(PendingCaptures);
+            var (held, reset, failure) = (HeldFallback, QueuedReset, FallbackReconcileFailure);
+            return () =>
+            {
+                CaughtError = caught;
+                (CatchUnreported, CatchReportedFromCarry, RemountsFallback) = (unreported, reportedFromCarry, remounts);
+                CarriedEarlierCaptures = earlier;
+                PendingCaptures = captures;
+                (HeldFallback, QueuedReset, FallbackReconcileFailure) = (held, reset, failure);
+                var owed = Reconciler!.Context.BoundariesOwedCaptures;
+                if (captures is not { Count: > 0 }) owed.Remove(this);
+                else if (!owed.Contains(this)) owed.Add(this);
+            };
+        }
+
+        // Promotes the settled attempt's reads to the committed list by swapping the two lists.
         internal void CommitStagedDependencies()
         {
             if (!_isStagingDependencies) return;

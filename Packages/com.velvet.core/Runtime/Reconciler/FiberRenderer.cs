@@ -101,7 +101,11 @@ namespace Velvet
         internal static void RenderMountedWork(ComponentFiber fiber, bool opensWave)
         {
             var context = fiber.Reconciler!.Context;
-            if (opensWave) FiberWave.Open(context);
+            if (opensWave)
+            {
+                FiberWave.Open(context);
+                context.Pass.Journal.RecordFirstRender(fiber);
+            }
             try
             {
                 try
@@ -176,6 +180,7 @@ namespace Velvet
                 throw new InvalidOperationException(
                     "FiberRenderer.SubsumeFiberIntoThisPass: fiber must already be mounted.");
             }
+            fiber.Reconciler?.Context.Pass.Journal.RecordLanes(fiber);
             fiber.OpenSubsumedRenderWindow();
             RenderAndReconcile(fiber, deferReconcile: true);
             // The render above can dispose this fiber, which nulls Reconciler — RenderAndReconcile's own
@@ -418,6 +423,8 @@ namespace Velvet
             fiber.SourceNode = null;
             fiber.SourceTree = null;
             fiber.PendingOldTree = null;
+            fiber.Reconciler?.Context.HeldUpdates.Forget(fiber);
+            fiber.Reconciler?.Context.CarriedReads.DisposeBelow(fiber);
             fiber.Reconciler?.Dispose();
             fiber.Reconciler = null;
 
@@ -753,8 +760,10 @@ namespace Velvet
         {
             var pass = fiber.Reconciler?.Context.Pass;
             if (pass == null) return;
-            if (frameBudgetMs > 0) pass.Discardable = true;
-            if (pass.Discardable) pass.Journal.RecordRender(fiber);
+            if (frameBudgetMs > 0 || fiber.Reconciler!.Context.WaveCanBeGivenUp) pass.Discardable = true;
+            if (!pass.Discardable) return;
+            pass.Journal.RecordRender(fiber);
+            if (fiber.CatchesErrors) pass.Journal.RecordCatch(fiber);
         }
 
         // The pass of the context, when this render is the outermost on it and so completes or drops it, or completes or
@@ -953,8 +962,7 @@ namespace Velvet
         {
             var context = fiber.Reconciler!.Context;
             var boundary = ComponentBoundarySearch.FindSuspenseBoundaryAbove(fiber);
-            if (boundary != null && transitionPass && !fiber.IsOffscreen
-                && !context.IsBoundaryShowingFallback(boundary))
+            if (boundary != null && KeepsItsPrimary(fiber, boundary, transitionPass))
             {
                 context.SuspendDeclinedByRevealedBoundary = true;
             }
@@ -987,16 +995,43 @@ namespace Velvet
             return false;
         }
 
+        // Called where a signal leaves the outermost walk of a wave: a signal SuspendPassOwner gives the wave up for
+        // has to do so ahead of what ends that walk (Reconciler.FinishTopLevelPass).
+        internal static void GiveUpTheWaveOf(ReconcilerContext context, ComponentFiber? owner)
+        {
+            if (!context.WaveCanBeGivenUp || owner == null || context.SuspensePrimaryDepth != 0) return;
+            var transitionPass = FiberWorkLoop.IsRenderingTransitionLane;
+            var boundary = ComponentBoundarySearch.FindSuspenseBoundaryAbove(owner);
+            if (boundary == null || context.SuspendDeclinedByRevealedBoundary
+                || KeepsItsPrimary(owner, boundary, transitionPass))
+            {
+                GiveUpTheWave(context, transitionPass);
+            }
+        }
+
+        private static bool KeepsItsPrimary(ComponentFiber owner, ComponentFiber boundary, bool transitionPass)
+            => transitionPass && !owner.IsOffscreen
+                && !owner.Reconciler!.Context.IsBoundaryShowingFallback(boundary);
+
+        private static void GiveUpTheWave(ReconcilerContext context, bool transitionPass)
+        {
+            if (context.SuspendDiscardsWave) return;
+            context.SuspendDiscardsWave = true;
+            context.SuspendedInTransition = transitionPass;
+        }
+
         private static void SuspendWithoutBoundary(ComponentFiber fiber, bool transitionPass)
         {
             var context = fiber.Reconciler!.Context;
-            fiber.SuspendedOn = context.SuspendingReader;
-            fiber.SuspendedInTransition = transitionPass;
-            if (!transitionPass) fiber.SuspendedUrgently = true;
-            if (context.WaveOpen)
+            if (context.WaveCanBeGivenUp)
             {
-                context.SuspendDiscardsWave = true;
-                context.SuspendedInWave.Add(fiber);
+                GiveUpTheWave(context, transitionPass);
+            }
+            else
+            {
+                fiber.SuspendedOn = context.SuspendingReader;
+                fiber.SuspendedInTransition = transitionPass;
+                if (!transitionPass) fiber.SuspendedUrgently = true;
             }
             if (context.SuspendDeclinedByRevealedBoundary)
             {
@@ -1017,7 +1052,6 @@ namespace Velvet
         // to reach it.
         private static void RetrySuspendedPasses(ComponentFiber fiber)
         {
-            fiber.Reconciler?.Context.ReleaseHeldUpdates();
             var retried = false;
             var retriedInTransition = false;
             for (var current = fiber; current != null; current = current.Parent)
@@ -1092,6 +1126,11 @@ namespace Velvet
             // A fiber a Suspense keeps offscreen records which one. Any other is searched from its parent, as React
             // takes the nearest Suspense above the component that suspended: a boundary this fiber renders itself
             // wraps its output, never its own read, and one whose fallback this fiber is in is passed over.
+            var held = fiber.Reconciler!.Context.HeldUpdates;
+            var retriesATransition = held.TransitionWaitsForAReadOf(fiber);
+            held.ReleaseSettled();
+            // The transition renders the value where it commits; a render here would show it ahead of that.
+            if (retriesATransition) return;
             var boundary = fiber.IsOffscreen
                 ? fiber.OffscreenUnder
                 : ComponentBoundarySearch.FindSuspenseBoundaryAbove(fiber);

@@ -117,6 +117,7 @@ namespace Velvet
             }
             catch (FiberSuspendSignal) when (_ctx.SuspensePrimaryDepth == 0)
             {
+                if (ChildListWrites.Undoable) _ctx.Pass.Unfinished.Add(element);
                 _ctx.ComponentRegistry.DiscardSuspendedMountUnder(element, _ctx.SuspendingReader);
                 throw;
             }

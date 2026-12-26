@@ -1,0 +1,240 @@
+using System;
+using System.Text.RegularExpressions;
+using System.Threading;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+using Velvet.TestUtilities;
+
+namespace Velvet.Tests
+{
+    /// <summary>
+    /// Pins what a render given up by a suspend no boundary catches leaves behind: nothing it did, the update waiting
+    /// for the read, and the resources its new components started, which the retry takes up.
+    /// </summary>
+    [TestFixture]
+    internal sealed class SuspendedRenderDiscardTests
+    {
+        // What the update itself and the wait it is put into move.
+        private static readonly string[] s_waiting =
+        {
+            "HeldUpdates", "_carriedReads", "SuspendingReader", "SuspendingRead", "SuspendedInTransition",
+            "NextCaughtErrorSequence", "NextCaptureSequence", "_firstCatch", "_isDirty", "Queue",
+            "LanesRequestedSinceReset", "TransitionPendingSince", "_immediateOrder", "_immediateSet", "_delayedOrder",
+            "_delayedEntries", "_delayedDue", "_drainBuffer", "_walk", "_pending", "_baseQueue", "ImmediateIntake",
+            "_immediateScheduled", "_unadmitted", "_admittedForNextPass", "_syncLaneQueued",
+        };
+
+        private static VelvetTaskCompletionSource<int> s_source;
+        private static CancellationToken s_token;
+        private static int s_starts;
+        private static StateUpdater<int> s_setTick;
+        private static StateUpdater<int> s_setOther;
+        private static TransitionStarter s_start;
+        private static ComponentContext<int> s_context;
+
+        private VisualElement _root;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _root = new VisualElement();
+            s_source = new VelvetTaskCompletionSource<int>();
+            s_context = new ComponentContext<int>(0);
+            s_starts = 0;
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+        }
+
+        [Test]
+        public void Given_AnUpdateOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
+            mounted.FlushEffectsForTest();
+            var context = mounted.Root.Reconciler.Context;
+            var snapshot = new ContextSnapshot(s_waiting);
+            var before = snapshot.Take(context, _root);
+
+            // Act
+            s_setTick.Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(ContextSnapshot.Difference(before, snapshot.Take(context, _root)), Is.Empty);
+        }
+
+        [Test]
+        public void Given_ATransitionOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
+            mounted.FlushEffectsForTest();
+            s_start.Invoke(() => s_setTick.Invoke(1));
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.FlushEffectsForTest();
+            var context = mounted.Root.Reconciler.Context;
+            var snapshot = new ContextSnapshot(s_waiting);
+            var before = snapshot.Take(context, _root);
+
+            // Act
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
+
+            // Assert
+            Assert.That(ContextSnapshot.Difference(before, snapshot.Take(context, _root)), Is.Empty);
+        }
+
+        [Test]
+        public void Given_AReaderAGivenUpRenderMounted_When_TheRetryMountsItAgain_Then_ItTakesUpTheResourceItStarted()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            s_setTick.Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            s_source.TrySetResult(5);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That($"{Texts()} starts={s_starts}", Is.EqualTo("host:1|read:5 starts=1"));
+        }
+
+        [Test]
+        public void Given_AReaderAGivenUpRenderMounted_When_ALaterRenderDoesWithoutIt_Then_ItsResourceIsCancelled()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            s_setTick.Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            s_setTick.Invoke(2);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That($"{Texts()} cancelled={s_token.IsCancellationRequested}", Is.EqualTo("host:2 cancelled=True"));
+        }
+
+        [Test]
+        public void Given_AReaderAGivenUpRenderMounted_When_TheTreeUnmounts_Then_ItsResourceIsCancelled()
+        {
+            // Arrange
+            var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            s_setTick.Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            var started = s_starts;
+
+            // Act
+            mounted.Dispose();
+
+            // Assert
+            Assert.That($"starts={started} cancelled={s_token.IsCancellationRequested}",
+                Is.EqualTo("starts=1 cancelled=True"));
+        }
+
+        [Test]
+        public void Given_AReaderAGivenUpTransitionMounted_When_AnUrgentRenderCommits_Then_ItsResourceIsKept()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
+            s_start.Invoke(() => s_setTick.Invoke(1));
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
+
+            // Act
+            s_setOther.Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That($"{Texts()} starts={s_starts} cancelled={s_token.IsCancellationRequested}",
+                Is.EqualTo("host:0 other starts=1 cancelled=False"));
+        }
+
+        private string Texts()
+            => string.Join("|", _root.Query<Label>().ToList().ConvertAll(static label => label.text));
+
+        [Component(Compiler = false)]
+        private static VNode HostRender()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            var (other, setOther) = Hooks.UseState(0);
+            var (_, start) = Hooks.UseTransition();
+            s_setTick = setTick;
+            s_setOther = setOther;
+            s_start = start;
+            return V.Div(children: new VNode[]
+            {
+                V.Label(text: $"host:{tick}{(other == 0 ? "" : " other")}"),
+                tick == 1 ? V.Component(ReaderRender, key: "reader") : null,
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ReaderRender()
+        {
+            var value = Hooks.Use<int>(token =>
+            {
+                s_starts++;
+                s_token = token;
+                return s_source.Task;
+            }, 1);
+            return V.Label(text: $"read:{value}");
+        }
+
+        [Component(Compiler = false)]
+        private static VNode AppRender()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            var (_, start) = Hooks.UseTransition();
+            s_setTick = setTick;
+            s_start = start;
+            return V.Provider(s_context, tick, new VNode[]
+            {
+                V.Div(className: tick == 0 ? "hover:opacity-50" : "first:opacity-50 hover:opacity-75"),
+                tick == 0 ? V.Component(CellRender, key: "removed") : null,
+                V.Component(HooksRender, key: "hooks"),
+                V.Div(children: new VNode[] { V.Component(ConsumerRender, key: "consumer") }),
+                V.ErrorBoundary(
+                    _ => V.Label(text: "caught"),
+                    new VNode[] { V.Component(ThrowerRender, tick, key: "thrower") }),
+                V.Suspense(
+                    fallback: V.Label(text: "loading"),
+                    children: new VNode[] { tick == 0 ? V.Component(CellRender, key: "cell") : V.Component(ReaderRender, key: "inner") }),
+                tick == 0 ? null : V.Div(children: new VNode[]
+                {
+                    V.Component(CellRender, key: "added"),
+                    V.Component(ReaderRender, key: "reader"),
+                }),
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode HooksRender()
+        {
+            var value = Hooks.UseContext(s_context);
+            var deferred = Hooks.UseDeferredValue(value);
+            var doubled = Hooks.UseMemo(() => value * 2, new object[] { value });
+            var callback = Hooks.UseCallback((Action)(() => { }), new object[] { value });
+            var id = Hooks.UseId();
+            Hooks.UseEffect((Func<Action>)(() => null), new object[] { value });
+            Hooks.UseLayoutEffect((Func<Action>)(() => null), new object[] { value });
+            Hooks.UseInsertionEffect((Func<Action>)(() => null), new object[] { callback });
+            return V.Label(text: $"{value}:{deferred}:{doubled}:{id.Length > 0}");
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ConsumerRender() => V.Label(text: $"consumer:{Hooks.UseContext(s_context)}");
+
+        [Component(Compiler = false)]
+        private static VNode ThrowerRender(int tick)
+            => tick == 0 ? V.Label(text: "fine") : throw new InvalidOperationException("thrown");
+
+        [Component(Compiler = false)]
+        private static VNode CellRender()
+        {
+            var (value, _) = Hooks.UseState(0);
+            Hooks.UseEffect((Func<Action>)(() => null), Array.Empty<object>());
+            return V.Label(text: $"cell {value}");
+        }
+    }
+}

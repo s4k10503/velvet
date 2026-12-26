@@ -344,6 +344,7 @@ namespace Velvet
             ComponentFiber fiber, ComponentFiber? throwingFiber, Exception exception, bool isRenderError)
         {
             var ctx = fiber.Reconciler!.Context;
+            ctx.Pass.Journal.RecordCatch(fiber);
             // Taken before the fallback is shown, which detaches what the failed output created, so that the
             // completions the fallback's own render queues stay out of it as well.
             var failedCompletions = ctx.CompletionsBelow(fiber);
@@ -490,6 +491,7 @@ namespace Velvet
         // the update that made the catch instead. What the swaps took waits with the held catch.
         internal static void HoldTheCatch(ComponentFiber boundary, BoundaryCaughtSignal caught)
         {
+            boundary.Reconciler!.Context.Pass.Journal.RecordCatch(boundary);
             boundary.CaughtError = (caught.Error, caught.Info);
             boundary.CatchUnreported = true;
             CaptureWhatTheSwapTookAgain(boundary);

@@ -996,6 +996,8 @@ namespace Velvet
             pass.Owners.Clear();
             pass.Ops.Clear();
             pass.Undo.Clear();
+            pass.Mounted.Clear();
+            pass.Unfinished.Clear();
             pass.ElementNodesBefore.Clear();
             pass.Discardable = false;
             pass.Patches.Clear();
@@ -1023,7 +1025,7 @@ namespace Velvet
         }
 
         // Ends a suspended pass without applying it: the live lists stay as the last commit left them, and the models
-        // of the containers it wrote are dropped to be read from them again. Returns the elements the pass inserted
+        // of the containers it wrote are dropped to be read from them again. Returns the elements the pass created
         // that no live list holds.
         internal static HashSet<VisualElement> Abandon(ReconcilePass pass)
         {
@@ -1031,6 +1033,10 @@ namespace Velvet
             foreach (var op in pass.Ops)
             {
                 if (op.Kind == ReconcilePass.OpKind.Insert && op.Child.hierarchy.parent == null) created.Add(op.Child);
+            }
+            foreach (var element in pass.Unfinished)
+            {
+                if (element.hierarchy.parent == null) created.Add(element);
             }
             var written = new List<VisualElement>(pass.PendingContainers.Keys);
             try
