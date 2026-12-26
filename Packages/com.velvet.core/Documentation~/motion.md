@@ -79,10 +79,10 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   Framer's `initial={false}` does; `transition: StyleTransitionConfig.None` does the same for a single Motion.
 - A `Tween` enter swaps to its `animate` pose, once any stagger has passed, at the first scheduler update after the
   panel has styled the element at its `initial` pose; a `Tween` exit of an element not yet styled waits the same way
-  for its exit-from pose. On an element styled before, an enter's `initial` pose and a preset exit's exit-from pose
-  take effect with no transition, as a CSS from-class does, and the transition starts from it. A variant exit, a
-  swap between `animate` labels, the enter replayed for a child re-added mid-exit, and an exit replacing an enter
-  that has not finished start from the pose the element shows; a label change made before an earlier one's swap ran
+  for its exit-from pose. On an element styled before, an enter's `initial` pose takes effect with no transition,
+  as a CSS from-class does, and the transition starts from it. A `Tween` exit under a preset or a variant, a swap
+  between `animate` labels, the enter replayed for a child re-added mid-exit, and a `Tween` exit replacing an enter
+  that has not finished start from the pose the element shows, on a driven clock too; a label change made before an earlier one's swap ran
   waits 16 ms, as that pose is not yet on screen. A panel that updates its scheduler without styling the element has
   it styled 16 ms of the panel's clock after the stagger, ahead of the swap. A play on an element with a transition
   still running goes on from the value it has reached.

@@ -70,9 +70,10 @@ namespace Velvet
 
         private readonly Dictionary<VisualElement, PendingAnimation> _pendingExits = new();
         private readonly Dictionary<VisualElement, PendingAnimation> _pendingEnters = new();
-        // Elements whose enter CancelEnter stopped unfinished: the PlayExit that replaces it goes on from what the
-        // element shows. A play's self-cancel goes through CancelPending and leaves no mark.
-        private readonly HashSet<VisualElement> _interruptedEnters = new();
+        // Elements whose enter CancelEnter stopped unfinished, with what a driven one drew: the PlayExit that replaces
+        // it goes on from there, and the cancel drops the values a driver wrote. A play's self-cancel goes through
+        // CancelPending and leaves no mark.
+        private readonly Dictionary<VisualElement, MotionDrawnValues?> _interruptedEnters = new();
         // The Spring and Bezier plays CancelPlay stopped at their starting values, kept until ReleaseHeld.
         private readonly Dictionary<VisualElement, PendingAnimation> _held = new();
         // Scoped to this scheduler instance so a leaked or double-returned rent stays contained to it instead
@@ -414,6 +415,41 @@ namespace Velvet
             }
         }
 
+        // Whether an exit goes on from what its element shows, as a variant's, a preset's and one replacing an
+        // unfinished enter do: a preset's from-class names the pose the element is assumed to rest at, and Framer's
+        // exit starts from the value it has. startsFrom: what a driven tween continues from in place of its from-pose.
+        private bool ReadExitStart(VisualElement element, StyleTransitionConfig config, bool variant,
+            out MotionDrawnValues? startsFrom)
+        {
+            var interrupted = _interruptedEnters.Remove(element, out var drawnByEnter);
+            var preset = MotionPresetClasses.Covers(config.ExitFromClasses);
+            startsFrom = drawnByEnter ?? (preset || interrupted ? OnScreen(element) : null);
+            return interrupted || variant || preset;
+        }
+
+        // The values a driven exit continues from where no driver drew them, null before a style pass has given
+        // the element any.
+        private static MotionDrawnValues? OnScreen(VisualElement element)
+        {
+            if (StyleInitialized(element) != true)
+            {
+                return null;
+            }
+            var style = element.resolvedStyle;
+            var translate = style.translate;
+            var scale = style.scale.value;
+            return new MotionDrawnValues
+            {
+                Opacity = (style.opacity, 0f),
+                TranslateX = (translate.x, 0f),
+                TranslateY = (translate.y, 0f),
+                TranslateXUnit = LengthUnit.Pixel,
+                TranslateYUnit = LengthUnit.Pixel,
+                Scale = (scale.x, 0f),
+                ScaleY = (scale.y, 0f),
+            };
+        }
+
         // A label change before an earlier one's swap ran starts from that one's pose, which the element has not shown.
         private bool SwapStillAhead(VisualElement element)
             => _pendingEnters.TryGetValue(element, out var pending) && pending.SwapAhead;
@@ -579,7 +615,7 @@ namespace Velvet
                 return;
             }
 
-            var enterInterrupted = _interruptedEnters.Remove(element);
+            var goesOnFromShown = ReadExitStart(element, config, restoreFromOnCancel, out var startsFrom);
             var play = new VariantPlay
             {
                 Element = element,
@@ -597,6 +633,8 @@ namespace Velvet
                 Easing = ExitEasingOf(config),
                 DurationSec = config.DurationSec,
                 PerValueDefaults = config.PerValueDefaults,
+                // Read by a driven tween alone: UI Toolkit's transition goes on from what the element shows.
+                Shown = startsFrom,
             };
 
             // A spring landing at once takes the zero-duration path below.
@@ -650,9 +688,8 @@ namespace Velvet
                 PropertyOverrides = restoreFromOnCancel ? config.PropertyOverrides : null, OrchestrationSec = additionalDelaySec - waitSec,
                 Repeat = config.PlayedRepeat,
             }, out var timing);
-            // A preset exit's from-pose takes effect with no transition, as a CSS from-class does, while a variant
-            // exit goes on from what the element shows, as Framer's does.
-            StyleFromPoseAfresh(element, enterInterrupted || restoreFromOnCancel, fromClasses.Length != 0);
+            // A from-pose ReadExitStart does not keep takes effect with no transition, as a CSS from-class does.
+            StyleFromPoseAfresh(element, goesOnFromShown, fromClasses.Length != 0);
             StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Exit, Context,
                 realiseInline: !restoreFromOnCancel);
 
@@ -1062,7 +1099,8 @@ namespace Velvet
         // What a driven play starts from in place of the values it reads off the element. A variant enter
         // interrupting a spring or bezier play where no context was read starts from the values that play drew, as a
         // spring's does (StartSpringVariant). A classic preset enter's from-classes are its own start, which Framer,
-        // having no such enter, has nothing to say about; one replayed over a cancelled exit is handed that exit's.
+        // having no such enter, has nothing to say about; one replayed over a cancelled exit is handed that exit's, and
+        // an exit is handed what PlayExit read.
         private MotionDrawnValues? ContinuedValues(in VariantPlay play, MotionSlotContext? context, bool removesToClasses)
             => play.Shown
                 ?? (context == null && !play.IsExit && !removesToClasses
@@ -1765,9 +1803,9 @@ namespace Velvet
         // Cancels the enter animation on the given element and removes the applied CSS classes and inline styles.
         public void CancelEnter(VisualElement element)
         {
-            if (_pendingEnters.ContainsKey(element))
+            if (_pendingEnters.TryGetValue(element, out var pending))
             {
-                _interruptedEnters.Add(element);
+                _interruptedEnters[element] = Drawn(pending);
             }
             CancelPending(_pendingEnters, element);
         }
