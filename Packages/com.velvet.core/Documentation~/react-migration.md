@@ -1656,6 +1656,6 @@ Since concrete API names stay in sync more easily with the implementation, refer
 
 ## Appendix: Policy on Aligning with React Behavior
 
-The [package README's design philosophy](https://github.com/s4k10503/velvet/blob/main/Packages/com.velvet.core/README.md#design-philosophy) states the policy.
+[Design philosophy](design-philosophy.md) states the policy.
 
 The differences this guide keeps from React are documented inline above. Where the tables list a Velvet-only addition — the `keySelector` `V.List` takes, the factory `V.When` takes — it sits beside the plain C# counterpart rather than replacing it.

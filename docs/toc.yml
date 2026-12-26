@@ -5,6 +5,8 @@
   items:
     - name: Overview
       href: guides/README.md
+    - name: Design philosophy
+      href: guides/design-philosophy.md
     - name: Setup
       href: guides/setup.md
     - name: React → Velvet migration
