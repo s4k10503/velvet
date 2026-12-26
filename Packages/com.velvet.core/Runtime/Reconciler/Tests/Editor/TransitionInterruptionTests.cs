@@ -135,7 +135,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AParkedTransition_When_TheDelayedTierReachesAComponentWithAHeldUpdate_Then_TheUpdateStaysHeld()
+        public void Given_AParkedTransition_When_ASecondTransitionAndAnUpdateFollow_Then_TheUpdateRendersWithThem()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(AppRender));
@@ -147,8 +147,9 @@ namespace Velvet.Tests
             // Act
             mounted.GetSchedulerForTest().DrainDelayedForTest();
 
-            // Assert — null where the slice did not park
-            Assert.That(parked ? Text("other") : null, Is.EqualTo("0:True"));
+            // Assert — null where the slice did not park. The second startTransition's isPending render drops the
+            // parked render, so React has nothing left to hold the update behind and the drain renders it.
+            Assert.That(parked ? Text("other") : null, Is.EqualTo("1:False"));
         }
 
         // GREEN_ON_BASE(characterization): the base held nothing back. Dropping the ParkedPassSuspended term from
@@ -261,7 +262,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AParkedTransition_When_ItsComponentsNextTransitionComesDue_Then_TheParkedRenderIsNotForced()
+        public void Given_AParkedTransition_When_ItsComponentsNextTransitionComesDue_Then_BothTransitionsCommitTogether()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(AppRender));
@@ -273,8 +274,9 @@ namespace Velvet.Tests
             // Act
             mounted.GetSchedulerForTest().DrainDelayedForTest();
 
-            // Assert — null where the slice did not park
-            Assert.That(parked ? LastRow() : null, Is.EqualTo("8-0"));
+            // Assert — null where the slice did not park. The second startTransition's isPending render is sync-lane
+            // work, which makes React drop the render in progress and render the entangled transitions as one.
+            Assert.That(parked ? LastRow() : null, Is.EqualTo("8-2"));
         }
 
         [Test]

@@ -544,7 +544,8 @@ namespace Velvet
             if (fiber.IsBeingDeleted) return;
             if (!fiber.IsDirty)
             {
-                fiber.SettleTransitionPending();
+                // The commit that completes a parked render settles what it was rendering.
+                if (fiber.Reconciler?.HasPendingWork != true) fiber.SettleTransitionPending();
                 return;
             }
 

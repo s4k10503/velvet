@@ -129,6 +129,21 @@ namespace Velvet.Tests
             Assert.That(Rows(), Is.EqualTo(GrownRowCount - 1));
         }
 
+        [Test]
+        public void Given_AParkedTransition_When_ItsComponentIsFlushedAgain_Then_ItStaysPending()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(AppRender));
+            QueueRowsTransition(mounted);
+            s_rows.FlushStateWithTinyBudgetForTest();
+
+            // Act — a flush of the clean component, whose render has not committed
+            FiberWorkLoop.FlushState(s_rows);
+
+            // Assert — false where the slice did not park
+            Assert.That(s_rows.HasPendingReconcileWorkForTest() && s_rows.IsTransitionPending, Is.True);
+        }
+
         private static void QueueRowsTransition(MountedTree mounted)
         {
             s_startRows.Invoke(() => s_setRows.Invoke(1));

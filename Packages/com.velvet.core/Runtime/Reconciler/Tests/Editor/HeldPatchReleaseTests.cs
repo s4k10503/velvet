@@ -122,13 +122,15 @@ namespace Velvet.Tests
             s_portalInRow0 = true;
             using var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
             LogAssert.Expect(LogType.Warning, new Regex(NoSuspenseBoundary));
-            var parked = ParkFirstList() && s_readerRenders > 0;
+            var parked = ParkFirstList();
+            s_listFibers["a"].DrainTimeSlicedReconcileForTest();
+            var suspended = s_readerRenders > 0;
 
             // Act
             ResolveAndComplete(mounted);
 
             // Assert — null where the first slice did not park after patching the row or its Portal did not suspend
-            Assert.That(parked ? RowText("a0") : null, Is.EqualTo("a0:1"));
+            Assert.That(parked && suspended ? RowText("a0") : null, Is.EqualTo("a0:1"));
         }
 
         [Test]

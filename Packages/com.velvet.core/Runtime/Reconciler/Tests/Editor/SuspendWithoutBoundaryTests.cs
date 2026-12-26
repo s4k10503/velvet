@@ -1353,8 +1353,8 @@ namespace Velvet.Tests
         [Test]
         public void Given_AParkedPassWhoseMountedPortalChildSuspendsWithNoBoundary_When_TheResourceResolves_Then_TheHostHoldsEachRowOnceAndThePortalHoldsTheChild()
         {
-            // Arrange — the budget runs out after the Portal row, so the pass parks with the rows behind it unplaced
-            // while the drain at its end mounts the Portal
+            // Arrange — the budget runs out after the Portal row, and the drain that mounts the Portal follows the
+            // last slice
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             s_portalTarget = new VisualElement { name = "portal-target" };
             s_sourceA = new VelvetTaskCompletionSource<int>();
@@ -1364,6 +1364,7 @@ namespace Velvet.Tests
             fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             fiber.FlushStateWithTinyBudgetForTest();
             var parked = fiber.HasPendingReconcileWorkForTest();
+            fiber.DrainTimeSlicedReconcileForTest();
 
             // Act
             s_sourceA.TrySetResult(5);
@@ -1372,7 +1373,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That((parked, _root.childCount, NamesOf(s_portalTarget)), Is.EqualTo((true, 41, "child:5")),
-                "The retry diffs from the tree whose rows the parked pass placed and resumes, rather than placing them again");
+                "The retry diffs from the tree whose rows the parked pass placed, rather than placing them again");
         }
 
         [Test]

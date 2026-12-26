@@ -11,10 +11,8 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Pins what a transition's time-sliced pass does when the Portal it mounts suspends with no Suspense above
-    /// it, in the two places that happen: the first slice, whose walk parks with rows still to place, and a later
-    /// slice that parks again before the drain at its end suspends. The parked pass waits for the retry the
-    /// resolve asks for rather than resuming, and that retry's commit is the one that takes <c>isPending</c> down
-    /// and runs the pass's effects, once.
+    /// it, with the Portal's row early or late in the list. The retry the resolve asks for is the commit that takes
+    /// <c>isPending</c> down, and the pass's effects run once.
     /// </summary>
     [TestFixture]
     internal sealed class ParkedTransitionPassSuspendTests
@@ -139,17 +137,17 @@ namespace Velvet.Tests
                 "A component mounted by slices that parked before the suspend runs its effect with the retry's commit, once");
         }
 
-        // The first slice's budget runs out after the Portal row, so its drain mounts the Portal with the rows
-        // behind it unplaced.
+        // The first slice parks behind the Portal row. The Portal mounts where the slices have rendered the whole
+        // list and commit it, so the last slice is the one that suspends.
         private MountedTree MountAndSuspendInTheFirstSlice()
         {
             var mounted = MountAndStartTheTransition(PortalInTheFirstSlice);
             s_fiber.FlushStateWithTinyBudgetForTest();
+            s_fiber.DrainTimeSlicedReconcileForTest();
             return mounted;
         }
 
-        // The Portal is the twenty-first row, so a slice that has placed it parks with rows behind it, and the
-        // drain at the end of that slice is the one that suspends.
+        // The Portal is the twenty-first row, so the slices park behind it too before the last one suspends.
         private MountedTree MountAndSuspendInALaterSlice()
         {
             var mounted = MountAndStartTheTransition(PortalInALaterSlice);
