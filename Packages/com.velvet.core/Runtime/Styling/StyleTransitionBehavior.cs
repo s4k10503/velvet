@@ -301,11 +301,14 @@ namespace Velvet
         /// </summary>
         internal static void FollowInputBox(VisualElement element)
         {
-            if (StyleInputBoxSurface.IsControl(element) && StyleInputBoxSurface.TryGetBox(element, out var box))
+            if (InputBoxOf(element) is { } box)
             {
                 FollowPasses(box);
             }
         }
+
+        private static VisualElement? InputBoxOf(VisualElement element)
+            => StyleInputBoxSurface.IsControl(element) && StyleInputBoxSurface.TryGetBox(element, out var box) ? box : null;
 
         /// <summary>
         /// The element is torn down (FiberElementCleaner), its field's input box with it, so a pooled element carries
@@ -314,7 +317,7 @@ namespace Velvet
         internal static void Unwatch(VisualElement element)
         {
             Forget(element);
-            if (StyleInputBoxSurface.IsControl(element) && StyleInputBoxSurface.TryGetBox(element, out var box))
+            if (InputBoxOf(element) is { } box)
             {
                 Forget(box);
             }
