@@ -49,82 +49,87 @@ namespace Velvet
             => ((b.x - a.x) * (point.y - a.y)) - ((b.y - a.y) * (point.x - a.x));
     }
 
-    internal sealed class SkewPickElement : VisualElement, ISkewPickTarget, IRadiusFitHost
+    // Each class has the name of the primitive it stands for: a type selector, in a stylesheet or in Animate, is
+    // compared with the simple name of the element's own class. PrimitiveTypeSelectorPanelTests holds it.
+    internal static class SkewPick
     {
-        public SkewPickRegion? PickRegion { get; set; }
-
-        public bool RadiusFitWatches { get; set; }
-
-        public override bool ContainsPoint(Vector2 localPoint)
-            => PickRegion != null ? PickRegion.Contains(this, localPoint) : base.ContainsPoint(localPoint);
-
-        [EventInterest(typeof(GeometryChangedEvent), typeof(CustomStyleResolvedEvent))]
-        protected override void HandleEventBubbleUp(EventBase evt)
+        internal sealed class VisualElement : UnityEngine.UIElements.VisualElement, ISkewPickTarget, IRadiusFitHost
         {
-            CornerRadiusFit.OnHostEvent(this, evt);
-        }
-    }
+            public SkewPickRegion? PickRegion { get; set; }
 
-    internal sealed class SkewPickButton : Button, ISkewPickTarget, ILineBoxed, IRadiusFitHost
-    {
-        private TextLineBox? _lineBox;
-        private TextLineBox.BaseMeasure? _baseMeasure;
+            public bool RadiusFitWatches { get; set; }
 
-        public TextLineBox LineBox => _lineBox ??= new TextLineBox(this, centred: true);
+            public override bool ContainsPoint(Vector2 localPoint)
+                => PickRegion != null ? PickRegion.Contains(this, localPoint) : base.ContainsPoint(localPoint);
 
-        public SkewPickRegion? PickRegion { get; set; }
-
-        public bool RadiusFitWatches { get; set; }
-
-        public override bool ContainsPoint(Vector2 localPoint)
-            => PickRegion != null ? PickRegion.Contains(this, localPoint) : base.ContainsPoint(localPoint);
-
-        protected override Vector2 DoMeasure(float desiredWidth, MeasureMode widthMode, float desiredHeight, MeasureMode heightMode)
-            => LineBox.Measure(desiredWidth, widthMode, desiredHeight, heightMode, _baseMeasure ??= base.DoMeasure);
-
-        [EventInterest(typeof(GeometryChangedEvent), typeof(CustomStyleResolvedEvent))]
-        protected override void HandleEventBubbleUp(EventBase evt)
-        {
-            base.HandleEventBubbleUp(evt);
-            if (evt.target == this)
+            [EventInterest(typeof(GeometryChangedEvent), typeof(CustomStyleResolvedEvent))]
+            protected override void HandleEventBubbleUp(EventBase evt)
             {
-                _lineBox?.Handle(evt);
                 CornerRadiusFit.OnHostEvent(this, evt);
             }
         }
-    }
 
-    internal sealed class SkewPickLabel : Label, ISkewPickTarget, ILineBoxed, IRadiusFitHost
-    {
-        public SkewPickLabel(string text)
-            : base(text)
+        internal sealed class Button : UnityEngine.UIElements.Button, ISkewPickTarget, ILineBoxed, IRadiusFitHost
         {
+            private TextLineBox? _lineBox;
+            private TextLineBox.BaseMeasure? _baseMeasure;
+
+            public TextLineBox LineBox => _lineBox ??= new TextLineBox(this, centred: true);
+
+            public SkewPickRegion? PickRegion { get; set; }
+
+            public bool RadiusFitWatches { get; set; }
+
+            public override bool ContainsPoint(Vector2 localPoint)
+                => PickRegion != null ? PickRegion.Contains(this, localPoint) : base.ContainsPoint(localPoint);
+
+            protected override Vector2 DoMeasure(float desiredWidth, MeasureMode widthMode, float desiredHeight, MeasureMode heightMode)
+                => LineBox.Measure(desiredWidth, widthMode, desiredHeight, heightMode, _baseMeasure ??= base.DoMeasure);
+
+            [EventInterest(typeof(GeometryChangedEvent), typeof(CustomStyleResolvedEvent))]
+            protected override void HandleEventBubbleUp(EventBase evt)
+            {
+                base.HandleEventBubbleUp(evt);
+                if (evt.target == this)
+                {
+                    _lineBox?.Handle(evt);
+                    CornerRadiusFit.OnHostEvent(this, evt);
+                }
+            }
         }
 
-        private TextLineBox? _lineBox;
-        private TextLineBox.BaseMeasure? _baseMeasure;
-
-        public TextLineBox LineBox => _lineBox ??= new TextLineBox(this, centred: false);
-
-        public SkewPickRegion? PickRegion { get; set; }
-
-        public bool RadiusFitWatches { get; set; }
-
-        public override bool ContainsPoint(Vector2 localPoint)
-            => PickRegion != null ? PickRegion.Contains(this, localPoint) : base.ContainsPoint(localPoint);
-
-        protected override Vector2 DoMeasure(float desiredWidth, MeasureMode widthMode, float desiredHeight, MeasureMode heightMode)
-            => LineBox.Measure(desiredWidth, widthMode, desiredHeight, heightMode, _baseMeasure ??= base.DoMeasure);
-
-        // Same hand-over as SkewPickButton's.
-        [EventInterest(typeof(GeometryChangedEvent), typeof(CustomStyleResolvedEvent))]
-        protected override void HandleEventBubbleUp(EventBase evt)
+        internal sealed class Label : UnityEngine.UIElements.Label, ISkewPickTarget, ILineBoxed, IRadiusFitHost
         {
-            base.HandleEventBubbleUp(evt);
-            if (evt.target == this)
+            public Label(string text)
+                : base(text)
             {
-                _lineBox?.Handle(evt);
-                CornerRadiusFit.OnHostEvent(this, evt);
+            }
+
+            private TextLineBox? _lineBox;
+            private TextLineBox.BaseMeasure? _baseMeasure;
+
+            public TextLineBox LineBox => _lineBox ??= new TextLineBox(this, centred: false);
+
+            public SkewPickRegion? PickRegion { get; set; }
+
+            public bool RadiusFitWatches { get; set; }
+
+            public override bool ContainsPoint(Vector2 localPoint)
+                => PickRegion != null ? PickRegion.Contains(this, localPoint) : base.ContainsPoint(localPoint);
+
+            protected override Vector2 DoMeasure(float desiredWidth, MeasureMode widthMode, float desiredHeight, MeasureMode heightMode)
+                => LineBox.Measure(desiredWidth, widthMode, desiredHeight, heightMode, _baseMeasure ??= base.DoMeasure);
+
+            // Same hand-over as Button's.
+            [EventInterest(typeof(GeometryChangedEvent), typeof(CustomStyleResolvedEvent))]
+            protected override void HandleEventBubbleUp(EventBase evt)
+            {
+                base.HandleEventBubbleUp(evt);
+                if (evt.target == this)
+                {
+                    _lineBox?.Handle(evt);
+                    CornerRadiusFit.OnHostEvent(this, evt);
+                }
             }
         }
     }

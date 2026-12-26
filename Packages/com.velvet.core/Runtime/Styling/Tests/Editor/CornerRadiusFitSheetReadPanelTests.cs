@@ -150,7 +150,7 @@ namespace Velvet.Tests
         public void Given_AnElementOnAPanelHoldingNoRadius_When_AClassIsWrittenThroughVelvet_Then_TheFitDoesNotWatchIt()
         {
             // Arrange
-            var element = new SkewPickElement();
+            var element = new SkewPick.VisualElement();
             _window.rootVisualElement.Add(element);
 
             // Act
@@ -166,7 +166,7 @@ namespace Velvet.Tests
         public void Given_AnElementOnAPanelHoldingAZeroInlineRadius_When_AClassIsWrittenThroughVelvet_Then_TheFitDoesNotWatchIt()
         {
             // Arrange
-            var element = new SkewPickElement();
+            var element = new SkewPick.VisualElement();
             element.style.borderBottomLeftRadius = 0f;
             _window.rootVisualElement.Add(element);
 

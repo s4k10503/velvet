@@ -173,5 +173,23 @@ namespace Velvet.Tests
             // Assert
             Assert.That(string.Join("+", matched), Is.EqualTo("label"));
         }
+
+        [Test]
+        public void Given_AMountedTree_When_ASelectorNamesThePrimitivesTypes_Then_TheElementsTheFactoriesCreatedMatch()
+        {
+            // Arrange
+            var scope = new VisualElement();
+            using var mounted = V.Mount(scope, V.Div(name: "box", children: new VNode[]
+            {
+                V.Button(name: "button", children: new VNode[] { V.Label(name: "label") }),
+            }));
+
+            // Act
+            var matched = new[] { "VisualElement", "Button", "Button Label" }
+                .Select(selector => string.Join("+", AnimateSelector.Resolve(scope, selector).Select(e => e.name)));
+
+            // Assert
+            Assert.That(string.Join("|", matched), Is.EqualTo("box|button|label"));
+        }
     }
 }
