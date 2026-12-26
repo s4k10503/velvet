@@ -1,0 +1,46 @@
+{
+ "detail": "EditMode: 4 failed: Given_AnElementInEverySideTable_When_ItIsTornDown_Then_NoneStillHoldsIt, Given_AnElementInTwoTables_When_OneEntryIsRemoved_Then_TeardownStillDropsTheOther, Given_AnEntryWrittenByAdd_When_ItsElementIsTornDown_Then_TheTableDropsIt",
+ "file": "6c70a269748b3dfe1e8147d2cc974f3c6685a302ecf4e43a051f2066e1043e2d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ElementSideTableSweepTests.Given_AnElementInEverySideTable_When_ItIsTornDown_Then_NoneStillHoldsIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ElementSideTableSweepTests.cs": "94e042d2f858e6e3643d942a622ee19d3288b1bef6adcad3471211269a4d99a7"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ElementSideTableSweepTests.Given_AnElementInTwoTables_When_OneEntryIsRemoved_Then_TeardownStillDropsTheOther",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ElementSideTableSweepTests.cs": "94e042d2f858e6e3643d942a622ee19d3288b1bef6adcad3471211269a4d99a7"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ElementSideTableSweepTests.Given_AnEntryWrittenByAdd_When_ItsElementIsTornDown_Then_TheTableDropsIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ElementSideTableSweepTests.cs": "94e042d2f858e6e3643d942a622ee19d3288b1bef6adcad3471211269a4d99a7"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ElementSideTableSweepTests.Given_AnEntryWrittenByTryAdd_When_ItsElementIsTornDown_Then_TheTableDropsIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ElementSideTableSweepTests.cs": "94e042d2f858e6e3643d942a622ee19d3288b1bef6adcad3471211269a4d99a7"
+   }
+  }
+ ],
+ "measured_by": "51909110173",
+ "mutant": {
+  "after": ";",
+  "before": "_owner = owner;",
+  "column": 12,
+  "line": 134,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ElementSideTable.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "51d0568c4a9901a92448458f90260cd81f0f51153efc00fac7ecdd9c320f20b9",
+ "verdict": "killed"
+}

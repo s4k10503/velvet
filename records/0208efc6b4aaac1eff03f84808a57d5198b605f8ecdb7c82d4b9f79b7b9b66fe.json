@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "5bde3393b134c96a3d63857143fbb3057a60d6525aa0050b60e1062073af8b61",
+ "killers": [],
+ "measured_by": "51909110173",
+ "mutant": {
+  "after": "<=",
+  "before": "<",
+  "column": 28,
+  "line": 139,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DeletionCommit.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "51d0568c4a9901a92448458f90260cd81f0f51153efc00fac7ecdd9c320f20b9",
+ "verdict": "survived"
+}

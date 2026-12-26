@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "059342832b5274ed28d63e8f3adc4e808666fa0058a57a42dad931bea903ff06",
+ "killers": [],
+ "measured_by": "51909110173",
+ "mutant": {
+  "after": ";",
+  "before": "_deferredDisposals.Add(wrapperFiber);",
+  "column": 20,
+  "line": 998,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentRegistry.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "51d0568c4a9901a92448458f90260cd81f0f51153efc00fac7ecdd9c320f20b9",
+ "verdict": "survived"
+}

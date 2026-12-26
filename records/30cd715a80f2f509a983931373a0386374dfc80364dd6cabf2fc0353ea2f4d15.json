@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "277110ecd41597f679a3285e1f5e8c07bd75a3b741cde47290a503ca9e05ea17",
+ "killers": [],
+ "measured_by": "51909110173",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 66,
+  "line": 553,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberFontScope.cs",
+  "shadowed": [
+   "literal"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "51d0568c4a9901a92448458f90260cd81f0f51153efc00fac7ecdd9c320f20b9",
+ "verdict": "survived"
+}
