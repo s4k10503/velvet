@@ -1186,6 +1186,7 @@ namespace Velvet.Tests
         {
             // Arrange — added after the first render, so its mount enter plays and strips it to its initial pose.
             // Inside an element, the Motion is not the ghost's first element, which the removal cancels anyway.
+            VelvetStyleUtilities.AttachTo(Root);
             using var mounted = MountSettled("element", string.Empty);
             using var keys = s_keyStore;
             keys.Set("a");

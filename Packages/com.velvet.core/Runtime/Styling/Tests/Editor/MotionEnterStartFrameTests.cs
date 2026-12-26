@@ -1072,7 +1072,8 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base's child drifts to its resting pose on its own while it waits.
         // Drop `StyleAnimationClassUtils.RemoveClasses(element, pending.ToClasses, keptClasses, Context)` from
-        // CancelPending and this reddens: the child keeps the exit's classes.
+        // CancelPending and the first two cases redden: the child keeps the exit's classes. The last one's pose is inline
+        // values, which FiberNodePatcher.RestoreInlineAfterExit writes back.
         [TestCase("preset", 1f)]
         [TestCase("variant", 1f)]
         [TestCase("inline", 0.9f)]
