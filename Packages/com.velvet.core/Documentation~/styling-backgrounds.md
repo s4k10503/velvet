@@ -53,8 +53,10 @@ such as `em` or `vw`, is measured on the element and again when what it measures
 `bg-[center_top]`); a bare `0` is not read as a length there. Tailwind's custom-property forms are read, `bg-position-(<custom-property>)` and
 `bg-position-[var(…)]` among them.
 
-A math function mixing a percentage with a length (`calc(50%+10px)`) is declined, and a declined class
-writes nothing.
+A percentage, alone or in a math function, is of the box less the image, as CSS takes it: in a 200px box
+showing a 40px image, `bg-position-[calc(50%+10px)]` places the image 90px from the left. A math function
+mixing a percentage with a length is measured on the element like an `em` offset, and again when the box,
+the image, its `background-size` or a `round` repeat changes. A declined class writes nothing.
 
 While a pan animation holds an axis, a position class added or removed takes effect on that axis when the
 animation ends. An important one (`!bg-position-[…]`) takes effect at once, and the pan writes no position
