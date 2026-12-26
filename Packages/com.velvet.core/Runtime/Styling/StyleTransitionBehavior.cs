@@ -49,6 +49,34 @@ namespace Velvet
             "-unity-slice-type", "-unity-text-align", "-unity-text-overflow-position", "white-space", "-unity-font",
         };
 
+        // The bundled longhands UI Toolkit does not animate. Declared ahead of Transitioned, whose initializer reads it.
+        private static readonly string[] s_unanimated =
+        {
+            "-unity-editor-text-rendering-mode", "-unity-text-auto-size", "-unity-text-generator", "cursor", "display",
+            "transition-delay", "transition-duration", "transition-property", "transition-timing-function",
+        };
+
+        /// <summary>
+        /// The bundled longhands a transition carries from one value to the other, or holds until its delay has passed:
+        /// those UI Toolkit animates less <see cref="LandedAtOnce"/>. TransitionLandedAtOnceSetTests derives the set
+        /// from the engine and fails when this one differs.
+        /// </summary>
+        internal static readonly StyleLonghandSet Transitioned = TransitionedLonghands();
+
+        private static StyleLonghandSet TransitionedLonghands()
+        {
+            var set = StyleLonghandSet.Empty;
+            for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
+            {
+                var name = StyleUtilityProperties.UssName((StyleLonghand)i);
+                if (Array.IndexOf(LandedAtOnce, name) < 0 && Array.IndexOf(s_unanimated, name) < 0)
+                {
+                    set = set.Union(StyleLonghandSet.Of((StyleLonghand)i));
+                }
+            }
+            return set;
+        }
+
         // Cancelled only where StyleFontTransition finds nothing to interpolate.
         private static readonly string[] s_fontFaces = { "-unity-font-definition", "-unity-font-style" };
 

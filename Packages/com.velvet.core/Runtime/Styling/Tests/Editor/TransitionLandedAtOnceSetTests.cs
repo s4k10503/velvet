@@ -11,7 +11,8 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Pins <c>StyleTransitionBehavior.LandedAtOnce</c> to the longhands UI Toolkit only switches partway through a
-    /// transition, read from the engine itself.
+    /// transition, and <c>StyleTransitionBehavior.Transitioned</c> to the bundled ones it animates less those, read from
+    /// the engine itself.
     /// </summary>
     internal sealed class TransitionLandedAtOnceSetTests : PanelTestBase
     {
@@ -84,6 +85,26 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Sorted(StyleTransitionBehavior.LandedAtOnce), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Given_TheBundledLonghandsTheEngineAnimates_When_ThoseLandedAtOnceAreSetAside_Then_TheRestAreTransitioned()
+        {
+            // Arrange
+            var util = typeof(VisualElement).Assembly
+                .GetType("UnityEngine.UIElements.StyleSheets.StylePropertyUtil", throwOnError: true);
+            var names = (IDictionary)util.GetField("s_IdToName", Internal)!.GetValue(null);
+            var animated = ((IEnumerable)util.GetField("s_AnimatableProperties", Internal)!.GetValue(null))
+                .Cast<object>().Select(id => (string)names[id]).ToHashSet(StringComparer.Ordinal);
+            var bundled = Enum.GetValues(typeof(StyleLonghand)).Cast<StyleLonghand>().ToArray();
+
+            // Act
+            var expected = Sorted(bundled.Select(StyleUtilityProperties.UssName)
+                .Where(name => animated.Contains(name) && !StyleTransitionBehavior.LandedAtOnce.Contains(name)));
+
+            // Assert
+            Assert.That(Sorted(bundled.Where(StyleTransitionBehavior.Transitioned.Contains)
+                .Select(StyleUtilityProperties.UssName)), Is.EqualTo(expected));
         }
     }
 }

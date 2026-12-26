@@ -83,8 +83,8 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   as a CSS from-class does, and the transition starts from it. A `Tween` exit under a preset or a variant, a swap
   between `animate` labels, the enter replayed for a child re-added mid-exit, and a `Tween` exit replacing an enter
   that has not finished start from the pose the element shows, on a driven clock too; a preset's exit-from classes
-  are not applied. On the panel clock a stagger or delay does not hold an unfinished enter's pose: it moves toward
-  the resting pose while the exit waits. A label change made before an earlier one's swap ran
+  are not applied. An exit replacing an unfinished enter holds the value the enter had reached until its stagger and
+  delay have passed, and exits from there. A label change made before an earlier one's swap ran
   waits 16 ms, as that pose is not yet on screen. A panel that updates its scheduler without styling the element has
   it styled 16 ms of the panel's clock after the stagger, ahead of the swap. A play on an element with a transition
   still running goes on from the value it has reached.
@@ -297,7 +297,8 @@ V.Motion(key: "list", animate: label, className: "flex flex-col gap-2",
   the presence.
 
 Orchestration delays each child's **swap itself**: once a child's slot elapses, the swap fires
-and tweens (or springs) on the config resolved for the child's own destination pose.
+and tweens (or springs) on the config resolved for the child's own destination pose. An exit that replaces an
+unfinished enter holds the value reached until that slot (see *Enter on mount* above).
 
 ## Per-property transition overrides
 

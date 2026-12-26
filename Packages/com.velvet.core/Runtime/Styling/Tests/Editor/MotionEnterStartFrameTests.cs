@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
+using UnityEngine;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
@@ -14,7 +15,8 @@ namespace Velvet.Tests
     /// StyleAnimateDriver.TickMs has passed. A from-pose takes effect with no transition on a styled element, while a
     /// replayed enter, a variant exit, a preset exit and an exit replacing an unfinished enter go on from what the
     /// element shows, a preset exit on a driven clock included, and a re-added key sends that last one back to its
-    /// resting pose. Frames are 8 ms, shorter than that wait, so a swap
+    /// resting pose. An exit replacing an unfinished enter holds the value the enter had reached until its stagger and
+    /// delay have passed, on the panel clock too. Frames are 8 ms, shorter than that wait, so a swap
     /// waiting it out starts its transition a frame later than one that follows the style pass.
     /// </summary>
     internal sealed class MotionEnterStartFrameTests : PanelTestBase
@@ -735,6 +737,343 @@ namespace Velvet.Tests
             // Assert — NaN where the first enter was not under way.
             Assert.That(reached > 0.2f && reached < 0.8f ? element.resolvedStyle.opacity : float.NaN,
                 Is.GreaterThan(0.2f));
+        }
+
+        private static readonly StyleTransitionConfig s_variantFadeOut = new()
+        {
+            DurationSec = 1f, Easing = EasingMode.Linear, ExitFromClass = "opacity-100", ExitToClass = "opacity-0",
+        };
+
+        // An element whose panel-clock fade-in is half way, the opacity it shows, and NaN for that where it is not part
+        // way.
+        private (VisualElement Element, float Reached) HalfFadedIn(bool variant)
+        {
+            StartFakeClock();
+            var element = Styled("flex-row");
+            _scheduler = new StyleAnimationScheduler();
+            if (variant)
+            {
+                _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, s_linearSecond);
+            }
+            else
+            {
+                _scheduler.PlayEnter(element, s_linearPresetFade);
+            }
+            Frame(StyleAnimateDriver.TickMs);
+            Frame(FrameMs);
+            Frame(500);
+            var reached = element.resolvedStyle.opacity;
+            return (element, reached > 0.3f && reached < 0.7f ? reached : float.NaN);
+        }
+
+        // As a presence's removal cancels the enter, then plays the exit.
+        private void Replace(VisualElement element, bool variant, float staggerSec, StyleTransitionConfig config = null)
+        {
+            _scheduler.CancelEnter(element);
+            _scheduler.PlayExit(element, config ?? (variant ? s_variantFadeOut : s_linearPresetFade), onComplete: null,
+                restoreFromOnCancel: variant, additionalDelaySec: staggerSec);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_AnEnterPartWay_When_AStaggeredExitReplacesItAndHalfTheStaggerPasses_Then_ItHoldsTheValueReached(
+            bool variant)
+        {
+            // Arrange
+            var (element, reached) = HalfFadedIn(variant);
+
+            // Act
+            Replace(element, variant, staggerSec: 1f);
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(reached).Within(0.001f));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_AnEnterPartWay_When_AStaggeredExitReplacesItAndItsSlotPasses_Then_ItFadesFromTheValueReached(
+            bool variant)
+        {
+            // Arrange
+            var (element, reached) = HalfFadedIn(variant);
+
+            // Act — a transition back to where the enter began runs for the half second the enter had taken.
+            Replace(element, variant, staggerSec: 1f);
+            Frame(FrameMs);
+            Frame(1000);
+            Frame(250);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(reached / 2f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AnEnterPartWay_When_ADelayedExitReplacesIt_Then_TheNextFrameHoldsTheValueReached()
+        {
+            // Arrange
+            var (element, reached) = HalfFadedIn(variant: true);
+            var delayed = new StyleTransitionConfig
+            {
+                DurationSec = 1f, DelaySec = 1f, Easing = EasingMode.Linear, ExitFromClass = "opacity-100",
+                ExitToClass = "opacity-0",
+            };
+
+            // Act
+            Replace(element, variant: true, staggerSec: 0f, delayed);
+            ForcePanelUpdate(Panel);
+            Frame(100);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(reached).Within(0.001f));
+        }
+
+        [Test]
+        public void Given_AnEnterPartWay_When_AnExitWhoseWaitNeverEndsReplacesIt_Then_ItHoldsTheValueReached()
+        {
+            // Arrange
+            var (element, reached) = HalfFadedIn(variant: true);
+
+            // Act
+            Replace(element, variant: true, staggerSec: float.PositiveInfinity);
+            Frame(FrameMs);
+            Frame(2000);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(reached).Within(0.001f));
+        }
+
+        [Test]
+        public void Given_ASpringEnterPartWay_When_AStaggeredTweenExitReplacesIt_Then_ItHoldsTheValueReached()
+        {
+            // Arrange
+            StartFakeClock();
+            var element = Styled("flex-row");
+            _scheduler = new StyleAnimationScheduler();
+            _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" },
+                new StyleTransitionConfig { Type = TransitionType.Spring, Stiffness = 20f, Damping = 10f });
+            for (var i = 0; i < 20; i++)
+            {
+                Frame(StyleAnimateDriver.TickMs);
+            }
+            var reached = element.resolvedStyle.opacity;
+
+            // Act
+            Replace(element, variant: true, staggerSec: 1f);
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(element.resolvedStyle.opacity,
+                Is.EqualTo(reached > 0.1f && reached < 0.9f ? reached : float.NaN).Within(0.001f));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_AnEnterStillWaitingItsStagger_When_AStaggeredExitReplacesIt_Then_ItHoldsTheEntersFromPose(
+            bool styled)
+        {
+            // Arrange — removed before its slot, on an element the panel has or has not styled at the from-pose.
+            StartFakeClock();
+            var element = Unstyled();
+            _scheduler = new StyleAnimationScheduler();
+            _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, s_linearSecond,
+                additionalDelaySec: 1f);
+            if (styled)
+            {
+                Frame(FrameMs);
+            }
+
+            // Act
+            Replace(element, variant: true, staggerSec: 1f);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base's exit has not swapped, so its cancel leaves the enter to run on.
+        // Drop the `DropHeldWait` call and this reddens: the reversal waits out the stagger at the value held.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_AStaggeredExitHoldingAnEntersValue_When_ItIsCancelledInItsWait_Then_ItReturnsToRest(bool variant)
+        {
+            // Arrange
+            var (element, _) = HalfFadedIn(variant);
+            Replace(element, variant, staggerSec: 5f);
+            Frame(FrameMs);
+            Frame(500);
+
+            // Act
+            _scheduler.CancelExit(element);
+            Frame(FrameMs);
+            Frame(1200);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(1f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base swaps every class at the slot. Have `WaitsForSlot` answer false and
+        // the first case reddens; schedule no `slot` in RunExitStartAction and the second does.
+        [TestCase(500, false)]
+        [TestCase(1000, true)]
+        public void Given_AStaggeredExitReplacingAnEnter_When_ItsPoseNamesAPosition_Then_ThePositionChangesAtItsSlot(
+            int elapsedMs, bool changed)
+        {
+            // Arrange
+            var (element, _) = HalfFadedIn(variant: true);
+            var leavesTheFlow = new StyleTransitionConfig
+            {
+                DurationSec = 1f, Easing = EasingMode.Linear, ExitFromClass = "opacity-100",
+                ExitToClass = "opacity-0 absolute",
+            };
+
+            // Act
+            Replace(element, variant: true, staggerSec: 1f, leavesTheFlow);
+            Frame(FrameMs);
+            Frame(elapsedMs);
+
+            // Assert
+            Assert.That(element.ClassListContains("absolute"), Is.EqualTo(changed));
+        }
+
+        [TestCase(TransitionType.Tween)]
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_ARingedEnterPartWay_When_AStaggeredExitReplacesIt_Then_ItsBandStartsAtTheOpacityReached(
+            TransitionType type)
+        {
+            // Arrange
+            var (element, reached) = HalfFadedIn(variant: true);
+            var binding = RingOverlay.Attach(element, new RingSpec(hasRing: true,
+                new RingBand(2f, 0f, Color.red, currentColor: false), fill: default, inset: false, outline: default),
+                Array.Empty<string>());
+            var exit = new StyleTransitionConfig
+            {
+                Type = type, DurationSec = 1f, ExitFromClass = "opacity-100", ExitToClass = "opacity-0",
+            };
+
+            // Act
+            Replace(element, variant: true, staggerSec: 1f, exit);
+
+            // Assert
+            Assert.That(binding.Overlay.style.opacity.value, Is.EqualTo(reached).Within(0.001f));
+        }
+
+        private static readonly Dictionary<string, MotionVariant> s_inlineFade = new()
+        {
+            ["hidden"] = "opacity-[0.2]",
+            ["visible"] = "opacity-[0.9]",
+        };
+
+        private static VNode StaggeredChild(string key, string kind) => kind switch
+        {
+            "preset" => V.Motion(key: key, name: key, transition: s_linearPresetFade),
+            "variant" => V.Motion(key: key, name: key, variants: s_fade, initial: "hidden", animate: "visible",
+                exit: "hidden", transition: s_linearSecond),
+            _ => V.Motion(key: key, name: key, variants: s_inlineFade, initial: "hidden", animate: "visible",
+                exit: "hidden", transition: s_linearSecond),
+        };
+
+        private static string s_kind;
+
+        [Component(Compiler = false)]
+        private static VNode StaggeredToggler()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.AnimatePresence(staggerSec: 0.5f, children: shown
+                ? new[] { StaggeredChild("a", s_kind), StaggeredChild("b", s_kind) }
+                : Array.Empty<VNode>());
+        }
+
+        // The second of two staggered children, enteredMs past the slot its enter waits half a second for.
+        private VisualElement SecondStaggeredChild(string kind, long enteredMs)
+        {
+            StartFakeClock();
+            s_kind = kind;
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(StaggeredToggler, key: "root"));
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            if (enteredMs > 0)
+            {
+                Frame(500);
+                Frame(FrameMs);
+                Frame(enteredMs);
+            }
+            return _window.rootVisualElement.Q("b");
+        }
+
+        private void Show(bool shown)
+        {
+            s_setShown.Invoke(shown);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+        }
+
+        [TestCase("preset")]
+        [TestCase("variant")]
+        [TestCase("inline")]
+        public void Given_AStaggeredChildHalfFadedIn_When_ItIsRemoved_Then_ItHoldsTheValueReachedUntilItsSlot(string kind)
+        {
+            // Arrange
+            var element = SecondStaggeredChild(kind, enteredMs: 500);
+            var reached = element.resolvedStyle.opacity;
+
+            // Act
+            Show(false);
+            Frame(FrameMs);
+            Frame(300);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(element.resolvedStyle.opacity,
+                Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached : float.NaN).Within(0.001f));
+        }
+
+        [TestCase("preset", 0f)]
+        [TestCase("variant", 0f)]
+        [TestCase("inline", 0.2f)]
+        public void Given_AStaggeredChildNotYetEntering_When_ItIsRemoved_Then_ItHoldsItsInitialPose(string kind, float initial)
+        {
+            // Arrange
+            var element = SecondStaggeredChild(kind, enteredMs: 0);
+
+            // Act
+            Show(false);
+            Frame(FrameMs);
+            Frame(300);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(initial).Within(0.001f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base's child drifts to its resting pose on its own while it waits.
+        // Drop `StyleAnimationClassUtils.RemoveClasses(element, pending.ToClasses, keptClasses, Context)` from
+        // CancelPending and this reddens: the child keeps the exit's classes.
+        [TestCase("preset", 1f)]
+        [TestCase("variant", 1f)]
+        [TestCase("inline", 0.9f)]
+        public void Given_AStaggeredChildRemovedPartWay_When_ItIsReAddedDuringTheWait_Then_ItReturnsToItsRestingPose(
+            string kind, float resting)
+        {
+            // Arrange
+            var element = SecondStaggeredChild(kind, enteredMs: 500);
+            Show(false);
+            Frame(FrameMs);
+            Frame(300);
+
+            // Act
+            Show(true);
+            Frame(FrameMs);
+            Frame(500);
+            Frame(FrameMs);
+            Frame(1200);
+
+            // Assert — NaN where the child came back as another element.
+            var same = ReferenceEquals(_window.rootVisualElement.Q("b"), element);
+            Assert.That(same ? element.resolvedStyle.opacity : float.NaN, Is.EqualTo(resting).Within(0.001f));
         }
     }
 }
