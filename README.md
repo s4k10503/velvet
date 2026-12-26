@@ -5,11 +5,7 @@
 [![docs](https://img.shields.io/badge/docs-API%20reference-1f6feb.svg)](https://s4k10503.github.io/velvet/)
 [![Releases](https://img.shields.io/github/release/s4k10503/velvet.svg)](https://github.com/s4k10503/velvet/releases)
 
-**Declarative UI for Unity UI Toolkit: describe the screen for a state instead of patching elements.**
-
-UI Toolkit moved Unity's UI off GameObjects. The code around it still tends to start from the
-elements: find one, change it, and remember every other place that has to change with it. Velvet
-starts from the state instead.
+**A React-style declarative UI framework for Unity UI Toolkit.**
 
 Velvet brings React's authoring model to Unity UI Toolkit. You describe UI as the pure-function
 output of state; a Virtual DOM and reconciler diff that description and apply only the changes to
@@ -20,7 +16,11 @@ authoring required.
 Velvet's guiding principle is **"reproduce React's semantics as faithfully as possible,"**
 deviating only where a C# / Unity constraint makes a deviation a clear improvement.
 
-### The same screen, written both ways
+### Start from the state, not from the elements
+
+UI Toolkit moved Unity's UI off GameObjects. The code around it still tends to start from the
+elements: find one, change it, and remember every other place that has to change with it. React
+turned that around on the web, and Velvet does the same here: start from the state.
 
 Written against the elements, each change to the data also has to repair the screen:
 
@@ -74,11 +74,11 @@ you already have can keep feeding them.
 If building Unity UI by imperatively wiring up `VisualElement`s feels like fighting state/UI
 desync bugs, Velvet is for you:
 
+- **Web / React developers**: write Unity UI with near-zero learning cost — your React mental model
+  (components, hooks, props, context, a Zustand-style store) transfers directly.
 - **Anyone tired of state/UI desync**: "UI is a pure function of state" structurally removes a whole
   *class* of bugs — you describe the target UI for a given state and the reconciler makes the tree
   match, instead of hand-patching elements on every change.
-- **Web / React developers**: write Unity UI with near-zero learning cost — your React mental model
-  (components, hooks, props, context, a Zustand-style store) transfers directly.
 - **Anyone burned by CSS rot**: utility-first styling means no USS to author — no class-name,
   scoping, or specificity-cascade problems to manage.
 - **Anyone assembling the rest by hand**: routing, enter and exit animation, cached queries, and editor

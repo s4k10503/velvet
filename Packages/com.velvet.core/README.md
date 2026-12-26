@@ -1,6 +1,6 @@
 # Velvet
 
-**Declarative UI for Unity UI Toolkit: describe the screen for a state instead of patching elements.**
+**A React-style declarative UI framework for Unity UI Toolkit.**
 
 Velvet ports a React-style, utility-first styling development experience onto Unity UI Toolkit. It ships with a Virtual DOM, Reconciler, Hooks, and utility-first styling so that the UI Toolkit primitives can be driven entirely from C#. The [repository README](https://github.com/s4k10503/velvet#readme) shows the same screen written both ways.
 
