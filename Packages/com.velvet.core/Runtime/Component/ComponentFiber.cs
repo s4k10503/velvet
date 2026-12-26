@@ -535,10 +535,12 @@ namespace Velvet
         /// </summary>
         private Action? _asyncResourceCompleted;
 
-        internal Action AsyncResourceCompleted => _asyncResourceCompleted ??= () =>
+        internal Action AsyncResourceCompleted => _asyncResourceCompleted ??= OnAsyncResourceCompleted;
+
+        private void OnAsyncResourceCompleted()
         {
             if (!IsDisposed) FiberRenderer.NotifyAsyncResourceCompleted(this);
-        };
+        }
 
         /// <summary>
         /// Per-call-position transition slots for <see cref="Hooks.UseTransition"/>. Each call gets its own

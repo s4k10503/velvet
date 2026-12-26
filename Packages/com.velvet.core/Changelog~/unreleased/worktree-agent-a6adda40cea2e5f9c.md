@@ -14,3 +14,8 @@
   transition has completed, ahead of any transition queued meanwhile, or together with Urgent or sync-lane work.
 - A transition is no longer promoted to Normal priority after thirty flushes. One pending for five seconds renders
   without time slicing, and a deferred value that urgent updates keep moving stops moving then.
+- An update whose render suspends with no `V.Suspense` above it commits nothing. The rows, effects, props and new
+  components of the parts that rendered ahead of the read used to stay, and the components rendered in the same frame
+  used to commit without it. The update renders again when the read settles or with the next update, and a component it
+  mounts again takes up the resource it had started. A render that mounts a `V.Portal` whose child suspends still
+  commits what it rendered ahead of that child.

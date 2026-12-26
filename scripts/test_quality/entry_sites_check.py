@@ -81,7 +81,7 @@ ALLOWED = {
     "FiberVirtualListController.OnGeometryChanged": {"FiberVirtualListController.UpdateVisibleRange"},
     "FiberVirtualListController.OnScrollValueChanged": {"FiberVirtualListController.UpdateVisibleRange"},
     "FiberDiscreteEventScope.Run": {"FiberBatchScheduler.FlushImmediate"},
-    "Hooks.UseCore": {"FiberRenderer.NotifyAsyncResourceCompleted"},
+    "ComponentFiber.OnAsyncResourceCompleted": {"FiberRenderer.NotifyAsyncResourceCompleted"},
     # Held work runs through the door it was asked for at, with nothing set (FiberExecutionContext).
     "FiberExecutionContext.Release": {"FiberBatchScheduler.FlushImmediate"},
     "FiberBatchScheduler.FiberBatchScheduler": {
