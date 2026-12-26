@@ -49,6 +49,13 @@ namespace Velvet
             }
         }
 
+        // Applies the styles of panel now, as reading a computed style forces a browser to, without computing layout.
+        // Does nothing where TryLayOut would refuse.
+        internal static void TryApplyStyles(IPanel? panel)
+        {
+            if (panel != null) PanelLayoutOf(panel)?.TryApplyStyles();
+        }
+
         // Whether element's panel is as the last pass left it, and a later write by the caller, which the pass need not run
         // again for, is taken as part of that pass.
         internal static bool IsCurrent(IPanel? panel)
@@ -116,6 +123,12 @@ namespace Velvet
         private static bool EnsureLaidOut(IPanel? panel)
         {
             if (panel == null) return false;
+            var layout = PanelLayoutOf(panel);
+            return layout != null && layout.EnsureLaidOut();
+        }
+
+        private static PanelLayout? PanelLayoutOf(IPanel panel)
+        {
             if (!s_panels.TryGetValue(panel, out var layout))
             {
                 layout = PanelLayout.Resolve(panel);
@@ -123,7 +136,7 @@ namespace Velvet
                 // A fresh resolution has no version recorded, so that read only runs the computation again.
                 s_panels.Add(panel, layout);
             }
-            return layout != null && layout.EnsureLaidOut();
+            return layout;
         }
 
         // The engine members a computation reads, the same for every panel. Each is an EngineMember, which a player
@@ -247,13 +260,7 @@ namespace Velvet
                 // MUTANT_SURVIVES(equivalent): a computation over a panel nothing changed on changes nothing.
                 // This only spares the reflection calls.
                 if (_laidOut && _version() == _laidOutVersion) return true;
-                // A commit made from a measure callback runs inside the panel's own computation, which a second one
-                // would restart under it. FiberLayoutReflowStateTests refuses a layout where the panel reports it is in one.
-                if (_duringLayout()) return false;
-                // A CustomStyleResolvedEvent is dispatched from inside the style updater's traversal, which a
-                // second traversal would restart under it.
-                if ((bool)_applyingStyles.GetValue(_styleUpdater)) return false;
-                _styles();
+                if (!TryApplyStyles()) return false;
                 var node = _members.LayoutNode.GetValue(_root);
                 if ((bool)_members.Dirty.GetValue(node) && !OnlyLeftDirty(node))
                 {
@@ -274,6 +281,18 @@ namespace Velvet
                 // MUTANT_SURVIVES(equivalent): an unrecorded computation only sends each later read past that check.
                 // There it computes nothing where the version has not moved, for the reason the one above gives.
                 _laidOut = true;
+                return true;
+            }
+
+            internal bool TryApplyStyles()
+            {
+                // A commit made from a measure callback runs inside the panel's own computation, which a second one
+                // would restart under it. FiberLayoutReflowStateTests refuses a layout where the panel reports it is in one.
+                if (_duringLayout()) return false;
+                // A CustomStyleResolvedEvent is dispatched from inside the style updater's traversal, which a
+                // second traversal would restart under it.
+                if ((bool)_applyingStyles.GetValue(_styleUpdater)) return false;
+                _styles();
                 return true;
             }
 

@@ -56,8 +56,11 @@ namespace Velvet
             internal MotionRepeat Repeat { get; init; }
             // The from-pose is the one the element already shows, so the swap has no style pass to wait for.
             internal bool FromShown { get; init; }
-            // DrawnByExit's reading, for an enter replayed over a cancelled exit.
+            // DrawnByExit's reading, for an enter replayed over a cancelled exit, or ReadExitStart's, for an exit.
             internal MotionDrawnValues? Shown { get; init; }
+            // An exit in place of an enter that had not finished: Shown is part way there rather than where the
+            // element rests.
+            internal bool ReplacesEnter { get; init; }
             // The per-property timings a bezier or spring play gives the channels they name, with the easing and duration an
             // entry that names none takes.
             internal IReadOnlyList<StylePropertyTransition>? PropertyOverrides { get; init; }
@@ -70,6 +73,10 @@ namespace Velvet
 
         private readonly Dictionary<VisualElement, PendingAnimation> _pendingExits = new();
         private readonly Dictionary<VisualElement, PendingAnimation> _pendingEnters = new();
+        // Elements whose enter CancelEnter stopped unfinished, with what a driven one drew: the PlayExit that replaces
+        // it goes on from there, and the cancel drops the values a driver wrote. A play's self-cancel goes through
+        // CancelPending and leaves no mark.
+        private readonly Dictionary<VisualElement, MotionDrawnValues?> _interruptedEnters = new();
         // The Spring and Bezier plays CancelPlay stopped at their starting values, kept until ReleaseHeld.
         private readonly Dictionary<VisualElement, PendingAnimation> _held = new();
         // Scoped to this scheduler instance so a leaked or double-returned rent stays contained to it instead
@@ -317,7 +324,7 @@ namespace Velvet
             }
             var fromShown = play.FromShown && !SwapStillAhead(element);
             // Cancel any existing enter animation.
-            CancelEnter(element);
+            CancelPending(_pendingEnters, element);
 
             var (staggerDelayMs, delayOffsetSec) = SplitNativeDelay(play.DelaySec, play.AdditionalDelaySec,
                 variantMode ? propertyOverrides : null, play.OrchestrationSec);
@@ -411,6 +418,42 @@ namespace Velvet
             }
         }
 
+        // How an exit starts. fromClasses: what it applies ahead of its swap. A preset's from-class names the pose the
+        // element is assumed to rest at, and Framer's exit starts from the value it has, so it is not applied: under
+        // the transition it would move the element there for as long as the swap waits. startsFrom: what a driven
+        // tween continues from in place of its from-pose.
+        private (string[] fromClasses, MotionDrawnValues? startsFrom, bool replacesEnter) ReadExitStart(
+            VisualElement element, StyleTransitionConfig config, bool variant)
+        {
+            var preset = !variant && MotionPresetClasses.Covers(config.ExitFromClasses);
+            var replacesEnter = _interruptedEnters.Remove(element, out var drawnByEnter);
+            return (preset ? Array.Empty<string>() : config.ExitFromClasses,
+                drawnByEnter ?? (preset || replacesEnter ? OnScreen(element) : null), replacesEnter);
+        }
+
+        // The values a driven exit continues from where no driver drew them, null before a style pass has given
+        // the element any.
+        private static MotionDrawnValues? OnScreen(VisualElement element)
+        {
+            if (StyleInitialized(element) != true)
+            {
+                return null;
+            }
+            var style = element.resolvedStyle;
+            var translate = style.translate;
+            var scale = style.scale.value;
+            return new MotionDrawnValues
+            {
+                Opacity = (style.opacity, 0f),
+                TranslateX = (translate.x, 0f),
+                TranslateY = (translate.y, 0f),
+                TranslateXUnit = LengthUnit.Pixel,
+                TranslateYUnit = LengthUnit.Pixel,
+                Scale = (scale.x, 0f),
+                ScaleY = (scale.y, 0f),
+            };
+        }
+
         // A label change before an earlier one's swap ran starts from that one's pose, which the element has not shown.
         private bool SwapStillAhead(VisualElement element)
             => _pendingEnters.TryGetValue(element, out var pending) && pending.SwapAhead;
@@ -428,8 +471,8 @@ namespace Velvet
 
         // Has the next style pass give the element the from-pose as a first style, which starts no transition, the
         // way CSS applies a from-class before the transition is on. It is left alone while a transition runs on it:
-        // that one goes on from the value it has reached. Only an enter asks for this: an exit goes on from what the
-        // element shows, which may be short of its from-pose.
+        // that one goes on from the value it has reached, and where fromShown says the element goes on from what it
+        // shows, which may be short of its from-pose.
         private static void StyleFromPoseAfresh(VisualElement element, bool fromShown, bool changesClasses)
         {
             if (fromShown || !changesClasses || StyleInitialized(element) != true || RunningStyleAnimations.Any(element) != false
@@ -465,8 +508,9 @@ namespace Velvet
         // of that pass gives it its first style at the to-pose, which starts no transition
         // (MotionEnterStartFrameTests). An element unstyled when the wait begins, never styled or restyled by
         // StyleFromPoseAfresh, already carries the from-pose, so the first pass that styles it resolves that pose,
-        // and once delayMs has passed the swap runs at the first scheduler update that finds it styled, or
-        // StyleAnimateDriver.TickMs past delayMs on a panel that updates its scheduler without styling it. An element
+        // and once delayMs has passed the swap runs at the first scheduler update that finds it styled. A panel that
+        // updates its scheduler without styling it has its styles applied here, StyleAnimateDriver.TickMs past
+        // delayMs, ahead of the swap. An element
         // styled already, or one whose flag cannot be read, swaps once unwitnessedMs has passed.
         private static IVisualElementScheduledItem ScheduleSwapOnceStyled(VisualElement element, VisualElement host,
             Action swap, long delayMs, long unwitnessedMs)
@@ -486,6 +530,10 @@ namespace Velvet
                     return;
                 }
                 polling!.Pause();
+                if (StyleInitialized(element) == false)
+                {
+                    FiberLayoutReflow.TryApplyStyles(element.panel);
+                }
                 swap();
             }).Every(0);
             // MUTANT_SURVIVES(equivalent): the due test alone decides the swap; this only skips polling through the delay.
@@ -571,6 +619,7 @@ namespace Velvet
                 return;
             }
 
+            var (fromClasses, startsFrom, replacesEnter) = ReadExitStart(element, config, restoreFromOnCancel);
             var play = new VariantPlay
             {
                 Element = element,
@@ -588,6 +637,9 @@ namespace Velvet
                 Easing = ExitEasingOf(config),
                 DurationSec = config.DurationSec,
                 PerValueDefaults = config.PerValueDefaults,
+                // Read by a driven tween alone: UI Toolkit's transition goes on from what the element shows.
+                Shown = startsFrom,
+                ReplacesEnter = replacesEnter,
             };
 
             // A spring landing at once takes the zero-duration path below.
@@ -624,11 +676,10 @@ namespace Velvet
             // Cancel any existing exit animation.
             CancelExit(element);
 
-            var fromClasses = config.ExitFromClasses;
             var toClasses = config.ExitToClasses;
             var exitEasing = config.ExitEasing ?? config.Easing;
 
-            // Step 1: add the exit initial-state class and set duration / easing as inline styles. A variant exit
+            // Step 1: add a variant exit's from-pose class and set duration / easing as inline styles. A variant exit
             // (restoreFromOnCancel) swaps variant utility classes, so it needs transition-property: all to tween
             // — the same condition that gates reading PropertyOverrides (a preset exit's own USS-declared
             // transition-property is untouched).
@@ -840,8 +891,8 @@ namespace Velvet
                 MotionSpringDriver.InheritVelocity(state, context.NativeVelocity);
             }
 
-            // Cancel any existing animation of this SAME flavor first (mirrors PlayEnterInternal's
-            // CancelEnter(element) / PlayExit's CancelExit(element) self-cancel).
+            // Cancel any existing animation of this SAME flavor first (mirrors PlayEnterInternal's and PlayExit's
+            // self-cancel).
             CancelPending(map, element, animateReversal: isExit);
 
             // Land the classes at rest either way — nothing recognized to animate (or invalid spring
@@ -1050,7 +1101,8 @@ namespace Velvet
         // What a driven play starts from in place of the values it reads off the element. A variant enter
         // interrupting a spring or bezier play where no context was read starts from the values that play drew, as a
         // spring's does (StartSpringVariant). A classic preset enter's from-classes are its own start, which Framer,
-        // having no such enter, has nothing to say about; one replayed over a cancelled exit is handed that exit's.
+        // having no such enter, has nothing to say about; one replayed over a cancelled exit is handed that exit's, and
+        // an exit is handed what PlayExit read.
         private MotionDrawnValues? ContinuedValues(in VariantPlay play, MotionSlotContext? context, bool removesToClasses)
             => play.Shown
                 ?? (context == null && !play.IsExit && !removesToClasses
@@ -1090,7 +1142,7 @@ namespace Velvet
             // Read before the cancel below ends the play it reads.
             if (state != null && ContinuedValues(in play, context, removesToClasses) is { } interrupted)
             {
-                BezierTweenDriver.ContinueFrom(state, interrupted);
+                BezierTweenDriver.ContinueFrom(state, interrupted, fromDrawn: !play.ReplacesEnter);
             }
 
             CancelPending(map, element, animateReversal: play.IsExit);
@@ -1747,10 +1799,18 @@ namespace Velvet
             CancelPending(_pendingExits, element, animateReversal: true, forTeardown: true);
             // A held play's values would otherwise go to the pool with the element.
             ReleaseHeld(element);
+            _interruptedEnters.Remove(element);
         }
 
         // Cancels the enter animation on the given element and removes the applied CSS classes and inline styles.
-        public void CancelEnter(VisualElement element) => CancelPending(_pendingEnters, element);
+        public void CancelEnter(VisualElement element)
+        {
+            if (_pendingEnters.TryGetValue(element, out var pending))
+            {
+                _interruptedEnters[element] = Drawn(pending);
+            }
+            CancelPending(_pendingEnters, element);
+        }
 
         // Reached only from PlayVariantEnter's tween path when the duration is not playable. It cancels an earlier
         // tween variant enter whose swap has not run, which would otherwise put that enter's target classes back

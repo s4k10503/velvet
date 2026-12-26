@@ -45,6 +45,10 @@ namespace Velvet
                 ["anim-fade-slide-up-exit-to"] = Translated(0, -12, s_hidden),
             };
 
+        // Whether classes are a preset's from-pose or to-pose: classes there, all of them preset ones.
+        internal static bool Covers(string[] classes)
+            => classes.Length != 0 && Array.TrueForAll(classes, Tokens.ContainsKey);
+
         // The classes with each preset class in it replaced by its tokens.
         internal static string[] Expand(string[] classes)
         {
