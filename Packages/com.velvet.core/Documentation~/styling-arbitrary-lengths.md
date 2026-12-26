@@ -283,7 +283,7 @@ not (`.w-100`, `.p-30`) is shadowed by the inline value.
 ### A project's spacing scale
 
 A sheet that declares `--spacing` makes a bare step its multiple, as Tailwind v4 does for the utilities that take
-one (`p-4`, `max-h-4`, `basis-4`, `inset-x-4`, `space-x-4`, `translate-x-4`, `ps-4`, `start-4`, `scroll-m-4`, `-mt-2`): with `--spacing: 3px`, `p-4` is 12px and `-mt-2` is -6px. A `--spacing-<name>` key is read first, so
+one (`p-4`, `max-h-4`, `basis-4`, `inset-x-4`, `space-x-4`, `translate-x-4`, `ps-4`, `mbs-4`, `start-4`, `inset-s-4`, `scroll-m-4`, `-mt-2`): with `--spacing: 3px`, `p-4` is 12px and `-mt-2` is -6px. A `--spacing-<name>` key is read first, so
 `--spacing-4: 10px` makes `p-4` 10px and `--spacing-gutter` makes `p-gutter` and `-mt-gutter`. Without `--spacing`
 the bundled `--space-N` scale gives the step. `--*: initial` removes the numeric scale unless the project declares
 `--spacing`.

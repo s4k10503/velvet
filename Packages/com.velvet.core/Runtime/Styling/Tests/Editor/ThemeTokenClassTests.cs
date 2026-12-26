@@ -388,6 +388,63 @@ namespace Velvet.Tests
                 Is.EqualTo(new[] { 12f, 10f }));
         }
 
+        [TestCase("mbs-4", "margin-top", 12f)]
+        [TestCase("-mbe-guttertest", "margin-bottom", -10f)]
+        [TestCase("pbs-guttertest", "padding-top", 10f)]
+        [TestCase("pbe-1.5", "padding-bottom", 4.5f)]
+        [TestCase("inset-s-4", "left", 12f)]
+        [TestCase("-inset-e-2", "right", -6f)]
+        [TestCase("inset-bs-7", "top", 10f)]
+        [TestCase("-inset-be-guttertest", "bottom", -10f)]
+        [TestCase("inset-s-5", "left", 15f)] // The sheet declares --spacing-s-5 too, which inset-* would read.
+        [TestCase("!mbs-4", "margin-top", 12f)]
+        [TestCase("first:inset-bs-4", "top", 12f)]
+        public void Given_AProjectSpacingScale_When_ABlockAxisOrInsetLogicalUtilityIsMounted_Then_ItsEdgeTakesTheProjectsStep(
+            string className, string edge, float expected)
+        {
+            // Arrange
+            AttachSheets(true);
+
+            // Act
+            var leaf = Mount(className);
+
+            // Assert
+            Assert.That(InlinePx(leaf.style, edge), Is.EqualTo(expected));
+        }
+
+        // The edge's inline length in px, or NaN where it holds none.
+        private static float InlinePx(IStyle style, string edge)
+        {
+            var length = edge switch
+            {
+                "margin-top" => style.marginTop,
+                "margin-bottom" => style.marginBottom,
+                "padding-top" => style.paddingTop,
+                "padding-bottom" => style.paddingBottom,
+                "left" => style.left,
+                "right" => style.right,
+                "top" => style.top,
+                "bottom" => style.bottom,
+                _ => throw new System.ArgumentOutOfRangeException(nameof(edge), edge, null),
+            };
+            return length.keyword == StyleKeyword.Undefined && length.value.unit == LengthUnit.Pixel ? length.value.value : float.NaN;
+        }
+
+        [TestCase("mbs-4")]
+        [TestCase("inset-s-4")]
+        public void Given_EveryNamespaceSetToInitialAndNoSpacing_When_ALogicalSpacingUtilityIsMounted_Then_ItWritesNothing(string className)
+        {
+            // Arrange
+            VelvetStyleUtilities.AttachTo(_window.rootVisualElement);
+            Attach(AllClearedSheet);
+
+            // Act
+            var leaf = Mount(className);
+
+            // Assert
+            Assert.That(leaf.style.marginTop.keyword == StyleKeyword.Null && leaf.style.left.keyword == StyleKeyword.Null, Is.True);
+        }
+
         [TestCase("bg-red-500")]
         [TestCase("rounded-lg")]
         [TestCase("bg-primary/50")]
