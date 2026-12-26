@@ -185,7 +185,7 @@ namespace Velvet.Tests
             }));
 
             // Act
-            var matched = new[] { "VisualElement", "Button", "Button Label" }
+            var matched = new[] { "VisualElement#box", "Button", "Button Label" }
                 .Select(selector => string.Join("+", AnimateSelector.Resolve(scope, selector).Select(e => e.name)));
 
             // Assert
