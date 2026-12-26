@@ -54,6 +54,9 @@ namespace Velvet.Tests
         private const string MotionReapplyReader =
             "System.Void Velvet.StyleAnimationScheduler.ReapplyMotionOwnedInlineValues("
             + "UnityEngine.UIElements.VisualElement)";
+        private const string ExitRestingReader =
+            "System.Collections.Generic.IEnumerable`1<System.String> Velvet.StyleAnimationScheduler.RestingClassesOf("
+            + "UnityEngine.UIElements.VisualElement)";
         private const string BaseLayerSeedReader =
             "System.Void Velvet.StyleClassProjection/Model.SeedBaseLayer(UnityEngine.UIElements.VisualElement)";
         private const string ClipShapeReader =
@@ -133,6 +136,12 @@ namespace Velvet.Tests
 
         private static readonly MethodInfo SettleMotionOwnedInlineValues = typeof(StyleAnimationScheduler)
             .GetMethod("ReapplyMotionOwnedInlineValues", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        // Null on a tree whose exits hold no unfinished enter's values, which ExitMovesScale answers false for.
+        private static readonly MethodInfo ReadExitResting = typeof(StyleAnimationScheduler)
+            .GetMethod("RestingClassesOf", BindingFlags.NonPublic | BindingFlags.Instance);
+
+        private static readonly Type MovedByAnExit = typeof(V).Assembly.GetType("Velvet.StyleTransitionHold+Moved");
 
         // Null on a tree without the portal host's document-root carry, which the helpers below report as an
         // answer no case expects rather than throw.
@@ -577,6 +586,36 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(carries, Is.EqualTo((true, true)));
+        }
+
+        // Whether an exit whose pose omits the resting one's scale-100 moves the element's scale.
+        private static bool ExitMovesScale(VisualElement element)
+        {
+            if (ReadExitResting == null || MovedByAnExit == null) return false;
+            var moved = MovedByAnExit.GetMethod("Between", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, new[]
+            {
+                new[] { "opacity-100", "scale-100" }, new[] { "opacity-0" },
+                ReadExitResting.Invoke(new StyleAnimationScheduler(), new object[] { element }),
+            });
+            return (bool)MovedByAnExit.GetMethod("Overlaps", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .Invoke(moved, new object[] { "scale-50" })!;
+        }
+
+        // Have RestingClassesOf take only the first class on the list and this reddens: one of the two orders then
+        // leaves the scale of the element's own out.
+        [Test]
+        [ReaderVerdict(ExitRestingReader)]
+        public void Given_AScaleOfTheElementsOwnBesideAnotherClass_When_TheOrderTheyWereAddedInIsReversed_Then_AnExitOmittingItsPosesScaleMovesItBothWays()
+        {
+            // Arrange
+            var added = Carrying("scale-75", "p-2");
+            var reversed = Carrying("p-2", "scale-75");
+
+            // Act
+            var movesBothWays = ExitMovesScale(added) && ExitMovesScale(reversed);
+
+            // Assert
+            Assert.That(movesBothWays, Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base already resolves the last clip token on the list.
