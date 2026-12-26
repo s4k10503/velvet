@@ -446,7 +446,7 @@ in the same update when a class changes, whether your code or Velvet changed it,
 of yours keys on changes, or when a pseudo-class such as `:hover` begins to match. Velvet finds those rules by reading the
 stylesheets of the element a tree is mounted on and of its ancestors, with what they import, and of an element inside the
 tree once it lays out. For each sheet with such a rule, or with one that declares a transition's duration or delay
-([motion.md](motion.md) has what those are read for), it attaches a second sheet that exists only at runtime, with the
+(read for a font's transition and for an inherited one, [motion.md](motion.md)), it attaches a second sheet that exists only at runtime, with the
 same selectors and one custom property for each of the two kinds the rule is, which is what makes UI Toolkit report the
 match; your own sheet is never edited. `VelvetStyleUtilities.AttachTo` reads the root's sheets at once. A sheet attached later to an ancestor of an element Velvet
 built is read within a tick of the panel's sheet watch (16 ms), and one attached to the mount's ancestors within 100 ms. A

@@ -29,6 +29,7 @@ namespace Velvet
         internal static void AddClasses(VisualElement element, string[] classes, long priority = StyleLayerPriority.Base,
             ReconcilerContext? ctx = null, bool realiseInline = false)
         {
+            using var batch = StyleTransitionBehavior.Batch();
             var changes = new Changes(element);
             foreach (var cls in classes)
             {
@@ -103,6 +104,7 @@ namespace Velvet
             ReconcilerContext? ctx = null)
         {
             if (classes == null) return;
+            using var batch = StyleTransitionBehavior.Batch();
             var changes = new Changes(element);
             foreach (var cls in classes)
             {

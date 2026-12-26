@@ -426,6 +426,10 @@ namespace Velvet
         internal static readonly EngineMember PanelVersion =
             ReadProperty(UIElements, "UnityEngine.UIElements.Panel", "version", "System.UInt32");
 
+        // PanelStyleChanges' hearing of each change of an element's style.
+        internal static readonly EngineMember PanelChangeReceiver = Field(UIElements, "UnityEngine.UIElements.Panel",
+            "m_PanelChangeReceiver", "UnityEngine.UIElements.IDebugPanelChangeReceiver");
+
         internal static readonly EngineMember StyleUpdaterApplying =
             Field(UIElements, "UnityEngine.UIElements.VisualTreeStyleUpdater", "m_IsApplyingStyles", "System.Boolean");
 

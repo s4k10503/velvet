@@ -181,6 +181,35 @@ namespace Velvet.Tests
             Assert.That(Face(element.Q<VisualElement>("child")), Is.SameAs(_serif));
         }
 
+        [Test]
+        public void Given_AnElementTransitioningAll_When_ItsFamilyIsWrittenInline_Then_TheWriteShowsTheNewFace()
+        {
+            // Arrange
+            var element = Mounted(All + "font-sans");
+
+            // Act
+            element.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(_serif));
+
+            // Assert
+            Assert.That(Face(element), Is.SameAs(_serif));
+        }
+
+        // GREEN_ON_BASE(characterization): the base decides an inline font write at its run event.
+        // Returning true from StyleFontTransition.Plan.Lands reddens this case.
+        [Test]
+        public void Given_AFamilyOfTwoFaces_When_ItsBoldFaceIsWrittenInline_Then_TheRegularFaceShowsShortOfAThird()
+        {
+            // Arrange
+            var element = Mounted(All + "font-sans");
+            element.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(_sansBold));
+
+            // Act
+            RunFor(element, 0.2);
+
+            // Assert
+            Assert.That(Face(element), Is.SameAs(_sans));
+        }
+
         // GREEN_ON_BASE(characterization): transition-discrete leaves the family to switch at half, as before.
         [Test]
         public void Given_TransitionDiscrete_When_TheFamilyChanges_Then_TheOldFaceShowsAQuarterIn()

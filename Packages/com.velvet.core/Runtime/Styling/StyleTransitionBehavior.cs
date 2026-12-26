@@ -18,16 +18,13 @@ namespace Velvet
     /// <see cref="StyleInheritedTransition"/>.
     /// </summary>
     /// <remarks>
-    /// A transition a style pass starts on an element <see cref="Watch"/> marks, or one a rule of an application's
-    /// stylesheet times (<see cref="FollowRules"/>), is cancelled in that pass, so the frame it paints
-    /// shows the new value and no transition event is sent for it
-    /// (TransitionDiscretePanelTests' Given_AnElementTransitioningAll_When_ItsJustifyContentClassChanges cases). One an
-    /// inline write starts on such an element is cancelled from its run event at the panel's next animation update, by a
-    /// trickle-down handler of the element's own, which stops the run, start and cancel events ahead of the element's
-    /// bubbling listeners
-    /// (Given_AnElementTransitioningAll_When_ItsJustifyContentIsWrittenInline_Then_ItHearsNoTransitionEventForIt).
-    /// One on an element nothing has marked yet is cancelled from its run event where that reaches the hold, which marks
-    /// the element.
+    /// The cancel is made as the change that started the transition is reported (<see cref="PanelStyleChanges"/>), be it
+    /// a style pass or an inline write, on any element of the panel under a hold: the frame that follows shows the new
+    /// value, and UI Toolkit has no transition event left to send. Where that report does not come, because an engine
+    /// member does not resolve or an application has put a receiver of its own in its place, the cancel is made from the
+    /// run event, at the panel's next animation update. A font run that goes on, and what an element inherits from an
+    /// ancestor's, are followed from the style passes of the elements <see cref="Watch"/> marks and
+    /// <see cref="FollowRules"/> hears of.
     /// </remarks>
     internal static class StyleTransitionBehavior
     {
@@ -57,16 +54,14 @@ namespace Velvet
         private sealed class Listener
         {
             public int Holds;
-            // The root of the panel the held element is on, which holds the watch sheet while it is.
-            public VisualElement? SheetHost;
+            // The root of the panel the held element is on, which holds the watch sheet and reports its changes while it is.
+            public VisualElement? Host;
         }
 
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, Listener> s_listeners =
             new();
         private static readonly EventCallback<TransitionRunEvent> s_onRun = OnRun;
         private static readonly EventCallback<TransitionRunEvent> s_onRunHere = OnRunHere;
-        private static readonly EventCallback<TransitionStartEvent> s_onStartHere = OnStartHere;
-        private static readonly EventCallback<TransitionCancelEvent> s_onCancelHere = OnCancelHere;
         private static readonly EventCallback<TransitionEndEvent> s_onEnd = OnEnd;
         private static readonly EventCallback<CustomStyleResolvedEvent> s_onRestyled = OnRestyled;
         private static readonly EventCallback<CustomStyleResolvedEvent> s_onStyled =
@@ -96,17 +91,21 @@ namespace Velvet
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement,
             List<(StylePropertyName Name, double Start, object? End)>> s_allowed = new();
 
-        // The transitions cancelled from their run event, whose start and cancel events are stopped too, with UI Toolkit's
-        // time for the animation update the cancel came in. An entry from an earlier update is dropped at a later decision
-        // on its property, so that one whose cancel event never reached the element stops none of the events of the
-        // transition decided there
-        // (Given_ARunEventCancelWhoseCancelEventWasSentOffThePanel_When_ATransitionDiscreteRunAfterItIsRetargeted_Then_TheElementHearsItsCancel).
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement,
-            List<(StylePropertyName Name, double At)>> s_stopped = new();
+        // For each panel's root, how many held roots are on that panel, and what hears its style changes for them.
+        private sealed class PanelHolds
+        {
+            public int Count;
+            public readonly PanelStyleChanges Changes;
 
-        // For each panel's root, how many held roots on that panel have it hold the watch sheet.
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, int[]> s_sheetHolds =
-            new();
+            public PanelHolds(IPanel panel) => Changes = new PanelStyleChanges(panel);
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, PanelHolds>
+            s_panelHolds = new();
+
+        // The elements whose changes a Batch under way has put off, and how many are nested.
+        private static readonly List<VisualElement> s_batched = new();
+        private static int s_batches;
 
         private static StyleSheet? s_watchSheet;
 
@@ -155,7 +154,8 @@ namespace Velvet
 
         /// <summary>
         /// Listens on <paramref name="root"/> for the transitions UI Toolkit starts in its subtree, until every hold
-        /// taken on it is disposed, and has the root of each panel the root is on hold the watch sheet meanwhile.
+        /// taken on it is disposed, and has the root of each panel the root is on hold the watch sheet and report its
+        /// style changes meanwhile.
         /// </summary>
         internal static IDisposable Hold(VisualElement root)
         {
@@ -202,32 +202,97 @@ namespace Velvet
         // it carries are an application's.
         private static void Place(Listener listener, IPanel? panel)
         {
-            if (listener.SheetHost != null)
+            if (listener.Host != null || panel?.visualTree is not { } host)
             {
                 return;
             }
-            if (panel?.visualTree is not { } host || WatchSheet() is not { } sheet)
+            if (!s_panelHolds.TryGetValue(host, out var holds))
             {
-                return;
+                s_panelHolds.Add(host, holds = new PanelHolds(panel));
             }
-            var holds = s_sheetHolds.GetValue(host, static _ => new int[1]);
-            if (holds[0]++ == 0)
+            if (holds.Count++ == 0 && WatchSheet() is { } sheet)
             {
                 host.styleSheets.Add(sheet);
             }
-            listener.SheetHost = host;
+            holds.Changes.Hear();
+            listener.Host = host;
         }
 
         private static void Unplace(Listener listener)
         {
-            if (listener.SheetHost is not { } host)
+            if (listener.Host is not { } host)
             {
                 return;
             }
-            listener.SheetHost = null;
-            if (s_sheetHolds.TryGetValue(host, out var holds) && --holds[0] == 0 && s_watchSheet != null)
+            listener.Host = null;
+            if (s_panelHolds.TryGetValue(host, out var holds) && --holds.Count == 0)
             {
-                host.styleSheets.Remove(s_watchSheet);
+                holds.Changes.Release();
+                if (s_watchSheet != null)
+                {
+                    host.styleSheets.Remove(s_watchSheet);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Puts off the decision on every transition an inline write starts until the outermost batch ends, for a writer
+        /// whose later writes the decision reads: the class that sets transition-behavior
+        /// (Given_AnElementTransitioningAll_When_ARenderChangesItsImageAheadOfAddingTransitionDiscrete_Then_ItsImageTransitions),
+        /// or the second of the two font longhands and the weight asked for.
+        /// </summary>
+        internal static BatchScope Batch()
+        {
+            s_batches++;
+            return default;
+        }
+
+        internal readonly struct BatchScope : IDisposable
+        {
+            public void Dispose()
+            {
+                if (--s_batches > 0)
+                {
+                    return;
+                }
+                for (var i = 0; i < s_batched.Count; i++)
+                {
+                    Decide(s_batched[i]);
+                }
+                s_batched.Clear();
+            }
+        }
+
+        /// <summary>
+        /// A style pass or an inline write changed the style of an element that runs a transition, which it may have
+        /// started.
+        /// </summary>
+        internal static void Styled(VisualElement element)
+        {
+            if (s_batches == 0)
+            {
+                Decide(element);
+            }
+            else if (!s_batched.Contains(element))
+            {
+                s_batched.Add(element);
+            }
+        }
+
+        // A font run that does not land is left to Restyled or the run event, which rewrite it as it goes on.
+        private static void Decide(VisualElement element)
+        {
+            if (!Held(element))
+            {
+                return;
+            }
+            foreach (var (name, arguments, id) in s_landedIds)
+            {
+                if (Runs(element, arguments, id)
+                    && (!StyleFontTransition.Handles(name) || StyleFontTransition.WouldLand(element, name)))
+                {
+                    CancelUnlessAllowed(element, name);
+                }
             }
         }
 
@@ -246,8 +311,8 @@ namespace Velvet
         }
 
         /// <summary>
-        /// Marks the element so that a transition a style pass starts on it is cancelled in that pass: WatchClass, whose
-        /// rule the watch sheet holds (MarkerSheets), as FiberFontScope watches an inheritor. TrackClass, a
+        /// Marks the element so that its style passes reach OnRestyled: WatchClass, whose rule the watch sheet holds
+        /// (MarkerSheets), as FiberFontScope watches an inheritor. TrackClass, a
         /// <c>duration-[…]</c> write, a Tween's timing and the clip wrapper's copy of a duration call it, and so does a
         /// run event under a hold, for an element none of them reached.
         /// </summary>
@@ -258,25 +323,18 @@ namespace Velvet
                 return;
             }
             element.RegisterCallback(s_onRestyled, TrickleDown.TrickleDown);
-            Listen(element);
+            element.RegisterCallback(s_onRunHere, TrickleDown.TrickleDown);
             if (!element.ClassListContains(WatchClass))
             {
                 element.AddToClassList(WatchClass);
             }
         }
 
-        private static void Listen(VisualElement element)
-        {
-            element.RegisterCallback(s_onRunHere, TrickleDown.TrickleDown);
-            element.RegisterCallback(s_onStartHere, TrickleDown.TrickleDown);
-            element.RegisterCallback(s_onCancelHere, TrickleDown.TrickleDown);
-        }
-
         /// <summary>
         /// Handles a style pass of an element Velvet created, watched or not, which CornerRadiusFit hands on, or of one
         /// <see cref="FollowPasses"/> registered. Where a rule
         /// of an application's stylesheet that times transitions matches the element, RadiusWatchSheets gives it
-        /// WatchProperty, and the transitions the pass started are decided here. The element takes no WatchClass, which
+        /// WatchProperty, and the pass is followed here. The element takes no WatchClass, which
         /// would have it matched again.
         /// </summary>
         internal static void FollowRules(VisualElement element)
@@ -286,7 +344,7 @@ namespace Velvet
             {
                 return;
             }
-            Listen(element);
+            element.RegisterCallback(s_onRunHere, TrickleDown.TrickleDown);
             Restyled(element);
         }
 
@@ -337,11 +395,6 @@ namespace Velvet
             }
         }
 
-        // The stopped entries are kept, and while any is the handler that stops their cancel events, so that the next
-        // consumer of a pooled element, whether or not anything watches it, hears no cancel event of a run OnRunHere
-        // cancelled before the pool handed it out
-        // (Given_APooledLabelTornDownBeforeTheCancelEventOfItsRunEventCancelIsSent_When_ItsNextConsumerIsRendered_Then_ThatConsumerHearsNoCancelEvent,
-        // Given_APooledLabelTornDownBeforeTheCancelEventOfItsRunEventCancelIsSent_When_ANextConsumerNothingTimesIsRendered_Then_ThatConsumerHearsNoCancelEvent).
         // An element with no trickle-down callback holds none of Watch's, and is not asked to unregister them
         // (StyleTransitionUnwatchTests).
         private static void Forget(VisualElement element)
@@ -353,11 +406,6 @@ namespace Velvet
             {
                 element.UnregisterCallback(s_onRestyled, TrickleDown.TrickleDown);
                 element.UnregisterCallback(s_onRunHere, TrickleDown.TrickleDown);
-                element.UnregisterCallback(s_onStartHere, TrickleDown.TrickleDown);
-                if (!s_stopped.TryGetValue(element, out var stopped) || stopped.Count == 0)
-                {
-                    element.UnregisterCallback(s_onCancelHere, TrickleDown.TrickleDown);
-                }
             }
             element.RemoveFromClassList(WatchClass);
         }
@@ -365,14 +413,9 @@ namespace Velvet
         private static StyleSheet? WatchSheet()
             => s_cancelArguments.Count == 0 ? null : s_watchSheet ??= MarkerSheets.Build(WatchClass, WatchProperty);
 
-        // Sent once the element's transitions have started and before its children are styled, so what a cancel here
-        // lands is what they inherit, once the hash they are cached under follows it
-        // (Given_AContainerTransitioningAll_When_ItsWhiteSpaceClassChanges_Then_ItsChildInheritsTheNewValueInThatStylePass).
         // Sent in every style pass restyling a watched element, so the element's one running-animation flag is read
         // first, through RunningStyleAnimations.Any, which the editor's suites measure adding no allocation to such a pass
         // (Given_AWatchedElementATransitionRunsOn_When_AClassNoRuleNamesToggles_Then_ItsStylePassesAllocateAsAnUnwatchedOnesDo).
-        // Where it answers null the cancel waits for the run event, rather than allocating on each pass
-        // (Given_ARunningAnimationFlagThatThrows_When_AWatchedElementsJustifyContentClassChanges_Then_TheNextAnimationUpdateLandsTheNewValue).
         private static void OnRestyled(CustomStyleResolvedEvent evt)
         {
             if (evt.currentTarget is VisualElement element)
@@ -394,10 +437,10 @@ namespace Velvet
             }
             foreach (var (name, arguments, id) in s_landedIds)
             {
-                // A font longhand kept running has had its start value rewritten, which a child inherits as well.
-                if (Runs(element, arguments, id)
-                    && (CancelUnlessAllowed(element, name) || StyleFontTransition.Handles(name)))
+                // Its start value is rewritten, which a child styled later in the pass inherits.
+                if (StyleFontTransition.Handles(name) && Runs(element, arguments, id))
                 {
+                    CancelUnlessAllowed(element, name);
                     InheritedStyleHash.Refresh(element);
                 }
             }
@@ -417,12 +460,11 @@ namespace Velvet
             return false;
         }
 
-        // The first of OnRestyled, OnRunHere and OnRun to reach a transition decides it: a cancel unless transition-discrete
+        // The first of Decide, Restyled, OnRunHere and OnRun to reach a transition decides it: a cancel unless transition-discrete
         // applies then. Where it applies, the transition's start and end are kept, and an ask about a transition with
         // both is answered as that one was until an ask about one without them.
         private static bool CancelUnlessAllowed(VisualElement element, StylePropertyName name)
         {
-            DropStale(element, name);
             var at = s_allowed.TryGetValue(element, out var allowed) ? allowed.FindIndex(entry => entry.Name == name) : -1;
             if (at >= 0)
             {
@@ -465,77 +507,20 @@ namespace Velvet
             return true;
         }
 
-        private static void DropStale(VisualElement element, StylePropertyName name)
-        {
-            if (!s_stopped.TryGetValue(element, out var stopped) || stopped.Count == 0)
-            {
-                return;
-            }
-            var now = StyleTransitionInterpolation.Now(element);
-            stopped.RemoveAll(entry => entry.Name == name && entry.At < now);
-        }
-
+        // On the element as well as on the hold, which the event does not reach where a handler of the element's stops it.
         private static void OnRunHere(TransitionRunEvent evt)
         {
             if (evt.currentTarget is not VisualElement element || evt.target != element || !Held(element))
             {
                 return;
             }
-            var cancelled = false;
             foreach (var name in evt.stylePropertyNames)
             {
-                if (s_cancelArguments.ContainsKey(name) && CancelUnlessAllowed(element, name))
+                if (s_cancelArguments.ContainsKey(name))
                 {
-                    s_stopped.GetValue(element, static _ => new List<(StylePropertyName, double)>())
-                        .Add((name, StyleTransitionInterpolation.Now(element)));
-                    cancelled = true;
+                    CancelUnlessAllowed(element, name);
                 }
             }
-            if (cancelled)
-            {
-                evt.StopImmediatePropagation();
-            }
-        }
-
-        private static void OnStartHere(TransitionStartEvent evt)
-        {
-            if (evt.currentTarget is VisualElement element && evt.target == element
-                && Stopped(element, evt.stylePropertyNames, release: false))
-            {
-                evt.StopImmediatePropagation();
-            }
-        }
-
-        private static void OnCancelHere(TransitionCancelEvent evt)
-        {
-            if (evt.currentTarget is VisualElement element && evt.target == element
-                && Stopped(element, evt.stylePropertyNames, release: true))
-            {
-                evt.StopImmediatePropagation();
-            }
-        }
-
-        private static bool Stopped(VisualElement element, StylePropertyNameCollection names, bool release)
-        {
-            if (!s_stopped.TryGetValue(element, out var stopped) || stopped.Count == 0)
-            {
-                return false;
-            }
-            var found = false;
-            foreach (var name in names)
-            {
-                var at = stopped.FindIndex(entry => entry.Name == name);
-                if (at < 0)
-                {
-                    continue;
-                }
-                found = true;
-                if (release)
-                {
-                    stopped.RemoveAt(at);
-                }
-            }
-            return found;
         }
 
         // A run that outlasts its ancestor's can end with no style pass after it.
@@ -561,12 +546,21 @@ namespace Velvet
                 {
                     StyleTransitionInterpolation.Take(element, name);
                 }
-                else if (s_cancelArguments.ContainsKey(name))
+                else if (s_cancelArguments.ContainsKey(name) && CancelUnlessAllowed(element, name))
                 {
-                    CancelUnlessAllowed(element, name);
+                    HearAgain(element);
                 }
             }
             StyleInheritedTransition.Reach(element);
+        }
+
+        // A transition that lasted until its run event was not reported as it started.
+        private static void HearAgain(VisualElement element)
+        {
+            if (element.panel?.visualTree is { } host && s_panelHolds.TryGetValue(host, out var holds) && holds.Count > 0)
+            {
+                holds.Changes.Hear();
+            }
         }
 
         // Through RunningStyleAnimations.Of, and by invoking the method, which boxes what it returns, only where that
