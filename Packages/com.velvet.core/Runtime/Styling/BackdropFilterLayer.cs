@@ -179,13 +179,14 @@ namespace Velvet
         // paint after everything behind the element and before the element itself.
         private static void Place(VisualElement element, BackdropBinding binding)
         {
-            var host = element.parent;
+            // Read as the recorded writes leave them: an element whose removal is recorded has no host.
+            var host = ChildListWrites.ParentOf(element);
             var layer = binding.Layer;
             if (host == null)
             {
                 return;
             }
-            if (layer.parent != host || ChildListWrites.PhysicalIndexOf(host, layer) != ChildListWrites.PhysicalIndexOf(host, element) - 1)
+            if (ChildListWrites.ParentOf(layer) != host || ChildListWrites.PhysicalIndexOf(host, layer) != ChildListWrites.PhysicalIndexOf(host, element) - 1)
             {
                 ChildListWrites.RemoveFromHierarchy(layer);
                 ChildListWrites.Insert(host, ChildListWrites.PhysicalIndexOf(host, element), layer);

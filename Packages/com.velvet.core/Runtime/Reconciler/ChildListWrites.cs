@@ -359,12 +359,12 @@ namespace Velvet
 
         internal static void Remove(VisualElement parent, VisualElement child)
         {
-            if (s_current is { Applying: true } applying)
+            var container = ContentOf(parent);
+            if (ApplyingPass(container, child) is { } applying)
             {
                 RecordRemoveChild(applying, child);
                 return;
             }
-            var container = ContentOf(parent);
             if (HoldingPass(container, child) is { } holding)
             {
                 RequireChildOf(container, child);
@@ -417,7 +417,7 @@ namespace Velvet
 
         internal static void HierarchyRemove(VisualElement parent, VisualElement child)
         {
-            if (s_current is { Applying: true } applying)
+            if (ApplyingPass(parent, child) is { } applying)
             {
                 RecordRemoveChild(applying, child);
                 return;
@@ -448,7 +448,7 @@ namespace Velvet
         internal static void RemoveAt(VisualElement parent, int index)
         {
             var container = ContentOf(parent);
-            if (s_current is { Applying: true } applying)
+            if (ApplyingPass(container, null) is { } applying)
             {
                 RecordRemoveAt(applying, container, parent, index);
                 return;
@@ -478,7 +478,7 @@ namespace Velvet
 
         internal static void RemoveFromHierarchy(VisualElement child)
         {
-            if (s_current is { Applying: true } applying)
+            if (ApplyingPass(null, child) is { } applying)
             {
                 RecordRemoveChild(applying, child);
                 return;
@@ -515,7 +515,7 @@ namespace Velvet
         internal static void Clear(VisualElement parent)
         {
             var container = ContentOf(parent);
-            if ((s_current is { Applying: true } applying ? applying : HoldingPass(container, null)) is { } recording)
+            if ((ApplyingPass(container, null) ?? HoldingPass(container, null)) is { } recording)
             {
                 RecordClear(recording, container, parent);
                 return;
@@ -607,6 +607,8 @@ namespace Velvet
             // MUTANT_SURVIVES(equivalent, line removed): EndRecording clears the set as every pass ends, so it is empty when the next one begins.
             pass.Created.Clear();
             pass.Recording = true;
+            // A suspend can give up any pass, so every one records what its discard would take back.
+            pass.Discardable = true;
             s_current = pass;
         }
 
@@ -639,12 +641,14 @@ namespace Velvet
 
         // The pass that records a write into the container: one made while the recorded ones apply (a child attaching to
         // the panel places the layer it hosts beside itself) is recorded behind them, since the model already holds the
-        // rows still to apply and the live list does not. Null where the write is made at once.
+        // rows still to apply and the live list does not. A recorded teardown is the exception for a container they do
+        // not hold, which it writes at once: its VirtualList's rows leave ahead of the recorded removal of the list.
+        // Null where the write is made at once.
         private static ReconcilePass? RecordingPass(VisualElement container, VisualElement child)
         {
             var pass = s_current;
             if (pass == null) return null;
-            if (pass.Applying) return pass;
+            if (pass.Applying) return !pass.TearingDown || Holds(pass, container, child) ? pass : null;
             return pass.Recording && pass.ViaQueue > 0
                 && (!pass.Created.Contains(container) || pass.PendingParent.ContainsKey(child)) ? pass : null;
         }
@@ -734,7 +738,8 @@ namespace Velvet
         {
             var container = ContentOf(parent);
             var pass = s_current;
-            if (pass != null && (pass.Applying || (pass.Recording && pass.ViaQueue > 0 && !pass.Created.Contains(container))))
+            if (pass != null && (pass.Applying ? !pass.TearingDown || Holds(pass, container, null)
+                : pass.Recording && pass.ViaQueue > 0 && !pass.Created.Contains(container)))
             {
                 RecordRemoveAt(pass, container, parent, index);
                 return;
@@ -893,10 +898,37 @@ namespace Velvet
         {
             var pass = s_current;
             if (pass == null || pass.Ops.Count == 0 || pass.Applying) return null;
-            return (container != null && pass.PendingContainers.ContainsKey(container))
-                || (child != null && (pass.PendingParent.ContainsKey(child)
-                    || (child.hierarchy.parent is { } live && pass.PendingContainers.ContainsKey(live)))) ? pass : null;
+            return Holds(pass, container, child) ? pass : null;
         }
+
+        private static bool Holds(ReconcilePass pass, VisualElement? container, VisualElement? child)
+            => (container != null && pass.PendingContainers.ContainsKey(container))
+                || (child != null && (pass.PendingParent.ContainsKey(child)
+                    || (child.hierarchy.parent is { } live && pass.PendingContainers.ContainsKey(live))));
+
+        private static ReconcilePass? ApplyingPass(VisualElement? container, VisualElement? child)
+            => s_current is { Applying: true } pass && (!pass.TearingDown || Holds(pass, container, child)) ? pass : null;
+
+        // Marks the writes made until the scope closes as a recorded teardown's.
+        internal readonly struct TeardownScope : IDisposable
+        {
+            private readonly ReconcilePass? _pass;
+            private readonly bool _enclosing;
+
+            internal TeardownScope(ReconcilePass? pass)
+            {
+                _pass = pass;
+                _enclosing = pass is { TearingDown: true };
+                if (pass != null) pass.TearingDown = true;
+            }
+
+            public void Dispose()
+            {
+                if (_pass != null) _pass.TearingDown = _enclosing;
+            }
+        }
+
+        internal static TeardownScope TearingDown() => new(s_current);
 
         // Puts the recorded writes on the live lists in the order they were made. An op that throws
         // does not stop the ones behind it: the walk has moved on from each of them, so the live tree has to take every
@@ -941,6 +973,10 @@ namespace Velvet
 
         internal static void OnDiscard(Action undo) => s_current!.Undo.Add(undo);
 
+        // A list rather than an OnDiscard closure, which every patched element would allocate (RetextAllocationTests).
+        internal static void NoteElementNodeBefore(VisualElement content, VNode? before)
+            => s_current!.ElementNodesBefore.Add((content, before));
+
         // Lets go of what the pass recorded, applied or not.
         private static void Forget(ReconcilePass pass)
         {
@@ -960,6 +996,7 @@ namespace Velvet
             pass.Owners.Clear();
             pass.Ops.Clear();
             pass.Undo.Clear();
+            pass.ElementNodesBefore.Clear();
             pass.Discardable = false;
             pass.Patches.Clear();
             pass.PendingParent.Clear();

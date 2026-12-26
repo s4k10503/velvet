@@ -1271,8 +1271,28 @@ namespace Velvet
         // Every fiber of one deletion, marked and then given its nearest ancestor outside it.
         internal static void BeginDeletion(List<ComponentFiber> fibers)
         {
+            if (ChildListWrites.Undoable) ForgetDeletionOnDiscard(fibers);
             foreach (var fiber in fibers) fiber.MarkBeingDeleted();
             foreach (var fiber in fibers) fiber.RecordTheNearestAncestorOutsideTheDeletion();
+        }
+
+        // Kept out of BeginDeletion, whose every call would otherwise build the closures.
+        private static void ForgetDeletionOnDiscard(List<ComponentFiber> fibers)
+        {
+            foreach (var fiber in fibers) fiber.RestoreDeletionMarkOnDiscard();
+        }
+
+        private void RestoreDeletionMarkOnDiscard()
+        {
+            var deleted = IsBeingDeleted;
+            var outside = NearestAncestorOutsideTheDeletion;
+            var inside = ParentInTheDeletion;
+            ChildListWrites.OnDiscard(() =>
+            {
+                IsBeingDeleted = deleted;
+                NearestAncestorOutsideTheDeletion = outside;
+                ParentInTheDeletion = inside;
+            });
         }
 
         private ErrorBoundaryReset? _errorBoundaryReset;

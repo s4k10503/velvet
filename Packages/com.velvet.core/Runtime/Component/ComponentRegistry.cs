@@ -402,6 +402,8 @@ namespace Velvet
             {
                 var parentFiber = (ComponentFiber)anchor!;
                 AddInline(fiber, (parentFiber, site.PortalScope, site.MountPoint, site.PositionKey, identity));
+                // A discarded pass mounted it for nothing: none of its effects ran.
+                if (ChildListWrites.Undoable) DisposeOnDiscard(fiber);
             }
             else
             {
@@ -428,8 +430,6 @@ namespace Velvet
                 }
                 tenancy.Fibers.Add(fiber);
             }
-            // A discarded pass mounted it for nothing: none of its effects ran.
-            if (ChildListWrites.Undoable) DisposeOnDiscard(fiber);
             // Top-level inline fibers (root components mounted with no enclosing component fiber)
             // have parentFiber == null. They are disposed via the reconcile orphan sweep and the
             // registry's full Dispose, not via parent-fiber cascade, so they are not grouped here.
@@ -546,6 +546,7 @@ namespace Velvet
         {
             if (_inlineFiberToKey.TryGetValue(fiber, out var key))
             {
+                if (ChildListWrites.Undoable) UnhideOnDiscard(fiber, key);
                 RemoveFromOwningPortalIndex(fiber);
                 _inlineFiberToKey.Remove(fiber);
                 _inlineInstances.Remove(key);
@@ -570,10 +571,34 @@ namespace Velvet
             }
             if (_wrapperFiberInfo.TryGetValue(fiber, out var info))
             {
+                if (ChildListWrites.Undoable) UnhideOnDiscard(fiber, info);
                 _wrapperFiberInfo.Remove(fiber);
                 _wrapperIndex.Remove(info.wrapper);
             }
         }
+
+        // A walk that hid a fiber for a deletion, and was then discarded, deleted nothing.
+        // The tenancy goes back as the object it was: the pass journal keys its shifted rows by it.
+        private void UnhideOnDiscard(ComponentFiber fiber,
+            (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity) key)
+        {
+            InlineTenancy? before = null;
+            if (key.container != null) _tenancies.TryGetValue(key.container, out before);
+            ChildListWrites.OnDiscard(() =>
+            {
+                if (fiber.IsDisposed || _inlineFiberToKey.ContainsKey(fiber)) return;
+                if (before != null) _tenancies.TryAdd(key.container!, before);
+                AddInline(fiber, key);
+            });
+        }
+
+        private void UnhideOnDiscard(ComponentFiber fiber, (VisualElement wrapper, object identity) info)
+            => ChildListWrites.OnDiscard(() =>
+            {
+                if (fiber.IsDisposed || _wrapperFiberInfo.ContainsKey(fiber)) return;
+                _wrapperIndex[info.wrapper] = fiber;
+                _wrapperFiberInfo[fiber] = info;
+            });
 
         // Disposes an inline-mounted fiber identified by reference and removes its registry entry.
         // Called by HostCommitQueue.DisposeOrphans when a container's per-call old/new fiber-set diff detects
@@ -841,13 +866,15 @@ namespace Velvet
         // fiber disposed by an earlier one's cascade is skipped.
         internal void DisposeTogether(List<ComponentFiber> doomed)
         {
-            // A walk whose pass can still be discarded deletes nothing yet.
+            ComponentFiber.BeginDeletion(doomed);
+            // A walk whose pass can still be discarded disposes nothing yet. The fibers leave the registry here, so
+            // no render after this decision pairs a node with one.
             if (ChildListWrites.Undoable)
             {
+                HideFibers(doomed);
                 RecordDisposal(doomed);
                 return;
             }
-            ComponentFiber.BeginDeletion(doomed);
             if (ChildListWrites.IsApplying)
             {
                 // Marked above, before any of them is disposed, as a synchronous disposal marks them; the

@@ -1025,6 +1025,12 @@ namespace Velvet
             }
             // Newest first, so a place written twice ends at what it held before the first.
             for (var i = pass.Undo.Count - 1; i >= 0; i--) pass.Undo[i]();
+            for (var i = pass.ElementNodesBefore.Count - 1; i >= 0; i--)
+            {
+                var (content, before) = pass.ElementNodesBefore[i];
+                if (before != null) context.ElementNodes[content] = before;
+                else context.ElementNodes.Remove(content);
+            }
             foreach (var fiber in interrupted) context.BatchScheduler.ForgetParkedPass(fiber);
             context.DeferredInlineLayoutEffectFibers.Clear();
             context.PendingZLayerResorts.Clear();

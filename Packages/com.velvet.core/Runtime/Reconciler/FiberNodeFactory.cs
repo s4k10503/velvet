@@ -442,12 +442,28 @@ namespace Velvet
             // routes through PatchMotionPost's own registration.
             if (motionNode.LayoutId != null)
             {
-                MotionLayoutIdDriver.OnPatched(element, motionNode.LayoutId, LayoutIdTiming.From(motionNode.LayoutTransition), _ctx);
+                RegisterLayoutIdAtCommit(element, motionNode.LayoutId, LayoutIdTiming.From(motionNode.LayoutTransition));
             }
             // Classified from the applied classes, the set FiberNodePatcher.PatchMotionSlotPost reads back.
             var stackingClasses = _patcher.ResolveStackingClasses(element, appliedClasses);
             return FiberZLayerCoordinator.OnCreated(_ctx, outer, element, appliedClasses, stackingClasses,
                 motionNode.Props?.Anchored != null);
+        }
+
+        // Behind the teardowns the walk recorded ahead of this creation, so a member leaving in the same render has left
+        // the id when this one joins it. Kept out of the caller, whose every call would otherwise build the closure.
+        private void RegisterLayoutIdAtCommit(VisualElement element, string layoutId, LayoutIdTiming timing)
+        {
+            if (!ChildListWrites.IsRecording)
+            {
+                MotionLayoutIdDriver.OnPatched(element, layoutId, timing, _ctx);
+                return;
+            }
+            var serial = _ctx.CleanupSerial;
+            ChildListWrites.RecordWrite(() =>
+            {
+                if (!_ctx.CleanedSince(element, serial)) MotionLayoutIdDriver.OnPatched(element, layoutId, timing, _ctx);
+            });
         }
 
         // A clip wrapper is already the box the layoutId driver reads and writes, so a clipped Motion

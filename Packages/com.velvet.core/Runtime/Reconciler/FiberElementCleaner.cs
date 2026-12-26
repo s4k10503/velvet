@@ -42,12 +42,19 @@ namespace Velvet
 
         // Kept out of RemoveElement, whose every call would otherwise build this closure.
         private void RecordTeardownOfRemovedRow(VisualElement element, VisualElement poolable, DeletionPlan? plan)
-            => ChildListWrites.RecordWrite(() =>
+        {
+            // Marked where the deletion is decided, so no render queued behind it runs a fiber that is leaving.
+            List<ComponentFiber>? leaving = null;
+            _ctx.ComponentRegistry.CollectFibersIn(element, ref leaving);
+            if (leaving != null) ComponentFiber.BeginDeletion(leaving);
+            ChildListWrites.RecordWrite(() =>
             {
+                using var tearingDown = ChildListWrites.TearingDown();
                 var discarded = IsDiscardedAfterCleanup(element, poolable) ? element : null;
                 CleanupElement(element, element.panel, discarded, plan);
                 ReturnOccupantToPool(element, poolable);
             });
+        }
 
         // What a removal that a Teardown runs later reads now: the occupant its pool return hands back and the root a
         // discarded subtree is cleaned under, the second of which consults PortalState, which an earlier cleanup mutates.

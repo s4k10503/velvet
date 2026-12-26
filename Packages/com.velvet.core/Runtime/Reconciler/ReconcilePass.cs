@@ -61,6 +61,8 @@ namespace Velvet
         // Raised once a render of the pass can park, from when what the walk writes outside the ops is recorded in
         // Undo so that discarding the pass can take it back.
         internal bool Discardable;
+        // What ReconcilerContext.ElementNodes held for an element before the pass wrote it; null where it held nothing.
+        internal readonly List<(VisualElement Content, VNode? Node)> ElementNodesBefore = new();
         internal readonly List<Action> Undo = new();
         // The containers a recorded removal threw out of with its row still in place (ChildListWrites.LiveIndex).
         internal readonly HashSet<VisualElement> Shifted = new();
@@ -172,6 +174,7 @@ namespace Velvet
 
         internal bool Recording;
         internal bool Applying;
+        internal bool TearingDown;
         // Raised by HostCommitQueue around the writes it makes, which are the ones recorded.
         internal int ViaQueue;
 
