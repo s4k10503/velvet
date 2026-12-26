@@ -320,18 +320,13 @@ namespace Velvet.Tests
         #region End-to-end (manipulator drives child borders)
 
         // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
-        [TestCase("flex flex-row divide-x divide-gray-200", 0, 1f, TestName = "Given_DivideXRow_When_Reconciled_Then_FirstChildHasTheEndBorder")]
+        [TestCase("flex flex-row divide-x divide-gray-200", 0, TestName = "Given_DivideXRow_When_Reconciled_Then_FirstChildHasTheEndBorder")]
         // The divider sits on the end (right) edge of every child but the last.
-        [TestCase("flex flex-row divide-x divide-gray-200", 1, 1f, TestName = "Given_DivideXRow_When_Reconciled_Then_SecondChildHasEndBorderWidth")]
+        [TestCase("flex flex-row divide-x divide-gray-200", 1, TestName = "Given_DivideXRow_When_Reconciled_Then_SecondChildHasEndBorderWidth")]
         // A dashed divider must reserve the SAME layout gutter as a solid one (only the paint
         // differs), so its border WIDTH stays real (the color is what gets masked).
-        [TestCase("flex flex-row divide-x divide-dashed divide-gray-200", 1, 1f, TestName = "Given_DivideXDashedRow_When_Reconciled_Then_TheDividerGutterMatchesSolid")]
-        // A plain divide-x with NO marker on a reversed row: Tailwind's divider never reads flex-direction, so
-        // the border stays on the end edge of every child but the last until divide-x-reverse moves it.
-        [TestCase("flex flex-row-reverse divide-x", 0, 1f, TestName = "Given_FlexRowReverseDivideX_When_Reconciled_Then_TheFirstChildCarriesTheEndBorder")]
-        // The other half of the same rule: the last child in the class list takes no divider, reversed or not.
-        [TestCase("flex flex-row-reverse divide-x", 2, 0f, TestName = "Given_FlexRowReverseDivideX_When_Reconciled_Then_TheLastChildCarriesNoBorder")]
-        public void Given_ADivideXRow_When_Reconciled_Then_TheChildsEndBorderIsTheExpectedWidth(string rowClass, int child, float width)
+        [TestCase("flex flex-row divide-x divide-dashed divide-gray-200", 1, TestName = "Given_DivideXDashedRow_When_Reconciled_Then_TheDividerGutterMatchesSolid")]
+        public void Given_ADivideXRow_When_Reconciled_Then_TheChildCarriesTheEndBorder(string rowClass, int child)
         {
             // Arrange
             using var scope = new ReconcilerScope();
@@ -341,7 +336,7 @@ namespace Velvet.Tests
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(scope.Root[0][child].style.borderRightWidth.value, Is.EqualTo(width));
+            Assert.That(scope.Root[0][child].style.borderRightWidth.value, Is.EqualTo(1f));
         }
 
         [TestCase("flex flex-row !divide-x-4 divide-x-2")]
@@ -773,24 +768,18 @@ namespace Velvet.Tests
             Assert.That(scope.Root[0][1].style.borderRightWidth.value, Is.EqualTo(1f));
         }
 
-        // divide-y draws on the bottom edge.
-        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
-        [TestCase("flex flex-col divide-y divide-gray-200", 1, TestName = "Given_DivideYRow_When_Reconciled_Then_SecondChildHasBottomBorderWidth")]
-        // The vertical twin: a plain divide-y with no marker on a reversed column.
-        [TestCase("flex flex-col-reverse divide-y", 0, TestName = "Given_FlexColReverseDivideY_When_Reconciled_Then_TheFirstChildCarriesTheBottomBorder")]
-        // A horizontal marker does not move a vertical divider.
-        [TestCase("flex flex-col divide-y divide-x-reverse", 1, TestName = "Given_DivideYWithAHorizontalReverseMarker_When_Reconciled_Then_TheVerticalDividerStaysOnTheBottomEdge")]
-        public void Given_ADivideYColumn_When_Reconciled_Then_TheChildCarriesTheBottomBorder(string rowClass, int child)
+        [Test]
+        public void Given_DivideYRow_When_Reconciled_Then_SecondChildHasBottomBorderWidth()
         {
             // Arrange
             using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row(rowClass, 3) };
+            var tree = new VNode[] { Row("flex flex-col divide-y divide-gray-200", 3) };
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
-            // Assert
-            Assert.That(scope.Root[0][child].style.borderBottomWidth.value, Is.EqualTo(1f));
+            // Assert — divide-y draws on the bottom edge.
+            Assert.That(scope.Root[0][1].style.borderBottomWidth.value, Is.EqualTo(1f));
         }
 
         [Test]
@@ -1667,6 +1656,49 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_FlexRowReverseDivideX_When_Reconciled_Then_TheFirstChildCarriesTheEndBorder()
+        {
+            // Arrange — a plain divide-x with NO marker on a reversed row: Tailwind's divider never reads flex-direction, so
+            // the border stays on the end edge of every child but the last until divide-x-reverse moves it.
+            using var scope = new ReconcilerScope();
+            var tree = new VNode[] { Row("flex flex-row-reverse divide-x", 3) };
+
+            // Act
+            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
+
+            // Assert
+            Assert.That(scope.Root[0][0].style.borderRightWidth.value, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void Given_FlexRowReverseDivideX_When_Reconciled_Then_TheLastChildCarriesNoBorder()
+        {
+            // Arrange — the other half of the same rule: the last child in the class list takes no divider, reversed or not.
+            using var scope = new ReconcilerScope();
+            var tree = new VNode[] { Row("flex flex-row-reverse divide-x", 3) };
+
+            // Act
+            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
+
+            // Assert
+            Assert.That(scope.Root[0][2].style.borderRightWidth.value, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void Given_FlexColReverseDivideY_When_Reconciled_Then_TheFirstChildCarriesTheBottomBorder()
+        {
+            // Arrange — the vertical twin: a plain divide-y with no marker on a reversed column.
+            using var scope = new ReconcilerScope();
+            var tree = new VNode[] { Row("flex flex-col-reverse divide-y", 3) };
+
+            // Act
+            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
+
+            // Assert
+            Assert.That(scope.Root[0][0].style.borderBottomWidth.value, Is.EqualTo(1f));
+        }
+
+        [Test]
         public void Given_FlexRowReverseWithDivideXReverse_When_Reconciled_Then_TheFirstChildCarriesTheStartBorder()
         {
             // Arrange — the idiom Tailwind documents for a reversed row: the marker moves the divider to the start edge.
@@ -1678,6 +1710,20 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(scope.Root[0][0].style.borderLeftWidth.value, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void Given_DivideYWithAHorizontalReverseMarker_When_Reconciled_Then_TheVerticalDividerStaysOnTheBottomEdge()
+        {
+            // Arrange — a horizontal marker does not move a vertical divider.
+            using var scope = new ReconcilerScope();
+            var tree = new VNode[] { Row("flex flex-col divide-y divide-x-reverse", 3) };
+
+            // Act
+            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
+
+            // Assert
+            Assert.That(scope.Root[0][1].style.borderBottomWidth.value, Is.EqualTo(1f));
         }
 
         [Test]
