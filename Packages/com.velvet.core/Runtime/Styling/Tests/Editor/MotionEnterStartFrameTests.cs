@@ -1290,17 +1290,20 @@ namespace Velvet.Tests
                 Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached : float.NaN).Within(0.001f));
         }
 
-        [TestCase("color")]
-        [TestCase("filter")]
-        [TestCase("filter on its own timing")]
-        [TestCase("backdrop")]
-        public void Given_AStaggeredChildHalfEntered_When_ItsExitsSlotPasses_Then_ItMovesFromTheValueReached(string kind)
+        // left: how much of the value is left a quarter second past the slot. UI Toolkit runs a transition back to where
+        // the enter began for the half second the enter had taken, and Velvet's own run the whole second.
+        [TestCase("color", 0.5f)]
+        [TestCase("filter", 0.5f)]
+        [TestCase("filter on its own timing", 0.75f)]
+        [TestCase("backdrop", 0.75f)]
+        public void Given_AStaggeredChildHalfEntered_When_ItsExitsSlotPasses_Then_ItMovesFromTheValueReached(
+            string kind, float left)
         {
             // Arrange
             var element = SecondStaggeredChild(kind, enteredMs: 500);
             var reached = Reading(element, kind);
 
-            // Act — a transition back to where the enter began runs for the half second the enter had taken.
+            // Act
             Show(false);
             Frame(FrameMs);
             Frame(480);
@@ -1309,7 +1312,7 @@ namespace Velvet.Tests
 
             // Assert — NaN where the enter was not part way.
             Assert.That(Reading(element, kind),
-                Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached / 2f : float.NaN).Within(0.07f));
+                Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached * left : float.NaN).Within(0.03f));
         }
 
         // GREEN_ON_BASE(characterization): the base's exit waits its stagger ahead of its swap alone. Add
