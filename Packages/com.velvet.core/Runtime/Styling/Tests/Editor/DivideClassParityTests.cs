@@ -25,12 +25,24 @@ namespace Velvet.Tests
     {
         #region Parse
 
-        // GREEN_ON_BASE(characterization): the base reads no divide axis out of a bracket whose type hint holds no value.
-        [Test]
-        public void Given_ADivideWidthWithAnEmptyTypeHintValue_When_Extracted_Then_NoDivideIsRead()
+        // Tailwind generates nothing for a hint with no value after it.
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("divide-x-[length:]", TestName = "Given_ADivideWidthWithAnEmptyTypeHintValue_When_Extracted_Then_NoDivideIsRead")]
+        // A divider is a pixel border; a percentage width is not meaningful, and no other
+        // divide token is present, so the element has no active divide.
+        [TestCase("divide-x-[50%]", TestName = "Given_DivideXArbitraryPercent_When_Extracted_Then_Declines")]
+        // UITK has no border-style, so divide-dashed is unsupported and, with no axis token, inert.
+        [TestCase("divide-dashed", TestName = "Given_DivideDashed_When_Extracted_Then_Declines")]
+        // A color with no divide-x / divide-y draws nothing.
+        [TestCase("divide-gray-200", TestName = "Given_LoneNamedColor_When_Extracted_Then_Inert")]
+        // A marker with no divide-x / divide-y has no width to move, so the element has no divide.
+        [TestCase("divide-x-reverse", TestName = "Given_LoneHorizontalReverseMarker_When_Extracted_Then_Inert")]
+        // Only one modifier is stripped, so the trailing bang is left on a width that is not on the scale.
+        [TestCase("!divide-x-4!", TestName = "Given_AWidthWithALeadingAndATrailingBang_When_Extracted_Then_Declines")]
+        public void Given_ATokenThatSetsNoDividerWidth_When_Extracted_Then_NoDivideIsRead(string token)
         {
-            // Act — Tailwind generates nothing for a hint with no value after it.
-            var ok = StyleDivideClass.TryExtract(new[] { "divide-x-[length:]" }, out _);
+            // Act
+            var ok = StyleDivideClass.TryExtract(new[] { token }, out _);
 
             // Assert
             Assert.That(ok, Is.False);
@@ -81,17 +93,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_DivideXArbitraryPercent_When_Extracted_Then_Declines()
-        {
-            // Act — a divider is a pixel border; a percentage width is not meaningful, and no other
-            // divide token is present, so the element has no active divide.
-            var ok = StyleDivideClass.TryExtract(new[] { "divide-x-[50%]" }, out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
-        }
-
-        [Test]
         public void Given_DivideXAndNamedColor_When_Extracted_Then_ResolvesPaletteColor()
         {
             // Arrange — divide-gray-200 needs an axis class to be active (color needs a width).
@@ -117,16 +118,6 @@ namespace Velvet.Tests
             // Assert
             Assume.That(spec.HasColor, Is.True, "Precondition: the arbitrary color resolved");
             Assert.That(spec.Color, Is.EqualTo(expected));
-        }
-
-        [Test]
-        public void Given_DivideDashed_When_Extracted_Then_Declines()
-        {
-            // Act — UITK has no border-style, so divide-dashed is unsupported and, with no axis token, inert.
-            var ok = StyleDivideClass.TryExtract(new[] { "divide-dashed" }, out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
         }
 
         [Test]
@@ -180,16 +171,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_LoneNamedColor_When_Extracted_Then_Inert()
-        {
-            // Act — a color with no divide-x / divide-y draws nothing.
-            var ok = StyleDivideClass.TryExtract(new[] { "divide-gray-200" }, out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
-        }
-
-        [Test]
         public void Given_DivideXAndHorizontalReverseMarker_When_Extracted_Then_TheDividerIsReversed()
         {
             // Act — divide-x-reverse is recognized as a per-axis marker riding the spec, not skipped as an
@@ -219,16 +200,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(spec.Reverse, Is.False);
-        }
-
-        [Test]
-        public void Given_LoneHorizontalReverseMarker_When_Extracted_Then_Inert()
-        {
-            // Act — a marker with no divide-x / divide-y has no width to move, so the element has no divide.
-            var ok = StyleDivideClass.TryExtract(new[] { "divide-x-reverse" }, out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
         }
 
         [Test]
@@ -335,16 +306,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AWidthWithALeadingAndATrailingBang_When_Extracted_Then_Declines()
-        {
-            // Act — only one modifier is stripped, so the trailing bang is left on a width that is not on the scale.
-            var ok = StyleDivideClass.TryExtract(new[] { "!divide-x-4!" }, out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
-        }
-
-        [Test]
         public void Given_OnlyAnImportantDivideClass_When_HasDivideClassProbed_Then_GateReturnsTrue()
         {
             // Act
@@ -358,18 +319,24 @@ namespace Velvet.Tests
 
         #region End-to-end (manipulator drives child borders)
 
-        [Test]
-        public void Given_DivideXRow_When_Reconciled_Then_SecondChildHasEndBorderWidth()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("flex flex-row divide-x divide-gray-200", 0, TestName = "Given_DivideXRow_When_Reconciled_Then_FirstChildHasTheEndBorder")]
+        // The divider sits on the end (right) edge of every child but the last.
+        [TestCase("flex flex-row divide-x divide-gray-200", 1, TestName = "Given_DivideXRow_When_Reconciled_Then_SecondChildHasEndBorderWidth")]
+        // A dashed divider must reserve the SAME layout gutter as a solid one (only the paint
+        // differs), so its border WIDTH stays real (the color is what gets masked).
+        [TestCase("flex flex-row divide-x divide-dashed divide-gray-200", 1, TestName = "Given_DivideXDashedRow_When_Reconciled_Then_TheDividerGutterMatchesSolid")]
+        public void Given_ADivideXRow_When_Reconciled_Then_TheChildCarriesTheEndBorder(string rowClass, int child)
         {
             // Arrange
             using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row("flex flex-row divide-x divide-gray-200", 3) };
+            var tree = new VNode[] { Row(rowClass, 3) };
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
 
-            // Assert — the divider sits on the end (right) edge of every child but the last.
-            Assert.That(scope.Root[0][1].style.borderRightWidth.value, Is.EqualTo(1f));
+            // Assert
+            Assert.That(scope.Root[0][child].style.borderRightWidth.value, Is.EqualTo(1f));
         }
 
         [TestCase("flex flex-row !divide-x-4 divide-x-2")]
@@ -726,20 +693,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_DivideXRow_When_Reconciled_Then_FirstChildHasTheEndBorder()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row("flex flex-row divide-x divide-gray-200", 3) };
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-
-            // Assert
-            Assert.That(scope.Root[0][0].style.borderRightWidth.value, Is.EqualTo(1f));
-        }
-
-        [Test]
         public void Given_DivideXNamedColorRow_When_Reconciled_Then_SecondChildHasPaletteBorderColor()
         {
             // Arrange
@@ -941,21 +894,6 @@ namespace Velvet.Tests
         #region End-to-end (dashed / dotted dividers)
 
         [Test]
-        public void Given_DivideXDashedRow_When_Reconciled_Then_TheDividerGutterMatchesSolid()
-        {
-            // Arrange — a dashed divider must reserve the SAME layout gutter as a solid one (only the paint
-            // differs), so its border WIDTH stays real (the color is what gets masked).
-            using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row("flex flex-row divide-x divide-dashed divide-gray-200", 3) };
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-
-            // Assert
-            Assert.That(scope.Root[0][1].style.borderRightWidth.value, Is.EqualTo(1f));
-        }
-
-        [Test]
         public void Given_DivideXDashedRow_When_Reconciled_Then_TheDividerColorIsSuppressed()
         {
             // Arrange — the native border color is masked with the sentinel so only the dashed paint shows.
@@ -1057,26 +995,18 @@ namespace Velvet.Tests
             Assert.That(DivideDashPainter.PaintColor(scope.Reconciler.Context.DivideDashBindings[scope.Root[0][1]]), Is.EqualTo(green));
         }
 
-        [Test]
-        public void Given_DivideXDashedRow_When_ADividerChildIsSkewed_Then_ThatChildGetsItsDashedPaint()
+        // Chromium dashes the divider of a skewed child as of any other.
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("flex flex-row divide-x divide-dashed divide-gray-200", "-skew-x-6", TestName = "Given_DivideXDashedRow_When_ADividerChildIsSkewed_Then_ThatChildGetsItsDashedPaint")]
+        // Chromium dashes the divider of a child with a box-shadow as of any other.
+        [TestCase("flex flex-row divide-x divide-dashed divide-gray-200", "shadow-lg", TestName = "Given_DivideXDashedRow_When_ADividerChildIsShadowed_Then_ThatChildGetsItsDashedPaint")]
+        // An important declaration outranks the child's class.
+        [TestCase("flex flex-row divide-x !divide-dashed", "border-solid", TestName = "Given_AnImportantDashedDivideRow_When_ADividedChildCarriesBorderSolid_Then_ItsDividerStaysDashed")]
+        public void Given_ADashedDivideRow_When_ADividerChildCarriesItsOwnPaintClass_Then_ItsDividerIsDashed(string rowClass, string childClass)
         {
-            // Arrange — Chromium dashes the divider of a skewed child as of any other.
+            // Arrange
             using var scope = new ReconcilerScope();
-            var tree = new VNode[] { DividerRowWithColoredChild("flex flex-row divide-x divide-dashed divide-gray-200", "-skew-x-6") };
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-
-            // Assert
-            Assert.That(scope.Reconciler.Context.DivideDashBindings.ContainsKey(scope.Root[0][1]), Is.True);
-        }
-
-        [Test]
-        public void Given_DivideXDashedRow_When_ADividerChildIsShadowed_Then_ThatChildGetsItsDashedPaint()
-        {
-            // Arrange — Chromium dashes the divider of a child with a box-shadow as of any other.
-            using var scope = new ReconcilerScope();
-            var tree = new VNode[] { DividerRowWithColoredChild("flex flex-row divide-x divide-dashed divide-gray-200", "shadow-lg") };
+            var tree = new VNode[] { DividerRowWithColoredChild(rowClass, childClass) };
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
@@ -1304,21 +1234,6 @@ namespace Velvet.Tests
             // Assert
             Assert.That(scope.Reconciler.Context.DivideDashBindings[scope.Root[0][1]].Style,
                 Is.EqualTo(BorderLineStyle.Dotted));
-        }
-
-        // GREEN_ON_BASE(characterization): the base never reads a child's border-style class under a divider.
-        [Test]
-        public void Given_AnImportantDashedDivideRow_When_ADividedChildCarriesBorderSolid_Then_ItsDividerStaysDashed()
-        {
-            // Arrange — an important declaration outranks the child's class.
-            using var scope = new ReconcilerScope();
-            var tree = new VNode[] { DividerRowWithColoredChild("flex flex-row divide-x !divide-dashed", "border-solid") };
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-
-            // Assert
-            Assert.That(scope.Reconciler.Context.DivideDashBindings.ContainsKey(scope.Root[0][1]), Is.True);
         }
 
         [Test]
