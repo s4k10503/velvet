@@ -43,13 +43,13 @@ namespace Velvet.Tests
             s_source = new VelvetTaskCompletionSource<int>();
             s_context = new ComponentContext<int>(0);
             s_starts = 0;
-            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
         }
 
         [Test]
         public void Given_AnUpdateOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains()
         {
             // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             using var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
             mounted.FlushEffectsForTest();
             var context = mounted.Root.Reconciler.Context;
@@ -68,6 +68,7 @@ namespace Velvet.Tests
         public void Given_ATransitionOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains()
         {
             // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             using var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
             mounted.FlushEffectsForTest();
             s_start.Invoke(() => s_setTick.Invoke(1));
@@ -88,6 +89,7 @@ namespace Velvet.Tests
         public void Given_AReaderAGivenUpRenderMounted_When_TheRetryMountsItAgain_Then_ItTakesUpTheResourceItStarted()
         {
             // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
             s_setTick.Invoke(1);
             mounted.GetSchedulerForTest().DrainImmediateForTest();
@@ -104,6 +106,7 @@ namespace Velvet.Tests
         public void Given_AReaderAGivenUpRenderMounted_When_ALaterRenderDoesWithoutIt_Then_ItsResourceIsCancelled()
         {
             // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
             s_setTick.Invoke(1);
             mounted.GetSchedulerForTest().DrainImmediateForTest();
@@ -120,6 +123,7 @@ namespace Velvet.Tests
         public void Given_AReaderAGivenUpRenderMounted_When_TheTreeUnmounts_Then_ItsResourceIsCancelled()
         {
             // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
             s_setTick.Invoke(1);
             mounted.GetSchedulerForTest().DrainImmediateForTest();
@@ -137,6 +141,7 @@ namespace Velvet.Tests
         public void Given_AReaderAGivenUpTransitionMounted_When_AnUrgentRenderCommits_Then_ItsResourceIsKept()
         {
             // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
             s_start.Invoke(() => s_setTick.Invoke(1));
             mounted.GetSchedulerForTest().DrainDelayedForTest();

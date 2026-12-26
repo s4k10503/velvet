@@ -1440,24 +1440,22 @@ namespace Velvet.Tests
                 "A suspend in a resumed slice of a transition leaves the boundary showing its primary alone, and the transition it belonged to has not committed");
         }
 
-        // GREEN_ON_BASE(refactor): the immediate drain after the call renders the pending state on the head and
-        // finds the tier empty on the base, where the transition lane stays queued for the flush that parks.
         [Test]
-        public void Given_AParkedPassThatMountedAComponentRow_When_ItsResumedSliceSuspends_Then_ThatRowsLayoutEffectRunsBeforeTheResumeReturns()
+        public void Given_AParkedPassThatMountedAComponentRow_When_ItsResumedSliceSuspends_Then_NothingOfThePassCommits()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(SlicedBoundaryHost, key: "sliced-boundary"));
             s_slicedSuspendStart.Invoke(() => s_slicedSuspendSetCount.Invoke(2));
             mounted.GetSchedulerForTest().DrainImmediateForTest();
             s_slicedSuspendFiber.FlushStateWithTinyBudgetForTest();
-            var ranWhileParked = s_slicedRowLayoutEffects;
 
             // Act
             FiberWorkLoop.ContinueReconcile(s_slicedSuspendFiber);
 
-            // Assert — the count while parked is folded in, since an effect the first slice already ran reads 1 too
-            Assert.That((ranWhileParked, s_slicedRowLayoutEffects), Is.EqualTo((0, 1)),
-                "The parked pass no longer holds the first row back once its resume suspends, and the resume commits it");
+            // Assert — whether slices are left tells a pass given up from one still parked
+            Assert.That(
+                $"effects={s_slicedRowLayoutEffects} slices={s_slicedSuspendFiber.HasPendingReconcileWorkForTest()} pending={s_slicedSuspendFiber.IsTransitionPending}",
+                Is.EqualTo("effects=0 slices=False pending=True"));
         }
 
         // GREEN_ON_BASE(refactor): the immediate drain after the call renders the pending state on the head and

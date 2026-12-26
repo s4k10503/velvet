@@ -242,7 +242,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That(log.ToString(), Is.EqualTo("| ins-x:C ins-x:S ins:C ins:S lay-x:C lay-x:S lay:C lay:S"));
+            Assert.That(log.ToString(), Is.EqualTo("| ins-x:C ins:C lay-x:C ins-x:S ins:S lay-x:S lay:C lay:S"));
         }
 
         [Component]

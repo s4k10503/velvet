@@ -70,7 +70,6 @@ namespace Velvet.Tests
             s_setOwnSibling = default;
             s_outsideSource = null;
             s_rootlessSource = new VelvetTaskCompletionSource<int>();
-            s_bareListHost = null;
             s_abandonHost = null;
             s_portalTarget = new VisualElement();
             s_refElement = null;
@@ -995,7 +994,7 @@ namespace Velvet.Tests
             MountSuspendingRow(mounted);
 
             // Assert
-            Assert.That(MarkedSuspended(s_bareListHost), Is.True,
+            Assert.That(_root.Q<Label>("bare-tick").text, Is.EqualTo("tick:0"),
                 "With no Suspense to hold it, a row's suspend gives up the pass that mounted it, as React's does");
         }
 
@@ -1685,13 +1684,6 @@ namespace Velvet.Tests
             return (isHidden != null, isHidden?.Invoke(null, new object[] { element }) is true);
         }
 
-        // Read by name so this file still builds on a tree without the property, where the case fails instead.
-        private static bool MarkedSuspended(ComponentFiber fiber)
-            => typeof(ComponentFiber).GetProperty("SuspendedOn", BindingFlags.Instance | BindingFlags.NonPublic)
-                ?.GetValue(fiber) != null;
-
-        private static ComponentFiber s_bareListHost;
-
         [Component]
         private static VNode SameComponentNestedHostRender()
             => V.Div(children: new VNode[]
@@ -1896,8 +1888,7 @@ namespace Velvet.Tests
         {
             var (tick, setTick) = Hooks.UseState(0);
             s_setListTick = setTick;
-            s_bareListHost = FiberAmbientStack.Current;
-            return V.Div(children: new VNode[] { RowList(tick) });
+            return V.Div(children: new VNode[] { V.Label(name: "bare-tick", text: "tick:" + tick), RowList(tick) });
         }
 
         private static VelvetTaskCompletionSource<int> s_innerSource;

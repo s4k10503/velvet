@@ -67,7 +67,6 @@ namespace Velvet.Tests
             s_innerHandleCreates = 0;
             s_ownerEffectSeen.Clear();
             s_firstMountSetups = 0;
-            s_parentFiber = null;
             s_pageSetId = default;
             s_otherSource = null;
             s_readerSetOwn = default;
@@ -555,26 +554,6 @@ namespace Velvet.Tests
             // Assert
             Assert.That(Texts(), Is.EqualTo(whileSuspended),
                 "The resolve asks for the parent's pass instead of committing the child's value beside the parent's old output");
-        }
-
-        [Test]
-        public void Given_AParentPassRetriedAfterItsChildSuspended_When_TheRetryHasRendered_Then_TheParentIsNoLongerMarkedSuspended()
-        {
-            // Arrange
-            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
-            using var mounted = V.Mount(_root, V.Component(KeyedParentRender, key: "parent"));
-            s_parentSetKey.Invoke(1);
-            mounted.FlushStateForTest();
-            var markedWhileSuspended = MarkedSuspended(s_parentFiber);
-
-            // Act
-            s_source.TrySetResult(5);
-            mounted.FlushStateForTest();
-
-            // Assert — the retried output is folded in, since a mark that never went up reads false as well
-            Assert.That((markedWhileSuspended, Texts(), MarkedSuspended(s_parentFiber)),
-                Is.EqualTo((true, "child:5|parent:1", false)),
-                "The retry takes down the mark that routed the resolve to the parent's pass");
         }
 
         [Test]
@@ -1827,13 +1806,6 @@ namespace Velvet.Tests
         private static VelvetTaskCompletionSource<int> s_source;
         private static StateUpdater<int> s_setOwn;
         private static StateUpdater<int> s_parentSetKey;
-        private static ComponentFiber s_parentFiber;
-
-        // Read by name so this file still builds on a tree without the property, where the case fails instead.
-        private static bool MarkedSuspended(ComponentFiber fiber)
-            => typeof(ComponentFiber).GetProperty("SuspendedOn",
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                ?.GetValue(fiber) != null;
 
         private string Texts() => string.Join("|", _root.Query<Label>().ToList().Select(label => label.text));
 
@@ -1948,7 +1920,6 @@ namespace Velvet.Tests
         [Component]
         private static VNode KeyedParentRender()
         {
-            s_parentFiber = FiberAmbientStack.Current;
             var (key, setKey) = Hooks.UseState(0);
             s_parentSetKey = setKey;
             return V.Div(children: new VNode[]

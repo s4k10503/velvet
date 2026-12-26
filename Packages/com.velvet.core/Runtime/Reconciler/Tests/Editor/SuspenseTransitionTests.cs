@@ -206,7 +206,7 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("value:0"));
         }
 
-        // GREEN_ON_BASE(characterization): the base already reveals it; deleting `&& ReferenceEquals(current.SuspendedOn, fiber)` from IsWaitedOnByAGivenUpTransitionPass reddens it.
+        // GREEN_ON_BASE(characterization): the base already reveals it; HeldUpdates.TransitionWaitsForAReadOf answering true whenever a transition waits for any read reddens it.
         [Test]
         public void Given_ATransitionGivenUpOnOneBoundarysRead_When_AnotherBoundarysReadResolves_Then_ThatBoundaryShowsItsContent()
         {
@@ -214,7 +214,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, V.Component(TwoBoundaryHostRender, key: "host"));
             s_start.Invoke(() => s_setKey.Invoke(1));
             FlushTwice(mounted);
-            var givenUp = s_hostFiber.SuspendedInTransition;
+            var givenUp = s_hostFiber.IsTransitionPending;
 
             // Act
             s_otherSource.TrySetResult(5);

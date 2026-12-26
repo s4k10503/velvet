@@ -97,7 +97,11 @@ namespace Velvet
 
     // The work a fiber had waiting before a pass took it.
     internal readonly record struct FiberLanesBefore(
-        FiberLaneSet Queue, bool IsDirty, long TransitionPendingSince, SuspenseRetry SuspenseRetry);
+        FiberLaneSet Queue, bool IsDirty, long TransitionPendingSince, SuspenseRetry SuspenseRetry)
+    {
+        internal static FiberLanesBefore Of(ComponentFiber fiber) => new(
+            fiber.LaneQueue, fiber.IsDirty, fiber.Lanes?.TransitionPendingSince ?? 0, fiber.SuspenseRetry);
+    }
 
     // An inline fiber a pass rendered in place, with what it held before the render.
     internal readonly record struct SubsumedRender(ComponentFiber Fiber, FiberInputs Before);
@@ -241,11 +245,11 @@ namespace Velvet
         }
 
         // Taken before a wave's render takes the lanes, which is ahead of the segment that render opens.
-        internal void RecordLanes(ComponentFiber fiber)
+        internal void RecordLanes(ComponentFiber fiber) => RecordLanes(fiber, FiberLanesBefore.Of(fiber));
+
+        internal void RecordLanes(ComponentFiber fiber, FiberLanesBefore before)
         {
-            if (!_held || _lanes.ContainsKey(fiber)) return;
-            _lanes.Add(fiber, new FiberLanesBefore(
-                fiber.LaneQueue, fiber.IsDirty, fiber.Lanes?.TransitionPendingSince ?? 0, fiber.SuspenseRetry));
+            if (_held) _lanes.TryAdd(fiber, before);
         }
 
         // A first render has no lane to take, and one a suspend gives up is asked for again as an update is.

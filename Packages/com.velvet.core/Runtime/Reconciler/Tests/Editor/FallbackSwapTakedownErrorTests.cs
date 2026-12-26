@@ -1324,9 +1324,9 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ABoundaryHoldingACatchWhoseFallbackSuspendedAfterItsSwapTookARowsCleanupError_When_ItIsResetAndLaterCatchesAnotherError_Then_ItReportsOnlyTheLaterError()
+        public void Given_ABoundaryWhoseCatchWasGivenUpAsItsFallbackSuspended_When_AnotherErrorReachesItsFallback_Then_TheFirstErrorIsNotReported()
         {
-            // Arrange
+            // Arrange — the row's cleanup throws in the commit that shows the fallback
             var log = new EventLog();
             s_pendingRead = new VelvetTaskCompletionSource<int>();
             s_rowCleanupThrown = false;
@@ -1335,20 +1335,18 @@ namespace Velvet.Tests
             mounted.DrainForTest();
             log.Setter<bool>("Dropped").Invoke(true);
             RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
-            s_resetA.Invoke();
+            log.Setter<bool>("Dropped").Invoke(false);
             RecordingWhatItThrows(mounted.DrainForTest, log.Add);
-            s_pendingRead.TrySetResult(1);
-            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
-            var thrown = s_rowCleanupThrown;
-            log.Clear();
+            log.Add("|");
 
             // Act
             log.Setter<bool>("Throws").Invoke(true);
             RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+            s_pendingRead.TrySetResult(1);
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
 
-            // Assert — where the row's cleanup never threw there was nothing to leave behind, so that reads as a sentinel
-            Assert.That(thrown ? log.ToString() : "the row's cleanup never threw",
-                Is.EqualTo("caught:A:render:Child"));
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("| caught:A:render:Child caught:A:cleanup:R"));
         }
 
         private static bool s_siblingReads;
@@ -1424,7 +1422,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ABoundaryWhoseFallbackSuspendedForACapturedErrorAfterTakingARowsCleanupError_When_ItIsResetAndLaterCatchesAnotherError_Then_ItReportsOnlyTheLaterError()
+        public void Given_ABoundaryWhoseFallbackSuspendedForACapturedError_When_ItIsResetAndTheReadThenResolves_Then_EachErrorIsReportedWithTheCommitThatTakesIt()
         {
             // Arrange
             var log = new EventLog();
@@ -1435,20 +1433,17 @@ namespace Velvet.Tests
             mounted.DrainForTest();
             log.Setter<bool>("Throws").Invoke(true);
             RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
-            s_resetA.Invoke();
-            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
-            s_pendingRead.TrySetResult(1);
-            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
-            var thrown = s_rowCleanupThrown;
-            log.Clear();
+            log.Add("|");
 
             // Act
-            log.Setter<bool>("Later").Invoke(true);
-            RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
+            s_resetA.Invoke();
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
+            log.Add("|");
+            s_pendingRead.TrySetResult(1);
+            RecordingWhatItThrows(mounted.DrainForTest, log.Add);
 
-            // Assert — where the row's cleanup never threw there was nothing to leave behind, so that reads as a sentinel
-            Assert.That(thrown ? log.ToString() : "the row's cleanup never threw",
-                Is.EqualTo("caught:A:render:Child"));
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("| caught:A:layout:Child | caught:A:cleanup:R"));
         }
 
         private static bool s_retryThrown;

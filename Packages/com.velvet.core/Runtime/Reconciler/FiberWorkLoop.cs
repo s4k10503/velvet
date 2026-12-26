@@ -620,7 +620,7 @@ namespace Velvet
             var drainsTransitionWork = false;
             var renderLane = FiberUpdatePriority.Normal;
 
-            context?.Pass.Journal.RecordLanes(fiber);
+            var lanesBefore = FiberLanesBefore.Of(fiber);
             if (fiber.LaneQueue.Count > 0)
             {
                 var flushingLane = fiber.LaneQueue.Min;
@@ -664,8 +664,8 @@ namespace Velvet
             // lane chose, and answers the deferred-commit question the same way this pass does.
             fiber.PendingReconcileBudgetMs = flushBudget;
             fiber.PendingReconcileDrainsTransitionWork = drainsTransitionWork;
-            if (!opensWave) FlushInEnclosingWork(fiber, flushBudget, drainsTransitionWork, renderLane);
-            else if (FlushAsWave(fiber, context!, flushBudget, drainsTransitionWork, renderLane))
+            if (!opensWave) FlushInEnclosingWork(fiber, flushBudget, drainsTransitionWork, renderLane, lanesBefore);
+            else if (FlushAsWave(fiber, context!, flushBudget, drainsTransitionWork, renderLane, lanesBefore))
             {
                 context!.BatchScheduler.FlushImmediateWork();
             }
@@ -687,9 +687,10 @@ namespace Velvet
         // The flush is a wave of its own (FiberWave), ended once it and the renders a settle owes have rendered, and
         // committed before the indicator flush it returns whether it owes.
         private static bool FlushAsWave(ComponentFiber fiber, ReconcilerContext context, double flushBudget,
-            bool drainsTransitionWork, FiberUpdatePriority renderLane)
+            bool drainsTransitionWork, FiberUpdatePriority renderLane, FiberLanesBefore lanesBefore)
         {
             FiberWave.Open(context);
+            context.Pass.Journal.RecordLanes(fiber, lanesBefore);
             bool owesIndicatorFlush;
             try
             {
@@ -720,8 +721,9 @@ namespace Velvet
         // A drain's flush, or one a settle owes, renders into the wave that encloses it, or, where a resume's settle
         // owes it after that wave has ended, commits as a flush outside a wave does.
         private static void FlushInEnclosingWork(ComponentFiber fiber, double flushBudget, bool drainsTransitionWork,
-            FiberUpdatePriority renderLane)
+            FiberUpdatePriority renderLane, FiberLanesBefore lanesBefore)
         {
+            fiber.Reconciler?.Context.Pass.Journal.RecordLanes(fiber, lanesBefore);
             if (!RenderFlushedFiber(fiber, flushBudget, drainsTransitionWork, renderLane)) return;
             CommitFlushedFiber(fiber);
             FlushCompletedTransitionIndicator(fiber);
