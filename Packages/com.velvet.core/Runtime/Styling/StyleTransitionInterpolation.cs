@@ -42,6 +42,11 @@ namespace Velvet
         private static readonly MethodInfo? s_updateComputedStyleAt =
             EngineMember.AnimationValuesUpdateComputedStyleAt.ResolveMethod();
 
+        // What reading an engine member that is not the one expected throws.
+        private static bool IsUnresolved(Exception exception)
+            => exception is TargetInvocationException or TargetException or ArgumentException or InvalidCastException
+                or MemberAccessException or NotSupportedException;
+
         internal static bool Interpolates(StylePropertyName property)
             => property == s_visibility || property == s_positionX || property == s_positionY;
 
@@ -65,8 +70,7 @@ namespace Velvet
                 return (start, set.Start.GetValue(style), set.End.GetValue(style),
                     start - Lag(delay, (float)set.Shortening.GetValue(timing)!));
             }
-            catch (Exception exception) when (exception is TargetInvocationException or TargetException
-                or ArgumentException or InvalidCastException or MemberAccessException or NotSupportedException)
+            catch (Exception exception) when (IsUnresolved(exception))
             {
                 return null;
             }
@@ -154,8 +158,7 @@ namespace Velvet
                 set.StartTime.SetValue(timing, since + Lag(delay, (float)set.Shortening.GetValue(timing)!));
                 timings.SetValue(timing, index);
             }
-            catch (Exception exception) when (exception is TargetInvocationException or TargetException
-                or ArgumentException or InvalidCastException or MemberAccessException or NotSupportedException)
+            catch (Exception exception) when (IsUnresolved(exception))
             {
             }
         }
@@ -202,8 +205,7 @@ namespace Velvet
                 s_updateComputedStyleAt.Invoke(entry.Values, new object[] { index });
                 return runStart;
             }
-            catch (Exception exception) when (exception is TargetInvocationException or TargetException
-                or ArgumentException or InvalidCastException or MemberAccessException or NotSupportedException)
+            catch (Exception exception) when (IsUnresolved(exception))
             {
                 return null;
             }
@@ -286,6 +288,17 @@ namespace Velvet
             {
                 _parts = new Parts(_parts.Entry, _parts.Inner, 1f, start, duration);
                 _shortening = float.NaN;
+            }
+
+            // The run starts at start, and what it has dated from its start moves with it.
+            internal void Redate(double start)
+            {
+                Postpone(start - _parts.Start);
+                _parts = new Parts(_parts.Entry, _parts.Inner, _parts.Shortening, start, _parts.Duration);
+            }
+
+            protected virtual void Postpone(double seconds)
+            {
             }
 
             protected VisualElement Element => _parts.Entry.Element;
@@ -415,6 +428,12 @@ namespace Velvet
 
             public void Seed() => Write(Taken.Shortening, StartAt(0f));
 
+            protected override void Postpone(double seconds)
+            {
+                _weight.Start += seconds;
+                _discrete.Start += seconds;
+            }
+
             // The run's own timing for a weight going from start for duration, lasting to the end of the discrete
             // facets' where one still waits.
             public (double Start, float Duration) Retime(double now, double start, float duration, bool discretePending)
@@ -540,6 +559,8 @@ namespace Velvet
             public readonly FieldInfo Start;
             public readonly FieldInfo End;
             public readonly FieldInfo ReversingStart;
+            public readonly FieldInfo? Current;
+            public readonly MethodInfo? StartTransition;
 
             // Throws where a member does not resolve or is not one of values', the Values<T> they are closed over.
             private Set(FieldInfo running, Type values)
@@ -562,6 +583,12 @@ namespace Velvet
                 Start = Closed(EngineMember.AnimationStyleStart, style);
                 End = Closed(EngineMember.AnimationStyleEnd, style);
                 ReversingStart = Closed(EngineMember.AnimationStyleReversingStart, style);
+                // Where it does not resolve, no transition is held.
+                Current = ClosedIfResolved(EngineMember.AnimationCurrentValue, style);
+                // Where it does not resolve, a transition the element's leaving the panel ended stays ended.
+                StartTransition = EngineMember.AnimationValuesStartTransition.ResolveMethod() is { } start
+                    ? NativeTransitionVelocity.Closed(start, values)
+                    : null;
             }
 
             private static FieldInfo Closed(EngineMember member, Type type)
@@ -611,6 +638,243 @@ namespace Velvet
                 }
                 return null;
             }
+        }
+
+        /// <summary>
+        /// The transitions UI Toolkit runs of one element, each kept inside a delay at the value it has reached. UI
+        /// Toolkit shows a transition's start through its delay, so each has its start put there and dated ahead, and the
+        /// factor a reversal is shortened by takes the progress made so far.
+        /// </summary>
+        internal sealed class Held
+        {
+            private const double AheadSec = 1e9;
+
+            private readonly VisualElement _element;
+            private readonly HashSet<object> _ids = new();
+            private readonly Dictionary<object, Record> _records = new();
+            private bool _seeded;
+
+            // What a transition had before it was held, with the time its elapsed part ends at, and what it was given.
+            private sealed class Record
+            {
+                public Record(Entry entry) => Entry = entry;
+
+                public readonly Entry Entry;
+                public object Start = null!;
+                public double StartTime;
+                public double Since;
+                public float Shortening;
+                public float Eased;
+                public double Pinned;
+                public object Timing = null!;
+                public object Style = null!;
+            }
+
+            public Held(VisualElement element, IEnumerable<StylePropertyName> properties)
+            {
+                _element = element;
+                if (s_propertyId == null)
+                {
+                    return;
+                }
+                foreach (var property in properties)
+                {
+                    if (s_propertyId.GetValue(property) is { } id) _ids.Add(id);
+                }
+            }
+
+            /// <summary>
+            /// Holds the transitions running now: on the first call where they have got to, and on a later one, which
+            /// finds only those started since, at the value they started from.
+            /// </summary>
+            public void Hold()
+            {
+                var seeded = _seeded;
+                _seeded = true;
+                if (s_updateValues == null || s_updateComputedStyleAt == null || s_propertyId == null
+                    || _element.panel == null || RunningStyleAnimations.Any(_element) == false)
+                {
+                    return;
+                }
+                Reading(() =>
+                {
+                    var system = SystemOf(_element);
+                    if (system == null)
+                    {
+                        return;
+                    }
+                    var byProperty = (IDictionary)s_valuesByProperty!.GetValue(system)!;
+                    foreach (DictionaryEntry pair in byProperty)
+                    {
+                        var set = !_ids.Contains(pair.Key) || pair.Value == null ? null : Set.Of(pair.Value);
+                        if (set?.Current == null)
+                        {
+                            continue;
+                        }
+                        var entry = new Entry(_element, system, pair.Value, pair.Key, set);
+                        if (entry.TryLocate(out var running, out var index))
+                        {
+                            Pin(entry, running, index, seeded, (double)s_systemTime!.GetValue(system)!);
+                        }
+                    }
+                });
+            }
+
+            private void Pin(Entry entry, object running, int index, bool started, double now)
+            {
+                var set = entry.Set;
+                var timings = (Array)set.Timings.GetValue(running)!;
+                var styles = (Array)set.Styles.GetValue(running)!;
+                var timing = timings.GetValue(index)!;
+                var style = styles.GetValue(index)!;
+                var startTime = (double)set.StartTime.GetValue(timing)!;
+                if (_records.TryGetValue(entry.Id, out var held) && held.Pinned == startTime)
+                {
+                    return;
+                }
+                var shortening = (float)set.Shortening.GetValue(timing)!;
+                var delay = set.Delay?.GetValue(timing) is float listed ? listed : 0f;
+                var record = new Record(entry)
+                {
+                    Start = set.Start.GetValue(style)!,
+                    StartTime = startTime,
+                    Since = started ? startTime - Lag(delay, shortening) : now,
+                    Shortening = shortening,
+                    Eased = started ? 0f : (float)set.Eased.GetValue(timing)!,
+                    Pinned = now + AheadSec,
+                };
+                var shown = Copied(started ? record.Start : set.Current!.GetValue(style)!);
+                set.Start.SetValue(style, shown);
+                set.Shortening.SetValue(timing, (1f - record.Eased) * shortening);
+                set.Eased.SetValue(timing, 0f);
+                set.StartTime.SetValue(timing, record.Pinned);
+                Write(entry, timings, styles, index, timing, style);
+                record.Timing = timing;
+                record.Style = style;
+                _records[entry.Id] = record;
+            }
+
+            /// <summary>
+            /// Puts back the held transitions the element's leaving the panel ended, now that it is on it again, and
+            /// says whether there was one.
+            /// </summary>
+            public bool Restore()
+            {
+                var restored = false;
+                Reading(() =>
+                {
+                    if (SystemOf(_element) is not { } system)
+                    {
+                        return;
+                    }
+                    var now = (double)s_systemTime!.GetValue(system)!;
+                    foreach (var record in _records.Values)
+                    {
+                        var entry = record.Entry;
+                        if (!ReferenceEquals(entry.AnimationSystem, system) || entry.TryLocate(out _, out _))
+                        {
+                            continue;
+                        }
+                        var set = entry.Set;
+                        if (set.StartTransition == null)
+                        {
+                            return;
+                        }
+                        set.StartTransition.Invoke(entry.Values, new[]
+                        {
+                            _element, entry.Id, set.Start.GetValue(record.Style), set.End.GetValue(record.Style),
+                            1f, 0f, set.Curve.GetValue(record.Timing), now,
+                        });
+                        if (entry.TryLocate(out var running, out var index))
+                        {
+                            Write(entry, (Array)set.Timings.GetValue(running)!, (Array)set.Styles.GetValue(running)!, index,
+                                record.Timing, record.Style);
+                            restored = true;
+                        }
+                    }
+                });
+                return restored;
+            }
+
+            /// <summary>
+            /// Has each transition still held run on from where it was, and returns the seconds the last of them has
+            /// left.
+            /// </summary>
+            public float Resume()
+            {
+                var left = 0.0;
+                Reading(() =>
+                {
+                    var now = Now(_element);
+                    if (double.IsNaN(now))
+                    {
+                        return;
+                    }
+                    foreach (var record in _records.Values)
+                    {
+                        var entry = record.Entry;
+                        if (!entry.TryLocate(out var running, out var index))
+                        {
+                            continue;
+                        }
+                        var set = entry.Set;
+                        var timings = (Array)set.Timings.GetValue(running)!;
+                        var timing = timings.GetValue(index)!;
+                        if ((double)set.StartTime.GetValue(timing)! != record.Pinned)
+                        {
+                            continue;
+                        }
+                        var styles = (Array)set.Styles.GetValue(running)!;
+                        var style = styles.GetValue(index)!;
+                        var waited = now - record.Since;
+                        ((set.Curve.GetValue(timing) as Func<float, float>)?.Target as Run)?.Redate(record.StartTime + waited);
+                        set.Start.SetValue(style, record.Start);
+                        set.Shortening.SetValue(timing, record.Shortening);
+                        set.Eased.SetValue(timing, record.Eased);
+                        set.StartTime.SetValue(timing, record.StartTime + waited);
+                        timings.SetValue(timing, index);
+                        styles.SetValue(style, index);
+                        left = Math.Max(left, record.StartTime + waited + (float)set.Duration.GetValue(timing)! - now);
+                    }
+                });
+                _records.Clear();
+                return (float)left;
+            }
+
+            private static void Write(Entry entry, Array timings, Array styles, int index, object timing, object style)
+            {
+                timings.SetValue(timing, index);
+                styles.SetValue(style, index);
+                s_updateValues!.Invoke(entry.Values, null);
+                s_updateComputedStyleAt!.Invoke(entry.Values, new object[] { index });
+            }
+
+            // UI Toolkit writes a filter transition's current list in place, from its start.
+            private static object Copied(object value)
+                => value is List<FilterFunction> filters ? new List<FilterFunction>(filters) : value;
+
+            // A member that does not resolve leaves the transitions running.
+            private static void Reading(Action read)
+            {
+                try
+                {
+                    read();
+                }
+                catch (Exception exception) when (IsUnresolved(exception))
+                {
+                }
+            }
+        }
+
+        // The panel's animation system, or null where a member does not resolve or the element is on no panel.
+        private static object? SystemOf(VisualElement element)
+        {
+            if (s_system == null || s_systemTime == null || s_valuesByProperty == null || element.panel == null)
+            {
+                return null;
+            }
+            var system = s_system.GetValue(element.panel);
+            return s_systemTime.DeclaringType!.IsInstanceOfType(system) ? system : null;
         }
     }
 }

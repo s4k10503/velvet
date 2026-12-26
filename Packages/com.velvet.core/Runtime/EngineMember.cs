@@ -337,6 +337,11 @@ namespace Velvet
         internal static readonly EngineMember AnimationValuesUpdateComputedStyleAt =
             Method(UIElements, AnimationSystemType + "+Values", "UpdateComputedStyle", "System.Void", "System.Int32");
 
+        internal static readonly EngineMember AnimationValuesStartTransition = Method(UIElements,
+            AnimationSystemType + "+Values`1", "StartTransition", "System.Boolean", "UnityEngine.UIElements.VisualElement",
+            StylePropertyIdShape, "*", "*", "System.Single", "System.Single",
+            "System.Func`2[System.Single,System.Single]", "System.Double");
+
         internal static readonly EngineMember AnimationDataSetTiming =
             Field(UIElements, AnimationSystemType + "+AnimationDataSet`2", "timing", "*");
 

@@ -239,10 +239,9 @@ namespace Velvet.Tests
             yield return Sample(motion, 0.2, beforeExitSwap);
             yield return Sample(motion, 1.0, samples);
 
-            // Assert — it leaves initial on the exit's transition, as the enter's USS classes do, rather than
-            // jumping to animate, and the exit then moves it.
-            Assert.That((AnyBetween(beforeExitSwap, 0f, 300f), AnyBetween(samples, -300f, 0f)),
-                Is.EqualTo((true, true)), string.Join(", ", beforeExitSwap) + " | " + string.Join(", ", samples));
+            // Assert — it holds initial until the exit's slot, and the exit then moves it from there.
+            Assert.That(beforeExitSwap.TrueForAll(x => x == 300f) && AnyBetween(samples, 0f, 300f)
+                && AnyBetween(samples, -300f, 0f), Is.True, string.Join(", ", beforeExitSwap) + " | " + string.Join(", ", samples));
         }
 
         // GREEN_ON_BASE(characterization): the base's enter never writes initial's translate, so the element
@@ -387,11 +386,8 @@ namespace Velvet.Tests
                 string.Join(" ", motion.GetClasses()));
         }
 
-        // GREEN_ON_BASE(characterization): the base's enter never writes initial's translate, so y is never
-        // anything but its resting 0. Measured red at the commit that landed the enter's pose after every
-        // exit's PlayExit: y held at 40 until the spring settled.
         [UnityTest]
-        public IEnumerator Given_APresenceChildWithASpringExit_When_ItIsRemovedBeforeItsEnterSwaps_Then_AnAxisNoPoseNamesStaysAtRest()
+        public IEnumerator Given_APresenceChildWithASpringExit_When_ItIsRemovedBeforeItsEnterSwaps_Then_AnAxisItsExitDoesNotNameSpringsFromInitialToRest()
         {
             // Arrange — delayChildrenSec holds the tween enter's swap back by 0.3s.
             s_delayChildrenSec = 0.3f;
@@ -420,9 +416,9 @@ namespace Velvet.Tests
                 yield return null;
             }
 
-            // Assert — y stays at rest for as long as the ghost is sampled, which is several frames.
-            Assert.That((ySamples.Count > 10, ySamples.Exists(y => y > 1f)), Is.EqualTo((true, false)),
-                string.Join(", ", ySamples));
+            // Assert — from initial's 40, through the way there, to 0.
+            Assert.That(ySamples.Count > 10 && ySamples[0] == 40f && AnyBetween(ySamples, 1f, 39f) && ySamples[^1] == 0f,
+                Is.True, string.Join(", ", ySamples));
         }
 
         [UnityTest]
