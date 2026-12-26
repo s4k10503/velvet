@@ -1,3 +1,6 @@
+using System;
+using System.Collections;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
@@ -94,6 +97,43 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(important, Is.True);
+        }
+
+        // GREEN_ON_BASE(characterization): the base cut the core on every call, so a second call answered as the first.
+        [TestCase("!w-[51px]")]
+        [TestCase("w-[51px]!")]
+        [TestCase("hover:!w-[51px]")]
+        public void Given_AnImportantTokenStrippedBefore_When_StrippedAgain_Then_TheUtilityIsStillImportant(string token)
+        {
+            // Arrange
+            StyleArbitraryValueResolver.StripImportant(token, out _);
+
+            // Act
+            StyleArbitraryValueResolver.StripImportant(token, out var important);
+
+            // Assert
+            Assert.That(important, Is.True);
+        }
+
+        [Test]
+        public void Given_MoreImportantTokensThanTheCoreTableHolds_When_EachIsStripped_Then_TheTableStaysWithinItsBound()
+        {
+            // Arrange
+            var resolver = typeof(StyleArbitraryValueResolver);
+            const BindingFlags statics = BindingFlags.NonPublic | BindingFlags.Static;
+            var bound = (int)resolver.GetField("MaxImportantCores", statics).GetRawConstantValue();
+            var cores = (IDictionary)resolver.GetField("s_importantCores", statics).GetValue(null);
+            var most = 0;
+
+            // Act
+            for (var i = 0; i <= bound; i++)
+            {
+                StyleArbitraryValueResolver.StripImportant("!w-[" + i + "px]", out _);
+                most = Math.Max(most, cores.Count);
+            }
+
+            // Assert
+            Assert.That(most, Is.EqualTo(bound));
         }
 
         [TestCase("!hover:w-[50px]")]

@@ -66,7 +66,7 @@ namespace Velvet
             (StyleClassFamily.Divide, StyleDivideClass.IsDivideToken),
             (StyleClassFamily.PointerEvents, StylePointerEventsClass.IsModeToken),
             (StyleClassFamily.Stacking, FiberZLayerCoordinator.IsStackingToken),
-            (StyleClassFamily.ZIndex, StyleZIndexClass.IsZIndexToken),
+            (StyleClassFamily.ZIndex, StyleZIndexClass.IsZIndexClass),
             (StyleClassFamily.Order, StyleOrderClass.IsOrderClass),
         };
 
