@@ -559,7 +559,7 @@ namespace Velvet
             public readonly FieldInfo Start;
             public readonly FieldInfo End;
             public readonly FieldInfo ReversingStart;
-            public readonly FieldInfo Current;
+            public readonly FieldInfo? Current;
             public readonly MethodInfo? StartTransition;
 
             // Throws where a member does not resolve or is not one of values', the Values<T> they are closed over.
@@ -583,7 +583,8 @@ namespace Velvet
                 Start = Closed(EngineMember.AnimationStyleStart, style);
                 End = Closed(EngineMember.AnimationStyleEnd, style);
                 ReversingStart = Closed(EngineMember.AnimationStyleReversingStart, style);
-                Current = Closed(EngineMember.AnimationCurrentValue, style);
+                // Where it does not resolve, nothing is held.
+                Current = ClosedIfResolved(EngineMember.AnimationCurrentValue, style);
                 // Where it does not resolve, a transition the element's leaving the panel ended stays ended.
                 StartTransition = EngineMember.AnimationValuesStartTransition.ResolveMethod() is { } start
                     ? NativeTransitionVelocity.Closed(start, values)
@@ -649,7 +650,7 @@ namespace Velvet
             private const double AheadSec = 1e9;
 
             private readonly VisualElement _element;
-            private readonly HashSet<object>? _ids;
+            private readonly HashSet<object> _ids = new();
             private readonly Dictionary<object, Record> _records = new();
             private bool _seeded;
 
@@ -669,15 +670,13 @@ namespace Velvet
                 public object Style = null!;
             }
 
-            // properties: the ones to hold, null for every one the element animates.
-            public Held(VisualElement element, IEnumerable<StylePropertyName>? properties)
+            public Held(VisualElement element, IEnumerable<StylePropertyName> properties)
             {
                 _element = element;
-                if (properties == null || s_propertyId == null)
+                if (s_propertyId == null)
                 {
                     return;
                 }
-                _ids = new HashSet<object>();
                 foreach (var property in properties)
                 {
                     if (s_propertyId.GetValue(property) is { } id) _ids.Add(id);
@@ -707,8 +706,8 @@ namespace Velvet
                     var byProperty = (IDictionary)s_valuesByProperty!.GetValue(system)!;
                     foreach (DictionaryEntry pair in byProperty)
                     {
-                        var set = _ids?.Contains(pair.Key) == false || pair.Value == null ? null : Set.Of(pair.Value);
-                        if (set == null)
+                        var set = !_ids.Contains(pair.Key) || pair.Value == null ? null : Set.Of(pair.Value);
+                        if (set?.Current == null)
                         {
                             continue;
                         }
@@ -744,7 +743,7 @@ namespace Velvet
                     Eased = started ? 0f : (float)set.Eased.GetValue(timing)!,
                     Pinned = now + AheadSec,
                 };
-                var shown = Copied(started ? record.Start : set.Current.GetValue(style)!);
+                var shown = Copied(started ? record.Start : set.Current!.GetValue(style)!);
                 set.Start.SetValue(style, shown);
                 set.Shortening.SetValue(timing, (1f - record.Eased) * shortening);
                 set.Eased.SetValue(timing, 0f);

@@ -951,9 +951,8 @@ namespace Velvet.Tests
                 Is.EqualTo(reached > 0.1f && reached < 0.9f ? reached : float.NaN).Within(0.01f));
         }
 
-        // GREEN_ON_BASE(characterization): the base runs the whole enter on through the exit's wait. Hand
-        // StyleTransitionInterpolation.Held `null` for its properties in StyleTransitionHold's constructor and this
-        // reddens: the scale waits with the opacity.
+        // GREEN_ON_BASE(characterization): the base runs the whole enter on through the exit's wait. Have
+        // StyleTransitionHold.Moved.Differ return true and this reddens: the scale waits with the opacity.
         [Test]
         public void Given_AnEnterMovingTwoValues_When_AStaggeredExitMovingOneReplacesIt_Then_TheOtherRunsOnToRest()
         {
@@ -1148,6 +1147,28 @@ namespace Velvet.Tests
             ["filter on its own timing"] = ("brightness-[0]", "brightness-[1]"),
             ["backdrop"] = ("backdrop-brightness-0", "backdrop-brightness-100"),
             ["discrete"] = ("opacity-0 justify-end", "opacity-100 justify-start"),
+            ["omitted scale"] = ("opacity-0 scale-50", "opacity-100 scale-100"),
+            ["omitted inline scale"] = ("opacity-0 scale-[0.5]", "opacity-100 scale-[1]"),
+            ["omitted filter"] = ("opacity-0 brightness-[0]", "opacity-100 brightness-[1]"),
+            ["repeated scale"] = ("opacity-0 scale-50", "opacity-100 scale-110"),
+            ["omitted scale beside an application's class"] = ("opacity-0 scale-50", "opacity-100 scale-100 app-shown"),
+        };
+
+        // The exit pose of the kinds whose exit is not their hidden pose.
+        private static readonly Dictionary<string, string> s_exits = new()
+        {
+            ["discrete"] = "opacity-0 justify-center",
+            ["omitted scale"] = "opacity-0",
+            ["omitted inline scale"] = "opacity-0",
+            ["omitted filter"] = "opacity-0",
+            ["omitted scale beside an application's class"] = "opacity-0",
+            ["repeated scale"] = "opacity-0 scale-110",
+        };
+
+        private static readonly StyleTransitionConfig s_classicOmittingScale = new()
+        {
+            DurationSec = 1f, Easing = EasingMode.Linear, EnterFromClass = "opacity-0 scale-50",
+            EnterToClass = "opacity-100 scale-100", ExitFromClass = "opacity-100 scale-100", ExitToClass = "opacity-0",
         };
 
         private static VNode StaggeredChild(string key, string kind)
@@ -1155,6 +1176,10 @@ namespace Velvet.Tests
             if (kind == "preset")
             {
                 return V.Motion(key: key, name: key, transition: s_linearPresetFade);
+            }
+            if (kind == "classic omitting scale")
+            {
+                return V.Motion(key: key, name: key, className: "transition-all", transition: s_classicOmittingScale);
             }
             var (hidden, visible) = s_poses[kind];
             // The entry's duration differs from the play's, so that UI Toolkit does not run the filter (EngineTimesFilterWrites).
@@ -1168,9 +1193,9 @@ namespace Velvet.Tests
             return V.Motion(key: key, name: key, className: "transition-discrete",
                 variants: new Dictionary<string, MotionVariant>
                 {
-                    ["hidden"] = hidden, ["visible"] = visible, ["gone"] = "opacity-0 justify-center",
+                    ["hidden"] = hidden, ["visible"] = visible, ["gone"] = s_exits.GetValueOrDefault(kind, hidden),
                 },
-                initial: "hidden", animate: "visible", exit: kind == "discrete" ? "gone" : "hidden", transition: transition);
+                initial: "hidden", animate: "visible", exit: "gone", transition: transition);
         }
 
         // What the child shows of the value its kind moves.
@@ -1288,6 +1313,79 @@ namespace Velvet.Tests
             // Assert — NaN where the enter was not part way.
             Assert.That(Reading(element, kind),
                 Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached : float.NaN).Within(0.001f));
+        }
+
+        // How far from its hidden pose to its visible one the child shows the value its exit does not change.
+        private static float Unchanged(VisualElement element, string kind) => kind switch
+        {
+            "omitted filter" => FirstBrightness(element),
+            "repeated scale" => (element.resolvedStyle.scale.value.x - 0.5f) / 0.6f,
+            _ => Progress(element, "scale"),
+        };
+
+        // GREEN_ON_BASE(characterization): the base runs the whole enter on through the exit's wait. Have
+        // StyleTransitionHold.Moved.Differ return true and every case reddens: the value waits with the opacity.
+        [TestCase("omitted scale")]
+        [TestCase("omitted inline scale")]
+        [TestCase("omitted filter")]
+        [TestCase("repeated scale")]
+        [TestCase("omitted scale beside an application's class")]
+        [TestCase("classic omitting scale")]
+        public void Given_AStaggeredChildHalfEntered_When_ItsExitLeavesAValueWhereItWasHeading_Then_ThatValueRunsOn(
+            string kind)
+        {
+            // Arrange
+            var element = SecondStaggeredChild(kind, enteredMs: 500);
+            var reached = Unchanged(element, kind);
+
+            // Act
+            Show(false);
+            Frame(FrameMs);
+            Frame(300);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(Unchanged(element, kind),
+                Is.EqualTo(reached > 0.3f && reached < 0.6f ? reached + 0.308f : float.NaN).Within(0.02f));
+        }
+
+        [TestCase("omitted scale")]
+        [TestCase("omitted inline scale")]
+        [TestCase("omitted filter")]
+        [TestCase("repeated scale")]
+        [TestCase("omitted scale beside an application's class")]
+        [TestCase("classic omitting scale")]
+        public void Given_AStaggeredChildHalfEntered_When_ItsExitLeavesAValueWhereItWasHeading_Then_ItsOpacityHolds(
+            string kind)
+        {
+            // Arrange
+            var element = SecondStaggeredChild(kind, enteredMs: 500);
+            var reached = element.resolvedStyle.opacity;
+
+            // Act
+            Show(false);
+            Frame(FrameMs);
+            Frame(300);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(element.resolvedStyle.opacity,
+                Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached : float.NaN).Within(0.001f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base puts the whole resting pose back as the wait begins. Drop the
+        // AddClasses of `kept` from ShowExitStart and this reddens: the scale heads for 1.
+        [Test]
+        public void Given_AStaggeredChildNotYetEntering_When_ItsExitRepeatsItsRestingScale_Then_ItGoesToThatScale()
+        {
+            // Arrange
+            var element = SecondStaggeredChild("repeated scale", enteredMs: 0);
+
+            // Act
+            Show(false);
+            Frame(FrameMs);
+            Frame(400);
+
+            // Assert
+            Assert.That(Unchanged(element, "repeated scale"), Is.EqualTo(0.408f).Within(0.02f));
         }
 
         // left: how much of the value is left a quarter second past the slot. UI Toolkit runs a transition back to where

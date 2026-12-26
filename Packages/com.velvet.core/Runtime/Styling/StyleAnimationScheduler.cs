@@ -763,7 +763,8 @@ namespace Velvet
                 DropDrawn(element, replaced.Drawn);
             }
             // What the exit moves is held where the enter left it until the swap, and the rest of the enter runs on.
-            var moved = replaced != null ? StyleTransitionHold.Moved.By(play.FromClasses, play.ToClasses) : null;
+            var moved = replaced != null
+                ? StyleTransitionHold.Moved.Between(play.FromClasses, play.ToClasses, RestingClassesOf(element)) : null;
             fromClasses = ShowExitStart(in play, fromClasses, replaced, moved, out var withheld);
 
             // Step 2: swap classes once ScheduleSwapOnceStyled lets it.
@@ -888,6 +889,14 @@ namespace Velvet
             pending.TimeoutItem = timeout;
         }
 
+        // Those on its class list, and a Motion's inline ones, which that does not name.
+        private IEnumerable<string> RestingClassesOf(VisualElement element)
+        {
+            var classes = new List<string>(element.GetClasses());
+            classes.AddRange(Context?.MotionAppliedClasses.GetValueOrDefault(element).Merged ?? Array.Empty<string>());
+            return classes;
+        }
+
         // The inline values a driver drew, written with the element's own transitions suspended.
         private static void WriteDrawn(VisualElement element, MotionDrawnValues drawn)
         {
@@ -952,6 +961,10 @@ namespace Velvet
             var held = Array.FindAll(enterFrom, moved.Overlaps);
             StyleAnimationClassUtils.RemoveClasses(element, fromClasses, ctx: Context);
             StyleAnimationClassUtils.RemoveClasses(element, withheld, ctx: Context);
+            var toClasses = play.ToClasses;
+            var kept = Array.FindAll(fromClasses, cls => !moved.Overlaps(cls) || Array.IndexOf(toClasses, cls) >= 0);
+            StyleAnimationClassUtils.AddClasses(element, kept,
+                StyleLayerPriority.Exit, Context, realiseInline: enterResting == null);
             StyleAnimationClassUtils.AddClasses(element, held, StyleLayerPriority.Animation, Context,
                 realiseInline: enterResting == null);
             var shown = new List<string>(fromClasses);
@@ -2401,10 +2414,6 @@ namespace Velvet
         // registered at its from-pose and never starts it, as Framer Motion never starts a child animation that waits
         // on one. A cancel still finds it.
         private static bool NeverStarts(float delaySec) => float.IsPositiveInfinity(delaySec);
-
-        // The delay of a transition that is to hold its value for good: over eleven days, short of what the whole
-        // milliseconds a delay is written in can count to.
-        private const long UnendingWaitMs = 1_000_000_000L;
 
         private static (long swapDelayMs, float transitionOffsetSec) SplitNativeDelay(float delaySec,
             float additionalDelaySec, IReadOnlyList<StylePropertyTransition>? overrides, float orchestrationSec)

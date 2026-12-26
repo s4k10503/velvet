@@ -32,20 +32,133 @@ namespace Velvet
 
             internal bool Backdrop { get; private set; }
 
-            internal static Moved By(params string[][] classes)
+            // One class of a pose, or of the element's own: what it writes, its value, and whether that is the value
+            // the element has with no class writing it.
+            private readonly struct Token
             {
-                var moved = new Moved();
-                foreach (var set in classes)
+                public Token(string cls)
                 {
-                    foreach (var cls in MotionPresetClasses.Expand(set)) moved.Add(cls);
+                    Class = cls;
+                    Writes = By(cls);
+                    Value = FiberNodePatcher.ValueKey(cls);
+                    IsUnset = Moved.IsUnset(cls);
+                }
+
+                public readonly string Class;
+                public readonly Moved Writes;
+                public readonly string Value;
+                public readonly bool IsUnset;
+            }
+
+            // The values a swap of from for to changes. resting: every class the element rests with.
+            internal static Moved Between(string[] from, string[] to, IEnumerable<string> resting)
+            {
+                var (before, after) = (Read(from), Read(to));
+                var under = Read(resting).FindAll(own => !before.Exists(cls => cls.Class == own.Class)
+                    && !after.Exists(cls => cls.Class == own.Class));
+                // A class whose writes are unknown may change what no other class of the two poses writes.
+                var unknown = Differ(before, after, under, static cls => cls._anything);
+                bool Changes(System.Func<Moved, bool> writes)
+                    => before.Exists(cls => writes(cls.Writes)) || after.Exists(cls => writes(cls.Writes))
+                        ? Differ(before, after, under, writes)
+                        : unknown;
+
+                var moved = new Moved
+                {
+                    _paint = Changes(static cls => cls._paint),
+                    Filter = Changes(static cls => cls.Filter),
+                    Backdrop = Changes(static cls => cls.Backdrop),
+                };
+                for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
+                {
+                    var longhand = (StyleLonghand)i;
+                    if (Changes(cls => cls._longhands.Contains(longhand)))
+                    {
+                        moved._longhands = moved._longhands.Union(StyleLonghandSet.Of(longhand));
+                    }
                 }
                 return moved;
             }
 
+            // A variant's class stays on through the swap.
+            private static List<Token> Read(IEnumerable<string> classes)
+            {
+                var tokens = new List<Token>();
+                foreach (var cls in MotionPresetClasses.Expand(new List<string>(classes).ToArray()))
+                {
+                    if (cls.Length > 0 && !StyleVariantClass.IsVariant(cls)) tokens.Add(new Token(cls));
+                }
+                return tokens;
+            }
+
+            private static bool Differ(List<Token> before, List<Token> after, List<Token> under,
+                System.Func<Moved, bool> writes)
+            {
+                var (from, to) = (before.FindAll(cls => writes(cls.Writes)), after.FindAll(cls => writes(cls.Writes)));
+                if (from.TrueForAll(cls => to.Exists(other => other.Value == cls.Value))
+                    && to.TrueForAll(cls => from.Exists(other => other.Value == cls.Value)))
+                {
+                    return false;
+                }
+                return !from.TrueForAll(static cls => cls.IsUnset) || !to.TrueForAll(static cls => cls.IsUnset)
+                    || under.Exists(cls => writes(cls.Writes) && !cls.IsUnset);
+            }
+
+            private static bool IsUnset(string cls)
+            {
+                var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
+                if (StyleBackdropClass.IsBackdropClass(core))
+                {
+                    return StyleBackdropClass.TryExtract(new[] { core }, out var spec)
+                        && System.Array.TrueForAll(spec!.Ops, IsNeutral);
+                }
+                var parsed = StyleArbitraryValueResolver.TryParse(core, out var style);
+                if (!parsed)
+                {
+                    parsed = MotionPropertyClassParser.TryParse(core, out style);
+                }
+                if (parsed && style.Expression != null)
+                {
+                    return false;
+                }
+                if (MotionSpringClassParser.TryParseAxisValue(core, out var axis, out var value))
+                {
+                    return value == (axis is SpringAxis.Opacity or SpringAxis.Scale ? 1f : 0f);
+                }
+                if (!parsed)
+                {
+                    return false;
+                }
+                return style.Property == ArbitraryProperty.BackgroundColor ? style.Color.a == 0f
+                    : s_unset.TryGetValue(style.Property, out var unset) && style.Value == unset;
+            }
+
+            private static bool IsNeutral(BackdropOp op)
+                => op.Function != BackdropFunction.DropShadow && op.Measured == null
+                    && op.Amount == BackdropFilterSteps.Neutral(op.Function).A;
+
+            // Leaves out a property whose value with no class depends on the element, or is not a number.
+            private static readonly Dictionary<ArbitraryProperty, float> s_unset = new()
+            {
+                [ArbitraryProperty.ScaleX] = 1f, [ArbitraryProperty.ScaleY] = 1f,
+                [ArbitraryProperty.TranslateX] = 0f, [ArbitraryProperty.TranslateY] = 0f, [ArbitraryProperty.Translate] = 0f,
+                [ArbitraryProperty.FilterBrightness] = 1f, [ArbitraryProperty.FilterContrast] = 1f,
+                [ArbitraryProperty.FilterSaturate] = 1f, [ArbitraryProperty.FilterBlur] = 0f,
+                [ArbitraryProperty.FilterGrayscale] = 0f, [ArbitraryProperty.FilterHueRotate] = 0f,
+                [ArbitraryProperty.FilterInvert] = 0f, [ArbitraryProperty.FilterSepia] = 0f,
+            };
+
+            private static Moved By(string cls)
+            {
+                var written = new Moved();
+                foreach (var part in MotionPresetClasses.Expand(new[] { cls })) written.Add(part);
+                return written;
+            }
+
             internal bool Overlaps(string cls)
             {
-                var other = By(new[] { cls });
-                return _anything || other._anything || _longhands.Overlaps(other._longhands) || (_paint && other._paint)
+                var other = By(cls);
+                return other._anything || _longhands.Overlaps(other._longhands) || (_paint && other._paint)
                     || (Filter && other.Filter) || (Backdrop && other.Backdrop);
             }
 
@@ -70,17 +183,12 @@ namespace Velvet
                 }
                 else if (longhands.IsEmpty)
                 {
-                    _anything = Filter = Backdrop = true;
+                    _anything = true;
                 }
             }
 
-            // Null for every property.
-            internal IEnumerable<StylePropertyName>? Properties()
+            internal IEnumerable<StylePropertyName> Properties()
             {
-                if (_anything)
-                {
-                    return null;
-                }
                 var names = new List<StylePropertyName>();
                 for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
                 {
