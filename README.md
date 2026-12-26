@@ -18,14 +18,14 @@ deviating only where a C# / Unity constraint makes a deviation a clear improveme
 
 ### Start from the state, not from the elements
 
-UI Toolkit moved Unity's UI off GameObjects. The code around it still tends to start from the
-elements: find one, change it, and remember every other place that has to change with it. React
+UI Toolkit builds the UI from `VisualElement`s instead of GameObjects. The code around it still tends
+to start from the elements: find one, change it, and remember every other place that has to change with it. React
 turned that around on the web, and Velvet does the same here: start from the state.
 
 <details>
 <summary><b>The same screen, written both ways</b></summary>
 
-Written against the elements, each change to the data also has to repair the screen:
+Written against the elements, every change to the data needs code that updates the screen to match:
 
 ```csharp
 void OnItemAdded(Item item)
@@ -44,8 +44,8 @@ void OnItemRemoved(string id)
 }
 ```
 
-In Velvet the same screen is one function, and adding, removing and reordering need no code of their
-own:
+In Velvet the same screen is one function of the state. Adding, removing and reordering items still
+change the store, but need no screen code of their own:
 
 ```csharp
 [Component]
@@ -63,7 +63,8 @@ public static VNode Render()
 ### Coming from MVP or MVVM
 
 MVP and MVVM divide the code around a screen that exists separately from its state, so part of that
-code carries the state across. A component is computed from the state, and that part goes away.
+code carries the state across. A component is computed from the state, and that part goes away. The rest of what they are good
+at still applies.
 
 <details>
 <summary><b>What each part becomes, what to keep, and where Rx fits</b></summary>
@@ -79,8 +80,9 @@ stores, where they can be tested without a UI.
 **Rx is a library rather than a pattern**, and in Unity it often does the carrying in either one: the
 UI subscribes to a value and disposes of the subscription later. `UseState` and `UseStore` cover that
 use, and `UseStore` unsubscribes when the component unmounts. Rx still fits where timing is the
-problem, such as combining or throttling events. Write its result to a store, or read it with
-`UseSyncExternalStore`.
+problem, such as combining or throttling events. Bring its result back on the main thread, then write
+it to a store, or keep the latest value and read that with `UseSyncExternalStore`
+([External stores](Packages/com.velvet.core/Documentation~/react-migration.md#external-stores)).
 
 </details>
 
@@ -97,9 +99,9 @@ desync bugs, Velvet is for you:
 - **Anyone burned by CSS rot**: utility-first styling means no USS to author — no class-name,
   scoping, or specificity-cascade problems to manage.
 - **Anyone assembling the rest by hand**: routing, enter and exit animation, cached queries, and editor
-  windows for previewing and inspecting components come with it.
+  windows for previewing and inspecting components come with Velvet.
 
-Velvet mounts onto any `VisualElement`, so it can start with one screen.
+Velvet mounts onto any `VisualElement`, so you can adopt it one screen at a time.
 
 ## Table of contents
 
@@ -335,7 +337,7 @@ authoring, no runtime-object control).
 <details>
 <summary><b>Writing children without JSX</b></summary>
 
-**Children without JSX.** A child list is a C# array, so a long-form factory takes
+A child list is a C# array, so a long-form factory takes
 `children: new VNode?[] { ... }`. The shorthand overloads take their children as `params` arguments
 instead, with no array written out: `V.Div`, `V.Button`, `V.ScrollView` and `V.Custom<T>` after a
 class string, and `V.Fragment(a, b)` for `<>{a}{b}</>`. Deep nesting is split the way it is in React:
