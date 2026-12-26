@@ -101,14 +101,21 @@ namespace Velvet.Tests
             Assert.That(ColorUtility.ToHtmlStringRGBA(right), Is.EqualTo("0000FFFF"));
         }
 
-        [Test]
-        public void Given_TwoStopsAtTheStart_When_Baked_Then_TheLeftEdgeIsTheLaterColour()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("bg-linear-[to_right,rgb(255,0,0),#0000ff]", "FF0000FF", TestName = "Given_AnRgbFunctionStop_When_Baked_Then_ItsCommasDoNotSplitTheList")]
+        // Red and blue both at 0%: the red is only before the box, so the whole left edge is blue.
+        [TestCase("bg-linear-[to_right,#ff0000_0%,#0000ff_0%]", "0000FFFF", TestName = "Given_TwoStopsAtTheStart_When_Baked_Then_TheLeftEdgeIsTheLaterColour")]
+        // slate-900 is a palette name, not a CSS colour name.
+        [TestCase("bg-linear-[to_right,slate-900,#ffffff]", "0F172BFF", TestName = "Given_APaletteNameStop_When_Baked_Then_ItResolvesThroughThePalette")]
+        // Each comma is followed by _, as a CSS list with a space after each comma becomes.
+        [TestCase("bg-linear-[to_right,_#ff0000_0%,_#0000ff_100%_]", "FF0000FF", TestName = "Given_AListPastedWithASpaceAfterEachComma_When_Baked_Then_ItReadsAsWithout")]
+        public void Given_AListInABracket_When_Baked_Then_TheLeftEdgeIsTheExpectedColour(string list, string rgba)
         {
-            // Act — red and blue both at 0%: the red is only before the box, so the whole left edge is blue.
-            var left = SampleAcross(new[] { "bg-linear-[to_right,#ff0000_0%,#0000ff_0%]" }, 0f);
+            // Act
+            var left = SampleAcross(new[] { list }, 0f);
 
             // Assert
-            Assert.That(ColorUtility.ToHtmlStringRGBA(left), Is.EqualTo("0000FFFF"));
+            Assert.That(ColorUtility.ToHtmlStringRGBA(left), Is.EqualTo(rgba));
         }
 
         [Test]
@@ -165,26 +172,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(ColorUtility.ToHtmlStringRGBA(inside), Is.EqualTo("FF0000FF"));
-        }
-
-        [Test]
-        public void Given_AnRgbFunctionStop_When_Baked_Then_ItsCommasDoNotSplitTheList()
-        {
-            // Act
-            var left = SampleAcross(new[] { "bg-linear-[to_right,rgb(255,0,0),#0000ff]" }, 0f);
-
-            // Assert
-            Assert.That(ColorUtility.ToHtmlStringRGBA(left), Is.EqualTo("FF0000FF"));
-        }
-
-        [Test]
-        public void Given_APaletteNameStop_When_Baked_Then_ItResolvesThroughThePalette()
-        {
-            // Act — slate-900 is a palette name, not a CSS colour name.
-            var left = SampleAcross(new[] { "bg-linear-[to_right,slate-900,#ffffff]" }, 0f);
-
-            // Assert
-            Assert.That(ColorUtility.ToHtmlStringRGBA(left), Is.EqualTo("0F172BFF"));
         }
 
         [Test]
@@ -282,14 +269,23 @@ namespace Velvet.Tests
 
         #region Line argument
 
-        [Test]
-        public void Given_ALinearListWithNoLineArgument_When_Extracted_Then_ItRunsToBottom()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("bg-linear-[to_right,#ff0000,#0000ff]", 90f, TestName = "Given_ToRightLine_When_Extracted_Then_TheAngleIs90")]
+        // CSS's default direction for linear-gradient() is to bottom, 180deg.
+        [TestCase("bg-linear-[#ff0000,#0000ff]", 180f, TestName = "Given_ALinearListWithNoLineArgument_When_Extracted_Then_ItRunsToBottom")]
+        // to left bottom is the bottom-left corner, as bg-gradient-to-bl.
+        [TestCase("bg-linear-[to_left_bottom,#ff0000,#0000ff]", 225f, TestName = "Given_ACornerLineWithTheHorizontalSideFirst_When_Extracted_Then_TheAngleIsTheCorner")]
+        // to top right is the top-right corner, as bg-gradient-to-tr.
+        [TestCase("bg-linear-[to_top_right,#ff0000,#0000ff]", 45f, TestName = "Given_ACornerLineWithTheVerticalSideFirst_When_Extracted_Then_TheAngleIsTheCorner")]
+        [TestCase("bg-linear-[45deg,#ff0000,#0000ff]", 45f, TestName = "Given_AnAngleLine_When_Extracted_Then_TheAngleIsParsed")]
+        [TestCase("bg-conic-[from_45deg,#ff0000,#0000ff]", 45f, TestName = "Given_AConicListWithAStartAlone_When_Extracted_Then_TheStartIsRead")]
+        public void Given_AListInABracket_When_Extracted_Then_TheAngleIsTheLines(string list, float angle)
         {
-            // Act — CSS's default direction for linear-gradient() is to bottom, 180deg.
-            StyleGradientClass.TryExtract(new[] { "bg-linear-[#ff0000,#0000ff]" }, out var spec);
+            // Act
+            StyleGradientClass.TryExtract(new[] { list }, out var spec);
 
             // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(180f));
+            Assert.That(spec.AngleDeg, Is.EqualTo(angle));
         }
 
         [Test]
@@ -322,92 +318,46 @@ namespace Velvet.Tests
             Assert.That((spec.AngleDeg, spec.Interp), Is.EqualTo((180f, GradientInterp.Oklab)));
         }
 
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AnUnknownInterpolationSpaceAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("bg-linear-to-r", "bg-linear-[to_left_in_nonsense,#00ff00,#0000ff]", 90f, TestName = "Given_AnUnknownInterpolationSpaceAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins")]
+        [TestCase("bg-linear-to-r", "bg-linear-[in,#00ff00,#0000ff]", 90f, TestName = "Given_AnInWithNoSpaceAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins")]
+        // in_{space} may lead or end the line argument, not split it.
+        [TestCase("bg-linear-to-r", "bg-linear-[to_in_oklab_left,#00ff00,#0000ff]", 90f, TestName = "Given_AnInterpolationSpaceInsideTheLineAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins")]
+        // to top bottom names no direction, so the list is malformed.
+        [TestCase("bg-linear-to-r", "bg-linear-[to_top_bottom,#00ff00,#0000ff]", 90f, TestName = "Given_ALineNamingTwoVerticalSidesAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins")]
+        // CSS takes no unitless angle but zero, so 45 makes the list malformed.
+        [TestCase("bg-linear-to-r", "bg-linear-[45,#00ff00,#0000ff]", 90f, TestName = "Given_ABareNumberAngleAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins")]
+        // bogus is no position token, so the list is malformed.
+        [TestCase("bg-conic-45", "bg-conic-[at_top_bogus,#00ff00,#0000ff]", 45f, TestName = "Given_AConicPositionNamingAnUnknownToken_When_Extracted_Then_ThePlainActivatorStillWins")]
+        // A position takes at most two tokens here.
+        [TestCase("bg-conic-45", "bg-conic-[at_left_top_50%,#00ff00,#0000ff]", 45f, TestName = "Given_AConicPositionOfThreeTokens_When_Extracted_Then_ThePlainActivatorStillWins")]
+        [TestCase("bg-conic-45", "bg-conic-[from_bogus,#00ff00,#0000ff]", 45f, TestName = "Given_AConicListWithAnUnreadableStartAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins")]
+        // bogus is neither an at_ position nor an in_ interpolation space.
+        [TestCase("bg-conic-45", "bg-conic-[from_90deg_bogus,#00ff00,#0000ff]", 45f, TestName = "Given_AConicListWithAnUnreadableTailAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins")]
+        [TestCase("bg-linear-to-r", "bg-linear-[to_left,#00ff00,notacolor,#0000ff]", 90f, TestName = "Given_AListWithAnUnknownColourAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins")]
+        [TestCase("bg-linear-to-r", "bg-linear-[to_left,#00ff00]", 90f, TestName = "Given_AListOfOneStopAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins")]
+        [TestCase("bg-linear-to-r", "bg-linear-[to_left,#00ff00_bogus,#0000ff,#ff0000]", 90f, TestName = "Given_AStopWithAnUnreadablePositionAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins")]
+        [TestCase("bg-linear-to-r", "bg-linear-[to_left,#00ff00_10%_bogus,#0000ff,#ff0000]", 90f, TestName = "Given_AStopWithAnUnreadableSecondPositionAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins")]
+        // A colour stop takes at most two positions.
+        [TestCase("bg-linear-to-r", "bg-linear-[to_left,#00ff00_10%_20%_30%,#0000ff,#ff0000]", 90f, TestName = "Given_AStopWithThreePositionsAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins")]
+        // Only a conic positions its stops by angle.
+        [TestCase("bg-linear-to-r", "bg-linear-[to_left,#000000_0deg,#ffffff_90deg]", 90f, TestName = "Given_ALinearStopAtAnAngleAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins")]
+        // A hint sits between two stops.
+        [TestCase("bg-linear-to-r", "bg-linear-[25%,#000000,#ffffff]", 90f, TestName = "Given_AColourHintFirstInTheList_When_Extracted_Then_ThePlainActivatorStillWins")]
+        [TestCase("bg-linear-to-r", "bg-linear-[to_left,#000000,#ffffff,25%]", 90f, TestName = "Given_AColourHintLastInTheList_When_Extracted_Then_ThePlainActivatorStillWins")]
+        [TestCase("bg-linear-to-r", "bg-linear-[to_left,#000000,25%,50%,#ffffff]", 90f, TestName = "Given_TwoColourHintsInARow_When_Extracted_Then_ThePlainActivatorStillWins")]
+        // A conic has no length to measure a pixel by.
+        [TestCase("bg-conic-45", "bg-conic-[#000000_0px,#ffffff_100px]", 45f, TestName = "Given_AConicStopInPixels_When_Extracted_Then_ThePlainActivatorStillWins")]
+        // A hue method belongs to a polar space.
+        [TestCase("bg-linear-to-r", "bg-linear-[to_left_in_oklab_longer_hue,#00ff00,#0000ff]", 90f, TestName = "Given_AHueMethodOnARectangularSpaceAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins")]
+        public void Given_AnInvalidListAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins(string plain, string invalid, float angle)
         {
             // Act
             StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[to_left_in_nonsense,#00ff00,#0000ff]" }, out var spec);
+                new[] { plain, "from-[#ff0000]", invalid }, out var spec);
 
             // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AnInWithNoSpaceAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[in,#00ff00,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AnInterpolationSpaceInsideTheLineAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act — in_{space} may lead or end the line argument, not split it.
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[to_in_oklab_left,#00ff00,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
-        [Test]
-        public void Given_ToRightLine_When_Extracted_Then_TheAngleIs90()
-        {
-            // Act
-            StyleGradientClass.TryExtract(new[] { "bg-linear-[to_right,#ff0000,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
-        [Test]
-        public void Given_ACornerLineWithTheHorizontalSideFirst_When_Extracted_Then_TheAngleIsTheCorner()
-        {
-            // Act — to left bottom is the bottom-left corner, as bg-gradient-to-bl.
-            StyleGradientClass.TryExtract(new[] { "bg-linear-[to_left_bottom,#ff0000,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(225f));
-        }
-
-        [Test]
-        public void Given_ACornerLineWithTheVerticalSideFirst_When_Extracted_Then_TheAngleIsTheCorner()
-        {
-            // Act — to top right is the top-right corner, as bg-gradient-to-tr.
-            StyleGradientClass.TryExtract(new[] { "bg-linear-[to_top_right,#ff0000,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(45f));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_ALineNamingTwoVerticalSidesAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act — to top bottom names no direction, so the list is malformed.
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[to_top_bottom,#00ff00,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
-        [Test]
-        public void Given_AnAngleLine_When_Extracted_Then_TheAngleIsParsed()
-        {
-            // Act
-            StyleGradientClass.TryExtract(new[] { "bg-linear-[45deg,#ff0000,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(45f));
+            Assert.That(spec.AngleDeg, Is.EqualTo(angle));
         }
 
         [Test]
@@ -427,41 +377,15 @@ namespace Velvet.Tests
             Assert.That(resolved, Is.EqualTo((false, false, false)));
         }
 
-        [Test]
-        public void Given_AnAngleInTurns_When_Extracted_Then_ItIsInDegrees()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("bg-linear-[0.25turn,#ff0000,#0000ff]", TestName = "Given_AnAngleInTurns_When_Extracted_Then_ItIsInDegrees")]
+        [TestCase("bg-linear-[100grad,#ff0000,#0000ff]", TestName = "Given_AnAngleInGradians_When_Extracted_Then_ItIsInDegrees")]
+        [TestCase("bg-linear-[1.5707964rad,#ff0000,#0000ff]", TestName = "Given_AnAngleInRadians_When_Extracted_Then_ItIsInDegrees")]
+        [TestCase("bg-conic-[from_0.25turn,#ff0000,#0000ff]", TestName = "Given_AConicStartInTurns_When_Extracted_Then_ItIsInDegrees")]
+        public void Given_AQuarterTurnInAnotherUnit_When_Extracted_Then_ItIsInDegrees(string list)
         {
             // Act
-            StyleGradientClass.TryExtract(new[] { "bg-linear-[0.25turn,#ff0000,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f).Within(1e-3f));
-        }
-
-        [Test]
-        public void Given_AnAngleInGradians_When_Extracted_Then_ItIsInDegrees()
-        {
-            // Act
-            StyleGradientClass.TryExtract(new[] { "bg-linear-[100grad,#ff0000,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f).Within(1e-3f));
-        }
-
-        [Test]
-        public void Given_AnAngleInRadians_When_Extracted_Then_ItIsInDegrees()
-        {
-            // Act
-            StyleGradientClass.TryExtract(new[] { "bg-linear-[1.5707964rad,#ff0000,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f).Within(1e-3f));
-        }
-
-        [Test]
-        public void Given_AConicStartInTurns_When_Extracted_Then_ItIsInDegrees()
-        {
-            // Act
-            StyleGradientClass.TryExtract(new[] { "bg-conic-[from_0.25turn,#ff0000,#0000ff]" }, out var spec);
+            StyleGradientClass.TryExtract(new[] { list }, out var spec);
 
             // Assert
             Assert.That(spec.AngleDeg, Is.EqualTo(90f).Within(1e-3f));
@@ -477,48 +401,21 @@ namespace Velvet.Tests
             Assert.That((ok, spec.AngleDeg), Is.EqualTo((true, 0f)));
         }
 
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_ABareNumberAngleAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("bg-radial-[bogus]", "from-[#ff0000]", "to-[#0000ff]", TestName = "Given_ARadialBracketThatReadsAsNothing_When_Extracted_Then_TheClassIsInert")]
+        // bogus is no position token, which makes the whole gradient invalid in CSS.
+        [TestCase("bg-radial-[circle_at_bogus,#ff0000,#0000ff]", "from-[#00ff00]", "to-[#ffffff]", TestName = "Given_ARadialPositionNamingAnUnknownToken_When_Extracted_Then_TheClassIsInert")]
+        // An ellipse takes two radii.
+        [TestCase("bg-radial-[ellipse_40px,#ff0000,#0000ff]", "from-[#00ff00]", "to-[#ffffff]", TestName = "Given_AnEllipseWithOneLength_When_Extracted_Then_TheClassIsInert")]
+        // A circle's radius is a length, not a percentage.
+        [TestCase("bg-radial-[circle_50%,#ff0000,#0000ff]", "from-[#00ff00]", "to-[#ffffff]", TestName = "Given_ACircleWithAPercentage_When_Extracted_Then_TheClassIsInert")]
+        // notacolor makes the list invalid, and CSS drops an invalid gradient whole.
+        [TestCase("bg-radial-[at_top_left,#ff0000,notacolor]", "from-[#ff0000]", "to-[#0000ff]", TestName = "Given_ARadialListWithAnUnreadableStop_When_Extracted_Then_TheClassIsInert")]
+        public void Given_AnInvalidRadialBracket_When_Extracted_Then_TheClassIsInert(string radial, string from, string to)
         {
-            // Act — CSS takes no unitless angle but zero, so 45 makes the list malformed.
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[45,#00ff00,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AConicPositionNamingAnUnknownToken_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act — bogus is no position token, so the list is malformed.
-            StyleGradientClass.TryExtract(
-                new[] { "bg-conic-45", "from-[#ff0000]", "bg-conic-[at_top_bogus,#00ff00,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(45f));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AConicPositionOfThreeTokens_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act — a position takes at most two tokens here.
-            StyleGradientClass.TryExtract(
-                new[] { "bg-conic-45", "from-[#ff0000]", "bg-conic-[at_left_top_50%,#00ff00,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(45f));
-        }
-
-        [Test]
-        public void Given_ARadialPositionNamingAnUnknownToken_When_Extracted_Then_TheClassIsInert()
-        {
-            // Act — bogus is no position token, which makes the whole gradient invalid in CSS.
+            // Act
             var ok = StyleGradientClass.TryExtract(
-                new[] { "bg-radial-[circle_at_bogus,#ff0000,#0000ff]", "from-[#00ff00]", "to-[#ffffff]" }, out _);
+                new[] { radial, from, to }, out _);
 
             // Assert
             Assert.That(ok, Is.False);
@@ -664,28 +561,6 @@ namespace Velvet.Tests
             // Assert
             Assert.That((spec.Radial.X, spec.Radial.XPercent, spec.Radial.Y, spec.Radial.YPercent),
                 Is.EqualTo((0.5f, true, 20f, false)));
-        }
-
-        [Test]
-        public void Given_AnEllipseWithOneLength_When_Extracted_Then_TheClassIsInert()
-        {
-            // Act — an ellipse takes two radii.
-            var ok = StyleGradientClass.TryExtract(
-                new[] { "bg-radial-[ellipse_40px,#ff0000,#0000ff]", "from-[#00ff00]", "to-[#ffffff]" }, out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
-        }
-
-        [Test]
-        public void Given_ACircleWithAPercentage_When_Extracted_Then_TheClassIsInert()
-        {
-            // Act — a circle's radius is a length, not a percentage.
-            var ok = StyleGradientClass.TryExtract(
-                new[] { "bg-radial-[circle_50%,#ff0000,#0000ff]", "from-[#00ff00]", "to-[#ffffff]" }, out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
         }
 
         [Test]
@@ -865,18 +740,22 @@ namespace Velvet.Tests
             Assert.That(position, Is.EqualTo(0.6f).Within(1e-4f));
         }
 
-        [Test]
-        public void Given_ABracketedPixelFromPosition_When_Extracted_Then_TheStopSitsAtThatLength()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("to-[#0000ff]", "to-[40px]", 1, 40f, TestName = "Given_ABracketedPixelToPosition_When_Extracted_Then_TheStopSitsAtThatLength")]
+        // Tailwind's -position utilities take a length as well as a percentage.
+        [TestCase("from-[20px]", "to-[#0000ff]", 0, 20f, TestName = "Given_ABracketedPixelFromPosition_When_Extracted_Then_TheStopSitsAtThatLength")]
+        [TestCase("from-[2rem]", "to-[#0000ff]", 0, 32f, TestName = "Given_ARemFromPosition_When_Extracted_Then_TheStopSitsAtSixteenPixelsARem")]
+        public void Given_ALengthPosition_When_Extracted_Then_TheStopSitsAtThatLength(string second, string third, int stop, float pixels)
         {
-            // Arrange — Tailwind's -position utilities take a length as well as a percentage.
+            // Arrange
             StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "from-[20px]", "to-[#0000ff]" }, out var spec);
+                new[] { "bg-linear-to-r", "from-[#ff0000]", second, third }, out var spec);
 
             // Act
-            var px = spec.Stops[0].PositionPx;
+            var px = spec.Stops[stop].PositionPx;
 
             // Assert
-            Assert.That(px, Is.EqualTo(20f).Within(1e-4f));
+            Assert.That(px, Is.EqualTo(pixels).Within(1e-4f));
         }
 
         [Test]
@@ -893,20 +772,6 @@ namespace Velvet.Tests
             Assert.That(px, Is.EqualTo(30f).Within(1e-4f));
         }
 
-        [Test]
-        public void Given_ABracketedPixelToPosition_When_Extracted_Then_TheStopSitsAtThatLength()
-        {
-            // Arrange
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "to-[#0000ff]", "to-[40px]" }, out var spec);
-
-            // Act
-            var px = spec.Stops[1].PositionPx;
-
-            // Assert
-            Assert.That(px, Is.EqualTo(40f).Within(1e-4f));
-        }
-
         // GREEN_ON_BASE(characterization): the base never sets a pixel position, so none is left to drop.
         [Test]
         public void Given_APercentageAfterABracketedPixelPosition_When_Extracted_Then_ThePixelLengthIsDropped()
@@ -920,20 +785,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(float.IsNaN(px), Is.True);
-        }
-
-        [Test]
-        public void Given_ARemFromPosition_When_Extracted_Then_TheStopSitsAtSixteenPixelsARem()
-        {
-            // Arrange
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "from-[2rem]", "to-[#0000ff]" }, out var spec);
-
-            // Act
-            var px = spec.Stops[0].PositionPx;
-
-            // Assert
-            Assert.That(px, Is.EqualTo(32f).Within(1e-4f));
         }
 
         [Test]
@@ -978,14 +829,25 @@ namespace Velvet.Tests
             Assert.That(px, Is.EqualTo(-20f).Within(1e-4f));
         }
 
-        [Test]
-        public void Given_ANegativePixelStop_When_BakedForAKnownWidth_Then_TheLineRunsOnBeforeTheBox()
+        // Black at -100px and white at 100px on a 200px line: the left edge is half way along it.
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("bg-linear-[to_right,#000000_-100px,#ffffff_100px]", 0, 0.5f, 0.02f, TestName = "Given_ANegativePixelStop_When_BakedForAKnownWidth_Then_TheLineRunsOnBeforeTheBox")]
+        // A 200px line: 100px is half way, so texel 32 (t = 0.252) is half way to it.
+        [TestCase("bg-linear-[to_right,#000000_0px,#ffffff_100px]", 32, 0.504f, 0.02f, TestName = "Given_StopsInPixels_When_BakedForAKnownWidth_Then_TheyAreFractionsOfTheLine")]
+        // White at 50px (25% of 200px) follows red at 50%, so it is raised to 50% and texel 76
+        // (t = 0.598) is a fifth of the way from white to blue. Left at 25% it would be nearly half way.
+        [TestCase("bg-linear-[to_right,#000000_0%,#ff0000_50%,#ffffff_50px,#0000ff]", 76, 0.8f, 0.03f, TestName = "Given_APixelStopBesideAPercentStop_When_Baked_Then_TheyAreFixedUpTogether")]
+        // 50px of a 200px line is 25%; texel 32 sits at 0.252.
+        [TestCase("bg-linear-[to_right,#000000,50px,#ffffff]", 32, 0.5f, 0.02f, TestName = "Given_AHintInPixels_When_BakedForAKnownWidth_Then_TheMidMixIsAtIt")]
+        // A circle of 100px radius, a stop at 50px: texel 80 is 26px right of the centre.
+        [TestCase("bg-radial-[circle_100px,#000000_0px,#ffffff_50px]", 80, 0.52f, 0.02f, TestName = "Given_RadialStopsInPixels_When_Baked_Then_TheyAreFractionsOfTheRay")]
+        public void Given_AListWithAPixelPosition_When_BakedForAKnownWidth_Then_TheTexelSitsAtItsFraction(string list, int texelIndex, float red, float tolerance)
         {
-            // Act — black at -100px and white at 100px on a 200px line: the left edge is half way along it.
-            var texel = PixelAt(new[] { "bg-linear-[to_right,#000000_-100px,#ffffff_100px]" }, 2f, 200f, 0, 64);
+            // Act
+            var texel = PixelAt(new[] { list }, 2f, 200f, texelIndex, 64);
 
             // Assert
-            Assert.That(texel.r, Is.EqualTo(0.5f).Within(0.02f));
+            Assert.That(texel.r, Is.EqualTo(red).Within(tolerance));
         }
 
         // GREEN_ON_BASE(characterization): the base already reads a bracketed position of any sign or fraction.
@@ -1018,37 +880,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ARadialListWithAnUnreadableStop_When_Extracted_Then_TheClassIsInert()
-        {
-            // Act — notacolor makes the list invalid, and CSS drops an invalid gradient whole.
-            var ok = StyleGradientClass.TryExtract(
-                new[] { "bg-radial-[at_top_left,#ff0000,notacolor]", "from-[#ff0000]", "to-[#0000ff]" }, out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
-        }
-
-        [Test]
-        public void Given_ARadialBracketThatReadsAsNothing_When_Extracted_Then_TheClassIsInert()
-        {
-            // Act
-            var ok = StyleGradientClass.TryExtract(new[] { "bg-radial-[bogus]", "from-[#ff0000]", "to-[#0000ff]" }, out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
-        }
-
-        [Test]
-        public void Given_AListPastedWithASpaceAfterEachComma_When_Baked_Then_ItReadsAsWithout()
-        {
-            // Act — each comma is followed by _, as a CSS list with a space after each comma becomes.
-            var left = SampleAcross(new[] { "bg-linear-[to_right,_#ff0000_0%,_#0000ff_100%_]" }, 0f);
-
-            // Assert
-            Assert.That(ColorUtility.ToHtmlStringRGBA(left), Is.EqualTo("FF0000FF"));
-        }
-
-        [Test]
         public void Given_AConicListWithStartAndPosition_When_Extracted_Then_BothAreRead()
         {
             // Act
@@ -1061,16 +892,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AConicListWithAStartAlone_When_Extracted_Then_TheStartIsRead()
-        {
-            // Act
-            StyleGradientClass.TryExtract(new[] { "bg-conic-[from_45deg,#ff0000,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(45f));
-        }
-
-        [Test]
         public void Given_AConicListWithAPositionAlone_When_Extracted_Then_ThePositionIsRead()
         {
             // Act
@@ -1078,30 +899,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That((spec.Type, spec.CenterX), Is.EqualTo((GradientType.Conic, 0f)));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AConicListWithAnUnreadableStartAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act
-            StyleGradientClass.TryExtract(
-                new[] { "bg-conic-45", "from-[#ff0000]", "bg-conic-[from_bogus,#00ff00,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(45f));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AConicListWithAnUnreadableTailAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act — bogus is neither an at_ position nor an in_ interpolation space.
-            StyleGradientClass.TryExtract(
-                new[] { "bg-conic-45", "from-[#ff0000]", "bg-conic-[from_90deg_bogus,#00ff00,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(45f));
         }
 
         // GREEN_ON_BASE(refactor): a bracket holding no comma keeps the position grammar it had before.
@@ -1143,69 +940,6 @@ namespace Velvet.Tests
             // Act
             StyleGradientClass.TryExtract(
                 new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[to_left," + stops + "]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AListWithAnUnknownColourAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[to_left,#00ff00,notacolor,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AListOfOneStopAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[to_left,#00ff00]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AStopWithAnUnreadablePositionAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[to_left,#00ff00_bogus,#0000ff,#ff0000]" },
-                out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AStopWithAnUnreadableSecondPositionAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[to_left,#00ff00_10%_bogus,#0000ff,#ff0000]" },
-                out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AStopWithThreePositionsAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act — a colour stop takes at most two positions.
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[to_left,#00ff00_10%_20%_30%,#0000ff,#ff0000]" },
-                out var spec);
 
             // Assert
             Assert.That(spec.AngleDeg, Is.EqualTo(90f));
@@ -1254,18 +988,6 @@ namespace Velvet.Tests
             Assert.That(spec.Stops[1].Position, Is.EqualTo(0.25f).Within(1e-4f));
         }
 
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_ALinearStopAtAnAngleAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act — only a conic positions its stops by angle.
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[to_left,#000000_0deg,#ffffff_90deg]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
         [Test]
         public void Given_AColourHintBetweenTwoStops_When_Extracted_Then_ItIsOnTheStopBeforeAndIsNoStop()
         {
@@ -1306,42 +1028,6 @@ namespace Velvet.Tests
             Assert.That(late.r, Is.EqualTo(0f).Within(0.01f));
         }
 
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AColourHintFirstInTheList_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act — a hint sits between two stops.
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[25%,#000000,#ffffff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AColourHintLastInTheList_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[to_left,#000000,#ffffff,25%]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_TwoColourHintsInARow_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[to_left,#000000,25%,50%,#ffffff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
         [Test]
         public void Given_AHintBehindTheStopBefore_When_Extracted_Then_ItIsRaisedToIt()
         {
@@ -1353,48 +1039,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_StopsInPixels_When_BakedForAKnownWidth_Then_TheyAreFractionsOfTheLine()
-        {
-            // Act — a 200px line: 100px is half way, so texel 32 (t = 0.252) is half way to it.
-            var texel = PixelAt(new[] { "bg-linear-[to_right,#000000_0px,#ffffff_100px]" }, 2f, 200f, 32, 64);
-
-            // Assert
-            Assert.That(texel.r, Is.EqualTo(0.504f).Within(0.02f));
-        }
-
-        [Test]
-        public void Given_APixelStopBesideAPercentStop_When_Baked_Then_TheyAreFixedUpTogether()
-        {
-            // Act — white at 50px (25% of 200px) follows red at 50%, so it is raised to 50% and texel 76
-            // (t = 0.598) is a fifth of the way from white to blue. Left at 25% it would be nearly half way.
-            var texel = PixelAt(
-                new[] { "bg-linear-[to_right,#000000_0%,#ff0000_50%,#ffffff_50px,#0000ff]" }, 2f, 200f, 76, 64);
-
-            // Assert
-            Assert.That(texel.r, Is.EqualTo(0.8f).Within(0.03f));
-        }
-
-        [Test]
-        public void Given_AHintInPixels_When_BakedForAKnownWidth_Then_TheMidMixIsAtIt()
-        {
-            // Act — 50px of a 200px line is 25%; texel 32 sits at 0.252.
-            var texel = PixelAt(new[] { "bg-linear-[to_right,#000000,50px,#ffffff]" }, 2f, 200f, 32, 64);
-
-            // Assert
-            Assert.That(texel.r, Is.EqualTo(0.5f).Within(0.02f));
-        }
-
-        [Test]
-        public void Given_RadialStopsInPixels_When_Baked_Then_TheyAreFractionsOfTheRay()
-        {
-            // Act — a circle of 100px radius, a stop at 50px: texel 80 is 26px right of the centre.
-            var texel = PixelAt(new[] { "bg-radial-[circle_100px,#000000_0px,#ffffff_50px]" }, 2f, 200f, 80, 64);
-
-            // Assert
-            Assert.That(texel.r, Is.EqualTo(0.52f).Within(0.02f));
-        }
-
-        [Test]
         public void Given_AStopInPixels_When_Asked_Then_TheGradientDependsOnTheBoxSize()
         {
             // Act
@@ -1402,18 +1046,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(GradientBackground.NeedsAbsoluteSize(spec), Is.True);
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AConicStopInPixels_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act — a conic has no length to measure a pixel by.
-            StyleGradientClass.TryExtract(
-                new[] { "bg-conic-45", "from-[#ff0000]", "bg-conic-[#000000_0px,#ffffff_100px]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(45f));
         }
 
         [Test]
@@ -1434,101 +1066,34 @@ namespace Velvet.Tests
 
         #region Interpolation spaces
 
-        [Test]
-        public void Given_BgLinearToR_When_Extracted_Then_TheSpaceIsOklab()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("bg-linear-45", TestName = "Given_BgLinearAngle_When_Extracted_Then_TheSpaceIsOklab")]
+        // Tailwind's bg-linear-to-r is linear-gradient(to right in oklab, …).
+        [TestCase("bg-linear-to-r", TestName = "Given_BgLinearToR_When_Extracted_Then_TheSpaceIsOklab")]
+        // The v3 spelling reads as bg-linear-to-r.
+        [TestCase("bg-gradient-to-r", TestName = "Given_BgGradientToTheLegacyAlias_When_Extracted_Then_TheSpaceIsOklab")]
+        [TestCase("bg-radial", TestName = "Given_BgRadial_When_Extracted_Then_TheSpaceIsOklab")]
+        [TestCase("bg-conic", TestName = "Given_BgConic_When_Extracted_Then_TheSpaceIsOklab")]
+        [TestCase("bg-conic-45", TestName = "Given_BgConicWithAStart_When_Extracted_Then_TheSpaceIsOklab")]
+        [TestCase("-bg-linear-30", TestName = "Given_ANegativeBgLinearAngle_When_Extracted_Then_TheSpaceIsOklab")]
+        public void Given_ANamedActivator_When_Extracted_Then_TheSpaceIsOklab(string activator)
         {
-            // Act — Tailwind's bg-linear-to-r is linear-gradient(to right in oklab, …).
-            StyleGradientClass.TryExtract(new[] { "bg-linear-to-r", "from-[#ff0000]", "to-[#0000ff]" }, out var spec);
+            // Act
+            StyleGradientClass.TryExtract(new[] { activator, "from-[#ff0000]", "to-[#0000ff]" }, out var spec);
 
             // Assert
             Assert.That(spec.Interp, Is.EqualTo(GradientInterp.Oklab));
         }
 
-        [Test]
-        public void Given_BgLinearAngle_When_Extracted_Then_TheSpaceIsOklab()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("bg-linear-to-r/srgb", TestName = "Given_AnExplicitSrgbModifier_When_Extracted_Then_TheSpaceIsSrgb")]
+        // An arbitrary value names no interpolation, so CSS reads legacy colours in sRGB.
+        [TestCase("bg-linear-[45deg]", TestName = "Given_AnAngleInABracket_When_Extracted_Then_TheSpaceIsSrgb")]
+        [TestCase("bg-radial-[at_top]", TestName = "Given_ARadialPositionInABracket_When_Extracted_Then_TheSpaceIsSrgb")]
+        public void Given_AnActivatorOutsideTheOklabDefault_When_Extracted_Then_TheSpaceIsSrgb(string activator)
         {
             // Act
-            StyleGradientClass.TryExtract(new[] { "bg-linear-45", "from-[#ff0000]", "to-[#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.Interp, Is.EqualTo(GradientInterp.Oklab));
-        }
-
-        [Test]
-        public void Given_BgGradientToTheLegacyAlias_When_Extracted_Then_TheSpaceIsOklab()
-        {
-            // Act — the v3 spelling reads as bg-linear-to-r.
-            StyleGradientClass.TryExtract(new[] { "bg-gradient-to-r", "from-[#ff0000]", "to-[#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.Interp, Is.EqualTo(GradientInterp.Oklab));
-        }
-
-        [Test]
-        public void Given_BgRadial_When_Extracted_Then_TheSpaceIsOklab()
-        {
-            // Act
-            StyleGradientClass.TryExtract(new[] { "bg-radial", "from-[#ff0000]", "to-[#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.Interp, Is.EqualTo(GradientInterp.Oklab));
-        }
-
-        [Test]
-        public void Given_BgConic_When_Extracted_Then_TheSpaceIsOklab()
-        {
-            // Act
-            StyleGradientClass.TryExtract(new[] { "bg-conic", "from-[#ff0000]", "to-[#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.Interp, Is.EqualTo(GradientInterp.Oklab));
-        }
-
-        [Test]
-        public void Given_BgConicWithAStart_When_Extracted_Then_TheSpaceIsOklab()
-        {
-            // Act
-            StyleGradientClass.TryExtract(new[] { "bg-conic-45", "from-[#ff0000]", "to-[#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.Interp, Is.EqualTo(GradientInterp.Oklab));
-        }
-
-        [Test]
-        public void Given_ANegativeBgLinearAngle_When_Extracted_Then_TheSpaceIsOklab()
-        {
-            // Act
-            StyleGradientClass.TryExtract(new[] { "-bg-linear-30", "from-[#ff0000]", "to-[#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.Interp, Is.EqualTo(GradientInterp.Oklab));
-        }
-
-        [Test]
-        public void Given_AnExplicitSrgbModifier_When_Extracted_Then_TheSpaceIsSrgb()
-        {
-            // Act
-            StyleGradientClass.TryExtract(new[] { "bg-linear-to-r/srgb", "from-[#ff0000]", "to-[#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.Interp, Is.EqualTo(GradientInterp.Srgb));
-        }
-
-        [Test]
-        public void Given_AnAngleInABracket_When_Extracted_Then_TheSpaceIsSrgb()
-        {
-            // Act — an arbitrary value names no interpolation, so CSS reads legacy colours in sRGB.
-            StyleGradientClass.TryExtract(new[] { "bg-linear-[45deg]", "from-[#ff0000]", "to-[#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.Interp, Is.EqualTo(GradientInterp.Srgb));
-        }
-
-        [Test]
-        public void Given_ARadialPositionInABracket_When_Extracted_Then_TheSpaceIsSrgb()
-        {
-            // Act
-            StyleGradientClass.TryExtract(new[] { "bg-radial-[at_top]", "from-[#ff0000]", "to-[#0000ff]" }, out var spec);
+            StyleGradientClass.TryExtract(new[] { activator, "from-[#ff0000]", "to-[#0000ff]" }, out var spec);
 
             // Assert
             Assert.That(spec.Interp, Is.EqualTo(GradientInterp.Srgb));
@@ -1636,18 +1201,6 @@ namespace Velvet.Tests
             Assert.That((spec.AngleDeg, spec.Interp, spec.Hue), Is.EqualTo((90f, GradientInterp.Oklch, HueMethod.Decreasing)));
         }
 
-        // GREEN_ON_BASE(characterization): the base reads no comma in a linear or conic bracket, so this one is inert there too.
-        [Test]
-        public void Given_AHueMethodOnARectangularSpaceAfterAPlainActivator_When_Extracted_Then_ThePlainActivatorStillWins()
-        {
-            // Act — a hue method belongs to a polar space.
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-to-r", "from-[#ff0000]", "bg-linear-[to_left_in_oklab_longer_hue,#00ff00,#0000ff]" }, out var spec);
-
-            // Assert
-            Assert.That(spec.AngleDeg, Is.EqualTo(90f));
-        }
-
         [Test]
         public void Given_ListsOfAPolarSpaceDifferingInTheHueMethod_When_Compared_Then_TheyAreNotEqual()
         {
@@ -1676,44 +1229,19 @@ namespace Velvet.Tests
             Assert.That(equal, Is.True);
         }
 
-        [Test]
-        public void Given_RedToBlueInOklch_When_Baked_Then_TheMidpointFollowsTheHueArc()
-        {
-            // Act — clipped to the gamut, the arc through magenta stays bright red.
-            var middle = SampleAcross(new[] { "bg-linear-[to_right_in_oklch,#ff0000,#0000ff]" }, 0.5f);
-
-            // Assert
-            Assert.That(middle.r, Is.EqualTo(0.726f).Within(0.03f));
-        }
-
-        [Test]
-        public void Given_RedToBlueInLch_When_Baked_Then_TheMidpointFollowsTheHueArc()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("bg-linear-[to_right_in_lch,#ff0000,#0000ff]", 0.958f, 0.03f, TestName = "Given_RedToBlueInLch_When_Baked_Then_TheMidpointFollowsTheHueArc")]
+        // Clipped to the gamut, the arc through magenta stays bright red.
+        [TestCase("bg-linear-[to_right_in_oklch,#ff0000,#0000ff]", 0.726f, 0.03f, TestName = "Given_RedToBlueInOklch_When_Baked_Then_TheMidpointFollowsTheHueArc")]
+        [TestCase("bg-linear-[to_right_in_lab,#ff0000,#0000ff]", 0.754f, 0.03f, TestName = "Given_RedToBlueInLab_When_Baked_Then_TheMidpointIsTheMeanInLab")]
+        [TestCase("bg-linear-[to_right_in_srgb-linear,#000000,#ffffff]", 0.738f, 0.02f, TestName = "Given_BlackToWhiteInLinearLight_When_Baked_Then_TheMidpointIsBrighterThanInSrgb")]
+        public void Given_AListInAnInterpolationSpace_When_Baked_Then_TheMidpointIsMixedInThatSpace(string list, float red, float tolerance)
         {
             // Act
-            var middle = SampleAcross(new[] { "bg-linear-[to_right_in_lch,#ff0000,#0000ff]" }, 0.5f);
+            var middle = SampleAcross(new[] { list }, 0.5f);
 
             // Assert
-            Assert.That(middle.r, Is.EqualTo(0.958f).Within(0.03f));
-        }
-
-        [Test]
-        public void Given_RedToBlueInLab_When_Baked_Then_TheMidpointIsTheMeanInLab()
-        {
-            // Act
-            var middle = SampleAcross(new[] { "bg-linear-[to_right_in_lab,#ff0000,#0000ff]" }, 0.5f);
-
-            // Assert
-            Assert.That(middle.r, Is.EqualTo(0.754f).Within(0.03f));
-        }
-
-        [Test]
-        public void Given_BlackToWhiteInLinearLight_When_Baked_Then_TheMidpointIsBrighterThanInSrgb()
-        {
-            // Act
-            var middle = SampleAcross(new[] { "bg-linear-[to_right_in_srgb-linear,#000000,#ffffff]" }, 0.5f);
-
-            // Assert
-            Assert.That(middle.r, Is.EqualTo(0.738f).Within(0.02f));
+            Assert.That(middle.r, Is.EqualTo(red).Within(tolerance));
         }
 
         [Test]

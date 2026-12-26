@@ -23,7 +23,7 @@ or column and 512 by 512 for any other, and again when the element's size crosse
 | `bg-gradient-to-{dir}` / `bg-linear-to-{dir}` | linear, toward `t` `tr` `r` `br` `b` `bl` `l` `tl` |
 | `bg-linear-{n}` / `-bg-linear-{n}` / `bg-linear-[{angle}]` | linear at an angle in degrees, 0 pointing up, clockwise; the bracket takes a CSS angle in `deg`, `grad`, `rad` or `turn` in any case, or a bare `0`, and `-bg-linear-[…]` only a lower-case unit, as Tailwind's angle test does |
 | `bg-radial` / `bg-radial-[at_{position}]` | radial from a centre (default the middle), an ellipse out to the farthest corner |
-| `bg-radial-[{shape} {size} at_{position}]` | `circle` or `ellipse`; `closest-side`, `closest-corner`, `farthest-side`, `farthest-corner`, or radii: a circle's length, an ellipse's two lengths or percentages (`circle_40px`, `ellipse_50%_1in`), a length being a non-negative `px`, `rem` or absolute unit, or a math function that comes to one |
+| `bg-radial-[{shape} {size} at_{position}]` | `circle` or `ellipse`; `closest-side`, `closest-corner`, `farthest-side`, `farthest-corner`, or radii: a circle's length, an ellipse's two lengths or percentages (`circle_40px`, `ellipse_50%_1in`), a length being any non-negative one [styling-arbitrary-lengths.md](styling-arbitrary-lengths.md) reads |
 | `bg-conic` / `bg-conic-{n}` / `bg-conic-[from_{angle}]` | conic, sweeping clockwise from a start angle; a bracket without `from` names none |
 
 A position is CSS's `<position>`: one value, two (x before y, or two keywords in either order), or two edge
@@ -52,8 +52,8 @@ utility is inert.
 percentage; a negative or fractional one is written in brackets (`from-[-50%]`, `via-[12.5%]`). A stop may
 also sit at a length in `px`, `rem` (1rem is 16px, as elsewhere) or an absolute unit (`in`, `cm`, `mm`, `pt`,
 `pc`, `Q`, at CSS's fixed ratios), negative allowed, written in brackets (`from-[20px]`, `via-[-1rem]`), or
-a math function that comes to one length or one percentage (`from-[calc(1rem+4px)]`); the lengths only an
-element can measure (`em`, `vw`, a percentage mixed with a length) are not read here
+a math function, a percentage mixed with a length included (`from-[calc(1rem+4px)]`,
+`from-[calc(50%+10px)]`), or a length only the element can measure (`em`, `vw`), read once it is on a panel
 ([styling-arbitrary-lengths.md](styling-arbitrary-lengths.md)). With only one of `from-` and `to-` given, the other end
 is that colour made transparent, and `via-` alone fades in from and out to its own transparent colour.
 
@@ -79,8 +79,7 @@ bg-conic-[from_90deg_at_25%_75%,red,yellow,red]
   `grad`, `rad` or `turn` unit, or a bare `0`.
 - **Each stop** is a colour, then none, one or two positions. The colour is a palette name
   (`slate-900`), a bracketed value, or anything the arbitrary `bg-[…]` value takes
-  ([styling-colors.md](styling-colors.md)): `#0f172a`, `hsl(210_40%_50%)`, or a basic colour name such as `red`. A position is a percentage, a length in `px`, `rem` or an
-  absolute unit or a math function that comes to one of those ([styling-arbitrary-lengths.md](styling-arbitrary-lengths.md)),
+  ([styling-colors.md](styling-colors.md)): `#0f172a`, `hsl(210_40%_50%)`, or a basic colour name such as `red`. A position is a percentage, a length, or a math function of the two ([styling-arbitrary-lengths.md](styling-arbitrary-lengths.md)),
   negative allowed (`red_20px`, `red_-1rem`; not on a conic), or on a conic an angle (`red_90deg`, in the units a first argument takes).
   Two positions make the colour hold between them (`red_0%_40%`) and count as two stops. A position in
   pixels is a share of the gradient line (a radial's ray), so it is placed once the element's size is
@@ -120,5 +119,4 @@ both.
 ## Where this differs from CSS and Tailwind
 
 - Not read, and so leaving the class inert: interpolation spaces other than the seven above (`hwb`,
-  `xyz`, `display-p3`, …), a math function in a stop that does not come to one
-  length or one percentage, and a colour the grammar [styling-colors.md](styling-colors.md) describes does not read.
+  `xyz`, `display-p3`, …), and a colour the grammar [styling-colors.md](styling-colors.md) describes does not read.

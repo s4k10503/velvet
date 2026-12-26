@@ -236,14 +236,20 @@ namespace Velvet.Tests
 
         // --- B-5: extended spacing/sizing scale + border-8 ---
 
-        [Test]
-        public void Given_P96Class_When_Resolved_Then_PaddingTopIs384()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("p-11", 44f, TestName = "Given_P11Class_When_Resolved_Then_PaddingIs44")]
+        // --space-96 == 384px (the new top of the scale).
+        [TestCase("p-96", 384f, TestName = "Given_P96Class_When_Resolved_Then_PaddingTopIs384")]
+        // The only missing half-step; p-3.5 (dash form p-3-5) == 14px.
+        [TestCase("p-3-5", 14f, TestName = "Given_P3Point5Class_When_Resolved_Then_PaddingTopIs14")]
+        [TestCase("p-28", 112f, TestName = "Given_P28Class_When_Resolved_Then_PaddingIs112")]
+        public void Given_APaddingClass_When_Resolved_Then_ThePaddingTopIsItsScaleStep(string className, float padding)
         {
-            // Arrange/Act — --space-96 == 384px (the new top of the scale).
-            var leaf = MountAndResolve("p-96");
+            // Arrange/Act
+            var leaf = MountAndResolve(className);
 
             // Assert
-            Assert.That(leaf.resolvedStyle.paddingTop, Is.EqualTo(384f));
+            Assert.That(leaf.resolvedStyle.paddingTop, Is.EqualTo(padding));
         }
 
         [Test]
@@ -257,16 +263,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_P3Point5Class_When_Resolved_Then_PaddingTopIs14()
-        {
-            // Arrange/Act — the only missing half-step; p-3.5 (dash form p-3-5) == 14px.
-            var leaf = MountAndResolve("p-3-5");
-
-            // Assert
-            Assert.That(leaf.resolvedStyle.paddingTop, Is.EqualTo(14f));
-        }
-
-        [Test]
         public void Given_Border8Class_When_Resolved_Then_BorderTopWidthIs8()
         {
             // Arrange/Act — border-8 is the widest step in Velvet's border-width scale.
@@ -276,14 +272,19 @@ namespace Velvet.Tests
             Assert.That(leaf.resolvedStyle.borderTopWidth, Is.EqualTo(8f));
         }
 
-        [Test]
-        public void Given_Basis44Class_When_Resolved_Then_FlexBasisIs176()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("basis-24", 96f, TestName = "Given_Basis24Class_When_Resolved_Then_FlexBasisIs96")]
+        // basis-* derives from the same --space-* scale extended here; --space-44 == 176px.
+        [TestCase("basis-44", 176f, TestName = "Given_Basis44Class_When_Resolved_Then_FlexBasisIs176")]
+        // --space-px == 1px (off the larger Velvet token curve).
+        [TestCase("basis-px", 1f, TestName = "Given_BasisPxClass_When_Resolved_Then_FlexBasisIs1px")]
+        public void Given_ABasisClass_When_Resolved_Then_TheFlexBasisIsItsScaleStep(string className, float basis)
         {
-            // Arrange/Act — basis-* derives from the same --space-* scale extended here; --space-44 == 176px.
-            var leaf = MountAndResolve("basis-44");
+            // Arrange/Act
+            var leaf = MountAndResolve(className);
 
             // Assert
-            Assert.That(leaf.resolvedStyle.flexBasis.value, Is.EqualTo(176f));
+            Assert.That(leaf.resolvedStyle.flexBasis.value, Is.EqualTo(basis));
         }
 
         [Test]
@@ -371,124 +372,38 @@ namespace Velvet.Tests
             Assert.That(leaf.resolvedStyle.transitionDuration.First().value, Is.EqualTo(0.4f).Within(1e-5f));
         }
 
-        [Test]
-        public void Given_TextLgClass_When_Resolved_Then_FontSizeIs18()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("text-lg", 18f, TestName = "Given_TextLgClass_When_Resolved_Then_FontSizeIs18")]
+        [TestCase("text-2xl", 24f, TestName = "Given_Text2xlClass_When_Resolved_Then_FontSizeIs24")]
+        [TestCase("text-4xl", 36f, TestName = "Given_Text4xlClass_When_Resolved_Then_FontSizeIs36")]
+        [TestCase("text-xs", 12f, TestName = "Given_TextXsClass_When_Resolved_Then_FontSizeIs12")]
+        public void Given_ATextSizeClass_When_Resolved_Then_TheFontSizeIsItsScaleStep(string className, float fontSize)
         {
-            // Arrange / Act — text-lg == 1.125rem == 18px.
-            var leaf = MountLabelAndResolve("text-lg");
+            // Arrange / Act
+            var leaf = MountLabelAndResolve(className);
 
             // Assert
-            Assert.That(leaf.resolvedStyle.fontSize, Is.EqualTo(18f));
+            Assert.That(leaf.resolvedStyle.fontSize, Is.EqualTo(fontSize));
         }
 
-        [Test]
-        public void Given_Text2xlClass_When_Resolved_Then_FontSizeIs24()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("rounded-lg", 8f, TestName = "Given_RoundedLgClass_When_Resolved_Then_BorderRadiusIs8")]
+        [TestCase("rounded-3xl", 24f, TestName = "Given_Rounded3xlClass_When_Resolved_Then_BorderRadiusIs24")]
+        // The bare `rounded` DEFAULT resolves to 0.25rem == 4px.
+        [TestCase("rounded", 4f, TestName = "Given_BareRoundedClass_When_Resolved_Then_BorderRadiusIs4")]
+        // The bare per-side `rounded-t` DEFAULT sets the two top corners to 4px.
+        [TestCase("rounded-t", 4f, TestName = "Given_BareRoundedTClass_When_Resolved_Then_TopLeftRadiusIs4")]
+        [TestCase("rounded-xs", 2f, TestName = "Given_RoundedXsClass_When_Resolved_Then_BorderRadiusIs2")]
+        [TestCase("rounded-sm", 4f, TestName = "Given_RoundedSmClass_When_Resolved_Then_BorderRadiusIs4")]
+        [TestCase("rounded-4xl", 32f, TestName = "Given_Rounded4xlClass_When_Resolved_Then_BorderRadiusIs32")]
+        [TestCase("rounded-tl-xs", 2f, TestName = "Given_RoundedTlXsClass_When_Resolved_Then_TopLeftRadiusIs2")]
+        public void Given_ARoundedClass_When_Resolved_Then_TheTopLeftRadiusIsItsScaleStep(string className, float radius)
         {
-            // Arrange / Act — text-2xl == 1.5rem == 24px.
-            var leaf = MountLabelAndResolve("text-2xl");
+            // Arrange/Act
+            var leaf = MountAndResolve(className);
 
             // Assert
-            Assert.That(leaf.resolvedStyle.fontSize, Is.EqualTo(24f));
-        }
-
-        [Test]
-        public void Given_Text4xlClass_When_Resolved_Then_FontSizeIs36()
-        {
-            // Arrange / Act — text-4xl == 2.25rem == 36px.
-            var leaf = MountLabelAndResolve("text-4xl");
-
-            // Assert
-            Assert.That(leaf.resolvedStyle.fontSize, Is.EqualTo(36f));
-        }
-
-        [Test]
-        public void Given_TextXsClass_When_Resolved_Then_FontSizeIs12()
-        {
-            // Arrange / Act — text-xs == 0.75rem == 12px.
-            var leaf = MountLabelAndResolve("text-xs");
-
-            // Assert
-            Assert.That(leaf.resolvedStyle.fontSize, Is.EqualTo(12f));
-        }
-
-        [Test]
-        public void Given_RoundedLgClass_When_Resolved_Then_BorderRadiusIs8()
-        {
-            // Arrange/Act — rounded-lg == 0.5rem == 8px.
-            var leaf = MountAndResolve("rounded-lg");
-
-            // Assert
-            Assert.That(leaf.resolvedStyle.borderTopLeftRadius, Is.EqualTo(8f));
-        }
-
-        [Test]
-        public void Given_Rounded3xlClass_When_Resolved_Then_BorderRadiusIs24()
-        {
-            // Arrange/Act — rounded-3xl == 1.5rem == 24px.
-            var leaf = MountAndResolve("rounded-3xl");
-
-            // Assert
-            Assert.That(leaf.resolvedStyle.borderTopLeftRadius, Is.EqualTo(24f));
-        }
-
-        [Test]
-        public void Given_BareRoundedClass_When_Resolved_Then_BorderRadiusIs4()
-        {
-            // Arrange/Act — the bare `rounded` DEFAULT resolves to 0.25rem == 4px.
-            var leaf = MountAndResolve("rounded");
-
-            // Assert
-            Assert.That(leaf.resolvedStyle.borderTopLeftRadius, Is.EqualTo(4f));
-        }
-
-        [Test]
-        public void Given_BareRoundedTClass_When_Resolved_Then_TopLeftRadiusIs4()
-        {
-            // Arrange/Act — the bare per-side `rounded-t` DEFAULT sets the two top corners to 4px.
-            var leaf = MountAndResolve("rounded-t");
-
-            // Assert
-            Assert.That(leaf.resolvedStyle.borderTopLeftRadius, Is.EqualTo(4f));
-        }
-
-        [Test]
-        public void Given_RoundedXsClass_When_Resolved_Then_BorderRadiusIs2()
-        {
-            // Arrange/Act — rounded-xs == 0.125rem == 2px.
-            var leaf = MountAndResolve("rounded-xs");
-
-            // Assert
-            Assert.That(leaf.resolvedStyle.borderTopLeftRadius, Is.EqualTo(2f));
-        }
-
-        [Test]
-        public void Given_RoundedSmClass_When_Resolved_Then_BorderRadiusIs4()
-        {
-            // Arrange/Act — rounded-sm == 0.25rem == 4px.
-            var leaf = MountAndResolve("rounded-sm");
-
-            // Assert
-            Assert.That(leaf.resolvedStyle.borderTopLeftRadius, Is.EqualTo(4f));
-        }
-
-        [Test]
-        public void Given_Rounded4xlClass_When_Resolved_Then_BorderRadiusIs32()
-        {
-            // Arrange/Act — rounded-4xl == 2rem == 32px.
-            var leaf = MountAndResolve("rounded-4xl");
-
-            // Assert
-            Assert.That(leaf.resolvedStyle.borderTopLeftRadius, Is.EqualTo(32f));
-        }
-
-        [Test]
-        public void Given_RoundedTlXsClass_When_Resolved_Then_TopLeftRadiusIs2()
-        {
-            // Arrange/Act — rounded-tl-xs == 0.125rem == 2px.
-            var leaf = MountAndResolve("rounded-tl-xs");
-
-            // Assert
-            Assert.That(leaf.resolvedStyle.borderTopLeftRadius, Is.EqualTo(2f));
+            Assert.That(leaf.resolvedStyle.borderTopLeftRadius, Is.EqualTo(radius));
         }
 
         [Test]
@@ -499,24 +414,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(leaf.resolvedStyle.borderBottomRightRadius, Is.EqualTo(32f));
-        }
-
-        [Test]
-        public void Given_P11Class_When_Resolved_Then_PaddingIs44()
-        {
-            // p-11 == 2.75rem == 44px.
-            var leaf = MountAndResolve("p-11");
-
-            Assert.That(leaf.resolvedStyle.paddingTop, Is.EqualTo(44f));
-        }
-
-        [Test]
-        public void Given_P28Class_When_Resolved_Then_PaddingIs112()
-        {
-            // p-28 == 7rem == 112px.
-            var leaf = MountAndResolve("p-28");
-
-            Assert.That(leaf.resolvedStyle.paddingTop, Is.EqualTo(112f));
         }
 
         [Test]
@@ -628,26 +525,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That((leaf.resolvedStyle.width, leaf.resolvedStyle.height), Is.EqualTo((32f, 32f)));
-        }
-
-        [Test]
-        public void Given_Basis24Class_When_Resolved_Then_FlexBasisIs96()
-        {
-            // Arrange/Act — --space-24 == 96px.
-            var leaf = MountAndResolve("basis-24");
-
-            // Assert
-            Assert.That(leaf.resolvedStyle.flexBasis.value, Is.EqualTo(96f));
-        }
-
-        [Test]
-        public void Given_BasisPxClass_When_Resolved_Then_FlexBasisIs1px()
-        {
-            // Arrange/Act — --space-px == 1px (off the larger Velvet token curve).
-            var leaf = MountAndResolve("basis-px");
-
-            // Assert
-            Assert.That(leaf.resolvedStyle.flexBasis.value, Is.EqualTo(1f));
         }
 
         [Test]

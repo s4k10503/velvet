@@ -206,57 +206,23 @@ namespace Velvet.Tests
             Assert.That(StyleTextEffectClass.Parse(new[] { "whitespace-nowrap" }).Whitespace, Is.EqualTo(WhitespaceCollapseKind.None));
         }
 
-        [Test]
-        public void Given_SpaceAndTabRuns_When_CollapsedForPreLine_Then_EachRunFoldsToASingleSpace()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("a  b\tc \t d", "a b c d", TestName = "Given_SpaceAndTabRuns_When_CollapsedForPreLine_Then_EachRunFoldsToASingleSpace")]
+        // A blank line (two consecutive newlines with nothing between) survives verbatim — pre-line
+        // preserves every forced break, not just single ones.
+        [TestCase("a\nb\n\nc", "a\nb\n\nc", TestName = "Given_ConsecutiveNewlines_When_CollapsedForPreLine_Then_TheyArePreserved")]
+        // Covers both the whole string's edges and the internal per-line edges around the shared \n.
+        [TestCase("  first line  \n  second line  ", "first line\nsecond line", TestName = "Given_LeadingAndTrailingSpacesPerLine_When_CollapsedForPreLine_Then_TheyCollapseAway")]
+        // CSS Text Level 3 segment-break normalization: a '\r\n' pair is ONE break, equivalent to '\n' —
+        // not two — and the run of spaces touching it still collapses away like any other line edge.
+        [TestCase("a  \r\nb", "a\nb", TestName = "Given_CrLfPair_When_CollapsedForPreLine_Then_CollapsesToSingleNewline")]
+        [TestCase("a\rb", "a\nb", TestName = "Given_BareCarriageReturn_When_CollapsedForPreLine_Then_TreatedAsNewline")]
+        [TestCase("a\r\n\r\nb", "a\n\nb", TestName = "Given_ConsecutiveCrLfPairs_When_CollapsedForPreLine_Then_BlankLineSurvives")]
+        public void Given_TextWithWhiteSpace_When_CollapsedForPreLine_Then_OnlyItsBreaksArePreserved(string text, string expected)
         {
             Assert.That(
-                StyleTextEffectClass.Apply("a  b\tc \t d", null, null, WhitespaceCollapseKind.PreLine),
-                Is.EqualTo("a b c d"));
-        }
-
-        [Test]
-        public void Given_ConsecutiveNewlines_When_CollapsedForPreLine_Then_TheyArePreserved()
-        {
-            // A blank line (two consecutive newlines with nothing between) survives verbatim — pre-line
-            // preserves every forced break, not just single ones.
-            Assert.That(
-                StyleTextEffectClass.Apply("a\nb\n\nc", null, null, WhitespaceCollapseKind.PreLine),
-                Is.EqualTo("a\nb\n\nc"));
-        }
-
-        [Test]
-        public void Given_LeadingAndTrailingSpacesPerLine_When_CollapsedForPreLine_Then_TheyCollapseAway()
-        {
-            // Covers both the whole string's edges and the internal per-line edges around the shared \n.
-            Assert.That(
-                StyleTextEffectClass.Apply("  first line  \n  second line  ", null, null, WhitespaceCollapseKind.PreLine),
-                Is.EqualTo("first line\nsecond line"));
-        }
-
-        [Test]
-        public void Given_CrLfPair_When_CollapsedForPreLine_Then_CollapsesToSingleNewline()
-        {
-            // CSS Text Level 3 segment-break normalization: a '\r\n' pair is ONE break, equivalent to '\n' —
-            // not two — and the run of spaces touching it still collapses away like any other line edge.
-            Assert.That(
-                StyleTextEffectClass.Apply("a  \r\nb", null, null, WhitespaceCollapseKind.PreLine),
-                Is.EqualTo("a\nb"));
-        }
-
-        [Test]
-        public void Given_BareCarriageReturn_When_CollapsedForPreLine_Then_TreatedAsNewline()
-        {
-            Assert.That(
-                StyleTextEffectClass.Apply("a\rb", null, null, WhitespaceCollapseKind.PreLine),
-                Is.EqualTo("a\nb"));
-        }
-
-        [Test]
-        public void Given_ConsecutiveCrLfPairs_When_CollapsedForPreLine_Then_BlankLineSurvives()
-        {
-            Assert.That(
-                StyleTextEffectClass.Apply("a\r\n\r\nb", null, null, WhitespaceCollapseKind.PreLine),
-                Is.EqualTo("a\n\nb"));
+                StyleTextEffectClass.Apply(text, null, null, WhitespaceCollapseKind.PreLine),
+                Is.EqualTo(expected));
         }
 
         [Test]
@@ -298,102 +264,28 @@ namespace Velvet.Tests
                 Is.EqualTo("<u>A B</u>"));
         }
 
-        [Test]
-        public void Given_LeadingNone_When_ParsedAndApplied_Then_ProducesOneEmTag()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("leading-none", "<line-height=1em>hi</line-height>", TestName = "Given_LeadingNone_When_ParsedAndApplied_Then_ProducesOneEmTag")]
+        [TestCase("leading-tight", "<line-height=1.25em>hi</line-height>", TestName = "Given_LeadingTight_When_ParsedAndApplied_Then_ProducesOnePointTwoFiveEmTag")]
+        [TestCase("leading-snug", "<line-height=1.375em>hi</line-height>", TestName = "Given_LeadingSnug_When_ParsedAndApplied_Then_ProducesOnePointThreeSevenFiveEmTag")]
+        [TestCase("leading-normal", "<line-height=1.5em>hi</line-height>", TestName = "Given_LeadingNormal_When_ParsedAndApplied_Then_ProducesOnePointFiveEmTag")]
+        [TestCase("leading-relaxed", "<line-height=1.625em>hi</line-height>", TestName = "Given_LeadingRelaxed_When_ParsedAndApplied_Then_ProducesOnePointSixTwoFiveEmTag")]
+        [TestCase("leading-loose", "<line-height=2em>hi</line-height>", TestName = "Given_LeadingLoose_When_ParsedAndApplied_Then_ProducesTwoEmTag")]
+        [TestCase("leading-[24px]", "<line-height=24px>hi</line-height>", TestName = "Given_LeadingBracketPx_When_ParsedAndApplied_Then_ProducesThePxTag")]
+        // A space at either end of a length is trimmed, as the browser trims it from the declaration
+        // Tailwind writes (leading-[24px_] reaches it as `line-height: 24px `).
+        [TestCase("leading-[24px ]", "<line-height=24px>hi</line-height>", TestName = "Given_LeadingBracketWithTrailingSpace_When_ParsedAndApplied_Then_ProducesThePxTag")]
+        public void Given_ALeadingClass_When_ParsedAndApplied_Then_ProducesItsLineHeightTag(string className, string expected)
         {
             // Arrange
-            var classNames = new[] { "leading-none" };
+            var classNames = new[] { className };
 
             // Act
             var effect = StyleTextEffectClass.Parse(classNames);
             var result = StyleTextEffectClass.Apply("hi", null, null, null, effect.Leading);
 
             // Assert
-            Assert.That(result, Is.EqualTo("<line-height=1em>hi</line-height>"));
-        }
-
-        [Test]
-        public void Given_LeadingTight_When_ParsedAndApplied_Then_ProducesOnePointTwoFiveEmTag()
-        {
-            // Arrange
-            var classNames = new[] { "leading-tight" };
-
-            // Act
-            var effect = StyleTextEffectClass.Parse(classNames);
-            var result = StyleTextEffectClass.Apply("hi", null, null, null, effect.Leading);
-
-            // Assert
-            Assert.That(result, Is.EqualTo("<line-height=1.25em>hi</line-height>"));
-        }
-
-        [Test]
-        public void Given_LeadingSnug_When_ParsedAndApplied_Then_ProducesOnePointThreeSevenFiveEmTag()
-        {
-            // Arrange
-            var classNames = new[] { "leading-snug" };
-
-            // Act
-            var effect = StyleTextEffectClass.Parse(classNames);
-            var result = StyleTextEffectClass.Apply("hi", null, null, null, effect.Leading);
-
-            // Assert
-            Assert.That(result, Is.EqualTo("<line-height=1.375em>hi</line-height>"));
-        }
-
-        [Test]
-        public void Given_LeadingNormal_When_ParsedAndApplied_Then_ProducesOnePointFiveEmTag()
-        {
-            // Arrange
-            var classNames = new[] { "leading-normal" };
-
-            // Act
-            var effect = StyleTextEffectClass.Parse(classNames);
-            var result = StyleTextEffectClass.Apply("hi", null, null, null, effect.Leading);
-
-            // Assert
-            Assert.That(result, Is.EqualTo("<line-height=1.5em>hi</line-height>"));
-        }
-
-        [Test]
-        public void Given_LeadingRelaxed_When_ParsedAndApplied_Then_ProducesOnePointSixTwoFiveEmTag()
-        {
-            // Arrange
-            var classNames = new[] { "leading-relaxed" };
-
-            // Act
-            var effect = StyleTextEffectClass.Parse(classNames);
-            var result = StyleTextEffectClass.Apply("hi", null, null, null, effect.Leading);
-
-            // Assert
-            Assert.That(result, Is.EqualTo("<line-height=1.625em>hi</line-height>"));
-        }
-
-        [Test]
-        public void Given_LeadingLoose_When_ParsedAndApplied_Then_ProducesTwoEmTag()
-        {
-            // Arrange
-            var classNames = new[] { "leading-loose" };
-
-            // Act
-            var effect = StyleTextEffectClass.Parse(classNames);
-            var result = StyleTextEffectClass.Apply("hi", null, null, null, effect.Leading);
-
-            // Assert
-            Assert.That(result, Is.EqualTo("<line-height=2em>hi</line-height>"));
-        }
-
-        [Test]
-        public void Given_LeadingBracketPx_When_ParsedAndApplied_Then_ProducesThePxTag()
-        {
-            // Arrange
-            var classNames = new[] { "leading-[24px]" };
-
-            // Act
-            var effect = StyleTextEffectClass.Parse(classNames);
-            var result = StyleTextEffectClass.Apply("hi", null, null, null, effect.Leading);
-
-            // Assert
-            Assert.That(result, Is.EqualTo("<line-height=24px>hi</line-height>"));
+            Assert.That(result, Is.EqualTo(expected));
         }
 
         [Test]
@@ -482,13 +374,24 @@ namespace Velvet.Tests
             Assert.That(recognised, Is.True);
         }
 
-        // GREEN_ON_BASE(characterization): a suffix the spacing scale lacks leaves Leading unset.
-        // The base recognises no bare-number leading at all.
-        [Test]
-        public void Given_ANonSpacingLeadingSuffix_When_Parsed_Then_LeadingIsUnsetNull()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("leading-abc", TestName = "Given_ANonSpacingLeadingSuffix_When_Parsed_Then_LeadingIsUnsetNull")]
+        // A "px" suffix present but a non-numeric head, the other malformed shape
+        // TryParseLeadingBracket must reject.
+        [TestCase("leading-[abcpx]", TestName = "Given_LeadingBracketWithUnparseableNumber_When_Parsed_Then_LeadingIsUnsetNull")]
+        // A negative pixel count; TryParseLeadingBracket's own px >= 0f guard must reject it
+        // rather than producing a negative line-height the rich-text tag cannot express.
+        [TestCase("leading-[-5px]", TestName = "Given_LeadingBracketWithNegativePx_When_Parsed_Then_LeadingIsUnsetNull")]
+        // Nothing at all between the brackets, so there is no "px" suffix to even find —
+        // the shortest possible malformed shape.
+        [TestCase("leading-[]", TestName = "Given_LeadingBracketEmpty_When_Parsed_Then_LeadingIsUnsetNull")]
+        // The "px" suffix is present but nothing precedes it, so the numeric head is empty
+        // rather than merely non-numeric (the shape Given_LeadingBracketWithUnparseableNumber covers).
+        [TestCase("leading-[px]", TestName = "Given_LeadingBracketWithNoNumericPart_When_Parsed_Then_LeadingIsUnsetNull")]
+        public void Given_AMalformedLeadingClass_When_Parsed_Then_LeadingIsUnsetNull(string className)
         {
             // Arrange
-            var classNames = new[] { "leading-abc" };
+            var classNames = new[] { className };
 
             // Act
             var effect = StyleTextEffectClass.Parse(classNames);
@@ -571,114 +474,17 @@ namespace Velvet.Tests
             Assert.That(effect.Leading, Is.Null);
         }
 
-        [Test]
-        public void Given_LeadingBracketWithUnparseableNumber_When_Parsed_Then_LeadingIsUnsetNull()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("leading-[24px]", TestName = "Given_LeadingBracketClass_When_CheckedForArbitraryLeadingClass_Then_ReturnsTrue")]
+        // The prefix-only check must exclude a malformed bracket value from the USS class
+        // list too, exactly like a malformed font-[...] never leaks in either (see IsArbitraryLeadingClass).
+        [TestCase("leading-[2vwx]", TestName = "Given_MalformedLeadingBracketClass_When_CheckedForArbitraryLeadingClass_Then_StillReturnsTrue")]
+        // The important-modifier bang must not defeat this guard: StripImportant strips it
+        // at the 3 guard call sites AFTER this check runs, so the predicate itself has to recognize
+        // the bang'd form or the bare bracket token leaks into the USS class list once the bang is gone.
+        [TestCase("!leading-[24px]", TestName = "Given_BangPrefixedLeadingBracketClass_When_CheckedForArbitraryLeadingClass_Then_ReturnsTrue")]
+        public void Given_ALeadingBracket_When_CheckedForArbitraryLeadingClass_Then_ReturnsTrue(string cls)
         {
-            // Arrange — a "px" suffix present but a non-numeric head, the other malformed shape
-            // TryParseLeadingBracket must reject.
-            var classNames = new[] { "leading-[abcpx]" };
-
-            // Act
-            var effect = StyleTextEffectClass.Parse(classNames);
-
-            // Assert
-            Assert.That(effect.Leading, Is.Null);
-        }
-
-        [Test]
-        public void Given_LeadingBracketWithNegativePx_When_Parsed_Then_LeadingIsUnsetNull()
-        {
-            // Arrange — a negative pixel count; TryParseLeadingBracket's own px >= 0f guard must reject it
-            // rather than producing a negative line-height the rich-text tag cannot express.
-            var classNames = new[] { "leading-[-5px]" };
-
-            // Act
-            var effect = StyleTextEffectClass.Parse(classNames);
-
-            // Assert
-            Assert.That(effect.Leading, Is.Null);
-        }
-
-        [Test]
-        public void Given_LeadingBracketEmpty_When_Parsed_Then_LeadingIsUnsetNull()
-        {
-            // Arrange — nothing at all between the brackets, so there is no "px" suffix to even find —
-            // the shortest possible malformed shape.
-            var classNames = new[] { "leading-[]" };
-
-            // Act
-            var effect = StyleTextEffectClass.Parse(classNames);
-
-            // Assert
-            Assert.That(effect.Leading, Is.Null);
-        }
-
-        [Test]
-        public void Given_LeadingBracketWithNoNumericPart_When_Parsed_Then_LeadingIsUnsetNull()
-        {
-            // Arrange — the "px" suffix is present but nothing precedes it, so the numeric head is empty
-            // rather than merely non-numeric (the shape Given_LeadingBracketWithUnparseableNumber covers).
-            var classNames = new[] { "leading-[px]" };
-
-            // Act
-            var effect = StyleTextEffectClass.Parse(classNames);
-
-            // Assert
-            Assert.That(effect.Leading, Is.Null);
-        }
-
-        [Test]
-        public void Given_LeadingBracketWithTrailingSpace_When_ParsedAndApplied_Then_ProducesThePxTag()
-        {
-            // Arrange — a space at either end of a length is trimmed, as the browser trims it from the declaration
-            // Tailwind writes (leading-[24px_] reaches it as `line-height: 24px `).
-            var classNames = new[] { "leading-[24px ]" };
-
-            // Act
-            var effect = StyleTextEffectClass.Parse(classNames);
-            var result = StyleTextEffectClass.Apply("hi", null, null, null, effect.Leading);
-
-            // Assert
-            Assert.That(result, Is.EqualTo("<line-height=24px>hi</line-height>"));
-        }
-
-        [Test]
-        public void Given_LeadingBracketClass_When_CheckedForArbitraryLeadingClass_Then_ReturnsTrue()
-        {
-            // Arrange
-            const string cls = "leading-[24px]";
-
-            // Act
-            var isArbitrary = StyleTextEffectClass.IsArbitraryLeadingClass(cls);
-
-            // Assert
-            Assert.That(isArbitrary, Is.True);
-        }
-
-        // GREEN_ON_BASE(characterization): the prefix check is unchanged; the value moved from 1.5em, which
-        // now parses, to one that still does not.
-        [Test]
-        public void Given_MalformedLeadingBracketClass_When_CheckedForArbitraryLeadingClass_Then_StillReturnsTrue()
-        {
-            // Arrange — the prefix-only check must exclude a malformed bracket value from the USS class
-            // list too, exactly like a malformed font-[...] never leaks in either (see IsArbitraryLeadingClass).
-            const string cls = "leading-[2vwx]";
-
-            // Act
-            var isArbitrary = StyleTextEffectClass.IsArbitraryLeadingClass(cls);
-
-            // Assert
-            Assert.That(isArbitrary, Is.True);
-        }
-
-        [Test]
-        public void Given_BangPrefixedLeadingBracketClass_When_CheckedForArbitraryLeadingClass_Then_ReturnsTrue()
-        {
-            // Arrange — the important-modifier bang must not defeat this guard: StripImportant strips it
-            // at the 3 guard call sites AFTER this check runs, so the predicate itself has to recognize
-            // the bang'd form or the bare bracket token leaks into the USS class list once the bang is gone.
-            const string cls = "!leading-[24px]";
-
             // Act
             var isArbitrary = StyleTextEffectClass.IsArbitraryLeadingClass(cls);
 

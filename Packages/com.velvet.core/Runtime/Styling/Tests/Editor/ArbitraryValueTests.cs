@@ -60,12 +60,35 @@ namespace Velvet.Tests
                 Is.EqualTo((true, (ArbitraryProperty)property, value, unit)));
         }
 
-        // GREEN_ON_BASE(characterization): the base already declines `w-[200]`, as a BareNumberBracketTests row there pinned.
-        [Test]
-        public void Given_AWidthValueWithoutUnit_When_Parsed_Then_TheClassIsDeclined()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("contrast-[-50%]", TestName = "Given_ANegativeContrastPercentBracket_When_Parsed_Then_ItIsRejected")]
+        // Tailwind writes `width: 200`, which the browser rejects.
+        [TestCase("w-[200]", TestName = "Given_AWidthValueWithoutUnit_When_Parsed_Then_TheClassIsDeclined")]
+        // bg-[addr:...] is an image, so the color resolver declines and defers to the image resolver
+        [TestCase("bg-[addr:logo]", TestName = "Given_BackgroundNonColorValue_When_Parsed_Then_Declines")]
+        // Malformed hex is neither a color nor a length, so the class produces no inline style
+        [TestCase("text-[#zzz]", TestName = "Given_TextMalformedHexValue_When_Parsed_Then_Declines")]
+        // The length grammar would convert the suffix and hand back 32, a scale of thirty-two.
+        // The float grammar rejects it, so the class falls through unrecognised instead.
+        [TestCase("scale-[2rem]", TestName = "Given_ScaleWithALengthSuffix_When_Parsed_Then_Declines")]
+        // CSS takes the z as a length only.
+        [TestCase("origin-[10%_20%_30%]", TestName = "Given_TransformOriginWithAPercentZ_When_Parsed_Then_Declines")]
+        // Tailwind declares no negative variant of this utility; a minus inside the
+        // brackets is how to write one, and it parses.
+        [TestCase("-origin-[10%_20%]", TestName = "Given_NegatedTransformOriginClass_When_Parsed_Then_Declines")]
+        // CSS hue-rotate() takes an angle, and a number only where it is zero.
+        [TestCase("hue-rotate-[30]", TestName = "Given_AUnitlessHueRotateBracket_When_Parsed_Then_ItIsRejected")]
+        [TestCase("grayscale-[half]", TestName = "Given_AGrayscaleBracketHoldingNoNumber_When_Parsed_Then_ItIsRejected")]
+        // A ratio has no unit, and the float setters read only the value: accepting this would
+        // make grow-[50%] a factor of fifty.
+        [TestCase("grow-[50%]", TestName = "Given_GrowArbitraryWithAPercent_When_Parsed_Then_DeclinesToParse")]
+        [TestCase("shrink-[50%]", TestName = "Given_ShrinkArbitraryWithAPercent_When_Parsed_Then_DeclinesToParse")]
+        // A negative opacity is meaningless, so the negated form is rejected.
+        [TestCase("-opacity-[.5]", TestName = "Given_NegatedOpacityArbitrary_When_Parsed_Then_DeclinesToParse")]
+        public void Given_AValueItsUtilityDoesNotTake_When_Parsed_Then_TheClassIsDeclined(string className)
         {
-            // Act — Tailwind writes `width: 200`, which the browser rejects.
-            var ok = StyleArbitraryValueResolver.TryParse("w-[200]", out _);
+            // Act
+            var ok = StyleArbitraryValueResolver.TryParse(className, out _);
 
             // Assert
             Assert.That(ok, Is.False);
@@ -555,16 +578,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_BackgroundNonColorValue_When_Parsed_Then_Declines()
-        {
-            // Act — bg-[addr:...] is an image, so the color resolver declines and defers to the image resolver
-            var ok = StyleArbitraryValueResolver.TryParse("bg-[addr:logo]", out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
-        }
-
-        [Test]
         public void Given_TextAlphaHexColorClass_When_Parsed_Then_PreservesAlphaChannel()
         {
             // Act
@@ -586,16 +599,6 @@ namespace Velvet.Tests
             // Assert
             Assert.That((ok, s.Property, s.Color),
                 Is.EqualTo((true, ArbitraryProperty.TextColor, Color.red)));
-        }
-
-        [Test]
-        public void Given_TextMalformedHexValue_When_Parsed_Then_Declines()
-        {
-            // Act — malformed hex is neither a color nor a length, so the class produces no inline style
-            var ok = StyleArbitraryValueResolver.TryParse("text-[#zzz]", out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
         }
 
         #endregion
@@ -1864,17 +1867,6 @@ namespace Velvet.Tests
             Assert.That(ok ? s.Value : float.NaN, Is.EqualTo(90f).Within(0.001f));
         }
 
-        [Test]
-        public void Given_ScaleWithALengthSuffix_When_Parsed_Then_Declines()
-        {
-            // Act — the length grammar would convert the suffix and hand back 32, a scale of thirty-two.
-            // The float grammar rejects it, so the class falls through unrecognised instead.
-            var ok = StyleArbitraryValueResolver.TryParse("scale-[2rem]", out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
-        }
-
         // GREEN_ON_BASE(refactor): the base already ran this parse; only the precondition moved into the assertion.
         [Test]
         public void Given_TransformOriginPairClass_When_Parsed_Then_BothComponentsSurvive()
@@ -1982,17 +1974,6 @@ namespace Velvet.Tests
             Assert.That(ok, Is.False);
         }
 
-        // GREEN_ON_BASE(characterization): the base refuses every component that is not a length, and every third one.
-        [Test]
-        public void Given_TransformOriginWithAPercentZ_When_Parsed_Then_Declines()
-        {
-            // Act — CSS takes the z as a length only.
-            var ok = StyleArbitraryValueResolver.TryParse("origin-[10%_20%_30%]", out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
-        }
-
         [Test]
         public void Given_TransformOriginWithALengthZ_When_Applied_Then_TheInlineOriginCarriesIt()
         {
@@ -2018,17 +1999,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(first, Is.Not.EqualTo(second));
-        }
-
-        [Test]
-        public void Given_NegatedTransformOriginClass_When_Parsed_Then_Declines()
-        {
-            // Act — Tailwind declares no negative variant of this utility; a minus inside the
-            // brackets is how to write one, and it parses.
-            var ok = StyleArbitraryValueResolver.TryParse("-origin-[10%_20%]", out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
         }
 
         [Test]
@@ -2207,11 +2177,15 @@ namespace Velvet.Tests
             Assert.That((s.Property, s.Value), Is.EqualTo((ArbitraryProperty.ScaleX, 0.5f)));
         }
 
-        [Test]
-        public void Given_ScaleYPreset_When_DispatchGateChecked_Then_ClaimedAsStaticScale()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("translate-y-2", TestName = "Given_TranslateYPreset_When_DispatchGateChecked_Then_ClaimedAsStaticScale")]
+        // The preset has no USS class, so the dispatch must route it to the resolver, not the class list.
+        [TestCase("scale-y-110", TestName = "Given_ScaleYPreset_When_DispatchGateChecked_Then_ClaimedAsStaticScale")]
+        [TestCase("w-1/2", TestName = "Given_WidthFraction_When_DispatchGateChecked_Then_ClaimedAsStaticScale")]
+        [TestCase("contrast-125", TestName = "Given_FilterPreset_When_DispatchGateChecked_Then_ClaimedAsResolverToken")]
+        public void Given_APresetWithNoUssClass_When_DispatchGateChecked_Then_ItIsClaimed(string className)
         {
-            // The preset has no USS class, so the dispatch must route it to the resolver, not the class list.
-            Assert.That(StyleArbitraryValueResolver.MayBeStaticScale("scale-y-110"), Is.True);
+            Assert.That(StyleArbitraryValueResolver.MayBeStaticScale(className), Is.True);
         }
 
         // GREEN_ON_BASE(characterization): the base claims no bare value outside its preset table, 07 among them.
@@ -2266,13 +2240,6 @@ namespace Velvet.Tests
 
             Assume.That(ok, Is.True, "Precondition: translate-x-4 is a recognized preset");
             Assert.That((s.Property, s.Value), Is.EqualTo((ArbitraryProperty.TranslateX, 16f)));
-        }
-
-        [Test]
-        public void Given_TranslateYPreset_When_DispatchGateChecked_Then_ClaimedAsStaticScale()
-        {
-            // The positive preset has no USS class, so the dispatch must route it to the resolver merge path.
-            Assert.That(StyleArbitraryValueResolver.MayBeStaticScale("translate-y-2"), Is.True);
         }
 
         // GREEN_ON_BASE(characterization): a translate suffix that is no multiple of 0.25 is not claimed on the base either.
@@ -2384,13 +2351,6 @@ namespace Velvet.Tests
             Assume.That(ok, Is.True, "Precondition: h-5/6 is a recognized fraction");
             Assert.That(s.Property == ArbitraryProperty.Height ? s.Value : float.NaN,
                 Is.EqualTo(500f / 6f).Within(1e-3f));
-        }
-
-        [Test]
-        public void Given_WidthFraction_When_DispatchGateChecked_Then_ClaimedAsStaticScale()
-        {
-            // The slash form has no USS class, so the dispatch must route it to the resolver.
-            Assert.That(StyleArbitraryValueResolver.MayBeStaticScale("w-1/2"), Is.True);
         }
 
         static readonly object[] TranslateFractionCases =
@@ -2847,16 +2807,6 @@ namespace Velvet.Tests
             Assert.That((ok, s.Property, s.Value), Is.EqualTo((true, ArbitraryProperty.FilterContrast, 1.5f)));
         }
 
-        [Test]
-        public void Given_AUnitlessHueRotateBracket_When_Parsed_Then_ItIsRejected()
-        {
-            // Act
-            var ok = StyleArbitraryValueResolver.TryParse("hue-rotate-[30]", out _);
-
-            // Assert — CSS hue-rotate() takes an angle, and a number only where it is zero.
-            Assert.That(ok, Is.False);
-        }
-
         // GREEN_ON_BASE(characterization): a unitless zero stays accepted, as CSS accepts hue-rotate(0).
         [Test]
         public void Given_AUnitlessZeroHueRotateBracket_When_Parsed_Then_ItResolvesToZero()
@@ -2866,28 +2816,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That((ok, s.Property, s.Value), Is.EqualTo((true, ArbitraryProperty.FilterHueRotate, 0f)));
-        }
-
-        // GREEN_ON_BASE(characterization): a negative percentage is rejected, as CSS rejects a negative contrast().
-        [Test]
-        public void Given_ANegativeContrastPercentBracket_When_Parsed_Then_ItIsRejected()
-        {
-            // Act
-            var ok = StyleArbitraryValueResolver.TryParse("contrast-[-50%]", out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
-        }
-
-        // GREEN_ON_BASE(characterization): a bracket holding no number is rejected, as it was on the base.
-        [Test]
-        public void Given_AGrayscaleBracketHoldingNoNumber_When_Parsed_Then_ItIsRejected()
-        {
-            // Act
-            var ok = StyleArbitraryValueResolver.TryParse("grayscale-[half]", out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
         }
 
         // GREEN_ON_BASE(characterization): a zero amount is kept, as CSS takes invert(0).
@@ -3012,13 +2940,6 @@ namespace Velvet.Tests
 
             Assume.That(ok, Is.True, "Precondition: -hue-rotate-90 is a recognized filter preset");
             Assert.That((s.Property, s.Value), Is.EqualTo((ArbitraryProperty.FilterHueRotate, -90f)));
-        }
-
-        [Test]
-        public void Given_FilterPreset_When_DispatchGateChecked_Then_ClaimedAsResolverToken()
-        {
-            // No USS class exists for the preset, so the dispatch must route it to the resolver, not the class list.
-            Assert.That(StyleArbitraryValueResolver.MayBeStaticScale("contrast-125"), Is.True);
         }
 
         [TestCase("blur")]
@@ -3429,28 +3350,6 @@ namespace Velvet.Tests
             Assert.That((ok, s.Property, s.Value), Is.EqualTo((true, ArbitraryProperty.FlexShrink, expected)));
         }
 
-        [Test]
-        public void Given_GrowArbitraryWithAPercent_When_Parsed_Then_DeclinesToParse()
-        {
-            // Act — a ratio has no unit, and the float setters read only the value: accepting this would
-            // make grow-[50%] a factor of fifty.
-            var ok = StyleArbitraryValueResolver.TryParse("grow-[50%]", out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
-        }
-
-        // GREEN_ON_BASE(characterization): a flex factor never took a percentage, and the border decline leaves it so.
-        [Test]
-        public void Given_ShrinkArbitraryWithAPercent_When_Parsed_Then_DeclinesToParse()
-        {
-            // Act
-            var ok = StyleArbitraryValueResolver.TryParse("shrink-[50%]", out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
-        }
-
         // GREEN_ON_BASE(refactor): the base already declines each of these grow classes, one method per class.
         [TestCase("grow-[2rem]", TestName = "Given_GrowArbitraryWithALengthUnit_When_Parsed_Then_DeclinesToParse")]
         [TestCase("-grow-[2]", TestName = "Given_NegatedGrowArbitrary_When_Parsed_Then_DeclinesToParse")]
@@ -3629,16 +3528,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(ok ? s.Value : float.NaN, Is.EqualTo(1f));
-        }
-
-        [Test]
-        public void Given_NegatedOpacityArbitrary_When_Parsed_Then_DeclinesToParse()
-        {
-            // Act — a negative opacity is meaningless, so the negated form is rejected.
-            var ok = StyleArbitraryValueResolver.TryParse("-opacity-[.5]", out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
         }
 
         [Test]

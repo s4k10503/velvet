@@ -12,12 +12,13 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Pins the runtime-only sheets <c>RadiusWatchSheets</c> derives from the stylesheets above a mount: one rule for each
-    /// rule of the source that declares a border radius, holding the watch property and nothing else, attached beside the
-    /// source, while the source itself stays as it was written.
+    /// rule of the source that declares a border radius or a transition's timing, holding the watch property of each and
+    /// nothing else, attached beside the source, while the source itself stays as it was written.
     /// </summary>
     internal sealed class RadiusWatchSheetsPanelTests : PanelTestBase
     {
         private const string Watch = "--velvet-radius-watch";
+        private const string TimingWatch = "--velvet-transition-watch";
         private const string OwnSheet = "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/LayoutIdTestRules.uss";
         private const string NoRadiusSheet = "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/ThemeTokenSheet.uss";
         private const string StylesDirectory = "Packages/com.velvet.core/Runtime/Styles";
@@ -67,6 +68,9 @@ namespace Velvet.Tests
         private static bool DeclaresRadius(string[] names)
             => names.Any(n => n == "border-radius" || (n.StartsWith("border-") && n.EndsWith("-radius")));
 
+        private static bool DeclaresTiming(string[] names)
+            => names.Any(n => n is "transition" or "transition-duration" or "transition-delay");
+
         // One tick of the panel's watch over the stylesheets of its ancestors, which BorderPreflight owns.
         private static void TickSheetWatch(IPanel panel)
         {
@@ -77,7 +81,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AUserSheetAboveAMount_When_TheTreeMounts_Then_TheRootHoldsItsWatchSheetWithARulePerRadiusRule()
+        public void Given_AUserSheetAboveAMount_When_TheTreeMounts_Then_TheRootHoldsItsWatchSheetWithARulePerRadiusOrTimingRule()
         {
             // Arrange
             var source = Load(OwnSheet);
@@ -90,11 +94,11 @@ namespace Velvet.Tests
             var watch = RadiusWatchSheets.DerivedOf(source);
             var held = watch != null && _window.rootVisualElement.styleSheets.Contains(watch);
             Assert.That(held ? PropertyNamesPerRule(watch).Count() : -1,
-                Is.EqualTo(PropertyNamesPerRule(source).Count(DeclaresRadius)).And.GreaterThan(0));
+                Is.EqualTo(PropertyNamesPerRule(source).Count(names => DeclaresRadius(names) || DeclaresTiming(names))).And.GreaterThan(0));
         }
 
         [Test]
-        public void Given_AUserSheetAboveAMount_When_TheTreeMounts_Then_EveryRuleOfItsWatchSheetHoldsOnlyTheWatchProperty()
+        public void Given_AUserSheetAboveAMount_When_TheTreeMounts_Then_EachRuleOfItsWatchSheetHoldsOnlyTheWatchPropertiesOfItsSourceRule()
         {
             // Arrange
             var source = Load(OwnSheet);
@@ -103,10 +107,13 @@ namespace Velvet.Tests
             // Act
             MountAndSettle();
 
-            // Assert — a run with no watch rule at all reads -1, which no count of wrong rules equals.
+            // Assert — a missing sheet reads null, which no list of rules equals.
             var watch = RadiusWatchSheets.DerivedOf(source);
-            var rules = watch == null ? new List<string[]>() : PropertyNamesPerRule(watch).ToList();
-            Assert.That(rules.Count == 0 ? -1 : rules.Count(names => names.Length != 1 || names[0] != Watch), Is.Zero);
+            var expected = PropertyNamesPerRule(source).Where(names => DeclaresRadius(names) || DeclaresTiming(names))
+                .Select(names => string.Join(" ", new[] { DeclaresRadius(names) ? Watch : "", DeclaresTiming(names) ? TimingWatch : "" }
+                    .Where(name => name != ""))).ToList();
+            Assert.That(watch == null ? null : PropertyNamesPerRule(watch).Select(names => string.Join(" ", names)).ToList(),
+                Is.EqualTo(expected));
         }
 
         [Test]

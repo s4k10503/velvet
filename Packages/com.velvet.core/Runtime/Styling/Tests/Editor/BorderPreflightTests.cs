@@ -93,14 +93,19 @@ namespace Velvet.Tests
             property.SetValue(element, System.Enum.ToObject(property.PropertyType, on ? current | flag : current & ~flag));
         }
 
-        [Test]
-        public void Given_ALabelWithABorderWidthAndATextColour_When_Resolved_Then_ItsBorderIsDrawnInTheTextColour()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("text-red-500", "border rounded px-2 text-red-500", TestName = "Given_ALabelWithABorderWidthAndATextColour_When_Resolved_Then_ItsBorderIsDrawnInTheTextColour")]
+        [TestCase("text-green-500", "border border-green-500 text-red-500", TestName = "Given_ABorderedLabelWithABorderColourClass_When_Resolved_Then_TheClassWins")]
+        [TestCase("text-red-500", "border pf-hover text-red-500", TestName = "Given_ABorderedLabelWithAHoverRule_When_ThePointerIsNotOverIt_Then_ItsBorderIsTheTextColour")]
+        [TestCase("text-red-500", "border pf-theme text-red-500", TestName = "Given_ABorderedLabelWithARuleOfADefaultStylesheet_When_Resolved_Then_PreflightOutranksIt")]
+        [TestCase("text-red-500", "pf-width text-red-500", TestName = "Given_ALabelWhoseClassRuleSetsABorderWidth_When_Resolved_Then_ItsBorderIsTheTextColour")]
+        public void Given_ALabelWithABorderWidth_When_Resolved_Then_ItsBorderIsTheExpectedTextColour(string colourClass, string className)
         {
             // Arrange
-            var expected = TextColourOf("text-red-500");
+            var expected = TextColourOf(colourClass);
 
             // Act
-            var tag = MountLabel("border rounded px-2 text-red-500");
+            var tag = MountLabel(className);
 
             // Assert
             Assert.That(tag.resolvedStyle.borderTopColor, Is.EqualTo(expected));
@@ -152,27 +157,20 @@ namespace Velvet.Tests
             Assert.That(tag.resolvedStyle.borderTopColor, Is.EqualTo(Color.blue));
         }
 
-        [Test]
-        public void Given_AnElementWithoutABorderWidth_When_Resolved_Then_PreflightDoesNotMarkIt()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("text-red-500", TestName = "Given_AnElementWithoutABorderWidth_When_Resolved_Then_PreflightDoesNotMarkIt")]
+        [TestCase("pf-plain text-red-500", TestName = "Given_ALabelWhoseClassRuleSetsNoBorderWidth_When_Resolved_Then_ItIsNotMarked")]
+        [TestCase("gap-4 text-red-500", TestName = "Given_ALabelWithAGapUtility_When_Resolved_Then_ItIsNotMarked")]
+        [TestCase("pf-theme-width text-red-500", TestName = "Given_ALabelWhoseClassIsWidenedByADefaultStylesheetOnly_When_Resolved_Then_ItIsNotMarked")]
+        [TestCase("pf-zero text-red-500", TestName = "Given_ALabelWhoseClassRuleSetsAZeroBorderWidth_When_Resolved_Then_ItIsNotMarked")]
+        [TestCase("pf-initial text-red-500", TestName = "Given_ALabelWhoseClassRuleSetsAnInitialBorderWidth_When_Resolved_Then_ItIsNotMarked")]
+        public void Given_ALabelWithNoBorderWidthOfItsOwn_When_Resolved_Then_PreflightDoesNotMarkIt(string className)
         {
             // Act
-            var tag = MountLabel("text-red-500");
+            var tag = MountLabel(className);
 
             // Assert
             Assert.That(tag.ClassListContains(ColorReferenceWatch.MarkerClass), Is.False);
-        }
-
-        [Test]
-        public void Given_ABorderedLabelWithABorderColourClass_When_Resolved_Then_TheClassWins()
-        {
-            // Arrange
-            var expected = TextColourOf("text-green-500");
-
-            // Act
-            var tag = MountLabel("border border-green-500 text-red-500");
-
-            // Assert
-            Assert.That(tag.resolvedStyle.borderTopColor, Is.EqualTo(expected));
         }
 
         [Test]
@@ -240,19 +238,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ABorderedLabelWithAHoverRule_When_ThePointerIsNotOverIt_Then_ItsBorderIsTheTextColour()
-        {
-            // Arrange
-            var expected = TextColourOf("text-red-500");
-
-            // Act
-            var tag = MountLabel("border pf-hover text-red-500");
-
-            // Assert
-            Assert.That(tag.resolvedStyle.borderTopColor, Is.EqualTo(expected));
-        }
-
-        [Test]
         public void Given_ABorderedLabelWithAHoverRule_When_ThePointerIsOverIt_Then_TheRuleWins()
         {
             // Arrange
@@ -304,19 +289,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(tag.resolvedStyle.borderBottomColor, Is.EqualTo(expected));
-        }
-
-        [Test]
-        public void Given_ABorderedLabelWithARuleOfADefaultStylesheet_When_Resolved_Then_PreflightOutranksIt()
-        {
-            // Arrange
-            var expected = TextColourOf("text-red-500");
-
-            // Act
-            var tag = MountLabel("border pf-theme text-red-500");
-
-            // Assert
-            Assert.That(tag.resolvedStyle.borderTopColor, Is.EqualTo(expected));
         }
 
         [Test]
@@ -560,19 +532,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ALabelWhoseClassRuleSetsABorderWidth_When_Resolved_Then_ItsBorderIsTheTextColour()
-        {
-            // Arrange
-            var expected = TextColourOf("text-red-500");
-
-            // Act
-            var tag = MountLabel("pf-width text-red-500");
-
-            // Assert
-            Assert.That(tag.resolvedStyle.borderTopColor, Is.EqualTo(expected));
-        }
-
-        [Test]
         public void Given_ALabelWhoseClassRuleSetsABorderWidthAndColour_When_Resolved_Then_TheRuleColourStands()
         {
             // Act
@@ -593,16 +552,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(tag.resolvedStyle.borderTopColor, Is.EqualTo(expected));
-        }
-
-        [Test]
-        public void Given_ALabelWhoseClassRuleSetsNoBorderWidth_When_Resolved_Then_ItIsNotMarked()
-        {
-            // Act
-            var tag = MountLabel("pf-plain text-red-500");
-
-            // Assert
-            Assert.That(tag.ClassListContains(ColorReferenceWatch.MarkerClass), Is.False);
         }
 
         [Test]
@@ -804,16 +753,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ALabelWithAGapUtility_When_Resolved_Then_ItIsNotMarked()
-        {
-            // Act
-            var tag = MountLabel("gap-4 text-red-500");
-
-            // Assert
-            Assert.That(tag.ClassListContains(ColorReferenceWatch.MarkerClass), Is.False);
-        }
-
-        [Test]
         public void Given_ABorderedElement_When_AMotionSlotAsksWhetherAnInlineColourHoldsItsBorder_Then_PreflightDoesNot()
         {
             // Arrange
@@ -914,37 +853,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(child.ClassListContains(ColorReferenceWatch.MarkerClass), Is.True);
-        }
-
-        [Test]
-        public void Given_ALabelWhoseClassIsWidenedByADefaultStylesheetOnly_When_Resolved_Then_ItIsNotMarked()
-        {
-            // Act
-            var tag = MountLabel("pf-theme-width text-red-500");
-
-            // Assert
-            Assert.That(tag.ClassListContains(ColorReferenceWatch.MarkerClass), Is.False);
-        }
-
-        [Test]
-        public void Given_ALabelWhoseClassRuleSetsAZeroBorderWidth_When_Resolved_Then_ItIsNotMarked()
-        {
-            // Act
-            var tag = MountLabel("pf-zero text-red-500");
-
-            // Assert
-            Assert.That(tag.ClassListContains(ColorReferenceWatch.MarkerClass), Is.False);
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads a sheet's initial border width as no border.
-        [Test]
-        public void Given_ALabelWhoseClassRuleSetsAnInitialBorderWidth_When_Resolved_Then_ItIsNotMarked()
-        {
-            // Act
-            var tag = MountLabel("pf-initial text-red-500");
-
-            // Assert
-            Assert.That(tag.ClassListContains(ColorReferenceWatch.MarkerClass), Is.False);
         }
 
         // GREEN_ON_BASE(characterization): the base forgets the colour it wrote once its class is given up.

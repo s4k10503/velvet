@@ -340,14 +340,19 @@ namespace Velvet.Tests
             Assert.That(s["root"], Is.EqualTo("base bg-white"));
         }
 
-        [Test]
-        public void Given_NamedVariants_When_Applied_Then_ExpandsToBasePlusEachAxisClasses()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("visual", "secondary", "size", "lg", "action-btn btn-secondary h-24 rounded-3xl text-2xl", TestName = "Given_NamedVariants_When_Applied_Then_ExpandsToBasePlusEachAxisClasses")]
+        [TestCase("visual", "primary", "visual", "secondary", "action-btn btn-secondary border text-xl px-5", TestName = "Given_DuplicatedAxis_When_Applied_Then_OnlyLastValueClassesEmitted")]
+        [TestCase("visual", "primary", "visual", "bogus", "action-btn border text-xl px-5", TestName = "Given_DuplicatedAxisWithUnknownLastValue_When_Applied_Then_AxisEmitsNothing")]
+        [TestCase("size", "md", "size", "lg", "action-btn h-24 rounded-3xl text-2xl btn-primary border-0", TestName = "Given_DuplicatedDefaultedAxis_When_Applied_Then_LastValueWinsAndDefaultSuppressed")]
+        [TestCase("visual", "nonexistent", "size", "md", "action-btn border text-xl px-5", TestName = "Given_UnknownValueForKnownAxis_When_Applied_Then_AxisContributesNothing")]
+        public void Given_TwoNamedVariants_When_Applied_Then_TheClassesAreTheLastValueOfEachAxis(string firstAxis, string firstValue, string secondAxis, string secondValue, string expected)
         {
             // Act
-            var result = _sut.Apply(("visual", "secondary"), ("size", "lg"));
+            var result = _sut.Apply((firstAxis, firstValue), (secondAxis, secondValue));
 
             // Assert
-            Assert.That(result, Is.EqualTo("action-btn btn-secondary h-24 rounded-3xl text-2xl"));
+            Assert.That(result, Is.EqualTo(expected));
         }
 
         [Test]
@@ -381,16 +386,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_DuplicatedAxis_When_Applied_Then_OnlyLastValueClassesEmitted()
-        {
-            // Act
-            var result = _sut.Apply(("visual", "primary"), ("visual", "secondary"));
-
-            // Assert
-            Assert.That(result, Is.EqualTo("action-btn btn-secondary border text-xl px-5"));
-        }
-
-        [Test]
         public void Given_AxisDuplicatedThreeTimes_When_Applied_Then_EveryEarlierValueDropped()
         {
             // Act
@@ -398,26 +393,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(result, Is.EqualTo("action-btn btn-custom border text-xl px-5"));
-        }
-
-        [Test]
-        public void Given_DuplicatedAxisWithUnknownLastValue_When_Applied_Then_AxisEmitsNothing()
-        {
-            // Act
-            var result = _sut.Apply(("visual", "primary"), ("visual", "bogus"));
-
-            // Assert
-            Assert.That(result, Is.EqualTo("action-btn border text-xl px-5"));
-        }
-
-        [Test]
-        public void Given_DuplicatedDefaultedAxis_When_Applied_Then_LastValueWinsAndDefaultSuppressed()
-        {
-            // Act
-            var result = _sut.Apply(("size", "md"), ("size", "lg"));
-
-            // Assert
-            Assert.That(result, Is.EqualTo("action-btn h-24 rounded-3xl text-2xl btn-primary border-0"));
         }
 
         [Test]
@@ -502,16 +477,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(result, Is.EqualTo("action-btn btn-primary border-0 border text-xl px-5"));
-        }
-
-        [Test]
-        public void Given_UnknownValueForKnownAxis_When_Applied_Then_AxisContributesNothing()
-        {
-            // Act
-            var result = _sut.Apply(("visual", "nonexistent"), ("size", "md"));
-
-            // Assert
-            Assert.That(result, Is.EqualTo("action-btn border text-xl px-5"));
         }
 
         [Test]

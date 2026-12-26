@@ -46,56 +46,22 @@ namespace Velvet.Tests
                 color.r, color.g, color.b, color.a);
         }
 
-        [Test]
-        public void Given_ASizeToken_When_Applied_Then_ItsThemeShadowComposes()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("drop-shadow-md", "drop-shadow(0 3 3 0,0,0,0.12)", TestName = "Given_ASizeToken_When_Applied_Then_ItsThemeShadowComposes")]
+        [TestCase("drop-shadow", "drop-shadow(0 1 2 0,0,0,0.1) drop-shadow(0 1 1 0,0,0,0.06)", TestName = "Given_TheBareToken_When_Applied_Then_BothDeprecatedThemeShadowsCompose")]
+        // Tailwind's bare rule writes the theme value itself, whatever the modifier says.
+        [TestCase("drop-shadow/50", "drop-shadow(0 1 2 0,0,0,0.1) drop-shadow(0 1 1 0,0,0,0.06)", TestName = "Given_TheBareTokenWithAModifier_When_Applied_Then_ItKeepsItsThemeAlpha")]
+        [TestCase("drop-shadow-[0_35px_35px_rgba(0,0,0,0.25),-2px_0_1rem_#ff0000]", "drop-shadow(0 35 35 0,0,0,0.25) drop-shadow(-2 0 16 1,0,0,1)", TestName = "Given_AnArbitraryShadowList_When_Applied_Then_EachShadowComposesInOrder")]
+        [TestCase("drop-shadow-lg/50", "drop-shadow(0 4 4 0,0,0,0.5)", TestName = "Given_ASizeWithAModifier_When_Applied_Then_TheModifierReplacesTheThemeAlpha")]
+        // Tailwind's colour rule sets variables and no filter.
+        [TestCase("drop-shadow-[#ff0000]", "none", TestName = "Given_AColourAlone_When_Applied_Then_NoShadowComposes")]
+        public void Given_ADropShadowToken_When_Applied_Then_ItComposesTheExpectedShadows(string token, string expected)
         {
-            // Arrange
-            const string token = "drop-shadow-md";
-
             // Act
             var composed = Composed(token);
 
             // Assert
-            Assert.That(composed, Is.EqualTo("drop-shadow(0 3 3 0,0,0,0.12)"));
-        }
-
-        [Test]
-        public void Given_TheBareToken_When_Applied_Then_BothDeprecatedThemeShadowsCompose()
-        {
-            // Arrange
-            const string token = "drop-shadow";
-
-            // Act
-            var composed = Composed(token);
-
-            // Assert
-            Assert.That(composed, Is.EqualTo("drop-shadow(0 1 2 0,0,0,0.1) drop-shadow(0 1 1 0,0,0,0.06)"));
-        }
-
-        [Test]
-        public void Given_TheBareTokenWithAModifier_When_Applied_Then_ItKeepsItsThemeAlpha()
-        {
-            // Arrange — Tailwind's bare rule writes the theme value itself, whatever the modifier says.
-            const string token = "drop-shadow/50";
-
-            // Act
-            var composed = Composed(token);
-
-            // Assert
-            Assert.That(composed, Is.EqualTo("drop-shadow(0 1 2 0,0,0,0.1) drop-shadow(0 1 1 0,0,0,0.06)"));
-        }
-
-        [Test]
-        public void Given_AnArbitraryShadowList_When_Applied_Then_EachShadowComposesInOrder()
-        {
-            // Arrange
-            const string token = "drop-shadow-[0_35px_35px_rgba(0,0,0,0.25),-2px_0_1rem_#ff0000]";
-
-            // Act
-            var composed = Composed(token);
-
-            // Assert
-            Assert.That(composed, Is.EqualTo("drop-shadow(0 35 35 0,0,0,0.25) drop-shadow(-2 0 16 1,0,0,1)"));
+            Assert.That(composed, Is.EqualTo(expected));
         }
 
         // GREEN_ON_BASE(characterization): the base resolves no drop-shadow-[...] token at all, so each malformed one is declined there along with every other drop-shadow-[...] token.
@@ -123,82 +89,39 @@ namespace Velvet.Tests
             Assert.That(parsed, Is.True);
         }
 
-        [Test]
-        public void Given_ASizeAndAColour_When_Applied_Then_TheColourAndItsModifierReplaceTheThemeColour()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("drop-shadow-md", "drop-shadow-[#ff0000]/50", "drop-shadow(0 3 3 1,0,0,0.5)", TestName = "Given_ASizeAndAColour_When_Applied_Then_TheColourAndItsModifierReplaceTheThemeColour")]
+        [TestCase("drop-shadow-sm", "drop-shadow-white", "drop-shadow(0 1 2 1,1,1,1)", TestName = "Given_APaletteColour_When_AppliedBesideASize_Then_ThePaletteValueColoursIt")]
+        [TestCase("drop-shadow-xl/50", "drop-shadow-[#ff000080]", "drop-shadow(0 9 7 1,0,0,0.251)", TestName = "Given_ASizeModifierAndAColour_When_Applied_Then_TheModifierScalesTheColour")]
+        [TestCase("drop-shadow-xs", "sepia", "sepia drop-shadow(0 1 1 0,0,0,0.05)", TestName = "Given_DropShadowBesideAnotherFilter_When_Applied_Then_ItComposesLast")]
+        public void Given_ADropShadowBesideAnotherToken_When_Applied_Then_TheyComposeTogether(string first, string second, string expected)
         {
             // Arrange
-            var tokens = new[] { "drop-shadow-md", "drop-shadow-[#ff0000]/50" };
+            var tokens = new[] { first, second };
 
             // Act
             var composed = Composed(tokens);
 
             // Assert
-            Assert.That(composed, Is.EqualTo("drop-shadow(0 3 3 1,0,0,0.5)"));
+            Assert.That(composed, Is.EqualTo(expected));
         }
 
-        [Test]
-        public void Given_APaletteColour_When_AppliedBesideASize_Then_ThePaletteValueColoursIt()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("drop-shadow-md", "drop-shadow-none", "none", TestName = "Given_NoneOutrankingASize_When_Applied_Then_NoShadowComposes")]
+        // Tailwind's size rule writes its own colours into --tw-drop-shadow, and the hover rule wins.
+        [TestCase("drop-shadow-[#ff0000]", "drop-shadow-md", "drop-shadow(0 3 3 0,0,0,0.12)", TestName = "Given_ASizeOutrankingAColour_When_Applied_Then_TheSizeKeepsItsThemeColour")]
+        // An arbitrary shadow's colour reads the colour variable whichever rule wins.
+        [TestCase("drop-shadow-[#ff0000]", "drop-shadow-[0_2px_4px_#0000ff]", "drop-shadow(0 2 4 1,0,0,1)", TestName = "Given_AnArbitraryShadowOutrankingAColour_When_Applied_Then_TheColourStillReachesIt")]
+        public void Given_ADropShadowOutrankingAnother_When_Applied_Then_ItComposesTheExpectedShadows(string baseToken, string hoverToken, string expected)
         {
             // Arrange
-            var tokens = new[] { "drop-shadow-sm", "drop-shadow-white" };
-
-            // Act
-            var composed = Composed(tokens);
-
-            // Assert
-            Assert.That(composed, Is.EqualTo("drop-shadow(0 1 2 1,1,1,1)"));
-        }
-
-        [Test]
-        public void Given_ASizeOutrankingAColour_When_Applied_Then_TheSizeKeepsItsThemeColour()
-        {
-            // Arrange — Tailwind's size rule writes its own colours into --tw-drop-shadow, and the hover rule wins.
-            var layers = new[] { ("drop-shadow-[#ff0000]", StyleLayerPriority.Base), ("drop-shadow-md", StyleLayerPriority.Hover) };
+            var layers = new[] { (baseToken, StyleLayerPriority.Base), (hoverToken, StyleLayerPriority.Hover) };
 
             // Act
             var composed = Composed(layers);
 
             // Assert
-            Assert.That(composed, Is.EqualTo("drop-shadow(0 3 3 0,0,0,0.12)"));
-        }
-
-        [Test]
-        public void Given_AnArbitraryShadowOutrankingAColour_When_Applied_Then_TheColourStillReachesIt()
-        {
-            // Arrange — an arbitrary shadow's colour reads the colour variable whichever rule wins.
-            var layers = new[] { ("drop-shadow-[#ff0000]", StyleLayerPriority.Base), ("drop-shadow-[0_2px_4px_#0000ff]", StyleLayerPriority.Hover) };
-
-            // Act
-            var composed = Composed(layers);
-
-            // Assert
-            Assert.That(composed, Is.EqualTo("drop-shadow(0 2 4 1,0,0,1)"));
-        }
-
-        [Test]
-        public void Given_ASizeWithAModifier_When_Applied_Then_TheModifierReplacesTheThemeAlpha()
-        {
-            // Arrange
-            const string token = "drop-shadow-lg/50";
-
-            // Act
-            var composed = Composed(token);
-
-            // Assert
-            Assert.That(composed, Is.EqualTo("drop-shadow(0 4 4 0,0,0,0.5)"));
-        }
-
-        [Test]
-        public void Given_ASizeModifierAndAColour_When_Applied_Then_TheModifierScalesTheColour()
-        {
-            // Arrange
-            var tokens = new[] { "drop-shadow-xl/50", "drop-shadow-[#ff000080]" };
-
-            // Act
-            var composed = Composed(tokens);
-
-            // Assert
-            Assert.That(composed, Is.EqualTo("drop-shadow(0 9 7 1,0,0,0.251)"));
+            Assert.That(composed, Is.EqualTo(expected));
         }
 
         [Test]
@@ -217,45 +140,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(composed, Is.EqualTo("drop-shadow(0 2 4 1,0,0,0.5)"));
-        }
-
-        [Test]
-        public void Given_DropShadowBesideAnotherFilter_When_Applied_Then_ItComposesLast()
-        {
-            // Arrange
-            var tokens = new[] { "drop-shadow-xs", "sepia" };
-
-            // Act
-            var composed = Composed(tokens);
-
-            // Assert
-            Assert.That(composed, Is.EqualTo("sepia drop-shadow(0 1 1 0,0,0,0.05)"));
-        }
-
-        [Test]
-        public void Given_NoneOutrankingASize_When_Applied_Then_NoShadowComposes()
-        {
-            // Arrange
-            var layers = new[] { ("drop-shadow-md", StyleLayerPriority.Base), ("drop-shadow-none", StyleLayerPriority.Hover) };
-
-            // Act
-            var composed = Composed(layers);
-
-            // Assert
-            Assert.That(composed, Is.EqualTo("none"));
-        }
-
-        [Test]
-        public void Given_AColourAlone_When_Applied_Then_NoShadowComposes()
-        {
-            // Arrange — Tailwind's colour rule sets variables and no filter.
-            const string token = "drop-shadow-[#ff0000]";
-
-            // Act
-            var composed = Composed(token);
-
-            // Assert
-            Assert.That(composed, Is.EqualTo("none"));
         }
 
         [Test]

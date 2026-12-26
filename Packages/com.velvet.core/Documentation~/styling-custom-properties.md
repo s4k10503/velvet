@@ -71,7 +71,7 @@ A shorthand's bracket may hold one value per side, as the CSS property does, wri
 
 A utility reading a custom property and writing a style property ranks among the element's other utilities by
 the order Tailwind emits them, as any utility does, so `pt-[9px] [padding:1px_2px]` keeps the 9px top whichever way the class list writes them,
-and of `w-[var(--a)] w-[var(--b)]` the second wins.
+and of `w-[var(--a)]` and `w-[var(--b)]` the latter wins, whichever is written first.
 
 ### A value that does not resolve
 

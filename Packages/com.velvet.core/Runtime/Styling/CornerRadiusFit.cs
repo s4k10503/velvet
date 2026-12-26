@@ -34,8 +34,8 @@ namespace Velvet
         };
     }
 
-    // An element type that hands its own events to CornerRadiusFit.OnHostEvent while RadiusFitWatches is set, in place
-    // of the callbacks the fit registers on any other element it watches.
+    // An element type that hands its own events to CornerRadiusFit.OnHostEvent, which the fit reads while RadiusFitWatches
+    // is set, in place of the callbacks it registers on any other element it watches.
     internal interface IRadiusFitHost
     {
         bool RadiusFitWatches { get; set; }
@@ -111,8 +111,13 @@ namespace Velvet
 
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, State> s_states = new();
 
-        // Watches element for a radius its rules or its code give it, which no class or arbitrary value declared.
-        public static void Observe(VisualElement element) => Watch(element);
+        // Watches element for a radius its rules or its code give it, which no class or arbitrary value declared, and has
+        // the transitions its rules give it and its input box followed.
+        public static void Observe(VisualElement element)
+        {
+            Watch(element);
+            StyleTransitionBehavior.FollowInputBox(element);
+        }
 
         // Watching a host sets its flag, and its type hands it its size changes and style passes, so watching one allocates
         // nothing (CornerRadiusFitObserveAllocationTests). Neither kind is ever unwatched: nothing unregisters a callback,
@@ -269,7 +274,12 @@ namespace Velvet
         private static readonly CustomStyleProperty<float> s_watchProperty = new(RadiusWatchSheets.Property);
 
         private static readonly EventCallback<CustomStyleResolvedEvent> s_onStyleResolved =
-            evt => OnStyleResolved((VisualElement)evt.currentTarget);
+            evt =>
+            {
+                var element = (VisualElement)evt.currentTarget;
+                StyleTransitionBehavior.FollowRules(element);
+                OnStyleResolved(element);
+            };
         private static readonly EventCallback<GeometryChangedEvent> s_onGeometryChanged =
             evt => OnGeometryChanged((VisualElement)evt.currentTarget, evt);
 
@@ -342,9 +352,18 @@ namespace Velvet
             return StyleArbitraryValueResolver.TryParseValue(text.AsSpan(), out var value, out var unit) ? new Length(value, unit) : null;
         }
 
-        // An event a watched host's type was handed, of which the fit reads its size changes and style passes.
+        // An event a host's type was handed, of which the fit reads its size changes and style passes. The transitions
+        // are followed on a host the fit does not watch too, as the label of a text child is.
         internal static void OnHostEvent(VisualElement host, EventBase evt)
         {
+            if (evt is CustomStyleResolvedEvent)
+            {
+                StyleTransitionBehavior.FollowRules(host);
+            }
+            if (host is not IRadiusFitHost { RadiusFitWatches: true })
+            {
+                return;
+            }
             if (evt is GeometryChangedEvent geometry)
             {
                 OnGeometryChanged(host, geometry);

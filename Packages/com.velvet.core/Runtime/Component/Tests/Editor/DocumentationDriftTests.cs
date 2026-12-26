@@ -24,7 +24,7 @@ namespace Velvet.Tests
     internal sealed class DocumentationDriftTests
     {
         // "V.X" appears only in react-migration.md's React-syntax comparison tables (and its mirrored rows in
-        // both README.md files) as a meta-syntactic placeholder standing in for an arbitrary user component —
+        // the repository README) as a meta-syntactic placeholder standing in for an arbitrary user component —
         // the same role "<X/>" plays in the JSX column of the same row — not a reference to a real V.* factory.
         private static readonly HashSet<string> VReferenceAllowlist = new() { "X" };
 
@@ -134,7 +134,7 @@ namespace Velvet.Tests
             new(@"(?<![<A-Za-z0-9_])[A-Z][A-Za-z0-9_]*", RegexOptions.Compiled);
 
         // A JSX element name is React's, not Velvet's: react-migration.md's comparison tables spell the React
-        // column in it, and both READMEs mirror those rows.
+        // column in it, and the repository README mirrors some of those rows.
         private static readonly Regex JsxElementPattern =
             new(@"<\s*/?\s*[A-Z][A-Za-z0-9_]*", RegexOptions.Compiled);
 
