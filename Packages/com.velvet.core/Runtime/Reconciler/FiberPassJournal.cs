@@ -131,7 +131,7 @@ namespace Velvet
         // The two trees of a fiber are kept together: a write to either records both.
         private readonly Dictionary<ComponentFiber, FiberTrees> _trees = new();
         private readonly Dictionary<ComponentFiber, FiberBoundaryState> _boundaries = new();
-        private readonly Dictionary<ComponentFiber, Action> _renders = new();
+        private readonly HashSet<ComponentFiber> _renders = new();
         private readonly HashSet<ComponentFiber> _transitionRenders = new();
         private readonly Dictionary<ComponentFiber, FiberLanesBefore> _lanes = new();
         private readonly Dictionary<ComponentFiber, Action> _catches = new();
@@ -243,7 +243,7 @@ namespace Velvet
         internal void RecordRender(ComponentFiber fiber)
         {
             if (!Records) return;
-            if (!_renders.ContainsKey(fiber)) _renders.Add(fiber, fiber.CheckpointRender());
+            if (_renders.Add(fiber)) fiber.KeepRender();
             if (FiberWorkLoop.IsRenderingTransitionLane) _transitionRenders.Add(fiber);
         }
 
@@ -292,10 +292,10 @@ namespace Velvet
         {
             for (var i = _bodyWrites.Count - 1; i >= 0; i--) _bodyWrites[i].GivenUp?.Invoke();
             _bodyWrites.Clear();
-            foreach (var (fiber, restore) in _renders)
+            foreach (var fiber in _renders)
             {
                 if (fiber.IsDisposed || !fiber.IsMounted) continue;
-                restore();
+                fiber.RestoreRender();
             }
             _renders.Clear();
             _transitionRenders.Clear();
@@ -338,9 +338,11 @@ namespace Velvet
                     var fiber = _hooks[i].Fiber;
                     if (!fiber.IsDisposed && fiber.IsMounted) FiberHookCommit.CommitSuspenseRender(_hooks[i]);
                 }
-                foreach (var fiber in _renders.Keys)
+                foreach (var fiber in _renders)
                 {
-                    fiber.Reconciler?.Context.CarriedReads.DropUnclaimed(fiber, _transitionRenders.Contains(fiber));
+                    var transition = _transitionRenders.Contains(fiber);
+                    fiber.Reconciler?.Context.CarriedReads.DropUnclaimed(fiber, transition);
+                    fiber.Reconciler?.Context.HeldUpdates.Settle(fiber, transition);
                 }
                 foreach (var (kept, _) in _bodyWrites) kept?.Invoke();
             }

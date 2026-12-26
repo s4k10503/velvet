@@ -21,7 +21,7 @@ namespace Velvet.Tests
         {
             "BufferPool", "_stopwatch", "PassiveEffectDrainScheduled", "Applied",
             "_stagedDependencies", "_isStagingDependencies", "_nextValue", "_nextBaseState", "_nextBaseQueue",
-            "_beforeValue", "_beforeBaseState", "_beforeBaseQueue",
+            "_kept", "_keptDependencies", "_keptError", "_keptSequence", "_keptRenderedPending",
         };
 
         private readonly ConditionalWeakTable<object, string> _ids = new();

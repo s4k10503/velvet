@@ -1036,7 +1036,6 @@ namespace Velvet
             if (context.SuspendDeclinedByRevealedBoundary)
             {
                 context.SuspendDeclinedByRevealedBoundary = false;
-                FiberHookCommit.UndoStateCommits(fiber.StateSlots);
                 return;
             }
             FiberLogger.LogWarning("Suspense",

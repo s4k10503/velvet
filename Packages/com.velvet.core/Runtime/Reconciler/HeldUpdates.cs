@@ -43,6 +43,11 @@ namespace Velvet
 
         internal bool Holds(ComponentFiber fiber) => Holds(_urgent, fiber) || Holds(_transition, fiber);
 
+        internal bool HoldsUrgent(ComponentFiber fiber) => Holds(_urgent, fiber);
+
+        internal bool Holds(ComponentFiber fiber, FiberUpdatePriority lane)
+            => Of(lane == FiberUpdatePriority.Transition).Updates.Contains((fiber, lane));
+
         private static bool Holds(Waiting waiting, ComponentFiber fiber)
         {
             foreach (var (held, _) in waiting.Updates)
@@ -88,6 +93,28 @@ namespace Velvet
             {
                 if (!fiber.IsDisposed && fiber.IsMounted) FiberWorkLoop.Enrol(fiber, lane);
             }
+        }
+
+        // Called for a render that is kept: what it rendered waits no longer, and what it left for a lane now queued
+        // renders there.
+        internal void Settle(ComponentFiber fiber, bool transitionRender)
+        {
+            Settle(_urgent, fiber, !transitionRender);
+            Settle(_transition, fiber, transitionRender);
+        }
+
+        private static void Settle(Waiting waiting, ComponentFiber fiber, bool rendered)
+        {
+            if (waiting.Updates.Count == 0) return;
+            for (var i = waiting.Updates.Count - 1; i >= 0; i--)
+            {
+                var (held, lane) = waiting.Updates[i];
+                if (ReferenceEquals(held, fiber) && (rendered || fiber.LaneQueue.Contains(lane)))
+                {
+                    waiting.Updates.RemoveAt(i);
+                }
+            }
+            if (waiting.Updates.Count == 0) waiting.StoppedAt.Clear();
         }
 
         internal void Forget(ComponentFiber fiber)

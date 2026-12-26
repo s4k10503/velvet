@@ -1459,57 +1459,70 @@ namespace Velvet
             _isStagingDependencies = true;
         }
 
-        // What a render of this fiber overwrites as it settles, put back by the returned call.
-        internal Action CheckpointRender()
+        private readonly List<ContextDependency> _keptDependencies = new();
+        private RenderKept _kept;
+
+        // The hook slots are counted, since a render given up can have added some.
+        private struct RenderKept
         {
-            var renderCount = RenderCount;
-            var renderOwed = RenderOwed;
-            var hookCallCount = HookCallCount;
-            var fallbackFactory = FallbackFactory;
-            var (committed, staged) = (Dependencies, _stagedDependencies);
-            var reads = committed.ToArray();
-            var restores = new List<Action>();
-            if (CallbackSlots != null)
-            {
-                foreach (var slot in CallbackSlots)
-                {
-                    var (callback, deps) = (slot.Callback, slot.LastDeps);
-                    restores.Add(() => (slot.Callback, slot.LastDeps) = (callback, deps));
-                }
-            }
-            if (MemoSlots != null)
-            {
-                foreach (var slot in MemoSlots)
-                {
-                    var (deps, result, value) = (slot.LastDeps, slot.CachedResult, slot.CachedValue);
-                    restores.Add(() => (slot.LastDeps, slot.CachedResult, slot.CachedValue) = (deps, result, value));
-                }
-            }
-            if (MemoValueSlots != null)
-            {
-                foreach (var slot in MemoValueSlots) restores.Add(slot.Checkpoint());
-            }
-            if (DeferredValueSlots != null)
-            {
-                foreach (var slot in DeferredValueSlots) restores.Add(slot.Checkpoint());
-            }
-            if (OptimisticSlots != null)
-            {
-                foreach (var slot in OptimisticSlots) restores.Add(slot.Checkpoint());
-            }
-            return () =>
-            {
-                RenderCount = renderCount;
-                RenderOwed = renderOwed;
-                HookCallCount = hookCallCount;
-                FallbackFactory = fallbackFactory;
-                DetachedHost.SettleCapturesOf(this, kept: false);
-                (Dependencies, _stagedDependencies) = (committed, staged);
-                committed.Clear();
-                committed.AddRange(reads);
-                foreach (var restore in restores) restore();
-            };
+            internal int RenderCount;
+            internal bool RenderOwed;
+            internal int HookCallCount;
+            internal Func<Exception, ErrorInfo, VNode>? FallbackFactory;
+            internal int Callbacks;
+            internal int Memos;
+            internal int MemoValues;
+            internal int DeferredValues;
+            internal int Optimistics;
+            internal int Transitions;
         }
+
+        // Takes what a render of this fiber overwrites as it settles, which RestoreRender puts back.
+        internal void KeepRender()
+        {
+            _kept = new RenderKept
+            {
+                RenderCount = RenderCount,
+                RenderOwed = RenderOwed,
+                HookCallCount = HookCallCount,
+                FallbackFactory = FallbackFactory,
+                Callbacks = CallbackSlots?.Count ?? 0,
+                Memos = MemoSlots?.Count ?? 0,
+                MemoValues = MemoValueSlots?.Count ?? 0,
+                DeferredValues = DeferredValueSlots?.Count ?? 0,
+                Optimistics = OptimisticSlots?.Count ?? 0,
+                Transitions = TransitionSlots?.Count ?? 0,
+            };
+            _keptDependencies.Clear();
+            foreach (var read in Dependencies) _keptDependencies.Add(read);
+            for (var i = 0; i < _kept.Callbacks; i++) CallbackSlots![i].Keep();
+            for (var i = 0; i < _kept.Memos; i++) MemoSlots![i].Keep();
+            for (var i = 0; i < _kept.MemoValues; i++) MemoValueSlots![i].Keep();
+            for (var i = 0; i < _kept.DeferredValues; i++) DeferredValueSlots![i].Keep();
+            for (var i = 0; i < _kept.Optimistics; i++) OptimisticSlots![i].Keep();
+            for (var i = 0; i < _kept.Transitions; i++) TransitionSlots![i].Keep();
+        }
+
+        internal void RestoreRender()
+        {
+            RenderCount = _kept.RenderCount;
+            RenderOwed = _kept.RenderOwed;
+            HookCallCount = _kept.HookCallCount;
+            FallbackFactory = _kept.FallbackFactory;
+            DetachedHost.SettleCapturesOf(this, kept: false);
+            Dependencies.Clear();
+            Dependencies.AddRange(_keptDependencies);
+            for (var i = 0; i < _kept.Callbacks; i++) CallbackSlots![i].Restore();
+            for (var i = 0; i < _kept.Memos; i++) MemoSlots![i].Restore();
+            for (var i = 0; i < _kept.MemoValues; i++) MemoValueSlots![i].Restore();
+            for (var i = 0; i < _kept.DeferredValues; i++) DeferredValueSlots![i].Restore();
+            for (var i = 0; i < _kept.Optimistics; i++) OptimisticSlots![i].Restore();
+            for (var i = 0; i < _kept.Transitions; i++) TransitionSlots![i].Restore();
+        }
+
+        // Whether an update off the Transition lane that a suspend gave up waits here for its read, which a
+        // transition's render leaves out as React's leaves out a suspended lane.
+        internal bool HoldsAnUrgentUpdate => Reconciler?.Context.HeldUpdates.HoldsUrgent(this) == true;
 
         // What this boundary holds of the errors it caught, put back by the returned call.
         internal Action CheckpointCatch()

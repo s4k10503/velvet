@@ -1144,7 +1144,9 @@ namespace Velvet
                 context.BatchScheduler.Remove(fiber);
                 for (var lane = FiberUpdatePriority.Urgent; lane <= FiberUpdatePriority.Transition; lane++)
                 {
-                    if (!pending.Contains(lane)) continue;
+                    // One that waits already goes on waiting: enrolled, it would stop at its read again, and give up
+                    // the wave that gave this one up.
+                    if (!pending.Contains(lane) || context.HeldUpdates.Holds(fiber, lane)) continue;
                     if (suspended && (lane == FiberUpdatePriority.Transition) == context.SuspendedInTransition)
                     {
                         context.HeldUpdates.Hold(fiber, lane);
