@@ -288,14 +288,13 @@ namespace Velvet.Tests
             var scheduler = mounted.GetSchedulerForTest();
             var entries = (IDictionary)Read(scheduler, "_delayedEntries");
             scheduler.TryRunAdmitCallbackForTest();
-            var spent = Read(scheduler, "_admittedForNextPass");
+            var spent = entries[s_other];
 
             // Act
             scheduler.RunDelayedCallbackForTest();
 
             // Assert — null where the slice did not park or the entry was taken
-            Assert.That(parked && entries.Contains(s_other) ? Read(scheduler, "_admittedForNextPass") : null,
-                Is.Not.Null.And.Not.SameAs(spent));
+            Assert.That(parked ? entries[s_other] : null, Is.Not.Null.And.Not.SameAs(spent));
         }
 
         private static object Read(FiberBatchScheduler scheduler, string field)
