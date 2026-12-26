@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading;
 using NUnit.Framework;
@@ -51,6 +52,8 @@ namespace Velvet.Tests
             s_source = new VelvetTaskCompletionSource<int>();
             s_context = new ComponentContext<int>(0);
             s_starts = 0;
+            s_renders = 0;
+            s_keyedTokens.Clear();
         }
 
         [Test]
@@ -165,6 +168,99 @@ namespace Velvet.Tests
                 Is.EqualTo("host:0 other starts=1 cancelled=False"));
         }
 
+        [Test]
+        public void Given_AReadWhoseKeyAnUpdateChanged_When_TheUpdateIsGivenUp_Then_TheResourceOnScreenIsNotCancelled()
+        {
+            // Arrange
+            using var mounted = MountKeyedReadAndChangeItsKey();
+
+            // Act
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That($"{Texts()} starts={s_starts} cancelled={s_keyedTokens[0].IsCancellationRequested}",
+                Is.EqualTo("key 0:10 starts=2 cancelled=False"));
+        }
+
+        [Test]
+        public void Given_AReadWhoseKeyAGivenUpUpdateChanged_When_TheUpdateIsTakenBack_Then_NothingIsReadAgain()
+        {
+            // Arrange
+            using var mounted = MountKeyedReadAndChangeItsKey();
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            s_setTick.Invoke(0);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That($"{Texts()} starts={s_starts}", Is.EqualTo("key 0:10 starts=2"));
+        }
+
+        [Test]
+        public void Given_AReadWhoseKeyAGivenUpUpdateChanged_When_TheNewReadSettles_Then_TheRetryShowsItAndCancelsTheOld()
+        {
+            // Arrange
+            using var mounted = MountKeyedReadAndChangeItsKey();
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            s_source.TrySetResult(11);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That($"{Texts()} starts={s_starts} cancelled={s_keyedTokens[0].IsCancellationRequested}",
+                Is.EqualTo("key 1:11 starts=2 cancelled=True"));
+        }
+
+        [Test]
+        public void Given_AnUpdateADeferredValueFollows_When_ItIsGivenUp_Then_NoTransitionRenderIsLeftToMake()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            using var mounted = V.Mount(_root, V.Component(DeferringRender, key: "host"));
+            s_setTick.Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            var renders = s_renders;
+
+            // Act
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
+
+            // Assert
+            Assert.That($"{renders}+{s_renders - renders}", Is.EqualTo("2+0"));
+        }
+
+        [Test]
+        public void Given_AGivenUpUpdateADeferredValueFollows_When_TheRetryCommits_Then_TheDeferredValueCatchesUp()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            using var mounted = V.Mount(_root, V.Component(DeferringRender, key: "host"));
+            s_setTick.Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            s_source.TrySetResult(5);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            var retried = Texts();
+
+            // Act
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
+
+            // Assert
+            Assert.That($"{retried} > {Texts()}", Is.EqualTo("1:0|read:5 > 1:1|read:5"));
+        }
+
+        private static readonly List<CancellationToken> s_keyedTokens = new();
+        private static int s_renders;
+
+        // Key 0 reads at once, and key 1 waits for s_source.
+        private MountedTree MountKeyedReadAndChangeItsKey()
+        {
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            var mounted = V.Mount(_root, V.Component(KeyedReaderRender, key: "reader"));
+            s_setTick.Invoke(1);
+            return mounted;
+        }
+
         private string Texts()
             => string.Join("|", _root.Query<Label>().ToList().ConvertAll(static label => label.text));
 
@@ -182,6 +278,32 @@ namespace Velvet.Tests
                 V.Label(text: $"host:{tick}{(other == 0 ? "" : " other")}"),
                 tick == 1 ? V.Component(ReaderRender, key: "reader") : null,
             });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode KeyedReaderRender()
+        {
+            var (key, setKey) = Hooks.UseState(0);
+            s_setTick = setKey;
+            var value = Hooks.Use<int>(token =>
+            {
+                s_starts++;
+                s_keyedTokens.Add(token);
+                return key == 0 ? VelvetTask.FromResult(10) : s_source.Task;
+            }, key);
+            return V.Label(text: $"key {key}:{value}");
+        }
+
+        [Component(Compiler = false)]
+        private static VNode DeferringRender()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_setTick = setTick;
+            s_renders++;
+            var deferred = Hooks.UseDeferredValue(tick);
+            return V.Fragment(
+                V.Label(text: $"{tick}:{deferred}"),
+                tick == 0 ? null : V.Component(ReaderRender, key: "reader"));
         }
 
         [Component(Compiler = false)]

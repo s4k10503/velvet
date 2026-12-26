@@ -598,6 +598,8 @@ namespace Velvet
 
         internal static QueueWriteScope QueueWrite() => new(s_current);
 
+        internal static bool IsRecordingViaQueue => s_current is { Recording: true, Applying: false, ViaQueue: > 0 };
+
         // Whether a pass is recording or its recorded writes are applying, whatever it has recorded.
         internal static bool PassIsOpen => s_current is { Recording: true } or { Applying: true };
 
@@ -1260,6 +1262,21 @@ namespace Velvet
             // A placement is recorded with nothing to run too: a later component's insertion effect runs with it in place.
             if (!placed && !FiberEffects.HasTurnEndWork(fiber)) return;
             pass.Ops.Add(new ReconcilePass.Op { Fiber = fiber, Kind = ReconcilePass.OpKind.FiberEnd, Placement = placed });
+        }
+
+        // Where a span of the walk whose turn ends HoldTurnEndsSince may take back starts.
+        internal static int OpsRecorded => IsRecording ? s_current!.Ops.Count : 0;
+
+        // Takes back the turn ends recorded since from, of the components of a primary that turned out to suspend: their
+        // effects wait for the reveal.
+        internal static void HoldTurnEndsSince(int from)
+        {
+            if (!IsRecording) return;
+            var ops = s_current!.Ops;
+            for (var i = from; i < ops.Count; i++)
+            {
+                if (ops[i].Kind == ReconcilePass.OpKind.FiberEnd) ops[i] = new ReconcilePass.Op { Kind = ReconcilePass.OpKind.Held };
+            }
         }
 
         // Records the detach of the ref the element's queued setup replaces, where the walk has reconciled the element's

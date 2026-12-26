@@ -340,9 +340,9 @@ namespace Velvet.Tests
             return mounted;
         }
 
-        private static void TurnPage(MountedTree mounted)
+        private static void TurnPage(MountedTree mounted, int page = 1)
         {
-            s_setPage.Invoke(1);
+            s_setPage.Invoke(page);
             mounted.DrainForTest();
         }
 
@@ -359,8 +359,10 @@ namespace Velvet.Tests
             Assert.That(s_catches == 1 ? _root.Q<Label>("waiting") : new Label(), Is.Null);
         }
 
+        // GREEN_ON_BASE(characterization): the base swaps the fallback in from the hide, and the reveal shows it waiting.
+        // What this pins is that a fallback rendered with the reveal keeps none of them either.
         [Test]
-        public void Given_ABoundaryShowingItsSuspensesChildrenWhoseFallbackIsThatSuspenseWithChildrenThatWait_When_ALayoutCleanupOfAnEnclosingSuspensesHideThrows_Then_NoneOfThoseChildrenIsKept()
+        public void Given_ABoundaryShowingItsSuspensesChildrenWhoseFallbackIsThatSuspenseWithChildrenThatWait_When_ALayoutCleanupOfAnEnclosingSuspensesHideThrowsAndItReveals_Then_NoneOfThoseChildrenIsKept()
         {
             // Arrange
             using var mounted = MountPaged(page => V.Suspense(
@@ -371,8 +373,9 @@ namespace Velvet.Tests
                     V.Component(PagedRead, page, key: "read"),
                 }));
 
-            // Act
+            // Act — the boundary the hide covers renders its fallback with the reveal
             TurnPage(mounted);
+            TurnPage(mounted, 0);
 
             // Assert — a boundary that did not catch once reads as a Label kept
             Assert.That(s_catches == 1 ? _root.Q<Label>("waiting") : new Label(), Is.Null);

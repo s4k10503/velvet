@@ -935,7 +935,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base bails the memoized component on its equal props. Drop the
-        // RendersSuspendedLane term of ComponentRegistry.OwesRender and the component renders again.
+        // WaitsForATransition term of ComponentRegistry.OwesRender and the component renders again.
         [Test]
         public void Given_AMemoizedComponentWhoseTransitionSuspendedWithNoBoundary_When_ItsParentUpdatesUrgently_Then_ItDoesNotRender()
         {
@@ -1265,7 +1265,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_APortalWhoseChildSuspendsAgainInAHostElementItCreates_When_TheSecondResourceResolves_Then_OneReaderIsRegistered()
+        public void Given_APortalWhoseChildSuspendsAgainInAHostElementItCreates_When_TheSecondResourceResolves_Then_TheAttemptGivenUpRegisteredNoneAndOneReaderIsRegistered()
         {
             // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
@@ -1279,13 +1279,15 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
             s_sourceA.TrySetResult(5);
             mounted.FlushStateForTest();
+            var whileSuspended = RegisteredFibersMountedOnElementsNamed(mounted, "second-a", "reader");
 
             // Act
             s_sourceB.TrySetResult(7);
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(RegisteredFibersMountedOnElementsNamed(mounted, "second-a", "reader"), Is.EqualTo(1),
+            Assert.That(whileSuspended == 0 ? RegisteredFibersMountedOnElementsNamed(mounted, "second-a", "reader") : -1,
+                Is.EqualTo(1),
                 "Each attempt creates the host element again, so the fiber of the attempt whose read resolved is released with it");
         }
 
@@ -1313,7 +1315,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AComponentAboveAReaderThatSuspendsAgainInTheHostElement_When_TheSecondResourceResolves_Then_OneComponentIsRegistered()
+        public void Given_AComponentAboveAReaderThatSuspendsAgainInTheHostElement_When_TheSecondResourceResolves_Then_TheAttemptGivenUpRegisteredNoneAndOneComponentIsRegistered()
         {
             // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
@@ -1327,13 +1329,15 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
             s_sourceA.TrySetResult(5);
             mounted.FlushStateForTest();
+            var whileSuspended = RegisteredFibersMountedOnElementsNamed(mounted, "second-a", "wrapper");
 
             // Act
             s_sourceB.TrySetResult(7);
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(RegisteredFibersMountedOnElementsNamed(mounted, "second-a", "wrapper"), Is.EqualTo(1),
+            Assert.That(whileSuspended == 0 ? RegisteredFibersMountedOnElementsNamed(mounted, "second-a", "wrapper") : -1,
+                Is.EqualTo(1),
                 "The reader mounts under an element the component creates, so the component is reached through its parent chain and released with the reader");
         }
 

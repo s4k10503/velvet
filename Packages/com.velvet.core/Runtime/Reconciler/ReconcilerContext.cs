@@ -708,8 +708,19 @@ namespace Velvet
     // index.
     internal sealed class ZLayerHostRecord
     {
+        private bool _swapped;
+
         public bool Lifted;
-        public bool Swapped;
+
+        public bool Swapped
+        {
+            get => _swapped;
+            set
+            {
+                if (_swapped && !value) ChildListWrites.KeepForDiscard(this, static record => () => record._swapped = true);
+                _swapped = value;
+            }
+        }
     }
 
     // Per-relocated-element bookkeeping: the placeholder standing in its declared slot, the parent both share, and
@@ -2808,9 +2819,9 @@ namespace Velvet
             else FiberWorkLoop.EnterMutationOrLayoutWork();
         }
 
-        // Whether a layout or passive commit is running, where an error an effect or a ref callback throws is captured
-        // for its boundary rather than caught at once (ComponentBoundarySearch.PropagateFrom).
-        internal bool InCommitPhase => EffectCommitDepth > 0 || TeardownDepth > 0;
+        // Whether a layout or passive commit is running or a pass is applying its writes, where an error an effect or a
+        // ref callback throws is captured for its boundary rather than caught at once (ComponentBoundarySearch.PropagateFrom).
+        internal bool InCommitPhase => EffectCommitDepth > 0 || TeardownDepth > 0 || Pass.Applying;
 
         // The deletions running where a pass applies its recorded writes (DeletionCommit.Teardown). Their errors are
         // captured like a commit's, and only the insertion and layout cleanups among them count in EffectCommitDepth, so
@@ -2984,12 +2995,15 @@ namespace Velvet
                 DetachRefCallback(element);
                 return;
             }
-            if (!RefsRemoved.TryAdd(element, true)) return;
-            HostCommit.WriteAtCommit(element, () =>
+            if (RefsRemoved.TryAdd(element, true)) DetachAtCommit(element, owner);
+        }
+
+        // Apart from RemoveRefCallback, whose every call a closure in it would allocate for (RetextAllocationTests).
+        private void DetachAtCommit(VisualElement element, ComponentFiber? owner)
+            => HostCommit.WriteAtCommit(element, () =>
             {
                 if (RefsRemoved.Remove(element)) DetachRefCallback(element, owner);
             });
-        }
 
         // The detach half. Remove first: if a user-defined cleanup throws, leaving a stale entry would
         // cause a double-fire on the next reconcile. Remove → Invoke order preserves exception safety.

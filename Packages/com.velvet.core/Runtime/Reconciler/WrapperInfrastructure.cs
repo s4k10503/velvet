@@ -70,10 +70,25 @@ namespace Velvet
                 return;
             }
             var index = ChildListWrites.PhysicalIndexOf(parent, wrapper);
-            ChildListWrites.RemoveFromHierarchy(element);
-            ChildListWrites.RemoveFromHierarchy(wrapper);
+            using var queued = QueueWhereMounted(parent, wrapper);
+            if (ChildListWrites.IsRecordingViaQueue)
+            {
+                ChildListWrites.RemoveChild(wrapper, element);
+                ChildListWrites.RemoveChild(parent, wrapper);
+            }
+            else
+            {
+                ChildListWrites.RemoveFromHierarchy(element);
+                ChildListWrites.RemoveFromHierarchy(wrapper);
+            }
             ChildListWrites.Insert(parent, index, element);
         }
+
+        // A wrapper goes around an element of the tree on screen, or off it, with the pass's writes.
+        internal static ChildListWrites.QueueWriteScope QueueWhereMounted(VisualElement parent, VisualElement child)
+            => child.hierarchy.parent != null && !ChildListWrites.IsCreatedByThePass(parent)
+                ? ChildListWrites.QueueWrite()
+                : default;
 
         // True when the class list carries an inline filter — a static filter-* utility or the animate-hue
         // motion (which drives style.filter every frame) — in the base classes OR any state variant. A filter

@@ -223,6 +223,7 @@ namespace Velvet
                 return;
             }
             var index = ChildListWrites.PhysicalIndexOf(parent, element);
+            using var queued = WrapperInfrastructure.QueueWhereMounted(parent, element);
             var wrapper = BuildClipPathWrapper(element, spec, correction); // removes element from parent
             ChildListWrites.Insert(parent, index, wrapper);
         }

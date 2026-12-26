@@ -127,6 +127,10 @@ namespace Velvet
         internal sealed class OffscreenTurn
         {
             internal Action? Apply;
+
+            internal void Applies(HostCommitQueue host, List<(int Row, VisualElement Element, bool Hidden)>? display,
+                List<(ComponentFiber Fiber, bool Hidden)>? changes)
+                => Apply = () => host.ApplyOffscreenChanges(display, changes);
         }
 
         internal readonly record struct CommittedLeaf(int OldIndex, bool Linear, ChildKey Key);
@@ -1904,6 +1908,7 @@ namespace Velvet
                 var fibersBefore = _ctx.BufferPool.RentFiberSet();
                 fibersBefore.UnionWith(newFibers);
                 var reportsBefore = _ctx.PendingCaughtErrorReports.Count;
+                var opsBefore = ChildListWrites.OpsRecorded;
                 List<SuspenseRender>? renders = null;
                 try
                 {
@@ -1936,6 +1941,7 @@ namespace Velvet
                     // exclusion in RollbackCommitTo.
                     if (suspended)
                     {
+                        ChildListWrites.HoldTurnEndsSince(opsBefore);
                         ForgetCatchesOfTheDiscardedPrimary(reportsBefore, fibersBefore, newFibers,
                             hides ? ElementsIn(commit!, preCount, primaryEnd) : NoElements);
                         if (hides) SetPrimaryHidden(walk, commit!, preCount, primaryEnd, boundaryFiber, hidden: true);
@@ -2393,7 +2399,7 @@ namespace Velvet
                 _ctx.HostCommit.ApplyOffscreenChanges(display, offscreen);
                 return;
             }
-            commit.OffscreenAt.Apply = () => _ctx.HostCommit.ApplyOffscreenChanges(display, offscreen);
+            commit.OffscreenAt.Applies(_ctx.HostCommit, display, offscreen);
             if (display == null) return;
             foreach (var (_, element, hidden) in display) _ctx.Pass.HidesDecided[element] = hidden;
         }

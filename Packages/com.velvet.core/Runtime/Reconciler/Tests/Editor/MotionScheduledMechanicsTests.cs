@@ -7544,6 +7544,8 @@ namespace Velvet.Tests
             return V.Div(name: "reader");
         }
 
+        // GREEN_ON_BASE(refactor): the base relegates the card once too. The reader suspends only from the render that
+        // closes the modal, since a mount that suspends now places no card to relegate.
         [Test]
         public void Given_AModalWithNothingToAnimateRelegatingTheCard_When_TheRenderClosingItSuspendsAndIsTakenAgain_Then_TheCardIsRelegatedOnce()
         {

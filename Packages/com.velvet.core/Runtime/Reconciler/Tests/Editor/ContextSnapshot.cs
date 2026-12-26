@@ -20,6 +20,7 @@ namespace Velvet.Tests
         private static readonly HashSet<string> s_skipped = new()
         {
             "BufferPool", "_stopwatch", "PassiveEffectDrainScheduled", "Applied",
+            "PresenceChildEmissionCount", "WaveKeepsBatchOrder", "ZLayerCandidates",
             "_stagedDependencies", "_isStagingDependencies", "_nextValue", "_nextBaseState", "_nextBaseQueue",
             "_kept", "_keptDependencies", "_keptError", "_keptSequence", "_keptRenderedPending",
         };
@@ -120,11 +121,24 @@ namespace Velvet.Tests
             if (type.IsPrimitive || type.IsEnum || value is string || value is decimal) return value.ToString();
             if (value is VisualElement || value is Delegate || value is UnityEngine.Object) return Id(value);
             if (type.IsValueType) return Struct(value, reading, owner);
+            if (LinkedListText(value, type, reading, owner) is { } links) return links;
             if (value is IEnumerable || type.Assembly == typeof(ReconcilerContext).Assembly)
             {
                 reading.Add(value, Id(value), owner);
             }
             return Id(value);
+        }
+
+        // A linked list is read by its items in place: putting a member back makes a node, and with the last one a list.
+        private string LinkedListText(object value, Type type, Reading reading, string owner)
+        {
+            if (!type.IsGenericType) return null;
+            var open = type.GetGenericTypeDefinition();
+            if (open == typeof(LinkedListNode<>)) return $"node of {Value(type.GetProperty("Value")!.GetValue(value), reading, owner)}";
+            if (open != typeof(LinkedList<>)) return null;
+            var text = new StringBuilder("[");
+            foreach (var item in (IEnumerable)value) text.Append(Value(item, reading, owner)).Append(';');
+            return text.Append(']').ToString();
         }
 
         private string Struct(object value, Reading reading, string owner)

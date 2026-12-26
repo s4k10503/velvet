@@ -68,9 +68,35 @@ namespace Velvet.Tests
             {
                 V.Div(className: "z-10", name: "one"), step == 1 ? null : V.Div(className: "z-20", name: "two"),
             })),
+        };
+
+        private static readonly Dictionary<string, (int Before, Func<int, VNode> Render)> s_portalScenes = new()
+        {
             ["a Portal's children changed"] = (0, step => V.Portal(s_target, Rows(2 + step * 2))),
             ["a component in a Portal removed"] = (0, step => V.Portal(s_target,
                 new VNode[] { step == 0 ? V.Component(LabelRender, key: "label") : null, V.Label(text: "row") })),
+            ["a Portal mounted"] = (0, step => step == 0 ? null : V.Portal(s_target, new VNode[]
+            {
+                V.Component(LabelRender, key: "label"),
+                V.Div(className: "z-10", name: "raised"),
+                Card("low"),
+                V.Div(refCallback: s_firstRef, children: new VNode[] { V.Portal(s_otherTarget, Rows(2)) }),
+            })),
+            ["a Portal removed"] = (0, step => step == 1 ? null : V.Portal(s_target, new VNode[]
+            {
+                V.Component(LabelRender, key: "label"), V.Div(refCallback: s_firstRef),
+            })),
+            ["an element holding a Portal removed"] = (0, step => step == 1 ? null : V.Div(children: new VNode[]
+            {
+                V.Portal(s_target, new VNode[] { V.Component(LabelRender, key: "label"), V.Div(refCallback: s_firstRef) }),
+            })),
+            ["a Portal moved to another target"] = (0, step => V.Portal(step == 0 ? s_target : s_otherTarget, new VNode[]
+            {
+                V.Component(LabelRender, key: "label"), V.Div(refCallback: s_firstRef),
+            })),
+            ["a Portal mounted ahead of another on its target"] = (0, step => V.Fragment(
+                step == 0 ? null : V.Portal(s_target, Rows(2)),
+                V.Portal(s_target, new VNode[] { V.Component(LabelRender, key: "label") }))),
         };
 
         private static readonly Func<VisualElement, Action> s_firstRef = Logged("first");
@@ -91,16 +117,17 @@ namespace Velvet.Tests
         private static Func<int, VNode> s_scene;
         private static int s_readsAt;
         private static VisualElement s_target;
+        private static VisualElement s_otherTarget;
 
         private VisualElement _root;
 
-        private static IEnumerable<string> Scenes() => s_scenes.Keys;
+        private static IEnumerable<string> Scenes() => s_scenes.Keys.Concat(s_portalScenes.Keys);
 
         [SetUp]
         public void SetUp()
         {
             _root = new VisualElement();
-            s_target = new VisualElement();
+            (s_target, s_otherTarget) = (new VisualElement(), new VisualElement());
             s_source = new VelvetTaskCompletionSource<int>();
             s_log.Clear();
         }
@@ -154,7 +181,7 @@ namespace Velvet.Tests
                 mounted.FlushEffectsForTest();
                 var shape = Shape();
                 _root = new VisualElement();
-                s_target = new VisualElement();
+                (s_target, s_otherTarget) = (new VisualElement(), new VisualElement());
                 return shape;
             }
         }
@@ -164,7 +191,7 @@ namespace Velvet.Tests
             s_log.Clear();
             s_source = new VelvetTaskCompletionSource<int>();
             if (!suspends) s_source.TrySetResult(1);
-            var (before, render) = s_scenes[scene];
+            var (before, render) = s_scenes.TryGetValue(scene, out var found) ? found : s_portalScenes[scene];
             s_scene = render;
             s_readsAt = before + 1;
             var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
@@ -186,7 +213,7 @@ namespace Velvet.Tests
         }
 
         private string Shape()
-            => $"{Describe(_root)} target {Describe(s_target)} refs {string.Join(",", s_log)}";
+            => $"{Describe(_root)} target {Describe(s_target)} other {Describe(s_otherTarget)} refs {string.Join(",", s_log)}";
 
         private static string Describe(VisualElement element)
         {

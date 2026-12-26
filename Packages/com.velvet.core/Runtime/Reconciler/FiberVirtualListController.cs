@@ -172,10 +172,12 @@ namespace Velvet
             var (node, horizontal, viewport) = (_node, _horizontal, _viewportHeight);
             var (first, last, bufferFirst) = (_firstRenderedIndex, _lastRenderedIndex, _bufferFirstItemIndex);
             var (axisValue, axisRange) = (_axisValue, _axisRange);
-            var nodes = (VNode[])_renderedNodes.Clone();
-            var keys = (string?[])_renderedKeys.Clone();
-            var elements = (VisualElement[])_renderedElements.Clone();
-            var offsets = (double[])_offsets.Clone();
+            var (nodes, keys, elements, offsets) = (_renderedNodes, _renderedKeys, _renderedElements, _offsets);
+            // The walk writes into copies.
+            _renderedNodes = (VNode[])nodes.Clone();
+            _renderedKeys = (string?[])keys.Clone();
+            _renderedElements = (VisualElement[])elements.Clone();
+            _offsets = (double[])offsets.Clone();
             var rows = new List<(VisualElement Element, DetachedRow Row, Action Restore)>(_rows.Count);
             foreach (var (element, row) in _rows) rows.Add((element, row, row.Checkpoint()));
             return () =>

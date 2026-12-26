@@ -20,7 +20,7 @@ namespace Velvet.Tests
         {
             "GestureManipulators", "VariantManipulators", "ConditionalVariantManipulators", "ContainerVariantManipulators",
             "RelationalVariantManipulators", "RelationalVariantSources", "HasVariantManipulators", "CheckedReaders",
-            "TextOverlineBindings", "LeadingLengthProbes", "TextShownWatches", "_stackedVariants",
+            "TextOverlineBindings", "LeadingLengthProbes", "TextShownWatches", "_stackedVariantManipulators",
             "_stackedVariantsByTarget", "GapManipulators", "CompositeFlowManipulators", "DivideManipulators",
             "GridManipulators", "TextBalanceManipulators", "FlexMinSizeManipulators", "PointerEventsScopes",
             "PointerEventsAnchors", "DivideDashBindings", "ChildVariantManipulators", "LayoutIdRegistry",
@@ -55,7 +55,7 @@ namespace Velvet.Tests
         private static readonly string[] s_trueOfAnyRender =
         {
             "ZLayerCandidates", "_suspenseContainers", "_presenceBoundaries", "_presenceParents",
-            "_presencePortalPlaceholders", "DeclaringSettingsCache", "_pinnedStoreSnapshots",
+            "_presencePortalPlaceholders", "DeclaringSettingsCache", "_pinnedStoreSnapshots", "NavigatorAttachments",
         };
 
         private static readonly string[] s_checkpointedByTheList =
@@ -136,7 +136,7 @@ namespace Velvet.Tests
 
         private static bool IsLogged(Type type)
             => typeof(IWalkLog).IsAssignableFrom(type) || typeof(IElementSideTable).IsAssignableFrom(type)
-                || IsA(type, typeof(WalkTable<,>));
+                || IsA(type, typeof(WalkTable<,>)) || FieldsOf(type).Any(field => typeof(IWalkLog).IsAssignableFrom(field.FieldType));
 
         private static bool IsA(Type type, Type open) => type.IsGenericType && type.GetGenericTypeDefinition() == open;
 
