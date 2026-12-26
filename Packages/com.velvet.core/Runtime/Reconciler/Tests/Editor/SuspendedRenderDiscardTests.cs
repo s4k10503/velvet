@@ -75,8 +75,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_ATransitionOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains()
         {
-            // Arrange
-            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            // Arrange — no warning: the first read it reaches is under a Suspense showing its content
             using var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
             mounted.FlushEffectsForTest();
             s_start.Invoke(() => s_setTick.Invoke(1));
@@ -91,7 +90,8 @@ namespace Velvet.Tests
             FiberWorkLoop.CompleteParkedPass(context);
 
             // Assert
-            Assert.That(ContextSnapshot.Difference(before, snapshot.Take(context, _root)), Is.Empty);
+            Assert.That(s_starts > 0 ? ContextSnapshot.Difference(before, snapshot.Take(context, _root)) : "no read",
+                Is.Empty);
         }
 
         [Test]
