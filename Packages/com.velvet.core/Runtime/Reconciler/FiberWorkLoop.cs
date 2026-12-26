@@ -363,6 +363,7 @@ namespace Velvet
         internal static void Enrol(ComponentFiber fiber, FiberUpdatePriority priority)
         {
             fiber.RenderBodyBesideRetry();
+            fiber.Reconciler?.Context.Pass.Journal.ForgetContextMark(fiber);
             // Record the current highest priority before adding.
             // If the same Lane already exists, Add returns false (coalesced).
             var prevHighest = FiberLane.GetHighestPendingPriority(fiber);
@@ -1118,10 +1119,11 @@ namespace Velvet
             {
                 if (fiber.IsDisposed || !fiber.IsMounted) continue;
                 var pending = before.Queue;
-                pending.UnionWith(fiber.LaneQueue);
+                var marked = context.Pass.Journal.IsContextMarked(fiber);
+                if (!marked) pending.UnionWith(fiber.LaneQueue);
                 pending.UnionWith(fiber.LanesOfScheduledUpdates());
                 fiber.Lanes?.Queue.Clear();
-                var dirty = before.IsDirty || fiber.IsDirty;
+                var dirty = before.IsDirty || (fiber.IsDirty && !marked);
                 fiber.IsDirty = false;
                 context.BatchScheduler.Remove(fiber);
                 for (var lane = FiberUpdatePriority.Urgent; lane <= FiberUpdatePriority.Transition; lane++)

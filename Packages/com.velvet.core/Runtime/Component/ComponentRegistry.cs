@@ -179,6 +179,8 @@ namespace Velvet
             // force a re-render below so RunImperativeHandleSlots adopts the new ref.
             var refChanged = !ReferenceEquals(existingFiber.ExternalRef, node.ExternalRef);
             var committed = FiberInputs.Of(existingFiber);
+            // Ahead of the writes, since a render given up takes them back from a fiber that bailed or threw too.
+            _ctx.Pass.Journal.RecordSubsumed(existingFiber, in committed);
             var renderedFromThisNode = ReferenceEquals(existingFiber.SourceNode, node);
             existingFiber.ExternalRef = node.ExternalRef;
             // V.Component<TProps> overload allocates a fresh closure each render that captures
@@ -255,9 +257,6 @@ namespace Velvet
                         committed.WriteTo(existingFiber);
                         throw;
                     }
-                    // After the render returned, so one that threw is not in the journal: the catch above puts its
-                    // inputs back itself.
-                    _ctx.Pass.Journal.RecordSubsumed(existingFiber, in committed);
                 }
             }
             else if (propsChanged || refChanged || existingFiber.RenderOwed)
@@ -273,7 +272,13 @@ namespace Velvet
         // of its own that suspended and was given up, on a lane this pass renders, but not for a read a boundary shows
         // its fallback for. A plain one has both in that comparison (FiberPendingWork.HasOwn).
         private static bool OwesRender(ComponentFiber fiber, bool isMemoized)
-            => fiber.IsDirty || fiber.RenderOwed || isMemoized && fiber.SuspendedOn != null && RendersSuspendedLane(fiber);
+            => fiber.IsDirty && !WaitsForATransition(fiber) || fiber.RenderOwed
+                || isMemoized && fiber.SuspendedOn != null && RendersSuspendedLane(fiber);
+
+        // React bails a component whose only pending lanes the render does not include.
+        private static bool WaitsForATransition(ComponentFiber fiber)
+            => fiber.RenderCount > 0 && fiber.LaneQueue.Count > 0
+                && !FiberLane.Renders(FiberWorkLoop.RenderLane, fiber.LaneQueue.Min);
 
         private static bool RendersSuspendedLane(ComponentFiber fiber)
             => FiberLane.Renders(FiberWorkLoop.RenderLane,

@@ -135,6 +135,8 @@ namespace Velvet
         private readonly HashSet<ComponentFiber> _transitionRenders = new();
         private readonly Dictionary<ComponentFiber, FiberLanesBefore> _lanes = new();
         private readonly Dictionary<ComponentFiber, Action> _catches = new();
+        // The fibers with nothing pending but what a context value the pass rendered asked of them, which goes with it.
+        private readonly HashSet<ComponentFiber> _contextMarks = new();
         // The first report of a catch a held journal can take back (ReconcilerContext.PendingCaughtErrorReports).
         private long _firstCatch;
         private ComponentFiber? _owner;
@@ -169,6 +171,7 @@ namespace Velvet
         {
             if (_owner != null || _held) return;
             _held = true;
+            _contextMarks.Clear();
             _firstCatch = nextCaughtErrorSequence;
         }
 
@@ -203,8 +206,6 @@ namespace Velvet
             _indexed = 0;
         }
 
-        // Called once the render has returned, so a render that threw is not in the journal: the catch that saw
-        // it writes its inputs back itself.
         internal void RecordSubsumed(ComponentFiber fiber, in FiberInputs before)
         {
             if (!Records) return;
@@ -251,6 +252,15 @@ namespace Velvet
         {
             if (_held) _lanes.TryAdd(fiber, before);
         }
+
+        internal void RecordContextMark(ComponentFiber fiber)
+        {
+            if (_held) _contextMarks.Add(fiber);
+        }
+
+        internal void ForgetContextMark(ComponentFiber fiber) => _contextMarks.Remove(fiber);
+
+        internal bool IsContextMarked(ComponentFiber fiber) => _contextMarks.Contains(fiber);
 
         // A first render has no lane to take, and one a suspend gives up is asked for again as an update is.
         internal void RecordFirstRender(ComponentFiber fiber)
@@ -334,6 +344,7 @@ namespace Velvet
                 _transitionRenders.Clear();
                 _lanes.Clear();
                 _catches.Clear();
+                _contextMarks.Clear();
                 _owner = null;
                 _held = false;
                 _parked = false;

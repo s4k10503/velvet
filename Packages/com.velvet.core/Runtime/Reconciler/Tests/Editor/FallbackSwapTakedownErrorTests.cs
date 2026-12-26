@@ -1324,7 +1324,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ABoundaryWhoseCatchWasGivenUpAsItsFallbackSuspended_When_AnotherErrorReachesItsFallback_Then_TheFirstErrorIsNotReported()
+        public void Given_ABoundaryWhoseCatchWasGivenUpAsItsFallbackSuspended_When_ItCatchesTheErrorAgainAndItsFallbackCommits_Then_TheErrorIsReportedOnce()
         {
             // Arrange — the row's cleanup throws in the commit that shows the fallback
             var log = new EventLog();
@@ -1333,9 +1333,9 @@ namespace Velvet.Tests
             using var mounted = Mount(log, V.Component(ResettableWithAFallbackThatSuspendsOverAListRow, key: "a"));
             ShowTheListsRows(mounted, scrollY: 0f, rows: 1);
             mounted.DrainForTest();
-            log.Setter<bool>("Dropped").Invoke(true);
+            log.Setter<bool>("Throws").Invoke(true);
             RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
-            log.Setter<bool>("Dropped").Invoke(false);
+            log.Setter<bool>("Throws").Invoke(false);
             RecordingWhatItThrows(mounted.DrainForTest, log.Add);
             log.Add("|");
 
@@ -1422,7 +1422,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ABoundaryWhoseFallbackSuspendedForACapturedError_When_ItIsResetAndTheReadThenResolves_Then_EachErrorIsReportedWithTheCommitThatTakesIt()
+        public void Given_ABoundaryWhoseFallbackSuspendedForACapturedError_When_ItIsResetAndTheReadThenResolves_Then_TheErrorsAreReportedWithTheFallbacksCommit()
         {
             // Arrange
             var log = new EventLog();
@@ -1435,7 +1435,7 @@ namespace Velvet.Tests
             RecordingWhatItThrows(mounted.GetSchedulerForTest().DrainImmediateForTest, log.Add);
             log.Add("|");
 
-            // Act
+            // Act — a boundary that has shown no fallback has nothing to reset
             s_resetA.Invoke();
             RecordingWhatItThrows(mounted.DrainForTest, log.Add);
             log.Add("|");
@@ -1443,7 +1443,7 @@ namespace Velvet.Tests
             RecordingWhatItThrows(mounted.DrainForTest, log.Add);
 
             // Assert
-            Assert.That(log.ToString(), Is.EqualTo("| caught:A:layout:Child | caught:A:cleanup:R"));
+            Assert.That(log.ToString(), Is.EqualTo("| | caught:A:layout:Child caught:A:cleanup:R"));
         }
 
         private static bool s_retryThrown;

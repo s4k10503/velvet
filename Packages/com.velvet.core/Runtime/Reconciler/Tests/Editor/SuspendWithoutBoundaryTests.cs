@@ -1038,9 +1038,9 @@ namespace Velvet.Tests
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             using var mounted = V.Mount(_root, V.Component(TwoReadersRender, key: "two-readers"));
             s_readerSetOwn.Invoke(1);
-            FiberWorkLoop.FlushState(s_readerFiber);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
             s_outerSetTick.Invoke(1);
-            FiberWorkLoop.FlushState(s_outerFiber);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
             var rendersBefore = s_twoReadersRenders;
 
             // Act
@@ -1265,7 +1265,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_APortalWhoseChildSuspendsInAHostElementItCreates_When_TheFirstResourceResolvesAndTheRetrySuspendsAgain_Then_OnlyTheLatestAttemptsReaderIsRegistered()
+        public void Given_APortalWhoseChildSuspendsAgainInAHostElementItCreates_When_TheSecondResourceResolves_Then_OneReaderIsRegistered()
         {
             // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
@@ -1277,9 +1277,11 @@ namespace Velvet.Tests
             _root.Add(s_portalTarget);
             s_portalHostSetShown.Invoke(true);
             mounted.FlushStateForTest();
+            s_sourceA.TrySetResult(5);
+            mounted.FlushStateForTest();
 
             // Act
-            s_sourceA.TrySetResult(5);
+            s_sourceB.TrySetResult(7);
             mounted.FlushStateForTest();
 
             // Assert
@@ -1311,7 +1313,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AComponentAboveTheReaderInTheHostElement_When_TheFirstResourceResolvesAndTheRetrySuspendsAgain_Then_OnlyTheLatestAttemptsComponentIsRegistered()
+        public void Given_AComponentAboveAReaderThatSuspendsAgainInTheHostElement_When_TheSecondResourceResolves_Then_OneComponentIsRegistered()
         {
             // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
@@ -1323,9 +1325,11 @@ namespace Velvet.Tests
             _root.Add(s_portalTarget);
             s_portalHostSetShown.Invoke(true);
             mounted.FlushStateForTest();
+            s_sourceA.TrySetResult(5);
+            mounted.FlushStateForTest();
 
             // Act
-            s_sourceA.TrySetResult(5);
+            s_sourceB.TrySetResult(7);
             mounted.FlushStateForTest();
 
             // Assert

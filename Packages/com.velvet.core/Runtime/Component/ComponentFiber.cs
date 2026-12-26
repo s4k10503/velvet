@@ -1465,6 +1465,7 @@ namespace Velvet
             var renderCount = RenderCount;
             var renderOwed = RenderOwed;
             var hookCallCount = HookCallCount;
+            var fallbackFactory = FallbackFactory;
             var (committed, staged) = (Dependencies, _stagedDependencies);
             var reads = committed.ToArray();
             var restores = new List<Action>();
@@ -1501,6 +1502,8 @@ namespace Velvet
                 RenderCount = renderCount;
                 RenderOwed = renderOwed;
                 HookCallCount = hookCallCount;
+                FallbackFactory = fallbackFactory;
+                DetachedHost.SettleCapturesOf(this, kept: false);
                 (Dependencies, _stagedDependencies) = (committed, staged);
                 committed.Clear();
                 committed.AddRange(reads);

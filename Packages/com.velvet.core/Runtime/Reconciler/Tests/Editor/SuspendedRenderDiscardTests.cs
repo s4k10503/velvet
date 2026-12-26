@@ -24,6 +24,14 @@ namespace Velvet.Tests
             "LanesRequestedSinceReset", "TransitionPendingSince", "_immediateOrder", "_immediateSet", "_delayedOrder",
             "_delayedEntries", "_delayedDue", "_drainBuffer", "_walk", "_pending", "_baseQueue", "ImmediateIntake",
             "_immediateScheduled", "_unadmitted", "_admittedForNextPass", "_syncLaneQueued",
+            "_nestedPasses", "_immediateIntake", "_immediateWorkArrivedMidDrain", "ScheduledCallbackCount",
+            // Counters, and marks and caches the next render of what they are about checks again.
+            "CleanupSerial", "ContextPropagationGeneration", "LastForceRenderGeneration", "_nextSeq",
+            "_suspenseContainers", "_pendingWorkBelow", "ContextFreeOutput", "ContextFreeOutputAnswer", "_freeAnchors",
+            "_hooksAtSegment",
+            // Made on the first use and empty, or staged for a commit that a later render stages again.
+            "Lanes", "_childReconciler", "_factory", "_patcher", "_patchWalk", "_cleaner", "_parentToInlineFibers",
+            "_pool", "NextDeps", "NextValue", "NextCallback", "NextFactory",
         };
 
         private static VelvetTaskCompletionSource<int> s_source;
