@@ -126,6 +126,9 @@ namespace Velvet
         private readonly Dictionary<ComponentFiber, FiberBoundaryState> _boundaries = new();
         private ComponentFiber? _owner;
         private bool _held;
+        // Set for a pass that parked: its later slices record with no owner, since discarding the pass takes back
+        // every segment of it.
+        private bool _parked;
         // Where the open segment's renders start in _hooks and _subsumed, which Abandon takes back to.
         private int _hooksAtSegment;
         private int _subsumedAtSegment;
@@ -133,6 +136,10 @@ namespace Velvet
         internal bool IsOpen => _owner != null;
 
         internal bool IsHeld => _held;
+
+        internal bool Records => _owner != null || _parked;
+
+        internal void NotePark() => _parked = true;
 
         // Returns whether this call opened the journal, or a segment of a held one, which makes the caller its owner.
         internal bool TryOpen(ComponentFiber owner)
@@ -185,32 +192,32 @@ namespace Velvet
         // it writes its inputs back itself.
         internal void RecordSubsumed(ComponentFiber fiber, in FiberInputs before)
         {
-            if (_owner == null) return;
+            if (!Records) return;
             _subsumed.Add(new SubsumedRender(fiber, before));
         }
 
         // Called by the setters before the first write of a pass, so the entry is the value the pass found.
         internal void RecordSlots(ComponentFiber fiber)
         {
-            if (_owner == null) return;
+            if (!Records) return;
             if (!_slots.ContainsKey(fiber)) _slots.Add(fiber, (fiber.MountSlotStart, fiber.MountSlotCount));
         }
 
         internal void RecordTrees(ComponentFiber fiber)
         {
-            if (_owner == null) return;
+            if (!Records) return;
             if (!_trees.ContainsKey(fiber)) _trees.Add(fiber, new FiberTrees(fiber.PreviousTree, fiber.PendingOldTree, fiber.OwningPortalPlaceholder));
         }
 
         internal void RecordBoundary(ComponentFiber fiber)
         {
-            if (_owner == null) return;
+            if (!Records) return;
             if (!_boundaries.ContainsKey(fiber)) _boundaries.Add(fiber, FiberBoundaryState.Of(fiber));
         }
 
         internal void RecordShiftedRows(InlineTenancy tenancy)
         {
-            if (_owner == null) return;
+            if (!Records) return;
             _shiftedRows.TryAdd(tenancy, tenancy.ShiftedRows);
         }
 
@@ -261,6 +268,7 @@ namespace Velvet
                 _boundaries.Clear();
                 _owner = null;
                 _held = false;
+            _parked = false;
             }
         }
 
@@ -274,6 +282,7 @@ namespace Velvet
             Abandon();
             Rollback();
             _held = false;
+            _parked = false;
         }
 
         internal void Abandon()

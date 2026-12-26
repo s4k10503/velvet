@@ -1016,7 +1016,17 @@ namespace Velvet
         internal void RecordElementNode(VisualElement element, VNode? node)
         {
             if (node is not (BaseElementNode or ContextProviderNode)) return;
-            ElementNodes[ContentElementOf(element)] = node;
+            var content = ContentElementOf(element);
+            if (ChildListWrites.Undoable)
+            {
+                var had = ElementNodes.TryGetValue(content, out var before);
+                ChildListWrites.OnDiscard(() =>
+                {
+                    if (had) ElementNodes[content] = before!;
+                    else ElementNodes.Remove(content);
+                });
+            }
+            ElementNodes[content] = node;
         }
 
         // The element itself, under the z-layer placeholder and the wrappers that hold its slot.
@@ -2472,6 +2482,7 @@ namespace Velvet
         internal void SuspendPass()
         {
             ChildListWrites.Suspend(Pass);
+            Pass.Journal.NotePark();
             PassSuspended = true;
         }
 

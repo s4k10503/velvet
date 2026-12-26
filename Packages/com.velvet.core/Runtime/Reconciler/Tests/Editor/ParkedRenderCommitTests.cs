@@ -5,8 +5,8 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Pins that a time-sliced transition that parked commits nothing until it has rendered whole, and that another
-    /// render of the same tree completes it first.
+    /// Pins that a time-sliced transition that parked commits nothing until it has rendered whole, and what another
+    /// render does to it: an Urgent update throws it away, a Normal one flushed past the scheduler completes it.
     /// </summary>
     [TestFixture]
     internal sealed class ParkedRenderCommitTests
@@ -88,6 +88,42 @@ namespace Velvet.Tests
 
             // Act
             FiberWorkLoop.FlushState(s_other);
+
+            // Assert — GrownRowCount - 1 in the root: the first row moved into the target
+            Assert.That(Rows(), Is.EqualTo(GrownRowCount - 1));
+        }
+
+        [Test]
+        public void Given_AParkedTransition_When_AnUrgentUpdateIsDrained_Then_TheParkedRenderIsThrownAway()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(AppRender));
+            QueueRowsTransition(mounted);
+            s_rows.FlushStateWithTinyBudgetForTest();
+            s_setOther.Invoke(1);
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
+
+            // Act
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert — -1 where a parked render was left behind
+            Assert.That(s_rows.HasPendingReconcileWorkForTest() ? -1 : Rows(), Is.EqualTo(RowCount));
+        }
+
+        [Test]
+        public void Given_ATransitionAnUrgentUpdateInterrupted_When_TheTransitionTierDrains_Then_TheRowsAreAdded()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(AppRender));
+            QueueRowsTransition(mounted);
+            s_rows.FlushStateWithTinyBudgetForTest();
+            s_setOther.Invoke(1);
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
+            s_rows.DrainTimeSlicedReconcileForTest();
 
             // Assert — GrownRowCount - 1 in the root: the first row moved into the target
             Assert.That(Rows(), Is.EqualTo(GrownRowCount - 1));

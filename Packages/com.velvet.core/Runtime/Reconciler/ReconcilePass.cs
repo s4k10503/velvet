@@ -57,6 +57,11 @@ namespace Velvet
         // what the pass takes off again where it applies.
         internal readonly Dictionary<VisualElement, int> PendingContainers = new();
         internal readonly HashSet<VisualElement> Created = new();
+
+        // Raised once a render of the pass can park, from when what the walk writes outside the ops is recorded in
+        // Undo so that discarding the pass can take it back.
+        internal bool Discardable;
+        internal readonly List<Action> Undo = new();
         // The containers a recorded removal threw out of with its row still in place (ChildListWrites.LiveIndex).
         internal readonly HashSet<VisualElement> Shifted = new();
         // The containers an op was applied to ahead of its recorded place (ChildListWrites.WriteOutOfOrder).

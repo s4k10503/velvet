@@ -196,9 +196,10 @@ namespace Velvet
 
         // Registers the callbacks bracketing each drain that drive the UseStore tearing-guard wave (see
         // _onDrainBegin). Called once by the owning Reconciler.
-        private Action? _completeParkedPass;
+        // Called ahead of a drain's renders with a fiber it renders and whether it holds sync or Urgent work.
+        private Action<ComponentFiber?, bool>? _interruptParkedPass;
 
-        internal void SetParkedPassCompletion(Action complete) => _completeParkedPass = complete;
+        internal void SetParkedPassInterrupt(Action<ComponentFiber?, bool> interrupt) => _interruptParkedPass = interrupt;
 
         internal void SetStoreSnapshotWaveCallbacks(Action onDrainBegin, Action onDrainEnd)
         {
@@ -312,6 +313,8 @@ namespace Velvet
         {
             if (!_parked.Contains(fiber)) _parked.Add(fiber);
         }
+
+        internal void ForgetParkedPass(ComponentFiber fiber) => _parked.Remove(fiber);
 
         internal void NoteSettleRender(ComponentFiber fiber)
         {
@@ -757,17 +760,25 @@ namespace Velvet
             }
         }
 
-        // Whether the drain would render one of these, rather than only move it to the delayed tier or set it aside.
-        private bool RendersAny(List<ComponentFiber> order, bool immediateTier)
+        // Asked for the first fiber the drain would render, rather than only move to the delayed tier or set aside;
+        // an Urgent fiber or sync-lane work anywhere in the drain is asked for ahead of it.
+        private void InterruptFor(List<ComponentFiber> order, bool immediateTier)
         {
+            if (_interruptParkedPass == null) return;
+            ComponentFiber? rendered = null;
+            var urgent = _syncLaneQueued;
             foreach (var fiber in order)
             {
                 if (!fiber.IsDirty) continue;
-                if (!immediateTier) return true;
-                if (HoldsOnlyDelayedTierLanes(fiber)) continue;
-                if (!_holdingDefaultWork || _settleRenders.Contains(fiber)) return true;
+                if (immediateTier)
+                {
+                    if (HoldsOnlyDelayedTierLanes(fiber)) continue;
+                    if (_holdingDefaultWork && !_settleRenders.Contains(fiber)) continue;
+                }
+                urgent |= fiber.LaneQueue.Count > 0 && fiber.LaneQueue.Min == FiberUpdatePriority.Urgent;
+                rendered ??= fiber;
             }
-            return false;
+            if (rendered != null) _interruptParkedPass(rendered, urgent);
         }
 
         private void Drain(List<ComponentFiber> order, HashSet<ComponentFiber>? set, bool immediateTier)
@@ -784,7 +795,7 @@ namespace Velvet
             // (a re-entrant call is blocked by _draining before reaching here) so a nested entry cannot reset
             // the wave mid-flush.
             var openedWave = !_draining;
-            if (openedWave && RendersAny(order, immediateTier)) _completeParkedPass?.Invoke();
+            if (openedWave) InterruptFor(order, immediateTier);
             // Completing it can flush the queue this drain was called for.
             if (order.Count == 0) return;
             if (openedWave) _onDrainBegin?.Invoke();

@@ -133,7 +133,8 @@ namespace Velvet
                 _ctx.BatchScheduler.SetReconcileActiveProbe(() => _ctx.SharedReconcileDepth > 0);
                 _ctx.BatchScheduler.SetIntakeDropCallback(_ctx.DropAllCaptures);
                 _ctx.BatchScheduler.SetPassiveEffectFlush(() => FiberEffects.FlushPendingPassiveEffectsWork(_ctx));
-                _ctx.BatchScheduler.SetParkedPassCompletion(() => FiberWorkLoop.CompleteParkedPass(_ctx));
+                _ctx.BatchScheduler.SetParkedPassInterrupt(
+                    (fiber, urgent) => FiberWorkLoop.InterruptParkedPass(_ctx, fiber, urgent));
                 // Brackets each drain to drive (1) the UseStore tearing guard — pinning is active only inside a
                 // drain, and each drain pass is a wave of its own — and (2) the drain's FiberWave: its renders
                 // record into one pass, which applies once they are done, and their effects commit at drain end
@@ -239,7 +240,7 @@ namespace Velvet
             }
             FiberExecutionContext.Enter(_ctx.BatchScheduler, request, static s =>
             {
-                FiberWorkLoop.CompleteParkedPass(s.Reconciler._ctx);
+                FiberWorkLoop.InterruptParkedPass(s.Reconciler._ctx, urgent: true);
                 s.Reconciler.ReconcileCatching(s.Parent, s.Old, s.New, s.Budget, s.Start, s.Limit);
             });
         }
@@ -264,6 +265,7 @@ namespace Velvet
                 if (!JoinsTheWavesPass()) ChildListWrites.BeginPass();
                 _ctx.RelationalTreeWatch.Watch(parent?.panel);
                 BeginOrJoinPass();
+                if (frameBudgetMs > 0) _ctx.Pass.Discardable = true;
             }
 
             // Put back rather than cleared, and held across FinishTopLevelPass below: that boundary runs
@@ -692,7 +694,7 @@ namespace Velvet
             foreach (var element in created) ElementCleaner.ReturnRolledBackOrphan(element);
         }
 
-        void IReconcilerBridge.CompleteParkedPassForController() => FiberWorkLoop.CompleteParkedPass(_ctx);
+        void IReconcilerBridge.CompleteParkedPassForController() => FiberWorkLoop.InterruptParkedPass(_ctx, urgent: true);
 
         internal void ContinueReconcileWork(double frameBudgetMs)
         {
@@ -726,6 +728,7 @@ namespace Velvet
             {
                 UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A resumed pass ran with no entry on the stack.");
                 BeginOrJoinPass();
+                if (frameBudgetMs > 0) _ctx.Pass.Discardable = true;
             }
 
             // A resume continues the pass an earlier slice suspended, so a setup it queues carries that

@@ -318,7 +318,7 @@ namespace Velvet
             }
             FiberExecutionContext.Enter(scheduler, fiber, static unmounted =>
             {
-                FiberWorkLoop.CompleteParkedPass(unmounted.Reconciler?.Context);
+                FiberWorkLoop.InterruptParkedPass(unmounted.Reconciler?.Context, urgent: true);
                 UnmountWork(unmounted);
             });
         }
@@ -440,7 +440,7 @@ namespace Velvet
             }
             FiberExecutionContext.Enter(scheduler, fiber, static disposed =>
             {
-                FiberWorkLoop.CompleteParkedPass(disposed.Reconciler?.Context);
+                FiberWorkLoop.InterruptParkedPass(disposed.Reconciler?.Context, urgent: true);
                 DisposeWork(disposed);
             });
         }
@@ -805,7 +805,7 @@ namespace Velvet
                 context.RecordSuspenseRender(render);
                 fiber.RenderUndecided = true;
             }
-            else if ((deferReconcile || ownsJournal) && context.Pass.Journal.IsOpen)
+            else if ((deferReconcile || ownsJournal) && context.Pass.Journal.Records)
             {
                 FiberBeginWork.CommitSettledValues(fiber);
                 context.Pass.Journal.RecordHooks(render);

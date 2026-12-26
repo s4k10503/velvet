@@ -722,6 +722,14 @@ namespace Velvet
             if (context.PendingPassiveEffectFiberSet.Add(fiber))
             {
                 context.PendingPassiveEffectFibers.Add(fiber);
+                if (ChildListWrites.Undoable)
+                {
+                    ChildListWrites.OnDiscard(() =>
+                    {
+                        context.PendingPassiveEffectFiberSet.Remove(fiber);
+                        context.PendingPassiveEffectFibers.Remove(fiber);
+                    });
+                }
             }
             ArmPassiveDrain(context);
         }

@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -13,7 +12,7 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Pins that discarding a parked render leaves the reconciler's tables, the fibers registered under them and the
-    /// element tree as they were before it parked. The comparison reads every field by reflection, so a table a later
+    /// element tree as they were before it parked. The comparison reads fields by reflection, so a table a later
     /// change makes the walk write is compared without being named here.
     /// </summary>
     [TestFixture]
@@ -92,11 +91,11 @@ namespace Velvet.Tests
             return V.Label(text: $"cell {value}");
         }
 
-        // One line for each value reachable from the context and the tree, so two readings compare as line sets.
+        // One line for each field of each object reachable from the context and each element of the tree. An object
+        // is named by the same id in both readings and described once, so the order the graph is walked in does not
+        // show in the comparison.
         private sealed class Snapshot
         {
-            private const int MaxDepth = 6;
-
             // Pools and counters that move with any render.
             private static readonly HashSet<string> s_skipped = new() { "BufferPool" };
 
@@ -106,21 +105,27 @@ namespace Velvet.Tests
             internal List<string> Take(ReconcilerContext context, VisualElement root)
             {
                 var lines = new List<string>();
-                var seen = new HashSet<object>(ReferenceComparer.Instance);
-                Describe("ctx", context, 0, seen, lines);
+                var reading = new Reading();
+                reading.Add(context, Id(context));
+                while (reading.Pending.Count > 0) Describe(reading.Pending.Dequeue(), reading, lines);
                 Tree("tree", root, lines);
                 return lines;
             }
 
             internal static string Difference(List<string> before, List<string> after)
             {
+                var left = new Dictionary<string, int>();
+                foreach (var line in before) left[line] = left.TryGetValue(line, out var count) ? count + 1 : 1;
                 var text = new StringBuilder();
-                var left = before.ToList();
                 foreach (var line in after)
                 {
-                    if (!left.Remove(line)) text.Append("\n+ ").Append(line);
+                    if (left.TryGetValue(line, out var count) && count > 0) left[line] = count - 1;
+                    else text.Append("\n+ ").Append(line);
                 }
-                foreach (var line in left) text.Append("\n- ").Append(line);
+                foreach (var (line, count) in left)
+                {
+                    for (var i = 0; i < count; i++) text.Append("\n- ").Append(line);
+                }
                 return text.ToString();
             }
 
@@ -134,47 +139,29 @@ namespace Velvet.Tests
                 for (var i = 0; i < element.hierarchy.childCount; i++) Tree($"{path}/{i}", element.hierarchy[i], lines);
             }
 
-            private void Describe(string path, object value, int depth, HashSet<object> seen, List<string> lines)
+            private void Describe(object target, Reading reading, List<string> lines)
             {
-                if (value == null)
+                var name = Id(target);
+                if (target is IEnumerable items)
                 {
-                    lines.Add($"{path} = null");
+                    DescribeItems(name, items, reading, lines);
                     return;
                 }
-                var type = value.GetType();
-                if (type.IsPrimitive || type.IsEnum || value is string || value is decimal)
+                for (var type = target.GetType(); type != null && type != typeof(object); type = type.BaseType)
                 {
-                    lines.Add($"{path} = {value}");
-                    return;
+                    foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public
+                        | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                    {
+                        var member = field.Name.StartsWith("<", StringComparison.Ordinal)
+                            ? field.Name.Substring(1, field.Name.IndexOf('>') - 1)
+                            : field.Name;
+                        if (s_skipped.Contains(member)) continue;
+                        lines.Add($"{name}.{member} = {Value(field.GetValue(target), reading)}");
+                    }
                 }
-                if (value is VisualElement || value is Delegate || value is UnityEngine.Object || depth >= MaxDepth)
-                {
-                    lines.Add($"{path} = {Id(value)}");
-                    return;
-                }
-                if (!type.IsValueType && !seen.Add(value))
-                {
-                    lines.Add($"{path} = seen {Id(value)}");
-                    return;
-                }
-                if (value is IEnumerable enumerable)
-                {
-                    DescribeItems(path, enumerable, depth, seen, lines);
-                    return;
-                }
-                if (type.Assembly != typeof(ReconcilerContext).Assembly && !IsTuple(type))
-                {
-                    lines.Add($"{path} = {Id(value)}");
-                    return;
-                }
-                if (!type.IsValueType) lines.Add($"{path} = {Id(value)}");
-                DescribeFields(path, value, depth, seen, lines);
             }
 
-            private static bool IsTuple(Type type)
-                => type.IsGenericType && type.FullName.StartsWith("System.ValueTuple", StringComparison.Ordinal);
-
-            private void DescribeItems(string path, IEnumerable items, int depth, HashSet<object> seen, List<string> lines)
+            private void DescribeItems(string name, IEnumerable items, Reading reading, List<string> lines)
             {
                 var read = new List<object>();
                 try
@@ -184,48 +171,67 @@ namespace Velvet.Tests
                 catch (NullReferenceException)
                 {
                     // A struct view over an array that was never made has no items to read.
-                    lines.Add($"{path} = empty view");
+                    lines.Add($"{name} = empty view");
                     return;
                 }
-                foreach (var item in read)
+                var ordered = items is IList;
+                for (var i = 0; i < read.Count; i++)
                 {
-                    var type = item?.GetType();
-                    var key = type is { IsGenericType: true } && type.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)
-                        ? type.GetProperty("Key").GetValue(item) : null;
-                    Describe(key != null ? $"{path}[{Name(key)}]" : $"{path}[]",
-                        key != null ? type.GetProperty("Value").GetValue(item) : item,
-                        depth + 1, seen, lines);
+                    var place = ordered ? i.ToString() : "";
+                    lines.Add($"{name}[{place}] = {Value(read[i], reading)}");
                 }
-                lines.Add($"{path}.count = {read.Count}");
             }
 
-            private void DescribeFields(string path, object value, int depth, HashSet<object> seen, List<string> lines)
+            // The text a value compares by; an object with fields or items of its own is queued to be described.
+            private string Value(object value, Reading reading)
             {
-                for (var declaring = value.GetType(); declaring != null && declaring != typeof(object); declaring = declaring.BaseType)
+                if (value == null) return "null";
+                var type = value.GetType();
+                if (type.IsPrimitive || type.IsEnum || value is string || value is decimal) return value.ToString();
+                if (value is VisualElement || value is Delegate || value is UnityEngine.Object) return Id(value);
+                if (type.IsValueType) return Struct(value, reading);
+                if (value is IEnumerable || type.Assembly == typeof(ReconcilerContext).Assembly)
                 {
-                    foreach (var field in declaring.GetFields(BindingFlags.Instance | BindingFlags.Public
-                        | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                    reading.Add(value, Id(value));
+                }
+                return Id(value);
+            }
+
+            private string Struct(object value, Reading reading)
+            {
+                var type = value.GetType();
+                var text = new StringBuilder("(");
+                if (value is IEnumerable items)
+                {
+                    try
                     {
-                        var name = field.Name.StartsWith("<", StringComparison.Ordinal)
-                            ? field.Name.Substring(1, field.Name.IndexOf('>') - 1)
-                            : field.Name;
-                        if (s_skipped.Contains(name)) continue;
-                        Describe($"{path}.{name}", field.GetValue(value), depth + 1, seen, lines);
+                        foreach (var item in items) text.Append(Value(item, reading)).Append(';');
+                    }
+                    catch (NullReferenceException)
+                    {
+                        text.Append("empty view");
                     }
                 }
+                else
+                {
+                    foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+                    {
+                        text.Append(Value(field.GetValue(value), reading)).Append(';');
+                    }
+                }
+                return text.Append(')').ToString();
             }
 
-            private string Name(object key)
-                => key.GetType().IsPrimitive || key is string || key.GetType().IsEnum ? key.ToString()
-                    : key.GetType().IsValueType ? key.ToString() : Id(key);
-
-            private sealed class ReferenceComparer : IEqualityComparer<object>
+            private sealed class Reading
             {
-                internal static readonly ReferenceComparer Instance = new();
+                private readonly HashSet<string> _queued = new();
 
-                public new bool Equals(object x, object y) => ReferenceEquals(x, y);
+                internal Queue<object> Pending { get; } = new();
 
-                public int GetHashCode(object obj) => RuntimeHelpers.GetHashCode(obj);
+                internal void Add(object target, string id)
+                {
+                    if (_queued.Add(id)) Pending.Enqueue(target);
+                }
             }
         }
     }

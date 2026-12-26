@@ -428,6 +428,14 @@ namespace Velvet
                 }
                 tenancy.Fibers.Add(fiber);
             }
+            // A discarded pass mounted it for nothing: none of its effects ran.
+            if (ChildListWrites.Undoable)
+            {
+                ChildListWrites.OnDiscard(() =>
+                {
+                    if (!fiber.IsDisposed) DisposeFiberInternal(fiber);
+                });
+            }
             // Top-level inline fibers (root components mounted with no enclosing component fiber)
             // have parentFiber == null. They are disposed via the reconcile orphan sweep and the
             // registry's full Dispose, not via parent-fiber cascade, so they are not grouped here.
@@ -830,6 +838,12 @@ namespace Velvet
         // fiber disposed by an earlier one's cascade is skipped.
         internal void DisposeTogether(List<ComponentFiber> doomed)
         {
+            // A walk whose pass can still be discarded deletes nothing yet.
+            if (ChildListWrites.Undoable)
+            {
+                ChildListWrites.RecordWrite(() => DisposeTogether(doomed));
+                return;
+            }
             ComponentFiber.BeginDeletion(doomed);
             if (ChildListWrites.IsApplying)
             {

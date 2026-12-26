@@ -936,6 +936,11 @@ namespace Velvet
             first?.Throw();
         }
 
+        // True while a walk's writes outside the ops have to be taken back if the pass is discarded.
+        internal static bool Undoable => s_current is { Recording: true, Applying: false, Discardable: true };
+
+        internal static void OnDiscard(Action undo) => s_current!.Undo.Add(undo);
+
         // Lets go of what the pass recorded, applied or not.
         private static void Forget(ReconcilePass pass)
         {
@@ -954,6 +959,8 @@ namespace Velvet
             pass.Segments.Clear();
             pass.Owners.Clear();
             pass.Ops.Clear();
+            pass.Undo.Clear();
+            pass.Discardable = false;
             pass.Patches.Clear();
             pass.PendingParent.Clear();
             pass.Shifted.Clear();

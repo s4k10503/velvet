@@ -462,7 +462,7 @@ namespace Velvet
             if (scheduler != null && FiberExecutionContext.Threw(scheduler)) return;
             FiberExecutionContext.Enter(scheduler, (Fiber: fiber, Budget: timeSlicedBudgetMs), static state =>
             {
-                if (state.Fiber.IsDirty) CompleteParkedPass(state.Fiber.Reconciler?.Context);
+                if (state.Fiber.IsDirty) InterruptParkedPass(state.Fiber.Reconciler?.Context, state.Fiber);
                 FlushStateWork(state.Fiber, state.Budget, opensWave: true);
             });
         }
@@ -930,6 +930,29 @@ namespace Velvet
             }
         }
 
+        // React's getNextLanes: a sync or Urgent update interrupts the render in progress, as does a transition of
+        // a component that render is rendering, and the render is thrown away; anything else waits for it to commit.
+        internal static void InterruptParkedPass(ReconcilerContext? context, ComponentFiber? incoming = null,
+            bool urgent = false)
+        {
+            if (context is not { PassSuspended: true, CompletingParkedPass: false, SharedReconcileDepth: 0 }) return;
+            if (urgent || (incoming != null && Interrupts(context, incoming))) DiscardParkedPass(context);
+            else CompleteParkedPass(context);
+        }
+
+        private static bool Interrupts(ReconcilerContext context, ComponentFiber incoming)
+        {
+            var lanes = incoming.LaneQueue;
+            if (lanes.Count == 0) return false;
+            if (lanes.Min == FiberUpdatePriority.Urgent) return true;
+            if (!lanes.Contains(FiberUpdatePriority.Transition)) return false;
+            foreach (var parked in context.ParkedRenders)
+            {
+                if (ReferenceEquals(parked.Owner, incoming) && parked.HasPendingWork) return true;
+            }
+            return false;
+        }
+
         // Renders what is left of the parked renders without time slicing and commits their pass, ahead of another
         // render of the context. A render that cannot resume (suspended or hidden) has what it recorded committed
         // as it stands.
@@ -983,6 +1006,11 @@ namespace Velvet
                     interrupted.Add(fiber);
                 }
             }
+            // Newest first, so a place written twice ends at what it held before the first.
+            for (var i = pass.Undo.Count - 1; i >= 0; i--) pass.Undo[i]();
+            foreach (var fiber in interrupted) context.BatchScheduler.ForgetParkedPass(fiber);
+            context.DeferredInlineLayoutEffectFibers.Clear();
+            context.PendingZLayerResorts.Clear();
             var created = new HashSet<UnityEngine.UIElements.VisualElement>();
             foreach (var reconciler in parked) reconciler.DiscardParkedDiff(created);
             created.UnionWith(ChildListWrites.Abandon(pass));
