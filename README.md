@@ -25,7 +25,7 @@ with it. React turned that around on the web, and Velvet does the same here: sta
 <details>
 <summary><b>The same screen, written both ways</b></summary>
 
-Written against the elements, every change to the data needs code that updates the screen to match:
+Against the elements, every change to the data needs code that updates the screen to match:
 
 ```csharp
 void OnItemAdded(Item item)
@@ -44,8 +44,7 @@ void OnItemRemoved(string id)
 }
 ```
 
-In Velvet the same screen is one function of the state. Adding, removing and reordering items still
-change the store, but need no screen code of their own:
+In Velvet the screen is one function, and changing the store is all an update takes:
 
 ```csharp
 [Component]
@@ -62,24 +61,18 @@ public static VNode Render()
 
 ### Coming from MVP or MVVM
 
-MVP and MVVM divide the code around a screen that exists separately from its state, so part of that
-code carries the state across. A component's output is computed from the state, so that part goes
-away. The rest of what they are good at still applies.
+Part of the code in these patterns carries state to a screen that exists separately from it. A
+component's output is computed from the state, so that part goes away. Rules that are not about the
+screen still belong in plain C# classes and stores.
 
 <details>
-<summary><b>What each part becomes, and Rx with it</b></summary>
+<summary><b>What each part becomes</b></summary>
 
 | Today | In Velvet |
 |---|---|
 | **MVP** — a Presenter writes each change into the View | The component returns what the View should be |
-| **MVVM** — bindings, change notification and value converters connect the View to a ViewModel | The component reads the state, and a C# expression formats it |
-
-The separation is still worth having. Keep rules that are not about the screen in plain C# classes and
-stores, where they can be tested without a UI.
-
-**Rx is a library rather than a pattern**, and it can do the carrying in both MVP and MVVM: the UI
-subscribes to a value and disposes of the subscription later. `UseState` and `UseStore` cover that
-use, and `UseStore` unsubscribes when the component unmounts.
+| **MVVM** — bindings, change notification and value converters | The component reads the state, and a C# expression formats it |
+| **Rx, in either one** — the UI subscribes to values and disposes of the subscriptions | `UseState` and `UseStore`, which unsubscribes when the component unmounts |
 
 </details>
 
@@ -95,8 +88,8 @@ desync bugs, Velvet is for you:
   match, instead of hand-patching elements on every change.
 - **Anyone burned by CSS rot**: utility-first styling means no USS to author — no class-name,
   scoping, or specificity-cascade problems to manage.
-- **Anyone assembling the rest by hand**: routing, enter and exit animation, cached queries, and editor
-  windows for previewing and inspecting components come with Velvet.
+- **Anyone assembling the rest by hand**: routing, enter and exit animation, cached queries and
+  preview tooling are included.
 
 Velvet mounts onto any `VisualElement`, so you can adopt it one screen at a time.
 
