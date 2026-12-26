@@ -37,6 +37,10 @@ namespace Velvet
 
         internal static bool IsHidden(VisualElement element) => s_hidden.TryGetValue(element, out _);
 
+        // As the walk under way leaves it, which the commit has still to write.
+        internal static bool IsHiddenInTheWalk(VisualElement element)
+            => ChildListWrites.HideDecided(element) ?? IsHidden(element);
+
         internal static bool IsAtOrUnderHidden(VisualElement? element)
         {
             for (var ve = element; ve != null; ve = ChildListWrites.ParentOf(ve))
@@ -50,7 +54,7 @@ namespace Velvet
         {
             for (var ve = element; ve != null; ve = ChildListWrites.ParentOf(ve))
             {
-                if (IsHidden(ve)) return ve;
+                if (IsHiddenInTheWalk(ve)) return ve;
             }
             return null;
         }

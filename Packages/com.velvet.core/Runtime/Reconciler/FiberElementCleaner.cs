@@ -43,10 +43,7 @@ namespace Velvet
         // Kept out of RemoveElement, whose every call would otherwise build this closure.
         private void RecordTeardownOfRemovedRow(VisualElement element, VisualElement poolable, DeletionPlan? plan)
         {
-            // Marked where the deletion is decided, so no render queued behind it runs a fiber that is leaving.
-            List<ComponentFiber>? leaving = null;
-            _ctx.ComponentRegistry.CollectFibersIn(element, ref leaving);
-            if (leaving != null) ComponentFiber.BeginDeletion(leaving);
+            MarkFibersLeaving(element);
             ChildListWrites.RecordWrite(() =>
             {
                 using var tearingDown = ChildListWrites.TearingDown();
@@ -54,6 +51,35 @@ namespace Velvet
                 CleanupElement(element, element.panel, discarded, plan);
                 ReturnOccupantToPool(element, poolable);
             });
+        }
+
+        // The release of a VirtualList's row, whose removal the list makes itself.
+        internal void CleanupListRow(VisualElement row)
+        {
+            if (!ChildListWrites.Undoable || ChildListWrites.IsCreatedByThePass(row))
+            {
+                CleanupElement(row);
+                return;
+            }
+            RecordTeardownOfListRow(row);
+        }
+
+        private void RecordTeardownOfListRow(VisualElement row)
+        {
+            MarkFibersLeaving(row);
+            ChildListWrites.RecordWrite(() =>
+            {
+                using var tearingDown = ChildListWrites.TearingDown();
+                CleanupElement(row);
+            });
+        }
+
+        // Marked where the deletion is decided, so no render queued behind it runs a fiber that is leaving.
+        private void MarkFibersLeaving(VisualElement element)
+        {
+            List<ComponentFiber>? leaving = null;
+            _ctx.ComponentRegistry.CollectFibersIn(element, ref leaving);
+            if (leaving != null) ComponentFiber.BeginDeletion(leaving);
         }
 
         // What a removal that a Teardown runs later reads now: the occupant its pool return hands back and the root a

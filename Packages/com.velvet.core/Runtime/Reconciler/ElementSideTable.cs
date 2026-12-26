@@ -69,11 +69,15 @@ namespace Velvet
     // A dictionary keyed by element that tells the ElementSideTables it is enrolled in of each element it takes in or
     // gives up, so that no write site can leave an entry the sweep does not know of. A table enrolled nowhere is a
     // dictionary alone.
-    internal sealed class ElementSideTable<TValue> : IElementSideTable, IReadOnlyDictionary<VisualElement, TValue>, IDictionary
+    internal sealed class ElementSideTable<TValue> : IElementSideTable, IWalkLogged<VisualElement, TValue>,
+        IReadOnlyDictionary<VisualElement, TValue>, IDictionary
     {
         private readonly Dictionary<VisualElement, TValue> _map = new();
+        private readonly WalkLog<VisualElement, TValue> _log;
         private ElementSideTables? _owner;
         private ulong _bit;
+
+        internal ElementSideTable() => _log = new WalkLog<VisualElement, TValue>(this);
 
         public int Count => _map.Count;
 
@@ -86,22 +90,28 @@ namespace Velvet
             get => _map[element];
             set
             {
-                var count = _map.Count;
-                _map[element] = value;
-                if (_map.Count != count) _owner?.Mark(element, _bit);
+                _log.Writing(element);
+                Put(element, value);
+                _log.Wrote(element);
             }
+        }
+
+        private void Put(VisualElement element, TValue value)
+        {
+            var count = _map.Count;
+            _map[element] = value;
+            if (_map.Count != count) _owner?.Mark(element, _bit);
         }
 
         public void Add(VisualElement element, TValue value)
         {
-            _map.Add(element, value);
-            _owner?.Mark(element, _bit);
+            if (!TryAdd(element, value)) throw new ArgumentException("the element has an entry already", nameof(element));
         }
 
         public bool TryAdd(VisualElement element, TValue value)
         {
-            if (!_map.TryAdd(element, value)) return false;
-            _owner?.Mark(element, _bit);
+            if (_map.ContainsKey(element)) return false;
+            this[element] = value;
             return true;
         }
 
@@ -109,9 +119,25 @@ namespace Velvet
 
         public bool Remove(VisualElement element, out TValue value)
         {
-            if (!_map.Remove(element, out value!)) return false;
+            if (!_map.ContainsKey(element))
+            {
+                value = default!;
+                return false;
+            }
+            _log.Writing(element);
+            _map.Remove(element, out value!);
             _owner?.Unmark(element, _bit);
+            _log.Wrote(element);
             return true;
+        }
+
+        bool IWalkLogged<VisualElement, TValue>.Read(VisualElement element, out TValue value)
+            => _map.TryGetValue(element, out value!);
+
+        void IWalkLogged<VisualElement, TValue>.Write(VisualElement element, bool has, TValue value)
+        {
+            if (has) Put(element, value);
+            else if (_map.Remove(element)) _owner?.Unmark(element, _bit);
         }
 
         public void Clear()
@@ -135,7 +161,12 @@ namespace Velvet
             _bit = bit;
         }
 
-        void IElementSideTable.Drop(VisualElement element) => _map.Remove(element);
+        void IElementSideTable.Drop(VisualElement element)
+        {
+            _log.Writing(element);
+            _map.Remove(element);
+            _log.Wrote(element);
+        }
 
         void IElementSideTable.DropAll() => _map.Clear();
 

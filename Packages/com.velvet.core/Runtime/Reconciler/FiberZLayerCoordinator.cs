@@ -398,6 +398,7 @@ namespace Velvet
             {
                 return;
             }
+            if (ChildListWrites.Undoable) ChildListWrites.OnDiscard(() => Rehome(ctx, newReal, oldReal));
             var anchor = AnchorOf(oldReal);
             Hold(newReal, held.Role, held.Partner, held.Slot);
             Release(oldReal);

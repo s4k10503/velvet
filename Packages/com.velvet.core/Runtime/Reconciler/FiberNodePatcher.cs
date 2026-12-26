@@ -95,12 +95,9 @@ namespace Velvet
         {
             internal string[] AppliedOld;
             internal string[] AppliedNew;
-            internal string[] SyncOld;
-            internal string[] SyncNew;
             internal string[] OldVariantClasses;
             internal string[] NewVariantClasses;
             internal StyleTransitionConfig? PlayedTransition;
-            internal Action? OnSwap;
             internal float ExtraDelaySec;
             internal float ClaimWaitSec;
             internal MotionPlayback? Playback;
@@ -740,7 +737,8 @@ namespace Velvet
                     _ctx.StyleAnimationScheduler.LandNamedProperties(patch.Element, motion.NewVariantClasses,
                         motion.PlayedTransition, motion.ExtraDelaySec);
                 }
-                PatchBaseElementWrites(patch.Element, oldMotion, newMotion, motion.SyncOld, motion.SyncNew);
+                var (syncOld, syncNew) = ResolveInlineHold(patch.Element, newMotion.ClassNames, motion);
+                PatchBaseElementWrites(patch.Element, oldMotion, newMotion, syncOld, syncNew);
                 return;
             }
             if (patch.NewNode is ElementNode newElement)
@@ -912,31 +910,13 @@ namespace Velvet
             var appliedOld = old.Merged;
             var oldVariantClasses = old.VariantClasses;
             // A staged half's landing of the running play's named properties waits for its recorded first half, which
-            // CommitPre replays ahead of the class sync it times. A Motion of a presence child that returns from an
-            // exit is not staged: the walk cancels that exit once the child is patched, and a swap starting at the
-            // commit would come behind the cancel.
-            patch.Staged = !_ctx.PresenceChildReturns && ChildListWrites.StagesPatch(element);
+            // CommitPre replays ahead of the class sync it times.
+            patch.Staged = ChildListWrites.StagesPatch(element);
             LandHeldUnlessStaged(patch);
             if (playedTransition != null && !patch.Staged)
             {
                 _ctx.StyleAnimationScheduler.LandNamedProperties(element, newVariantClasses, playedTransition,
                     extraDelaySec);
-            }
-            var (syncOld, syncNew, onSwap) = ResolveInlineHold(element, newNode.ClassNames,
-                new MotionAppliedClassSet(appliedOld, oldVariantClasses),
-                new MotionAppliedClassSet(appliedNew, newVariantClasses), playedTransition, extraDelaySec);
-            if (onSwap != null && patch.Staged)
-            {
-                // A patch that creates an inline hold keeps the immediate path. The landing deferred above runs here
-                // instead; it reads the pending-enter state the hold resolution only reads too, and writes values the
-                // hold's class arrays do not depend on, so the swap of their order is inert.
-                patch.Staged = false;
-                _ctx.HeldPatches.Land(element);
-                if (playedTransition != null)
-                {
-                    _ctx.StyleAnimationScheduler.LandNamedProperties(element, newVariantClasses,
-                        playedTransition, extraDelaySec);
-                }
             }
             // Keep an entry only while a variant is applied; drop it when a variant→no-variant transition happens
             // (the diff above still uses the stored old classes to REMOVE the now-stale variant utilities).
@@ -986,13 +966,17 @@ namespace Velvet
                 : null;
             patch.Motion = new MotionSelfPatch
             {
-                AppliedOld = appliedOld, AppliedNew = appliedNew, SyncOld = syncOld, SyncNew = syncNew,
+                AppliedOld = appliedOld, AppliedNew = appliedNew,
                 OldVariantClasses = oldVariantClasses, NewVariantClasses = newVariantClasses,
-                PlayedTransition = playedTransition, OnSwap = onSwap,
+                PlayedTransition = playedTransition,
                 ExtraDelaySec = extraDelaySec, ClaimWaitSec = claimWaitSec, Playback = playback,
                 Ambient = ambientOrchestration, ChildOrchestration = childOrchestration,
                 ChildLabel = childLabel, InitialLabel = initialLabel,
             };
+            // The hold is read and written with the class sync it decides, at the commit where the patch is staged.
+            var (syncOld, syncNew) = patch.Staged
+                ? (appliedOld, appliedNew)
+                : ResolveInlineHold(element, newNode.ClassNames, patch.Motion);
             PatchBaseElement(ref patch, oldNode, newNode, syncOld, syncNew);
         }
 
@@ -1057,8 +1041,10 @@ namespace Velvet
             {
                 if (playedTransition != null)
                 {
+                    // A label change leaves no hold but the one ResolveInlineHold made for this swap.
+                    var onSwap = _ctx.MotionHeldInline.GetValueOrDefault(element)?.Release;
                     _ctx.StyleAnimationScheduler.PlayVariantEnter(element, oldVariantClasses, newVariantClasses,
-                        playedTransition, onComplete: null, additionalDelaySec: playDelaySec, onSwap: motion.OnSwap,
+                        playedTransition, onComplete: null, additionalDelaySec: playDelaySec, onSwap: onSwap,
                         appliedClasses: appliedNew, playback: motion.Playback,
                         waitSec: motion.ClaimWaitSec + playDelaySec - extraDelaySec, fromShown: true);
                 }
@@ -1181,7 +1167,8 @@ namespace Velvet
                 ? swapTransition ?? StyleTransitionConfig.None
                 : null;
 
-        // The class sets the class-driven sync diffs this render, and the onSwap that writes what it holds back.
+        // The class sets the class-driven sync diffs this render, leaving the hold whose release writes what the sync holds
+        // back.
         // A tween swap's inline-resolved pose tokens are held until the swap: an inline style write animates on
         // the transition the element carries at the moment of the write (InlineStyleTransitionTimingTests pins
         // that), and the swap's transition is written only by the play after this sync, so a pose written here
@@ -1189,15 +1176,13 @@ namespace Velvet
         // rather than moved behind a transition written ahead of them, so they land at the swap itself: with
         // the pose's USS classes, and in the stagger slot, which delays the swap and not the transition. The
         // enters hold the same way (HoldInlineForEnter) and the exit writes at its swap too (PlanInlineExit).
-        // swapTransition is null when no swap plays this render; extraDelaySec is the stagger the swap is played with.
-        private (string[] syncOld, string[] syncNew, Action? onSwap) ResolveInlineHold(VisualElement element,
-            string[]? baseClasses, MotionAppliedClassSet previous, MotionAppliedClassSet next,
-            StyleTransitionConfig? swapTransition, float extraDelaySec)
+        private (string[] syncOld, string[] syncNew) ResolveInlineHold(VisualElement element, string[]? baseClasses,
+            in MotionSelfPatch motion)
         {
-            var oldVariantClasses = previous.VariantClasses;
-            var newVariantClasses = next.VariantClasses;
-            var appliedNew = next.Merged;
-            var syncOld = previous.Merged;
+            var oldVariantClasses = motion.OldVariantClasses;
+            var newVariantClasses = motion.NewVariantClasses;
+            var appliedNew = motion.AppliedNew;
+            var syncOld = motion.AppliedOld;
             MotionHeldInline? kept = null;
             if (_ctx.MotionHeldInline.Remove(element, out var hold))
             {
@@ -1210,24 +1195,26 @@ namespace Velvet
                 }
             }
 
-            if (swapTransition != null && StyleAnimationScheduler.RunsOnSwap(swapTransition, extraDelaySec))
+            if (motion.PlayedTransition != null
+                && StyleAnimationScheduler.RunsOnSwap(motion.PlayedTransition, motion.ExtraDelaySec))
             {
                 // The pose this swap starts from, not a hold's HeldTokens: where this swap interrupts one that
                 // had not swapped, that pose was never written, and this sync writes it so the new swap starts
                 // there, as the class path's cancel restores the interrupted pose's classes.
-                var created = TryHoldInline(element, baseClasses, oldVariantClasses, next);
-                return (syncOld, created?.Applied ?? appliedNew, created?.Release);
+                var created = TryHoldInline(element, baseClasses, oldVariantClasses,
+                    new MotionAppliedClassSet(appliedNew, newVariantClasses));
+                return (syncOld, created?.Applied ?? appliedNew);
             }
             if (kept == null)
             {
-                return (syncOld, appliedNew, null);
+                return (syncOld, appliedNew);
             }
 
             kept.Applied = ComposeWithHeldTokens(baseClasses ?? Array.Empty<string>(), newVariantClasses,
                 kept.HeldTokens);
             kept.Target = appliedNew;
             _ctx.MotionHeldInline[element] = kept;
-            return (syncOld, kept.Applied, null);
+            return (syncOld, kept.Applied);
         }
 
         // Registers a hold keeping fromVariantClasses' inline-resolved tokens in place of target's, or returns

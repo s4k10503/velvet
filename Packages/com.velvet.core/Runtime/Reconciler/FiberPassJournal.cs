@@ -137,6 +137,9 @@ namespace Velvet
         private readonly Dictionary<ComponentFiber, Action> _catches = new();
         // The fibers with nothing pending but what a context value the pass rendered asked of them, which goes with it.
         private readonly HashSet<ComponentFiber> _contextMarks = new();
+        // What a component's body did that is neither hook state nor an op: what to run where the pass is kept, and what
+        // to run where it is given up.
+        private readonly List<(Action? Kept, Action? GivenUp)> _bodyWrites = new();
         // The first report of a catch a held journal can take back (ReconcilerContext.PendingCaughtErrorReports).
         private long _firstCatch;
         private ComponentFiber? _owner;
@@ -244,6 +247,14 @@ namespace Velvet
             if (FiberWorkLoop.IsRenderingTransitionLane) _transitionRenders.Add(fiber);
         }
 
+        // Whether the write is recorded; the caller makes it at once where it is not.
+        internal bool RecordBodyWrite(Action? kept, Action? givenUp)
+        {
+            if (!_held && !_parked) return false;
+            _bodyWrites.Add((kept, givenUp));
+            return true;
+        }
+
         // Taken before a wave's render takes the lanes, which is ahead of the segment that render opens.
         internal void RecordLanes(ComponentFiber fiber) => RecordLanes(fiber, FiberLanesBefore.Of(fiber));
 
@@ -279,6 +290,8 @@ namespace Velvet
         // Puts back what the pass wrote on the fiber side.
         private void Rollback()
         {
+            for (var i = _bodyWrites.Count - 1; i >= 0; i--) _bodyWrites[i].GivenUp?.Invoke();
+            _bodyWrites.Clear();
             foreach (var (fiber, restore) in _renders)
             {
                 if (fiber.IsDisposed || !fiber.IsMounted) continue;
@@ -329,9 +342,11 @@ namespace Velvet
                 {
                     fiber.Reconciler?.Context.CarriedReads.DropUnclaimed(fiber, _transitionRenders.Contains(fiber));
                 }
+                foreach (var (kept, _) in _bodyWrites) kept?.Invoke();
             }
             finally
             {
+                _bodyWrites.Clear();
                 _hooks.Clear();
                 Unindex();
                 _subsumed.Clear();

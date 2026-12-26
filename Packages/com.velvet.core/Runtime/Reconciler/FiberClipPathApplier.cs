@@ -189,6 +189,7 @@ namespace Velvet
                 element.RegisterCallback(binding.OnGeometry);
             }
 
+            if (live && ChildListWrites.Undoable) UnwrapOnDiscard(element, binding);
             _ctx.ClipPathBindings[element] = binding;
             _ctx.WrapperToInnerMap[wrapper] = element;
             if (live) _ctx.HostCommit.WriteAtCommit(element, () => ClipPathLayoutBox.Adopt(element, binding));
@@ -199,6 +200,17 @@ namespace Velvet
             if (!correction) SyncClipPathGeometry(element, binding);
             return wrapper;
         }
+
+        // The wrapper leaves the map ahead of the release of what the pass created, which reads an element in the map
+        // as holding an inner to release with it.
+        private void UnwrapOnDiscard(VisualElement element, ClipPathBinding binding)
+            => ChildListWrites.OnDiscard(() =>
+            {
+                if (binding.OnGeometry != null) element.UnregisterCallback(binding.OnGeometry);
+                binding.DisposeImage();
+                _ctx.ClipPathBindings.Remove(element);
+                _ctx.WrapperToInnerMap.Remove(binding.Wrapper);
+            });
 
         // Wraps an already-mounted element in place, inserting the wrapper at the element's slot.
         private void WrapClipPathInPlace(VisualElement element, ClipPathSpec? spec, bool correction = false)
@@ -248,6 +260,7 @@ namespace Velvet
             if (binding.OnGeometry != null)
             {
                 element.UnregisterCallback(binding.OnGeometry);
+                if (ChildListWrites.Undoable) ChildListWrites.OnDiscard(() => element.RegisterCallback(binding.OnGeometry));
             }
             _ctx.ClipPathBindings.Remove(element);
             _ctx.WrapperToInnerMap.Remove(wrapper);

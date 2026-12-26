@@ -42,7 +42,7 @@ namespace Velvet
     // each target is kept beside them so PortalSlotTracker.RowsBehindRanges does not read every range per question. A
     // write that moves an end up keeps it, and one that takes the last end down, or moves its range to another target,
     // leaves the target's end to be read again from the target's ranges on the next question.
-    internal sealed class PortalRangeStore : IEnumerable<KeyValuePair<VisualElement, PortalSlotInfo>>
+    internal sealed class PortalRangeStore : IWalkLog, IEnumerable<KeyValuePair<VisualElement, PortalSlotInfo>>
     {
         // A recorded range: Start is its SlotStart less the Offset of the target it is listed on, and Info's own
         // SlotStart is not read.
@@ -76,6 +76,42 @@ namespace Velvet
         private readonly List<Entry> _ties = new();
         private long _recorded;
 
+        // The ranges as they were where the pass under way came to write one first, and what each target had grown by.
+        private readonly List<(VisualElement Placeholder, PortalSlotInfo Info, long RecordedAt)> _before = new();
+        private readonly List<(VisualElement Target, int By)> _growthBefore = new();
+        private ReconcilePass? _pass;
+
+        private void Writing()
+        {
+            if (_pass != null || ChildListWrites.UndoablePass is not { } recording) return;
+            _pass = recording;
+            recording.Logs.Add(this);
+            foreach (var (placeholder, entry) in _map) _before.Add((placeholder, Read(entry), _recordedAt[placeholder]));
+            foreach (var (target, by) in _growth) _growthBefore.Add((target, by));
+        }
+
+        public void Restore()
+        {
+            _map.Clear();
+            _rangesOn.Clear();
+            _growth.Clear();
+            _recordedAt.Clear();
+            foreach (var (placeholder, info, recordedAt) in _before)
+            {
+                this[placeholder] = info;
+                _recordedAt[placeholder] = recordedAt;
+            }
+            foreach (var (target, by) in _growthBefore) _growth[target] = by;
+            Forget();
+        }
+
+        public void Forget()
+        {
+            _before.Clear();
+            _growthBefore.Clear();
+            _pass = null;
+        }
+
         public int Count => _map.Count;
 
         public Dictionary<VisualElement, Entry>.KeyCollection Keys => _map.Keys;
@@ -107,6 +143,7 @@ namespace Velvet
             get => Read(_map[placeholder]);
             set
             {
+                Writing();
                 if (_map.TryGetValue(placeholder, out var entry))
                 {
                     var old = Read(entry);
@@ -142,6 +179,7 @@ namespace Velvet
         public bool Remove(VisualElement placeholder)
         {
             if (!_map.TryGetValue(placeholder, out var entry)) return false;
+            Writing();
             Leave(entry.On, Read(entry), default);
             Detach(entry);
             _recordedAt.Remove(placeholder);
@@ -173,7 +211,9 @@ namespace Velvet
 
         internal void AddGrowth(VisualElement target, int by)
         {
-            if (_rangesOn.ContainsKey(target)) _growth[target] = _growth.GetValueOrDefault(target) + by;
+            if (!_rangesOn.ContainsKey(target)) return;
+            Writing();
+            _growth[target] = _growth.GetValueOrDefault(target) + by;
         }
 
         // What a component of a range has moved the starts behind that range by (FiberCommitWork.ShiftPortalRangesAround)
@@ -213,6 +253,7 @@ namespace Velvet
         internal void RenameEnds(VisualElement target, VisualElement from, VisualElement to)
         {
             if (!_rangesOn.TryGetValue(target, out var on)) return;
+            Writing();
             foreach (var entry in on.ByStart)
             {
                 if (ReferenceEquals(entry.Info.First, from)) entry.Info = entry.Info with { First = to };
@@ -238,6 +279,7 @@ namespace Velvet
         internal void ShiftOn(VisualElement target, int delta)
         {
             if (!_rangesOn.TryGetValue(target, out var on)) return;
+            Writing();
             on.Offset += delta;
             // Read only where EndKnown says it holds.
             on.LastEnd += delta;
@@ -250,6 +292,7 @@ namespace Velvet
         internal void ShiftBehind(VisualElement target, VisualElement changedPlaceholder, PortalSlotInfo changed, int delta)
         {
             if (delta == 0 || !_rangesOn.TryGetValue(target, out var on)) return;
+            Writing();
             var list = on.ByStart;
             var own = _map.TryGetValue(changedPlaceholder, out var changedEntry) && ReferenceEquals(changedEntry.On, on)
                 ? changedEntry
@@ -992,7 +1035,7 @@ namespace Velvet
         public FiberStack FiberStack { get; }
         public ReconcilerBufferPool BufferPool { get; }
 
-        public Dictionary<VisualElement, VisualElement> WrapperToInnerMap { get; } = new();
+        public WalkTable<VisualElement, VisualElement> WrapperToInnerMap { get; } = new();
         public Dictionary<VisualElement, StyleGestureClassManipulator> GestureManipulators { get; } = new();
         public Dictionary<VisualElement, StyleVariantManipulator> VariantManipulators { get; } = new();
         public Dictionary<VisualElement, StyleConditionalVariantManipulator> ConditionalVariantManipulators { get; } = new();
@@ -1016,13 +1059,7 @@ namespace Velvet
         internal void RecordElementNode(VisualElement element, VNode? node)
         {
             if (node is not (BaseElementNode or ContextProviderNode)) return;
-            var content = ContentElementOf(element);
-            if (ChildListWrites.Undoable)
-            {
-                ElementNodes.TryGetValue(content, out var before);
-                ChildListWrites.NoteElementNodeBefore(content, before);
-            }
-            ElementNodes[content] = node;
+            ElementNodes[ContentElementOf(element)] = node;
         }
 
         // The element itself, under the z-layer placeholder and the wrappers that hold its slot.
@@ -1696,7 +1733,7 @@ namespace Velvet
         // a descendant torn down before its exit completes stops holding the child, and one torn down at all is
         // left alone by a later re-entry. FiberElementCleaner reaches it; it is not a pure side-table, because
         // its teardown tells the wait.
-        public Dictionary<VisualElement, PresenceExitWait> PresenceDescendantExitWaits { get; } = new();
+        public WalkTable<VisualElement, PresenceExitWait> PresenceDescendantExitWaits { get; } = new();
 
         // The element a V.Motion(layoutId:) id is registered to, and the box MotionLayoutIdDriver falls
         // back to when that element gives none. A null element marks a torn-down element's box, which stays until
@@ -1760,7 +1797,7 @@ namespace Velvet
         // clip-path methods and torn down by FiberElementCleaner. The shadow paint is suppressed
         // while a clip is active (CSS clip-path clips the box-shadow too), but that is a paint gate,
         // not a wrapper conflict — the clip wrapper still hosts a now-paint-shadow inner fine.
-        public Dictionary<VisualElement, ClipPathBinding> ClipPathBindings { get; } = new();
+        public WalkTable<VisualElement, ClipPathBinding> ClipPathBindings { get; } = new();
 
         // Hook to re-resolve a clipped element's mask from its live class list, set by FiberNodePatcher.
         // StyleVariantPayload.Apply invokes it after toggling a clip-path payload on a state change
@@ -2013,7 +2050,7 @@ namespace Velvet
         // FiberElementCleaner's CleanupZLayerPlaceholder consults this (keyed by the PLACEHOLDER, which is what a
         // slot removal or subtree teardown reaches) to tear down the real element. NOT a pure side-table: removing
         // an entry here always accompanies retiring the real element.
-        public Dictionary<VisualElement, VisualElement> ZLayerPlaceholders { get; } = new();
+        public WalkTable<VisualElement, VisualElement> ZLayerPlaceholders { get; } = new();
 
         // The elements whose class list FiberZLayerCoordinator.TryClassify last classified, keyed by the element
         // carrying the classes, so a z a custom property supplies can stack one that its patch left unstacked.
@@ -2600,6 +2637,7 @@ namespace Velvet
         }
 
         internal readonly List<PendingCompletion> PendingCompletions = new();
+        private readonly WalkCopy<PendingCompletion> _pendingCompletionsLog;
 
         // The exit completions the passive-effect flush runs after the effects it stages — see
         // FiberEffects.StagePassiveCompletion.
@@ -2648,8 +2686,12 @@ namespace Velvet
             ExitSettlePhase phase = ExitSettlePhase.Effect)
         {
             if (SharedReconcileDepth == 0 && removedBy == null) complete();
-            else PendingCompletions.Add(new PendingCompletion(
-                complete, boundary, removedBy, phase, FiberWorkLoop.RenderLane == FiberUpdatePriority.Urgent));
+            else
+            {
+                _pendingCompletionsLog.Writing();
+                PendingCompletions.Add(new PendingCompletion(
+                    complete, boundary, removedBy, phase, FiberWorkLoop.RenderLane == FiberUpdatePriority.Urgent));
+            }
         }
 
         // The entries a render below boundary queued: read before a catch detaches what that render created, since
@@ -2683,8 +2725,26 @@ namespace Velvet
             return false;
         }
 
+        // A presence's exit that finishes while a parked pass holds the presence's state waits for that pass to end,
+        // whose render its re-render would wait for as well (React's getNextLanes).
+        internal bool WaitsForTheParkedPass(PresenceBoundaryState state, System.Action finish)
+        {
+            if (!PassSuspended || !Pass.Kept.Contains(state)) return false;
+            Pass.BehindThePass.Add(finish);
+            return true;
+        }
+
+        internal void RunWhatWaitedForThePass()
+        {
+            if (PassSuspended || Pass.BehindThePass.Count == 0) return;
+            var waited = Pass.BehindThePass.ToArray();
+            Pass.BehindThePass.Clear();
+            foreach (var finish in waited) finish();
+        }
+
         internal void RunPendingCompletions()
         {
+            RunWhatWaitedForThePass();
             // MUTANT_SURVIVES(equivalent, guard removed): an empty list copies out nothing and the loop runs no
             // callback; the guard spares that copy where nothing is queued.
             if (PendingCompletions.Count == 0) return;
@@ -2839,7 +2899,7 @@ namespace Velvet
         // (cleanup, then setup) only when its identity changes or the element remounts. The cleanup
         // fires when the element detaches from the DOM, releasing resources such as resetting
         // Ref<T>.Current to null.
-        public Dictionary<VisualElement, (System.Func<VisualElement, System.Action> Callback, System.Action? Cleanup,
+        public WalkTable<VisualElement, (System.Func<VisualElement, System.Action> Callback, System.Action? Cleanup,
             ComponentFiber? Owner)> RefCallbacks { get; } = new();
 
         // Ref setups queued and not yet run, in the order the walks reached them, keyed for replacement
@@ -2851,7 +2911,9 @@ namespace Velvet
         private readonly List<(VisualElement? Element, System.Func<VisualElement, System.Action>? Callback,
             ComponentFiber? Owner, Reconciler? Pass)> _pendingRefAttaches = new();
 
-        private readonly Dictionary<VisualElement, int> _pendingRefAttachIndex = new();
+        private readonly WalkTable<VisualElement, int> _pendingRefAttachIndex = new();
+        private readonly WalkCopy<(VisualElement? Element, System.Func<VisualElement, System.Action>? Callback,
+            ComponentFiber? Owner, Reconciler? Pass)> _pendingRefAttachesLog;
 
         private bool _drainingRefAttaches;
 
@@ -2897,6 +2959,7 @@ namespace Velvet
         private void SyncRefCallback(
             VisualElement element, System.Func<VisualElement, System.Action>? refCallback, ComponentFiber? owner)
         {
+            if (refCallback != null) RefsRemoved.Remove(element);
             if (RefCallbacks.TryGetValue(element, out var installed)
                 && refCallback != null && ReferenceEquals(installed.Callback, refCallback))
             {
@@ -2912,7 +2975,7 @@ namespace Velvet
             }
             if (refCallback == null)
             {
-                DetachRefCallback(element);
+                RemoveRefCallback(element, owner);
                 DropPendingRefAttach(element);
                 return;
             }
@@ -2921,11 +2984,32 @@ namespace Velvet
             if (installed.Cleanup != null && entry.Owner != null) ChildListWrites.RecordRefDetach(element, entry.Owner);
             if (_pendingRefAttachIndex.TryGetValue(element, out var queued))
             {
+                _pendingRefAttachesLog.Writing();
                 _pendingRefAttaches[queued] = entry;
                 return;
             }
+            _pendingRefAttachesLog.Writing();
             _pendingRefAttachIndex[element] = _pendingRefAttaches.Count;
             _pendingRefAttaches.Add(entry);
+        }
+
+        // The elements whose ref a walk took off, until its commit detaches it. React detaches a removed ref in the commit,
+        // and a later render of the same pass can put one on again.
+        internal ElementSideTable<bool> RefsRemoved { get; } = new();
+
+        private void RemoveRefCallback(VisualElement element, ComponentFiber? owner)
+        {
+            if (!RefCallbacks.ContainsKey(element)) return;
+            if (!ChildListWrites.IsRecording || element.hierarchy.parent == null)
+            {
+                DetachRefCallback(element);
+                return;
+            }
+            if (!RefsRemoved.TryAdd(element, true)) return;
+            HostCommit.WriteAtCommit(element, () =>
+            {
+                if (RefsRemoved.Remove(element)) DetachRefCallback(element, owner);
+            });
         }
 
         // The detach half. Remove first: if a user-defined cleanup throws, leaving a stale entry would
@@ -3004,6 +3088,7 @@ namespace Velvet
         {
             if (_pendingRefAttachIndex.Remove(element, out var queued))
             {
+                _pendingRefAttachesLog.Writing();
                 _pendingRefAttaches[queued] = default;
             }
         }
@@ -3298,9 +3383,9 @@ namespace Velvet
         // The node identifies the branch when a context-spine walk reaches it through a nested host.
         // HidesPrimary says the primary the boundary had committed is still in the container, hidden, ahead of
         // the fallback, which the old-side walk then reproduces as well.
-        private readonly Dictionary<ComponentFiber, Dictionary<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord>>
+        private readonly WalkTable<ComponentFiber, Dictionary<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord>>
             _suspenseFallbackKeys = new();
-        private readonly Dictionary<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord>
+        private readonly WalkTable<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord>
             _rootlessSuspenseFallbackKeys = new();
 
         // Every container and portal scope a key in either table names, and possibly more: a key leaving its table
@@ -3375,16 +3460,23 @@ namespace Velvet
             }
             if (record is { } shown)
             {
-                if (!_suspenseFallbackKeys.TryGetValue(boundary, out var keys))
-                {
-                    keys = new Dictionary<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord>();
-                    _suspenseFallbackKeys[boundary] = keys;
-                }
-                keys[position] = shown;
+                if (!_suspenseFallbackKeys.ContainsKey(boundary)) _suspenseFallbackKeys[boundary] = new();
+                FallbacksToWrite(boundary)[position] = shown;
                 IndexSuspenseContainers(position);
                 return;
             }
             RemoveSuspenseFallback(boundary, position);
+        }
+
+        // The boundary's records, for a write. A walk writes a copy, so that _suspenseFallbackKeys logs them as they were.
+        private Dictionary<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord>
+            FallbacksToWrite(ComponentFiber boundary)
+        {
+            var keys = _suspenseFallbackKeys[boundary];
+            if (ChildListWrites.UndoablePass is not { } pass || pass.Kept.Contains(keys)) return keys;
+            keys = new(keys);
+            pass.Kept.Add(keys);
+            return _suspenseFallbackKeys[boundary] = keys;
         }
 
         // The Suspense and AnimatePresence records kept against a boundary, taken before its own reconcile so that
@@ -3482,11 +3574,10 @@ namespace Velvet
                 _rootlessSuspenseFallbackKeys.Remove(position);
                 return;
             }
-            if (_suspenseFallbackKeys.TryGetValue(boundary, out var existing)
-                && existing.Remove(position) && existing.Count == 0)
-            {
-                _suspenseFallbackKeys.Remove(boundary);
-            }
+            if (!_suspenseFallbackKeys.TryGetValue(boundary, out var existing) || !existing.ContainsKey(position)) return;
+            var keys = FallbacksToWrite(boundary);
+            keys.Remove(position);
+            if (keys.Count == 0) _suspenseFallbackKeys.Remove(boundary);
         }
 
         internal void ClearSuspenseState()
@@ -3503,13 +3594,14 @@ namespace Velvet
             try
             {
                 // MUTANT_SURVIVES(equivalent): rootless fallback keys outlive only the root container, never a pruned child.
-                RemoveSuspenseContainer(_rootlessSuspenseFallbackKeys, container);
-                foreach (var entry in _suspenseFallbackKeys)
+                RemoveSuspenseContainer(_rootlessSuspenseFallbackKeys.Keys, _rootlessSuspenseFallbackKeys.Remove, container);
+                foreach (var boundary in _suspenseFallbackKeys.Keys) emptyBoundaries.Add(boundary);
+                foreach (var boundary in emptyBoundaries)
                 {
-                    RemoveSuspenseContainer(entry.Value, container);
-                    if (entry.Value.Count == 0) emptyBoundaries.Add(entry.Key);
+                    var keys = FallbacksToWrite(boundary);
+                    RemoveSuspenseContainer(keys.Keys, keys.Remove, container);
+                    if (keys.Count == 0) _suspenseFallbackKeys.Remove(boundary);
                 }
-                foreach (var boundary in emptyBoundaries) _suspenseFallbackKeys.Remove(boundary);
             }
             finally
             {
@@ -3519,13 +3611,14 @@ namespace Velvet
         }
 
         private static void RemoveSuspenseContainer(
-            Dictionary<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord> entries, VisualElement container)
+            Dictionary<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord>.KeyCollection positions,
+            System.Func<(VisualElement? Container, VisualElement? PortalScope, long Position), bool> remove, VisualElement container)
         {
             List<(VisualElement? Container, VisualElement? PortalScope, long Position)>? removed = null;
-            foreach (var position in entries.Keys)
+            foreach (var position in positions)
                 if (ReferenceEquals(position.Container, container) || ReferenceEquals(position.PortalScope, container)) (removed ??= new()).Add(position);
             if (removed != null)
-                foreach (var position in removed) entries.Remove(position);
+                foreach (var position in removed) remove(position);
         }
 
         // Removes all wrapper-less Suspense boundary state keyed by boundary.
@@ -3659,6 +3752,46 @@ namespace Velvet
             public bool Expanding;
             public List<(string Key, System.Action Settle)>? DeferredCompletions;
 
+            // Every member a walk writes, collections in place.
+            internal System.Action Checkpoint()
+            {
+                var committed = Committed.ToArray();
+                var restores = new System.Action[]
+                {
+                    Copy(InitialBlocked), Copy(Exiting), Copy(ExitComplete), Copy(PropKeys), Copy(LeavingMounts),
+                    Copy(PendingSettles), Copy(ExitAnchors), Copy(MotionElements), Copy(ChildRoots), Copy(ExitWaits),
+                };
+                var roots = new List<(List<VisualElement> Live, VisualElement[] Before)>(ChildRoots.Count);
+                foreach (var list in ChildRoots.Values) roots.Add((list, list.ToArray()));
+                var (node, enclosing, enclosingKey, propagate) = (_node, Enclosing, EnclosingKey, Propagate);
+                var (exited, registration, portal) = (ExitedForEnclosing, Registration, OwningPortalPlaceholder);
+                return () =>
+                {
+                    Committed.Clear();
+                    Committed.AddRange(committed);
+                    foreach (var restore in restores) restore();
+                    foreach (var (live, before) in roots)
+                    {
+                        live.Clear();
+                        live.AddRange(before);
+                    }
+                    (_node, Enclosing, EnclosingKey, Propagate) = (node, enclosing, enclosingKey, propagate);
+                    (ExitedForEnclosing, Registration, OwningPortalPlaceholder) = (exited, registration, portal);
+                    DeferredCompletions = null;
+                };
+            }
+
+            private static System.Action Copy<T>(ICollection<T> live)
+            {
+                var before = new T[live.Count];
+                live.CopyTo(before, 0);
+                return () =>
+                {
+                    live.Clear();
+                    foreach (var item in before) live.Add(item);
+                };
+            }
+
             // Whether the key is on its way out, not yet dropped: an exit running, or finished and awaiting the
             // render that drops it.
             internal bool IsLeaving(string key) => Exiting.Contains(key) || ExitComplete.Contains(key);
@@ -3679,7 +3812,7 @@ namespace Velvet
         // FiberKeying.WalkRoot; without the parent, that inner AnimatePresence would collide with an outer
         // one at the same fiber and index. The parent is stable across the AnimatePresence's renders (the
         // host element is reused), and disambiguates inner from outer.
-        internal Dictionary<(ComponentFiber? boundary, VisualElement? parent, long presenceKey), PresenceBoundaryState> PresenceStates { get; } = new();
+        internal WalkTable<(ComponentFiber? boundary, VisualElement? parent, long presenceKey), PresenceBoundaryState> PresenceStates { get; } = new();
 
         // The MotionNode a presence expansion is CURRENTLY dispatching enter/exit for — the one
         // FindFirstMotionDescendant resolved for whichever keyed child GeneralPathReconciler is expanding right
@@ -3720,10 +3853,6 @@ namespace Velvet
         // Whether the keyed child being emitted was mounted already leaving: its Motions rest at their initial pose
         // and exit from there. Same set/restore discipline as PresenceAnchorMotion.
         internal bool PresenceMountsLeaving;
-
-        // Whether the keyed child being emitted comes back from an exit that is running or has completed, or sits inside
-        // one that does. Same set/restore discipline as PresenceAnchorMotion.
-        internal bool PresenceChildReturns;
 
         internal readonly record struct PresenceChildContext(PresenceBoundaryState State, string Key, bool IsPresent);
 
@@ -3790,6 +3919,7 @@ namespace Velvet
                 for (var i = 0; i < registrations.Length; i++)
                 {
                     registrations[i] = new PresenceRegistration(inners[i], this);
+                    KeepForDiscard(inners[i]);
                     inners[i].Registration = registrations[i];
                 }
                 return registrations;
@@ -3816,6 +3946,15 @@ namespace Velvet
 
             internal void CompleteRegistration()
             {
+                if (ChildListWrites.Undoable)
+                {
+                    var settled = _settled;
+                    ChildListWrites.OnDiscard(() =>
+                    {
+                        _pending++;
+                        _settled = settled;
+                    });
+                }
                 if (Settles() && TrySettle()) _onSettled();
             }
 
@@ -3883,11 +4022,17 @@ namespace Velvet
             private PresenceExitWait? Spend()
             {
                 var wait = _wait;
+                KeepForDiscard(_inner);
+                if (ChildListWrites.Undoable) ChildListWrites.OnDiscard(() => _wait = wait);
                 _wait = null;
                 if (ReferenceEquals(_inner.Registration, this)) _inner.Registration = null;
                 return wait;
             }
         }
+
+        // Ahead of a walk's writes to state.
+        internal static void KeepForDiscard(PresenceBoundaryState state)
+            => ChildListWrites.KeepForDiscard(state, static kept => kept.Checkpoint());
 
         // The three subjects a prune retires a DOM-less AnimatePresence entry for. A presence whose node
         // stops being rendered outlives all three, which is what RetireBoundaryStatesNotReRendered
@@ -4312,6 +4457,8 @@ namespace Velvet
             FiberStack = new FiberStack();
             BufferPool = new ReconcilerBufferPool();
             HostCommit = new HostCommitQueue(this);
+            _pendingRefAttachesLog = new(_pendingRefAttaches);
+            _pendingCompletionsLog = new(PendingCompletions);
             _pureElementSideTables.Enroll(StructuralVariants);
             _pureElementSideTables.Enroll(WalkPlaces);
             _pureElementSideTables.Enroll(ElementNodes);
@@ -4349,6 +4496,7 @@ namespace Velvet
             _pureElementSideTables.Enroll(StackingArrivals);
             _pureElementSideTables.Enroll(StackingParents);
             _pureElementSideTables.Enroll(PinnedGhosts);
+            _pureElementSideTables.Enroll(RefsRemoved);
             FiberPortalRegistry.TargetRegistered += OnPortalTargetRegistered;
         }
 

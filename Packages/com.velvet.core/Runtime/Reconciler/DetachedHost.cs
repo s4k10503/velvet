@@ -312,6 +312,16 @@ namespace Velvet
             return _nodes.Count > 0 ? _nodes[_nodes.Count - 1].Nodes : null;
         }
 
+        internal Action Checkpoint()
+        {
+            var nodes = _nodes.ToArray();
+            return () =>
+            {
+                _nodes.Clear();
+                _nodes.AddRange(nodes);
+            };
+        }
+
         private void DropNodesOfDeadCaptures(DetachedHost list)
         {
             for (var i = _nodes.Count - 2; i >= 0; i--)

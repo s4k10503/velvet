@@ -1056,6 +1056,24 @@ namespace Velvet
         private static void DiscardRecordedPass(ReconcilerContext context, bool suspended)
         {
             var pass = context.Pass;
+            List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)> lanes;
+            pass.Discarding = true;
+            try
+            {
+                lanes = ReleaseRecordedPass(context, pass, suspended);
+            }
+            finally
+            {
+                pass.RestoreLogs();
+                pass.Discarding = false;
+            }
+            RestoreLanes(context, lanes, suspended);
+            context.RunWhatWaitedForThePass();
+        }
+
+        private static List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)> ReleaseRecordedPass(
+            ReconcilerContext context, ReconcilePass pass, bool suspended)
+        {
             var parked = context.ParkedRenders.ToArray();
             var interrupted = new List<ComponentFiber>();
             foreach (var reconciler in parked)
@@ -1072,12 +1090,6 @@ namespace Velvet
             context.CarriedReads.Carry(mounted, !suspended || context.SuspendedInTransition);
             // Newest first, so a place written twice ends at what it held before the first.
             for (var i = pass.Undo.Count - 1; i >= 0; i--) pass.Undo[i]();
-            for (var i = pass.ElementNodesBefore.Count - 1; i >= 0; i--)
-            {
-                var (content, before) = pass.ElementNodesBefore[i];
-                if (before != null) context.ElementNodes[content] = before;
-                else context.ElementNodes.Remove(content);
-            }
             foreach (var fiber in interrupted) context.BatchScheduler.ForgetParkedPass(fiber);
             context.DeferredInlineLayoutEffectFibers.Clear();
             context.PendingDrainLayoutEffects.Clear();
@@ -1097,6 +1109,8 @@ namespace Velvet
                 if (fiber.PendingOldTree != null) fiber.PreviousTree = fiber.PendingOldTree;
                 fiber.PendingOldTree = null;
             }
+            context.ErrorsDuringFallbackSwap.Clear();
+            context.WaveHasVariantRegions.Clear();
             context.TreeRestyleSeeds.Clear();
             context.PendingPortalMounts.Clear();
             context.PendingSettles.Clear();
@@ -1107,7 +1121,7 @@ namespace Velvet
             context.Root!.ReleaseDiscardedCreations(created);
             context.ComponentRegistry.DisposeMounts(mounted);
             FiberEffects.ReleaseHoldsOfDiscardedPass(context);
-            RestoreLanes(context, lanes, suspended);
+            return lanes;
         }
 
         // The work each fiber had as the discarded pass reached it, asked for again, but for the lanes of a pass a

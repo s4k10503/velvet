@@ -854,6 +854,17 @@ namespace Velvet
         internal static void RecordWrite(Action write)
             => s_current!.Ops.Add(new ReconcilePass.Op { Write = write, Kind = ReconcilePass.OpKind.Write });
 
+        // A write that runs ahead of the ops, and at once where no pass is recording.
+        internal static void BeforeTheOps(Action write)
+        {
+            if (IsRecording) s_current!.BeforeOps.Add(write);
+            else write();
+        }
+
+        // What the pass has decided about hiding element and not written, or null where it decided nothing.
+        internal static bool? HideDecided(VisualElement element)
+            => s_current is { Recording: true } pass && pass.HidesDecided.TryGetValue(element, out var hidden) ? hidden : null;
+
         // An op recorded while the ops of a wave's pass apply belongs to the root whose op is applying.
         private static void RecordBehindApplyingRoot(ReconcilePass pass)
         {
@@ -941,6 +952,17 @@ namespace Velvet
             var segment = -1;
             try
             {
+                for (var i = 0; i < pass.BeforeOps.Count; i++)
+                {
+                    try
+                    {
+                        pass.BeforeOps[i]();
+                    }
+                    catch (Exception exception)
+                    {
+                        first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+                    }
+                }
                 ApplyReleased(pass, ref first);
                 for (var i = 0; i < pass.Ops.Count; i++)
                 {
@@ -969,13 +991,19 @@ namespace Velvet
         }
 
         // True while a walk's writes outside the ops have to be taken back if the pass is discarded.
-        internal static bool Undoable => s_current is { Recording: true, Applying: false, Discardable: true };
+        internal static bool Undoable => UndoablePass != null;
+
+        internal static ReconcilePass? UndoablePass
+            => s_current is { Recording: true, Applying: false, Discardable: true, Discarding: false } pass ? pass : null;
 
         internal static void OnDiscard(Action undo) => s_current!.Undo.Add(undo);
 
-        // A list rather than an OnDiscard closure, which every patched element would allocate (RetextAllocationTests).
-        internal static void NoteElementNodeBefore(VisualElement content, VNode? before)
-            => s_current!.ElementNodesBefore.Add((content, before));
+        // For an object the walk changes in place: checkpoint reads it and returns what puts it back, and is asked once
+        // a pass.
+        internal static void KeepForDiscard<T>(T state, Func<T, Action> checkpoint) where T : class
+        {
+            if (UndoablePass is { } pass && pass.Kept.Add(state)) pass.Undo.Add(checkpoint(state));
+        }
 
         // Lets go of what the pass recorded, applied or not.
         private static void Forget(ReconcilePass pass)
@@ -995,10 +1023,13 @@ namespace Velvet
             pass.Segments.Clear();
             pass.Owners.Clear();
             pass.Ops.Clear();
+            pass.BeforeOps.Clear();
             pass.Undo.Clear();
             pass.Mounted.Clear();
             pass.Unfinished.Clear();
-            pass.ElementNodesBefore.Clear();
+            pass.Kept.Clear();
+            pass.HidesDecided.Clear();
+            pass.ForgetLogs();
             pass.Discardable = false;
             pass.Patches.Clear();
             pass.PendingParent.Clear();
@@ -1511,6 +1542,7 @@ namespace Velvet
             UnityEngine.Debug.Assert(s_current == null || ReferenceEquals(s_current, pass),
                 "A pass ended while another was recording or applying.");
             pass.Recording = false;
+            pass.ForgetLogs();
             try
             {
                 Apply(pass);

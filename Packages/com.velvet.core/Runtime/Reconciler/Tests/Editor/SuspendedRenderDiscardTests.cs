@@ -17,7 +17,7 @@ namespace Velvet.Tests
     internal sealed class SuspendedRenderDiscardTests
     {
         // What the update itself and the wait it is put into move.
-        private static readonly string[] s_waiting =
+        internal static readonly string[] s_waiting =
         {
             "HeldUpdates", "_carriedReads", "SuspendingReader", "SuspendingRead", "SuspendedInTransition",
             "NextCaughtErrorSequence", "NextCaptureSequence", "_firstCatch", "_isDirty", "Queue",

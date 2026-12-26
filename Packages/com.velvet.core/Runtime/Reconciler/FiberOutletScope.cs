@@ -35,14 +35,19 @@ namespace Velvet
                 {
                     return;
                 }
-                Release(ctx, fiber, held);
+                ReleaseWithTheRender(ctx, fiber, held);
             }
 
             var scope = CreateOutletScope(ctx, state, createScope);
-            if (scope != null)
+            if (scope == null) return;
+            ctx.OutletScopes[fiber] = new Entry { RouteIdentity = routeIdentity, Scope = scope };
+            ctx.Pass.Journal.RecordBodyWrite(kept: null, givenUp: () =>
             {
-                ctx.OutletScopes[fiber] = new Entry { RouteIdentity = routeIdentity, Scope = scope };
-            }
+                if (ctx.OutletScopes.TryGetValue(fiber, out var made) && ReferenceEquals(made.Scope, scope))
+                {
+                    Release(ctx, fiber, made);
+                }
+            });
         }
 
         // Called from the Outlet's render when it resolves no route: the scope goes with the route it was
@@ -50,10 +55,25 @@ namespace Velvet
         internal static void ReleaseRenderingOutletScope()
         {
             var fiber = FiberAmbientStack.Current;
-            if (fiber != null)
+            var ctx = fiber?.Reconciler?.Context;
+            if (ctx != null && ctx.OutletScopes.TryGetValue(fiber!, out var held))
             {
-                Release(fiber);
+                ReleaseWithTheRender(ctx, fiber!, held);
             }
+        }
+
+        // The route on screen keeps its scope until the render that leaves it is committed.
+        private static void ReleaseWithTheRender(ReconcilerContext ctx, ComponentFiber fiber, Entry held)
+        {
+            var recorded = ctx.Pass.Journal.RecordBodyWrite(
+                kept: () => Dispose(held),
+                givenUp: () =>
+                {
+                    if (fiber.IsDisposed) Dispose(held);
+                    else ctx.OutletScopes[fiber] = held;
+                });
+            if (recorded) ctx.OutletScopes.Remove(fiber);
+            else Release(ctx, fiber, held);
         }
 
         // Called from FiberRenderer.Unmount, beside the fiber's other held resources.
@@ -66,13 +86,18 @@ namespace Velvet
             }
         }
 
+        private static void Release(ReconcilerContext ctx, ComponentFiber fiber, Entry held)
+        {
+            ctx.OutletScopes.Remove(fiber);
+            Dispose(held);
+        }
+
         // Dropped and logged where CreateOutletScope below propagates: the application decides what a
         // scope-less route does, and has no decision left to make about a scope it has finished with --
         // which is what every path into here hands it: a route replaced, a route resolved away, and an
         // Outlet unmounting.
-        private static void Release(ReconcilerContext ctx, ComponentFiber fiber, Entry held)
+        private static void Dispose(Entry held)
         {
-            ctx.OutletScopes.Remove(fiber);
             try
             {
                 held.Scope.Dispose();

@@ -819,7 +819,7 @@ namespace Velvet
         }
 
         void IReconcilerBridge.CleanupElementForController(VisualElement row)
-            => ElementCleaner.CleanupElement(SlotOccupantOf(row));
+            => ElementCleaner.CleanupListRow(SlotOccupantOf(row));
 
         // What holds the row's slot now: its placeholder while FiberZLayerCoordinator relocates it, which the settle of
         // a patch at the end of its pass, the arrangement at the end of a range or pass, and a variant toggled outside

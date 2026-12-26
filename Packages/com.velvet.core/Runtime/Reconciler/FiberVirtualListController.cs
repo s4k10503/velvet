@@ -134,6 +134,7 @@ namespace Velvet
                 return;
             }
 
+            KeepForDiscard();
             _node = newNode ?? throw new ArgumentNullException(nameof(newNode));
             _reconciler.WriteForController(_scrollView, AttachRef);
             MeasureItems();
@@ -151,6 +152,7 @@ namespace Velvet
                 return;
             }
 
+            KeepForDiscard();
             _keepRenderedNodes = true;
             try
             {
@@ -160,6 +162,35 @@ namespace Velvet
             {
                 _keepRenderedNodes = false;
             }
+        }
+
+        // Every field a walk writes, rather than the ones its range changes: the buffers are reused in place.
+        private void KeepForDiscard() => ChildListWrites.KeepForDiscard(this, static list => list.Checkpoint());
+
+        private Action Checkpoint()
+        {
+            var (node, horizontal, viewport) = (_node, _horizontal, _viewportHeight);
+            var (first, last, bufferFirst) = (_firstRenderedIndex, _lastRenderedIndex, _bufferFirstItemIndex);
+            var (axisValue, axisRange) = (_axisValue, _axisRange);
+            var nodes = (VNode[])_renderedNodes.Clone();
+            var keys = (string?[])_renderedKeys.Clone();
+            var elements = (VisualElement[])_renderedElements.Clone();
+            var offsets = (double[])_offsets.Clone();
+            var rows = new List<(VisualElement Element, DetachedRow Row, Action Restore)>(_rows.Count);
+            foreach (var (element, row) in _rows) rows.Add((element, row, row.Checkpoint()));
+            return () =>
+            {
+                (_node, _horizontal, _viewportHeight) = (node, horizontal, viewport);
+                (_firstRenderedIndex, _lastRenderedIndex, _bufferFirstItemIndex) = (first, last, bufferFirst);
+                (_axisValue, _axisRange) = (axisValue, axisRange);
+                (_renderedNodes, _renderedKeys, _renderedElements, _offsets) = (nodes, keys, elements, offsets);
+                _rows.Clear();
+                foreach (var (element, row, restore) in rows)
+                {
+                    restore();
+                    _rows[element] = row;
+                }
+            };
         }
 
         public void Dispose()
@@ -257,7 +288,7 @@ namespace Velvet
         // The rows keep the length the last rebuild wrote along the old axis, which nothing writes again.
         private void FlipAxis()
         {
-            CancelScrollRequest();
+            _reconciler.WriteForController(_scrollView, CancelScrollRequest);
             for (var i = 0; i < _renderedElements.Length; i++)
             {
                 var row = _renderedElements[i];
@@ -690,7 +721,7 @@ namespace Velvet
 
             DisposeUntakenRows();
 
-            using (new ChildListWrites.RemovalOwnerScope(_hostFiber)) ChildListWrites.Clear(_visibleContainer);
+            using (new ChildListWrites.RemovalOwnerScope(_hostFiber)) _reconciler.ClearRowsForController(_visibleContainer);
             _renderedNodes = Array.Empty<VNode>();
             _renderedKeys = Array.Empty<string?>();
             _renderedElements = Array.Empty<VisualElement>();

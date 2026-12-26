@@ -100,6 +100,9 @@ namespace Velvet
             // row, applied with OffscreenChanges and on the same terms. RollbackCommitTo drops those of the rows it
             // takes back, whose elements can be in the pool by the time this is applied.
             public List<(int Row, VisualElement Element, bool Hidden)>? DisplayChanges;
+            // Where the first of those changes falls among the pass's recorded writes, which both lists apply at: React
+            // commits a Suspense's primary ahead of its fallback. Null where the walk records none.
+            public OffscreenTurn? OffscreenAt;
             // The record each Suspense of this walk replaced, oldest first, put back where the walk throws.
             public List<(ComponentFiber? Boundary, VisualElement? Container, VisualElement? PortalScope, long Position,
                 ReconcilerContext.SuspenseFallbackRecord? Before)>? RecordsBefore;
@@ -119,6 +122,11 @@ namespace Velvet
             // What a presence's drops of this walk dispose once the walk is known to commit, ahead of the removals:
             // the fibers under a dropped ghost's anchor, which an abort leaves standing with the leaves.
             public List<Action>? BeforeRemovals;
+        }
+
+        internal sealed class OffscreenTurn
+        {
+            internal Action? Apply;
         }
 
         internal readonly record struct CommittedLeaf(int OldIndex, bool Linear, ChildKey Key);
@@ -2103,10 +2111,23 @@ namespace Velvet
                     // This Suspense is the innermost over a fiber its own walk mounted. A new-side walk always
                     // carries a commit: only ReconcileGeneral starts one.
                     SetOffscreen(walk.Commit!, f, suspended, hiddenUnder: null, suspended ? boundaryFiber : null);
-                    (walk.Commit!.OffscreenChanges ??= new()).Add((f, suspended));
+                    AddOffscreenChange(walk.Commit!, f, suspended);
                 }
                 if (suspended) walk.OffscreenPrimaries.Add(f);
             }
+        }
+
+        private static void AddOffscreenChange(GeneralCommitState commit, ComponentFiber fiber, bool hidden)
+        {
+            NoteOffscreenTurn(commit);
+            (commit.OffscreenChanges ??= new()).Add((fiber, hidden));
+        }
+
+        private static void NoteOffscreenTurn(GeneralCommitState commit)
+        {
+            if (commit.OffscreenAt != null || !ChildListWrites.IsRecording) return;
+            var turn = commit.OffscreenAt = new OffscreenTurn();
+            ChildListWrites.RecordWrite(() => turn.Apply?.Invoke());
         }
 
         // React hides a committed primary by setting display: none on its outermost host elements and reveals it by
@@ -2141,12 +2162,12 @@ namespace Velvet
                     if (fiber.IsOffscreen && (fiber.HiddenUnder == null || IsAtOrUnder(fiber.HiddenUnder, roots))) continue;
                     var wasOffscreen = fiber.IsOffscreen;
                     SetOffscreen(commit, fiber, true, HolderFor(fiber, placeholder, roots), boundaryFiber);
-                    if (!wasOffscreen) (commit.OffscreenChanges ??= new()).Add((fiber, true));
+                    if (!wasOffscreen) AddOffscreenChange(commit, fiber, hidden: true);
                 }
                 else if (roots.Contains(fiber.HiddenUnder!))
                 {
                     SetOffscreen(commit, fiber, false, hiddenUnder: null, offscreenUnder: null);
-                    (commit.OffscreenChanges ??= new()).Add((fiber, false));
+                    AddOffscreenChange(commit, fiber, hidden: false);
                     // FlushState deferred this fiber's update while it was hidden and left nothing scheduled, and a
                     // VirtualList row, the one HoldSuspendInPrimary held among them, is rendered by no walk.
                     if (fiber.IsDirty)
@@ -2208,6 +2229,7 @@ namespace Velvet
             var roots = portals.Roots;
             roots.Add(element);
             if (hidden) walk.HiddenPrimaryElements.Add(element);
+            NoteOffscreenTurn(commit);
             (commit.DisplayChanges ??= new()).Add((row, element, hidden));
             var candidates = portals.Under(element);
             if (candidates == null) return;
@@ -2246,7 +2268,7 @@ namespace Velvet
 
         // A nested Suspense waiting on a row has hidden an element holding it by the time the enclosing one asks: one
         // in this walk hid rows of the range, which the enclosing Suspense has not hidden yet itself, and one in a
-        // host element's own reconcile below them applied its hide when that reconcile ended. Told by element
+        // host element's own reconcile below them decided its hide when that reconcile ended. Told by element
         // rather than by boundary fiber, since one component can render both Suspenses.
         // The walk up meets one of roots: the only caller passes rows CollectWrapperFibersUnder found under them.
         private static bool HiddenByANestedSuspense(InlineWalk walk, VisualElement mount, HashSet<VisualElement> roots)
@@ -2254,7 +2276,7 @@ namespace Velvet
             for (var ve = mount; ; ve = ChildListWrites.ParentOf(ve))
             {
                 if (roots.Contains(ve)) return walk.HiddenPrimaryElements.Contains(ve);
-                if (SuspenseHiddenElements.IsHidden(ve)) return true;
+                if (SuspenseHiddenElements.IsHiddenInTheWalk(ve)) return true;
             }
         }
 
@@ -2331,9 +2353,21 @@ namespace Velvet
             {
                 (commit.OffscreenBefore ??= new()).Add((fiber, fiber.IsOffscreen, fiber.HiddenUnder, fiber.OffscreenUnder));
             }
+            if (ChildListWrites.Undoable) RestoreOffscreenOnDiscard(fiber);
             fiber.IsOffscreen = offscreen;
             fiber.HiddenUnder = hiddenUnder;
             fiber.OffscreenUnder = offscreenUnder;
+        }
+
+        private static void RestoreOffscreenOnDiscard(ComponentFiber fiber)
+        {
+            var (offscreen, hiddenUnder, offscreenUnder) = (fiber.IsOffscreen, fiber.HiddenUnder, fiber.OffscreenUnder);
+            ChildListWrites.OnDiscard(() =>
+            {
+                fiber.IsOffscreen = offscreen;
+                fiber.HiddenUnder = hiddenUnder;
+                fiber.OffscreenUnder = offscreenUnder;
+            });
         }
 
         // For a walk whose removal pass does not run, so nothing those writes describe reached the screen.
@@ -2377,7 +2411,17 @@ namespace Velvet
         }
 
         private void ApplyOffscreenChanges(GeneralCommitState commit)
-            => _ctx.HostCommit.ApplyOffscreenChanges(commit.DisplayChanges, commit.OffscreenChanges);
+        {
+            var (display, offscreen) = (commit.DisplayChanges, commit.OffscreenChanges);
+            if (commit.OffscreenAt == null)
+            {
+                _ctx.HostCommit.ApplyOffscreenChanges(display, offscreen);
+                return;
+            }
+            commit.OffscreenAt.Apply = () => _ctx.HostCommit.ApplyOffscreenChanges(display, offscreen);
+            if (display == null) return;
+            foreach (var (_, element, hidden) in display) _ctx.Pass.HidesDecided[element] = hidden;
+        }
 
         // Walks what the boundary's record says is in the container — the fallback, behind the primary where that
         // is kept hidden, or else the primary — and says whether the fallback is shown.
@@ -2562,6 +2606,7 @@ namespace Velvet
             {
                 state = _ctx.RegisterPresenceState(stateKey);
             }
+            ReconcilerContext.KeepForDiscard(state!);
             if (_ctx.CurrentPortalPlaceholder != null)
             {
                 _ctx.SetPresenceOwningPortal(state!, _ctx.CurrentPortalPlaceholder);
@@ -3295,12 +3340,12 @@ namespace Velvet
             MotionNode? ghostMotionNode)
         {
             var presence = pass.Presence;
-            _ctx.StyleAnimationScheduler.CancelEnter(ghostAnchor);
+            CancelEnterAheadOfThePatches(ghostAnchor);
             // A wrapped Motion's variant enter ran on its own element, not the anchor —
             // cancel there too (idempotent when both are the same element).
             if (ghostMotionElement != null && !ReferenceEquals(ghostMotionElement, ghostAnchor))
             {
-                _ctx.StyleAnimationScheduler.CancelEnter(ghostMotionElement);
+                CancelEnterAheadOfThePatches(ghostMotionElement);
             }
             if (PopsOutOfFlow(presence, node))
             {
@@ -3317,21 +3362,38 @@ namespace Velvet
             void RunExitComplete()
                 => CompletePresenceExit(capturedState, capturedKey, capturedBoundary, capturedOnExitComplete,
                     playsAnExit || HoldsAMotion(capturedState, capturedKey));
-            // The child is removed once its exits have played and each lead its layoutIds passed to has landed. A key
-            // coming back drops its landings (MotionLayoutIdDriver.Present), and a landing reported after its presence was
+            // The child is removed once its exits have played and each lead its layoutIds passed to has landed; the second
+            // wait is the relegation's own, which is what counts those leads. A key coming back drops its landings (MotionLayoutIdDriver.Present), and a landing reported after its presence was
             // retired completes nothing.
-            var waits = 1;
+            var waits = 2;
             void Settle()
             {
                 if (--waits == 0) RunExitComplete();
             }
-            waits += MotionLayoutIdDriver.Relegate(ghostAnchor, _ctx, () =>
+            var serial = _ctx.CleanupSerial;
+            ChildListWrites.BeforeTheOps(() =>
             {
-                if (_ctx.PresenceStates.ContainsValue(capturedState)) Settle();
+                if (!_ctx.CleanedSince(ghostAnchor, serial))
+                {
+                    waits += MotionLayoutIdDriver.Relegate(ghostAnchor, _ctx, () =>
+                    {
+                        if (_ctx.PresenceStates.ContainsValue(capturedState)) Settle();
+                    });
+                }
+                Settle();
             });
             if (DispatchPresenceExits(in pass, key, ghostAnchor, ghostMotionElement, ghostMotionNode, Settle)) return true;
             playsAnExit = false;
             return false;
+        }
+
+        private void CancelEnterAheadOfThePatches(VisualElement element)
+        {
+            var serial = _ctx.CleanupSerial;
+            ChildListWrites.BeforeTheOps(() =>
+            {
+                if (!_ctx.CleanedSince(element, serial)) _ctx.StyleAnimationScheduler.CancelEnter(element);
+            });
         }
 
         // Measures where the ghost stands and queues the pin there; an anchor with no finite layout exits in flow.
@@ -3354,6 +3416,8 @@ namespace Velvet
             Action? onExitComplete,
             bool fromAMotion)
         {
+            if (_ctx.WaitsForTheParkedPass(state,
+                () => CompletePresenceExit(state, key, boundary, onExitComplete, fromAMotion))) return;
             // A key no longer exiting had its exit ended without completing: cancelled by its return, or withheld
             // under mode="wait" with the exit still running.
             if (!state.Exiting.Remove(key)) return;
@@ -3451,7 +3515,7 @@ namespace Velvet
             state.ExitWaits[key] = exitWait;
             foreach (var exit in descendants)
             {
-                _ctx.StyleAnimationScheduler.CancelEnter(exit.Element);
+                CancelEnterAheadOfThePatches(exit.Element);
                 _ctx.PresenceDescendantExitWaits[exit.Element] = exitWait;
             }
 
@@ -3518,6 +3582,7 @@ namespace Velvet
         {
             void SettleIfStillExiting()
             {
+                if (_ctx.WaitsForTheParkedPass(state, SettleIfStillExiting)) return;
                 if (_ctx.PresenceStates.ContainsValue(state) && state.ExitWaits.ContainsValue(wait) && wait.TrySettle())
                 {
                     runExitComplete();
@@ -3618,20 +3683,25 @@ namespace Velvet
                 {
                     state.ExitAnchors.Remove(key!);
                 }
-                MotionDrawnValues? shown = null;
+                // A cancelled exit's reversal returns the same element to rest; a new one enters.
+                var returning = new PresenceReturn(wasExiting && !anchorEmission.Created);
                 if (wasExiting)
                 {
-                    shown = _ctx.StyleAnimationScheduler.DrawnByExit(ClassicTarget(anchor, motionElement));
-                    CancelInterruptedPresenceExit(anchor, motionElement, motion);
-                    MotionLayoutIdDriver.Present(anchor, _ctx);
+                    // Behind the patches of this emission, whose classes a cancelled exit's reversal returns to.
+                    _ctx.HostCommit.WritePresence(pass.BoundaryFiber, anchor, () =>
+                    {
+                        returning.Shown = _ctx.StyleAnimationScheduler.DrawnByExit(ClassicTarget(anchor, motionElement));
+                        CancelInterruptedPresenceExit(anchor, motionElement, motion);
+                    });
+                    ChildListWrites.BeforeTheOps(() => MotionLayoutIdDriver.Present(anchor, _ctx));
                 }
                 else if (wasExitComplete)
                 {
-                    RestoreReentryNotQueued(restore, anchor, motionElement, motion);
+                    RestoreReentryNotQueued(pass.BoundaryFiber, restore, anchor, motionElement, motion);
                 }
                 if (wasExiting || wasExitComplete)
                 {
-                    ReleaseDescendantExits(state, key);
+                    ReleaseDescendantExits(pass.BoundaryFiber, state, key);
                 }
 
                 var isEnter = wasExiting || wasExitComplete || Remounted(anchorEmission, state, key)
@@ -3639,9 +3709,7 @@ namespace Velvet
                 // The create path already played, or withheld, the enter of an anchor inheriting its labels.
                 if (isEnter && !anchorEmission.EnterHandled)
                 {
-                    // A cancelled exit's reversal returns the same element to rest; a new one enters.
-                    PlayPresenceEnter(in pass, motion, anchor, motionElement,
-                        new PresenceReturn(wasExiting && !anchorEmission.Created, shown), anchorEmission.PlayDelaySec);
+                    PlayPresenceEnter(in pass, motion, anchor, motionElement, returning, anchorEmission.PlayDelaySec);
                 }
             }
 
@@ -3695,7 +3763,6 @@ namespace Velvet
                 Position = pass.Position,
                 State = pass.State,
                 SuppressInitial = pass.State.InitialBlocked.Contains(key),
-                Returns = pass.State.Exiting.Contains(key) || pass.State.ExitComplete.Contains(key),
                 AnchorEnterDelaySec = pass.Presence.StaggerDelaySec(pass.Tally.VisualIndex, pass.NewKeyed.Count),
             };
         }
@@ -3747,10 +3814,11 @@ namespace Velvet
 
         // A completed exit's re-entry that RestorePinnedReentry has not queued the restore of.
         private void RestoreReentryNotQueued(
-            PinnedRestore? restore, VisualElement anchor, VisualElement? motionElement, MotionNode? motion)
+            ComponentFiber? boundary, PinnedRestore? restore, VisualElement anchor, VisualElement? motionElement, MotionNode? motion)
         {
             if (restore != null && ReferenceEquals(restore.Ghost, anchor)) return;
-            RestoreAfterCompletedPresenceExit(anchor, motionElement, motion);
+            _ctx.HostCommit.WritePresence(boundary, anchor,
+                () => RestoreAfterCompletedPresenceExit(anchor, motionElement, motion));
         }
 
         private VisualElement? EmitPresenceReentry(
@@ -3774,35 +3842,47 @@ namespace Velvet
         // anchor: one still playing through its cancel, one that completed by hand, since nothing is left to
         // cancel. Either way the resting inline values are written back over the exit's. A descendant that left
         // the tree is not touched.
-        private void ReleaseDescendantExits(ReconcilerContext.PresenceBoundaryState state, string key)
+        private void ReleaseDescendantExits(
+            ComponentFiber? boundary, ReconcilerContext.PresenceBoundaryState state, string key)
         {
             if (!state.ExitWaits.Remove(key, out var wait)) return;
             foreach (var registration in wait.Registrations) registration.Release();
             for (var i = 0; i < wait.Descendants.Count; i++)
             {
-                var exit = wait.Descendants[i];
-                var element = exit.Element;
-                var baseClasses = _ctx.MotionNodes.GetValueOrDefault(element)?.ClassNames;
-                switch (wait.StatusOf(i))
-                {
-                    case ReconcilerContext.PresenceExitWait.DescendantStatus.Gone:
-                        break;
-                    case ReconcilerContext.PresenceExitWait.DescendantStatus.Playing:
-                        _ctx.PresenceDescendantExitWaits.Remove(element);
-                        var resting = _patcher.RestingClassSet(element, baseClasses);
-                        _ctx.StyleAnimationScheduler.CancelExit(element, resting.VariantClasses, resting.Merged);
-                        _patcher.RestoreInlineAfterExit(element, baseClasses);
-                        break;
-                    default:
-                        _ctx.PresenceDescendantExitWaits.Remove(element);
-                        StyleAnimationClassUtils.RemoveClasses(element, exit.Config.ExitToClasses, ctx: _ctx);
-                        var restored = exit.RestoresResting
-                            ? _patcher.RestingClassSet(element, baseClasses).VariantClasses
-                            : Array.Empty<string>();
-                        StyleAnimationClassUtils.AddClasses(element, restored, ctx: _ctx);
-                        _patcher.RestoreInlineAfterExit(element, baseClasses);
-                        break;
-                }
+                var index = i;
+                var element = wait.Descendants[i].Element;
+                if (wait.StatusOf(i) == ReconcilerContext.PresenceExitWait.DescendantStatus.Gone) continue;
+                _ctx.HostCommit.WritePresence(boundary, element, () => ReleaseDescendantExit(wait, index));
+            }
+        }
+
+        private void ReleaseDescendantExit(ReconcilerContext.PresenceExitWait wait, int index)
+        {
+            var exit = wait.Descendants[index];
+            var element = exit.Element;
+            var baseClasses = _ctx.MotionNodes.GetValueOrDefault(element)?.ClassNames;
+            // Not where an exit started since holds the element.
+            if (ReferenceEquals(_ctx.PresenceDescendantExitWaits.GetValueOrDefault(element), wait))
+            {
+                _ctx.PresenceDescendantExitWaits.Remove(element);
+            }
+            switch (wait.StatusOf(index))
+            {
+                case ReconcilerContext.PresenceExitWait.DescendantStatus.Gone:
+                    break;
+                case ReconcilerContext.PresenceExitWait.DescendantStatus.Playing:
+                    var resting = _patcher.RestingClassSet(element, baseClasses);
+                    _ctx.StyleAnimationScheduler.CancelExit(element, resting.VariantClasses, resting.Merged);
+                    _patcher.RestoreInlineAfterExit(element, baseClasses);
+                    break;
+                default:
+                    StyleAnimationClassUtils.RemoveClasses(element, exit.Config.ExitToClasses, ctx: _ctx);
+                    var restored = exit.RestoresResting
+                        ? _patcher.RestingClassSet(element, baseClasses).VariantClasses
+                        : Array.Empty<string>();
+                    StyleAnimationClassUtils.AddClasses(element, restored, ctx: _ctx);
+                    _patcher.RestoreInlineAfterExit(element, baseClasses);
+                    break;
             }
         }
 
@@ -3886,14 +3966,14 @@ namespace Velvet
             _patcher.RestoreInlineAfterExit(motionElement, motion?.ClassNames);
         }
 
-        // A child back from an exit cancelled mid-way, and what that exit drew (DrawnByExit).
-        private readonly struct PresenceReturn
+        // A child back from an exit cancelled mid-way, and what that exit drew (DrawnByExit), read where the commit
+        // cancels it.
+        private sealed class PresenceReturn
         {
-            internal PresenceReturn(bool interrupted, MotionDrawnValues? shown)
-                => (Interrupted, Shown) = (interrupted, shown);
+            internal PresenceReturn(bool interrupted) => Interrupted = interrupted;
 
             internal bool Interrupted { get; }
-            internal MotionDrawnValues? Shown { get; }
+            internal MotionDrawnValues? Shown { get; set; }
         }
 
         private void PlayPresenceEnter(
@@ -4168,8 +4248,6 @@ namespace Velvet
             var previousEnclosing = _ctx.EnclosingPresenceChild;
             var previousMountsLeaving = _ctx.PresenceMountsLeaving;
             _ctx.PresenceMountsLeaving = site.MountsLeaving;
-            var previousReturns = _ctx.PresenceChildReturns;
-            _ctx.PresenceChildReturns |= site.Returns;
             if (site.State != null && key != null)
             {
                 _ctx.EnclosingPresenceChild = new ReconcilerContext.PresenceChildContext(site.State, key, !site.Absent);
@@ -4202,7 +4280,6 @@ namespace Velvet
                 _ctx.PresenceAnchorCreated = previousAnchorCreated;
                 _ctx.EnclosingPresenceChild = previousEnclosing;
                 _ctx.PresenceMountsLeaving = previousMountsLeaving;
-                _ctx.PresenceChildReturns = previousReturns;
             }
         }
 
@@ -4242,9 +4319,6 @@ namespace Velvet
 
             // The key was mounted already leaving, so its Motions rest at their initial pose.
             internal bool MountsLeaving { get; init; }
-
-            // ReconcilerContext.PresenceChildReturns.
-            internal bool Returns { get; init; }
         }
 
         // Records the top-level elements this emission of key placed as the key's roots. An element an inner
