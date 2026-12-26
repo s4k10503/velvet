@@ -1500,8 +1500,6 @@ var theme = Hooks.UseContext(ThemeContext); // propagates Provider value changes
 const theme = useContext(ThemeContext); // live subscribe
 ```
 
-> **React parity**: Velvet's `UseContext` also propagates Provider value changes live. A masked consumer in a masking subtree is still re-rendered, but it live-reads the same value, so the reconciler collapses it to a no-op — matching React (which re-renders consumers across `React.memo`). Velvet does not optimize masking away.
-
 ### 5-5. Suspense + loading state
 
 ```csharp
@@ -1658,6 +1656,6 @@ Since concrete API names stay in sync more easily with the implementation, refer
 
 ## Appendix: Policy on Aligning with React Behavior
 
-Velvet's first principle is to **reproduce React's semantics as faithfully as possible**; "same name, different behavior" is treated as **a trap to be avoided**, and any difference discovered is resolved toward React over time. See the [package README's design philosophy](https://github.com/s4k10503/velvet/blob/main/Packages/com.velvet.core/README.md#design-philosophy) for the full policy and the three pillars it rests on.
+The [package README's design philosophy](https://github.com/s4k10503/velvet/blob/main/Packages/com.velvet.core/README.md#design-philosophy) states the policy.
 
 The differences this guide keeps from React are documented inline above. Where the tables list a Velvet-only addition — the `keySelector` `V.List` takes, the factory `V.When` takes — it sits beside the plain C# counterpart rather than replacing it.

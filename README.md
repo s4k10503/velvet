@@ -162,15 +162,17 @@ V.Mount(rootElement, V.Component(CounterApp.Render));
 
 ## Core concepts
 
-UI is a tree of `VNode`s built with the type-safe `V.*` factories, and `V.Component(() => ...)` mirrors
-React Function Components. The tree can be regenerated every frame: the reconciler patches only the
+UI is a tree of `VNode`s built with the type-safe `V.*` factories, and `V.Component(CounterApp.Render)`
+places a component in it, as `<CounterApp/>` does. The tree can be regenerated every frame: the reconciler patches only the
 differences, scheduling work by lane-based priority.
+
+<a id="store-zustand-style"></a>
 
 | Feature | What it gives you | Guide |
 |---|---|---|
-| **Hooks** | React's hooks in C# PascalCase, plus `UseService<T>()` for DI | [Hooks mapping](Packages/com.velvet.core/Documentation~/react-migration.md#1-hooks-mapping) |
+| **Hooks** | React's primary hooks in C# PascalCase, plus `UseService<T>()` for DI | [Hooks mapping](Packages/com.velvet.core/Documentation~/react-migration.md#1-hooks-mapping) |
 | **Store** | A Zustand-style `Store<T>`; `UseStore` re-renders only when the selected slice changes | [Shared state](Packages/com.velvet.core/Documentation~/react-migration.md#5-2-shared-state--store--usestore-zustand-style) |
-| **Data fetching** | `UseQuery`, `UseSuspenseQuery` and `UseMutation`, after react-query | [Cached queries](Packages/com.velvet.core/Documentation~/react-migration.md#1-2b-cached-queries--hooksusequery) |
+| **Data fetching** | `UseQuery`, `UseSuspenseQuery` and `UseMutation`, after react-query | [Async mutations](Packages/com.velvet.core/Documentation~/react-migration.md#1-2a-async-mutations--hooksusemutation), [Cached queries](Packages/com.velvet.core/Documentation~/react-migration.md#1-2b-cached-queries--hooksusequery) |
 | **Styling** | Tailwind-style utility classes, with no USS file per component: `w-[120px]`, `hover:`, `dark:`, `md:`, `group-`, `@container` | [Styling](Packages/com.velvet.core/Documentation~/react-migration.md#4-styling-mapping), [variants](Packages/com.velvet.core/Documentation~/styling-variants.md) |
 | **Animation** | `V.Motion` and `V.AnimatePresence`, modeled on Framer Motion: enter, exit, gestures and springs | [Motion](Packages/com.velvet.core/Documentation~/motion.md) |
 | **Routing** | React Router's data router, with loaders and navigation blocking | [Routing](Packages/com.velvet.core/Documentation~/routing.md) |
@@ -231,6 +233,7 @@ package so it can be developed and tested in isolation.
 ```
 
 CI publishes the package from here to the **`upm` branch**, without the folders only development needs.
+`TestUtilities/` is one of those: test your own app through the public API and the Unity Test Framework.
 [CONTRIBUTING.md](CONTRIBUTING.md#local-development) covers how to open the project and run its tests.
 
 </details>
