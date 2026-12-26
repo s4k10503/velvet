@@ -112,7 +112,7 @@ namespace Velvet
     }
 
     // A dictionary that logs what a walk writes into it.
-    internal sealed class WalkTable<TKey, TValue> : IWalkLogged<TKey, TValue>, IReadOnlyDictionary<TKey, TValue>, IDictionary
+    internal class WalkTable<TKey, TValue> : IWalkLogged<TKey, TValue>, IReadOnlyDictionary<TKey, TValue>, IDictionary
         where TKey : notnull
     {
         private readonly Dictionary<TKey, TValue> _map = new();
@@ -132,16 +132,37 @@ namespace Velvet
             set
             {
                 _log.Writing(key);
-                _map[key] = value;
+                Put(key, value);
                 _log.Wrote(key);
             }
         }
 
+        // Called as a key comes into the table and as one leaves it, but for Drop and Clear.
+        protected virtual void Added(TKey key)
+        {
+        }
+
+        protected virtual void Removed(TKey key)
+        {
+        }
+
+        private void Put(TKey key, TValue value)
+        {
+            var count = _map.Count;
+            _map[key] = value;
+            if (_map.Count != count) Added(key);
+        }
+
         public void Add(TKey key, TValue value)
         {
-            _log.Writing(key);
-            _map.Add(key, value);
-            _log.Wrote(key);
+            if (!TryAdd(key, value)) throw new ArgumentException("the key has an entry already", nameof(key));
+        }
+
+        public bool TryAdd(TKey key, TValue value)
+        {
+            if (_map.ContainsKey(key)) return false;
+            this[key] = value;
+            return true;
         }
 
         public bool Remove(TKey key) => Remove(key, out _);
@@ -155,12 +176,20 @@ namespace Velvet
             }
             _log.Writing(key);
             _map.Remove(key, out value!);
+            Removed(key);
             _log.Wrote(key);
             return true;
         }
 
+        protected void Drop(TKey key)
+        {
+            _log.Writing(key);
+            _map.Remove(key);
+            _log.Wrote(key);
+        }
+
         // For the end of the context, which leaves no pass to go back to.
-        public void Clear() => _map.Clear();
+        public virtual void Clear() => _map.Clear();
 
         public bool ContainsKey(TKey key) => _map.ContainsKey(key);
 
@@ -174,8 +203,8 @@ namespace Velvet
 
         void IWalkLogged<TKey, TValue>.Write(TKey key, bool has, TValue value)
         {
-            if (has) _map[key] = value;
-            else _map.Remove(key);
+            if (has) Put(key, value);
+            else if (_map.Remove(key)) Removed(key);
         }
 
         IEnumerable<TKey> IReadOnlyDictionary<TKey, TValue>.Keys => _map.Keys;
