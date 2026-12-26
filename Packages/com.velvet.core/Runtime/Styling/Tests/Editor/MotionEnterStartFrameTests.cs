@@ -970,6 +970,8 @@ namespace Velvet.Tests
             var binding = RingOverlay.Attach(element, new RingSpec(hasRing: true,
                 new RingBand(2f, 0f, Color.red, currentColor: false), fill: default, inset: false, outline: default),
                 Array.Empty<string>());
+            // Lays the band out: the geometry change copies the element's opacity onto it.
+            ForcePanelUpdate(Panel);
             var exit = new StyleTransitionConfig
             {
                 Type = type, DurationSec = 1f, ExitFromClass = "opacity-100", ExitToClass = "opacity-0",
