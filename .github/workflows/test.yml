@@ -541,7 +541,7 @@ jobs:
           allowDirtyBuild: true
 
   # ---------------------------------------------------------------------------
-  # package.json declares a floor and both READMEs say "or newer", while every other Unity job builds
+  # package.json declares a floor and the README says "or newer", while every other Unity job builds
   # the floor, so an API a later editor turned into a compile error reaches consumers unseen. This
   # opens the project on a later editor and runs player-compile's build method there. Opening it
   # compiles the editor-side assemblies, the test assemblies among them, and batchmode stops before

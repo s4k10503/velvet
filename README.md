@@ -162,7 +162,7 @@ V.Mount(rootElement, V.Component(CounterApp.Render));
 
 ## Core concepts
 
-UI is a tree of `VNode`s built with the type-safe `V.*` factories, and `V.Component(CounterApp.Render)`
+UI is a tree of `VNode`s built with the type-safe `V.*` factories, and `V.Component`
 places a component in it, as `<CounterApp/>` does. The tree can be regenerated every frame: the reconciler patches only the
 differences, scheduling work by lane-based priority.
 

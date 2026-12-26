@@ -37,7 +37,7 @@ The guides below go deeper on one subject each; [setup.md](setup.md) is the one 
 | [routing-blockers.md](routing-blockers.md) | Blocking a navigation with `Hooks.UseBlocker` |
 | [virtual-list.md](virtual-list.md) | react-window parity: `V.VirtualList` |
 | [portals.md](portals.md) | Portals, screen-space layers, world-space panels and anchored elements |
-| [particles.md](particles.md) | `V.Particles`: particle systems and VFX Graph effects inside the UI |
+| [particles.md](particles.md) | `V.Particles`: particle systems and VFX Graph effects inside the UI, and the `UseFrame` hook |
 | [motion.md](motion.md) | Framer Motion parity: variants, enter and exit, orchestration, springs and gestures |
 | [preview-tooling.md](preview-tooling.md) | The Preview window (Storybook), DevTools, and screenshot capture |
 | [player-builds.md](player-builds.md) | What the package adds to a built player |
