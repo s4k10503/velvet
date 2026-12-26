@@ -29,3 +29,5 @@
   before the scroll in place until the read settles. The list used to show the new range without the row that read.
 - Where the part a render removes holds a `V.Portal`, and where a Portal's target changes, the cleanups of the effects,
   refs and components removed now run at the commit. They used to run while the render was still going.
+- A `startTransition` action that throws before it returns a task now shows its pending flag first, as an action that
+  throws later does. It used to end with the flag never having been shown.
