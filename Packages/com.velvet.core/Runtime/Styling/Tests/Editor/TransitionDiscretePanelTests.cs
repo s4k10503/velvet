@@ -789,6 +789,46 @@ namespace Velvet.Tests
             Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_AFieldWhoseInputBoxOnlyAnApplicationRuleTimes_When_TheBoxesJustifyContentFirstChanges_Then_TheStylePassThatRestylesItLandsTheNewValue(bool dropdown)
+        {
+            // Arrange
+            AttachSheet(".app-field > .unity-base-field__input { justify-content: flex-start; opacity: 1;"
+                + " transition-property: justify-content, opacity; transition-duration: 1s; }"
+                + " .app-field.app-end > .unity-base-field__input { justify-content: flex-end; opacity: 0; }");
+            var root = NewRoot();
+            Mount(root, dropdown ? V.DropdownField(name: "field", className: "app-field") : V.TextField(name: "field", className: "app-field"));
+            var field = root.Q<VisualElement>("field");
+            var box = Attached(field.Q<VisualElement>(className: StyleChildVariantClass.InputBoxClass));
+            field.AddToClassList("app-end");
+
+            // Act
+            var landed = AfterTheStylePass(box);
+
+            // Assert
+            Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        // GREEN_ON_BASE(characterization): the base puts no trickle-down callback on such an element.
+        // Having FollowRules go on where the element has no WatchProperty reddens this case.
+        [Test]
+        public void Given_AnElementOnlyARadiusRuleMatches_When_AStylePassReachesIt_Then_ItListensForNoTransitionEventOnItsWayDown()
+        {
+            // Arrange
+            AttachSheet(".app-round { border-radius: 4px; }");
+            var element = Mounted("flex");
+            var styled = 0;
+            element.RegisterCallback<CustomStyleResolvedEvent>(_ => styled++);
+            element.AddToClassList("app-round");
+
+            // Act
+            ForcePanelUpdate(element.panel);
+
+            // Assert — -1 where the pass sent the element no style event.
+            Assert.That(styled > 0 ? CallbackRegistryProbe.TrickleDownCallbackCount(element) : -1, Is.EqualTo(0));
+        }
+
         [Test]
         public void Given_ATextChildOnlyAnApplicationRuleTimes_When_ItsJustifyContentClassFirstChanges_Then_TheStylePassThatRestylesItLandsTheNewValue()
         {
@@ -1013,6 +1053,24 @@ namespace Velvet.Tests
             var mounted = Mount(root, V.Div(name: "clipped", className: Clipped("self-start w-4")));
             var wrapper = Attached(root.Q<VisualElement>("clipped")).parent;
             mounted.Render(V.Div(name: "clipped", className: Clipped("self-end w-8")));
+
+            // Act
+            ForcePanelUpdate(wrapper.panel);
+
+            // Assert — (Align)(-1) where no wrapper holds the element or the width it mirrors does not transition.
+            Assert.That(wrapper.ClassListContains(FiberWrapperElementAppliers.ClipPathWrapperClass) && Runs(wrapper, "width")
+                ? wrapper.resolvedStyle.alignSelf : (Align)(-1), Is.EqualTo(Align.FlexEnd));
+        }
+
+        [Test]
+        public void Given_AClippedElementOnlyAnApplicationRuleTimes_When_ItsAlignSelfClassFirstChanges_Then_TheStylePassThatRestylesItsWrapperLandsTheNewValue()
+        {
+            // Arrange
+            AttachSheet(".app-align { transition-property: align-self, width; transition-duration: 1s; }");
+            var root = NewRoot();
+            var mounted = Mount(root, V.Div(name: "clipped", className: Triangle + " app-align self-start w-4"));
+            var wrapper = Attached(root.Q<VisualElement>("clipped")).parent;
+            mounted.Render(V.Div(name: "clipped", className: Triangle + " app-align self-end w-8"));
 
             // Act
             ForcePanelUpdate(wrapper.panel);

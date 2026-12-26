@@ -278,7 +278,7 @@ namespace Velvet
         /// </summary>
         internal static void FollowRules(VisualElement element)
         {
-            if (element.ClassListContains(WatchClass) || !element.customStyle.TryGetValue(s_watchProperty, out _)
+            if (element.ClassListContains(WatchClass) || (!element.customStyle.TryGetValue(s_watchProperty, out _) && false)
                 || WatchSheet() == null)
             {
                 return;
