@@ -965,6 +965,43 @@ namespace Velvet
             }
         }
 
+        // React throws away a render an update interrupts: nothing it recorded is applied, what it created is
+        // released, the fibers are put back as the last commit left them, and the parked components are asked to
+        // render again in the transition lane.
+        internal static void DiscardParkedPass(ReconcilerContext context)
+        {
+            if (!context.ResumePass()) return;
+            var pass = context.Pass;
+            var parked = context.ParkedRenders.ToArray();
+            var interrupted = new List<ComponentFiber>();
+            foreach (var reconciler in parked)
+            {
+                if (reconciler.Owner is { } fiber && reconciler.HasPendingWork)
+                {
+                    // Ahead of the drop below, so the request keeps the transition's clock.
+                    ScheduleRerender(fiber, FiberUpdatePriority.Transition);
+                    interrupted.Add(fiber);
+                }
+            }
+            var created = new HashSet<UnityEngine.UIElements.VisualElement>();
+            foreach (var reconciler in parked) reconciler.DiscardParkedDiff(created);
+            created.UnionWith(ChildListWrites.Abandon(pass));
+            context.ParkedRenders.Clear();
+            pass.Journal.Discard();
+            foreach (var fiber in interrupted)
+            {
+                if (fiber.PendingOldTree != null) fiber.PreviousTree = fiber.PendingOldTree;
+                fiber.PendingOldTree = null;
+            }
+            context.TreeRestyleSeeds.Clear();
+            context.PendingPortalMounts.Clear();
+            context.PendingSettles.Clear();
+            context.CleanedElements.Clear();
+            context.PendingHostPlaceholders.Clear();
+            context.DeclaringResolveMisses.Clear();
+            context.Root!.ReleaseDiscardedCreations(created);
+        }
+
         private static double ResumeBudget(ComponentFiber fiber)
             => FiberLane.IsTransitionExpired(fiber) ? FiberLane.FrameBudgetMs : fiber.PendingReconcileBudgetMs;
 

@@ -676,6 +676,22 @@ namespace Velvet
                 static s => s.Reconciler.ContinueReconcileWork(s.Budget));
         }
 
+        // Drops this instance's parked diff, adding what it created and no live list holds to created.
+        internal void DiscardParkedDiff(HashSet<VisualElement> created)
+        {
+            if (_childReconciler == null) return;
+            _childReconciler.CollectParkedCreations(created);
+            _childReconciler.DiscardPendingIndexedState();
+            _childReconciler.DiscardPendingKeyedState();
+        }
+
+        // Releases elements a discarded pass created, with the components mounted under them.
+        internal void ReleaseDiscardedCreations(HashSet<VisualElement> created)
+        {
+            _ctx.ComponentRegistry.DisposeFibersUnder(created);
+            foreach (var element in created) ElementCleaner.ReturnRolledBackOrphan(element);
+        }
+
         void IReconcilerBridge.CompleteParkedPassForController() => FiberWorkLoop.CompleteParkedPass(_ctx);
 
         internal void ContinueReconcileWork(double frameBudgetMs)

@@ -214,8 +214,7 @@ namespace Velvet
             _shiftedRows.TryAdd(tenancy, tenancy.ShiftedRows);
         }
 
-        // Puts back what the pass wrote on the fiber side. Private until the drop that reads it lands; the pass-drop
-        // harness reaches it by reflection.
+        // Puts back what the pass wrote on the fiber side.
         private void Rollback()
         {
             var slots = new List<KeyValuePair<ComponentFiber, (int Start, int Count)>>(_slots);
@@ -266,6 +265,17 @@ namespace Velvet
         }
 
         // Takes back the open segment's renders, which outside a held journal are all of them.
+        // Abandons every segment of a held journal and puts back what they wrote on the fibers.
+        internal void Discard()
+        {
+            _owner = null;
+            _hooksAtSegment = 0;
+            _subsumedAtSegment = 0;
+            Abandon();
+            Rollback();
+            _held = false;
+        }
+
         internal void Abandon()
         {
             // Newest first, so a fiber rendered twice in the pass ends at what it held before the first.

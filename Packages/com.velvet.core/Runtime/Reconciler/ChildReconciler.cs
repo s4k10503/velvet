@@ -800,6 +800,16 @@ namespace Velvet
             _ctx.BufferPool.ReturnOldSlotOccupants(state.OldOccupants);
         }
 
+        // The elements a parked keyed diff created and has yet to record an insert for.
+        internal void CollectParkedCreations(HashSet<VisualElement> into)
+        {
+            if (PendingKeyedState?.NewElements is not { } rows) return;
+            foreach (var (element, isExisting) in rows)
+            {
+                if (!isExisting && element != null && element.hierarchy.parent == null) into.Add(element);
+            }
+        }
+
         // ReconcilerContext.NoteSlotOccupantChanged, for the old rows a parked keyed Pass 2 already took.
         internal void ReplaceParkedRow(VisualElement from, VisualElement to)
         {

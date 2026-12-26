@@ -931,45 +931,77 @@ namespace Velvet
             }
             finally
             {
-                pass.Applying = false;
-                pass.RunsTurnEnds = false;
-                // MUTANT_SURVIVES(equivalent, line removed): what is thrown then takes the last op's place, 2g - 1, for
-                // the 2g behind it. Ops are odd and elements even, so the only places it can now tie or pass are that
-                // op's, whose captures were held first, and an element's at 2g, whose failure is held as the wave routes,
-                // after it: it keeps its order against both.
-                pass.Meets = ReconcilePass.NoPlace;
-                pass.Applied += pass.Ops.Count;
-                pass.Released.Clear();
-                // MUTANT_SURVIVES(equivalent, line removed): ApplyingRoot is read only while Applying is set, and Apply
-                // writes it ahead of each op; the reset lets go of the fiber.
-                pass.ApplyingRoot = null;
-                pass.Segments.Clear();
-                pass.Owners.Clear();
-                pass.Ops.Clear();
-                pass.Patches.Clear();
-                pass.PendingParent.Clear();
-                pass.Shifted.Clear();
-                pass.PlacedAhead.Clear();
-                pass.PlacementRows.Clear();
-                pass.LastObserver = null;
-                pass.Waiting.Clear();
-                pass.Anchors.Clear();
-                pass.AwaitingTeardown.Clear();
-                pass.PlacementsPlanned = false;
-                foreach (var (container, marked) in pass.PendingContainers)
-                {
-                    if (s_rows.TryGetValue(container, out var rows)) rows.Pending = Math.Max(0, rows.Pending - marked);
-                }
-                foreach (var container in pass.PendingContainers.Keys)
-                {
-                    Touch(container);
-                    PruneIfEmpty(container);
-                }
-                pass.PendingContainers.Clear();
-                foreach (var nested in s_nested) Settle(nested, full: true);
-                s_nested.Clear();
+                Forget(pass);
             }
             first?.Throw();
+        }
+
+        // Lets go of what the pass recorded, applied or not.
+        private static void Forget(ReconcilePass pass)
+        {
+            pass.Applying = false;
+            pass.RunsTurnEnds = false;
+            // MUTANT_SURVIVES(equivalent, line removed): what is thrown then takes the last op's place, 2g - 1, for
+            // the 2g behind it. Ops are odd and elements even, so the only places it can now tie or pass are that
+            // op's, whose captures were held first, and an element's at 2g, whose failure is held as the wave routes,
+            // after it: it keeps its order against both.
+            pass.Meets = ReconcilePass.NoPlace;
+            pass.Applied += pass.Ops.Count;
+            pass.Released.Clear();
+            // MUTANT_SURVIVES(equivalent, line removed): ApplyingRoot is read only while Applying is set, and Apply
+            // writes it ahead of each op; the reset lets go of the fiber.
+            pass.ApplyingRoot = null;
+            pass.Segments.Clear();
+            pass.Owners.Clear();
+            pass.Ops.Clear();
+            pass.Patches.Clear();
+            pass.PendingParent.Clear();
+            pass.Shifted.Clear();
+            pass.PlacedAhead.Clear();
+            pass.PlacementRows.Clear();
+            pass.LastObserver = null;
+            pass.Waiting.Clear();
+            pass.Anchors.Clear();
+            pass.AwaitingTeardown.Clear();
+            pass.PlacementsPlanned = false;
+            foreach (var (container, marked) in pass.PendingContainers)
+            {
+                if (s_rows.TryGetValue(container, out var rows)) rows.Pending = Math.Max(0, rows.Pending - marked);
+            }
+            foreach (var container in pass.PendingContainers.Keys)
+            {
+                Touch(container);
+                PruneIfEmpty(container);
+            }
+            pass.PendingContainers.Clear();
+            foreach (var nested in s_nested) Settle(nested, full: true);
+            s_nested.Clear();
+        }
+
+        // Ends a suspended pass without applying it: the live lists stay as the last commit left them, and the models
+        // of the containers it wrote are dropped to be read from them again. Returns the elements the pass inserted
+        // that no live list holds.
+        internal static HashSet<VisualElement> Abandon(ReconcilePass pass)
+        {
+            var created = new HashSet<VisualElement>();
+            foreach (var op in pass.Ops)
+            {
+                if (op.Kind == ReconcilePass.OpKind.Insert && op.Child.hierarchy.parent == null) created.Add(op.Child);
+            }
+            var written = new List<VisualElement>(pass.PendingContainers.Keys);
+            try
+            {
+                Forget(pass);
+                foreach (var container in written) s_rows.Remove(container);
+            }
+            finally
+            {
+                pass.Recording = false;
+                pass.Created.Clear();
+                pass.ReleaseAnchors();
+                s_current = null;
+            }
+            return created;
         }
 
         private static bool FileOpFailure(ReconcilePass pass, ReconcilePass.Op op, Exception exception)
