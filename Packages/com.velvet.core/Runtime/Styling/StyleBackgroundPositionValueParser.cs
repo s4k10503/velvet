@@ -204,14 +204,10 @@ namespace Velvet
                 component = new PositionComponent(ComponentAxis.Length, BackgroundPositionKeyword.Left, value, unit);
                 return true;
             }
-            // CSS takes a percentage here of the box less the image, which the element's measures do not hold.
-            if (!StyleLengthExpression.TryParse(span, out var expression) || expression!.ReadsPercentage)
-            {
-                return false;
-            }
+            var measured = StyleLengthExpression.TryParse(span, out var expression);
             component = new PositionComponent(ComponentAxis.Length, BackgroundPositionKeyword.Left,
                 expression: expression);
-            return true;
+            return measured;
         }
     }
 }
