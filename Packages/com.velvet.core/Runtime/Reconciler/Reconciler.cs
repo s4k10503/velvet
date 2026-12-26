@@ -240,7 +240,7 @@ namespace Velvet
             }
             FiberExecutionContext.Enter(_ctx.BatchScheduler, request, static s =>
             {
-                FiberWorkLoop.InterruptParkedPass(s.Reconciler._ctx, urgent: true);
+                FiberWorkLoop.InterruptParkedPass(s.Reconciler._ctx, urgent: true, superseding: s.Reconciler);
                 s.Reconciler.ReconcileCatching(s.Parent, s.Old, s.New, s.Budget, s.Start, s.Limit);
             });
         }

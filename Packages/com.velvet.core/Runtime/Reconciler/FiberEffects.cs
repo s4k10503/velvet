@@ -1027,6 +1027,13 @@ namespace Velvet
             held.RemoveRange(kept, held.Count - kept);
         }
 
+        // What waited on the discarded pass's layout commit waits no longer; the fibers it mounted are gone.
+        internal static void ReleaseHoldsOfDiscardedPass(ReconcilerContext ctx)
+        {
+            ctx.PassiveEffectFibersHeldByParkedPass.RemoveAll(static fiber => fiber.IsDisposed);
+            StageReleasedPassiveEffects(ctx);
+        }
+
         // Reconstructs a post-order (child-before-parent, left-to-right) sequence over an arbitrary
         // subset of fibers using fiber.Parent ancestry — the same grouping
         // TakeBatch performs for layout effects. A fiber whose

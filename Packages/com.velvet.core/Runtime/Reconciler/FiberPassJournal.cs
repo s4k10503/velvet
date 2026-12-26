@@ -230,13 +230,12 @@ namespace Velvet
             if (!_renders.ContainsKey(fiber)) _renders.Add(fiber, fiber.CheckpointRender());
         }
 
-        private void Rollback(List<ComponentFiber> owed)
+        private void Rollback()
         {
             foreach (var (fiber, restore) in _renders)
             {
                 if (fiber.IsDisposed || !fiber.IsMounted) continue;
                 restore();
-                if (HoldsScheduledUpdate(fiber)) owed.Add(fiber);
             }
             _renders.Clear();
             var slots = new List<KeyValuePair<ComponentFiber, (int Start, int Count)>>(_slots);
@@ -308,7 +307,11 @@ namespace Velvet
             _hooksAtSegment = 0;
             _subsumedAtSegment = 0;
             Abandon();
-            Rollback(owed);
+            foreach (var fiber in _renders.Keys)
+            {
+                if (!fiber.IsDisposed && fiber.IsMounted && HoldsScheduledUpdate(fiber)) owed.Add(fiber);
+            }
+            Rollback();
             _held = false;
             _parked = false;
         }

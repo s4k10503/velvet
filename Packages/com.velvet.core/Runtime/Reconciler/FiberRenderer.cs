@@ -579,7 +579,7 @@ namespace Velvet
             var frameStack = fiber.Reconciler?.Context.ComponentContextStack;
             var enclosingFrame = frameStack?.EnterFrame(null) ?? default;
             var ownedPass = OpenPass(fiber);
-            RecordRenderForDiscard(fiber);
+            RecordRenderForDiscard(fiber, frameBudgetMs);
             try
             {
                 using var _ = s_renderMarker.Auto();
@@ -747,10 +747,14 @@ namespace Velvet
             fiber.RenderCount++;
         }
 
-        // Taken before the body runs, for a pass that can still be discarded.
-        private static void RecordRenderForDiscard(ComponentFiber fiber)
+        // Taken before the body runs, for a pass that can still be discarded, which a time-sliced render marks its
+        // own pass as ahead of the walk doing so.
+        private static void RecordRenderForDiscard(ComponentFiber fiber, double frameBudgetMs)
         {
-            if (fiber.Reconciler?.Context is { Pass: { Discardable: true } pass }) pass.Journal.RecordRender(fiber);
+            var pass = fiber.Reconciler?.Context.Pass;
+            if (pass == null) return;
+            if (frameBudgetMs > 0) pass.Discardable = true;
+            if (pass.Discardable) pass.Journal.RecordRender(fiber);
         }
 
         // The pass of the context, when this render is the outermost on it and so completes or drops it, or completes or

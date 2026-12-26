@@ -933,20 +933,22 @@ namespace Velvet
         // React's getNextLanes: a sync or Urgent update interrupts the render in progress, as does a transition of
         // a component that render is rendering, and the render is thrown away; anything else waits for it to commit.
         internal static void InterruptParkedPass(ReconcilerContext? context, ComponentFiber? incoming = null,
-            bool urgent = false)
+            bool urgent = false, Reconciler? superseding = null)
         {
             if (context is not { PassSuspended: true, CompletingParkedPass: false, SharedReconcileDepth: 0 }) return;
-            if ((urgent || (incoming != null && Interrupts(context, incoming))) && CanRenderAgain(context))
-                DiscardParkedPass(context);
+            var interrupts = urgent || (incoming != null && Interrupts(context, incoming));
+            if (interrupts && CanRenderAgain(context, superseding)) DiscardParkedPass(context);
             else CompleteParkedPass(context);
         }
 
-        // A parked render no component owns has nothing to ask for it again, so it is completed instead.
-        private static bool CanRenderAgain(ReconcilerContext context)
+        // A parked render no component owns has nothing to ask for it again, so it is completed instead, unless the
+        // render that interrupts it is its own Reconciler's, whose new output replaces it.
+        private static bool CanRenderAgain(ReconcilerContext context, Reconciler? superseding)
         {
             foreach (var parked in context.ParkedRenders)
             {
-                if (parked.HasPendingWork && parked.Owner == null) return false;
+                if (!parked.HasPendingWork || ReferenceEquals(parked, superseding)) continue;
+                if (parked.Owner == null) return false;
             }
             return true;
         }
@@ -1010,7 +1012,8 @@ namespace Velvet
             var interrupted = new List<ComponentFiber>();
             foreach (var reconciler in parked)
             {
-                if (reconciler.Owner is { } fiber && reconciler.HasPendingWork)
+                if (!reconciler.HasPendingWork) continue;
+                if (reconciler.Owner is { } fiber)
                 {
                     // Ahead of the drop below, so the request keeps the transition's clock.
                     ScheduleRerender(fiber, FiberUpdatePriority.Transition);
@@ -1049,6 +1052,7 @@ namespace Velvet
             context.PendingHostPlaceholders.Clear();
             context.DeclaringResolveMisses.Clear();
             context.Root!.ReleaseDiscardedCreations(created);
+            FiberEffects.ReleaseHoldsOfDiscardedPass(context);
         }
 
         private static double ResumeBudget(ComponentFiber fiber)
