@@ -1061,8 +1061,8 @@ namespace Velvet
         }
 
         // Starts a play whose poses read a theme variable before the element's first style pass (a mount enter under a
-        // class that declares it): at the first frame that finds the element styled, or the one after a frame that did
-        // not, since a pass runs between the two whether or not it left the element a layout to tell it by.
+        // class that declares it): at the first frame that finds the element styled, or the second where neither does, so
+        // an element with no layout to tell it by still plays.
         private static void StartOnceStyled(VisualElement element, PendingAnimation pending,
             Dictionary<VisualElement, PendingAnimation> map, Action replan, Action start)
         {
