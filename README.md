@@ -93,37 +93,18 @@ desync bugs, Velvet is for you:
 
 Velvet mounts onto any `VisualElement`, so you can adopt it one screen at a time.
 
-## Table of contents
-
-- [Requirements](#requirements)
-- [Installation](#installation)
-- [Getting started](#getting-started)
-- [Core concepts](#core-concepts)
-  - [Declarative UI](#declarative-ui)
-  - [Hooks](#hooks)
-  - [Store (Zustand-style)](#store-zustand-style)
-  - [Utility-first styling](#utility-first-styling)
-  - [Animation (Framer Motion)](#animation-framer-motion)
-  - [Compile-time memoization](#compile-time-memoization)
-- [Developer tooling](#developer-tooling)
-- [JSX → V.\*](#jsx--v)
-- [Design philosophy](#design-philosophy)
-- [Documentation](#documentation)
-- [Repository layout](#repository-layout)
-- [License](#license)
+[Installation](#installation) · [Getting started](#getting-started) · [Core concepts](#core-concepts) ·
+[Developer tooling](#developer-tooling) · [JSX → V.\*](#jsx--v) ·
+[Design philosophy](#design-philosophy) · [Documentation](#documentation) ·
+[Repository layout](#repository-layout)
 
 ## Requirements
 
-- **Unity 6000.3.23f1 (Unity 6.3 LTS) or newer** — the release `package.json` declares as the lowest
-  one Velvet is compatible with, and the one Velvet is developed and validated on.
-- `com.unity.addressables` and `com.unity.nuget.mono-cecil` — resolved automatically by the Unity
-  Package Manager from the package's declared dependencies.
+**Unity 6000.3.23f1 (Unity 6.3 LTS) or newer**, the version Velvet is developed and validated on. The
+Unity Package Manager resolves the package's own dependencies (`com.unity.addressables` and
+`com.unity.nuget.mono-cecil`).
 
 ## Installation
-
-> Distribution is a dedicated `upm` branch (package-at-root), published automatically by CI on
-> every merge to `main`. Tagged releases (`vX.Y.Z`) mark stable snapshots on that branch — pin
-> one for reproducible installs, or track the branch head for the latest.
 
 Add Velvet to `Packages/manifest.json`:
 
@@ -135,17 +116,12 @@ Add Velvet to `Packages/manifest.json`:
 }
 ```
 
-The URL above is not pinned. Replace `#upm` with a
-[release](https://github.com/s4k10503/velvet/releases) tag — `...velvet.git#vX.Y.Z`. Velvet's
-remaining dependencies (`com.unity.addressables`, `com.unity.nuget.mono-cecil`) are on the Unity
-registry and resolve automatically.
+`#upm` follows the latest merge to `main`. For reproducible installs, replace it with a
+[release](https://github.com/s4k10503/velvet/releases) tag — `...velvet.git#vX.Y.Z`.
 
-One more step before anything renders styled: attach the bundled utility stylesheet to the panel you
-mount onto. Most utility classes are USS rules, and a panel without the sheet resolves every class the
-sheet declares to nothing — while arbitrary values and the many families Velvet resolves itself rather
-than declaring keep working, so `V.Mount` logs a warning when its panel lacks the sheet. See
-[setup.md](Packages/com.velvet.core/Documentation~/setup.md) for the one-line call and the
-scene-reference alternative.
+Then attach the bundled utility stylesheet to the panel you mount onto. Without it, the classes the
+sheet declares do nothing, and `V.Mount` logs a warning. See [setup.md](Packages/com.velvet.core/Documentation~/setup.md) for the
+one-line call and the scene-reference alternative.
 
 To skip the wiring entirely, import the **Starter App** sample from the package's Samples section in
 Package Manager and press Play on the scene it brings: a `UIDocument` host with that call, a router, a
@@ -190,21 +166,15 @@ V.Mount(rootElement, V.Component(CounterApp.Render));
 
 ### Declarative UI
 
-UI is described as a tree of `VNode`s built with the type-safe `V.*` factories. The tree can be
-regenerated every frame; the reconciler diffs it against the previous tree and patches only the
+UI is a tree of `VNode`s built with the type-safe `V.*` factories, and `V.Component(() => ...)` mirrors
+React Function Components. The tree can be regenerated every frame: the reconciler patches only the
 differences, scheduling work by lane-based priority.
-
-- **VNode construction** — type-safe trees via the `V.*` factories.
-- **Functional components** — `V.Component(() => ...)` mirrors React Function Components.
-- **Reconciler** — diff patching plus lane-based priority scheduling.
 
 ### Hooks
 
-React's primary hooks, exposed in C# PascalCase. A representative sample — see
-[react-migration.md §1](Packages/com.velvet.core/Documentation~/react-migration.md#1-hooks-mapping)
-for the complete hook-by-hook mapping (all of `UseReducer` / `UseLayoutEffect` /
-`UseInsertionEffect` / `UseMemo` / `UseTransition` / `UseDeferredValue` / `UseOptimistic` /
-`UseId` / `UseImperativeHandle` / `UseSyncExternalStore`, plus semantic-difference notes):
+React's primary hooks, exposed in C# PascalCase. See
+[react-migration.md §1](Packages/com.velvet.core/Documentation~/react-migration.md#1-hooks-mapping) for the complete mapping and the
+semantic differences.
 
 <details>
 <summary><b>A sample of the hooks, and the ones React itself does not have</b></summary>
@@ -216,12 +186,13 @@ for the complete hook-by-hook mapping (all of `UseReducer` / `UseLayoutEffect` /
 | `useContext` | `UseContext` |
 | `useRef` | `Hooks.UseRef<T>()` (in component) / `new Ref<T>()` (outside) |
 
-Velvet also ships hooks with no direct React-core equivalent, covering Unity / DI / routing /
-data-fetching cases the React ecosystem usually hands to third-party libraries —
-`UseService<T>()` (DI resolution), `UseStore` (Zustand-style store subscription, see
-[Store](#store-zustand-style) below), `UseBlocker` (React-Router-style navigation blocking),
-`UseMutation` (react-query-style async-mutation lifecycle), and `UseQuery` / `UseSuspenseQuery` (react-query-style cached
-queries over a `QueryClient`).
+`UseReducer`, `UseLayoutEffect`, `UseInsertionEffect`, `UseMemo`, `UseTransition`, `UseDeferredValue`,
+`UseOptimistic`, `UseId`, `UseImperativeHandle` and `UseSyncExternalStore` are there too.
+
+Velvet also covers what the React ecosystem usually leaves to third-party libraries: `UseService<T>()`
+(DI resolution), `UseStore` (Zustand-style, see [Store](#store-zustand-style)), `UseBlocker`
+(React-Router-style navigation blocking), and `UseMutation`, `UseQuery` and `UseSuspenseQuery`
+(react-query-style).
 
 </details>
 
@@ -260,13 +231,15 @@ Styling is composed entirely from utility classes — no per-component USS files
 <details>
 <summary><b>What the styling covers: variants, container queries, transforms and transitions</b></summary>
 
-- **StyleUtilities** — utility classes shipped with the package.
-- **`StyleClassNames.Class`** — conditional class composition.
-- **`StyleRecipe` / `StyleSlotRecipe`** — variants and the slot API.
-- **`StyleArbitraryValueResolver`** — arbitrary-value JIT syntax (`w-[120px]`, `scale-[1.4]`, `rotate-[45deg]`, etc.).
-- **Variants** — Tailwind-style prefixes: state (`hover:` / `focus:` / `active:` / `checked:`), theme (`dark:`), responsive (`sm:` / `md:` / `lg:` / `xl:` / `2xl:`), relational (`group-` / `peer-`), and stacked (`dark:hover:`, order-independent). See [styling-variants.md](Packages/com.velvet.core/Documentation~/styling-variants.md).
-- **Container queries** — `@container` (apply via `VelvetResponsive.ContainerClass`; `@container/name` to name it) marks an element a query container, and its descendants' `@sm:` … `@7xl:`, `@min-*:` and `@max-*:` variants (`@md/name:` for a named one) evaluate against **that** element's width, as in Tailwind v4. `sm:` … `2xl:` always measure the viewport. Toggling the marker in a `className` re-points descendants that are already attached.
-- **Transforms & transitions** — `scale-*` / `translate-*` / `rotate-*`, `transition-*` / `duration-*` / `ease-*`. The transform utilities write the `translate` / `scale` / `rotate` properties, and `transition-transform` transitions all three together, as CSS's `transition-property: transform` does. UI Toolkit's transition of a property it can only switch, such as `flex-direction`, on an element Velvet renders is cancelled at the panel's next animation update unless `transition-discrete` applies ([motion.md](Packages/com.velvet.core/Documentation~/motion.md#discrete-properties-transition-discrete)).
+- **Conditional classes and variants** — `StyleClassNames.Class`, `StyleRecipe` and `StyleSlotRecipe`.
+- **Arbitrary values** — `w-[120px]`, `scale-[1.4]`, `rotate-[45deg]`.
+- **Prefixes** — state (`hover:` / `focus:` / `active:` / `checked:`), theme (`dark:`), responsive
+  (`sm:` … `2xl:`), relational (`group-` / `peer-`), and stacked (`dark:hover:`, in any order).
+- **Container queries** — `@container` and `@sm:` … `@7xl:`, `@min-*:` and `@max-*:`, as in Tailwind v4.
+  Both are covered in [styling-variants.md](Packages/com.velvet.core/Documentation~/styling-variants.md).
+- **Transforms and transitions** — `scale-*` / `translate-*` / `rotate-*`, `transition-*` / `duration-*` /
+  `ease-*`. [motion.md](Packages/com.velvet.core/Documentation~/motion.md#discrete-properties-transition-discrete) covers properties that
+  can only switch.
 
 </details>
 
@@ -280,30 +253,26 @@ variants, orchestration, springs, and the per-pose transition semantics.
 
 ### Compile-time memoization
 
-Velvet pushes memoization to compile time rather than leaving it a runtime mechanism the way React
-does:
-
-- `[MemoizeMethod]` — partial-method-level memoization, generated by a Roslyn source generator.
-- `[Component(Memoize = true)]` — whole-component caching equivalent to `React.memo`; the flag is
-  woven in by the same ILPP pass that drives `[Component(Compiler = true)]`'s auto-memoization, and
-  checked by the reconciler at the props-bail boundary.
-
-See [memoization.md](Packages/com.velvet.core/Documentation~/memoization.md).
+Components are memoized automatically at compile time, as the React Compiler does.
+`[Component(Memoize = true)]` adds the equivalent of `React.memo`, and `[MemoizeMethod]` memoizes a
+single method. See [memoization.md](Packages/com.velvet.core/Documentation~/memoization.md).
 
 ## Developer tooling
 
-Velvet reproduces the React-ecosystem editor tooling as Unity editor windows that drive off the
-live framework: a **Preview window** (**Window ▸ Velvet ▸ Preview**, the Storybook equivalent,
-with Controls / Viewport / Theme / Backgrounds / Zoom / Outline / Measure addons) and **DevTools**
-(**Window ▸ Velvet ▸ DevTools Inspector**, the React DevTools equivalent, with state-history time
-travel). See [preview-tooling.md](Packages/com.velvet.core/Documentation~/preview-tooling.md) for
-the full guide, including the headless screenshot-capture pattern for visual regression.
+Editor windows that work on the live framework:
+
+- **Preview** (**Window ▸ Velvet ▸ Preview**) — the Storybook equivalent, with Controls / Viewport /
+  Theme / Backgrounds / Zoom / Outline / Measure addons.
+- **DevTools** (**Window ▸ Velvet ▸ DevTools Inspector**) — the React DevTools equivalent, with
+  state-history time travel.
+
+See [preview-tooling.md](Packages/com.velvet.core/Documentation~/preview-tooling.md), which also covers headless screenshots for visual
+regression.
 
 ## JSX → V.\*
 
-A representative sample — see
-[react-migration.md §2](Packages/com.velvet.core/Documentation~/react-migration.md#2-dsl-mapping--jsx--v)
-for the complete DSL mapping (`Fragment`, `Provider`, `Suspense`, `ErrorBoundary`, and more):
+See [react-migration.md §2](Packages/com.velvet.core/Documentation~/react-migration.md#2-dsl-mapping--jsx--v) for the complete mapping
+(`Fragment`, `Provider`, `Suspense`, `ErrorBoundary`, and more):
 
 | React (JSX) | Velvet |
 |-------------|--------|
@@ -313,16 +282,10 @@ for the complete DSL mapping (`Fragment`, `Provider`, `Suspense`, `ErrorBoundary
 
 ## Design philosophy
 
-Velvet's first principle is to **reproduce React's semantics as faithfully as possible**,
-deviating only where a C# language constraint, a Unity environment constraint, or a clear
-type-safety / GC-allocation improvement justifies it — "names match but behaviour does not" is
-treated as a trap to avoid, and any drift discovered is resolved toward React.
-[Compile-time memoization](#compile-time-memoization) above is where this goes furthest: React's
-runtime `React.memo` / Compiler mechanism becomes ILPP weaving plus a Source Generator.
-
-See [Packages/com.velvet.core/README.md](Packages/com.velvet.core/README.md#design-philosophy) for
-the full rationale — the three pillars, and what Velvet intentionally does not do (no new UXML/USS
-authoring, no runtime-object control).
+"Names match but behaviour does not" is treated as a trap to avoid: any drift from React is resolved
+toward React, unless a C# or Unity constraint, type safety or GC allocation clearly justifies it. See
+the [package README](Packages/com.velvet.core/README.md#design-philosophy) for the full rationale and
+what Velvet intentionally does not do.
 
 <details>
 <summary><b>Writing children without JSX</b></summary>
@@ -338,14 +301,8 @@ render lists sections instead of nesting them.
 
 ## Documentation
 
-Framework documentation ships with the package under
-[`Packages/com.velvet.core/Documentation~/`](Packages/com.velvet.core/Documentation~/):
-
-- [Documentation index](Packages/com.velvet.core/Documentation~/README.md)
-- [React migration guide](Packages/com.velvet.core/Documentation~/react-migration.md) — in-depth guide for developers coming from React
-- [Styling variants & container queries](Packages/com.velvet.core/Documentation~/styling-variants.md) — the variant set (state / `dark:` / responsive / container / `group-`·`peer-` / stacked) and `@container`
-- [Preview tooling](Packages/com.velvet.core/Documentation~/preview-tooling.md) — the Storybook-equivalent preview window, its addons, and screenshot capture
-- [Memoization](Packages/com.velvet.core/Documentation~/memoization.md) — `[MemoizeMethod]` and component-level caching
+The guides ship with the package. Start from the [documentation index](Packages/com.velvet.core/Documentation~/README.md), or from the
+[React migration guide](Packages/com.velvet.core/Documentation~/react-migration.md) if you know React.
 
 ## Repository layout
 
@@ -363,24 +320,17 @@ package so it can be developed and tested in isolation.
 │       ├── Runtime/                # framework runtime (+ colocated tests)
 │       ├── Editor/                 # editor-only code
 │       ├── CodeGen/                # IL post-processor (ILPP)
-│       ├── TestUtilities/          # shared test helpers (dev-only; not shipped — see below)
+│       ├── TestUtilities/          # shared test helpers (dev-only; not shipped)
 │       ├── Generators~/            # Roslyn source-generator source (built to Runtime/Plugins)
 │       ├── Samples~/               # importable samples (mirrors of the copies under Assets/)
 │       └── Documentation~/         # framework documentation
 └── ProjectSettings/                # Unity project settings (Unity 6000.3.23f1)
 ```
 
-The package is distributed from a dedicated **`upm` branch** where its contents are placed at the
-repository root (package-at-root), generated automatically by CI. Consumers install from that
-branch; the `main` branch you are looking at is the full development project.
-
-The published artifact contains only what a consumer compiles: CI strips the **developer-only**
-sources during the split — every `Tests/` folder, the `TestUtilities/` assembly, and `Generators~/`
-(the source generators ship as prebuilt DLLs under `Runtime/Plugins/`). `TestUtilities` is therefore
-**dev-only by design**: it carries Velvet's own reconciler-level test scaffolding (NUnit-bound,
-backed by internal reconciler types) and is not part of the consumer API surface. A consumer tests
-its own app through the public API (`V.Mount`, hooks) and standard Unity Test Framework helpers; the
-framework's internal test harness is not a shipped deliverable.
+CI publishes the package to the **`upm` branch**, with its contents at the repository root, and strips
+what only development needs: every `Tests/` folder, `TestUtilities/`, and `Generators~/` (the generators
+ship as prebuilt DLLs under `Runtime/Plugins/`). Test your own app through the public API (`V.Mount`,
+hooks) and the Unity Test Framework.
 
 To develop: install Unity 6000.3.23f1, open this repository as a Unity project, and edit the
 embedded package in place under `Packages/com.velvet.core/`. Run the test suites from
