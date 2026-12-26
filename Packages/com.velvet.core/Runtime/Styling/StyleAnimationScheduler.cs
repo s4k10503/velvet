@@ -538,8 +538,8 @@ namespace Velvet
             element.RemoveFromClassList(RestyleClass);
         }
 
-        // Whether a style pass has reached the element since it was last attached to a panel; null where the engine does
-        // not say.
+        // Whether the next style pass takes the element for one already styled, which MarkStyled and StyleFromPoseAfresh
+        // set as well as a pass; null where the engine does not say.
         internal static bool? StyleInitialized(VisualElement element)
         {
             if (s_styleInitialized is not { } read)
