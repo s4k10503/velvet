@@ -50,7 +50,7 @@ namespace Velvet
         {
             if (type == null || type == typeof(VisualElement))
             {
-                return new SkewPickElement();
+                return new SkewPick.VisualElement();
             }
 
             if (type == typeof(Button))

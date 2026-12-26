@@ -520,7 +520,8 @@ a text-input field (`FloatField`, `DoubleField`, `LongField`, …) or a popup fi
 - backgrounds, including the gradient utilities (`bg-*`, `bg-linear-*`, `from-*` / `via-*` / `to-*`) and
   the nine-slice ones (`slice-*`, [styling-backgrounds.md](styling-backgrounds.md));
 - borders, including the line style (`border`, `border-*`, `border-solid` / `-dashed` / `-dotted`);
-- radius (`rounded`, `rounded-*`) and padding (`p-*`, `px-*`, `py-*`, `pt-*` … `pe-*`);
+- radius (`rounded`, `rounded-*`) and padding (`p-*`, `px-*`, `py-*`, `pt-*` … `pe-*`,
+  `pbs-*`, `pbe-*`);
 - `shadow-*`, `ring-*` and `outline-*`;
 - the filter utilities, `drop-shadow-*` and `filter-[…]` among them
   ([styling-filters.md](styling-filters.md));
