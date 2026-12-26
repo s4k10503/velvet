@@ -1208,9 +1208,12 @@ namespace Velvet.Tests
         {
             var (shown, setShown) = Hooks.UseState(true);
             s_setShown = setShown;
-            return V.AnimatePresence(staggerSec: 0.5f, mode: s_mode, children: shown
-                ? new[] { StaggeredChild("a", s_kind), StaggeredChild("b", s_kind) }
-                : Array.Empty<VNode>());
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(staggerSec: 0.5f, mode: s_mode, children: shown
+                    ? new[] { StaggeredChild("a", s_kind), StaggeredChild("b", s_kind) }
+                    : Array.Empty<VNode>()),
+            });
         }
 
         [Component(Compiler = false)]
