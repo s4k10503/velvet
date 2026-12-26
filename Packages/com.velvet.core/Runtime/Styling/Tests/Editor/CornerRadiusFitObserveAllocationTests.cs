@@ -37,7 +37,7 @@ namespace Velvet.Tests
         public void Given_ADivElement_When_ObservedForARadius_Then_NothingIsAllocated()
         {
             // Act
-            var blocks = BlocksToObserve(() => new SkewPickElement());
+            var blocks = BlocksToObserve(() => new SkewPick.VisualElement());
 
             // Assert
             Assert.That(blocks, Is.Zero);
@@ -47,7 +47,7 @@ namespace Velvet.Tests
         public void Given_ALabelElement_When_ObservedForARadius_Then_NothingIsAllocated()
         {
             // Act
-            var blocks = BlocksToObserve(() => new SkewPickLabel(string.Empty));
+            var blocks = BlocksToObserve(() => new SkewPick.Label(string.Empty));
 
             // Assert
             Assert.That(blocks, Is.Zero);
