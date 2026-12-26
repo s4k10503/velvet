@@ -157,6 +157,27 @@ namespace Velvet
         internal BackdropStep[] Shown()
             => _transition != null ? _transition.Now : BackdropFilterSteps.Resolve(_spec, _element);
 
+        // StyleFilterTransitionDriver.Hold's and Resume's counterparts.
+        internal void Hold(bool started)
+        {
+            if (_transition is { Clock: not MotionClock.Stopped } running)
+            {
+                running.Clock = new MotionClock.Stopped(running.Clock, started ? running.StartSec : running.Clock.NowSec);
+            }
+        }
+
+        internal float Resume()
+        {
+            if (_transition is not { Clock: MotionClock.Stopped held } running)
+            {
+                return 0f;
+            }
+            var now = held.Running.NowSec;
+            running.StartSec += now - held.NowSec;
+            running.Clock = held.Running;
+            return (float)(running.StartSec + running.DelaySec + running.DurationSec - now);
+        }
+
         private static void Tick(VisualElement element, BackdropBinding binding)
         {
             var layer = binding.Layer;

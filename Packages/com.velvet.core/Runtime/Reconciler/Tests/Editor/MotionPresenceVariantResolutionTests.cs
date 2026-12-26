@@ -69,6 +69,8 @@ namespace Velvet.Tests
         };
         private static bool s_withInitial;
         private static bool s_boxed;
+        // Whether the wrapped hosts' first Motions enter: false has them mount at rest.
+        private static bool s_wrappedEnter;
         private static readonly ComponentContext<int> s_context = ComponentContext<int>.Create(0);
 
         private VisualElement _root;
@@ -81,6 +83,7 @@ namespace Velvet.Tests
             s_store = null;
             s_withInitial = false;
             s_boxed = false;
+            s_wrappedEnter = true;
             s_exitCompletions = 0;
             s_returnLabel = "visible";
         }
@@ -134,7 +137,7 @@ namespace Velvet.Tests
             }
             return V.Div(name: "host", className: "relative", children: new VNode[]
             {
-                V.AnimatePresence(key: "presence", children: children.ToArray()),
+                V.AnimatePresence(key: "presence", initial: s_wrappedEnter, children: children.ToArray()),
             });
         }
 
@@ -151,7 +154,7 @@ namespace Velvet.Tests
             }
             return V.Div(name: "host", children: new VNode[]
             {
-                V.AnimatePresence(key: "presence", children: children.ToArray()),
+                V.AnimatePresence(key: "presence", initial: s_wrappedEnter, children: children.ToArray()),
             });
         }
 
@@ -462,15 +465,9 @@ namespace Velvet.Tests
                 "The Provider-wrapped Motion's variant enter resolves against its own element");
         }
 
-        // A VARIANT exit cancels the in-flight enter, applies its from-classes — the resting
-        // variants[animate] — and sets transition-property: all inline on its target, all
-        // synchronously (only the swap to variants[exit] is scheduler-driven). The INNER element
-        // resting at variants[animate] with the initial classes gone AND carrying the variant swap's
-        // transition-property is the observable evidence the exit resolved the declared variants and
-        // targeted the Motion: the silent classic fallback leaves the inner element untouched — frozen
-        // at the enter's variants[initial] pose (or, with no enter fix either, resting with no
-        // transition-property at all).
-
+        // A variant exit on a Motion at rest applies its from-classes, the resting variants[animate], and sets
+        // transition-property: all inline on its target, both synchronously; the swap to variants[exit] is
+        // scheduler-driven. The classic exit it would fall back to writes no transition-property.
         private static (bool op0, bool op100, bool tpAll) VariantExitEvidence(VisualElement inner)
         {
             var tp = inner.style.transitionProperty;
@@ -478,10 +475,13 @@ namespace Velvet.Tests
             return (inner.ClassListContains("opacity-0"), inner.ClassListContains("opacity-100"), tpAll);
         }
 
+        // GREEN_ON_BASE(characterization): the base's exit from rest targets the inner Motion too. Drop
+        // `restoreFromOnCancel: variantExit != null` from DispatchPresenceExits and this reddens.
         [Test]
         public void Given_AZWrappedVariantMotion_When_TheKeyIsRemoved_Then_TheVariantExitTargetsTheInnerMotion()
         {
-            // Arrange
+            // Arrange — mounted at rest.
+            s_wrappedEnter = false;
             using var store = new SetStore();
             s_store = store;
             using var mounted = V.Mount(_root, V.Component(ZWrappedPresenceHost, key: "host"));
@@ -496,10 +496,13 @@ namespace Velvet.Tests
                 "The z-wrapped Motion's variant exit resolves against its own element");
         }
 
+        // GREEN_ON_BASE(characterization): the base's exit from rest targets the inner Motion too. Drop
+        // `restoreFromOnCancel: variantExit != null` from DispatchPresenceExits and this reddens.
         [Test]
         public void Given_AProviderWrappedVariantMotion_When_TheKeyIsRemoved_Then_TheVariantExitTargetsTheInnerMotion()
         {
-            // Arrange
+            // Arrange — mounted at rest.
+            s_wrappedEnter = false;
             using var store = new SetStore();
             s_store = store;
             using var mounted = V.Mount(_root, V.Component(ProviderWrappedPresenceHost, key: "host"));

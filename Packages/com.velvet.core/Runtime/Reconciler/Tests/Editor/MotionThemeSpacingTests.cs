@@ -118,6 +118,23 @@ namespace Velvet.Tests
             });
         }
 
+        // A box that enters inside the class declaring the unit, and leaves on its third pose once the label is another.
+        [Component]
+        private static VNode EnteringThenLeaving()
+        {
+            var label = Hooks.UseStore(s_store, s => s.Label);
+            return V.Div(className: Host, children: new VNode[]
+            {
+                V.AnimatePresence(children: new VNode[]
+                {
+                    label == "from"
+                        ? V.Motion(key: "box", name: "m", variants: s_poses, initial: "from", animate: "to", exit: "third",
+                            transition: s_transition)
+                        : null,
+                }),
+            });
+        }
+
         private VisualElement Mount(string sheet, string from, string to, StyleTransitionConfig transition)
         {
             Root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(sheet));
@@ -590,6 +607,54 @@ namespace Velvet.Tests
 
             // Assert — -1 where the enter was not waiting.
             Assert.That(waiting == 1 ? box.styleSheets.count : -1, Is.EqualTo(0));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_AnEnterNoFrameHasStyledYet_When_ItsBoxIsRemoved_Then_TheExitStartsFromTheEntersFromPose(
+            TransitionType type)
+        {
+            // Arrange
+            Root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(RootSheet));
+            Root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(ScopedSheet));
+            s_transition = Driven(type);
+            s_poses = new Dictionary<string, MotionVariant>
+            {
+                ["from"] = "opacity-0 p-2", ["to"] = "opacity-100 p-4", ["third"] = "opacity-50 p-8",
+            };
+            _mounted = V.Mount(Root, V.Component(EnteringThenLeaving, key: "root"));
+
+            // Act
+            SetLabel("none");
+            Tick();
+
+            // Assert — opacity runs from 0 to 0.5 beside the 30px the padding has to go, so it says how far that has come.
+            var style = Root.Q<VisualElement>("m").style;
+            Assert.That(style.paddingLeft.value.value - style.opacity.value * 60f, Is.EqualTo(10f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AnEnterMovingItsScale_When_AWaitingExitPoseDropsANamedStep_Then_TheScaleRunsOnToRest()
+        {
+            // Arrange
+            var box = Mount(RootSheet, "", "", s_bezier);
+            Ticks(2);
+            var scheduler = _mounted.Root.Reconciler.Context.StyleAnimationScheduler;
+            var enter = new StyleTransitionConfig { DurationSec = 1f, Easing = EasingMode.Linear };
+            scheduler.PlayVariantEnter(box, new[] { "opacity-0", "scale-50" }, new[] { "opacity-100", "p-guttertest" }, enter);
+            Ticks(30);
+            var partWay = box.resolvedStyle.scale.value.x < 0.9f;
+
+            // Act
+            scheduler.CancelEnter(box);
+            scheduler.PlayExit(box, new StyleTransitionConfig
+            {
+                DurationSec = 1f, Easing = EasingMode.Linear, ExitFromClass = "opacity-100 p-guttertest", ExitToClass = "opacity-0",
+            }, onComplete: null, restoreFromOnCancel: true, additionalDelaySec: 5f);
+            Ticks(50);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(partWay ? box.resolvedStyle.scale.value.x : float.NaN, Is.EqualTo(1f).Within(0.001f));
         }
     }
 }

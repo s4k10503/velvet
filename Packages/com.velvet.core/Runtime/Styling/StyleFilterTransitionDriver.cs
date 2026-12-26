@@ -113,6 +113,33 @@ namespace Velvet
             }
         }
 
+        // Stops the clock of the element's running tween: where it stands, or, for one started under the hold, where it
+        // began.
+        internal static void Hold(VisualElement element, bool started)
+        {
+            if (s_bindings.TryGetValue(element, out var b) && b.Scheduled != null && b.Clock is not MotionClock.Stopped)
+            {
+                b.Clock = new MotionClock.Stopped(b.Clock, started ? b.StartTime : b.Clock.NowSec);
+            }
+        }
+
+        // Runs a held tween on from there, and returns the seconds it has left.
+        internal static float Resume(VisualElement element)
+        {
+            if (!s_bindings.TryGetValue(element, out var b))
+            {
+                return 0f;
+            }
+            if (b.Clock is not MotionClock.Stopped held)
+            {
+                return 0f;
+            }
+            var now = held.Running.NowSec;
+            b.StartTime += now - held.NowSec;
+            b.Clock = held.Running;
+            return (float)(b.StartTime + b.DelaySec + b.DurationSec - now);
+        }
+
         // The write hook, called from ApplyCombinedFilter with the freshly composed target list (null = clear).
         // Returns true iff it took ownership of the write (started or redirected a tween); false lets the
         // resolver perform its instant write.
@@ -345,7 +372,8 @@ namespace Velvet
                 }
                 // Off the panel nothing paints, so no frame is written; the tween's frames resume if the element comes
                 // back. An element handed to another consumer is released by the pool reset (Release).
-                if (element.panel == null)
+                // Nor for a held tween, whose entry may already be the one the exit it waits for writes.
+                if (element.panel == null || b.Clock is MotionClock.Stopped)
                 {
                     return;
                 }
