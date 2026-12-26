@@ -248,11 +248,18 @@ namespace Velvet.Tests
                 Is.EqualTo((Mathf.Ceil(lineBoxes) + VerticalFrame(label), true)));
         }
 
-        [Test]
-        public void Given_ALabelInARow_When_Resolved_Then_ItsMinWidthIsItsWidestWord()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("", TestName = "Given_ALabelInARow_When_Resolved_Then_ItsMinWidthIsItsWidestWord")]
+        [TestCase("w-[5000px]", TestName = "Given_ALabelWithADeclaredWidthAboveItsWidestWord_When_Resolved_Then_ItsMinWidthIsTheWord")]
+        // w-fit is a content keyword, not a definite size, so it caps nothing.
+        [TestCase("w-fit", TestName = "Given_ALabelWithAFitContentWidth_When_Resolved_Then_ItsMinWidthIsTheWord")]
+        [TestCase("min-w-[auto]", TestName = "Given_ALabelWithAnAutoBracketMinWidth_When_Resolved_Then_ItsMinWidthIsItsWidestWord")]
+        [TestCase("min-w-auto", TestName = "Given_ALabelWithAnAutoMinWidthClass_When_Resolved_Then_ItsMinWidthIsItsWidestWord")]
+        [TestCase("shrink-0", TestName = "Given_ALabelThatCannotShrink_When_Resolved_Then_ItsMinWidthIsItsWidestWord")]
+        public void Given_ALabelWhoseClassCapsNoMinimum_When_Resolved_Then_ItsMinWidthIsItsWidestWord(string labelClass)
         {
             // Arrange / Act
-            var label = MountLabel("flex flex-row w-[20px]", "", Sentence);
+            var label = MountLabel("flex flex-row w-[20px]", labelClass, Sentence);
 
             // Assert
             Assert.That(label.style.minWidth.value.value, Is.EqualTo(WidestWordMinimum(label, LongWord)));
@@ -344,60 +351,20 @@ namespace Velvet.Tests
                 Is.EqualTo((StyleKeyword.Null, false)));
         }
 
-        [Test]
-        public void Given_ALabelWithADeclaredWidthBelowItsWidestWord_When_Resolved_Then_ItsMinWidthIsTheDeclaredWidth()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("w-[40px]", 40f, TestName = "Given_ALabelWithADeclaredWidthBelowItsWidestWord_When_Resolved_Then_ItsMinWidthIsTheDeclaredWidth")]
+        // w-4 is 16px on the spacing scale (see _tokens.uss).
+        [TestCase("w-4", 16f, TestName = "Given_ALabelWithAScaleWidthBelowItsWidestWord_When_Resolved_Then_ItsMinWidthIsTheScaleWidth")]
+        [TestCase("max-w-[30px]", 30f, TestName = "Given_ALabelWithAMaximumWidth_When_Resolved_Then_ItsMinWidthIsClampedByIt")]
+        public void Given_ALabelWithADefiniteWidthLimit_When_Resolved_Then_ItsMinWidthIsClampedByIt(string labelClass, float limit)
         {
             // Arrange / Act
-            var label = MountLabel("flex flex-row w-[20px]", "w-[40px]", Sentence);
+            var label = MountLabel("flex flex-row w-[20px]", labelClass, Sentence);
 
             // Assert
             Assert.That(
                 label.style.minWidth.value.value,
-                Is.EqualTo(Mathf.Min(WidestWordMinimum(label, LongWord), 40f)));
-        }
-
-        [Test]
-        public void Given_ALabelWithAScaleWidthBelowItsWidestWord_When_Resolved_Then_ItsMinWidthIsTheScaleWidth()
-        {
-            // Arrange / Act — w-4 is 16px on the spacing scale (see _tokens.uss).
-            var label = MountLabel("flex flex-row w-[20px]", "w-4", Sentence);
-
-            // Assert
-            Assert.That(
-                label.style.minWidth.value.value,
-                Is.EqualTo(Mathf.Min(WidestWordMinimum(label, LongWord), 16f)));
-        }
-
-        [Test]
-        public void Given_ALabelWithADeclaredWidthAboveItsWidestWord_When_Resolved_Then_ItsMinWidthIsTheWord()
-        {
-            // Arrange / Act
-            var label = MountLabel("flex flex-row w-[20px]", "w-[5000px]", Sentence);
-
-            // Assert
-            Assert.That(label.style.minWidth.value.value, Is.EqualTo(WidestWordMinimum(label, LongWord)));
-        }
-
-        [Test]
-        public void Given_ALabelWithAFitContentWidth_When_Resolved_Then_ItsMinWidthIsTheWord()
-        {
-            // Arrange / Act — w-fit is a content keyword, not a definite size, so it caps nothing.
-            var label = MountLabel("flex flex-row w-[20px]", "w-fit", Sentence);
-
-            // Assert
-            Assert.That(label.style.minWidth.value.value, Is.EqualTo(WidestWordMinimum(label, LongWord)));
-        }
-
-        [Test]
-        public void Given_ALabelWithAMaximumWidth_When_Resolved_Then_ItsMinWidthIsClampedByIt()
-        {
-            // Arrange / Act
-            var label = MountLabel("flex flex-row w-[20px]", "max-w-[30px]", Sentence);
-
-            // Assert
-            Assert.That(
-                label.style.minWidth.value.value,
-                Is.EqualTo(Mathf.Min(WidestWordMinimum(label, LongWord), 30f)));
+                Is.EqualTo(Mathf.Min(WidestWordMinimum(label, LongWord), limit)));
         }
 
         [Test]
@@ -480,16 +447,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ALabelWithAnAutoBracketMinWidth_When_Resolved_Then_ItsMinWidthIsItsWidestWord()
-        {
-            // Arrange / Act
-            var label = MountLabel("flex flex-row w-[20px]", "min-w-[auto]", Sentence);
-
-            // Assert
-            Assert.That(label.style.minWidth.value.value, Is.EqualTo(WidestWordMinimum(label, LongWord)));
-        }
-
-        [Test]
         public void Given_ALabelWithAnAutoBracketMinHeight_When_ResolvedInAColumn_Then_ItsMinHeightIsItsWrappedHeight()
         {
             // Arrange / Act
@@ -551,16 +508,6 @@ namespace Velvet.Tests
             Assert.That(
                 (flooredBefore, label.style.minWidth.value.value == WidestWordMinimum(label, LongWord)),
                 Is.EqualTo((true, true)));
-        }
-
-        [Test]
-        public void Given_ALabelWithAnAutoMinWidthClass_When_Resolved_Then_ItsMinWidthIsItsWidestWord()
-        {
-            // Arrange / Act
-            var label = MountLabel("flex flex-row w-[20px]", "min-w-auto", Sentence);
-
-            // Assert
-            Assert.That(label.style.minWidth.value.value, Is.EqualTo(WidestWordMinimum(label, LongWord)));
         }
 
         [Test]
@@ -739,16 +686,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(label.style.minWidth.keyword, Is.EqualTo(StyleKeyword.Null));
-        }
-
-        [Test]
-        public void Given_ALabelThatCannotShrink_When_Resolved_Then_ItsMinWidthIsItsWidestWord()
-        {
-            // Arrange / Act
-            var label = MountLabel("flex flex-row w-[20px]", "shrink-0", Sentence);
-
-            // Assert
-            Assert.That(label.style.minWidth.value.value, Is.EqualTo(WidestWordMinimum(label, LongWord)));
         }
 
         [Test]

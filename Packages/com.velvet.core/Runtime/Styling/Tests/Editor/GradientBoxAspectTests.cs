@@ -44,17 +44,24 @@ namespace Velvet.Tests
             Assert.That(red, Is.EqualTo(1f / 3f).Within(0.02f));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ToTopRight_When_BakedForAWideBox_Then_TheLeftEdgeMiddleIsAQuarterAlong()
+        // The corner direction of a 2:1 box is steeper than 45deg, so the left edge's middle is
+        // a quarter along where the 45deg line puts it a sixth along. A line through the other two
+        // corners puts it there.
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("bg-gradient-to-tr", 2f, 0, 64, 0.25f, TestName = "Given_ToTopRight_When_BakedForAWideBox_Then_TheLeftEdgeMiddleIsAQuarterAlong")]
+        // The ellipse through the bottom corners has semi-axes of sqrt 2 times the farthest side
+        // (0.71 of the width, 1.41 of the height): the top-right corner is at 1 / sqrt 2 of the way out.
+        [TestCase("bg-radial-[at_top]", 1f, 127, 127, 0.7071f, TestName = "Given_ARadialAtTheTopMiddle_When_Baked_Then_TheTopRightCornerIsOnTheFarthestCornerEllipse")]
+        // Texel 80 sits 0.13 of the width right of the centre, which is 0.26 heights in a 2:1 box;
+        // the circle reaches 0.5 heights, so the texel is 0.52 of the way out. An ellipse would put it at 0.26.
+        [TestCase("bg-radial-[circle_closest-side]", 2f, 80, 64, 0.52f, TestName = "Given_ACircleToTheClosestSide_When_BakedForAWideBox_Then_ItsRadiusIsHalfTheHeight")]
+        public void Given_AGradient_When_BakedForAnAspect_Then_TheTexelIsTheExpectedMix(string gradient, float aspect, int x, int y, float expected)
         {
-            // Act — the corner direction of a 2:1 box is steeper than 45deg, so the left edge's middle is
-            // a quarter along where the 45deg line puts it a sixth along. A line through the other two
-            // corners puts it there.
-            var red = BakedRed("bg-gradient-to-tr", 2f, 0, 64);
+            // Act
+            var red = BakedRed(gradient, aspect, x, y);
 
             // Assert
-            Assert.That(red, Is.EqualTo(0.25f).Within(0.02f));
+            Assert.That(red, Is.EqualTo(expected).Within(0.02f));
         }
 
         // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
@@ -68,31 +75,7 @@ namespace Velvet.Tests
             Assert.That(red, Is.EqualTo(63.43f / 360f).Within(0.01f));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ARadialAtTheTopMiddle_When_Baked_Then_TheTopRightCornerIsOnTheFarthestCornerEllipse()
-        {
-            // Act — the ellipse through the bottom corners has semi-axes of sqrt 2 times the farthest side
-            // (0.71 of the width, 1.41 of the height): the top-right corner is at 1 / sqrt 2 of the way out.
-            var red = BakedRed("bg-radial-[at_top]", 1f, 127, 127);
-
-            // Assert
-            Assert.That(red, Is.EqualTo(0.7071f).Within(0.02f));
-        }
-
         #endregion
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ACircleToTheClosestSide_When_BakedForAWideBox_Then_ItsRadiusIsHalfTheHeight()
-        {
-            // Act — texel 80 sits 0.13 of the width right of the centre, which is 0.26 heights in a 2:1 box;
-            // the circle reaches 0.5 heights, so the texel is 0.52 of the way out. An ellipse would put it at 0.26.
-            var red = BakedRed("bg-radial-[circle_closest-side]", 2f, 80, 64);
-
-            // Assert
-            Assert.That(red, Is.EqualTo(0.52f).Within(0.02f));
-        }
 
         // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
         [Test]
@@ -109,144 +92,54 @@ namespace Velvet.Tests
             Assert.That(red, Is.EqualTo(0.26f).Within(0.02f));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ACircleToTheClosestSide_When_RadiiAreRead_Then_BothAreTheNearestSide()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("bg-radial-[circle_closest-side]", 50, 50, TestName = "Given_ACircleToTheClosestSide_When_RadiiAreRead_Then_BothAreTheNearestSide")]
+        [TestCase("bg-radial-[circle_farthest-side]", 100, 100, TestName = "Given_ACircleToTheFarthestSide_When_RadiiAreRead_Then_BothAreTheFarthestSide")]
+        // From the centre of 200 x 100 every corner is 112px away.
+        [TestCase("bg-radial-[circle_closest-corner]", 112, 112, TestName = "Given_ACircleToTheClosestCorner_When_RadiiAreRead_Then_BothAreTheCornerDistance")]
+        // At the top left the farthest corner is the bottom right, 224px away.
+        [TestCase("bg-radial-[circle_at_top_left]", 224, 224, TestName = "Given_ACircleToTheFarthestCornerOffCentre_When_RadiiAreRead_Then_BothAreTheFarthestCornerDistance")]
+        [TestCase("bg-radial-[ellipse_closest-side]", 100, 50, TestName = "Given_AnEllipseToTheClosestSide_When_RadiiAreRead_Then_ItHasTheNearestHalfWidthAndHeight")]
+        // At the top left the farthest sides are the right and bottom.
+        [TestCase("bg-radial-[ellipse_farthest-side_at_top_left]", 200, 100, TestName = "Given_AnEllipseToTheFarthestSideOffCentre_When_RadiiAreRead_Then_ItHasTheFarthestWidthAndHeight")]
+        [TestCase("bg-radial-[ellipse_closest-corner]", 141, 71, TestName = "Given_AnEllipseToTheClosestCorner_When_RadiiAreRead_Then_ItIsTheClosestSideEllipseThroughTheCorner")]
+        [TestCase("bg-radial", 141, 71, TestName = "Given_ADefaultRadial_When_RadiiAreRead_Then_ItIsTheFarthestCornerEllipse")]
+        [TestCase("bg-radial-[ellipse_50%_20px]", 100, 20, TestName = "Given_AnEllipseOfAPercentageAndALength_When_RadiiAreRead_Then_ThePercentageIsOfTheBox")]
+        [TestCase("bg-radial-[circle_30px]", 30, 30, TestName = "Given_ACircleOfFixedRadius_When_RadiiAreRead_Then_BothAreThatRadius")]
+        public void Given_ARadial_When_RadiiAreReadFor200By100_Then_TheyAreTheExpectedPixels(string radial, int x, int y)
         {
             // Act
-            var radii = GradientBackground.RadialRadii(Extract("bg-radial-[circle_closest-side]"), 200f, 100f);
+            var radii = GradientBackground.RadialRadii(Extract(radial), 200f, 100f);
 
             // Assert
-            Assert.That((Mathf.RoundToInt(radii.x), Mathf.RoundToInt(radii.y)), Is.EqualTo((50, 50)));
+            Assert.That(new[] { Mathf.RoundToInt(radii.x), Mathf.RoundToInt(radii.y) }, Is.EqualTo(new[] { x, y }));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ACircleToTheFarthestSide_When_RadiiAreRead_Then_BothAreTheFarthestSide()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("bg-radial-[circle]", TestName = "Given_ACircle_When_Asked_Then_ItDependsOnTheAspect")]
+        [TestCase("bg-linear-45", TestName = "Given_ADiagonalAngle_When_Asked_Then_ItDependsOnTheAspect")]
+        [TestCase("bg-conic", TestName = "Given_AConic_When_Asked_Then_ItDependsOnTheAspect")]
+        public void Given_AGradientTheAspectShapes_When_Asked_Then_ItDependsOnTheAspect(string gradient)
         {
             // Act
-            var radii = GradientBackground.RadialRadii(Extract("bg-radial-[circle_farthest-side]"), 200f, 100f);
-
-            // Assert
-            Assert.That((Mathf.RoundToInt(radii.x), Mathf.RoundToInt(radii.y)), Is.EqualTo((100, 100)));
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ACircleToTheClosestCorner_When_RadiiAreRead_Then_BothAreTheCornerDistance()
-        {
-            // Act — from the centre of 200 x 100 every corner is 112px away.
-            var radii = GradientBackground.RadialRadii(Extract("bg-radial-[circle_closest-corner]"), 200f, 100f);
-
-            // Assert
-            Assert.That((Mathf.RoundToInt(radii.x), Mathf.RoundToInt(radii.y)), Is.EqualTo((112, 112)));
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ACircleToTheFarthestCornerOffCentre_When_RadiiAreRead_Then_BothAreTheFarthestCornerDistance()
-        {
-            // Act — at the top left the farthest corner is the bottom right, 224px away.
-            var radii = GradientBackground.RadialRadii(Extract("bg-radial-[circle_at_top_left]"), 200f, 100f);
-
-            // Assert
-            Assert.That((Mathf.RoundToInt(radii.x), Mathf.RoundToInt(radii.y)), Is.EqualTo((224, 224)));
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_AnEllipseToTheClosestSide_When_RadiiAreRead_Then_ItHasTheNearestHalfWidthAndHeight()
-        {
-            // Act
-            var radii = GradientBackground.RadialRadii(Extract("bg-radial-[ellipse_closest-side]"), 200f, 100f);
-
-            // Assert
-            Assert.That((Mathf.RoundToInt(radii.x), Mathf.RoundToInt(radii.y)), Is.EqualTo((100, 50)));
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_AnEllipseToTheFarthestSideOffCentre_When_RadiiAreRead_Then_ItHasTheFarthestWidthAndHeight()
-        {
-            // Act — at the top left the farthest sides are the right and bottom.
-            var radii = GradientBackground.RadialRadii(Extract("bg-radial-[ellipse_farthest-side_at_top_left]"), 200f, 100f);
-
-            // Assert
-            Assert.That((Mathf.RoundToInt(radii.x), Mathf.RoundToInt(radii.y)), Is.EqualTo((200, 100)));
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_AnEllipseToTheClosestCorner_When_RadiiAreRead_Then_ItIsTheClosestSideEllipseThroughTheCorner()
-        {
-            // Act
-            var radii = GradientBackground.RadialRadii(Extract("bg-radial-[ellipse_closest-corner]"), 200f, 100f);
-
-            // Assert
-            Assert.That((Mathf.RoundToInt(radii.x), Mathf.RoundToInt(radii.y)), Is.EqualTo((141, 71)));
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ADefaultRadial_When_RadiiAreRead_Then_ItIsTheFarthestCornerEllipse()
-        {
-            // Act
-            var radii = GradientBackground.RadialRadii(Extract("bg-radial"), 200f, 100f);
-
-            // Assert
-            Assert.That((Mathf.RoundToInt(radii.x), Mathf.RoundToInt(radii.y)), Is.EqualTo((141, 71)));
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_AnEllipseOfAPercentageAndALength_When_RadiiAreRead_Then_ThePercentageIsOfTheBox()
-        {
-            // Act
-            var radii = GradientBackground.RadialRadii(Extract("bg-radial-[ellipse_50%_20px]"), 200f, 100f);
-
-            // Assert
-            Assert.That((Mathf.RoundToInt(radii.x), Mathf.RoundToInt(radii.y)), Is.EqualTo((100, 20)));
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ACircleOfFixedRadius_When_RadiiAreRead_Then_BothAreThatRadius()
-        {
-            // Act
-            var radii = GradientBackground.RadialRadii(Extract("bg-radial-[circle_30px]"), 200f, 100f);
-
-            // Assert
-            Assert.That((Mathf.RoundToInt(radii.x), Mathf.RoundToInt(radii.y)), Is.EqualTo((30, 30)));
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ACircle_When_Asked_Then_ItDependsOnTheAspect()
-        {
-            // Act
-            var depends = GradientBackground.DependsOnAspect(Extract("bg-radial-[circle]"));
+            var depends = GradientBackground.DependsOnAspect(Extract(gradient));
 
             // Assert
             Assert.That(depends, Is.True);
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_AnEllipseToTheClosestSide_When_Asked_Then_ItDoesNotDependOnTheAspect()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("bg-radial-[ellipse_closest-side]", TestName = "Given_AnEllipseToTheClosestSide_When_Asked_Then_ItDoesNotDependOnTheAspect")]
+        [TestCase("bg-radial-[ellipse_50%_30%]", TestName = "Given_AnEllipseOfPercentages_When_Asked_Then_ItDoesNotDependOnTheAspect")]
+        [TestCase("bg-linear-90", TestName = "Given_AnAngleAlongAnAxis_When_Asked_Then_ItDoesNotDependOnTheAspect")]
+        // -bg-linear-90 is 270deg, to the left.
+        [TestCase("-bg-linear-90", TestName = "Given_ANegativeAngleAlongAnAxis_When_Asked_Then_ItDoesNotDependOnTheAspect")]
+        [TestCase("bg-gradient-to-br", TestName = "Given_ACornerDirection_When_Asked_Then_ItDoesNotDependOnTheAspect")]
+        [TestCase("bg-radial", TestName = "Given_ARadial_When_Asked_Then_ItDoesNotDependOnTheAspect")]
+        public void Given_AGradientTheAspectLeavesAlone_When_Asked_Then_ItDoesNotDependOnTheAspect(string gradient)
         {
             // Act
-            var depends = GradientBackground.DependsOnAspect(Extract("bg-radial-[ellipse_closest-side]"));
-
-            // Assert
-            Assert.That(depends, Is.False);
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_AnEllipseOfPercentages_When_Asked_Then_ItDoesNotDependOnTheAspect()
-        {
-            // Act
-            var depends = GradientBackground.DependsOnAspect(Extract("bg-radial-[ellipse_50%_30%]"));
+            var depends = GradientBackground.DependsOnAspect(Extract(gradient));
 
             // Assert
             Assert.That(depends, Is.False);
@@ -330,59 +223,19 @@ namespace Velvet.Tests
             return size;
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_AGradientToTheRight_When_Baked_Then_ItIsOneRow()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("bg-gradient-to-r", 0, 128, 1, TestName = "Given_AGradientToTheRight_When_Baked_Then_ItIsOneRow")]
+        [TestCase("bg-gradient-to-b", 0, 1, 128, TestName = "Given_AGradientToTheBottom_When_Baked_Then_ItIsOneColumn")]
+        [TestCase("bg-linear-45", 0, 128, 128, TestName = "Given_ADiagonalGradient_When_Baked_Then_ItIsSquare")]
+        [TestCase("bg-gradient-to-r", 1024, 1024, 1, TestName = "Given_AGradientToTheRight_When_BakedAtAResolution_Then_TheRowIsThatLong")]
+        [TestCase("bg-linear-45", 512, 512, 512, TestName = "Given_ADiagonalGradient_When_BakedAtAResolution_Then_TheSquareIsThatLong")]
+        public void Given_ALinearGradient_When_Baked_Then_ItsTextureIsTheExpectedSize(string gradient, int resolution, int width, int height)
         {
             // Act
-            var size = SizeOfBake("bg-gradient-to-r", 0);
+            var size = SizeOfBake(gradient, resolution);
 
             // Assert
-            Assert.That(size, Is.EqualTo((128, 1)));
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_AGradientToTheBottom_When_Baked_Then_ItIsOneColumn()
-        {
-            // Act
-            var size = SizeOfBake("bg-gradient-to-b", 0);
-
-            // Assert
-            Assert.That(size, Is.EqualTo((1, 128)));
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ADiagonalGradient_When_Baked_Then_ItIsSquare()
-        {
-            // Act
-            var size = SizeOfBake("bg-linear-45", 0);
-
-            // Assert
-            Assert.That(size, Is.EqualTo((128, 128)));
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_AGradientToTheRight_When_BakedAtAResolution_Then_TheRowIsThatLong()
-        {
-            // Act
-            var size = SizeOfBake("bg-gradient-to-r", 1024);
-
-            // Assert
-            Assert.That(size, Is.EqualTo((1024, 1)));
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ADiagonalGradient_When_BakedAtAResolution_Then_TheSquareIsThatLong()
-        {
-            // Act
-            var size = SizeOfBake("bg-linear-45", 512);
-
-            // Assert
-            Assert.That(size, Is.EqualTo((512, 512)));
+            Assert.That(new[] { size.Item1, size.Item2 }, Is.EqualTo(new[] { width, height }));
         }
 
         // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
@@ -432,76 +285,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(GradientBackground.HasSharpFeature(spec), Is.True);
-        }
-
-        #endregion
-
-        #region Which gradients depend on the box
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ADiagonalAngle_When_Asked_Then_ItDependsOnTheAspect()
-        {
-            // Act
-            var depends = GradientBackground.DependsOnAspect(Extract("bg-linear-45"));
-
-            // Assert
-            Assert.That(depends, Is.True);
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_AnAngleAlongAnAxis_When_Asked_Then_ItDoesNotDependOnTheAspect()
-        {
-            // Act
-            var depends = GradientBackground.DependsOnAspect(Extract("bg-linear-90"));
-
-            // Assert
-            Assert.That(depends, Is.False);
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ANegativeAngleAlongAnAxis_When_Asked_Then_ItDoesNotDependOnTheAspect()
-        {
-            // Act — -bg-linear-90 is 270deg, to the left.
-            var depends = GradientBackground.DependsOnAspect(Extract("-bg-linear-90"));
-
-            // Assert
-            Assert.That(depends, Is.False);
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ACornerDirection_When_Asked_Then_ItDoesNotDependOnTheAspect()
-        {
-            // Act
-            var depends = GradientBackground.DependsOnAspect(Extract("bg-gradient-to-br"));
-
-            // Assert
-            Assert.That(depends, Is.False);
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_AConic_When_Asked_Then_ItDependsOnTheAspect()
-        {
-            // Act
-            var depends = GradientBackground.DependsOnAspect(Extract("bg-conic"));
-
-            // Assert
-            Assert.That(depends, Is.True);
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's silhouette-bake cases and helpers were deleted, and none of them is read here.
-        [Test]
-        public void Given_ARadial_When_Asked_Then_ItDoesNotDependOnTheAspect()
-        {
-            // Act
-            var depends = GradientBackground.DependsOnAspect(Extract("bg-radial"));
-
-            // Assert
-            Assert.That(depends, Is.False);
         }
 
         #endregion

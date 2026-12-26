@@ -1530,19 +1530,37 @@ namespace Velvet.Tests
             Assert.That(container[1].style.marginTop.value.value, Is.EqualTo(Space4));
         }
 
-        [Test]
-        public void Given_FlexRowSpaceX4_When_Reconciled_Then_TheFirstChildCarriesTheEndMargin()
+        // Tailwind v4's `:where(& > :not(:last-child))` margin-inline-end: every child but the last.
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("flex flex-row space-x-4", 0, TestName = "Given_FlexRowSpaceX4_When_Reconciled_Then_TheFirstChildCarriesTheEndMargin")]
+        // Plain gap-4 (Auto axis) on a flex-row-reverse container: the row-reverse direction
+        // alone (no space-*-reverse marker) must move the margin to the trailing edge (margin-right).
+        [TestCase("flex flex-row-reverse gap-4", 1, TestName = "Given_FlexRowReverseGap4_When_ReconciledOffPanel_Then_ResolvesTheTrailingHorizontalEdge")]
+        // Tailwind's space-x never reads flex-direction: without space-x-reverse, a reversed row keeps
+        // margin-right on every child but the last.
+        [TestCase("flex flex-row-reverse space-x-4", 0, TestName = "Given_FlexRowReverseSpaceX4_When_Reconciled_Then_TheFirstChildCarriesTheEndMargin")]
+        // Tailwind's space-x writes one margin edge per child whether or not the row wraps, so the
+        // half-margin path CSS gap takes under flex-wrap is not space-x's.
+        [TestCase("flex flex-row flex-wrap space-x-4", 0, TestName = "Given_FlexWrapSpaceX4_When_Reconciled_Then_TheFirstChildCarriesTheWholeEndMargin")]
+        // Two direction classes on one element is routine once responsive/state variants are
+        // involved (a base flex-col plus a variant-applied md:flex-row-reverse both land in the SAME
+        // live class list once the breakpoint is met). _layout.uss declares .flex-col before
+        // .flex-row-reverse, so at equal specificity the LATER rule wins the USS cascade regardless of
+        // which class was written first or which one a naive "row family vs column family" check
+        // happens to look at — the gap must resolve exactly as real USS would: horizontal, trailing.
+        [TestCase("flex-col flex-row-reverse gap-4", 1, TestName = "Given_AnElementCarryingBothFlexColAndFlexRowReverse_When_Reconciled_Then_TheLaterDeclaredClassWins")]
+        public void Given_ARow_When_Reconciled_Then_TheChildCarriesTheEndMargin(string rowClass, int child)
         {
-            // Arrange — Tailwind v4's `:where(& > :not(:last-child))` margin-inline-end: every child but the last.
+            // Arrange
             using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row("flex flex-row space-x-4", 3) };
+            var tree = new VNode[] { Row(rowClass, 3) };
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
             var container = Container(scope.Root);
 
             // Assert
-            Assert.That(container[0].style.marginRight.value.value, Is.EqualTo(Space4));
+            Assert.That(container[child].style.marginRight.value.value, Is.EqualTo(Space4));
         }
 
         [Test]
@@ -1610,20 +1628,26 @@ namespace Velvet.Tests
         // — StyleGapManipulator's off-panel fallback reads the flex-row-reverse / flex-col-reverse / space-*-
         // reverse class markers directly, matching the on-panel resolvedStyle.flexDirection reads exactly). ---
 
-        [Test]
-        public void Given_FlexRowSpaceXReverse_When_Reconciled_Then_TheFirstChildCarriesTheStartMargin()
+        // space-x-reverse moves Tailwind's margin to margin-inline-start (margin-left), still on every child
+        // but the last.
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("flex flex-row space-x-4 space-x-reverse", 0, TestName = "Given_FlexRowSpaceXReverse_When_Reconciled_Then_TheFirstChildCarriesTheStartMargin")]
+        // The idiom Tailwind documents for a reversed row: space-x-reverse moves the margin to margin-left.
+        [TestCase("flex flex-row-reverse space-x-4 space-x-reverse", 0, TestName = "Given_FlexRowReverseWithSpaceXReverse_When_Reconciled_Then_TheFirstChildCarriesTheStartMargin")]
+        // The fixed-axis form: space-x-reverse beside gap-x-4 on a row that is not reversed.
+        [TestCase("flex flex-row gap-x-4 space-x-reverse", 1, TestName = "Given_FlexRowGapX4WithSpaceXReverse_When_Reconciled_Then_TheGapStaysOnTheLeadingEdge")]
+        public void Given_ARow_When_Reconciled_Then_TheChildCarriesTheStartMargin(string rowClass, int child)
         {
-            // Arrange — space-x-reverse moves Tailwind's margin to margin-inline-start (margin-left), still on every child
-            // but the last.
+            // Arrange
             using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row("flex flex-row space-x-4 space-x-reverse", 3) };
+            var tree = new VNode[] { Row(rowClass, 3) };
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
             var container = Container(scope.Root);
 
             // Assert
-            Assert.That(container[0].style.marginLeft.value.value, Is.EqualTo(Space4));
+            Assert.That(container[child].style.marginLeft.value.value, Is.EqualTo(Space4));
         }
 
         [Test]
@@ -1662,24 +1686,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_FlexRowReverseGap4_When_ReconciledOffPanel_Then_ResolvesTheTrailingHorizontalEdge()
-        {
-            // Arrange — plain gap-4 (Auto axis) on a flex-row-reverse container: the row-reverse direction
-            // alone (no space-*-reverse marker) must move the margin to the trailing edge (margin-right).
-            // This is the parity bug independent of the issue as filed: plain gap-4 was already wrong on a
-            // row-reverse container.
-            using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row("flex flex-row-reverse gap-4", 3) };
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-            var container = Container(scope.Root);
-
-            // Assert
-            Assert.That(container[1].style.marginRight.value.value, Is.EqualTo(Space4));
-        }
-
-        [Test]
         public void Given_FlexColReverseGap4_When_ReconciledOffPanel_Then_ResolvesTheTrailingVerticalEdge()
         {
             // Arrange — plain gap-4 on a flex-col-reverse container. Off-panel, this exercises TWO bugs at
@@ -1697,35 +1703,27 @@ namespace Velvet.Tests
             Assert.That(container[1].style.marginBottom.value.value, Is.EqualTo(Space4));
         }
 
-        [Test]
-        public void Given_FlexRowReverseWithSpaceXReverse_When_Reconciled_Then_TheFirstChildCarriesTheStartMargin()
+        // A vertical gap-y-4 on a non-reversed column stays on the leading (margin-top) edge with
+        // a space-x-reverse marker present.
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("flex flex-col gap-y-4 space-x-reverse", 1, TestName = "Given_FlexColGapY4WithSpaceXReverse_When_Reconciled_Then_TheHorizontalMarkerDoesNotAffectTheVerticalAxis")]
+        // The vertical twin of space-x-reverse: margin-block-start (margin-top) on every child but the last.
+        [TestCase("flex flex-col space-y-4 space-y-reverse", 0, TestName = "Given_FlexColSpaceYReverse_When_Reconciled_Then_TheFirstChildCarriesTheTopMargin")]
+        // CSS gap has no reverse marker, so space-y-reverse on the axis a plain gap-4 resolves
+        // to leaves the gap where the direction puts it.
+        [TestCase("flex flex-col gap-4 space-y-reverse", 1, TestName = "Given_FlexColGap4WithSpaceYReverse_When_Reconciled_Then_TheGapStaysOnTheLeadingEdge")]
+        public void Given_AColumn_When_Reconciled_Then_TheChildCarriesTheTopMargin(string rowClass, int child)
         {
-            // Arrange — the idiom Tailwind documents for a reversed row: space-x-reverse moves the margin to margin-left.
+            // Arrange
             using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row("flex flex-row-reverse space-x-4 space-x-reverse", 3) };
+            var tree = new VNode[] { Row(rowClass, 3) };
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
             var container = Container(scope.Root);
 
             // Assert
-            Assert.That(container[0].style.marginLeft.value.value, Is.EqualTo(Space4));
-        }
-
-        [Test]
-        public void Given_FlexColGapY4WithSpaceXReverse_When_Reconciled_Then_TheHorizontalMarkerDoesNotAffectTheVerticalAxis()
-        {
-            // Arrange — a vertical gap-y-4 on a non-reversed column stays on the leading (margin-top) edge with
-            // a space-x-reverse marker present.
-            using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row("flex flex-col gap-y-4 space-x-reverse", 3) };
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-            var container = Container(scope.Root);
-
-            // Assert
-            Assert.That(container[1].style.marginTop.value.value, Is.EqualTo(Space4));
+            Assert.That(container[child].style.marginTop.value.value, Is.EqualTo(Space4));
         }
 
         [Test]
@@ -1762,21 +1760,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_FlexColSpaceYReverse_When_Reconciled_Then_TheFirstChildCarriesTheTopMargin()
-        {
-            // Arrange — the vertical twin of space-x-reverse: margin-block-start (margin-top) on every child but the last.
-            using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row("flex flex-col space-y-4 space-y-reverse", 3) };
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-            var container = Container(scope.Root);
-
-            // Assert
-            Assert.That(container[0].style.marginTop.value.value, Is.EqualTo(Space4));
-        }
-
-        [Test]
         public void Given_AGapRow_When_TheReconcilerRemovesASpacedChild_Then_TheRemovedElementCarriesNoGap()
         {
             // Arrange — a plain Div is discarded rather than pooled, so no pool reset scrubs it on the way out;
@@ -1805,22 +1788,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_FlexRowReverseSpaceX4_When_Reconciled_Then_TheFirstChildCarriesTheEndMargin()
-        {
-            // Arrange — Tailwind's space-x never reads flex-direction: without space-x-reverse, a reversed row keeps
-            // margin-right on every child but the last.
-            using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row("flex flex-row-reverse space-x-4", 3) };
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-            var container = Container(scope.Root);
-
-            // Assert
-            Assert.That(container[0].style.marginRight.value.value, Is.EqualTo(Space4));
-        }
-
-        [Test]
         public void Given_FlexColReverseSpaceY4_When_Reconciled_Then_TheFirstChildCarriesTheBottomMargin()
         {
             // Arrange — the vertical twin: without space-y-reverse, a reversed column keeps margin-bottom.
@@ -1833,53 +1800,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(container[0].style.marginBottom.value.value, Is.EqualTo(Space4));
-        }
-
-        [Test]
-        public void Given_FlexColGap4WithSpaceYReverse_When_Reconciled_Then_TheGapStaysOnTheLeadingEdge()
-        {
-            // Arrange — CSS gap has no reverse marker, so space-y-reverse on the axis a plain gap-4 resolves
-            // to leaves the gap where the direction puts it.
-            using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row("flex flex-col gap-4 space-y-reverse", 3) };
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-            var container = Container(scope.Root);
-
-            // Assert
-            Assert.That(container[1].style.marginTop.value.value, Is.EqualTo(Space4));
-        }
-
-        [Test]
-        public void Given_FlexRowGapX4WithSpaceXReverse_When_Reconciled_Then_TheGapStaysOnTheLeadingEdge()
-        {
-            // Arrange — the fixed-axis form: space-x-reverse beside gap-x-4 on a row that is not reversed.
-            using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row("flex flex-row gap-x-4 space-x-reverse", 3) };
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-            var container = Container(scope.Root);
-
-            // Assert
-            Assert.That(container[1].style.marginLeft.value.value, Is.EqualTo(Space4));
-        }
-
-        [Test]
-        public void Given_FlexWrapSpaceX4_When_Reconciled_Then_TheFirstChildCarriesTheWholeEndMargin()
-        {
-            // Arrange — Tailwind's space-x writes one margin edge per child whether or not the row wraps, so the
-            // half-margin path CSS gap takes under flex-wrap is not space-x's.
-            using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row("flex flex-row flex-wrap space-x-4", 3) };
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-            var container = Container(scope.Root);
-
-            // Assert
-            Assert.That(container[0].style.marginRight.value.value, Is.EqualTo(Space4));
         }
 
         [Test]
@@ -2117,26 +2037,6 @@ namespace Velvet.Tests
 
             // Assert
             AssertFourSideMargin(container[0], Half4, "child[0] in a reversed wrapping container");
-        }
-
-        [Test]
-        public void Given_AnElementCarryingBothFlexColAndFlexRowReverse_When_Reconciled_Then_TheLaterDeclaredClassWins()
-        {
-            // Arrange — two direction classes on one element is routine once responsive/state variants are
-            // involved (a base flex-col plus a variant-applied md:flex-row-reverse both land in the SAME
-            // live class list once the breakpoint is met). _layout.uss declares .flex-col before
-            // .flex-row-reverse, so at equal specificity the LATER rule wins the USS cascade regardless of
-            // which class was written first or which one a naive "row family vs column family" check
-            // happens to look at — the gap must resolve exactly as real USS would: horizontal, trailing.
-            using var scope = new ReconcilerScope();
-            var tree = new VNode[] { Row("flex-col flex-row-reverse gap-4", 3) };
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree);
-            var container = Container(scope.Root);
-
-            // Assert
-            Assert.That(container[1].style.marginRight.value.value, Is.EqualTo(Space4));
         }
 
         [Test]

@@ -2,35 +2,15 @@
 
 **A React-style declarative UI framework for Unity UI Toolkit.**
 
-Velvet ports a React-style, utility-first styling development experience onto Unity UI Toolkit. It ships with a Virtual DOM, Reconciler, Hooks, and utility-first styling so that the UI Toolkit primitives can be driven entirely from C#.
+Velvet ports a React-style, utility-first styling development experience onto Unity UI Toolkit. It ships with a Virtual DOM, Reconciler, Hooks, and utility-first styling so that the UI Toolkit primitives can be driven entirely from C#. The [repository README](https://github.com/s4k10503/velvet#readme) shows one screen written directly against UI Toolkit and again in Velvet.
 
 ---
 
-## Installation
+## Getting started
 
-Velvet requires Unity 6000.3.23f1 (Unity 6.3 LTS) or newer.
-
-Add Velvet to `Packages/manifest.json`:
-
-```jsonc
-{
-  "dependencies": {
-    "com.velvet.core": "https://github.com/s4k10503/velvet.git#upm"
-  }
-}
-```
-
-`com.unity.addressables` and `com.unity.nuget.mono-cecil`
-are on the Unity registry and resolve automatically. See the repository root README for full details.
-
-Then attach the bundled utility stylesheet to the panel you mount onto — without it every class the
-sheet declares resolves to nothing, while arbitrary values and the many families Velvet resolves
-itself rather than declaring keep working; `V.Mount` warns when its panel lacks the sheet.
-See [Documentation~/setup.md](./Documentation~/setup.md).
-
-**For a screen that already runs, import the Starter App sample** from the package's Samples section in
-Package Manager, open `StarterApp.unity` and press Play. It is a working `UIDocument` host with the
-stylesheet call, a router, a store and hooks already wired.
+The repository README covers [installation](https://github.com/s4k10503/velvet#installation) and a
+[first component](https://github.com/s4k10503/velvet#getting-started).
+[setup.md](./Documentation~/setup.md) covers the stylesheet each panel needs.
 
 ---
 
@@ -54,21 +34,15 @@ Velvet intentionally diverges from React only when **the improvement is clearly 
 
 The UI is described as the pure-function output of state. The VNode tree may be regenerated every frame; the Reconciler diffs and applies only the changes to the VisualElement tree.
 
-- **VNode construction**: type-safe VNode trees built via the `V.*` factories
-- **Functional components**: `V.Component(() => ...)` mirrors React Function Components
-- **Reconciler**: diff patching plus Lane-based priority scheduling
-- **Hooks**: React's primary hooks exposed in C# PascalCase (see [Documentation~/](./Documentation~/) for details)
-- **Animation**: `V.Motion` / `V.AnimatePresence` model Framer Motion — variants with `initial` / `animate` / `exit` labels, standalone mount enters, `PopLayout` exits, `staggerChildren` / `delayChildren` orchestration, per-property transition overrides, and opt-in spring physics (see [Documentation~/motion.md](./Documentation~/motion.md)); `AnimatePresence` is DOM-less (it emits no wrapper, mirroring React/Framer). Lists are `V.AnimatePresence(children: V.List(items, key, (x, i) => V.Motion(...)))` — author the animated cell directly, exactly like Framer's `motion.div`
-- **Compile-time memoization**: `[MemoizeMethod]` (a Roslyn source generator) for partial-method-level memoization; `[Component(Memoize = true)]` (an ILPP weaving pass, the same one driving `[Component(Compiler = true)]`'s auto-memoization) for whole-component `React.memo`-equivalent caching — see [Documentation~/memoization.md](./Documentation~/memoization.md)
+The [React migration guide](./Documentation~/react-migration.md) maps React's hooks and JSX to Velvet,
+[motion.md](./Documentation~/motion.md) covers animation, and
+[memoization.md](./Documentation~/memoization.md) covers the compile-time memoization.
 
 #### 2. Utility-first styling
 
 Styling is composed entirely from **utility classes**. Per-component CSS files are not used.
 
-- **StyleUtilities**: utility classes shipped with the package
-- **`StyleClassNames.Class`**: conditional class composition
-- **`StyleRecipe` / `StyleSlotRecipe`**: variants + slot API
-- **`StyleArbitraryValueResolver`**: arbitrary-value JIT syntax (`w-[120px]`, etc.)
+The [styling mapping](./Documentation~/react-migration.md#4-styling-mapping) covers how classes are composed.
 
 #### 3. Unity UI Toolkit (UIToolkit)
 
@@ -98,12 +72,8 @@ Styling is **expressed only through the utility classes passed to `className`**.
 - Styling that utility classes cannot express is consolidated as token extensions on the package side
 - Component-local CSS clashes with the utility-first philosophy and is therefore not adopted
 
-**Priority order:**
-
-1. Compose existing utilities (`StyleClassNames.Class` / `StyleRecipe`)
-2. Arbitrary values via `StyleArbitraryValueResolver`
-3. Submit a PR adding utilities to the Velvet package
-4. Inline styles via `refCallback` (last resort)
+[Styling conventions](./Documentation~/react-migration.md#4-2-styling-conventions-important) lists what
+to use instead, in order.
 
 ### No runtime-object control
 
@@ -111,95 +81,9 @@ Velvet is dedicated to the UI layer. Avatar control, camera, physics, and input 
 
 ---
 
-## React API quick reference
-
-The tables below are representative samples; each links to the complete mapping.
-
-### Hooks
-
-A representative sample — see
-[Documentation~/react-migration.md §1](./Documentation~/react-migration.md#1-hooks-mapping) for
-the complete hook-by-hook mapping (all of `UseReducer` / `UseLayoutEffect` / `UseInsertionEffect` /
-`UseMemo` / `UseTransition` / `UseDeferredValue` / `UseOptimistic` / `UseId` /
-`UseImperativeHandle` / `UseSyncExternalStore`, plus semantic-difference notes):
-
-| React | Velvet |
-|-------|--------|
-| `useState` | `UseState` |
-| `useEffect` (post-paint async) | `UseEffect` |
-| `useContext` | `UseContext` |
-| `useRef` | Inside a component: `Hooks.UseRef<T>()` / Outside a component (orchestrator etc.): `new Ref<T>()` |
-
-#### Velvet-only hooks
-
-Hooks with no direct React-core equivalent, covering Unity / DI / routing / async-mutation cases
-the React ecosystem usually hands to third-party libraries — `UseService<T>()` (DI resolution),
-`UseStore` (Zustand-style store subscription, see [Quick start](#quick-start) below), `UseBlocker`
-(React-Router-style navigation blocking), and `UseMutation` (react-query-style async-mutation
-lifecycle).
-
-### JSX → V.\*
-
-A representative sample — see
-[Documentation~/react-migration.md §2](./Documentation~/react-migration.md#2-dsl-mapping--jsx--v)
-for the complete DSL mapping (`Fragment`, `Provider`, `Suspense`, `ErrorBoundary`, and more):
-
-| React (JSX) | Velvet |
-|-------------|--------|
-| `<div>` / `<button>` / `<input>` | `V.Div(...)` / `V.Button(...)` / `V.TextField(...)` |
-| `{cond && <X/>}` | `V.When(cond, () => V.X())` |
-| `items.map(x => <X key={x.id}/>)` | `V.List(items, x => x.id, x => V.X(...))` |
-
----
-
-## Quick start
-
-### Counter (functional component + UseState)
-
-```csharp
-using Velvet;
-using static Velvet.Hooks;
-
-VNode CounterApp() =>
-    V.Component(() =>
-    {
-        var (count, setCount) = UseState(0);
-        return V.Div(
-            className: "flex flex-col items-center gap-4 p-4",
-            children: new[]
-            {
-                V.Label(className: "text-2xl font-bold", text: $"Count: {count}"),
-                V.Button(
-                    className: StyleClassNames.Class(
-                        "px-4 py-2 rounded bg-primary text-white",
-                        count >= 10 ? "opacity-50" : null),
-                    text: "Increment",
-                    onClick: () => setCount.Invoke(count + 1)),
-            });
-    });
-
-VelvetStyleUtilities.AttachTo(rootElement);
-V.Mount(rootElement, CounterApp());
-```
-
-For the Zustand-style `Store` + `UseStore` example (shared state across components), see the
-repository root README's
-[Store (Zustand-style)](https://github.com/s4k10503/velvet/blob/main/README.md#store-zustand-style)
-section.
-
----
-
-## Dependencies
-
-See [package.json](./package.json) for dependent packages. Velvet is a self-contained package and does not depend on PresentationFramework.
-
----
-
 ## Documentation
 
-- [Documentation~/README.md](./Documentation~/README.md) — Velvet documentation index
-- [Documentation~/react-migration.md](./Documentation~/react-migration.md) — In-depth guide for developers coming from React
-- [Documentation~/memoization.md](./Documentation~/memoization.md) — `[MemoizeMethod]` and component-level caching
+See the [documentation index](./Documentation~/README.md) for every guide.
 
 ---
 
