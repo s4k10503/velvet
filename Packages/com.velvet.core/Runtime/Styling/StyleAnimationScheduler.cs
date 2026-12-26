@@ -56,8 +56,11 @@ namespace Velvet
             internal MotionRepeat Repeat { get; init; }
             // The from-pose is the one the element already shows, so the swap has no style pass to wait for.
             internal bool FromShown { get; init; }
-            // DrawnByExit's reading, for an enter replayed over a cancelled exit.
+            // DrawnByExit's reading, for an enter replayed over a cancelled exit, or ReadExitStart's, for an exit.
             internal MotionDrawnValues? Shown { get; init; }
+            // An exit in place of an enter that had not finished: Shown is part way there rather than where the
+            // element rests.
+            internal bool ReplacesEnter { get; init; }
             // The per-property timings a bezier or spring play gives the channels they name, with the easing and duration an
             // entry that names none takes.
             internal IReadOnlyList<StylePropertyTransition>? PropertyOverrides { get; init; }
@@ -415,16 +418,17 @@ namespace Velvet
             }
         }
 
-        // Whether an exit goes on from what its element shows, as a variant's, a preset's and one replacing an
-        // unfinished enter do: a preset's from-class names the pose the element is assumed to rest at, and Framer's
-        // exit starts from the value it has. startsFrom: what a driven tween continues from in place of its from-pose.
-        private bool ReadExitStart(VisualElement element, StyleTransitionConfig config, bool variant,
-            out MotionDrawnValues? startsFrom)
+        // How an exit starts. fromClasses: what it applies ahead of its swap. A preset's from-class names the pose the
+        // element is assumed to rest at, and Framer's exit starts from the value it has, so it is not applied: under
+        // the transition it would move the element there for as long as the swap waits. startsFrom: what a driven
+        // tween continues from in place of its from-pose.
+        private (string[] fromClasses, MotionDrawnValues? startsFrom, bool replacesEnter) ReadExitStart(
+            VisualElement element, StyleTransitionConfig config, bool variant)
         {
-            var interrupted = _interruptedEnters.Remove(element, out var drawnByEnter);
-            var preset = MotionPresetClasses.Covers(config.ExitFromClasses);
-            startsFrom = drawnByEnter ?? (preset || interrupted ? OnScreen(element) : null);
-            return interrupted || variant || preset;
+            var preset = !variant && MotionPresetClasses.Covers(config.ExitFromClasses);
+            var replacesEnter = _interruptedEnters.Remove(element, out var drawnByEnter);
+            return (preset ? Array.Empty<string>() : config.ExitFromClasses,
+                drawnByEnter ?? (preset || replacesEnter ? OnScreen(element) : null), replacesEnter);
         }
 
         // The values a driven exit continues from where no driver drew them, null before a style pass has given
@@ -615,7 +619,7 @@ namespace Velvet
                 return;
             }
 
-            var goesOnFromShown = ReadExitStart(element, config, restoreFromOnCancel, out var startsFrom);
+            var (fromClasses, startsFrom, replacesEnter) = ReadExitStart(element, config, restoreFromOnCancel);
             var play = new VariantPlay
             {
                 Element = element,
@@ -635,6 +639,7 @@ namespace Velvet
                 PerValueDefaults = config.PerValueDefaults,
                 // Read by a driven tween alone: UI Toolkit's transition goes on from what the element shows.
                 Shown = startsFrom,
+                ReplacesEnter = replacesEnter,
             };
 
             // A spring landing at once takes the zero-duration path below.
@@ -671,11 +676,10 @@ namespace Velvet
             // Cancel any existing exit animation.
             CancelExit(element);
 
-            var fromClasses = config.ExitFromClasses;
             var toClasses = config.ExitToClasses;
             var exitEasing = config.ExitEasing ?? config.Easing;
 
-            // Step 1: add the exit initial-state class and set duration / easing as inline styles. A variant exit
+            // Step 1: add a variant exit's from-pose class and set duration / easing as inline styles. A variant exit
             // (restoreFromOnCancel) swaps variant utility classes, so it needs transition-property: all to tween
             // — the same condition that gates reading PropertyOverrides (a preset exit's own USS-declared
             // transition-property is untouched).
@@ -688,8 +692,6 @@ namespace Velvet
                 PropertyOverrides = restoreFromOnCancel ? config.PropertyOverrides : null, OrchestrationSec = additionalDelaySec - waitSec,
                 Repeat = config.PlayedRepeat,
             }, out var timing);
-            // A from-pose ReadExitStart does not keep takes effect with no transition, as a CSS from-class does.
-            StyleFromPoseAfresh(element, goesOnFromShown, fromClasses.Length != 0);
             StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Exit, Context,
                 realiseInline: !restoreFromOnCancel);
 
@@ -1140,7 +1142,7 @@ namespace Velvet
             // Read before the cancel below ends the play it reads.
             if (state != null && ContinuedValues(in play, context, removesToClasses) is { } interrupted)
             {
-                BezierTweenDriver.ContinueFrom(state, interrupted);
+                BezierTweenDriver.ContinueFrom(state, interrupted, fromDrawn: !play.ReplacesEnter);
             }
 
             CancelPending(map, element, animateReversal: play.IsExit);

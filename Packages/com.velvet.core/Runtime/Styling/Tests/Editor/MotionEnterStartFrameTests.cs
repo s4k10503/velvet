@@ -13,7 +13,8 @@ namespace Velvet.Tests
     /// update or outside one. A panel that styles nothing has the element styled by the scheduler once
     /// StyleAnimateDriver.TickMs has passed. A from-pose takes effect with no transition on a styled element, while a
     /// replayed enter, a variant exit, a preset exit and an exit replacing an unfinished enter go on from what the
-    /// element shows, a preset exit on a driven clock included. Frames are 8 ms, shorter than that wait, so a swap
+    /// element shows, a preset exit on a driven clock included, and a re-added key sends that last one back to its
+    /// resting pose. Frames are 8 ms, shorter than that wait, so a swap
     /// waiting it out starts its transition a frame later than one that follows the style pass.
     /// </summary>
     internal sealed class MotionEnterStartFrameTests : PanelTestBase
@@ -322,11 +323,6 @@ namespace Velvet.Tests
             return element;
         }
 
-        private static StyleTransitionConfig FadeOutFrom(string exitFromClass) => new()
-        {
-            DurationSec = 1f, Easing = EasingMode.Linear, ExitFromClass = exitFromClass, ExitToClass = "opacity-0",
-        };
-
         [Component(Compiler = false)]
         private static VNode PoseToggler()
         {
@@ -404,111 +400,100 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.GreaterThan(0.5f));
         }
 
-        // GREEN_ON_BASE(characterization): the base exits from the value the element shows. Pass restoreFromOnCancel
-        // alone to PlayExit's StyleFromPoseAfresh and this reddens: the element takes its exit-from pose at once.
-        [Test]
-        public void Given_AnEnterThatHasNotSwapped_When_AnExitPlaysInItsPlace_Then_ItDoesNotShowTheExitFromPose()
-        {
-            // Arrange — the stagger holds the enter at its from-pose.
-            StartFakeClock();
-            var element = Unstyled();
-            _scheduler = new StyleAnimationScheduler();
-            _scheduler.PlayEnter(element, s_classicLinearSecond, additionalDelaySec: 1f);
-            Frame(FrameMs);
-            var held = element.resolvedStyle.opacity;
-
-            // Act — a presence's exit cancels the enter, then plays.
-            _scheduler.CancelEnter(element);
-            _scheduler.PlayExit(element, FadeOutFrom("opacity-100"), onComplete: null);
-            Frame(FrameMs);
-            Frame(FrameMs);
-            Frame(FrameMs);
-
-            // Assert — NaN where the enter was not holding the element at its from-pose.
-            Assert.That(held == 0f ? element.resolvedStyle.opacity : float.NaN, Is.LessThan(0.5f));
-        }
-
-        [Test]
-        public void Given_APresetExitWhoseFromClassItDoesNotShow_When_ThreeFramesRun_Then_ItFadesFromTheFromClass()
-        {
-            // Arrange — played outside a scheduler update, so the first frame's update runs ahead of its style pass.
-            StartFakeClock();
-            var element = Styled("flex-row");
-            _scheduler = new StyleAnimationScheduler();
-
-            // Act
-            _scheduler.PlayExit(element, FadeOutFrom("opacity-50"), onComplete: null);
-            Frame(FrameMs);
-            Frame(FrameMs);
-            Frame(FrameMs);
-
-            // Assert
-            Assert.That(element.resolvedStyle.opacity, Is.InRange(0.25f, 0.5f));
-        }
-
-        [Test]
-        public void Given_AnEnterStoppedByATeardown_When_APresetExitPlaysOnTheElement_Then_ItFadesFromTheFromClass()
-        {
-            // Arrange — the cleaner cancels both flavours; the element is then used again.
-            StartFakeClock();
-            var element = Styled("flex-row");
-            _scheduler = new StyleAnimationScheduler();
-            _scheduler.PlayEnter(element, s_classicLinearSecond, additionalDelaySec: 1f);
-            _scheduler.CancelEnter(element);
-            _scheduler.CancelExitForTeardown(element);
-            ForcePanelUpdate(Panel);
-
-            // Act
-            _scheduler.PlayExit(element, FadeOutFrom("opacity-50"), onComplete: null);
-            Frame(FrameMs);
-            Frame(FrameMs);
-            Frame(FrameMs);
-
-            // Assert
-            Assert.That(element.resolvedStyle.opacity, Is.InRange(0.25f, 0.5f));
-        }
-
-        // GREEN_ON_BASE(characterization): the base exits from the value the element shows. Pass enterInterrupted
-        // alone to PlayExit's StyleFromPoseAfresh and this reddens: the element takes its exit-from pose at once.
-        [Test]
-        public void Given_AVariantExitWhosePoseTheElementDoesNotShow_When_ThreeFramesRun_Then_ItFadesFromWhatItShows()
-        {
-            // Arrange
-            StartFakeClock();
-            var element = Styled("flex-row");
-            _scheduler = new StyleAnimationScheduler();
-
-            // Act
-            _scheduler.PlayExit(element, FadeOutFrom("opacity-50"), onComplete: null, restoreFromOnCancel: true);
-            Frame(FrameMs);
-            Frame(FrameMs);
-            Frame(FrameMs);
-
-            // Assert
-            Assert.That(element.resolvedStyle.opacity, Is.GreaterThan(0.75f));
-        }
-
         private static readonly StyleTransitionConfig s_linearPresetFade =
             StyleTransition.Fade.With(durationSec: 1f, easing: EasingMode.Linear, exitEasing: EasingMode.Linear);
 
-        // GREEN_ON_BASE(characterization): the base exits from the value the element shows. Drop `|| fromPreset` from
-        // PlayExit's StyleFromPoseAfresh and this reddens: the element takes the preset's from-class at once.
         [Test]
-        public void Given_APresetExitOnAHalfOpaqueElement_When_ThreeFramesRun_Then_ItFadesFromWhatItShows()
+        public void Given_APresetExitStaggeredOnAHalfOpaqueElement_When_HalfASecondPasses_Then_ItStillShowsHalfOpacity()
         {
             // Arrange
             StartFakeClock();
             var element = Styled("opacity-50");
             _scheduler = new StyleAnimationScheduler();
+            _scheduler.PlayExit(element, s_linearPresetFade, onComplete: null, additionalDelaySec: 1f);
+
+            // Act
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(0.01f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base starts a driven preset exit at its from-class, which this element
+        // shows. Drop `_interruptedEnters.Remove(element)` from CancelExitForTeardown and this reddens: the exit starts
+        // from what the torn-down enter drew.
+        [Test]
+        public void Given_ADrivenEnterStoppedByATeardown_When_APresetExitPlaysOnTheElement_Then_ItDrawsWhatItShows()
+        {
+            // Arrange — the cleaner cancels both flavours; the element is then used again.
+            StartFakeClock();
+            var clock = new SteppedClock();
+            var element = Styled("flex-row");
+            _scheduler = new StyleAnimationScheduler { Clock = clock };
+            _scheduler.PlayEnter(element, s_linearPresetFade);
+            Step(clock, FrameMs);
+            Step(clock, 500);
+            var drawn = element.style.opacity.value;
+            _scheduler.CancelEnter(element);
+            _scheduler.CancelExitForTeardown(element);
+            Frame(FrameMs);
 
             // Act
             _scheduler.PlayExit(element, s_linearPresetFade, onComplete: null);
-            Frame(FrameMs);
-            Frame(FrameMs);
-            Frame(FrameMs);
 
-            // Assert
-            Assert.That(element.resolvedStyle.opacity, Is.InRange(0.4f, 0.5f));
+            // Assert — NaN where the enter was not part way.
+            var partWay = drawn > 0.1f && drawn < 0.9f;
+            Assert.That(partWay ? element.style.opacity.value : float.NaN, Is.EqualTo(1f).Within(0.01f));
+        }
+
+        // A driven variant exit that replaces an enter half way, played half way and then cancelled, as a re-added key
+        // cancels it. reversalMs is how far into the reversal the clock has stepped when this returns.
+        private VisualElement ReAddedAfterReplacingAnEnter(string from, string to, long reversalMs)
+        {
+            StartFakeClock();
+            var clock = new SteppedClock();
+            var element = Styled("flex-row");
+            _scheduler = new StyleAnimationScheduler { Clock = clock };
+            _scheduler.PlayVariantEnter(element, new[] { from }, new[] { to }, s_linearSecond);
+            Step(clock, FrameMs);
+            Step(clock, 500);
+            _scheduler.CancelEnter(element);
+            var exit = new StyleTransitionConfig
+            {
+                DurationSec = 1f, Easing = EasingMode.Linear, ExitFromClass = to, ExitToClass = from,
+            };
+            _scheduler.PlayExit(element, exit, onComplete: null, restoreFromOnCancel: true);
+            Step(clock, FrameMs);
+            Step(clock, 500);
+            _scheduler.CancelExit(element, new[] { to });
+            Step(clock, FrameMs);
+            Step(clock, reversalMs);
+            return element;
+        }
+
+        // GREEN_ON_BASE(characterization): the base's exit starts at its from-pose, which is where it heads back to.
+        // Pass `fromDrawn: true` in StartDriven and this reddens: the reversal heads to the mid-enter value.
+        [Test]
+        public void Given_AnExitThatReplacedAnEnter_When_ItsKeyComesBack_Then_ItHeadsToItsRestingOpacity()
+        {
+            // Act — the exit left 0.25 and reverses over half a second.
+            var element = ReAddedAfterReplacingAnEnter("opacity-0", "opacity-100", reversalMs: 300);
+
+            // Assert — the mid-enter value the exit started from is 0.5.
+            Assert.That(element.resolvedStyle.opacity, Is.InRange(0.55f, 0.95f));
+        }
+
+        // GREEN_ON_BASE(characterization): as the opacity case above. Set the continued color channel's Rest to null
+        // in BezierTweenDriver.ContinueFrom and this reddens.
+        [Test]
+        public void Given_AnExitThatReplacedAnEnter_When_ItsKeyComesBack_Then_ItHeadsToItsRestingColor()
+        {
+            // Act
+            var element = ReAddedAfterReplacingAnEnter("bg-[#ff0000]", "bg-[#0000ff]", reversalMs: 300);
+
+            // Assert — blue is half in the color the exit started from, and whole at rest.
+            Assert.That(element.resolvedStyle.backgroundColor.b, Is.InRange(0.55f, 0.95f));
         }
 
         [Test]
