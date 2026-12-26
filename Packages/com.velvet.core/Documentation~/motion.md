@@ -8,8 +8,8 @@ exact cubic-bezier easing and repeating a play — plus the transition semantics
 own config as the default a pose overrides** (and the instant opt-out; see the last section).
 
 The `StyleTransition` presets (`Fade`, `SlideUp`, `SlideDown`, `SlideLeft`, `SlideRight`, `ScaleIn`,
-`FadeSlideUp`) are passed as `V.Motion`'s `transition:`, which is `Fade` when omitted. `whileHoverClass` /
-`whileTapClass` name the classes a gesture applies. Everything below uses **variants**. The classes a play applies while it runs apply every utility a className does — see
+`FadeSlideUp`) are passed as `V.Motion`'s `transition:`; a Motion with no variants takes `Fade` when it is omitted.
+`whileHoverClass` / `whileTapClass` name the classes a gesture applies. Everything below uses **variants**. The classes a play applies while it runs apply every utility a className does — see
 [styling-variants.md](styling-variants.md#payloads-velvet-realises-itself). While a play shows its classes,
 on any driver, they outrank the element's own utilities, bracket values and `StyleOverrides`, a divider's or
 space margin's value on the same edge and variant payloads, as a CSS animation's declarations do, and lose
