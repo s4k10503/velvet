@@ -80,6 +80,9 @@ namespace Velvet
         public readonly Color To;
         public readonly SpringChannel Progress;
 
+        /// <summary>The color a cancelled play returns to, where it is not <see cref="From"/>.</summary>
+        public Color? Rest { get; init; }
+
         ArbitraryProperty IPropertyChannel.Property => Property;
         IGestureMaskable IPropertyChannel.Channel => Progress;
 
@@ -748,28 +751,30 @@ namespace Velvet
         /// own start.
         /// </summary>
         /// <remarks>
-        /// An exit passes <paramref name="fromDrawn"/> false: its channels' <see cref="SpringChannel.RestingTarget"/>
-        /// is the pose a cancelled exit heads back to, which a continued start would replace.
+        /// A channel's <see cref="SpringChannel.RestingTarget"/> is the pose a cancelled exit heads back to, which a start
+        /// from the value drawn replaces unless <paramref name="keepsRest"/>: an exit in place of an unfinished enter
+        /// starts part way there and still returns to it.
         /// </remarks>
-        public static void ContinueFrom(MotionSpringState next, MotionDrawnValues interrupted, bool fromDrawn)
+        public static void ContinueFrom(MotionSpringState next, MotionDrawnValues interrupted, bool fromDrawn,
+            bool keepsRest = false)
         {
-            Continue(next, next.Opacity, interrupted.Opacity, fromDrawn);
+            Continue(next, next.Opacity, interrupted.Opacity, fromDrawn, keepsRest);
             Continue(next, next.TranslateX, interrupted.TranslateXUnit == next.TranslateX?.Unit ? interrupted.TranslateX : null,
-                fromDrawn);
+                fromDrawn, keepsRest);
             Continue(next, next.TranslateY, interrupted.TranslateYUnit == next.TranslateY?.Unit ? interrupted.TranslateY : null,
-                fromDrawn);
-            Continue(next, next.Scale, interrupted.Scale, fromDrawn);
-            Continue(next, next.ScaleY, interrupted.ScaleY ?? interrupted.Scale, fromDrawn);
-            Continue(next, next.Rotate, interrupted.Rotate, fromDrawn);
-            Continue(next, next.SkewX, interrupted.SkewX, fromDrawn);
-            Continue(next, next.SkewY, interrupted.SkewY, fromDrawn);
+                fromDrawn, keepsRest);
+            Continue(next, next.Scale, interrupted.Scale, fromDrawn, keepsRest);
+            Continue(next, next.ScaleY, interrupted.ScaleY ?? interrupted.Scale, fromDrawn, keepsRest);
+            Continue(next, next.Rotate, interrupted.Rotate, fromDrawn, keepsRest);
+            Continue(next, next.SkewX, interrupted.SkewX, fromDrawn, keepsRest);
+            Continue(next, next.SkewY, interrupted.SkewY, fromDrawn, keepsRest);
             if (next.Lengths != null)
             {
                 foreach (var length in next.Lengths)
                 {
                     if (interrupted.LengthOf(length.Property, length.Unit) is { } drawn)
                     {
-                        Continue(next, length.Value, (drawn.Value, drawn.Velocity), fromDrawn && drawn.SameUnit);
+                        Continue(next, length.Value, (drawn.Value, drawn.Velocity), fromDrawn && drawn.SameUnit, keepsRest);
                     }
                 }
             }
@@ -779,14 +784,22 @@ namespace Velvet
             }
             interrupted.ContinueColors(next.Colors, color => color.Property, (color, drawn) =>
             {
-                var continued = new SpringColorChannel(color.Property, drawn, color.To);
+                var continued = new SpringColorChannel(color.Property, drawn, color.To) { Rest = keepsRest ? color.From : null };
+                KeepTiming(color.Progress, continued.Progress);
+                continued.Progress.DelaySec = color.Progress.DelaySec;
                 Release(next, continued.Progress, 0f, 0f);
                 return continued;
             });
         }
 
+        // The timing the play gave a color goes with it to the channel that takes its place: an entry's tween or the
+        // default ease, fixed physics, and whether it plays once, as the bezier driver's ContinueFrom keeps it.
+        private static void KeepTiming(SpringChannel was, SpringChannel now)
+            => (now.Timing, now.EaseSec, now.FixedPhysics, now.RestSpeed, now.Once) =
+                (was.Timing, was.EaseSec, was.FixedPhysics, was.RestSpeed, was.Once);
+
         private static void Continue(MotionSpringState next, SpringChannel? channel,
-            (float Value, float Velocity)? interrupted, bool fromDrawn)
+            (float Value, float Velocity)? interrupted, bool fromDrawn, bool keepsRest)
         {
             if (channel == null || interrupted is not { } drawn)
             {
@@ -796,7 +809,10 @@ namespace Velvet
             {
                 // Where the play starts, which a cancel holding it returns to (StartValues), and what the first
                 // write before the tick shows (ApplyCurrentValues).
-                channel.RestingTarget = drawn.Value;
+                if (!keepsRest)
+                {
+                    channel.RestingTarget = drawn.Value;
+                }
                 channel.Integrator.Set(drawn.Value, drawn.Velocity);
             }
             Release(next, channel, fromDrawn ? drawn.Value : channel.Origin, drawn.Velocity);
@@ -953,14 +969,10 @@ namespace Velvet
                     }
                     var from = shown.TryReadShown(c.Property, LengthUnit.Pixel, out var color) ? color.Color
                         : MotionPropertyInterpolation.LerpColor(c.From, c.To, c.Progress.Integrator.Value);
-                    var returned = new SpringColorChannel(c.Property, from, c.To);
-                    // The fresh channel keeps the timing the play gave the colour: an entry's tween or the default
-                    // ease, fixed physics, and whether it plays once, as the bezier driver's ContinueFrom keeps it.
-                    var (was, now) = (c.Progress, returned.Progress);
-                    (now.Timing, now.EaseSec, now.FixedPhysics, now.RestSpeed, now.Once) =
-                        (was.Timing, was.EaseSec, was.FixedPhysics, was.RestSpeed, was.Once);
+                    var returned = new SpringColorChannel(c.Property, from, c.To) { Rest = c.Rest };
+                    KeepTiming(c.Progress, returned.Progress);
                     state.Colors[i] = returned;
-                    back.Add(now);
+                    back.Add(returned.Progress);
                 }
             }
             if (state.Lengths != null)
@@ -1040,6 +1052,21 @@ namespace Velvet
         {
             state.Repeat = default;
             state.ElapsedSec = 0.0;
+            for (var i = 0; i < (state.Colors?.Count ?? 0); i++)
+            {
+                var color = state.Colors![i];
+                if (color.Rest is not { } rest)
+                {
+                    continue;
+                }
+                // The progress runs back to zero, so the resting color goes there and the one reached at one.
+                var back = new SpringColorChannel(color.Property, rest,
+                    MotionPropertyInterpolation.LerpColor(color.From, color.To, color.Progress.Integrator.Value));
+                KeepTiming(color.Progress, back.Progress);
+                back.Progress.Masked = color.Progress.Masked;
+                back.Progress.Integrator.Set(1f, 0f);
+                state.Colors[i] = back;
+            }
             ForEachActiveChannel(state, c =>
             {
                 c.Target = c.RestingTarget;

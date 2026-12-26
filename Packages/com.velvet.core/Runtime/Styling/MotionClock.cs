@@ -117,6 +117,22 @@ namespace Velvet
             return Realtime;
         }
 
+        // A clock standing at one reading, for motion held in place until it goes back to the one it ran on.
+        internal sealed class Stopped : MotionClock
+        {
+            internal Stopped(MotionClock running, double nowSec)
+            {
+                Running = running;
+                NowSec = nowSec;
+            }
+
+            internal MotionClock Running { get; }
+
+            public override double NowSec { get; }
+
+            internal override bool StepsOnPanelTime => Running.StepsOnPanelTime;
+        }
+
         private sealed class RealtimeClock : MotionClock
         {
             public override double NowSec => Time.realtimeSinceStartupAsDouble;
