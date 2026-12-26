@@ -2,7 +2,7 @@
 
 **Declarative UI for Unity UI Toolkit: describe the screen for a state instead of patching elements.**
 
-A component is a C# function that returns the screen for the current state, and Velvet applies only what differs to the `VisualElement` tree. It brings React's components and hooks, a store, routing and Tailwind-style utility classes. The [repository README](https://github.com/s4k10503/velvet#readme) shows the same screen written both ways.
+Velvet ports a React-style, utility-first styling development experience onto Unity UI Toolkit. It ships with a Virtual DOM, Reconciler, Hooks, and utility-first styling so that the UI Toolkit primitives can be driven entirely from C#. The [repository README](https://github.com/s4k10503/velvet#readme) shows the same screen written both ways.
 
 ---
 

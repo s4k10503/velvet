@@ -9,8 +9,18 @@
 
 UI Toolkit moved Unity's UI off GameObjects. The code around it still tends to start from the
 elements: find one, change it, and remember every other place that has to change with it. Velvet
-starts from the state instead. A component is a function that returns the screen for the current
-state; Velvet compares that with what is on screen and changes only what differs.
+starts from the state instead.
+
+Velvet brings React's authoring model to Unity UI Toolkit. You describe UI as the pure-function
+output of state; a Virtual DOM and reconciler diff that description and apply only the changes to
+the underlying `VisualElement` tree. Hooks, a Zustand-style store, utility-first styling, and
+compile-time memoization round out the experience — all from C#, with no UXML or USS
+authoring required.
+
+Velvet's guiding principle is **"reproduce React's semantics as faithfully as possible,"**
+deviating only where a C# / Unity constraint makes a deviation a clear improvement.
+
+### The same screen, written both ways
 
 Written against the elements, each change to the data also has to repair the screen:
 
@@ -59,13 +69,20 @@ screen is computed from the state, there is nothing left to connect:
 Rules that are not about the screen still belong in your own classes and stores, and an event stream
 you already have can keep feeding them.
 
-### What comes with it
+### Why Velvet — who it's for
 
-- **React's model** — components, hooks, context, Suspense and error boundaries follow React's
-  behavior, so what you know of React carries over.
-- **Utility-first styling** — Tailwind-style classes from C#, with no USS or UXML to write.
-- **The parts a real screen needs** — a store, routing, enter and exit animation, cached queries, and
-  editor windows for previewing and inspecting components.
+If building Unity UI by imperatively wiring up `VisualElement`s feels like fighting state/UI
+desync bugs, Velvet is for you:
+
+- **Anyone tired of state/UI desync**: "UI is a pure function of state" structurally removes a whole
+  *class* of bugs — you describe the target UI for a given state and the reconciler makes the tree
+  match, instead of hand-patching elements on every change.
+- **Web / React developers**: write Unity UI with near-zero learning cost — your React mental model
+  (components, hooks, props, context, a Zustand-style store) transfers directly.
+- **Anyone burned by CSS rot**: utility-first styling means no USS to author — no class-name,
+  scoping, or specificity-cascade problems to manage.
+- **Anyone assembling the rest by hand**: routing, enter and exit animation, cached queries, and editor
+  windows for previewing and inspecting components come with it.
 
 Velvet mounts onto any `VisualElement`, so it can start with one screen.
 
