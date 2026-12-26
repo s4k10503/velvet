@@ -61,8 +61,6 @@ namespace Velvet
             // An exit in place of an enter that had not finished: Shown is part way there rather than where the
             // element rests.
             internal bool ReplacesEnter { get; init; }
-            // An exit in place of an enter whose swap had not run, so that the element shows that enter's from-pose.
-            internal bool ShowsEnterPose { get; init; }
             // The per-property timings a bezier or spring play gives the channels they name, with the easing and duration an
             // entry that names none takes.
             internal IReadOnlyList<StylePropertyTransition>? PropertyOverrides { get; init; }
@@ -470,27 +468,36 @@ namespace Velvet
             };
         }
 
-        // What a driven exit in place of an enter starts from. An enter whose swap had not run leaves no transition for
-        // the plan to read a color or a length off the screen by, so those are read here.
+        // What a driven exit in place of an enter starts from. The plan reads a color or a length off the screen only
+        // where a transition of it runs, which an enter ahead of its swap has not started and a PopLayout pin's width
+        // and height end, so those are read here.
         private static MotionDrawnValues? ShownByEnter(in VariantPlay play, MotionSlotContext? context,
             IEnumerable<ArbitraryProperty>? colors, IEnumerable<(ArbitraryProperty Property, LengthUnit Unit)>? lengths)
         {
-            if (!play.ShowsEnterPose || play.Shown is not { } shown || context == null)
+            var shown = play.Shown;
+            if (shown == null || context == null)
             {
-                return play.Shown;
+                return shown;
             }
-            foreach (var property in colors ?? Array.Empty<ArbitraryProperty>())
+            // A driven enter's own, where it drew any.
+            if (shown.Colors == null)
             {
-                if (context.TryReadShown(property, LengthUnit.Pixel, out var color))
+                foreach (var property in colors ?? Array.Empty<ArbitraryProperty>())
                 {
-                    (shown.Colors ??= new()).Add((property, color.Color));
+                    if (context.TryReadShown(property, LengthUnit.Pixel, out var color))
+                    {
+                        (shown.Colors ??= new()).Add((property, color.Color));
+                    }
                 }
             }
-            foreach (var (property, unit) in lengths ?? Array.Empty<(ArbitraryProperty, LengthUnit)>())
+            if (shown.Lengths == null)
             {
-                if (context.TryReadShown(property, unit, out var length))
+                foreach (var (property, unit) in lengths ?? Array.Empty<(ArbitraryProperty, LengthUnit)>())
                 {
-                    (shown.Lengths ??= new()).Add((property, unit, length.Value, 0f));
+                    if (context.TryReadShown(property, unit, out var length))
+                    {
+                        (shown.Lengths ??= new()).Add((property, unit, length.Value, 0f));
+                    }
                 }
             }
             return shown;
@@ -686,7 +693,6 @@ namespace Velvet
                 // Read by a driven tween alone: UI Toolkit's transition goes on from what the element shows.
                 Shown = startsFrom,
                 ReplacesEnter = replaced != null,
-                ShowsEnterPose = replaced?.FromClasses != null,
             };
 
             // A spring landing at once takes the zero-duration path below.
@@ -933,13 +939,14 @@ namespace Velvet
         {
             var element = play.Element;
             withheld = null;
-            if (replaced?.FromClasses is not { } enterFrom || moved == null)
+            var enterFrom = replaced?.FromClasses;
+            if (enterFrom == null || moved == null)
             {
                 StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Exit, Context,
                     realiseInline: play.RestingClasses == null);
                 return fromClasses;
             }
-            var enterResting = replaced.RestingClasses;
+            var enterResting = replaced!.RestingClasses;
             withheld = Array.FindAll(enterResting ?? Array.Empty<string>(),
                 cls => Array.IndexOf(fromClasses, cls) < 0 && moved.Overlaps(cls));
             var held = Array.FindAll(enterFrom, moved.Overlaps);
@@ -1076,6 +1083,7 @@ namespace Velvet
             state.OnSettled = onComplete;
             map[element] = pending;
             play.Playback?.Track(this, element, pending);
+            RewriteAfterLanding(in play, pending);
 
             void ScheduleStart()
             {
@@ -1134,7 +1142,7 @@ namespace Velvet
         }
 
         // running: what the play of the same direction it interrupts draws. An exit in place of an enter starts from what
-        // the element shows, as Framer starts a value's next animation from where the last one left it.
+        // the element shows.
         private static void ContinueSpring(in VariantPlay play, MotionSpringState state, MotionSlotContext? context,
             MotionDrawnValues? running)
         {
@@ -1151,6 +1159,32 @@ namespace Velvet
             {
                 MotionSpringDriver.InheritVelocity(state, context.NativeVelocity);
             }
+        }
+
+        // The reconciler lands the inline values an unfinished enter's swap owed once PlayExit has returned
+        // (FiberNodePatcher.LandInlineHold), over the first ones a driven exit wrote.
+        private void RewriteAfterLanding(in VariantPlay play, PendingAnimation pending)
+        {
+            if (!play.ReplacesEnter || Context == null)
+            {
+                return;
+            }
+            var element = play.Element;
+            Context.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(() =>
+            {
+                if (!ReferenceEquals(_pendingExits.GetValueOrDefault(element), pending))
+                {
+                    return;
+                }
+                if (pending.Spring != null)
+                {
+                    MotionSpringDriver.ApplyCurrentValues(element, pending.Spring);
+                }
+                else
+                {
+                    BezierTweenDriver.ApplyCurrentValues(element, pending.Bezier!);
+                }
+            }, null, null));
         }
 
         // Starts a bezier-driven variant enter/exit (StyleTransitionConfig.Type == Bezier). Structurally the
@@ -1309,12 +1343,13 @@ namespace Velvet
             var state = Skewing(create(plan));
             GestureChannelMask.MarkExit(state, play.IsExit);
             // Read before the cancel below ends the play it reads.
-            if (state != null && (play.ReplacesEnter
-                    ? ShownByEnter(in play, context, state.Colors?.ConvertAll(c => c.Property),
-                        state.Lengths?.ConvertAll(l => (l.Property, l.Unit)))
-                    : ContinuedValues(in play, context, removesToClasses)) is { } interrupted)
+            var interrupted = state == null ? null
+                : play.ReplacesEnter ? ShownByEnter(in play, context, state.Colors?.ConvertAll(c => c.Property),
+                    state.Lengths?.ConvertAll(l => (l.Property, l.Unit)))
+                : ContinuedValues(in play, context, removesToClasses);
+            if (interrupted != null)
             {
-                BezierTweenDriver.ContinueFrom(state, interrupted, fromDrawn: !play.ReplacesEnter);
+                BezierTweenDriver.ContinueFrom(state!, interrupted, fromDrawn: !play.ReplacesEnter);
             }
 
             CancelPending(map, element, animateReversal: play.IsExit);
@@ -1347,6 +1382,7 @@ namespace Velvet
             state.OnSettled = onComplete;
             map[element] = pending;
             play.Playback?.Track(this, element, pending);
+            RewriteAfterLanding(in play, pending);
 
             void ScheduleStart()
             {

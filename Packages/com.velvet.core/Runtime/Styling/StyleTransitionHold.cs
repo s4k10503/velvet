@@ -23,7 +23,7 @@ namespace Velvet
         /// <summary>What a swap of classes changes.</summary>
         internal sealed class Moved
         {
-            // A class of an application's stylesheet writes longhands nothing here can tell.
+            // Of a class no bundled table lists, such as one of an application's stylesheet: what it writes is unknown.
             private bool _anything;
             private bool _paint;
             private StyleLonghandSet _longhands;
@@ -138,7 +138,7 @@ namespace Velvet
         }
 
         private BackdropFilterLayer? Layer
-            => _context != null && _context.BackdropBindings.TryGetValue(_element, out var binding) ? binding.Layer : null;
+            => _context?.BackdropBindings.GetValueOrDefault(_element)?.Layer;
 
         // A keyed reorder takes the element off the panel and puts it back, which ends the transitions it had.
         private void OnAttached(AttachToPanelEvent evt)

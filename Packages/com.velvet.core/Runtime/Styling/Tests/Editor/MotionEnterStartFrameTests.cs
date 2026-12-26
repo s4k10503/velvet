@@ -47,6 +47,7 @@ namespace Velvet.Tests
 
         private StyleAnimationScheduler _scheduler;
         private StyleSheet _applicationSheet;
+        private bool _retained;
 
         public override void TearDown()
         {
@@ -57,6 +58,11 @@ namespace Velvet.Tests
                 _applicationSheet = null;
             }
             base.TearDown();
+            if (_retained)
+            {
+                MotionClock.ReleaseMount();
+                _retained = false;
+            }
         }
 
         // An element on the panel the panel has not styled yet.
@@ -1056,16 +1062,16 @@ namespace Velvet.Tests
         };
 
         // GREEN_ON_BASE(characterization): the base swaps every class at the slot. Pass `0L` for both waits
-        // PlayTransitionExit gives ScheduleSwapOnceStyled and the cases at 500 redden; drop AddClasses(ToClasses) from
+        // PlayTransitionExit gives ScheduleSwapOnceStyled and the cases with nothing past it redden; drop AddClasses(ToClasses) from
         // RunExitStartAction and those past the slot do.
-        [TestCase("absolute", 500, false)]
-        [TestCase("absolute", 1800, true)]
-        [TestCase("italic", 500, false)]
-        [TestCase("italic", 1800, true)]
-        [TestCase("app-reversed", 500, false)]
-        [TestCase("app-reversed", 1800, true)]
+        [TestCase("absolute", 0, false)]
+        [TestCase("absolute", 700, true)]
+        [TestCase("italic", 0, false)]
+        [TestCase("italic", 700, true)]
+        [TestCase("app-reversed", 0, false)]
+        [TestCase("app-reversed", 700, true)]
         public void Given_AStaggeredExitReplacingAnEnter_When_ItsPoseSwitchesAProperty_Then_ThePropertySwitchesAfterItsSlot(
-            string cls, int elapsedMs, bool switched)
+            string cls, int pastSlotMs, bool switched)
         {
             // Arrange — the last class is an application's own.
             var (element, reached) = HalfFadedIn(variant: true);
@@ -1079,8 +1085,12 @@ namespace Velvet.Tests
             // Act
             Replace(element, variant: true, staggerSec: 1f, exit);
             Frame(FrameMs);
-            Frame(elapsedMs);
-            Frame(FrameMs);
+            Frame(500);
+            if (pastSlotMs > 0)
+            {
+                Frame(500);
+                Frame(pastSlotMs);
+            }
 
             // Assert — null where the enter was not part way.
             Assert.That(float.IsNaN(reached) ? (bool?)null : Shows(element, cls), Is.EqualTo(switched));
@@ -1224,6 +1234,9 @@ namespace Velvet.Tests
             StartFakeClock();
             s_kind = kind;
             s_mode = mode;
+            // Has the filter and the backdrop read the mount's clock, which a mount on the panel's time does not record.
+            MotionClock.RetainMount();
+            _retained = true;
             _mounted = V.Mount(_window.rootVisualElement, V.Component(StaggeredToggler, key: "root"),
                 new MountOptions { MotionClock = new PanelClock() });
             ForcePanelUpdate(Panel);
@@ -1287,8 +1300,8 @@ namespace Velvet.Tests
             // Act — a transition back to where the enter began runs for the half second the enter had taken.
             Show(false);
             Frame(FrameMs);
-            Frame(500);
-            Frame(FrameMs);
+            Frame(480);
+            Frame(2 * FrameMs);
             Frame(250);
 
             // Assert — NaN where the enter was not part way.

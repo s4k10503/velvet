@@ -126,7 +126,11 @@ namespace Velvet
         // Runs a held tween on from there, and returns the seconds it has left.
         internal static float Resume(VisualElement element)
         {
-            if (!s_bindings.TryGetValue(element, out var b) || b.Clock is not MotionClock.Stopped held)
+            if (!s_bindings.TryGetValue(element, out var b))
+            {
+                return 0f;
+            }
+            if (b.Clock is not MotionClock.Stopped held)
             {
                 return 0f;
             }

@@ -699,13 +699,16 @@ namespace Velvet
                 }
                 Reading(() =>
                 {
-                    if (SystemOf(_element) is not { } system || s_valuesByProperty!.GetValue(system) is not IDictionary byProperty)
+                    var system = SystemOf(_element);
+                    if (system == null)
                     {
                         return;
                     }
+                    var byProperty = (IDictionary)s_valuesByProperty!.GetValue(system)!;
                     foreach (DictionaryEntry pair in byProperty)
                     {
-                        if (_ids?.Contains(pair.Key) == false || pair.Value == null || Set.Of(pair.Value) is not { } set)
+                        var set = _ids?.Contains(pair.Key) == false || pair.Value == null ? null : Set.Of(pair.Value);
+                        if (set == null)
                         {
                             continue;
                         }
@@ -804,10 +807,14 @@ namespace Velvet
                 Reading(() =>
                 {
                     var now = Now(_element);
+                    if (double.IsNaN(now))
+                    {
+                        return;
+                    }
                     foreach (var record in _records.Values)
                     {
                         var entry = record.Entry;
-                        if (double.IsNaN(now) || !entry.TryLocate(out var running, out var index))
+                        if (!entry.TryLocate(out var running, out var index))
                         {
                             continue;
                         }
@@ -862,9 +869,13 @@ namespace Velvet
 
         // The panel's animation system, or null where a member does not resolve or the element is on no panel.
         private static object? SystemOf(VisualElement element)
-            => s_system != null && s_systemTime != null && s_valuesByProperty != null && element.panel != null
-                && s_system.GetValue(element.panel) is { } system && s_systemTime.DeclaringType!.IsInstanceOfType(system)
-                    ? system
-                    : null;
+        {
+            if (s_system == null || s_systemTime == null || s_valuesByProperty == null || element.panel == null)
+            {
+                return null;
+            }
+            var system = s_system.GetValue(element.panel);
+            return s_systemTime.DeclaringType!.IsInstanceOfType(system) ? system : null;
+        }
     }
 }
