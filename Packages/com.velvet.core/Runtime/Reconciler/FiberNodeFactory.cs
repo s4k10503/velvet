@@ -77,9 +77,7 @@ namespace Velvet
                 case PortalNode portalNode:
                     return CreateForPortalNode(portalNode);
                 case WorldSpaceNode worldSpaceNode:
-                    // The same deferred-mount flow as PortalNode, with a per-instance world-space
-                    // host created at drain time (see DrainPendingPortalMounts).
-                    return EnqueueDeferredHostMount(worldSpaceNode, null);
+                    return StagePortal(worldSpaceNode, worldSpaceNode.Children, target: null, targetId: null);
                 case VirtualListNode virtualListNode:
                     return CreateForVirtualListNode(virtualListNode);
                 case TextNode textNode:
@@ -99,11 +97,7 @@ namespace Velvet
 
         // A throw out of the children of an element being created reaches no caller holding the element, so
         // what those children left against it — a ref setup the next drain would run, a fiber mounted under
-        // it — is released before the throw goes on. A suspend passes through untouched: releasing the
-        // element on one too left the Suspense boundary on its fallback after the resource resolved, which
-        // ElementCreationFailureTests holds. That holds where a Suspense primary is open on the walk; with none
-        // open the pass is abandoned and the retry creates the element again, so what was mounted under this one
-        // is released but for the reader, whose resolve is what asks for the retry.
+        // it — is released before the throw goes on. AbandonOnSuspend owns what a suspend does.
         private void ReconcileChildrenOfNewElement(VisualElement element, VisualElement childContainer, VNode?[] children,
             string[]? classNames = null)
         {
@@ -115,13 +109,12 @@ namespace Velvet
             {
                 _host.ReconcileChildren(childContainer, Array.Empty<VNode>(), children);
             }
-            catch (FiberSuspendSignal) when (_ctx.SuspensePrimaryDepth == 0)
+            catch (FiberSuspendSignal)
             {
-                if (ChildListWrites.Undoable) _ctx.Pass.Unfinished.Add(element);
-                _ctx.ComponentRegistry.DiscardSuspendedMountUnder(element, _ctx.SuspendingReader);
+                AbandonOnSuspend(element, element);
                 throw;
             }
-            catch (Exception exception) when (exception is not FiberSuspendSignal)
+            catch
             {
                 _cleaner.CleanupElement(element);
                 throw;
@@ -472,7 +465,8 @@ namespace Velvet
         private bool WantsLayoutIdCorrection(MotionNode motionNode, string[] appliedClasses, bool clipActive)
         {
             if (clipActive || motionNode.LayoutId == null || !MotionLayoutIdDriver.Corrects(appliedClasses)) return false;
-            return _ctx.LayoutIdMotionDepth > 0 || MotionLayoutIdDriver.HasLayoutIdAncestor(_ctx.ReconcileParent, _ctx);
+            var parent = _ctx.ReconcileParent is PortalStaging staging ? staging.Target : _ctx.ReconcileParent;
+            return _ctx.LayoutIdMotionDepth > 0 || MotionLayoutIdDriver.HasLayoutIdAncestor(parent, _ctx);
         }
 
         // The variant enter a Motion plays as it mounts, from its own labels or inherited ones. DelaySec is the
@@ -552,7 +546,7 @@ namespace Velvet
 
         // Exit plays only when an AnimatePresence removal defers the unmount, so it is inert outside one.
         // Warned only where this reconciler holds no presence at all: a Motion a component inside a
-        // presence child mounts on its own re-render, or a portal drains, is created with no presence
+        // presence child mounts on its own re-render is created with no presence
         // expansion on the stack and still exits.
         private void WarnInertMotionExit(MotionNode motionNode)
         {
@@ -580,7 +574,8 @@ namespace Velvet
                 return CreateHiddenPlaceholder();
             }
 
-            // A layer portal resolves its target at DRAIN time — the framework layer host is
+            // A layer portal resolves its target where the pass places its children
+            // (ChildReconciler.PlacePortalMounts) — the framework layer host is
             // created lazily there, once the placeholder is attached and the declaring panel
             // is therefore known. The other two resolve here, keeping the registry portal's
             // not-registered warning a mount-time signal.
@@ -605,18 +600,7 @@ namespace Velvet
                 }
             }
 
-            // Defer the target-side mount to the post-reconcile drain so this Portal's
-            // slot range does not overlap with an outer Portal's slot when both target
-            // the same DOM node. Synchronous mount would let inner Portal write into the
-            // outer's slot range before outer's slotLength is finalized, leaving every
-            // nested slot index stale after the outer's placeholder insertion. The drain
-            // mounts each queued Portal at a fresh slotStart = target.childCount once
-            // outer reconcile has finished, so Portal subtrees stack as
-            // independent ranges (slots [outer..outerEnd) then [outerEnd..innerEnd) ...).
-            // PortalState is recorded only at drain time — between enqueue and drain the
-            // placeholder has no entry and PatchPortalChildrenPre/CleanupPortal handle the missing
-            // case explicitly (LogError + skip / early return).
-            return EnqueueDeferredHostMount(portalNode, target);
+            return StagePortal(portalNode, portalNode.Children, target, portalNode.TargetId);
         }
 
         private VisualElement CreateForVirtualListNode(VirtualListNode virtualListNode)
@@ -768,31 +752,66 @@ namespace Velvet
             }
         };
 
-        // The deferred-mount skeleton shared by PortalNode and WorldSpaceNode: a hidden placeholder
-        // holds the node's tree position, and the context enclosing that position is snapshotted NOW
-        // (the live cursor is correct here, mid-reconcile) — the children mount later in
-        // DrainPendingPortalMounts, after the main pass has unwound the cursor, so without the
-        // snapshot they would mount with an empty cursor and lose all enclosing Provider /
-        // MotionContext values. By design: deferred-host children inherit context from their tree
-        // position, not their mount location.
-        private VisualElement EnqueueDeferredHostMount(VNode node, VisualElement? target)
+        // The mount of a Portal or a WorldSpace: a hidden placeholder holds the node's tree position, and the children
+        // render here, in tree order and under the context of that position, into the PortalStaging that
+        // ChildReconciler.PlacePortalMounts empties into the target. Queued ahead of the children's walk, whose own
+        // Portals and relocated elements then find their parents on the target.
+        private VisualElement StagePortal(VNode node, VNode?[]? children, VisualElement? target, string? targetId)
         {
             var placeholder = CreateHiddenPlaceholder();
-            var contextSnapshot = _ctx.ComponentContextStack.SnapshotTops();
-            // FiberStack.Current is the component whose Body is mid-render right now — the one that
-            // actually wrote `V.Portal(...)`/`V.WorldSpace(...)` into its returned tree. Capturing it
-            // here is what makes it available at all: the pass that had it on the stack has unwound by
-            // drain time, and the drain pushes this captured value back rather than reading one.
-            var logicalParent = _ctx.FiberStack.Current;
-            DetachedHost.OfPlaceholder(placeholder, logicalParent).Capture(_ctx, node switch
-            {
-                PortalNode portal => portal.Children,
-                WorldSpaceNode worldSpace => worldSpace.Children,
-                _ => null,
-            });
+            var staging = new PortalStaging(placeholder, node, target);
+            ChildListWrites.MarkCreated(placeholder);
+            ChildListWrites.MarkCreated(staging);
+            _ctx.PortalState[placeholder] = new PortalSlotInfo(staging, 0, 0, targetId, _ctx.FiberStack.Current);
             _ctx.PendingHostPlaceholders.Add(placeholder);
-            _ctx.PendingPortalMounts.Enqueue((placeholder, node, target, contextSnapshot, logicalParent));
+            _ctx.PendingPortalMounts.Enqueue((placeholder, null));
+            FiberWave.KeepBatchOrder(_ctx);
+            using var host = _ctx.OpenChildVariantHost(_ctx.HostsChildVariant(target));
+            try
+            {
+                _patcher.MountPortalChildren(placeholder, staging, children ?? Array.Empty<VNode>());
+            }
+            catch (FiberSuspendSignal)
+            {
+                AbandonOnSuspend(placeholder, staging);
+                throw;
+            }
+            catch
+            {
+                _cleaner.CleanupElement(placeholder);
+                throw;
+            }
             return placeholder;
+        }
+
+        // What a suspend out of an element being created leaves of it: no caller holds the element, so no Portal in it is
+        // placed. With a Suspense primary open the rest is left as it is, and with none the pass is abandoned and the
+        // retry creates the element again, so what was mounted under it is released but for the reader, whose resolve is
+        // what asks for the retry. ElementCreationFailureTests holds the first of the two.
+        private void AbandonOnSuspend(VisualElement element, VisualElement childContainer)
+        {
+            if (_ctx.SuspensePrimaryDepth == 0)
+            {
+                if (ChildListWrites.Undoable) _ctx.Pass.Unfinished.Add(element);
+                _ctx.ComponentRegistry.DiscardSuspendedMountUnder(childContainer, _ctx.SuspendingReader);
+                return;
+            }
+            if (_ctx.PendingHostPlaceholders.Count == 0) return;
+            foreach (var placeholder in new List<VisualElement>(_ctx.PendingHostPlaceholders))
+            {
+                if (!IsAtOrUnder(placeholder, element)) continue;
+                _ctx.PendingHostPlaceholders.Remove(placeholder);
+                _ctx.PortalState.Remove(placeholder);
+            }
+        }
+
+        private static bool IsAtOrUnder(VisualElement element, VisualElement ancestor)
+        {
+            for (VisualElement? at = element; at != null; at = ChildListWrites.ParentOf(at))
+            {
+                if (ReferenceEquals(at, ancestor)) return true;
+            }
+            return false;
         }
 
         // Converts a children array into a keyed list, copying into a list rented from the pool.

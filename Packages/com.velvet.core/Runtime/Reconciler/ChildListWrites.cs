@@ -665,6 +665,7 @@ namespace Velvet
 
         internal static VisualElement? ParentOf(VisualElement element)
         {
+            if (element is PortalStaging staging) return staging.Placeholder;
             var pass = s_current;
             if (pass == null) return element.hierarchy.parent;
             return pass.PendingParent.TryGetValue(element, out var parent) ? parent : element.hierarchy.parent;

@@ -225,7 +225,7 @@ namespace Velvet.Tests
             Assert.That(shown, Does.Contain("other:5"));
         }
 
-        // GREEN_ON_BASE(characterization): the base already keeps the update; deleting `_baseQueue = _beforeBaseQueue;` from UndoCommit reddens it, as measured: the retry renders key 0 first.
+        // GREEN_ON_BASE(characterization): the base already keeps the update; leaving the lanes of the given-up render out of HeldUpdates in FiberWorkLoop.RestoreLanes reddens it.
         [Test]
         public void Given_ATransitionWhoseLaterSliceSuspendsARevealedPrimary_When_TheResourceResolves_Then_TheNewContentIsShown()
         {

@@ -862,7 +862,6 @@ namespace Velvet
             var mountPoint = fiber.MountPoint;
             if (mountPoint == null) return;
             if (!fiber.Reconciler.HasPendingWork) return;
-            if (fiber.ParkedPassSuspended) return;
             if (fiber.IsOffscreen)
             {
                 // Held as FlushFiber holds a flush, and left dirty for the same reveal to render: its walk renders a
@@ -888,7 +887,6 @@ namespace Velvet
                     }
                     catch (FiberSuspendSignal)
                     {
-                        if (!resumeContext.SuspendDiscardsWave) throw;
                         FiberRenderer.SuspendPassOwner(fiber, fiber.PendingReconcileDrainsTransitionWork);
                         completed = false;
                     }
@@ -926,26 +924,7 @@ namespace Velvet
             }
             catch (Exception ex)
             {
-                if (ex is FiberSuspendSignal && fiber.Reconciler?.HasPendingWork == true)
-                {
-                    // This slice parked again before the drain at its end suspended, so the parked state still diffs
-                    // against the baseline: it stays parked, and the retry's render resumes the slices.
-                    fiber.ParkedPassSuspended = true;
-                    FiberRenderer.SuspendPassOwner(fiber, fiber.PendingReconcileDrainsTransitionWork);
-                    var parkedContext = fiber.Reconciler?.Context;
-                    // MUTANT_SURVIVES(equivalent, equality): the walk is still parked here, so everything the slice queued carries the parked pass and is held, and CommitStrandedLayoutWork finds nothing attachable.
-                    if (parkedContext != null) FiberEffects.CommitStrandedLayoutWork(parkedContext);
-                    return;
-                }
                 fiber.PendingOldTree = null;
-                if (ex is FiberSuspendSignal)
-                {
-                    // Same exit as FlushState's: the transition this slice belonged to has not committed.
-                    FiberRenderer.SuspendPassOwner(fiber, fiber.PendingReconcileDrainsTransitionWork);
-                    var suspendedContext = fiber.Reconciler?.Context;
-                    if (suspendedContext != null) FiberEffects.CommitStrandedLayoutWork(suspendedContext);
-                    return;
-                }
                 if (fiber.PendingReconcileDrainsTransitionWork)
                 {
                     fiber.SettleTransitionPending();
@@ -973,11 +952,9 @@ namespace Velvet
         }
 
         // A parked render no component owns has nothing to ask for it again, so it is completed instead, unless the
-        // render that interrupts it is its own Reconciler's, whose new output replaces it. So is one parked in a wave
-        // that applied part of itself already, whose journal spans both parts.
+        // render that interrupts it is its own Reconciler's, whose new output replaces it.
         private static bool CanRenderAgain(ReconcilerContext context, Reconciler? superseding)
         {
-            if (context.WaveApplied) return false;
             foreach (var parked in context.ParkedRenders)
             {
                 if (!parked.HasPendingWork || ReferenceEquals(parked, superseding)) continue;
@@ -1044,13 +1021,30 @@ namespace Velvet
         }
 
         // React commits nothing of a render that suspends with no boundary to catch it: the screen keeps what it
-        // showed, and every update of that render waits with the one that suspended.
+        // showed, and every update of that render waits with the one that suspended. With a boundary to show its
+        // fallback, the updates render again with it.
         internal static void DiscardSuspendedPass(ReconcilerContext context)
         {
             context.ResumePass();
+            var (owner, boundary) = context.SuspendedPass!.Value;
+            context.SuspendedPass = null;
             var inTransition = context.SuspendedInTransition;
-            if (context.SuspendingRead != null) context.HeldUpdates.WaitFor(context.SuspendingRead, inTransition);
-            DiscardRecordedPass(context, suspended: true);
+            if (boundary == null && context.SuspendingRead != null)
+            {
+                context.HeldUpdates.WaitFor(context.SuspendingRead, inTransition);
+            }
+            DiscardRecordedPass(context, suspended: boundary == null);
+            if (owner.IsDisposed || !owner.IsMounted) return;
+            if (boundary != null)
+            {
+                if (owner.LaneQueue.Count == 0) Enrol(owner, FiberUpdatePriority.Normal);
+                RequestSuspenseRetry(boundary);
+            }
+            // The host of a VirtualList whose range suspended had no update of its own.
+            else if (!context.HeldUpdates.Holds(owner) && owner.LaneQueue.Count == 0)
+            {
+                context.HeldUpdates.Hold(owner, FiberUpdatePriority.Normal);
+            }
         }
 
         private static void DiscardRecordedPass(ReconcilerContext context, bool suspended)
@@ -1205,8 +1199,8 @@ namespace Velvet
                 if (fiber.IsInlineMounted)
                 {
                     // Logical (container-blind) count, not raw childCount: this same ContinueReconcile call
-                    // now also drains any Portal / z-layer mount this slice enqueued (see Reconciler.
-                    // ContinueReconcile), and a first-of-its-sign container the drain creates or removes
+                    // now also places any Portal / z-layer mount this slice enqueued (see Reconciler.
+                    // ContinueReconcile), and a first-of-its-sign container that creates or removes
                     // would otherwise leak its own +-1 into this fiber's delta exactly like
                     // FiberCommitWork.ReconcileOwnRows's own measurement — see
                     // LogicalMountPointChildCount.

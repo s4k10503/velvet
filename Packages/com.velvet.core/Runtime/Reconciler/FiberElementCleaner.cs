@@ -87,7 +87,7 @@ namespace Velvet
         internal (VisualElement Poolable, VisualElement? DiscardedRoot) PlanRemoval(VisualElement element, DeletionPlan plan)
         {
             var poolable = plan.PoolableOf(element) ?? PoolableOccupantOf(element);
-            return (poolable, IsDiscardedAfterCleanup(element, poolable) ? element : null);
+            return (poolable, IsDiscardedAfterCleanup(element, poolable) && !plan.EmptiesAPortalBelow(element) ? element : null);
         }
 
         // The cleanup half of RemoveElement, for a row registered for Teardown before its removal is recorded.
@@ -822,8 +822,18 @@ namespace Velvet
         // the deletion's own, and records its rows' removal beside the others.
         private void ReleaseDetachedPortal(VisualElement placeholder, DeletionPlan.DetachedPortal detached, DeletionPlan plan)
         {
-            ReleaseBridgeIfLastPortalOn(detached.Target);
             ForgetPortalPlaceholder(placeholder);
+            ReleaseDetachedRows(detached, plan);
+        }
+
+        internal void ReleaseDetachedPortalRows(VisualElement placeholder, DeletionPlan plan)
+        {
+            if (plan.TakePortal(placeholder) is { } detached) ReleaseDetachedRows(detached, plan);
+        }
+
+        private void ReleaseDetachedRows(DeletionPlan.DetachedPortal detached, DeletionPlan plan)
+        {
+            ReleaseBridgeIfLastPortalOn(detached.Target);
             foreach (var child in detached.Rows)
             {
                 var poolable = plan.PoolableOf(child) ?? PoolableOccupantOf(child);
@@ -835,17 +845,25 @@ namespace Velvet
         // Empties a Portal's slot range on the element it is mounted into and leaves it in exactly the
         // unresolved state a Portal that mounted before its id existed carries, so
         // FiberNodePatcher.ResolvePortalTarget's tail rebases and mounts both the same way. Called before
-        // anything creates the replacements: the departing children's effect cleanups and fiber disposal
-        // must run before the arriving ones mount.
+        // anything creates the replacements, which would otherwise pair with the departing children.
         internal void ReleasePortalRangeForRetarget(VisualElement placeholder)
         {
             if (!_ctx.PortalState.TryGetValue(placeholder, out var info))
             {
                 return;
             }
-            // The departing children are a deletion's, taken down in its order before CleanupPortal releases them.
-            DeletionCommit.TakeDownLeaving(_ctx, this, placeholder);
-            CleanupPortal(placeholder, plan: null);
+            if (info.Target != null && ChildListWrites.IsRecording)
+            {
+                _ctx.PendingHostPlaceholders.Remove(placeholder);
+                DeletionCommit.ReleasePortalRows(_ctx, this, placeholder);
+                ForgetPortalPlaceholder(placeholder);
+            }
+            else
+            {
+                // The departing children are a deletion's, taken down in its order before CleanupPortal releases them.
+                DeletionCommit.TakeDownLeaving(_ctx, this, placeholder);
+                CleanupPortal(placeholder, plan: null);
+            }
             _ctx.PortalState[placeholder] = info with { Target = null, SlotStart = 0, SlotLength = 0, First = null, Last = null };
         }
 

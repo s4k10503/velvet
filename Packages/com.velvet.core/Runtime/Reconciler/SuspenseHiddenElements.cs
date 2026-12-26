@@ -50,15 +50,6 @@ namespace Velvet
             return false;
         }
 
-        internal static VisualElement? NearestHiddenAtOrAbove(VisualElement? element)
-        {
-            for (var ve = element; ve != null; ve = ChildListWrites.ParentOf(ve))
-            {
-                if (IsHiddenInTheWalk(ve)) return ve;
-            }
-            return null;
-        }
-
         // The elements SuspenseOffscreenCommit hides once the cleanups ahead of its hide have run. Release drops the
         // hold of one returned to the pool meanwhile, which VNodePool resets as it takes it back, so the hide does not
         // reach the element's next consumer.

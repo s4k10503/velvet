@@ -288,7 +288,7 @@ namespace Velvet.Tests
             return V.Label(text: "reader:" + value);
         }
 
-        // The ref sits in a Portal's child, which the portal drain mounts after the boundary hid the primary.
+        // The ref sits in a Portal's child, which stands outside the primary the boundary hides.
         [Component]
         private static VNode PortalDeclarerRender()
         {

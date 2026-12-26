@@ -76,7 +76,7 @@ namespace Velvet
         // rendered into, each Portal target's, and each one Watch was asked for since the last sync. That last set
         // carries the panel a pass watched as it began, which is the only one known where the pass ends with no element
         // named, as a wave's does, before V.Mount has recorded the host. The end of each top-level pass calls this, after
-        // its Portal drain, and so does the host joining a panel. Each loop is skipped where it has nothing to read, so a
+        // it has placed its Portals' children, and so does the host joining a panel. Each loop is skipped where it has nothing to read, so a
         // pass on an element on no panel enumerates nothing here.
         internal void SyncPanels(VisualElement? reconciledInto)
         {

@@ -217,7 +217,7 @@ namespace Velvet
             // A parked pass of the fiber's own renders a memoized component too, as it does a plain one. One reached after
             // a primary being hidden has suspended stays parked, for its resume (FiberWorkLoop.ContinueReconcile).
             var parked = existingFiber.Reconciler?.HasPendingWork == true && !_ctx.IsInHidingSuspensePrimary;
-            reusedAsIs = !(propsChanged || parked || refChanged || OwesRender(existingFiber, isMemoized));
+            reusedAsIs = !(propsChanged || parked || refChanged || OwesRender(existingFiber));
             // Rewritten even where the reconcile reaching the fiber names no Portal, which erases the stamp it
             // was given at creation. A reconcile of a fiber's own rows names the Portal they sit in
             // (FiberCommitWork.ReconcileRows), so an isolated re-render or a fallback swap inside a Portal keeps
@@ -268,23 +268,14 @@ namespace Velvet
             return existingFiber;
         }
 
-        // Work a reached fiber renders for whatever the comparison of its inputs said. A memoized one renders for a pass
-        // of its own that suspended and was given up, on a lane this pass renders, but not for a read a boundary shows
-        // its fallback for. A plain one has both in that comparison (FiberPendingWork.HasOwn).
-        private static bool OwesRender(ComponentFiber fiber, bool isMemoized)
-            => fiber.IsDirty && !WaitsForATransition(fiber) || fiber.RenderOwed
-                || isMemoized && fiber.SuspendedOn != null && RendersSuspendedLane(fiber);
+        // Work a reached fiber renders for whatever the comparison of its inputs said.
+        private static bool OwesRender(ComponentFiber fiber)
+            => fiber.IsDirty && !WaitsForATransition(fiber) || fiber.RenderOwed;
 
         // React bails a component whose only pending lanes the render does not include.
         private static bool WaitsForATransition(ComponentFiber fiber)
             => fiber.RenderCount > 0 && fiber.LaneQueue.Count > 0
                 && !FiberLane.Renders(FiberWorkLoop.RenderLane, fiber.LaneQueue.Min);
-
-        private static bool RendersSuspendedLane(ComponentFiber fiber)
-            => FiberLane.Renders(FiberWorkLoop.RenderLane,
-                fiber.SuspendedInTransition && !fiber.SuspendedUrgently
-                    ? FiberUpdatePriority.Transition
-                    : FiberUpdatePriority.Normal);
 
         private ComponentFiber CreateAndMountFiber(ComponentNode node, object identity, in FiberMountSite site)
         {
@@ -460,6 +451,28 @@ namespace Velvet
                 _parentToInlineFibers[key.parentFiber] = siblings;
             }
             siblings.Add(fiber);
+        }
+
+        // A Portal's children leave its staging container for the rows of its target that start at slotStart
+        // (ChildReconciler.PlacePortalMounts): what is registered under the one is registered under the other.
+        internal void Rehost(VisualElement staging, VisualElement target, int slotStart)
+        {
+            if (!_tenancies.Remove(staging, out var staged)) return;
+            if (!_tenancies.TryGetValue(target, out var tenancy))
+            {
+                _tenancies[target] = tenancy = new InlineTenancy(_ctx.Pass.Journal);
+            }
+            foreach (var fiber in staged.Fibers)
+            {
+                var key = _inlineFiberToKey[fiber];
+                _inlineInstances.Remove(key);
+                key.container = target;
+                _inlineInstances[key] = fiber;
+                _inlineFiberToKey[fiber] = key;
+                tenancy.Fibers.Add(fiber);
+                fiber.MountPoint = target;
+                fiber.MountSlotStart += slotStart;
+            }
         }
 
         private void RetainExplicitPositionKey(object? positionKey)
@@ -650,9 +663,15 @@ namespace Velvet
             DisposeTogether(doomed);
         }
 
+        // A component a walk mounted itself has nothing committed for a discard to put back, and goes at once.
         internal void DisposeAndRemove(ComponentFiber fiber)
         {
             if (fiber == null) return;
+            if (ChildListWrites.Undoable && !_ctx.Pass.Mounted.Exists(mounted => ReferenceEquals(mounted.Fiber, fiber)))
+            {
+                DisposeTogether(new List<ComponentFiber> { fiber });
+                return;
+            }
             if (ChildListWrites.IsApplying)
             {
                 _deferredDisposals.Add(fiber);

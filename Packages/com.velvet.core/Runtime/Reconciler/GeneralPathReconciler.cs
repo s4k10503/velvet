@@ -683,7 +683,7 @@ namespace Velvet
                 if (row != null && !commit.UsedOldIndices.Contains(i)) whole.AddRemovedRow(i, row, commit.OldOwners[i]);
             }
             whole.Collect(oldFibers, newFibers);
-            var deferred = ChildListWrites.IsRecording && whole.CanDefer();
+            var deferred = ChildListWrites.IsRecording;
             if (!mixed || !deferred)
             {
                 whole.Order(oldLength);
@@ -2324,35 +2324,10 @@ namespace Velvet
                     ? null
                     : HolderOf(placeholder, roots));
 
-        // The fibers a Portal's drain mounted into children a Suspense hides. The boundary's walk ended before the
-        // drain mounted them, so SetPrimaryHidden never saw them.
-        internal void HideFibersMountedUnder(VisualElement placeholder, ComponentFiber? declaring)
-        {
-            List<ComponentFiber>? owned = null;
-            _ctx.ComponentRegistry.CollectInlineFibersOwnedByPortal(placeholder, ref owned);
-            if (owned == null) return;
-            // A declarer under a hidden placeholder is offscreen, which records the boundary hiding it, or renders the
-            // Suspense that hides the placeholder itself.
-            // MUTANT_SURVIVES(equivalent, literal): with the offscreen declarer taken as the boundary, a resolved read of a drained fiber still renders by the reveal; the campaign measured SuspenseHiddenPortalRefTests' resolve-then-reveal case green under this mutant.
-            var boundary =declaring is { IsOffscreen: true } ? declaring.OffscreenUnder : declaring;
-            var holder = SuspenseHiddenElements.NearestHiddenAtOrAbove(placeholder);
-            foreach (var fiber in owned)
-            {
-                // A fiber this drain mounted is offscreen already only where a Suspense in the portal's own
-                // children hid it, and that Suspense stays the one that reveals it.
-                if (fiber.IsOffscreen) continue;
-                SetOffscreen(null, fiber, true, holder, boundary);
-                FiberEffects.HideLayoutEffects(fiber);
-            }
-        }
-
-        private static void SetOffscreen(GeneralCommitState? commit, ComponentFiber fiber, bool offscreen,
+        private static void SetOffscreen(GeneralCommitState commit, ComponentFiber fiber, bool offscreen,
             VisualElement? hiddenUnder, ComponentFiber? offscreenUnder)
         {
-            if (commit != null)
-            {
-                (commit.OffscreenBefore ??= new()).Add((fiber, fiber.IsOffscreen, fiber.HiddenUnder, fiber.OffscreenUnder));
-            }
+            (commit.OffscreenBefore ??= new()).Add((fiber, fiber.IsOffscreen, fiber.HiddenUnder, fiber.OffscreenUnder));
             if (ChildListWrites.Undoable) RestoreOffscreenOnDiscard(fiber);
             fiber.IsOffscreen = offscreen;
             fiber.HiddenUnder = hiddenUnder;

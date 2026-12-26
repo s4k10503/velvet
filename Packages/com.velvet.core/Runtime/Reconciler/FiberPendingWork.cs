@@ -6,11 +6,10 @@ namespace Velvet
     // which a render calls before it reconciles, clears it once nothing marked is pending.
     internal static class FiberPendingWork
     {
-        // Work of the fiber's own that a pass reaching it must render it for, beside IsDirty and RenderOwed: a pass of
-        // its own that suspended, a reconcile parked partway and a read still waiting.
+        // Work of the fiber's own that a pass reaching it must render it for, beside IsDirty and RenderOwed: a reconcile
+        // parked partway and a read still waiting.
         internal static bool HasOwn(ComponentFiber fiber)
-            => fiber.SuspendedOn != null
-                || fiber.Reconciler?.HasPendingWork == true
+            => fiber.Reconciler?.HasPendingWork == true
                 || ComponentBoundarySearch.HasPendingAsyncSlot(fiber);
 
         internal static bool MayHoldFiber(VNode? node) => node switch
@@ -23,7 +22,7 @@ namespace Velvet
         internal static bool IsPendingItself(ComponentFiber fiber)
             => fiber.IsDirty || fiber.RenderOwed || HasOwn(fiber);
 
-        // Called wherever a fiber takes work of its own: IsDirty, RenderOwed and SuspendedOn on their writes, a
+        // Called wherever a fiber takes work of its own: IsDirty and RenderOwed on their writes, a
         // parked reconcile from Reconciler, a pending read from Hooks.Use, and a fiber appended under a new parent.
         // Stops at the first ancestor already marked, which holds because a marked fiber's ancestors are marked.
         internal static void MarkAncestors(ComponentFiber fiber)

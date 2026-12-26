@@ -1340,8 +1340,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_AParkedPassWhoseMountedPortalChildSuspendsWithNoBoundary_When_TheResourceResolves_Then_TheHostHoldsEachRowOnceAndThePortalHoldsTheChild()
         {
-            // Arrange — the budget runs out after the Portal row, and the drain that mounts the Portal follows the
-            // last slice
+            // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             s_portalTarget = new VisualElement { name = "portal-target" };
             s_sourceA = new VelvetTaskCompletionSource<int>();
@@ -1360,59 +1359,63 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That((parked, _root.childCount, NamesOf(s_portalTarget)), Is.EqualTo((true, 41, "child:5")),
-                "The retry diffs from the tree whose rows the parked pass placed, rather than placing them again");
+                "The retry renders every row again, the pass given up having placed none");
         }
 
         [Test]
-        public void Given_ATimeSlicedPassWhoseLaterSliceParksAndThenSuspendsInThePortalDrain_When_TheSliceEnds_Then_TheParkedPassStillHoldsItsBaseline()
+        public void Given_ATimeSlicedPassWhoseLaterSliceSuspendsInAPortal_When_TheSliceEnds_Then_NoRowItRenderedIsShown()
         {
-            // Arrange — the Portal is the twenty-first row, so a slice that has placed it parks with rows behind it
+            // Arrange — the Portal is the twenty-first row, so the slices ahead of it have rendered rows
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            var (mounted, fiber) = MountOneRowAndParkFortyOneAroundAPortal();
+
+            // Act
+            ResumeUntilThePortalsChildReads(fiber);
+
+            // Assert — a count no case expects where the reader never rendered
+            Assert.That(s_parkedReads == 1 ? _root.childCount : -1, Is.EqualTo(1),
+                "A render that suspends with no boundary commits nothing, the rows of its earlier slices included");
+            mounted.Dispose();
+        }
+
+        [Test]
+        public void Given_ATimeSlicedPassGivenUpInAPortal_When_AResumeStillScheduledRuns_Then_NoRowItRenderedIsShown()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            var (mounted, fiber) = MountOneRowAndParkFortyOneAroundAPortal();
+            ResumeUntilThePortalsChildReads(fiber);
+
+            // Act
+            FiberWorkLoop.ContinueReconcile(fiber);
+
+            // Assert — a count no case expects where the reader never rendered
+            Assert.That(s_parkedReads == 1 ? _root.childCount : -1, Is.EqualTo(1),
+                "The resume has nothing to go on with until the read settles");
+            mounted.Dispose();
+        }
+
+        private (MountedTree Mounted, ComponentFiber Fiber) MountOneRowAndParkFortyOneAroundAPortal()
+        {
             s_portalTarget = new VisualElement { name = "portal-target" };
             s_sourceA = new VelvetTaskCompletionSource<int>();
             s_parkedRowCount = 1;
             s_parkedPortalAt = -1;
-            using var mounted = V.Mount(_root, V.Component(ParkedListRender, key: "parked-list"));
+            var mounted = V.Mount(_root, V.Component(ParkedListRender, key: "parked-list"));
             var fiber = s_parkedListFiber;
             s_parkedRowCount = 41;
             s_parkedPortalAt = 20;
             fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             fiber.FlushStateWithTinyBudgetForTest();
+            return (mounted, fiber);
+        }
 
-            // Act — resumes until the slice whose drain mounted the Portal's reader
+        private static void ResumeUntilThePortalsChildReads(ComponentFiber fiber)
+        {
             for (var slices = 0; slices < 100 && fiber.HasPendingReconcileWorkForTest() && s_parkedReads == 0; slices++)
             {
                 FiberWorkLoop.ContinueReconcile(fiber);
             }
-
-            // Assert
-            Assert.That((fiber.HasPendingReconcileWorkForTest(), fiber.PendingOldTree != null), Is.EqualTo((true, true)),
-                "The rows the parked pass has yet to place diff against its baseline, which is not returned to the pool while they wait");
-        }
-
-        [Test]
-        public void Given_AParkedPassTheSuspendedPortalDrainAbandoned_When_ItsScheduledResumeRuns_Then_ItPlacesNoRow()
-        {
-            // Arrange
-            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
-            s_portalTarget = new VisualElement { name = "portal-target" };
-            s_sourceA = new VelvetTaskCompletionSource<int>();
-            s_parkedRowCount = 1;
-            s_parkedPortalAt = -1;
-            using var mounted = V.Mount(_root, V.Component(ParkedListRender, key: "parked-list"));
-            var fiber = s_parkedListFiber;
-            s_parkedRowCount = 41;
-            s_parkedPortalAt = 0;
-            fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
-            fiber.FlushStateWithTinyBudgetForTest();
-            var rowsBefore = _root.childCount;
-
-            // Act
-            FiberWorkLoop.ContinueReconcile(fiber);
-
-            // Assert
-            Assert.That(_root.childCount - rowsBefore, Is.EqualTo(0),
-                "A pass that suspended commits nothing more until its retry, and the resume would place rows of a tree no commit has reached");
         }
 
         // GREEN_ON_BASE(characterization): the merge base already shows the fallback when a Suspense is above the host.

@@ -444,7 +444,6 @@ namespace Velvet
         // drain, so it would otherwise absorb the drain's delta and leave the starts behind it stale.
         internal static void DrainPendingWork(ComponentFiber fiber)
         {
-            fiber.ParkedPassSuspended = false;
             using var portal = new PortalScope(fiber.Reconciler!.Context, fiber);
             if (fiber.IsInlineMounted)
             {

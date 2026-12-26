@@ -149,10 +149,6 @@ namespace Velvet
             // within this call, and what the outer one mounts after that returns is still the outer one's.
             var enclosingPortal = _ctx.CurrentPortalPlaceholder;
             _ctx.CurrentPortalPlaceholder = placeholder;
-            // The mount half sets the same scope for the same reason — DrainPendingPortalMounts owns it —
-            // and the two have to agree or a patch looks this Portal's children up under a key the mount
-            // did not register them by. No push here: this runs from the reconcile of the tree the
-            // declaring component returned, so its fiber is already current.
             var enclosingChildScope = _ctx.EnterPortalChildKeyScope(placeholder);
             _patcher.OpenPortalRange(ref patch);
             var detachedHost = DetachedHost.OfPlaceholder(placeholder, _ctx.FiberStack.Current);

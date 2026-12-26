@@ -7,7 +7,7 @@ namespace Velvet
 {
     // Internal-only carrier that shuttles a fully-built relocated element through the EXISTING
     // ReconcilerContext.PendingPortalMounts queue, so it joins its parent from the same post-pass point a Portal
-    // mount resolves from (ChildReconciler.DrainPendingPortalMounts). Never appears in an actual VNode tree:
+    // mount resolves from (ChildReconciler.PlacePortalMounts). Never appears in an actual VNode tree:
     // FiberNodeFactory synthesizes and enqueues it, so RequiresInlineExpansion / CanPatch / ExpandInlineRecursive
     // never see it.
     internal sealed class ZLayerMountNode : VNode
@@ -355,7 +355,7 @@ namespace Velvet
                     Owner = ctx.FiberStack.Current,
                     Portal = ctx.CurrentPortalPlaceholder,
                     Place = ctx.WaveRecords ? ctx.Pass.PlaceBehindRecorded : ReconcilePass.NoPlace,
-                }, null, null, null));
+                }));
             return placeholder;
         }
 
@@ -723,7 +723,7 @@ namespace Velvet
             return parent != null && index >= 0;
         }
 
-        // Removes the retired placeholders and anchors. Runs at the post-pass point DrainPendingPortalMounts runs
+        // Removes the retired placeholders and anchors. Runs at the post-pass point PlacePortalMounts runs
         // from, where no diff holds a physical index.
         internal static void DrainTeardowns(ReconcilerContext ctx)
         {

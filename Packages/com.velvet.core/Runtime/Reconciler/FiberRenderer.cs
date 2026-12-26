@@ -416,7 +416,7 @@ namespace Velvet
 
             // Scrub the detached-mount marker so a fiber re-mounted (pooled) for a normal position does not
             // inherit a prior consumer's enclosing-context snapshot. Re-set on the next detached mount
-            // (Portal drain / VirtualList item render) if it is again a detached-top fiber.
+            // (Portal child / VirtualList item render) if it is again a detached-top fiber.
             fiber.DetachedMountContext = null;
 
             fiber.PreviousTree = null;
@@ -525,15 +525,8 @@ namespace Velvet
             if (!deferReconcile && fiber.FallbackReplacedPreviousTree) passContext!.IsAborted = false;
         }
 
-        // A render in a Portal's drain is at depth 0 as an isolated re-render is, but starts under the cursor the drain
-        // has populated from the Portal's snapshot and its walk (ChildReconciler.DrainPendingPortalMounts), as a nested
-        // expansion render starts under the walk's.
         private static bool RebuildsContextSpine(ComponentFiber fiber)
-        {
-            var context = fiber.Reconciler?.Context;
-            return fiber.Parent != null && (context?.SharedReconcileDepth ?? 1) == 0
-                && context?.CurrentPortalPlaceholder == null;
-        }
+            => fiber.Parent != null && fiber.Reconciler?.Context.SharedReconcileDepth == 0;
 
         // Returns whether this render's output became the fiber's PreviousTree.
         internal static bool RenderAndReconcile(ComponentFiber fiber, double frameBudgetMs = 0, bool deferReconcile = false)
@@ -565,9 +558,6 @@ namespace Velvet
             // runs against an aborted / discarded output.
             VNode?[]? diagnosticCommittedTree = null;
 #endif
-            VNode?[]? oldTree = null;
-            VNode?[]? newTree = null;
-            var reconciling = false;
             // Committed baseline of the passive-effect list: entries staged by EARLIER renders and
             // not yet flushed (the flush is deferred to the frame boundary) must survive an
             // exception thrown by THIS render — see the catch block.
@@ -607,9 +597,9 @@ namespace Velvet
                 var output = OutputToReconcile(fiber, walksCommittedOutput, committedPendingInsertionCount,
                     committedPendingEffectCount, deferReconcile, ownedPass != null);
 
-                newTree = FiberErrorBoundary.OutputOf(fiber, output);
+                var newTree = FiberErrorBoundary.OutputOf(fiber, output);
                 if (!deferReconcile) FiberErrorBoundary.UnmountForTheFallback(fiber);
-                oldTree = fiber.PreviousTree ?? Array.Empty<VNode>();
+                var oldTree = fiber.PreviousTree ?? Array.Empty<VNode>();
 
                 if (fiber.Reconciler?.HasPendingWork == true)
                 {
@@ -623,7 +613,6 @@ namespace Velvet
 
                 fiber.PendingOldTree = null;
 
-                reconciling = !deferReconcile;
                 ReconcileRenderedTree(
                     fiber, oldTree, newTree, frameBudgetMs, deferReconcile, retriesSuspense: retry != SuspenseRetry.None);
                 if (!deferReconcile && !fiber.IsDisposed) FiberErrorBoundary.ReportCarriedCatch(fiber);
@@ -643,10 +632,6 @@ namespace Velvet
                     fiber.PreviousTree = newTree;
                     DetachedHost.CommitCapturesOf(fiber, newTree);
                     retainedOutput = true;
-                    // A pass of this fiber that completes renders whatever an earlier one suspended on.
-                    fiber.SuspendedOn = null;
-                    fiber.SuspendedInTransition = false;
-                    fiber.SuspendedUrgently = false;
                     fiber.RenderOwed = false;
                     FiberCommitWork.ParkOldTreeIfPending(fiber, reconciler, oldTree, deferReconcile);
 #if UNITY_EDITOR
@@ -676,9 +661,6 @@ namespace Velvet
                 if (ex is BoundaryCaughtSignal) throw;
                 if (ex is FiberSuspendSignal)
                 {
-                    // Whichever part of the pass the signal came out of, the walk, the drain of the Portals it mounted
-                    // or the force-drain of parked work, the pass is abandoned.
-                    if (reconciling) RetainWalkedTree(fiber, ex, newTree!, oldTree!);
                     ownedPass?.Drop();
                     if (fiber.Parent != null)
                     {
@@ -728,30 +710,6 @@ namespace Velvet
             }
 #endif
             return retainedOutput;
-        }
-
-        // A suspend from the drain of the Portals this render mounted comes after its walk has placed, patched and
-        // removed rows, so the container already holds this render's output. The retry diffs from it, as a pass that
-        // completes would, with the Portal that suspended recorded as holding nothing
-        // (PortalSlotInfo.ChildrenPending). The cached output of this render is dropped: CommitSettledValues has
-        // promoted it, and a retry that took it would diff this tree against itself, which the indexed diff skips.
-        // A walk that parked is retained the same way, its baseline parked for the resume
-        // (FiberCommitWork.ParkOldTreeIfPending): the rows it placed are on the target and the resume places
-        // the rest, so a retry diffing from the older tree would create the placed ones again.
-        private static void RetainWalkedTree(ComponentFiber fiber, Exception signal, VNode?[] newTree, VNode?[] oldTree)
-        {
-            var reconciler = fiber.Reconciler;
-            if (!ReferenceEquals(signal, FiberSuspendSignal.AfterTheWalk) || reconciler == null
-                || reconciler.LastTopLevelWasAborted || fiber.FallbackReplacedPreviousTree)
-            {
-                return;
-            }
-            fiber.PreviousTree = newTree;
-            DetachedHost.CommitCapturesOf(fiber, newTree);
-            fiber.InvalidateMemoCache();
-            FiberCommitWork.ParkOldTreeIfPending(fiber, reconciler, oldTree, deferReconcile: false);
-            fiber.ParkedPassSuspended = reconciler.HasPendingWork;
-            fiber.RenderCount++;
         }
 
         // Taken before the body runs, for a pass that can still be discarded, which a time-sliced render marks its
@@ -952,9 +910,10 @@ namespace Velvet
         #region FiberAsyncResource resolve commit path
 
         // A suspend that reaches the fiber whose pass it is, with no walk above that pass for a Suspense
-        // expansion to catch it in. The boundary above renders again with this fiber dirty, so its walk renders
-        // this fiber's update again where that expansion catches the suspend: a memoized fiber left clean
-        // would bail there on equal props, and the update it holds would never render. Searched from the
+        // expansion to catch it in. React has the boundary above show its fallback in the render that suspended, and
+        // commits nothing of what this fiber rendered: the wave is given up, and the one that follows renders its
+        // updates with the boundary, whose walk renders this fiber, dirty again, where that expansion catches the
+        // suspend. Searched from the
         // parent: a boundary this fiber renders has already caught whatever suspended inside it.
         // A transition's pass under a boundary that shows its primary is given up as one with no boundary is, since
         // the boundary rendering again would hide that primary.
@@ -971,9 +930,11 @@ namespace Velvet
                 SuspendWithoutBoundary(fiber, transitionPass);
                 return;
             }
-            // A boundary whose own pass a read outside every Suspense gave up renders when that read resolves; asked
-            // for now, it gives that pass up again, and a drain asking each time reached the nested-update limit.
-            if (boundary.SuspendedOn != null) return;
+            if (context.WaveCanBeGivenUp)
+            {
+                GiveUpTheWave(context, fiber, transitionPass, boundary);
+                return;
+            }
             FiberWorkLoop.RequestRenderFromHook(fiber);
             FiberWorkLoop.RequestSuspenseRetry(boundary);
         }
@@ -984,39 +945,16 @@ namespace Velvet
             if (context != null) context.SuspendDeclinedByRevealedBoundary = false;
         }
 
-        // A pass given up for a revealed boundary is retried on the Transition lane, which a render of this fiber on
-        // the boundary's own lane would pre-empt with the key the transition has not yet committed.
-        private static bool IsWaitedOnByAGivenUpTransitionPass(ComponentFiber fiber)
-        {
-            for (var current = fiber; current != null; current = current.Parent)
-            {
-                if (current.SuspendedInTransition && ReferenceEquals(current.SuspendedOn, fiber)) return true;
-            }
-            return false;
-        }
-
-        // Called where a signal leaves the outermost walk of a wave: a signal SuspendPassOwner gives the wave up for
-        // has to do so ahead of what ends that walk (Reconciler.FinishTopLevelPass).
-        internal static void GiveUpTheWaveOf(ReconcilerContext context, ComponentFiber? owner)
-        {
-            if (!context.WaveCanBeGivenUp || owner == null || context.SuspensePrimaryDepth != 0) return;
-            var transitionPass = FiberWorkLoop.IsRenderingTransitionLane;
-            var boundary = ComponentBoundarySearch.FindSuspenseBoundaryAbove(owner);
-            if (boundary == null || context.SuspendDeclinedByRevealedBoundary
-                || KeepsItsPrimary(owner, boundary, transitionPass))
-            {
-                GiveUpTheWave(context, transitionPass);
-            }
-        }
-
         private static bool KeepsItsPrimary(ComponentFiber owner, ComponentFiber boundary, bool transitionPass)
             => transitionPass && !owner.IsOffscreen
                 && !owner.Reconciler!.Context.IsBoundaryShowingFallback(boundary);
 
-        private static void GiveUpTheWave(ReconcilerContext context, bool transitionPass)
+        private static void GiveUpTheWave(
+            ReconcilerContext context, ComponentFiber owner, bool transitionPass, ComponentFiber? boundary)
         {
             if (context.SuspendDiscardsWave) return;
             context.SuspendDiscardsWave = true;
+            context.SuspendedPass = (owner, boundary);
             context.SuspendedInTransition = transitionPass;
         }
 
@@ -1025,13 +963,14 @@ namespace Velvet
             var context = fiber.Reconciler!.Context;
             if (context.WaveCanBeGivenUp)
             {
-                GiveUpTheWave(context, transitionPass);
+                GiveUpTheWave(context, fiber, transitionPass, boundary: null);
             }
-            else
+            else if (context.SuspendingRead != null)
             {
-                fiber.SuspendedOn = context.SuspendingReader;
-                fiber.SuspendedInTransition = transitionPass;
-                if (!transitionPass) fiber.SuspendedUrgently = true;
+                // A fallback shown for an error no wave was rendering (FiberErrorBoundary.TryCatch).
+                context.HeldUpdates.WaitFor(context.SuspendingRead, transitionPass);
+                context.HeldUpdates.Hold(
+                    fiber, transitionPass ? FiberUpdatePriority.Transition : FiberUpdatePriority.Normal);
             }
             if (context.SuspendDeclinedByRevealedBoundary)
             {
@@ -1041,35 +980,6 @@ namespace Velvet
             FiberLogger.LogWarning("Suspense",
                 $"FiberRenderer: {Hooks.ComponentName(fiber)} suspended with no Suspense boundary above it;" +
                 " it renders again when the resource resolves. Wrap with V.Suspense().");
-        }
-
-        // Every pass on the walk that suspended on this fiber's read is retried, not only the outermost: an inner
-        // one the outer retry would bail on, memoized with equal props, would otherwise never render what it
-        // suspended on. The outer retry subsumes the inner ones it reaches, since they are then dirty.
-        // The reading fiber is asked last, when any pass was retried: the abandoned pass never committed it, and
-        // a retry bailing on a memoized ancestor must still find it dirty (FiberPendingWork.Below)
-        // to reach it.
-        private static void RetrySuspendedPasses(ComponentFiber fiber)
-        {
-            var retried = false;
-            var retriedInTransition = false;
-            for (var current = fiber; current != null; current = current.Parent)
-            {
-                if (!ReferenceEquals(current.SuspendedOn, fiber))
-                {
-                    continue;
-                }
-                current.SuspendedOn = null;
-                retried = true;
-                retriedInTransition |= current.SuspendedInTransition;
-                if (current.SuspendedInTransition) FiberWorkLoop.RequestTransitionRerender(current);
-                else FiberWorkLoop.RequestRenderFromHook(current);
-                current.SuspendedInTransition = false;
-                current.SuspendedUrgently = false;
-            }
-            if (!retried) return;
-            if (retriedInTransition) FiberWorkLoop.RequestTransitionRerender(fiber);
-            else FiberWorkLoop.RequestRenderFromHook(fiber);
         }
 
         // The topmost of the fibers a suspended mount abandoned, which takes the others below it along.
@@ -1133,11 +1043,10 @@ namespace Velvet
             var boundary = fiber.IsOffscreen
                 ? fiber.OffscreenUnder
                 : ComponentBoundarySearch.FindSuspenseBoundaryAbove(fiber);
-            if (boundary == null || IsWaitedOnByAGivenUpTransitionPass(fiber))
+            if (boundary == null)
             {
-                // What React retries is the work that suspended on this read; with none waiting on it, nothing
-                // renders, and a pass that suspended on another read takes this value up when it is retried.
-                RetrySuspendedPasses(fiber);
+                // What React retries is the work that suspended on this read, released above; with none waiting on it,
+                // nothing renders, and a pass that suspended on another read takes this value up when it is retried.
                 DisposeAbandonedMount(fiber);
                 return;
             }

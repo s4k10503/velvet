@@ -365,13 +365,15 @@ namespace Velvet
 
         private void RenderRange(int newFirst, int newLast)
         {
+            var outsidePass = _reconciler.BeginRangeForController(_hostFiber);
             // A row's refs and layout effects read the row, which is in the list only once RebuildVisibleContainer
             // places it. Committed after DisposeUntakenRows too, so a recycled item's ref cleanup runs before the
             // setup of whatever took its place.
             _reconciler.HoldRowLayoutEffects();
             try
             {
-                PlaceRange(newFirst, newLast);
+                if (outsidePass) PlaceRangeOfItsOwn(newFirst, newLast);
+                else PlaceRows(newFirst, newLast, outsidePass: false);
             }
             finally
             {
@@ -381,41 +383,39 @@ namespace Velvet
                 }
                 finally
                 {
-                    _reconciler.CommitStrandedLayoutWorkForController();
+                    try
+                    {
+                        if (outsidePass) _reconciler.CommitRangeForController();
+                    }
+                    finally
+                    {
+                        _reconciler.CommitStrandedLayoutWorkForController();
+                    }
                 }
             }
         }
 
-        private void PlaceRange(int newFirst, int newLast)
+        // The list's host owns a range rendered outside a pass as a fiber owns its own pass, so the suspend of a row
+        // goes where a pass owner's does, and the host's next render renders the range again.
+        private void PlaceRangeOfItsOwn(int newFirst, int newLast)
         {
-            var opened = _reconciler.BeginRangeForController();
+            var suspended = false;
             try
             {
-                PlaceRows(newFirst, newLast, opened);
+                KeepForDiscard();
+                PlaceRows(newFirst, newLast, outsidePass: true);
+            }
+            catch (FiberSuspendSignal) when (_hostFiber != null)
+            {
+                suspended = true;
+                FiberRenderer.SuspendPassOwner(_hostFiber, transitionPass: false);
             }
             finally
             {
-                // Once the buffers name the rows placed, or the range has given them up.
-                try
-                {
-                    _reconciler.EndRangeForController(_visibleContainer, opened);
-                }
-                catch (FiberSuspendSignal)
-                {
-                    // A child of a Portal a row placed suspended as the range's end mounted it. The list's host owns a
-                    // range rendered outside a pass as a fiber owns its own pass, so the suspend goes where a pass
-                    // owner's does.
-                    if (_hostFiber != null)
-                    {
-                        FiberRenderer.SuspendPassOwner(_hostFiber, transitionPass: false);
-                    }
-                }
-                finally
-                {
-                    // Behind the range's end, which places a Portal's children and a relocated row, and ahead of the
-                    // rows' layout effects (RenderRange).
-                    _reconciler.RefreshHasVariantsForController(_visibleContainer);
-                }
+                _reconciler.EndRangeForController(_visibleContainer);
+                // The host's cached output would hand the list back as it is.
+                if (suspended) _hostFiber!.InvalidateMemoCache();
+                _reconciler.RefreshHasVariantsForController(_visibleContainer);
             }
         }
 
@@ -437,7 +437,8 @@ namespace Velvet
             {
                 PatchOrReplaceVisibleItems(newFirst, newCount, newNodes, newKeys, newElements, outsidePass);
             }
-            catch
+            // A range of its own that suspends is discarded with its wave.
+            catch (Exception exception) when (!outsidePass || exception is not FiberSuspendSignal)
             {
                 DiscardFailedPass(newElements);
                 throw;

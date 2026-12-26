@@ -154,6 +154,18 @@ namespace Velvet
 
         public void Forget(VisualElement element) => ForgetReferent(element);
 
+        // ComponentRegistry.Rehost, for the entries.
+        internal void Rehost(VisualElement staging, VisualElement target)
+        {
+            if (!_entriesByReferent.TryGetValue(staging, out var entries)) return;
+            foreach (var entry in new List<Entry>(entries))
+            {
+                Drop(entry);
+                entry.Container = target;
+                File(entry);
+            }
+        }
+
         private void ForgetReferent(object referent)
         {
             if (!_entriesByReferent.Remove(referent, out var entries)) return;

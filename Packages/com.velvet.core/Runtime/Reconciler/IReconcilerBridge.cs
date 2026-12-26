@@ -55,10 +55,11 @@ namespace Velvet
         // Called after it: no walk reconciles the container, so this is its post-children structural pass.
         void EndRowPlacementForController(VisualElement container);
 
-        // Bracket a range render: Begin before its first row is built, End once the buffers name the rows placed.
-        // End can throw the suspend of a Portal child it mounts.
-        bool BeginRangeForController();
-        void EndRangeForController(VisualElement container, bool opened);
+        // Bracket a range rendered outside a pass, for which alone Begin returns true: Begin before its first row is
+        // built, End once the buffers name the rows placed, and Commit once the rows' held layout work is released.
+        bool BeginRangeForController(ComponentFiber? host);
+        void EndRangeForController(VisualElement container);
+        void CommitRangeForController();
 
         // Inside a pass this does nothing, so that no has- element reads a tree the pass has not finished. Outside one it
         // does for a range's container what the end of a flush does for the flush's region (FiberWave.RefreshHasVariants).
@@ -83,7 +84,7 @@ namespace Velvet
         // Stamps the item fibers newly added under host since the last call with a DetachedMountContext whose
         // DescendantNodes is THIS item's rendered vnode and whose Row is the row's own — so an isolated re-render
         // can rebuild not just the list's enclosing context but also any Provider the renderer placed above the
-        // item's consumer (the VirtualList parallel to Portal's drained-children walk). Call once per item, after
+        // item's consumer (the VirtualList parallel to Portal's children). Call once per item, after
         // its create/patch; the per-item set diff stamps only the fibers that create or patch added. No-op when host
         // is null.
         void StampDetachedItemFibers(ComponentFiber? host, DetachedRow row, VNode itemVnode, object? scopeToken);

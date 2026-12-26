@@ -194,13 +194,13 @@ namespace Velvet
         // yet still has a reconcile on the stack.
         internal void SetReconcileActiveProbe(Func<bool> probe) => _reconcileActiveProbe = probe;
 
-        // Registers the callbacks bracketing each drain that drive the UseStore tearing-guard wave (see
-        // _onDrainBegin). Called once by the owning Reconciler.
         // Called ahead of a drain's renders with a fiber it renders and whether it holds sync or Urgent work.
         private Action<ComponentFiber?, bool>? _interruptParkedPass;
 
         internal void SetParkedPassInterrupt(Action<ComponentFiber?, bool> interrupt) => _interruptParkedPass = interrupt;
 
+        // Registers the callbacks bracketing each drain that drive the UseStore tearing-guard wave (see
+        // _onDrainBegin). Called once by the owning Reconciler.
         internal void SetStoreSnapshotWaveCallbacks(Action onDrainBegin, Action onDrainEnd)
         {
             _onDrainBegin = onDrainBegin;
@@ -321,15 +321,14 @@ namespace Velvet
             if (_immediateSet.Contains(fiber)) _settleRenders.Add(fiber);
         }
 
-        // A parked pass whose resume can still run. One that suspended, was hidden, or sits off every panel
+        // A parked pass whose resume can still run. One that was hidden, or sits off every panel
         // while the drains run on one has no resume to wait for.
         private bool HasParkedTransition()
         {
             _parked.RemoveAll(static fiber => !fiber.IsMounted || fiber.Reconciler?.HasPendingWork != true);
             foreach (var fiber in _parked)
             {
-                var resumes = !fiber.ParkedPassSuspended && !fiber.IsOffscreen;
-                if (resumes && Host.RunsAlongside(fiber.MountPoint, _anchor)) return true;
+                if (!fiber.IsOffscreen && Host.RunsAlongside(fiber.MountPoint, _anchor)) return true;
             }
             return false;
         }

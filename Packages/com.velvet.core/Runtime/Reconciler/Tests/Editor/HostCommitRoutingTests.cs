@@ -233,12 +233,12 @@ namespace Velvet.Tests
         }
 
         // The calls FinishPass makes that write a child list or reconcile into one other than through the queue: the
-        // portal drain, the z-layer settle of what the pass patched, the pooled returns of the rows it removed (which
+        // placement of the Portals' children, the z-layer settle of what the pass patched, the pooled returns of the rows it removed (which
         // detach the inner of a wrapper), the retired z-layer reals, the z-layer teardown and arrangement, and the two
         // placement drains.
         private static readonly string[] FinishPassPhase =
         {
-            nameof(ChildReconciler) + "." + nameof(ChildReconciler.DrainPendingPortalMounts),
+            nameof(ChildReconciler) + "." + nameof(ChildReconciler.PlacePortalMounts),
             nameof(FiberZLayerCoordinator) + "." + nameof(FiberZLayerCoordinator.SettlePatched),
             nameof(FiberElementCleaner) + "." + nameof(FiberElementCleaner.ReleasePendingPoolReturns),
             nameof(FiberElementCleaner) + "." + nameof(FiberElementCleaner.ReleaseRetiredZLayerReals),

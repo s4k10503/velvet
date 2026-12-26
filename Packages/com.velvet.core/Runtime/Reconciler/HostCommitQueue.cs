@@ -322,11 +322,8 @@ namespace Velvet
             => DeletionCommit.Begin(_ctx, _cleaner, container, slotStart, occupants, anchor);
         internal void DisposeOrphans(List<ComponentFiber> oldFibers, HashSet<ComponentFiber> newFibers)
         {
-            if (oldFibers.Count == 0) return;
-            foreach (var fiber in oldFibers)
-            {
-                if (!newFibers.Contains(fiber)) _ctx.ComponentRegistry.DisposeAndRemove(fiber);
-            }
+            var orphans = oldFibers.FindAll(fiber => !newFibers.Contains(fiber));
+            if (orphans.Count > 0) _ctx.ComponentRegistry.DisposeTogether(orphans);
         }
     }
 }

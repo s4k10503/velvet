@@ -1519,12 +1519,25 @@ namespace Velvet
         // the rows it placed (FiberCommitWork.OpenOwnRows).
         private void PatchPortalPre(ref SelfPatch patch, PortalNode oldNode, PortalNode newNode)
         {
+            if (PatchStaged(ref patch, newNode, oldNode.Children, newNode.Children)) return;
             var target = ResolvePortalTarget(patch.Element, oldNode, newNode, out var describe);
             if (target == null)
             {
                 return;
             }
             PatchPortalChildrenPre(ref patch, target, oldNode.Children, newNode.Children, describe);
+        }
+
+        // A Portal or a WorldSpace the pass under way mounted is patched where its children are staged.
+        private bool PatchStaged(ref SelfPatch patch, VNode newNode, VNode?[]? oldChildren, VNode?[]? newChildren)
+        {
+            if (!_ctx.PortalState.TryGetValue(patch.Element, out var range) || range.Target is not PortalStaging staging)
+            {
+                return false;
+            }
+            staging.Node = newNode;
+            PatchPortalChildrenPre(ref patch, staging, oldChildren, newChildren, "staged");
+            return true;
         }
 
         // Resolves the target VisualElement a Portal patch reconciles its slot range against, across the
@@ -1534,7 +1547,7 @@ namespace Velvet
         // an id whose element is still the one this Portal mounted into, or an id with no children of
         // this Portal on it yet — either because the mount warned and recorded no target, or because a
         // re-registration just moved this Portal off the element it had. Both of those go through the
-        // same tail, which also attaches the same-panel synthetic-bubbling bridge the mount-time drain
+        // same tail, which also attaches the same-panel synthetic-bubbling bridge the mount
         // never got to run for this target. Returns a null target when
         // resolution fails (already warned); the caller bails without patching.
         private VisualElement? ResolvePortalTarget(
@@ -1652,7 +1665,7 @@ namespace Velvet
         private VisualElement RebaseOnto(VisualElement placeholder, VisualElement resolvedTarget)
         {
             RebaseRangeOnto(placeholder, resolvedTarget);
-            // The mount-time attach (ChildReconciler's same-panel drain branch) never ran for this
+            // The mount-time attach (ChildReconciler.ResolveSamePanelTarget) never ran for this
             // target — a mount while the id was unregistered enqueued no drain entry at all, and a
             // retarget resolves an element that mount never saw — so this patch is where the same-panel
             // synthetic-bubbling bridge gets attached.
@@ -1663,7 +1676,7 @@ namespace Velvet
         // Each caller hands this a range that addresses nothing on resolvedTarget — the unregistered mount
         // recorded slot 0 against no element at all, a retarget emptied the range it held on a different
         // one — so the range is rebased to the end of whatever resolvedTarget already holds, the slot
-        // ChildReconciler's deferred-mount pass would have taken. Patching from an unrebased slot 0 instead
+        // ChildReconciler.PlaceStaged would have taken. Patching from an unrebased slot 0 instead
         // diffs this Portal's first child against the container's own.
         private void RebaseRangeOnto(VisualElement placeholder, VisualElement resolvedTarget)
         {
@@ -1689,15 +1702,16 @@ namespace Velvet
         }
 
         // Stamps DetachedMountContext on every top-level child of declaringFiber appended since
-        // appendedFrom — the fibers this patch's reconcile of its children just created — with what an
-        // isolated re-render of them needs to rebuild their enclosing Providers, as the drain's
-        // StampDrainedChildren does for a mount. Shared by every patch of a mounted Portal and WorldSpace.
+        // appendedFrom — the fibers a reconcile of the Portal's or WorldSpace's children just created — with what an
+        // isolated re-render of them needs to rebuild their enclosing Providers. One stamped already is a child of a
+        // Portal or a list those children hold, whose own reconcile stamped it.
         private void StampNewTopLevelChildren(
             VisualElement placeholder, ComponentFiber declaringFiber, int appendedFrom, VNode?[]? descendantNodes)
         {
             DetachedMountContext? detached = null;
             foreach (var f in declaringFiber.AppendedSince(appendedFrom))
             {
+                if (f.DetachedMountContext != null) continue;
                 detached ??= new DetachedMountContext(
                     DetachedHost.OfPlaceholder(placeholder, declaringFiber), row: null, descendantNodes,
                     _ctx.ComponentContextStack, declaringFiber);
@@ -1745,6 +1759,7 @@ namespace Velvet
 
         private void PatchWorldSpacePre(ref SelfPatch patch, WorldSpaceNode oldNode, WorldSpaceNode newNode)
         {
+            if (PatchStaged(ref patch, newNode, oldNode.Children, newNode.Children)) return;
             var placeholder = patch.Element;
             if (!_ctx.WorldSpaceBindings.TryGetValue(placeholder, out var record))
             {
@@ -1804,14 +1819,48 @@ namespace Velvet
             patch.Kind = SelfPatchKind.Portal;
             patch.Container = target;
             patch.SlotStart = prevState.SlotStart;
-            // Children the drain of the mount suspended on are in the node the owner committed and nowhere on the
-            // target, so there is nothing to diff them from.
+            // The rows on a replaced host's dead root were released, so there is nothing to diff the children from.
             patch.OldChildren = prevState.ChildrenPending
                 ? Array.Empty<VNode>()
                 : oldChildrenRaw ?? Array.Empty<VNode>();
             patch.NewChildren = newChildrenRaw ?? Array.Empty<VNode>();
             patch.Portal.PrevState = prevState;
             patch.Portal.StampedChildren = newChildrenRaw;
+        }
+
+        // The mount of a Portal's children into their PortalStaging, under the scopes NodePatchWalk.ReconcilePortalRange
+        // sets for a patch of them: the two have to agree, or a patch looks the children up under a key the mount did
+        // not register them by.
+        internal void MountPortalChildren(VisualElement placeholder, VisualElement staging, VNode?[] children)
+        {
+            var enclosingPortal = _ctx.CurrentPortalPlaceholder;
+            _ctx.CurrentPortalPlaceholder = placeholder;
+            var enclosingChildScope = _ctx.EnterPortalChildKeyScope(placeholder);
+            var declaringFiber = CaptureDeclaringChildFibers(out var appendedFrom);
+            var detachedHost = DetachedHost.OfPlaceholder(placeholder, declaringFiber);
+            detachedHost.Capture(_ctx, children);
+            var enclosingFrame = _ctx.ComponentContextStack.EnterFrame(detachedHost);
+            // A layoutId Motion around the Portal is no ancestor of the children on their target.
+            var enclosingLayoutIds = _ctx.LayoutIdMotionDepth;
+            _ctx.LayoutIdMotionDepth = 0;
+            try
+            {
+                _host.ReconcileChildren(staging, Array.Empty<VNode>(), children);
+                if (declaringFiber != null) StampNewTopLevelChildren(placeholder, declaringFiber, appendedFrom, children);
+            }
+            finally
+            {
+                _ctx.LayoutIdMotionDepth = enclosingLayoutIds;
+                declaringFiber?.EndAppendLog();
+                _ctx.ComponentContextStack.ExitFrame(enclosingFrame);
+                _ctx.ExitPortalChildKeyScope(enclosingChildScope);
+                _ctx.CurrentPortalPlaceholder = enclosingPortal;
+                if (_ctx.PortalState.ContainsKey(placeholder))
+                {
+                    _ctx.PortalState[placeholder] = _ctx.PortalState[placeholder] with { SlotLength = LogicalChildSlots.Count(staging) };
+                    _ctx.PortalState.Anchor(placeholder);
+                }
+            }
         }
 
         // Called by the walk rather than by the patch halves, so a mode deferring the halves' writes leaves here the
@@ -1835,7 +1884,7 @@ namespace Velvet
             // which are no part of this range's change.
             _ctx.PortalState.Stored.OpenShiftedBehind(patch.Element);
             // Every patch stamps DetachedMountContext on the top-level children it creates, as
-            // DrainPendingPortalMounts stamps a mount's: a Portal or a world-space panel can drain its first mount
+            // MountPortalChildren stamps a mount's: a Portal or a world-space panel can mount
             // with ZERO top-level children (e.g. `V.Portal(id, children: isOpen ? real : Array.Empty<VNode>())`) and
             // gain its first ones on a LATER patch, and a Portal that heals onto a target registered after it
             // mounted creates them here. FiberStack.Current is the declaring fiber (RenderAndReconcile keeps it
@@ -1876,7 +1925,7 @@ namespace Velvet
 
         // The patch of children nothing had mounted inserted the rows it got to before it unwound, and the
         // next patch diffs from nothing again, so a row left here would be created twice. The range is taken
-        // back to the empty one the drain recorded (ChildReconciler.DrainPendingPortalMounts), through the
+        // back to the empty one, through the
         // same record as any other change in its length so the ranges behind it move back with it.
         private void TakeBackPendingPortalRows(VisualElement placeholder, VisualElement target)
         {

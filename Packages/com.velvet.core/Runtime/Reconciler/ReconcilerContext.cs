@@ -1465,8 +1465,8 @@ namespace Velvet
         // names (PointerEventsScope.NoteReconciledInto). Every walk (PointerEventsScope.WalkAll) empties it.
         public HashSet<VisualElement> PointerEventsAnchors { get; } = new();
         // Above zero from the start of Reconciler.FinishTopLevelPass until the pointer-events walk near its end. In
-        // that span SharedReconcileDepth is already back at zero, while the portal drain can still create elements,
-        // and the relational retarget toggle payloads, that request a walk (PointerEventsScope.RequestSyncAll).
+        // that span SharedReconcileDepth is already back at zero, while the relational retarget can still toggle
+        // payloads that request a walk (PointerEventsScope.RequestSyncAll).
         internal int PointerEventsWalkHeld { get; set; }
 
         // Elements a VARIANT currently has a gate token toggled onto, keyed by that element. A gate token is
@@ -1898,7 +1898,7 @@ namespace Velvet
         // Chained-portal focus bookkeeping (PanelFocusOrder.Chained): the DECLARING-panel placeholder that
         // acts as the portal's proxy tab stop → the host record its focus forwards into, plus the reverse
         // index (host panel root → placeholder) the host-edge escape consults. Entries are added in
-        // DrainPendingPortalMounts and removed by FiberElementCleaner when the portal unmounts;
+        // PlacePortalMounts and removed by FiberElementCleaner when the portal unmounts;
         // Reconciler.Dispose sweeps the rest.
         public Dictionary<VisualElement, PanelHostRecord> ChainedPlaceholders { get; } = new();
         public Dictionary<VisualElement, VisualElement> ChainedHostRoots { get; } = new();
@@ -1955,8 +1955,8 @@ namespace Velvet
         internal Dictionary<VisualElement, int?> OwnRowFrames { get; } = new();
 
         // The Portal placeholder whose children are being reconciled right now, or null outside any such
-        // reconcile. Set-and-restore at each entrance a Portal's children reconcile through — the deferred
-        // mount (ChildReconciler.DrainPendingPortalMounts) and every later patch, world-space and heal
+        // reconcile. Set-and-restore at each entrance a Portal's children reconcile through — the
+        // mount (FiberNodeFactory.StagePortal) and every later patch, world-space and heal
         // included, which all funnel into NodePatchWalk.ReconcilePortalRange. ComponentRegistry stamps it
         // onto the inline fibers those reconciles mount, which is what
         // ComponentRegistry.DisposeInlineFibersOwnedByPortal selects by.
@@ -1987,9 +1987,8 @@ namespace Velvet
             => FiberStack.Depth == PortalChildKeyScopeNesting ? PortalChildKeyScope : null;
 
         // Returns what restores the enclosing scope. Restored rather than cleared on the way out: a Portal
-        // declared inside another Portal's children patches from within the outer one's, and what the
-        // outer one reaches after that returns is still the outer one's. The mount entrance does not
-        // nest that way — ChildReconciler.DrainPendingPortalMounts says why.
+        // declared inside another Portal's children mounts and patches from within the outer one's, and what
+        // the outer one reaches after that returns is still the outer one's.
         internal (VisualElement? Scope, int Nesting) EnterPortalChildKeyScope(VisualElement placeholder)
         {
             var enclosing = (PortalChildKeyScope, PortalChildKeyScopeNesting);
@@ -2004,34 +2003,15 @@ namespace Velvet
             PortalChildKeyScopeNesting = enclosing.Nesting;
         }
 
-        // Portal mounts deferred until the enclosing reconcile pass completes. When a PortalNode
-        // (or a WorldSpaceNode — the same deferred-mount flow) is encountered during a reconcile,
-        // its target-side reconcile is queued here instead of
-        // running synchronously — synchronous mount would interleave the inner Portal's children
-        // into the outer Portal's slot range and stale every nested slot index by the placeholder
-        // insertion that follows. The queue is drained by Reconciler.Reconcile at
-        // top-level (the SharedReconcileDepth == 0 finally branch) after the outer
-        // reconcile finishes producing target.children for outer's own contribution, so each
-        // queued Portal mounts with a fresh slotStart = target.childCount that sits after
-        // all previously-mounted Portals' ranges. PortalState is recorded for each
-        // placeholder only at drain time — between enqueue and drain the placeholder has no entry,
-        // matching FiberNodePatcher.PatchPortalChildrenPre's missing-entry path which logs and skips.
-        // Target is resolved at ENQUEUE only for registry portals (their not-registered warning
-        // stays a mount-time signal); layer portals and world-space nodes carry null and resolve —
-        // creating their framework host on first use — at drain time, when the placeholder is
-        // attached and the declaring panel is therefore known.
-        // LogicalParent is the ComponentFiber whose Body was mid-render when V.Portal/V.WorldSpace was
-        // called (_ctx.FiberStack.Current at enqueue time — the only point this is available, since the
-        // drain runs after the whole top-level reconcile pass unwinds). The drain pushes it back for its
-        // nested reconcile, so it is both the parent the children register and link under and the logical
-        // ancestor cross-panel synthetic bubbling resolves to; DrainPendingPortalMounts owns why the
-        // registry half cannot be left to whatever fiber the drain happens to find current.
-        public Queue<(VisualElement Placeholder, VNode Node, VisualElement? Target,
-            List<KeyValuePair<object, object>> ContextSnapshot, ComponentFiber? LogicalParent)> PendingPortalMounts { get; } = new();
+        // What joins its parent, or its target, once the pass has applied its writes, in the order the walk reached it
+        // (ChildReconciler.PlacePortalMounts): a mounted Portal's or WorldSpace's children, which stand in a
+        // PortalStaging until then, or the element Relocated names (FiberZLayerCoordinator.OnCreated). A Portal is
+        // queued ahead of its children's walk, so what they queue finds them on the target.
+        public Queue<(VisualElement Placeholder, ZLayerMountNode? Relocated)> PendingPortalMounts { get; } = new();
 
         // The Portal / WorldSpace placeholders queued in PendingPortalMounts and not torn down since. A
-        // placeholder's parent cannot answer that: one built inside an element whose creation then failed is
-        // still parented by that element, which no caller holds.
+        // placeholder's parent cannot answer that: one built inside an element whose creation then failed or
+        // suspended is still parented by that element, which no caller holds.
         internal HashSet<VisualElement> PendingHostPlaceholders { get; } = new();
 
         // What FiberNodePatcher.RestyleTreeAround was asked to re-derive while this context's pass was open, which the
@@ -2160,8 +2140,7 @@ namespace Velvet
         // FiberZLayerCoordinator.ResortLayers' working copy of PendingZLayerResorts, kept so a drain allocates nothing.
         internal List<VisualElement> ZLayerArrangeQueue { get; } = new();
 
-        // The parent each time-sliced diff parked over, by the ChildReconciler that parked it, kept while a Portal
-        // drain sets the park aside (ChildReconciler.DrainPendingPortalMounts). Arrange leaves the slot occupants of
+        // The parent each time-sliced diff parked over, by the ChildReconciler that parked it. Arrange leaves the slot occupants of
         // such a parent until the diff finishes; a settle outside a pass does not wait, and NoteSlotOccupantChanged
         // carries what it swaps to the parked diff.
         internal Dictionary<object, VisualElement> ParkedDiffParents { get; } = new();
@@ -2522,17 +2501,17 @@ namespace Velvet
             PassSuspended = true;
         }
 
-        // Set where a suspend no boundary catches stops a wave, which then applies nothing (FiberWave.End).
+        // Set where a suspend stops a wave, which then applies nothing (FiberWave.End).
         internal bool SuspendDiscardsWave { get; set; }
+
+        // Whose pass such a suspend reached, and the Suspense whose fallback the wave that follows shows for it, or null
+        // where the pass waits for the read.
+        internal (ComponentFiber Owner, ComponentFiber? Boundary)? SuspendedPass { get; set; }
 
         // Whether the wave such a suspend stopped rendered a transition.
         internal bool SuspendedInTransition { get; set; }
 
-        // Set once a Portal's or a WorldSpace node's mount has applied what the wave had recorded
-        // (Reconciler.FinishTopLevelPass), which no discard takes back.
-        internal bool WaveApplied { get; set; }
-
-        internal bool WaveCanBeGivenUp => WaveOpen && WaveRecords && !WaveApplied;
+        internal bool WaveCanBeGivenUp => WaveOpen && WaveRecords;
 
         internal HeldUpdates HeldUpdates { get; } = new();
 
@@ -2933,7 +2912,7 @@ namespace Velvet
         // comes here, to the nearest error boundary, because a boundary is the mechanism a component has for its
         // own failures, and an effect cleanup — the same kind of callback — already reaches one
         // (HookEffectExecutor.RunCleanups). A site that routes otherwise argues it where it does:
-        // ChildReconciler.DrainPendingPortalMounts for its ZLayerMountNode arm's throw,
+        // ChildReconciler.PlacePortalMounts for a relocated element's throw,
         // FiberNodeFactory.ContainCreationCallbackFailure for an element still being created,
         // GeneralPathReconciler.InvokeExitComplete and InvokeEnterComplete for a presence's or a Motion's
         // completion, and FiberOutletScope.CreateOutletScope for an Outlet's route-scope factory.
@@ -4278,6 +4257,56 @@ namespace Velvet
             DropBoundaryReproductions();
         }
 
+        // ComponentRegistry.Rehost, for the Suspense and AnimatePresence records and for the marks the end of the pass
+        // retires them by.
+        internal void RehostBoundaries(VisualElement staging, VisualElement target)
+        {
+            if (_suspenseContainers.Remove(staging))
+            {
+                _suspenseContainers.Add(target);
+                RehostFallbacks(_rootlessSuspenseFallbackKeys.Keys, key =>
+                {
+                    _rootlessSuspenseFallbackKeys.Remove(key, out var record);
+                    _rootlessSuspenseFallbackKeys[(target, key.PortalScope, key.Position)] = record;
+                }, staging);
+                foreach (var keys in _suspenseFallbackKeys.Values)
+                {
+                    RehostFallbacks(keys.Keys, key =>
+                    {
+                        keys.Remove(key, out var record);
+                        keys[(target, key.PortalScope, key.Position)] = record;
+                    }, staging);
+                }
+            }
+            if (_presenceParents.Remove(staging))
+            {
+                _presenceParents.Add(target);
+                foreach (var (key, state) in new List<KeyValuePair<(ComponentFiber? boundary, VisualElement? parent, long presenceKey), PresenceBoundaryState>>(PresenceStates))
+                {
+                    if (!ReferenceEquals(key.parent, staging)) continue;
+                    PresenceStates.Remove(key);
+                    PresenceStates[(key.boundary, target, key.presenceKey)] = state;
+                }
+            }
+            for (var i = 0; i < _boundaryRetirable.Count; i++)
+            {
+                if (!ReferenceEquals(_boundaryRetirable[i].Parent, staging)) continue;
+                var rendered = _boundaryReRendered.Remove(_boundaryRetirable[i]);
+                _boundaryRetirable[i] = _boundaryRetirable[i] with { Parent = target };
+                if (rendered) _boundaryReRendered.Add(_boundaryRetirable[i]);
+            }
+        }
+
+        private static void RehostFallbacks(
+            Dictionary<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord>.KeyCollection positions,
+            System.Action<(VisualElement? Container, VisualElement? PortalScope, long Position)> move, VisualElement staging)
+        {
+            foreach (var position in new List<(VisualElement? Container, VisualElement? PortalScope, long Position)>(positions))
+            {
+                if (ReferenceEquals(position.Container, staging)) move(position);
+            }
+        }
+
         internal void DropBoundaryReproductions()
         {
             // MUTANT_SURVIVES(equivalent): EndBoundaryReproductionScope truncates each scope in a finally, so the list is already empty before this clear runs.
@@ -4519,7 +4548,8 @@ namespace Velvet
             }
             foreach (var info in PortalState.Values)
             {
-                if (info.TargetId != id || ReferenceEquals(info.Target, FiberNodePatcher.PortalContainerOf(registered)))
+                var target = info.Target is PortalStaging staging ? staging.Target : info.Target;
+                if (info.TargetId != id || ReferenceEquals(target, FiberNodePatcher.PortalContainerOf(registered)))
                 {
                     continue;
                 }

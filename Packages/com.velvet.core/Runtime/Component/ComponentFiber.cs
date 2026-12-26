@@ -185,23 +185,6 @@ namespace Velvet
         public bool IsErrorBoundary { get; internal set; }
         public bool IsSuspenseBoundary { get; internal set; }
 
-        /// <summary>
-        /// The fiber whose read suspended a pass this fiber started on its own, where no Suspense boundary
-        /// caught it. Cleared where a pass of this fiber next commits its tree, and where a resource of that
-        /// fiber resolves and asks for the retry — see <c>FiberRenderer.NotifyAsyncResourceCompleted</c>.
-        /// </summary>
-        internal ComponentFiber? SuspendedOn
-        {
-            get => _suspendedOn;
-            set
-            {
-                _suspendedOn = value;
-                if (value != null) FiberPendingWork.MarkAncestors(this);
-            }
-        }
-
-        private ComponentFiber? _suspendedOn;
-
         // Set on a fiber a suspended mount abandoned
         // (ComponentRegistry.DiscardSuspendedMountUnder); it waits for its reader's resolve to ask for the retry,
         // where FiberRenderer.NotifyAsyncResourceCompleted disposes it.
@@ -254,49 +237,6 @@ namespace Velvet
         // has children pending, its reconciles patch every node that may hold a Portal, identical to the last render's
         // or not (ChildReconciler.OwesPortalRetarget, which clears it once none has).
         internal bool PortalRetargetOwed { get; set; }
-
-        // Whether the pass SuspendedOn names was a transition's, which the retry then renders on the Transition lane.
-        internal bool SuspendedInTransition
-        {
-            get => _suspendedInTransition;
-            set
-            {
-                Reconciler?.Context.Pass.Journal.RecordBoundary(this);
-                _suspendedInTransition = value;
-            }
-        }
-
-        private bool _suspendedInTransition;
-
-        // Set where a pass outside a transition suspended with no boundary, and kept over a later transition pass's
-        // suspension, which overwrites SuspendedInTransition while that earlier update is still unapplied. Cleared
-        // with SuspendedOn.
-        internal bool SuspendedUrgently
-        {
-            get => _suspendedUrgently;
-            set
-            {
-                Reconciler?.Context.Pass.Journal.RecordBoundary(this);
-                _suspendedUrgently = value;
-            }
-        }
-
-        private bool _suspendedUrgently;
-
-        // Set while a time-sliced pass that suspended with no Suspense above it still has slices to place. Its
-        // scheduled resume does not run: the slices would commit a pass that has not, and the retry's render
-        // places them first (FiberCommitWork.DrainPendingWork), which clears this.
-        internal bool ParkedPassSuspended
-        {
-            get => _parkedPassSuspended;
-            set
-            {
-                Reconciler?.Context.Pass.Journal.RecordBoundary(this);
-                _parkedPassSuspended = value;
-            }
-        }
-
-        private bool _parkedPassSuspended;
 
         /// <summary>
         /// True while this fiber is a primary (hidden) child of a wrapper-less Suspense that is currently
@@ -944,7 +884,7 @@ namespace Velvet
         internal Reconciler? Reconciler { get; set; }
 
         /// <summary>
-        /// Set on the top-level child fiber of a detached mount (a Portal's drained children, or a
+        /// Set on the top-level child fiber of a detached mount (a Portal's children, or a
         /// VirtualList's controller-rendered items). Those subtrees mount outside the normal parent-walked
         /// reconcile, so an isolated re-render's spine parent-walk cannot reach the host's enclosing
         /// Providers. This names the host whose captures hold the context around the detached mount, so

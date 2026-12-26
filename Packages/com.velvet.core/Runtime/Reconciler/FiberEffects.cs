@@ -538,8 +538,6 @@ namespace Velvet
                 }
             }
 
-            PlacePortalChildrenAtTheirPortals(ctx, deduped);
-
             var ordered = bufferPool.RentCommitEntryList();
             OrderByNearestStagedAncestorPostOrder(
                 deduped, pushedSet, static f => f, ordered, bufferPool.CommitEntryPostOrder);
@@ -557,52 +555,6 @@ namespace Velvet
                 if (ReferenceEquals(entries[i], fiber)) return true;
             }
             return false;
-        }
-
-        // A Portal's children mount once the walk that rendered the Portal has ended
-        // (ChildReconciler.DrainPendingPortalMounts), so the entries they push come after the walk's, where React's
-        // commit reaches them at the Portal. A run of entries carrying one Portal's placeholder moves ahead of the
-        // entries before it whose output comes after that placeholder.
-        private static void PlacePortalChildrenAtTheirPortals(
-            ReconcilerContext ctx, List<ComponentFiber> deduped)
-        {
-            if (ctx.PortalState.Count == 0) return;
-            LogicalElementTree? tree = null;
-            try
-            {
-                var i = 0;
-                while (i < deduped.Count)
-                {
-                    var placeholder = deduped[i].OwningPortalPlaceholder;
-                    if (placeholder == null || !ctx.PortalState.ContainsKey(placeholder))
-                    {
-                        i++;
-                        continue;
-                    }
-                    var end = i + 1;
-                    while (end < deduped.Count && ReferenceEquals(deduped[end].OwningPortalPlaceholder, placeholder)) end++;
-                    var at = i;
-                    while (at > 0 && OutputComesAfter(tree ??= LogicalElementTree.Rent(ctx), placeholder, deduped[at - 1])) at--;
-                    if (at < i)
-                    {
-                        // Rotated in place, the run ahead of what it passed.
-                        deduped.Reverse(at, i - at);
-                        deduped.Reverse(i, end - i);
-                        deduped.Reverse(at, end - at);
-                    }
-                    i = end;
-                }
-            }
-            finally
-            {
-                tree?.Return();
-            }
-        }
-
-        private static bool OutputComesAfter(LogicalElementTree tree, VisualElement placeholder, ComponentFiber fiber)
-        {
-            var place = tree.PlaceOf(fiber, out var behindLast);
-            return place != null && tree.PlaceComesAfter(place, behindLast, placeholder, otherAtEnd: true);
         }
 
         // The entry goes ahead of the first fiber it precedes in the tree. Its ancestors and descendants it

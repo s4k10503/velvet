@@ -1,7 +1,10 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
@@ -13,8 +16,8 @@ namespace Velvet.Tests
     /// the rows' order, a Component row between them included, and in the order a pass mounts them where a Component
     /// row renders a Portal of its own. A Portal a range that failed had built mounts nothing when the range renders
     /// again. A child of such a Portal that suspends with no Suspense above the list — a Portal row's own, or one a row
-    /// holds — leaves the list's host waiting on the read, outside a transition, rather than leaving the scroll, alone
-    /// in the range or ahead of a Component row, and the rows that scroll built stay in the list. A range a scroll asks
+    /// holds, alone in the range or ahead of a Component row — leaves the rows shown before the scroll in place, and the
+    /// range the scroll asked for is shown once the read settles. A range a scroll asks
     /// for while a root renders or commits, its own root's included, renders once that has ended, before control
     /// returns where no exception left the list's root's own work there, and asked for more often than the
     /// nested-update limit throws nothing; a ScrollToItem made there still reaches its item once the content is laid
@@ -32,8 +35,7 @@ namespace Velvet.Tests
         private static VisualElement s_target;
         private static int s_refusals;
         private static VelvetTaskCompletionSource<string> s_resource;
-        private static ComponentFiber s_listHost;
-        // The suspending list's items, "c" a Component row and any other a Portal round PendingRead, held by a row of its
+        // The suspending list's items, "plain" a plain row, "c" a Component row and any other a Portal round PendingRead, held by a row of its
         // own where s_portalHeld.
         private static string[] s_suspendingRows;
         private static bool s_portalHeld;
@@ -43,8 +45,8 @@ namespace Velvet.Tests
         {
             _root = new VisualElement();
             FiberStrictMode.Enabled = false;
-            (s_target, s_refusals, s_resource, s_listHost, s_suspendingRows, s_portalHeld) =
-                (new VisualElement(), 0, new VelvetTaskCompletionSource<string>(), null, new[] { "a" }, false);
+            (s_target, s_refusals, s_resource, s_suspendingRows, s_portalHeld) =
+                (new VisualElement(), 0, new VelvetTaskCompletionSource<string>(), new[] { "a" }, false);
             (s_otherList, s_written, s_rowRead, s_renderedInside, s_rowRenders, s_scrollTargets) =
                 (null, null, null, null, 0, new[] { 49, 50 });
             s_rowsSeenByRow = null;
@@ -55,7 +57,7 @@ namespace Velvet.Tests
         }
 
         [Component]
-        private static VNode ComponentRow(string item) => V.Div(name: item);
+        private static VNode ComponentRow(string item) => V.Div(name: item, className: "row");
 
         [Component(Compiler = false)]
         private static VNode PortalComponentRow(string item) => V.Portal(s_target, new VNode[] { V.Label(text: item, name: item) });
@@ -66,13 +68,13 @@ namespace Velvet.Tests
         [Component(Compiler = false)]
         private static VNode SuspendingPortalListHost()
         {
-            s_listHost = FiberAmbientStack.Current;
             return V.VirtualList(
                 items: s_suspendingRows,
                 keySelector: item => item,
                 itemHeight: 10f,
                 renderer: item => item == "c" ? V.Component(ComponentRow, item, key: item)
-                    : s_portalHeld ? V.Div(name: item, children: new VNode[] { SuspendingPortal() })
+                    : item == "plain" ? V.Div(name: item, className: "row")
+                    : s_portalHeld ? V.Div(name: item, className: "row", children: new VNode[] { SuspendingPortal() })
                     : SuspendingPortal(),
                 overscan: 0);
         }
@@ -139,82 +141,92 @@ namespace Velvet.Tests
             Assert.That(s_target.childCount, Is.EqualTo(1));
         }
 
-        [Test]
-        public void Given_AVirtualListRowThatIsAPortalWhoseChildSuspendsWithNoSuspenseAbove_When_AScrollBringsItIntoTheRange_Then_TheListsHostWaitsOnTheRead()
+        // Shows the first row alone, a plain one, as a one-row viewport at the top does.
+        private (MountedTree Mounted, FiberVirtualListController Controller) MountShowingThePlainRow(params string[] rows)
         {
-            // Arrange — the list renders no range until a scroll asks for one.
-            using var mounted = V.Mount(_root, V.Component(SuspendingPortalListHost, key: "host"));
+            s_suspendingRows = rows;
+            var mounted = V.Mount(_root, V.Component(SuspendingPortalListHost, key: "host"));
             var controller = mounted.Root.Reconciler.Context.VirtualListControllers[List];
+            controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 10f);
+            return (mounted, controller);
+        }
 
-            // Act
-            controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
+        private string RowNames
+            => string.Join(",", List.contentContainer.ElementAt(1).Query<VisualElement>(className: "row").ToList().Select(row => row.name));
 
-            // Assert
-            Assert.That(s_listHost.SuspendedOn, Is.Not.Null);
+        // Where the scroller and the viewport stand, which a render of the list's host reads its range from.
+        private void ScrollerAt(FiberVirtualListController controller, float value, float viewportHeight)
+        {
+            List.verticalScroller.highValue = 1000f;
+            List.verticalScroller.value = value;
+            typeof(FiberVirtualListController)
+                .GetField("_viewportHeight", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(controller, viewportHeight);
         }
 
         [Test]
-        public void Given_AVirtualListRowThatIsAPortalWhoseChildSuspendsWithNoSuspenseAbove_When_AScrollBringsItIntoTheRange_Then_TheHostWaitsOutsideATransition()
+        public void Given_APortalRowWhoseChildSuspends_When_AScrollBringsThemIntoTheRange_Then_TheRowsShownBeforeStay()
         {
-            // Arrange — the list renders no range until a scroll asks for one.
-            using var mounted = V.Mount(_root, V.Component(SuspendingPortalListHost, key: "host"));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[List];
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            var (mounted, controller) = MountShowingThePlainRow("plain", "a");
 
             // Act
-            controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
+            controller.UpdateVisibleRange(scrollY: 10f, viewportHeight: 200f);
 
-            // Assert — null where the host waits on nothing, which false never equals.
-            bool? inTransition = s_listHost.SuspendedOn != null ? s_listHost.SuspendedInTransition : null;
-            Assert.That(inTransition, Is.EqualTo(false));
+            // Assert
+            Assert.That(RowNames, Is.EqualTo("plain"));
+            mounted.Dispose();
         }
 
         [Test]
-        public void Given_APortalRowWhoseChildSuspendsAheadOfAComponentRow_When_AScrollBringsBothIntoTheRange_Then_TheListsHostWaitsOnTheRead()
+        public void Given_APortalRowWhoseChildSuspendsAheadOfAComponentRow_When_AScrollBringsThemIntoTheRange_Then_TheRowsShownBeforeStay()
         {
-            // Arrange — the list renders no range until a scroll asks for one; "c" is a Component row, which mounts
-            // through a render of its own.
-            s_suspendingRows = new[] { "b", "c" };
-            using var mounted = V.Mount(_root, V.Component(SuspendingPortalListHost, key: "host"));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[List];
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            var (mounted, controller) = MountShowingThePlainRow("plain", "b", "c");
 
             // Act
-            controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
+            controller.UpdateVisibleRange(scrollY: 10f, viewportHeight: 200f);
 
             // Assert
-            Assert.That(s_listHost.SuspendedOn, Is.Not.Null);
+            Assert.That(RowNames, Is.EqualTo("plain"));
+            mounted.Dispose();
         }
 
         [Test]
-        public void Given_ARowHoldingAPortalWhoseChildSuspendsAheadOfAComponentRow_When_AScrollBringsBothIntoTheRange_Then_TheListsHostWaitsOnTheRead()
+        public void Given_ARowHoldingAPortalWhoseChildSuspendsAheadOfAComponentRow_When_AScrollBringsThemIntoTheRange_Then_TheRowsShownBeforeStay()
         {
-            // Arrange — the list renders no range until a scroll asks for one; "c" is a Component row, which mounts
-            // through a render of its own.
-            (s_suspendingRows, s_portalHeld) = (new[] { "b", "c" }, true);
-            using var mounted = V.Mount(_root, V.Component(SuspendingPortalListHost, key: "host"));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[List];
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            s_portalHeld = true;
+            var (mounted, controller) = MountShowingThePlainRow("plain", "b", "c");
 
             // Act
-            controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
+            controller.UpdateVisibleRange(scrollY: 10f, viewportHeight: 200f);
 
             // Assert
-            Assert.That(s_listHost.SuspendedOn, Is.Not.Null);
+            Assert.That(RowNames, Is.EqualTo("plain"));
+            mounted.Dispose();
         }
 
-        // GREEN_ON_BASE(characterization): the base places both rows, never mounting the Portal outside a pass.
-        // Mounting it there, and so its child's suspend, must not cost the range the rows it built.
         [Test]
-        public void Given_APortalRowWhoseChildSuspendsAheadOfAComponentRow_When_AScrollBringsBothIntoTheRange_Then_BothRowsAreInTheList()
+        public void Given_AScrollThatSuspendedInAPortalRow_When_TheReadSettles_Then_TheRangeItAskedForIsShown()
         {
-            // Arrange — the list renders no range until a scroll asks for one.
-            s_suspendingRows = new[] { "b", "c" };
-            using var mounted = V.Mount(_root, V.Component(SuspendingPortalListHost, key: "host"));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[List];
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            s_portalHeld = true;
+            var (mounted, controller) = MountShowingThePlainRow("plain", "b", "c");
+            ScrollerAt(controller, value: 10f, viewportHeight: 200f);
+            controller.UpdateVisibleRange(scrollY: 10f, viewportHeight: 200f);
 
             // Act
-            controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
+            s_resource.TrySetResult("read");
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That(LogicalChildSlots.Count(List.contentContainer.ElementAt(1)), Is.EqualTo(2));
+            Assert.That(RowNames, Is.EqualTo("b,c"));
+            mounted.Dispose();
         }
 
         [Test]

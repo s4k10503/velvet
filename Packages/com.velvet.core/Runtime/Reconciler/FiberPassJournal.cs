@@ -51,10 +51,7 @@ namespace Velvet
         internal ReconcilerContext.PresenceBoundaryState? EnclosingPresence { get; init; }
         internal string? EnclosingPresenceKey { get; init; }
         internal bool MountDiscarded { get; init; }
-        internal bool ParkedPassSuspended { get; init; }
         internal bool PendingWorkBelow { get; init; }
-        internal bool SuspendedInTransition { get; init; }
-        internal bool SuspendedUrgently { get; init; }
 
         internal static FiberBoundaryState Of(ComponentFiber fiber) => new()
         {
@@ -69,10 +66,7 @@ namespace Velvet
             EnclosingPresence = fiber.EnclosingPresence,
             EnclosingPresenceKey = fiber.EnclosingPresenceKey,
             MountDiscarded = fiber.MountDiscarded,
-            ParkedPassSuspended = fiber.ParkedPassSuspended,
             PendingWorkBelow = fiber.PendingWorkBelow,
-            SuspendedInTransition = fiber.SuspendedInTransition,
-            SuspendedUrgently = fiber.SuspendedUrgently,
         };
 
         internal void WriteTo(ComponentFiber fiber)
@@ -88,10 +82,7 @@ namespace Velvet
             fiber.EnclosingPresence = EnclosingPresence;
             fiber.EnclosingPresenceKey = EnclosingPresenceKey;
             fiber.MountDiscarded = MountDiscarded;
-            fiber.ParkedPassSuspended = ParkedPassSuspended;
             fiber.PendingWorkBelow = PendingWorkBelow;
-            fiber.SuspendedInTransition = SuspendedInTransition;
-            fiber.SuspendedUrgently = SuspendedUrgently;
         }
     }
 

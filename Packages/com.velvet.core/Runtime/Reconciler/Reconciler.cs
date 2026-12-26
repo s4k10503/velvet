@@ -205,7 +205,6 @@ namespace Velvet
             => _childReconciler != null
                && (_childReconciler.PendingIndexedState.HasValue || _childReconciler.PendingKeyedState != null);
 
-        // Unlike HasPendingWork, not set aside while a Portal's mount drains.
         internal bool IsParked => _childReconciler != null && _ctx.ParkedDiffParents.ContainsKey(_childReconciler);
 
         /// <summary>
@@ -248,7 +247,7 @@ namespace Velvet
         // As Reconcile, for an error boundary reconciling its own rows: a render error below it is caught inside
         // this reconcile and handed back, for the boundary to show its fallback once the reconcile has returned.
         // The catch sits in the try whose finally ends a top-level pass, ahead of that finally: it completes the enters
-        // the pass queued and drains the Portal mounts it deferred, and neither may run under the catch.
+        // the pass queued and places the Portals' children, and neither may run under the catch.
         internal BoundaryCaughtSignal? ReconcileCatching(VisualElement? parent, VNode?[] oldChildren,
             VNode?[] newChildren, double frameBudgetMs, int slotStart, int slotLimit,
             ComponentFiber? catchingBoundary = null)
@@ -269,7 +268,7 @@ namespace Velvet
             }
 
             // Put back rather than cleared, and held across FinishTopLevelPass below: that boundary runs
-            // after the depth is decremented, so the setups its portal drain queues still have to carry
+            // after the depth is decremented, so the setups queued there still have to carry
             // this pass — and a re-render a ref setup commits from the same place opens its own bracket
             // over the top of this one and has to hand it back.
             var enclosingPass = _ctx.CurrentPass;
@@ -285,11 +284,6 @@ namespace Velvet
                 // wrapper-less component re-renders into) gets no post-children structural pass of its own.
                 NodePatcher.ApplyStructuralVariantsAtCommit(parent);
                 walked = true;
-            }
-            catch (FiberSuspendSignal)
-            {
-                if (isTopLevel) FiberRenderer.GiveUpTheWaveOf(_ctx, Owner);
-                throw;
             }
             finally
             {
@@ -359,13 +353,8 @@ namespace Velvet
         // pass's genuine top-level boundary just as much as a fresh Reconcile call. Any new per-pass
         // reset belongs here, or it leaks on the shared context until some unrelated fiber's next
         // top-level Reconcile happens to run.
-        // A Portal child that suspended ends the pass with a signal once the rest of this has run, and walked picks
-        // which: the drain follows a walk that returned, or one that threw and is still unwinding.
         //
-        // Inside a wave the pass is the wave's and ends where the wave does (FiberWave.End), except where this render
-        // queued a Portal's or a WorldSpace node's mount: that mount's drain runs here, inside this render, as it does
-        // outside a wave, so the pass ends here and the next render of the wave begins another. Recording is off while
-        // it ends, so a render the drain starts is a pass of its own.
+        // Inside a wave the pass is the wave's and ends where the wave does (FiberWave.End).
         private void FinishTopLevelPass(VisualElement? reconciledInto, bool walked)
         {
             TakeAbort();
@@ -379,34 +368,16 @@ namespace Velvet
                     _ctx.SuspendPass();
                     return;
                 }
-                FinishPass(reconciledInto, walked);
+                FinishPass(reconciledInto);
                 ChildListWrites.VerifyPass(_ctx, IsParked);
                 return;
             }
-            if (_ctx.PendingHostPlaceholders.Count == 0 || _ctx.HasParkedRender || _ctx.SuspendDiscardsWave)
-            {
-                if (reconciledInto != null) PointerEventsScope.NoteReconciledInto(_ctx, reconciledInto);
-                return;
-            }
-            FiberWave.KeepBatchOrder(_ctx);
-            _ctx.WaveApplied = true;
-            _ctx.WaveRecords = false;
-            var parked = WaveParkedAWalk();
-            try
-            {
-                FinishPass(reconciledInto, walked, Owner);
-                ChildListWrites.VerifyPass(_ctx, parked);
-            }
-            finally
-            {
-                _ctx.WaveRecords = true;
-            }
+            if (reconciledInto != null) PointerEventsScope.NoteReconciledInto(_ctx, reconciledInto);
         }
 
         private bool JoinsTheWavesPass() => _ctx.WaveRecords && _ctx.Pass.Recording;
 
-        // A render inside a wave records into the pass the wave holds, beginning it where a Portal mount ended the
-        // last, and starts a run of ops of its own in it.
+        // A render inside a wave records into the pass the wave holds, and starts a run of ops of its own in it.
         private void BeginOrJoinPass()
         {
             if (!_ctx.ResumePass() && !JoinsTheWavesPass()) ChildListWrites.BeginRecording(_ctx.Pass);
@@ -429,15 +400,12 @@ namespace Velvet
             return false;
         }
 
-        // Ends the pass a wave's renders recorded into (FiberWave.End). A render that queued a Portal's mount ended the
-        // pass it recorded into, so none is left to mount here.
+        // Ends the pass a wave's renders recorded into (FiberWave.End).
         internal void FinishWavePass()
         {
             _ctx.Pass.RunsTurnEnds = !_ctx.WaveKeepsBatchOrder;
             var parked = WaveParkedAWalk();
-            // MUTANT_SURVIVES(equivalent, literal): walked picks the signal a Portal's suspend ends a pass with.
-            // FinishPass drops the suspend of a wave's pass that no root's render closes.
-            FinishPass(reconciledInto: null, walked: true);
+            FinishPass(reconciledInto: null);
             ChildListWrites.VerifyPass(_ctx, parked);
         }
 
@@ -479,29 +447,15 @@ namespace Velvet
             }
         }
 
-        // FinishTopLevelPass less the aborted-pass reading its callers take of the pass they ran: a VirtualList range
-        // rendered outside a pass ends with this (EndRangeForController), and can end inside the end of one of those
-        // passes.
+        // FinishTopLevelPass less the aborted-pass reading its callers take of the pass they ran.
         //
         // The pass of a wave keeps what its ops, placements and Portal mounts threw for the wave to route (FiberWave.End).
-        // closingRoot is the root whose render a Portal mount ended the pass inside, which the suspend of that mount goes
-        // to.
-        private void FinishPass(VisualElement? reconciledInto, bool walked, ComponentFiber? closingRoot = null)
+        private void FinishPass(VisualElement? reconciledInto)
         {
             var wave = _ctx.Pass.Segments.Count > 0 ? _ctx.Pass : null;
             _ctx.PointerEventsWalkHeld++;
             _ctx.ParkedRenders.Clear();
-            // The abort flag stops sibling work inside the pass that just ended; the deferred
-            // host mounts below are commit work for placeholders that SURVIVED it. A boundary
-            // rollback detaches its failed subtree's placeholders (the drain's per-entry
-            // liveness check skips those), while the fallback the boundary swapped in may have
-            // enqueued live portals of its own in this same pass — so the flag is consumed
-            // here rather than used to discard the queue wholesale, and the drain's nested
-            // reconciles run unimpeded. Consuming it here, before the drain call below, also
-            // matters for a resumed slice (ContinueReconcile): a boundary caught earlier in that
-            // slice must not leave IsAborted true when the drain makes its own nested, fresh
-            // top-level Reconcile calls — those would otherwise see it already true and silently
-            // no-op via ChildReconciler.Reconcile's own entry guard.
+            // The flag stops sibling work inside the walk that just ended, and what runs below is commit work.
             _ctx.IsAborted = false;
             try
             {
@@ -545,17 +499,13 @@ namespace Velvet
                 }
                 try
                 {
-                    var suspended = ChildPass.DrainPendingPortalMounts(wave);
-                    // After the drain, whose own reconciles can tear down a Portal too.
+                    ChildPass.PlacePortalMounts(wave);
+                    // After the Portals' children joined their targets, whose matches they can change.
                     foreach (var seed in _ctx.TreeRestyleSeeds)
                     {
                         NodePatcher.ApplyStructuralVariants(seed);
                     }
                     FiberNodePatcher.RefreshHasVariantsAbove(_ctx.TreeRestyleSeeds);
-                    if (suspended && (wave == null || closingRoot is { IsDisposed: false }))
-                    {
-                        throw walked ? FiberSuspendSignal.AfterTheWalk : FiberSuspendSignal.Instance;
-                    }
                 }
                 finally
                 {
@@ -592,14 +542,12 @@ namespace Velvet
                 // MUTANT_SURVIVES(equivalent, line removed): a seed left behind is re-derived again at the end of
                 // the next pass, which reads the tree as it stands then.
                 _ctx.TreeRestyleSeeds.Clear();
-                // Always clear the queue at top-level boundary so partially drained passes do
-                // not leak placeholders into the next reconcile; an abort raised DURING the
-                // drain (a boundary inside a portal's children) is consumed at this boundary
-                // the same way.
+                // Always clear the queue at top-level boundary so an aborted pass does not leak
+                // placeholders into the next reconcile.
                 _ctx.PendingPortalMounts.Clear();
                 _ctx.PendingSettles.Clear();
                 _ctx.CleanedElements.Clear();
-                // MUTANT_SURVIVES(equivalent): the set is read only for a placeholder the drain has just dequeued,
+                // MUTANT_SURVIVES(equivalent): the set is read only for a placeholder the placement has just dequeued,
                 // and each placeholder is queued once, where FiberNodeFactory creates it, so an entry outliving
                 // the queue cleared above is never read again; what keeping it costs is holding the element.
                 _ctx.PendingHostPlaceholders.Clear();
@@ -607,18 +555,18 @@ namespace Velvet
                 // Declaring-resolution misses are scoped to one top-level pass: retrying the
                 // scan next pass is what lets a late-arriving declaring panel resolve.
                 _ctx.DeclaringResolveMisses.Clear();
-                // After the portal drain, whose reconciles can restore a rotate. Inside a wave the wave's commit does
+                // Inside a wave the wave's commit does
                 // this instead: its passes are one render.
                 if (!_ctx.DeferDrainLayoutEffects) MotionLayoutIdDriver.EndRender(_ctx);
-                // After the portal drain, whose reconciles insert elements of their own.
+                // After the placement of the Portals' children, which stand in their targets only then.
                 StyleRelationalVariantManipulator.RetargetAll(_ctx);
-                // After the portal drain for the same reason: a Portal's target can sit inside a scope. Every walk
+                // For the same reason: a Portal's target can sit inside a scope. Every walk
                 // requested since the pass started was held for this one.
                 _ctx.PointerEventsWalkHeld--;
                 PointerEventsScope.OnPassEnd(_ctx, reconciledInto);
                 // Scoped to one top-level pass because that is the span holding both readings it
-                // compares, and placed after the portal drain above so a wrapper the drain's own nested
-                // reconciles rendered is marked before the marks are read.
+                // compares, and placed after every walk of the pass so each wrapper one rendered is marked before
+                // the marks are read.
                 _ctx.RetireBoundaryStatesNotReRendered();
                 // A ring overlay is hosted beside the element it rings, so it can only be placed once that
                 // element is in its final parent. At create time it is not — the factory builds the element
@@ -630,12 +578,10 @@ namespace Velvet
                 // Same reason: an inherited family is read off the final parent chain (FiberFontScope).
                 _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor);
                 _ctx.SyncPortalRowFamilies();
-                // After the portal drain, which mounts and unmounts Portals onto other panels.
+                // After the placement above, which puts Portals' children onto other panels.
                 _ctx.RelationalTreeWatch.SyncPanels(reconciledInto);
                 // Last, so a ref setup sees the element where the pass finally put it and every cleanup
-                // this pass owed has already run — the portal drain above included, which reconciles a
-                // Portal's children through ChildReconciler directly and so reaches no boundary of its
-                // own. Attaching where the walk creates the element instead would put an arriving
+                // this pass owed has already run. Attaching where the walk creates the element instead would put an arriving
                 // element's setup ahead of a departing element's cleanup, because the general path
                 // creates before it removes.
                 // A parked pass reaches this boundary as well, and the drain leaves the entries it queued
@@ -712,7 +658,7 @@ namespace Velvet
             // A resume continues the same pass an earlier time-slice suspended, so while genuinely
             // nested inside an ancestor's still-unwinding pass (e.g. FiberCommitWork.DrainPendingWork
             // force-completing a parked inline fiber from inside another fiber's live expansion) it must
-            // not run the top-level reset (abort / DeclaringResolveMisses / portal drain)
+            // not run the top-level reset (abort / DeclaringResolveMisses / Portal placement)
             // that Reconcile's own isTopLevel finally performs — clearing those mid-pass would discard
             // state sibling subtrees still need, and the ancestor's own eventual top-level finally runs
             // them once already. But a resume driven by the scheduler tick (FiberWorkLoop.ContinueReconcile,
@@ -757,11 +703,6 @@ namespace Velvet
                     ChildPass.ContinueKeyed(frameBudgetMs);
                 }
                 resumed = true;
-            }
-            catch (FiberSuspendSignal)
-            {
-                if (isTopLevel) FiberRenderer.GiveUpTheWaveOf(_ctx, Owner);
-                throw;
             }
             finally
             {
@@ -887,31 +828,34 @@ namespace Velvet
         // The structural half of FiberNodePatcher.RestyleTreeAround, which holds no patcher of its own.
         internal void ApplyStructuralVariantsOf(VisualElement element) => NodePatcher.ApplyStructuralVariants(element);
 
-        // A range rendered inside a pass is that pass's to end. One rendered outside a pass is bracketed by
+        // A range rendered inside a pass is that pass's to end. One rendered outside a pass is a wave of its own
+        // (FiberWave), as React renders the list for the scroll that set its state, and is bracketed by
         // SharedReconcileDepth, as an in-pass range already is: a Component row's mount is then no top-level pass of
-        // its own, whose end would drain the mounts the rows ahead of it deferred before the range has placed them,
-        // and the range's end drains them all, in the order they were queued, once the rows are in the list. Returns
-        // whether this range opened the bracket, which EndRangeForController closes.
-        bool IReconcilerBridge.BeginRangeForController()
+        // its own. Returns whether this range opened the wave, which EndRangeForController and CommitRangeForController
+        // end.
+        bool IReconcilerBridge.BeginRangeForController(ComponentFiber? host)
         {
             UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A VirtualList range ran with no entry on the stack.");
             if (_ctx.SharedReconcileDepth > 0) return false;
+            FiberWave.Open(_ctx);
+            ChildListWrites.BeginRecording(_ctx.Pass);
+            _ctx.Pass.BeginSegment(host);
+            // The rows' own turns are recorded ahead of the writes that place them.
+            FiberWave.KeepBatchOrder(_ctx);
             _ctx.SharedReconcileDepth++;
             _ctx.RangeBracketDepth = _ctx.SharedReconcileDepth;
             return true;
         }
 
-        // Closes the bracket BeginRangeForController opened and ends the range with FinishPass: what the rows'
-        // creation deferred, a relocated element or a Portal's or WorldSpace's host, is placed here.
-        void IReconcilerBridge.EndRangeForController(VisualElement container, bool opened)
+        void IReconcilerBridge.EndRangeForController(VisualElement container)
         {
-            if (!opened) return;
             _ctx.SharedReconcileDepth--;
             _ctx.RangeBracketDepth = 0;
-            // MUTANT_SURVIVES(equivalent, literal): FiberVirtualListController.PlaceRange is the only catch of what this
-            // throws, and it hands either signal to the list's host alike.
-            FinishPass(container, walked: true);
+            PointerEventsScope.NoteReconciledInto(_ctx, container);
+            FiberWave.End(_ctx);
         }
+
+        void IReconcilerBridge.CommitRangeForController() => FiberWave.Commit(_ctx);
 
         void IReconcilerBridge.RefreshHasVariantsForController(VisualElement container)
         {

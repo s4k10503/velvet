@@ -152,24 +152,6 @@ namespace Velvet.Tests
             Assert.That(parked ? Text("other") : null, Is.EqualTo("1:False"));
         }
 
-        // GREEN_ON_BASE(characterization): the base held nothing back. Dropping the ParkedPassSuspended term from
-        // FiberBatchScheduler.HasParkedTransition reddens it.
-        [Test]
-        public void Given_AParkedPassThatSuspended_When_ANormalUpdateIsDrained_Then_ItCommits()
-        {
-            // Arrange
-            using var mounted = V.Mount(_root, V.Component(AppRender));
-            var parked = ParkRows(mounted);
-            s_rows.ParkedPassSuspended = true;
-            s_setOther.Invoke(1);
-
-            // Act
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-
-            // Assert — null where the slice did not park
-            Assert.That(parked ? Text("other") : null, Is.EqualTo("1:False"));
-        }
-
         [Test]
         public void Given_ATransitionPendingPastItsExpiry_When_ItIsFlushedUnderATinyBudget_Then_ItRendersEveryRowAtOnce()
         {
