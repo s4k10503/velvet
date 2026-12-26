@@ -84,7 +84,7 @@ namespace Velvet.Tests
                 V.Div(key: "beside", children: new VNode[] { V.Component(Ticker, key: "ticker") }),
             });
 
-        // The walk patches the eight rows it keeps before it appends, and a slice this short renders one row.
+        // The walk patches the eight rows it keeps before it appends, so it has to be taken past them.
         private const int SlicesIntoTheAppends = 12;
 
         // A move that keeps the count and the first and last child, so the probes cannot see it.

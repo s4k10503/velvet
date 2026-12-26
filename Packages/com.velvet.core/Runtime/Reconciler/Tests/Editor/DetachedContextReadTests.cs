@@ -562,8 +562,7 @@ namespace Velvet.Tests
         }
 
         // Rows A and B, whose nodes are the same instances in both renders, swap ahead of two rows rendered anew. The
-        // pass parks with the swap still to be placed: after the row carrying the marker, or, where a row ahead of A
-        // is dropped, after its removal.
+        // pass parks once it has rendered row C's marker, with the swap still to be applied.
         private MountedTree ParkKeptRows(bool removeARowAhead, out string notArranged)
         {
             s_orderTurn = 0;
