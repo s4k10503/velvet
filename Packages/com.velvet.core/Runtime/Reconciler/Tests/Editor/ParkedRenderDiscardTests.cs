@@ -176,16 +176,25 @@ namespace Velvet.Tests
 
             private void DescribeItems(string path, IEnumerable items, int depth, HashSet<object> seen, List<string> lines)
             {
-                var count = 0;
-                foreach (var item in items)
+                var read = new List<object>();
+                try
+                {
+                    foreach (var item in items) read.Add(item);
+                }
+                catch (NullReferenceException)
+                {
+                    // A struct view over an array that was never made has no items to read.
+                    lines.Add($"{path} = empty view");
+                    return;
+                }
+                foreach (var item in read)
                 {
                     var key = item?.GetType().GetProperty("Key")?.GetValue(item);
                     Describe(key != null ? $"{path}[{Name(key)}]" : $"{path}[]",
                         key != null ? item.GetType().GetProperty("Value").GetValue(item) : item,
                         depth + 1, seen, lines);
-                    count++;
                 }
-                lines.Add($"{path}.count = {count}");
+                lines.Add($"{path}.count = {read.Count}");
             }
 
             private void DescribeFields(string path, object value, int depth, HashSet<object> seen, List<string> lines)
