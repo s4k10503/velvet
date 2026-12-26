@@ -19,8 +19,8 @@ deviating only where a C# / Unity constraint makes a deviation a clear improveme
 ### Start from the state, not from the elements
 
 UI Toolkit builds the UI from `VisualElement`s instead of GameObjects. The code around it still tends
-to start from the elements: find one, change it, and remember every other place that has to change with it. React
-turned that around on the web, and Velvet does the same here: start from the state.
+to start from the elements: find one, change it, and remember every other place that has to change
+with it. React turned that around on the web, and Velvet does the same here: start from the state.
 
 <details>
 <summary><b>The same screen, written both ways</b></summary>
@@ -63,8 +63,8 @@ public static VNode Render()
 ### Coming from MVP or MVVM
 
 MVP and MVVM divide the code around a screen that exists separately from its state, so part of that
-code carries the state across. A component is computed from the state, and that part goes away. The rest of what they are good
-at still applies.
+code carries the state across. A component's output is computed from the state, so that part goes
+away. The rest of what they are good at still applies.
 
 <details>
 <summary><b>What each part becomes, what to keep, and where Rx fits</b></summary>
@@ -77,8 +77,8 @@ at still applies.
 The separation is still worth having. Keep rules that are not about the screen in plain C# classes and
 stores, where they can be tested without a UI.
 
-**Rx is a library rather than a pattern**, and in Unity it often does the carrying in either one: the
-UI subscribes to a value and disposes of the subscription later. `UseState` and `UseStore` cover that
+**Rx is a library rather than a pattern**, and it can do the carrying in both MVP and MVVM: the UI
+subscribes to a value and disposes of the subscription later. `UseState` and `UseStore` cover that
 use, and `UseStore` unsubscribes when the component unmounts. Rx still fits where timing is the
 problem, such as combining or throttling events. Bring its result back on the main thread, then write
 it to a store, or keep the latest value and read that with `UseSyncExternalStore`
