@@ -15,6 +15,7 @@ The guides below go deeper on one subject each; [setup.md](setup.md) is the one 
 
 | File | Contents |
 |------|----------|
+| [design-philosophy.md](design-philosophy.md) | When Velvet deviates from React, what it is built on, and what it leaves out |
 | [setup.md](setup.md) | Attaching the bundled utility stylesheet to a panel, and what works without it |
 | [react-migration.md](react-migration.md) | React, Zustand and TanStack Query APIs mapped to Velvet: hooks, stores, queries, mutations, JSX, events, lifecycle and styling |
 | [async.md](async.md) | `VelvetTask`: awaiting, continuations and threads |

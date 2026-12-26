@@ -141,10 +141,8 @@ the document keeps.
 `FocusController` when focused, and a host torn down while it holds focus hands focus back to
 the main panel first (otherwise it would dangle on a destroyed `FocusController`, or — for a
 layer panel, which persists — simply vanish since UI Toolkit clears `focusedElement` as soon as
-the focused element leaves its panel's tree). By default a host's elements follow the declaring
-tree's own panel in Tab order, as a portal into `document.body` follows the rest of the document;
-Velvet carries Tab across each panel boundary itself, predicting where the engine's own ring would
-wrap rather than hooking it — see "Cross-panel Tab order: `PanelFocusOrder`" below.
+the focused element leaves its panel's tree). [Cross-panel Tab order](#cross-panel-tab-order-panelfocusorder)
+below says where a host's elements sit in Tab order.
 
 ## Screen-space layers: `V.Portal(layer:)`
 

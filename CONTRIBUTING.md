@@ -841,7 +841,7 @@ rule that a directory argument is not descended into. It still cannot separate t
 project writing a results file of the same name; what answers that is the headless recipe's
 directory per run, not the guard.
 
-Each Unity job in CI runs it after the suite, and CLAUDE.md's headless recipe runs it beside
+Each Unity job in CI runs it after the suite, and AGENTS.md's headless recipe runs it beside
 `assert_no_inconclusive.py`. `scripts/test_quality/test_assert_results_from_this_tree.py` holds it,
 its type reader against every fixture this repository's case reader finds, and its log reading
 against every diagnostic identifier the analyzer sources declare, in `Test ▸ test-quality`.

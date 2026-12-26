@@ -450,10 +450,10 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   is read slot by slot — `p-8` as four edges, `size-*` as a width and a height, `rounded-*` as four
   corners, `border-*` as four widths — and each slot animates toward whichever class holds it at
   rest. Important declarations take priority for each longhand they write, including across a shorthand
-  and its longhand. Among inline-resolved tokens in the same importance band (bracket forms, `-mt-2`,
-  `translate-x-4`), the later write holds the slot, including across a shorthand and its longhand.
-  Thus `pt-[2px] p-[8px]` holds the top at 8px; reversing those tokens holds it at 2px,
-  including when an update reorders existing tokens.
+  and its longhand. Within one importance band a spacing, inset, size, radius or border longhand holds its slot whichever is
+  written first. [styling-arbitrary-lengths.md](styling-arbitrary-lengths.md) owns that order
+  ([a shorthand and its longhand](styling-arbitrary-lengths.md#a-shorthand-and-its-longhand),
+  [two utilities of one property](styling-arbitrary-lengths.md#two-inline-utilities-of-one-property)).
   Classes left in place participate in the cascade of the slots named by the delta. A resting inline
   value keeps its slot over a plain stylesheet utility, so `pt-[2px]` beside a `p-0` → `p-8` swap keeps its top edge. Running
   custom frames and native targets supply current values instead of ordinary resting holders, and
@@ -563,12 +563,13 @@ own transition runs (*Clocks*). An element Velvet renders is one under the eleme
 world-space panel's root, or a row a portal puts in its target.
 
 A transition a style pass starts, as a class change or a `Tween` swap does, is cancelled in that pass on an element
-Velvet gave a transition, through a `transition-*` or `duration-*` utility, a `duration-[…]` value or a `Tween`, and
-on one that has already run a transition under the element Velvet renders into. The frame that pass paints shows the
+Velvet gave a transition, through a `transition-*` or `duration-*` utility, a `duration-[…]` value or a `Tween`, on
+one Velvet created, or the input box of a field it created, that a rule of a stylesheet Velvet has read gives a
+transition ([styling-variants.md](styling-variants.md) has when it reads one), and on one that has already run a transition under the element Velvet renders into. The frame that pass paints shows the
 new value, a child with no transition of its own that inherits the property, as one does `white-space`, takes it in
 the same pass, and no transition event is sent for it, as CSS sends none under `normal`. Any other is cancelled at the
-panel's next animation update: one an inline write starts, and the first one on an element Velvet gave no transition,
-such as one only a stylesheet of the application's gives.
+panel's next animation update: one an inline write starts, for example, or the first one on an element the application
+built itself.
 
 UI Toolkit switches `visibility` and `background-position` partway through as well, where CSS transitions both under
 `normal`. On an element Velvet renders, whatever gave it the transition and whether or not `transition-discrete`
