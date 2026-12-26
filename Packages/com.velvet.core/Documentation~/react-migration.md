@@ -258,8 +258,7 @@ call started elsewhere under `Online` continues on the main thread.
 
 The readings come from `NetworkSignals`, which an application replaces once for every mutation and every
 query, and from the policy's `IsOnline` / `IsFocused`, which replace them for one. Both are polled once per
-frame. Online is `Application.internetReachability` not being `NotReachable`, which can read a local-network-only
-server as unreachable, and visible is the rule [§1-2b](#1-2b-cached-queries--hooksusequery) states. The reading gates the retries of every `RetryPolicy`, a
+frame. [§1-2b](#1-2b-cached-queries--hooksusequery) states what each reads. The reading gates the retries of every `RetryPolicy`, a
 `RetryPolicy.RunAsync` around a `Hooks.Use` loader included.
 
 While a call waits, `MutationResult.IsPaused` is true, and `FailureCount` / `FailureReason` follow v5's reducer:
@@ -592,9 +591,9 @@ is shown; `RefetchIntervalInBackground` fetches anyway. When the application bec
 hidden, or the device comes back online, a mounted query fetches again under `RefetchOnWindowFocus` /
 `RefetchOnReconnect`: `IfStale`, the default, when its data is stale, `Always` whatever its age, `Never`
 not at all; set them on one query or for every query on `QueryClientOptions`. That refetch joins a request
-in flight. `NetworkSignals` holds both readings: online is `Application.internetReachability`, and visible
-is as v5's focus manager reads `document.visibilityState` rather than focus: a window that has lost focus but
-is still shown is visible, so alt-tabbing pauses and refetches nothing. Velvet asks each platform:
+in flight. `NetworkSignals` holds both readings: online is `Application.internetReachability` not being
+`NotReachable`, which can read a local-network-only server as unreachable, and visible is as v5's focus manager reads `document.visibilityState` rather than focus: a window that has lost focus but
+is still shown is visible, so alt-tabbing neither pauses nor refetches anything. Velvet asks each platform:
 a mobile platform for `Application.isFocused`, since a backgrounded app has lost it; Windows whether the
 main thread's top-level window is minimized; macOS whether NSApplication is hidden or, when it has windows,
 none is both visible and not miniaturized (no windows reads as visible). Linux and WebGL have no reading and
@@ -680,7 +679,7 @@ to match. `QueryKey` leads the entry's key, or equals it under `Exact`. `Type` i
 enabled query reads and `Inactive` for the rest. `Stale` is the staleness of the query reading the entry (any
 one reading it stale), and for an entry nothing reads, whether it has no data or was invalidated.
 `FetchStatus` is `Fetching` while a request is in flight and running, `Paused` while it waits for the
-connection or the application's visibility (below), and `Idle` otherwise. `Predicate` is handed the entry's
+connection or the application's visibility (above), and `Idle` otherwise. `Predicate` is handed the entry's
 `Query`.
 
 **The query cache.** `QueryCache` holds the client's entries, one `Query` each, the same instance for as long
@@ -1156,7 +1155,7 @@ A container of direct plain elements warns once for each repeated sibling key, o
 | react-error-boundary's `resetErrorBoundary(...args)`, `resetKeys` and `onReset` | `var reset = Hooks.UseErrorBoundaryReset(resetKeys, onReset)` in a `[Component(IsErrorBoundary = true)]` component, beside `Hooks.UseFallback` | `reset` is an `ErrorBoundaryReset`, reference-stable, which converts to an `Action` for `onClick`. `reset.Invoke(args)` while the boundary shows its fallback calls the last committed render's `onReset` with `ErrorBoundaryResetReason.ImperativeApi` and those `Args`, then queues the reset as a state update on the lane the call is made on, so two calls in one handler both call `onReset`, and a reset made in `startTransition` is taken by the transition's render while an urgent render before it keeps the fallback; while the boundary shows its children it does nothing. A render of the boundary, while it shows a fallback for an error caught before that render, that passes keys differing from those its last committed render passed — in length, or in an element compared with `Object.is` semantics — commits that fallback, then, where the boundary still holds the error, calls `onReset` with `ErrorBoundaryResetReason.Keys`, `Prev` and `Next` and queues the reset, as react-error-boundary does from `componentDidUpdate`; keys that change in the render a child throws in do not undo that catch, and a reset queued beside a key change in one handler is the only one that calls `onReset`. The children the fallback replaced mount again, so their state starts over and a `Hooks.Use` among them loads again |
 | react-error-boundary's `useErrorBoundary()` | `var api = Hooks.UseErrorBoundary()` below a boundary | The boundary is the nearest `[Component(IsErrorBoundary = true)]` component or `V.ErrorBoundary` above the caller, passing over the boundaries Velvet renders for routing as react-error-boundary's context passes over React Router's; a component in a boundary's fallback content finds that boundary. `api.ShowBoundary(error)` — from an event handler or a continuation on the main thread — makes the caller throw `error` on its next render, which reaches the boundaries above the caller as any render error does: the first that shows a fallback for it catches it, and one that declines passes it up. `api.ResetBoundary()` invokes the boundary's reset with no arguments. With no such boundary above, it throws `InvalidOperationException` |
 | react-error-boundary's `<ErrorBoundary fallbackRender={({ error, resetErrorBoundary }) => …} resetKeys onReset>` | `V.ErrorBoundary(fallbackRender: (error, reset) => ..., children, resetKeys, onReset)` | The reset, keys and `onReset` behave as on `Hooks.UseErrorBoundaryReset`. Each render of the parent hands either `V.ErrorBoundary` overload the fallback and children of that call |
-| Class Component + `componentDidCatch` | `Hooks.UseEffect` + try-catch, or logging via an error-notification Store | When you want to log side effects from a functional component, do it inside an effect. What every caught error goes to is the root's `OnCaughtError`, in the next row |
+| Class Component + `componentDidCatch` | The boundary's own `Hooks.UseEffect`, or the root's `OnCaughtError` (next row) | The `Hooks.UseFallback` callback only returns the fallback, as `getDerivedStateFromError` does; log from the effect or from `OnCaughtError` |
 | `createRoot(container, { onCaughtError })` | `V.Mount(target, tree, new MountOptions { OnCaughtError = (ex, info) => ... })` | Called when a boundary in the tree catches an error, in the commit that shows its fallback: after the fallback's layout effects and before those of the boundary's ancestors, where React calls it. A boundary that an ancestor boundary replaces before that commit reports nothing, as in React. A boundary that a time-sliced transition mounted or re-rendered, catching before the transition completes, reports in the commit that completes it, after its own layout effects. `info` carries the `ComponentStack` and `ErrorBoundary`, the name of the boundary that caught it. Without a handler, the error is logged with `Debug.LogException`: the entry reads as the caught exception itself, and its stack trace goes on to name the boundary and the component stack. An exception the handler throws is logged |
 | `createRoot(container, { onUncaughtError })`, and an error no boundary catches | `V.Mount(target, tree, new MountOptions { OnUncaughtError = (ex, info) => ... })` | An error no error boundary catches — thrown while rendering, by an effect or its cleanup, by a ref callback, by a `Hooks.UseImperativeHandle` factory, or by anything else Velvet hands to the nearest boundary — unmounts the whole tree, as React's root renders `null`: its effect cleanups run as on any unmount, and `target` is left without the tree's elements. The handler is then called with the error and an `ErrorInfo` whose `ErrorBoundary` is empty, before the unmounted components' `UseEffect` cleanups, which run after the commit, as React's do. An error a cleanup throws during that unmount is reported after it, and one thrown while `MountedTree.Dispose` runs is reported once every cleanup has run, as React reports one `root.unmount()` raises after the unmount commits. Without a handler, the error is logged with `Debug.LogException`, followed in the Editor and a development build by a warning naming the component that threw, as React's development build warns. An exception the handler throws is logged. An event handler's exception reaches no boundary and unmounts nothing, as in React. Dispose the handle and mount again to show the tree again |
 
@@ -1280,7 +1279,7 @@ Each takes the values its physical utility takes in Velvet: the spacing scale (`
 including the bare `rounded-e`, and a minus sign on a margin or an inset (`-ms-4`, `-start-1/2`). A step the physical
 utility lacks, such as `ms-4.1` or `border-s-3`, is left unresolved as it is there. Variants and the `!` modifier apply
 as they do to the physical utility. A logical utility resolves as inline style, so a custom
-stylesheet that redefines `--space-4` moves `ml-4` and leaves `ms-4` where it was. `--spacing` moves both
+stylesheet that redefines `--space-4` moves `ml-4` and leaves `ms-4` where it was. `--spacing` moves both `ml-4` and `ms-4`
 ([styling-arbitrary-lengths.md](styling-arbitrary-lengths.md#a-projects-spacing-scale)).
 
 - **Ranking.** Two rules of one variant rank order by the property Tailwind sorts them by: a shorthand
