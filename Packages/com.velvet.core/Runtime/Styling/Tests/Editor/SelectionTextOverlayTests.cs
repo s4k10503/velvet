@@ -3,6 +3,7 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Velvet.Editor;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -17,6 +18,7 @@ namespace Velvet.Tests
     {
         private HeadlessEditorPanelHost _host;
         private MountedTree _mounted;
+        private StyleSheet _sheet;
 
         private static StateUpdater<bool> s_setDeclared;
         private static StateUpdater<int> s_setStep;
@@ -56,6 +58,11 @@ namespace Velvet.Tests
             _mounted = null;
             _host?.Dispose();
             _host = null;
+            if (_sheet != null)
+            {
+                UnityEngine.Object.DestroyImmediate(_sheet);
+                _sheet = null;
+            }
         }
 
         private TextField Mount(Func<VNode> body)
@@ -190,6 +197,48 @@ namespace Velvet.Tests
             var drawing = Drawing(field);
             Assert.That(drawing != null && drawing.ClassListContains("duration-1000")
                 ? drawing.ClassListContains("velvet-transition-watch") : (bool?)null, Is.True);
+        }
+
+        [Component]
+        private static VNode AppTimedHost() =>
+            V.TextField(name: "field", value: "hello", className: "app-field selection:text-white");
+
+        private static bool Runs(VisualElement element, string property)
+        {
+            var id = EngineMember.StylePropertyNameId.ResolveProperty()!.GetValue(new StylePropertyName(property));
+            return (bool)EngineMember.HasRunningStyleAnimation.ResolveMethod()!.Invoke(element, new[] { id });
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Given_ASelectionDrawnWhereOnlyAnApplicationRuleTimesText_When_ARuleFirstChangesItsJustifyContent_Then_TheStylePassLandsTheNewValue(bool onDrawing)
+        {
+            // Arrange — on the drawing and on the input it is drawn over.
+            _sheet = ScriptableObject.CreateInstance<StyleSheet>();
+            var impl = Activator.CreateInstance(StockStyleSheetImport.Impl!, true)!;
+            try
+            {
+                StockStyleSheetImport.Import!.Invoke(impl, new object[] { _sheet,
+                    ".app-field .unity-text-element { justify-content: flex-start; opacity: 1;"
+                    + " transition-property: justify-content, opacity; transition-duration: 100s; }"
+                    + " .app-field.app-end .unity-text-element { justify-content: flex-end; opacity: 0; }" });
+            }
+            catch (TargetInvocationException)
+            {
+                // The importer reports through its context, which this instance has none of; what it stored is used.
+            }
+            _host.Root.styleSheets.Add(_sheet);
+            var field = Mount(AppTimedHost);
+            Select(field, 1, 3);
+            EditorPanelTestHelpers.ForcePanelUpdate(_host.Panel);
+            var text = onDrawing ? Drawing(field) : Input(field);
+            field.AddToClassList("app-end");
+
+            // Act
+            EditorPanelTestHelpers.ForcePanelUpdate(_host.Panel);
+
+            // Assert — null where the opacity the same rule changes does not transition.
+            Assert.That(Runs(text, "opacity") ? text.resolvedStyle.justifyContent : (Justify?)null, Is.EqualTo(Justify.FlexEnd));
         }
 
         [Test]

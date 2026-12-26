@@ -217,6 +217,8 @@ namespace Velvet
             {
                 StyleTransitionBehavior.Watch(binding.Wrapper);
             }
+            // Not CornerRadiusFit.Observe: the wrapper's radii are held at 0 above.
+            StyleTransitionBehavior.FollowPasses(binding.Wrapper);
             SyncClasses(element);
         }
 

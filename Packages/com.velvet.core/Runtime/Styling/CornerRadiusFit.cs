@@ -111,8 +111,13 @@ namespace Velvet
 
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement, State> s_states = new();
 
-        // Watches element for a radius its rules or its code give it, which no class or arbitrary value declared.
-        public static void Observe(VisualElement element) => Watch(element);
+        // Watches element for a radius its rules or its code give it, which no class or arbitrary value declared, and has
+        // the transitions its rules give it and its input box followed.
+        public static void Observe(VisualElement element)
+        {
+            Watch(element);
+            StyleTransitionBehavior.FollowInputBox(element);
+        }
 
         // Watching a host sets its flag, and its type hands it its size changes and style passes, so watching one allocates
         // nothing (CornerRadiusFitObserveAllocationTests). Neither kind is ever unwatched: nothing unregisters a callback,

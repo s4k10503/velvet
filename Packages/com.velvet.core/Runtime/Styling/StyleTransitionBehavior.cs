@@ -69,6 +69,8 @@ namespace Velvet
         private static readonly EventCallback<TransitionCancelEvent> s_onCancelHere = OnCancelHere;
         private static readonly EventCallback<TransitionEndEvent> s_onEnd = OnEnd;
         private static readonly EventCallback<CustomStyleResolvedEvent> s_onRestyled = OnRestyled;
+        private static readonly EventCallback<CustomStyleResolvedEvent> s_onStyled =
+            static evt => FollowRules((VisualElement)evt.currentTarget);
         private static readonly EventCallback<AttachToPanelEvent, Listener> s_onAttached =
             static (evt, listener) => Place(listener, evt.destinationPanel);
         private static readonly EventCallback<DetachFromPanelEvent, Listener> s_onDetached =
@@ -271,7 +273,8 @@ namespace Velvet
         }
 
         /// <summary>
-        /// Handles a style pass of an element Velvet created, watched or not, which CornerRadiusFit hands on. Where a rule
+        /// Handles a style pass of an element Velvet created, watched or not, which CornerRadiusFit hands on, or of one
+        /// <see cref="FollowPasses"/> registered. Where a rule
         /// of an application's stylesheet that times transitions matches the element, RadiusWatchSheets gives it
         /// WatchProperty, and the transitions the pass started are decided here. The element takes no WatchClass, which
         /// would have it matched again.
@@ -285,6 +288,23 @@ namespace Velvet
             }
             Listen(element);
             Restyled(element);
+        }
+
+        /// <summary>
+        /// Has the style passes of an element the radius fit does not observe handed to <see cref="FollowRules"/>.
+        /// </summary>
+        internal static void FollowPasses(VisualElement element) => element.RegisterCallback(s_onStyled);
+
+        /// <summary>
+        /// <see cref="FollowPasses"/> for the input box of a field control, whose own rules an application's stylesheet can
+        /// time and which the control builds rather than Velvet.
+        /// </summary>
+        internal static void FollowInputBox(VisualElement element)
+        {
+            if (StyleInputBoxSurface.IsControl(element) && StyleInputBoxSurface.TryGetBox(element, out var box))
+            {
+                FollowPasses(box);
+            }
         }
 
         /// <summary>

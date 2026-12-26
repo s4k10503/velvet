@@ -36,6 +36,8 @@ namespace Velvet
         internal SelectionTextOverlay(TextElement input)
         {
             _input = input;
+            // With the drawing's, so that a property both of them switch does not land on one a frame ahead of the other.
+            StyleTransitionBehavior.FollowPasses(input);
             input.RegisterCallback<FocusInEvent>(OnFocusIn);
             input.RegisterCallback<FocusOutEvent>(OnFocusOut);
             input.RegisterCallback<GeometryChangedEvent>(OnInputGeometryChanged);
@@ -135,6 +137,7 @@ namespace Velvet
         {
             var drawing = new TextElement { pickingMode = PickingMode.Ignore };
             drawing.AddToClassList(ClassName);
+            StyleTransitionBehavior.FollowPasses(drawing);
             drawing.style.position = Position.Absolute;
             drawing.style.marginLeft = drawing.style.marginTop = drawing.style.marginRight = drawing.style.marginBottom = 0f;
             drawing.style.paddingLeft = drawing.style.paddingTop = drawing.style.paddingRight = drawing.style.paddingBottom = 0f;

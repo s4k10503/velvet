@@ -564,11 +564,11 @@ world-space panel's root, or a row a portal puts in its target.
 
 A transition a style pass starts, as a class change or a `Tween` swap does, is cancelled in that pass on an element
 Velvet gave a transition, through a `transition-*` or `duration-*` utility, a `duration-[…]` value or a `Tween`, on
-one Velvet created that a rule of a stylesheet of the application's gives a transition, and on one that has already
-run a transition under the element Velvet renders into. The frame that pass paints shows the
+one Velvet created, or the input box of a field it created, that a rule of a stylesheet of the application's gives a
+transition, and on one that has already run a transition under the element Velvet renders into. The frame that pass paints shows the
 new value, a child with no transition of its own that inherits the property, as one does `white-space`, takes it in
-the same pass, and no transition event is sent for it, as CSS sends none under `normal`. One an inline write starts is
-cancelled at the panel's next animation update, and so is the first one on an element the application or a control
+the same pass, and no transition event is sent for it, as CSS sends none under `normal`. Any other is cancelled at the
+panel's next animation update: one an inline write starts, for example, or the first one on an element the application
 built itself.
 
 UI Toolkit switches `visibility` and `background-position` partway through as well, where CSS transitions both under
