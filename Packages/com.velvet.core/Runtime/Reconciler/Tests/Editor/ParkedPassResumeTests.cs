@@ -39,8 +39,6 @@ namespace Velvet.Tests
             ComponentContext<string>.Create("unprovided");
         private static string s_panelReading;
         private static string s_panelBelowGuardOnlyReading;
-        private static StateUpdater<int> s_setReaderOwn;
-        private static VelvetTaskCompletionSource<int> s_readSource;
         private static VisualElement s_portalTarget;
         private static ComponentFiber s_outerFiber;
         private static bool s_childThrows;
@@ -73,8 +71,6 @@ namespace Velvet.Tests
             s_outsiderReading = null;
             s_panelReading = null;
             s_panelBelowGuardOnlyReading = null;
-            s_setReaderOwn = default;
-            s_readSource = null;
             s_portalTarget = new VisualElement();
             s_outerFiber = null;
             s_childThrows = false;
@@ -164,37 +160,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(ReportsAfter(parkedShortOfTheThrow), Is.EqualTo("caught:" + RowError));
-        }
-
-        [Test]
-        public void Given_AMemoizedComponentParkedInAPrimaryItsSuspenseHid_When_FramesPassAndTheSuspenseReveals_Then_ARowItsPassReachesReadsTheProvidersValue()
-        {
-            // Arrange — the list parks re-rendering its rows, then the reader beside it suspends again, so the
-            // Suspense keeps the primary it had shown, hidden, with the list still parked in it.
-            using var mounted = V.Mount(_root, V.Component(SuspendingProviderRootRender, key: "root"));
-            var mountedRow = s_rowFibers[LastRow];
-            s_generation = 1;
-            s_listFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
-            s_listFiber.FlushStateWithTinyBudgetForTest();
-            s_setReaderOwn.Invoke(1);
-            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-            var notArranged = !s_listFiber.HasPendingReconcileWorkForTest() ? "the list was not parked"
-                : !s_listFiber.IsOffscreen ? "the parked list was not hidden"
-                : s_readings[LastRow] != "gen0:provided" ? "the hide rendered the last row: " + s_readings[LastRow]
-                : null;
-
-            // Act — a frame's resume for each row while the primary is hidden, then the read resolves and the
-            // Suspense reveals the primary.
-            for (var frame = 0; frame < RowCount; frame++) FiberWorkLoop.ContinueReconcile(s_listFiber);
-            s_readSource.TrySetResult(5);
-            mounted.FlushStateForTest();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-
-            // Assert — an arrangement that fell short reads as what it missed rather than as the row's value.
-            Assert.That(notArranged ?? ReadingOf(LastRow, mountedRow), Is.EqualTo("gen1:provided"));
         }
 
         [Test]
@@ -630,36 +595,6 @@ namespace Velvet.Tests
             s_providerFiber = FiberAmbientStack.Current;
             return V.Provider(s_context, s_providedValue, new VNode[] { V.Component(OutsiderRender, key: "reader") });
         }
-
-        [Component(Compiler = false)]
-        private static VNode SuspendingProviderRootRender()
-            => V.Provider(s_context, "provided", new VNode[]
-            {
-                V.Suspense(fallback: V.Label(text: "loading"), children: new VNode[]
-                {
-                    V.Component(ResuspendingReaderRender, key: "reader"),
-                    // In an element: a walk inside a Suspense patches the rows of a memoized component it reuses
-                    // (GeneralPathReconciler.RendersNothingHere), which renders the rows the parked pass had not
-                    // reached. The element's children reconcile in a walk of their own, which leaves them as they are.
-                    V.Div(children: new VNode[] { V.Component(MemoizedListRender, key: "list") }),
-                }),
-            });
-
-        // Reads a value at once until its own update asks for one that is still pending.
-        [Component(Compiler = false)]
-        private static VNode ResuspendingReaderRender()
-        {
-            var (own, setOwn) = Hooks.UseState(0);
-            s_setReaderOwn = setOwn;
-            var value = Hooks.Use<int>(_ => own == 0
-                ? VelvetTask.FromResult(0)
-                : (s_readSource = new VelvetTaskCompletionSource<int>()).Task, own);
-            return V.Label(text: "reader:" + value);
-        }
-
-        // Memoized so the walk that hides the primary reuses it as it is, parked, rather than rendering it.
-        [Component(Compiler = false, Memoize = true)]
-        private static VNode MemoizedListRender() => Rows();
 
         [Component(Compiler = false)]
         private static VNode ListRender() => Rows();

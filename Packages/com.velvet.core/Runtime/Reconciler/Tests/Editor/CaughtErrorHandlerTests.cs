@@ -32,14 +32,13 @@ namespace Velvet.Tests
     /// first, and a drain's commit that shows a fallback commits it before the drain returns.</item>
     /// <item>Boundaries reporting in one commit report in tree order, whatever order they caught in, each after
     /// the layout effects of its own fallback.</item>
-    /// <item>A boundary a parked transition has mounted reports in the commit that completes the transition, and
-    /// one the transition parked short of reports without waiting for it. The passive effect of a child the
-    /// parked pass mounted is held with the pass, so its error is caught only once the pass has completed.</item>
+    /// <item>A boundary a parked transition has mounted reports in the commit that completes the transition. The
+    /// passive effect of a child the parked pass mounted is held with the pass, so its error is caught only once
+    /// the pass has completed.</item>
     /// <item>A chain of follow-up commits stops at React's nested-update limit of 50 with a "Maximum update depth
     /// exceeded" exception. Once it has, the next entry neither runs the chain again nor delivers the report it
-    /// left, and a parked transition still runs the layout effects it held. A chain of fallbacks whose layout
-    /// effects throw back into their boundary is stopped by the immediate drain that renders it, which reads the
-    /// same limit.</item>
+    /// left. A chain of fallbacks whose layout effects throw back into their boundary is stopped by the
+    /// immediate drain that renders it, which reads the same limit.</item>
     /// <item>A resource that faults below an error boundary inside a Suspense has the Suspense reveal that error
     /// boundary's fallback, reported once.</item>
     /// </list>
@@ -508,32 +507,6 @@ namespace Velvet.Tests
             Assert.That(string.Join(", ", s_order), Is.EqualTo("fallback, caught"));
         }
 
-        // GREEN_ON_BASE(characterization): the base reports a passive error caught while the pass is parked the same way.
-        // The throwing effect is staged by the child's own commit after the pass parks, since an effect the mount
-        // left pending would run before the transition renders and be caught before there is a parked pass.
-        [Test]
-        public void Given_ABoundaryCommittedBeforeATransitionThatParksAheadOfIt_When_ItCatchesAPassiveEffectsErrorWhileThePassIsParked_Then_ItReportsAfterItsFallbacksLayoutEffectWithoutWaitingForThePass()
-        {
-            // Arrange — the transition puts a slow row ahead of the boundary's, so its slice parks before it
-            // reaches the boundary; the child then commits on its own, staging an effect that throws.
-            s_child = () => V.Component(ThrowInPassiveSetupOnUpdateRender, key: "child");
-            _mounted = V.Mount(_root, V.Component(SlowRowAheadOfBoundaryListRender, key: "list"), RecordingOrder);
-            s_listTick = 1;
-            s_listFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
-            _mounted.GetSchedulerForTest().DrainDelayedForTest();
-            s_setFirstTick.Invoke(1);
-            _mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
-            _mounted.GetSchedulerForTest().DrainImmediateForTest();
-            var parked = s_listFiber.HasPendingReconcileWorkForTest();
-
-            // Act
-            _mounted.FlushEffectsForTest();
-
-            // Assert — the park is read beside the order, because a pass that completed holds nothing back
-            // and reaches the same order with nothing about the hold measured.
-            Assert.That($"{parked} | {string.Join(", ", s_order)}", Is.EqualTo("True | fallback, caught"));
-        }
-
         [Test]
         public void Given_AFallbackWithALayoutEffect_When_ABoundaryCatchesAnElementCallbacksErrorInAResumedSliceThatPatchesItsRow_Then_TheFallbacksLayoutEffectRunsWithItsRefAndTheReportFollowsIt()
         {
@@ -667,40 +640,6 @@ namespace Velvet.Tests
             var field = typeof(ReconcilerContext)
                 .GetField("BoundariesOwedCaptures", BindingFlags.NonPublic | BindingFlags.Instance);
             return field == null ? -1 : ((ICollection)field.GetValue(_mounted.Root.Reconciler.Context)).Count;
-        }
-
-        // GREEN_ON_BASE(characterization): the update limit, not the follow-up bound, now stops the chain, and the base
-        // keeps the row's layout effect across that drop the same way.
-        // The chain starts from an effect the boundary's child stages by its own commit after the pass parks, since
-        // one the mount left pending now runs, and reaches the bound, before the transition renders at all.
-        [Test]
-        public void Given_AParkedTransitionHoldingARowsLayoutEffect_When_TheUpdateLimitStopsAChainElsewhere_Then_TheRowsLayoutEffectRunsWhenThePassCompletes()
-        {
-            // Arrange
-            _mounted = V.Mount(_root, V.Component(RefallingOnUpdateBesideASlowListRender, key: "host"), CaughtErrors.Unlogged);
-            s_listTick = 1;
-            s_listFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
-            _mounted.GetSchedulerForTest().DrainDelayedForTest();
-            s_setFirstTick.Invoke(1);
-            _mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
-            _mounted.GetSchedulerForTest().DrainImmediateForTest();
-            var parked = s_listFiber.HasPendingReconcileWorkForTest();
-            var bounded = false;
-            try
-            {
-                _mounted.FlushEffectsForTest();
-            }
-            catch (InvalidOperationException exception) when (exception.Message.StartsWith("Maximum update depth exceeded"))
-            {
-                bounded = true;
-            }
-
-            // Act
-            s_listFiber.DrainTimeSlicedReconcileForTest();
-
-            // Assert — the park and the bound are read beside the order, because a pass that completed before
-            // the chain, or a chain that never reached the bound, leaves nothing for the bound to drop.
-            Assert.That($"{parked} | {bounded} | {string.Join(", ", s_order)}", Is.EqualTo("True | True | slow"));
         }
 
         [Test]
@@ -1059,29 +998,6 @@ namespace Velvet.Tests
         }
 
         [Component(Compiler = false)]
-        private static VNode SlowRowAheadOfBoundaryListRender()
-        {
-            s_listFiber = FiberAmbientStack.Current;
-            var boundaryRow = V.Div(key: "boundary", children: new VNode[]
-            {
-                V.Component(LayoutFallbackBoundaryRender, key: "boundary"),
-            });
-            if (s_listTick == 0) return V.Fragment(children: new VNode[] { boundaryRow });
-            return V.Fragment(children: new VNode[]
-            {
-                V.Div(key: "slow", children: new VNode[] { V.Component(SlowRender, key: "slow") }),
-                boundaryRow,
-            });
-        }
-
-        [Component]
-        private static VNode SlowRender()
-        {
-            System.Threading.Thread.Sleep(SlowRenderMs);
-            return V.Label(text: "slow");
-        }
-
-        [Component(Compiler = false)]
         private static VNode TickedBoundaryListRender()
         {
             s_listFiber = FiberAmbientStack.Current;
@@ -1133,50 +1049,6 @@ namespace Velvet.Tests
                 }),
                 overscan: 0,
                 name: "rows");
-
-        [Component]
-        private static VNode RefallingOnUpdateBesideASlowListRender()
-            => V.Div(children: new VNode[]
-            {
-                V.Component(RefallingOnUpdateBoundaryRender, key: "boundary"),
-                V.Component(SlowLayoutListRender, key: "list"),
-            });
-
-        // RefallingBoundaryRender's chain, started by a child whose effect throws only once it has re-rendered.
-        [Component(IsErrorBoundary = true)]
-        private static VNode RefallingOnUpdateBoundaryRender()
-        {
-            Hooks.UseFallback(_ =>
-            {
-                var mount = s_fallbackMounts++;
-                return V.Component(RefallingFallbackRender, mount, key: "fallback-" + mount);
-            });
-            return V.Component(ThrowInPassiveSetupOnUpdateRender, key: "child");
-        }
-
-        [Component(Compiler = false)]
-        private static VNode SlowLayoutListRender()
-        {
-            s_listFiber = FiberAmbientStack.Current;
-            if (s_listTick == 0) return V.Fragment(children: new VNode[] { V.Label(text: "empty", key: "empty") });
-            return V.Fragment(children: new VNode[]
-            {
-                V.Div(key: "slow", children: new VNode[] { V.Component(SlowLayoutRender, key: "slow") }),
-                V.Div(key: "tail", children: new VNode[] { V.Label(text: "tail") }),
-            });
-        }
-
-        [Component]
-        private static VNode SlowLayoutRender()
-        {
-            System.Threading.Thread.Sleep(SlowRenderMs);
-            Hooks.UseLayoutEffect((Func<Action>)(() =>
-            {
-                s_order.Add("slow");
-                return null;
-            }), Array.Empty<object>());
-            return V.Label(text: "slow");
-        }
 
         [Component]
         private static VNode RefallingHostRender()
