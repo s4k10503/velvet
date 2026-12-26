@@ -67,7 +67,7 @@ code carries the state across. A component's output is computed from the state, 
 away. The rest of what they are good at still applies.
 
 <details>
-<summary><b>What each part becomes, what to keep, and where Rx fits</b></summary>
+<summary><b>What each part becomes, and Rx with it</b></summary>
 
 | Today | In Velvet |
 |---|---|
@@ -79,10 +79,7 @@ stores, where they can be tested without a UI.
 
 **Rx is a library rather than a pattern**, and it can do the carrying in both MVP and MVVM: the UI
 subscribes to a value and disposes of the subscription later. `UseState` and `UseStore` cover that
-use, and `UseStore` unsubscribes when the component unmounts. A stream you already have can still feed
-a component: bring its result back on the main thread, then write it to a store, or keep the latest
-value and read that with `UseSyncExternalStore`
-([External stores](Packages/com.velvet.core/Documentation~/react-migration.md#external-stores)).
+use, and `UseStore` unsubscribes when the component unmounts.
 
 </details>
 
