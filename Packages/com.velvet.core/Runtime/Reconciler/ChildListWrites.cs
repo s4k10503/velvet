@@ -1517,13 +1517,13 @@ namespace Velvet
 
         internal static void TornDown(VisualElement row) => s_current?.AwaitingTeardown.Remove(row);
 
-        // Whether a recorded deletion takes element down, or something that holds it.
-        internal static bool AwaitsTeardown(VisualElement element)
+        // Whether a write the open pass recorded takes element, or something that holds it, out of the tree.
+        internal static bool IsTakenOut(VisualElement element)
         {
-            if (s_current is not { AwaitingTeardown: { Count: > 0 } awaiting }) return false;
+            if (s_current is not { Recording: true } pass) return false;
             for (var at = element; at != null; at = ParentOf(at))
             {
-                if (awaiting.Contains(at)) return true;
+                if (pass.PendingParent.TryGetValue(at, out var parent) && parent == null) return true;
             }
             return false;
         }

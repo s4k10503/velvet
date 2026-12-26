@@ -549,7 +549,7 @@ namespace Velvet
                 {
                     // Rows rendered for a list that is disposed, or that the pass has deleted, would be released
                     // unseen, their bodies run for nothing.
-                    if (_isDisposed || ChildListWrites.AwaitsTeardown(_scrollView))
+                    if (_isDisposed || ChildListWrites.IsTakenOut(_scrollView))
                     {
                         break;
                     }

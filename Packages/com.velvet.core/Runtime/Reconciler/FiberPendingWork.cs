@@ -19,7 +19,7 @@ namespace Velvet
             _ => true,
         };
 
-        // A mounted fiber with no render behind it is one whose first render suspended, which has no output to skip to.
+        // A mounted fiber with no render behind it has no output to skip to.
         internal static bool IsPendingItself(ComponentFiber fiber)
             => fiber.IsDirty || fiber.RenderOwed || (fiber.IsMounted && fiber.RenderCount == 0) || HasOwn(fiber);
 

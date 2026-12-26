@@ -3328,7 +3328,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_ABoundaryAboveASuspenseOwnerCatchingAnElementCallbackErrorInAPrimaryThatStaysPending_When_ThatRenderCommits_Then_TheCatchIsReported()
         {
-            // Arrange — the primary holds a memoized reader that bails while its read is still pending
+            // Arrange — the element whose callback throws is built ahead of the reader still waiting
             var reports = 0;
             using var mounted = V.Mount(_root, V.Div(children: new VNode[] { V.Component(OuterCatchBoundaryRender, key: "outer") }),
                 new MountOptions { OnCaughtError = (_, _) => reports++ });
@@ -3345,14 +3345,6 @@ namespace Velvet.Tests
         private static Action<int> s_setOuterCatchTick;
         private static int s_outerCatchFactoryRuns;
 
-        // Memoized with no props, so the update reaches it without rendering it again, its read still pending.
-        [Component(Compiler = false, Memoize = true)]
-        private static VNode MemoPendingRender()
-        {
-            var value = Hooks.Use<int>(_ => new VelvetTaskCompletionSource<int>().Task, "memo-pending");
-            return V.Label(text: "value " + value);
-        }
-
         // Its own update is the pass, so the boundary above it takes the callback's error on the aborting path.
         [Component(Compiler = false)]
         private static VNode OuterCatchHostRender()
@@ -3363,8 +3355,8 @@ namespace Velvet.Tests
                 fallback: V.Label(text: "loading"),
                 children: new VNode[]
                 {
-                    V.Component(MemoPendingRender, key: "pending"),
                     tick == 0 ? null : V.Component(CallbackThrowingRender, key: "callback"),
+                    V.Component(InsidePendingReaderRender, key: "pending"),
                 });
         }
 
