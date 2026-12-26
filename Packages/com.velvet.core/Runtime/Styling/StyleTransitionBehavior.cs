@@ -296,8 +296,8 @@ namespace Velvet
         internal static void FollowPasses(VisualElement element) => element.RegisterCallback(s_onStyled);
 
         /// <summary>
-        /// <see cref="FollowPasses"/> for the input box of a field control, whose own rules an application's stylesheet can
-        /// time and which the control builds rather than Velvet.
+        /// <see cref="FollowPasses"/> for the input box of a field, whose own rules an application's stylesheet can time and
+        /// which the control builds rather than Velvet.
         /// </summary>
         internal static void FollowInputBox(VisualElement element)
         {
@@ -307,8 +307,22 @@ namespace Velvet
             }
         }
 
+        // Read in the hierarchy, since a radio group's own children go into its box.
         private static VisualElement? InputBoxOf(VisualElement element)
-            => StyleInputBoxSurface.IsControl(element) && StyleInputBoxSurface.TryGetBox(element, out var box) ? box : null;
+        {
+            if (!element.ClassListContains(BaseField<bool>.ussClassName))
+            {
+                return null;
+            }
+            for (var i = 0; i < element.hierarchy.childCount; i++)
+            {
+                if (element.hierarchy[i].ClassListContains(BaseField<bool>.inputUssClassName))
+                {
+                    return element.hierarchy[i];
+                }
+            }
+            return null;
+        }
 
         /// <summary>
         /// The element is torn down (FiberElementCleaner), its field's input box with it, so a pooled element carries

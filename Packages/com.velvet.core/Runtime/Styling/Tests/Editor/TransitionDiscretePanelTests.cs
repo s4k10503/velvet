@@ -789,16 +789,30 @@ namespace Velvet.Tests
             Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void Given_AFieldWhoseInputBoxOnlyAnApplicationRuleTimes_When_TheBoxesJustifyContentFirstChanges_Then_TheStylePassThatRestylesItLandsTheNewValue(bool dropdown)
+        private static VNode AppField(string kind) => kind switch
+        {
+            "text" => V.TextField(name: "field", className: "app-field"),
+            "dropdown" => V.DropdownField(name: "field", className: "app-field"),
+            "toggle" => V.Toggle(name: "field", className: "app-field"),
+            "slider" => V.Slider(name: "field", className: "app-field"),
+            "radio" => V.RadioButton(name: "field", className: "app-field"),
+            _ => V.RadioButtonGroup(name: "field", className: "app-field"),
+        };
+
+        [TestCase("text")]
+        [TestCase("dropdown")]
+        [TestCase("toggle")]
+        [TestCase("slider")]
+        [TestCase("radio")]
+        [TestCase("radio-group")]
+        public void Given_AFieldWhoseInputBoxOnlyAnApplicationRuleTimes_When_TheBoxesJustifyContentFirstChanges_Then_TheStylePassThatRestylesItLandsTheNewValue(string kind)
         {
             // Arrange
             AttachSheet(".app-field > .unity-base-field__input { justify-content: flex-start; opacity: 1;"
                 + " transition-property: justify-content, opacity; transition-duration: 1s; }"
                 + " .app-field.app-end > .unity-base-field__input { justify-content: flex-end; opacity: 0; }");
             var root = NewRoot();
-            Mount(root, dropdown ? V.DropdownField(name: "field", className: "app-field") : V.TextField(name: "field", className: "app-field"));
+            Mount(root, AppField(kind));
             var field = root.Q<VisualElement>("field");
             var box = Attached(field.Q<VisualElement>(className: StyleChildVariantClass.InputBoxClass));
             field.AddToClassList("app-end");
