@@ -495,10 +495,7 @@ namespace Velvet.Tests
             Assert.That(notArranged ?? s_orderedRowReadings[2], Is.EqualTo("2v1"));
         }
 
-        // GREEN_ON_BASE(characterization): with no stamp the base takes the first branch the key matches, which is
-        // the reader's own row here. Comparing the row's slot in the panel while its pass is parked reddens the
-        // patched row's case.
-        [TestCase(1, "rowB", "Bv11")]
+        [TestCase(1, "rowB", "Bv01")]
         [TestCase(0, "rowA", "Av01")]
         public void Given_OneHoistedReaderNodeInTwoRowsParkedMidReorder_When_OneRowsReaderRendersAlone_Then_ItReadsItsRowsValue(
             int reader, string row, string expected)
@@ -523,9 +520,10 @@ namespace Velvet.Tests
                 : patched != "A0,B0,B1" ? "the rows patched were " + patched
                 : null;
 
-            // Act
+            // Act — an urgent render, which discards the parked pass and reads the committed rows.
             s_readerSetters[reader].Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert — the row's own reader label, the other row's reader being free to render in the same flush; an
             // arrangement that fell short reads as what it missed.
@@ -554,9 +552,10 @@ namespace Velvet.Tests
             // Arrange
             using var mounted = ParkKeptRows(removeARowAhead: true, out var notArranged);
 
-            // Act
+            // Act — an urgent render, which discards the parked pass and reads the committed rows.
             s_readerSetters[1].Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
             Assert.That(notArranged ?? _root.Q("rowB").Query<Label>().ToList()[1].text, Is.EqualTo("Bv01"));
@@ -576,8 +575,7 @@ namespace Velvet.Tests
             s_orderTurn = 1;
             s_orderedRowsFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             s_orderedRowsFiber.FlushStateWithTinyBudgetForTest();
-            for (var slice = 0; slice < 100 && !(removeARowAhead ? _root.Q("rowX") == null
-                     : s_patchedRows.Contains("C1")); slice++)
+            for (var slice = 0; slice < 100 && !s_patchedRows.Contains("C1"); slice++)
             {
                 FiberWorkLoop.ContinueReconcile(s_orderedRowsFiber);
             }

@@ -254,7 +254,7 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base resumes a parked pass from the panel scheduler. Drop
         // `ScheduleParkedPassResume(fiber);` and the tick has nothing to run.
         [Test]
-        public void Given_AParkedTransitionPassOnAPanel_When_ThePanelSchedulerTicks_Then_TheResumeCommitsMoreOfTheList()
+        public void Given_AParkedTransitionPassOnAPanel_When_ThePanelSchedulerTicks_Then_TheResumesCommitTheList()
         {
             // Arrange
             using var host = new HeadlessEditorPanelHost();
@@ -266,13 +266,12 @@ namespace Velvet.Tests
             s_flatListCount = 400;
             fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             fiber.FlushStateWithTinyBudgetForTest();
-            var committedWhenParked = host.Root.childCount;
 
             // Act
-            EditorPanelTestHelpers.DriveSchedulerOnce(host.Panel);
+            DriveTheSchedulerUntilTheCommit(host, fiber);
 
             // Assert
-            Assert.That(host.Root.childCount, Is.GreaterThan(committedWhenParked));
+            Assert.That(host.Root.childCount, Is.EqualTo(400));
         }
 
         // GREEN_ON_BASE(characterization): the base schedules the next slice when a resume leaves work pending. Drop
@@ -280,7 +279,7 @@ namespace Velvet.Tests
         // slice run by hand stands in for the one the parked pass's own registration would have run, so the case
         // does not also depend on that registration.
         [Test]
-        public void Given_ResumeSlicesThatLeftWorkPending_When_ThePanelSchedulerTicks_Then_TheNextSliceCommitsMoreOfTheList()
+        public void Given_ResumeSlicesThatLeftWorkPending_When_ThePanelSchedulerTicks_Then_TheNextSlicesCommitTheList()
         {
             // Arrange
             using var host = new HeadlessEditorPanelHost();
@@ -292,13 +291,21 @@ namespace Velvet.Tests
             fiber.FlushStateWithTinyBudgetForTest();
             EditorPanelTestHelpers.DriveSchedulerOnce(host.Panel);
             FiberWorkLoop.ContinueReconcile(fiber);
-            var committedBeforeTheTick = host.Root.childCount;
 
             // Act
-            EditorPanelTestHelpers.DriveSchedulerOnce(host.Panel);
+            DriveTheSchedulerUntilTheCommit(host, fiber);
 
             // Assert
-            Assert.That(host.Root.childCount, Is.GreaterThan(committedBeforeTheTick));
+            Assert.That(host.Root.childCount, Is.EqualTo(400));
+        }
+
+        // The bound ends a run whose slices stop being scheduled, which the assertion then reads as uncommitted.
+        private static void DriveTheSchedulerUntilTheCommit(HeadlessEditorPanelHost host, ComponentFiber fiber)
+        {
+            for (var tick = 0; tick < 1000 && fiber.HasPendingReconcileWorkForTest(); tick++)
+            {
+                EditorPanelTestHelpers.DriveSchedulerOnce(host.Panel);
+            }
         }
 
         #endregion
@@ -1283,7 +1290,8 @@ namespace Velvet.Tests
 
             // Act — the last row re-renders on its own before the resume.
             s_parkBumps[target].Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert — a list that did not park, or a row that did not re-render and so still holds what its last
             // render read, reads as null, which no row's Provider value equals.

@@ -4117,6 +4117,11 @@ namespace Velvet
                 else
                     RetirePresenceState((key.Boundary, key.Parent, key.Position));
             }
+            DropBoundaryReproductions();
+        }
+
+        internal void DropBoundaryReproductions()
+        {
             // MUTANT_SURVIVES(equivalent): EndBoundaryReproductionScope truncates each scope in a finally, so the list is already empty before this clear runs.
             _boundaryReproduced.Clear();
             _boundaryRetirable.Clear();

@@ -475,7 +475,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_APassParkedWithARefChangeQueued_When_AnUnrelatedPassEndsOnTheSameContext_Then_TheOldRefIsStillInstalled()
+        public void Given_APassParkedWithARefChangeQueued_When_AnUnrelatedPassRunsOnTheSameContext_Then_TheParkedRefChangeCommitsFirst()
         {
             // Arrange — sliced up to the boundary where the leaf's new setup is queued.
             var before = RetrackedListOf("before");
@@ -499,7 +499,8 @@ namespace Velvet.Tests
 
             // Assert — the window is read beside the log, because a pass that finished before the sibling
             // ran reads a log of its own with nothing about the parked entry measured.
-            Assert.That((parkedWithASetupQueued, string.Join(",", s_log)), Is.EqualTo((true, "")));
+            Assert.That((parkedWithASetupQueued, string.Join(",", s_log)),
+                Is.EqualTo((true, "detach:before,attach:after")));
         }
 
         [Test]

@@ -121,7 +121,7 @@ namespace Velvet.Tests
         #region Park and resume
 
         [Test]
-        public void Given_ExceededBudget_When_Reconciled_Then_AtLeastOneNodeCommittedImmediately()
+        public void Given_ExceededBudget_When_Reconciled_Then_NothingIsCommittedBeforeThePassCompletes()
         {
             // Arrange
             var newChildren = BuildLabelArray(100);
@@ -130,7 +130,8 @@ namespace Velvet.Tests
             _reconciler.Reconcile(_root, Array.Empty<VNode>(), newChildren, frameBudgetMs: 0.001);
 
             // Assert
-            Assert.That(_root.childCount, Is.GreaterThan(0), "A parked diff commits at least one node before yielding");
+            Assert.That(_reconciler.HasPendingWork ? _root.childCount : -1, Is.Zero,
+                "A parked diff shows nothing until it has rendered the whole list");
         }
 
         [Test]
