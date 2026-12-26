@@ -78,14 +78,12 @@ screen still belong in plain C# classes and stores.
 
 ### Why Velvet — who it's for
 
-If building Unity UI by imperatively wiring up `VisualElement`s feels like fighting state/UI
-desync bugs, Velvet is for you:
+Velvet is for you if you are one of these:
 
 - **Web / React developers**: write Unity UI with near-zero learning cost — your React mental model
   (components, hooks, props, context, a Zustand-style store) transfers directly.
 - **Anyone tired of state/UI desync**: "UI is a pure function of state" structurally removes a whole
-  *class* of bugs — you describe the target UI for a given state and the reconciler makes the tree
-  match, instead of hand-patching elements on every change.
+  *class* of bugs, because the reconciler makes the tree match the state.
 - **Anyone burned by CSS rot**: utility-first styling means no USS to author — no class-name,
   scoping, or specificity-cascade problems to manage.
 - **Anyone assembling the rest by hand**: routing, enter and exit animation, cached queries and
@@ -100,8 +98,8 @@ Velvet mounts onto any `VisualElement`, so you can adopt it one screen at a time
 
 ## Requirements
 
-**Unity 6000.3.23f1 (Unity 6.3 LTS) or newer**, the version Velvet is developed and validated on. The
-Unity Package Manager resolves the package's own dependencies (`com.unity.addressables` and
+**Unity 6000.3.23f1 (Unity 6.3 LTS) or newer.** Velvet is developed and validated on 6000.3.23f1. The
+Unity Package Manager resolves the registry dependencies (`com.unity.addressables` and
 `com.unity.nuget.mono-cecil`).
 
 ## Installation
@@ -176,7 +174,7 @@ differences, scheduling work by lane-based priority.
 | **Styling** | Tailwind-style utility classes, with no USS file per component: `w-[120px]`, `hover:`, `dark:`, `md:`, `group-`, `@container` | [Styling](Packages/com.velvet.core/Documentation~/react-migration.md#4-styling-mapping), [variants](Packages/com.velvet.core/Documentation~/styling-variants.md) |
 | **Animation** | `V.Motion` and `V.AnimatePresence`, modeled on Framer Motion: enter, exit, gestures and springs | [Motion](Packages/com.velvet.core/Documentation~/motion.md) |
 | **Routing** | React Router's data router, with loaders and navigation blocking | [Routing](Packages/com.velvet.core/Documentation~/routing.md) |
-| **Memoization** | Components are memoized automatically at compile time, as the React Compiler does | [Memoization](Packages/com.velvet.core/Documentation~/memoization.md) |
+| **Memoization** | Each `[Component]` method is memoized automatically at compile time, the way the React Compiler does it | [Memoization](Packages/com.velvet.core/Documentation~/memoization.md) |
 
 Drag and drop, focus, portals, virtual lists, particles and the rest are in the
 [documentation index](Packages/com.velvet.core/Documentation~/README.md).
@@ -200,10 +198,9 @@ See [react-migration.md §2](Packages/com.velvet.core/Documentation~/react-migra
 
 ## Design philosophy
 
-"Names match but behaviour does not" is treated as a trap to avoid: any drift from React is resolved
-toward React, unless a C# or Unity constraint, type safety or GC allocation clearly justifies it. See
-the [package README](Packages/com.velvet.core/README.md#design-philosophy) for the full rationale and
-what Velvet intentionally does not do.
+"Names match but behaviour does not" is treated as a trap to avoid: drift is resolved toward React.
+See the [package README](Packages/com.velvet.core/README.md#design-philosophy) for the full rationale,
+when Velvet does deviate, and what it intentionally does not do.
 
 ## Documentation
 
