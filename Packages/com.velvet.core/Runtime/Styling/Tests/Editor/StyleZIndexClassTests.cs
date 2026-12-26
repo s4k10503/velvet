@@ -62,24 +62,21 @@ namespace Velvet.Tests
             Assert.That((ok, (int?)z), Is.EqualTo((true, (int?)0)));
         }
 
-        [Test]
-        public void Given_ZFifty_When_Parsed_Then_ItResolvesToFifty()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("z-50", 50, TestName = "Given_ZFifty_When_Parsed_Then_ItResolvesToFifty")]
+        [TestCase("z-30", 30, TestName = "Given_AMidScaleNamedLevel_When_Parsed_Then_ItResolvesToThatLevel")]
+        [TestCase("z-[999]", 999, TestName = "Given_APositiveArbitraryBracketValue_When_Parsed_Then_ItResolvesToThatInteger")]
+        [TestCase("!z-10", 10, TestName = "Given_ALeadingImportantBangOnANamedLevel_When_Parsed_Then_ItResolvesTheSameLevel")]
+        [TestCase("z-10!", 10, TestName = "Given_ATrailingImportantBangOnANamedLevel_When_Parsed_Then_ItResolvesTheSameLevel")]
+        [TestCase("!z-[5]", 5, TestName = "Given_ALeadingImportantBangOnAnArbitraryBracketValue_When_Parsed_Then_ItResolvesTheBracketInteger")]
+        [TestCase("z-[5]!", 5, TestName = "Given_ATrailingImportantBangOnAnArbitraryBracketValue_When_Parsed_Then_ItResolvesTheBracketInteger")]
+        public void Given_AZClass_When_Parsed_Then_ItResolvesToItsLevel(string className, int level)
         {
             // Arrange / Act
-            StyleZIndexClass.TryParse("z-50", out var z);
+            StyleZIndexClass.TryParse(className, out var z);
 
             // Assert
-            Assert.That(z, Is.EqualTo(50));
-        }
-
-        [Test]
-        public void Given_AMidScaleNamedLevel_When_Parsed_Then_ItResolvesToThatLevel()
-        {
-            // Arrange / Act
-            StyleZIndexClass.TryParse("z-30", out var z);
-
-            // Assert
-            Assert.That(z, Is.EqualTo(30));
+            Assert.That(z, Is.EqualTo(level));
         }
 
         [Test]
@@ -93,16 +90,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_APositiveArbitraryBracketValue_When_Parsed_Then_ItResolvesToThatInteger()
-        {
-            // Arrange / Act
-            StyleZIndexClass.TryParse("z-[999]", out var z);
-
-            // Assert
-            Assert.That(z, Is.EqualTo(999));
-        }
-
-        [Test]
         public void Given_ANegativeArbitraryBracketValue_When_Parsed_Then_ItResolvesToTheNegativeInteger()
         {
             // Arrange / Act
@@ -112,11 +99,16 @@ namespace Velvet.Tests
             Assert.That(z, Is.EqualTo(-5));
         }
 
-        [Test]
-        public void Given_ANonIntegerBracketValue_When_Parsed_Then_ItIsRejected()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("z-[abc]", TestName = "Given_ANonIntegerBracketValue_When_Parsed_Then_ItIsRejected")]
+        // "z-boost" passes the cheap prefix scan but is not a real z utility.
+        [TestCase("z-boost", TestName = "Given_AUserClassThatMerelyStartsWithZDash_When_Parsed_Then_ItIsRejected")]
+        // StripImportant leaves a bang after the leading dash in place, so this stays rejected.
+        [TestCase("-!z-10", TestName = "Given_ANegatedTokenWithAnEmbeddedBang_When_Parsed_Then_ItIsRejected")]
+        public void Given_ATokenThatNamesNoLevel_When_Parsed_Then_ItIsRejected(string className)
         {
             // Arrange / Act
-            var ok = StyleZIndexClass.TryParse("z-[abc]", out _);
+            var ok = StyleZIndexClass.TryParse(className, out _);
 
             // Assert
             Assert.That(ok, Is.False);
@@ -201,11 +193,16 @@ namespace Velvet.Tests
             Assert.That((ok, z), Is.EqualTo((true, (int?)null)));
         }
 
-        [Test]
-        public void Given_ANamedLevelFollowedByZAuto_When_Extracted_Then_NoZValueIsFound()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("!z-auto", "z-10", TestName = "Given_AnImportantZAutoBeforeALaterPlainLevel_When_Extracted_Then_NoZValueIsFound")]
+        // Tailwind's z-auto resets z-index to auto, so the element is left unstacked.
+        [TestCase("z-10", "z-auto", TestName = "Given_ANamedLevelFollowedByZAuto_When_Extracted_Then_NoZValueIsFound")]
+        // Every z-looking token in the list fails to parse.
+        [TestCase("flex", "z-boost", TestName = "Given_OnlyAnUnparseableZLookingToken_When_Extracted_Then_NoZValueIsFound")]
+        public void Given_AListThatResolvesToNoLevel_When_Extracted_Then_NoZValueIsFound(string first, string second)
         {
-            // Arrange — Tailwind's z-auto resets z-index to auto, so the element is left unstacked.
-            var classes = new[] { "z-10", "z-auto" };
+            // Arrange
+            var classes = new[] { first, second };
 
             // Act
             var found = StyleZIndexClass.TryExtract(classes, out _);
@@ -214,79 +211,21 @@ namespace Velvet.Tests
             Assert.That(found, Is.False);
         }
 
-        [Test]
-        public void Given_AnImportantZAutoBeforeALaterPlainLevel_When_Extracted_Then_NoZValueIsFound()
+        // GREEN_ON_BASE(refactor): the rows are cases these methods already ran, with the same literals.
+        [TestCase("!z-10", 10, TestName = "Given_ALeadingImportantZClassBeforeALaterPlainOne_When_Extracted_Then_TheImportantOneWins")]
+        // CSS cascade: later classes win.
+        [TestCase("z-10", 40, TestName = "Given_TwoZClassesInCascadeOrder_When_Extracted_Then_TheLaterClassWins")]
+        [TestCase("z-[5]!", 5, TestName = "Given_ATrailingImportantArbitraryZClassBeforeALaterPlainOne_When_Extracted_Then_TheImportantOneWins")]
+        public void Given_AZClassBeforeALaterPlainOne_When_Extracted_Then_TheImportantOrElseTheLaterWins(string first, int level)
         {
             // Arrange
-            var classes = new[] { "!z-auto", "z-10" };
-
-            // Act
-            var found = StyleZIndexClass.TryExtract(classes, out _);
-
-            // Assert
-            Assert.That(found, Is.False);
-        }
-
-        [Test]
-        public void Given_AUserClassThatMerelyStartsWithZDash_When_Parsed_Then_ItIsRejected()
-        {
-            // Arrange — "z-boost" passes the cheap prefix scan but is not a real z utility.
-            var ok = StyleZIndexClass.TryParse("z-boost", out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
-        }
-
-        [Test]
-        public void Given_TwoZClassesInCascadeOrder_When_Extracted_Then_TheLaterClassWins()
-        {
-            // Arrange — CSS cascade: later classes win.
-            var classes = new[] { "z-10", "z-40" };
+            var classes = new[] { first, "z-40" };
 
             // Act
             StyleZIndexClass.TryExtract(classes, out var z);
 
             // Assert
-            Assert.That(z, Is.EqualTo(40));
-        }
-
-        [Test]
-        public void Given_ALeadingImportantZClassBeforeALaterPlainOne_When_Extracted_Then_TheImportantOneWins()
-        {
-            // Arrange
-            var classes = new[] { "!z-10", "z-40" };
-
-            // Act
-            StyleZIndexClass.TryExtract(classes, out var z);
-
-            // Assert
-            Assert.That(z, Is.EqualTo(10));
-        }
-
-        [Test]
-        public void Given_ATrailingImportantArbitraryZClassBeforeALaterPlainOne_When_Extracted_Then_TheImportantOneWins()
-        {
-            // Arrange
-            var classes = new[] { "z-[5]!", "z-40" };
-
-            // Act
-            StyleZIndexClass.TryExtract(classes, out var z);
-
-            // Assert
-            Assert.That(z, Is.EqualTo(5));
-        }
-
-        [Test]
-        public void Given_OnlyAnUnparseableZLookingToken_When_Extracted_Then_NoZValueIsFound()
-        {
-            // Arrange — every z-looking token in the list fails to parse.
-            var classes = new[] { "flex", "z-boost" };
-
-            // Act
-            var found = StyleZIndexClass.TryExtract(classes, out _);
-
-            // Assert
-            Assert.That(found, Is.False);
+            Assert.That(z, Is.EqualTo(level));
         }
 
         [Test]
@@ -300,56 +239,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(has, Is.True);
-        }
-
-        [Test]
-        public void Given_ALeadingImportantBangOnANamedLevel_When_Parsed_Then_ItResolvesTheSameLevel()
-        {
-            // Arrange / Act
-            StyleZIndexClass.TryParse("!z-10", out var z);
-
-            // Assert
-            Assert.That(z, Is.EqualTo(10));
-        }
-
-        [Test]
-        public void Given_ATrailingImportantBangOnANamedLevel_When_Parsed_Then_ItResolvesTheSameLevel()
-        {
-            // Arrange / Act
-            StyleZIndexClass.TryParse("z-10!", out var z);
-
-            // Assert
-            Assert.That(z, Is.EqualTo(10));
-        }
-
-        [Test]
-        public void Given_ALeadingImportantBangOnAnArbitraryBracketValue_When_Parsed_Then_ItResolvesTheBracketInteger()
-        {
-            // Arrange / Act
-            StyleZIndexClass.TryParse("!z-[5]", out var z);
-
-            // Assert
-            Assert.That(z, Is.EqualTo(5));
-        }
-
-        [Test]
-        public void Given_ATrailingImportantBangOnAnArbitraryBracketValue_When_Parsed_Then_ItResolvesTheBracketInteger()
-        {
-            // Arrange / Act
-            StyleZIndexClass.TryParse("z-[5]!", out var z);
-
-            // Assert
-            Assert.That(z, Is.EqualTo(5));
-        }
-
-        [Test]
-        public void Given_ANegatedTokenWithAnEmbeddedBang_When_Parsed_Then_ItIsRejected()
-        {
-            // Arrange / Act — StripImportant leaves a bang after the leading dash in place, so this stays rejected.
-            var ok = StyleZIndexClass.TryParse("-!z-10", out _);
-
-            // Assert
-            Assert.That(ok, Is.False);
         }
     }
 }
