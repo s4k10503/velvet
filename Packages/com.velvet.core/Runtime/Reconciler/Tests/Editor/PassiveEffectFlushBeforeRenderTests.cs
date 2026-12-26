@@ -981,8 +981,8 @@ namespace Velvet.Tests
             s_resumeListFiber.DrainTimeSlicedReconcileForTest();
             _mounted.GetSchedulerForTest().DrainDelayedForTest();
 
-            // Assert
-            Assert.That(s_log.Count > 0 && s_log.Contains("render:late") ? s_log[0] : null,
+            // Assert — what follows the effect; null where the list never rendered.
+            Assert.That(s_log.Count > 1 && s_log.Contains("render:late") ? s_log[1] : null,
                 Is.EqualTo("render:starter:True"));
         }
 
