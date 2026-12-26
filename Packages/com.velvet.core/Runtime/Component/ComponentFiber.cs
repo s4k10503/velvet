@@ -974,17 +974,7 @@ namespace Velvet
         /// reached instead through the parent index (ComponentRegistry.DisposeInlineFibersOwnedByPortal owns
         /// which is which).
         /// </summary>
-        internal UnityEngine.UIElements.VisualElement? OwningPortalPlaceholder
-        {
-            get => _owningPortalPlaceholder;
-            set
-            {
-                Reconciler?.Context.Pass.Journal.RecordTrees(this);
-                _owningPortalPlaceholder = value;
-            }
-        }
-
-        private UnityEngine.UIElements.VisualElement? _owningPortalPlaceholder;
+        internal UnityEngine.UIElements.VisualElement? OwningPortalPlaceholder { get; set; }
 
         // The presence and key of the AnimatePresence child this fiber was last expanded inside. A presence this
         // fiber, or a fiber below it, first mounts in a render of its own has no emission of that child around

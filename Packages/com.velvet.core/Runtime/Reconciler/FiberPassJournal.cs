@@ -32,9 +32,8 @@ namespace Velvet
         }
     }
 
-    // What a fiber held in its previous and pending old trees and its Portal stamp.
-    internal readonly record struct FiberTrees(
-        VNode?[]? Previous, VNode?[]? PendingOld, UnityEngine.UIElements.VisualElement? OwningPortal);
+    // What a fiber held in its previous and pending old trees.
+    internal readonly record struct FiberTrees(VNode?[]? Previous, VNode?[]? PendingOld);
 
     // What a fiber held in the Suspense and offscreen marks, the fallback flags, the output a reconcile is writing,
     // the presence it sits in, the discarded-mount flag and the marks of work waiting. Kept as a unit, as FiberInputs
@@ -115,13 +114,13 @@ namespace Velvet
         private int _indexed;
         private readonly List<SubsumedRender> _subsumed = new();
         // What each fiber and tenancy held before the pass first wrote it. The write sites are the setters of
-        // ComponentFiber.MountSlotStart, MountSlotCount, PreviousTree, PendingOldTree, OwningPortalPlaceholder and
+        // ComponentFiber.MountSlotStart, MountSlotCount, PreviousTree, PendingOldTree and
         // the members of FiberBoundaryState, and of InlineTenancy.ShiftedRows, so a new write site of one of those
         // members is journaled with the rest; a new member is not. Rollback reads them, Abandon does not, and Close
         // discards them.
         private readonly Dictionary<ComponentFiber, (int Start, int Count)> _slots = new();
         private readonly Dictionary<InlineTenancy, int> _shiftedRows = new();
-        // The trees and the Portal stamp of a fiber are kept together: a write to any of the three records all of them.
+        // The two trees of a fiber are kept together: a write to either records both.
         private readonly Dictionary<ComponentFiber, FiberTrees> _trees = new();
         private readonly Dictionary<ComponentFiber, FiberBoundaryState> _boundaries = new();
         private readonly Dictionary<ComponentFiber, Action> _renders = new();
@@ -207,7 +206,7 @@ namespace Velvet
         internal void RecordTrees(ComponentFiber fiber)
         {
             if (!Records) return;
-            if (!_trees.ContainsKey(fiber)) _trees.Add(fiber, new FiberTrees(fiber.PreviousTree, fiber.PendingOldTree, fiber.OwningPortalPlaceholder));
+            if (!_trees.ContainsKey(fiber)) _trees.Add(fiber, new FiberTrees(fiber.PreviousTree, fiber.PendingOldTree));
         }
 
         internal void RecordBoundary(ComponentFiber fiber)
@@ -252,7 +251,6 @@ namespace Velvet
             {
                 fiber.PreviousTree = before.Previous;
                 fiber.PendingOldTree = before.PendingOld;
-                fiber.OwningPortalPlaceholder = before.OwningPortal;
             }
             foreach (var (fiber, before) in boundaries) before.WriteTo(fiber);
             _slots.Clear();

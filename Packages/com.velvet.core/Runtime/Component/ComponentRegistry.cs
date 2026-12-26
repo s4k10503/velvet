@@ -367,6 +367,16 @@ namespace Velvet
         private void RestampOwningPortal(ComponentFiber fiber, VisualElement? placeholder)
         {
             if (ReferenceEquals(fiber.OwningPortalPlaceholder, placeholder)) return;
+            if (ChildListWrites.Undoable) RestampOnDiscard(fiber, fiber.OwningPortalPlaceholder);
+            WriteOwningPortal(fiber, placeholder);
+        }
+
+        // The journal does not take the stamp back: written there it would leave _inlineFibersOfPortal behind.
+        private void RestampOnDiscard(ComponentFiber fiber, VisualElement? before)
+            => ChildListWrites.OnDiscard(() => WriteOwningPortal(fiber, before));
+
+        private void WriteOwningPortal(ComponentFiber fiber, VisualElement? placeholder)
+        {
             var indexed = _inlineFiberToKey.ContainsKey(fiber);
             if (indexed) RemoveFromOwningPortalIndex(fiber);
             fiber.OwningPortalPlaceholder = placeholder;
