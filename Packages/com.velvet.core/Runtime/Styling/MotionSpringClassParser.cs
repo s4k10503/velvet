@@ -203,8 +203,7 @@ namespace Velvet
             return false;
         }
 
-        private static bool ReadsAsTranslate(in ArbitraryStyle arbitrary)
-            => arbitrary.Unit == LengthUnit.Pixel || (arbitrary.Unit == LengthUnit.Percent && arbitrary.Expression == null);
+        private static bool ReadsAsTranslate(in ArbitraryStyle arbitrary) => arbitrary.Expression == null;
 
         private static bool TryParseBothTranslateAxes(string className, out float value, out LengthUnit unit)
         {
