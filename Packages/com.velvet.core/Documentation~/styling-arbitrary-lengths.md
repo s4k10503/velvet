@@ -300,7 +300,7 @@ The same holds for `inset-x-*` / `inset-y-*` and the other logical insets, `gap-
 
 Where a shorthand and a longhand of one family meet in one `className`, the longhand holds its side whichever
 comes first, as in Tailwind, which emits `padding` ahead of `padding-top`: `p-13 pt-2` and `pt-2 p-13` both
-leave the top at 8px and the other sides at 52px. The order is Tailwind's property order: the all-sides
+leave the top at 8px and the other sides at 52px, and at 6px and 39px where the project declares `--spacing: 3px`. The order is Tailwind's property order: the all-sides
 shorthand, then the axis (`px-*` / `py-*`, `inset-x-*` / `inset-y-*`), then a single side, and `size-*` ahead
 of `w-*` and `h-*`. It covers padding, margin, the insets, `size-*` / `w-*` / `h-*` and the border radii, at one
 priority: a variant or `!` outranks the plain utility as it does anywhere, and a bracket value takes part the same

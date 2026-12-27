@@ -110,6 +110,8 @@ namespace Velvet
             public bool Resolved;
             public string[]? Applied;
             public bool Unset;
+            // The longhands the stylesheet classes emitted after the utility write, which it leaves to them.
+            public StyleLonghandSet Covered;
             // The parent's value an inherited unset writes, once the element's own stylesheets are seen to give it
             // another (TrackInherited); null while no inline value stands for it.
             public ArbitraryStyle? Inherited;
@@ -590,7 +592,7 @@ namespace Velvet
             if (consumer.Property is { } property)
             {
                 unset = payloads == null || !AllWrite(payloads, consumer.Sides == null || split!.Length == 1 ? property : null);
-                payloads = unset ? null : payloads;
+                payloads = LeftByClasses(target, consumer, property, payloads, ref unset);
             }
             else if (payloads == null)
             {
@@ -897,6 +899,54 @@ namespace Velvet
             return kept.ToArray();
         }
 
+        // What consumer, writing property, applies once the stylesheet classes Tailwind emits after it have theirs: null
+        // for the unset value.
+        private static string[]? LeftByClasses(VisualElement target, Consumer consumer, ArbitraryProperty property,
+            string[]? payloads, ref bool unset)
+        {
+            var covered = consumer.Covered = LaterClassLonghands(target, consumer);
+            var written = StyleArbitraryLonghands.Of(property);
+            if (!written.IsEmpty && covered.Union(written) == covered)
+            {
+                unset = false;
+                return Array.Empty<string>();
+            }
+            if (unset || covered.IsEmpty)
+            {
+                return unset ? null : payloads;
+            }
+            var left = new List<string>(payloads!.Length);
+            foreach (var payload in payloads)
+            {
+                left.AddRange(StyleInlineSheetOrder.LeftOf(payload, covered));
+            }
+            return left.ToArray();
+        }
+
+        // What the stylesheet classes of target's list that Tailwind ranks above consumer write: an inline value would
+        // outrank them wherever they stand.
+        private static StyleLonghandSet LaterClassLonghands(VisualElement target, Consumer consumer)
+        {
+            var later = StyleLonghandSet.Empty;
+            if (!consumer.OnBaseLayer || !s_classes.TryGetValue(target, out var classes))
+            {
+                return later;
+            }
+            var own = OrderOf(target, consumer);
+            var ownImportant = (consumer.Priority & StyleLayerPriority.Important) != 0;
+            for (var i = 0; i < classes.Length; i++)
+            {
+                var core = StyleArbitraryValueResolver.StripImportant(classes[i], out var important);
+                if (StyleUtilityProperties.TryGet(core, out var rule) && rule.Gate == StyleUtilityGate.None
+                    && (important == ownImportant ? StyleRuleOrder.OrdinalOf(classes, i) > own : important)
+                    && !StyleThemeClass.OwnsPlainToken(core))
+                {
+                    later = later.Union(rule.Properties);
+                }
+            }
+            return later;
+        }
+
         private static StyleLonghandSet LaterLonghands(VisualElement target, Consumer consumer)
         {
             var later = StyleLonghandSet.Empty;
@@ -932,8 +982,8 @@ namespace Velvet
             return later;
         }
 
-        // Resolves element's split shorthands again once a reconcile has applied its class list, which may have
-        // added a utility Tailwind emits after one of them (Outranked).
+        // Resolves again, once a reconcile has applied element's class list, the consumers a class Tailwind emits after
+        // them can take part of a value from: the split shorthands (Outranked), and one whose later classes moved.
         public static void RerankSplit(VisualElement element)
         {
             if (!s_consumers.TryGetValue(element, out var consumers))
@@ -942,7 +992,9 @@ namespace Velvet
             }
             foreach (var consumer in consumers.Entries.ToArray())
             {
-                if (consumer.Sides != null && consumer.OnBaseLayer)
+                using var themeScope = StyleThemeTokens.Use(consumer.Context, element);
+                if (consumer.OnBaseLayer && (consumer.Sides != null
+                    || (consumer.Property != null && LaterClassLonghands(element, consumer) != consumer.Covered)))
                 {
                     consumer.Resolved = false;
                     Reresolve(element, consumer);

@@ -72,7 +72,7 @@ namespace Velvet
             return carried;
         }
 
-        // The classes that can be told by the class list, which a theme class (StyleThemeClass) never enters.
+        // The classes the class list carries: StyleThemeClass.OwnsPlainToken names the theme classes it does not.
         private static IEnumerable<string> ClassNames(string[]? classes)
         {
             foreach (var cls in classes ?? Array.Empty<string>())
