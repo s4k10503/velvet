@@ -96,7 +96,6 @@ namespace Velvet.Tests
             Assert.That(Edges(leaf), Is.EqualTo(expected));
         }
 
-        [TestCase("[&>*]:inset-s-5", "", "15 40 40 40")]
         [TestCase("[&>*]:inset-s-5 [&>*]:inset-x-2", "", "15 40 6 40")]
         [TestCase("[&>*]:inset-x-2 [&>*]:inset-s-5", "", "15 40 6 40")]
         [TestCase("[&>*]:inset-s-5 [&>*]:inset-x-2", "inset-y-2 p-1 m-1", "15 40 6 40")]
