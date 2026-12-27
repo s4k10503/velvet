@@ -20,11 +20,10 @@ namespace Velvet
     /// <remarks>
     /// The cancel is made as the change that started the transition is reported (<see cref="PanelStyleChanges"/>), be it
     /// a style pass or an inline write, on any element of the panel under a hold: the frame that follows shows the new
-    /// value, and UI Toolkit sends no transition event for it. Where that report does not come, because an engine
-    /// member does not resolve or an application has put a receiver of its own in its place, the cancel is made from the
-    /// run event, at the panel's next animation update. A font run that goes on, and what an element inherits from an
-    /// ancestor's, are followed from the style passes of the elements <see cref="Watch"/> marks and
-    /// <see cref="FollowRules"/> hears of.
+    /// value, and UI Toolkit sends no transition event for it. Where an engine member that report needs does not resolve,
+    /// the cancel is made in the next style pass of an element <see cref="Watch"/> marks or <see cref="FollowRules"/>
+    /// hears of, and otherwise from the run event, at the panel's next animation update. A font run that goes on, and
+    /// what an element inherits from an ancestor's, are followed from the style passes of those elements in any case.
     /// </remarks>
     internal static class StyleTransitionBehavior
     {
@@ -239,8 +238,9 @@ namespace Velvet
         /// Puts off the decision on the transitions a render's inline writes start until the outermost batch ends, when the
         /// class that sets transition-behavior is on the element
         /// (Given_AnElementTransitioningAll_When_ARenderChangesItsImageAheadOfAddingTransitionDiscrete_Then_ItsImageTransitions).
-        /// A font's waits for the style pass after it, since the rule of the class it replaces still styles the element
-        /// (Given_AFamilyOfTwoFaces_When_BoldBecomesNormal_Then_TheBoldFaceStillShowsShortOfTwoThirds).
+        /// A font's is left to the style pass after it, since the rule of the class it replaces still styles the element
+        /// (Given_AFamilyOfTwoFaces_When_BoldBecomesNormal_Then_TheBoldFaceStillShowsShortOfTwoThirds), and the element is
+        /// watched so that the pass reaches it.
         /// </summary>
         internal static BatchScope Batch()
         {
@@ -280,18 +280,37 @@ namespace Velvet
             }
         }
 
-        // A font run that does not land is left to Restyled or the run event, which rewrite it as it goes on.
+        /// <summary>
+        /// <see cref="Styled"/> for an element whose change was not reported as it was made.
+        /// </summary>
+        internal static void Missed(VisualElement element) => Decide(element, withFonts: false);
+
+        // Held is asked last, since a play that writes each frame gets here for as long as a transition of the element's
+        // runs.
         private static void Decide(VisualElement element, bool withFonts)
         {
-            if (!Held(element))
-            {
-                return;
-            }
+            var held = false;
             foreach (var (name, arguments, id) in s_landedIds)
             {
-                if (Runs(element, arguments, id)
-                    && (!StyleFontTransition.Handles(name) || (withFonts && StyleFontTransition.WouldLand(element, name))))
+                if (!Runs(element, arguments, id))
                 {
+                    continue;
+                }
+                if (!held && !(held = Held(element)))
+                {
+                    return;
+                }
+                if (!StyleFontTransition.Handles(name))
+                {
+                    CancelUnlessAllowed(element, name);
+                }
+                else if (!withFonts)
+                {
+                    Watch(element);
+                }
+                else if (StyleFontTransition.WouldLand(element, name))
+                {
+                    // One that does not is left to Restyled or the run event, which rewrite it as it goes on.
                     CancelUnlessAllowed(element, name);
                 }
             }
@@ -438,10 +457,10 @@ namespace Velvet
             }
             foreach (var (name, arguments, id) in s_landedIds)
             {
-                // Its start value is rewritten, which a child styled later in the pass inherits.
-                if (StyleFontTransition.Handles(name) && Runs(element, arguments, id))
+                // A font longhand kept running has had its start value rewritten, which a child inherits as well.
+                if (Runs(element, arguments, id)
+                    && (CancelUnlessAllowed(element, name) || StyleFontTransition.Handles(name)))
                 {
-                    CancelUnlessAllowed(element, name);
                     InheritedStyleHash.Refresh(element);
                 }
             }
@@ -498,6 +517,7 @@ namespace Velvet
             try
             {
                 s_cancel!.Invoke(element, s_cancelArguments[name]);
+                CancelledTransitionEvents.Forget(element, s_cancelArguments[name][0]);
             }
             catch (Exception exception) when (exception is TargetInvocationException or TargetException
                 or ArgumentException or MemberAccessException or NotSupportedException)
@@ -547,21 +567,12 @@ namespace Velvet
                 {
                     StyleTransitionInterpolation.Take(element, name);
                 }
-                else if (s_cancelArguments.ContainsKey(name) && CancelUnlessAllowed(element, name))
+                else if (s_cancelArguments.ContainsKey(name))
                 {
-                    HearAgain(element);
+                    CancelUnlessAllowed(element, name);
                 }
             }
             StyleInheritedTransition.Reach(element);
-        }
-
-        // A transition that lasted until its run event was not reported as it started.
-        private static void HearAgain(VisualElement element)
-        {
-            if (element.panel?.visualTree is { } host && s_panelHolds.TryGetValue(host, out var holds) && holds.Count > 0)
-            {
-                holds.Changes.Hear();
-            }
         }
 
         // Through RunningStyleAnimations.Of, and by invoking the method, which boxes what it returns, only where that

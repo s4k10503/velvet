@@ -761,20 +761,70 @@ namespace Velvet.Tests
             Assert.That(started ? element.resolvedStyle.justifyContent : NoneRan, Is.EqualTo(Justify.FlexEnd));
         }
 
+        // GREEN_ON_BASE(characterization): the base cancels a marked element's transition in the style pass after the write.
+        // Having StyleTransitionBehavior.Restyled cancel the font longhands alone reddens this case.
         [Test]
-        public void Given_AReceiverAnApplicationPutInVelvetsPlace_When_JustifyContentIsWrittenAfterAnUpdateLandedOne_Then_TheWriteLandsTheNewValue()
+        public void Given_AReceiverAnApplicationPutInVelvetsPlace_When_AMarkedElementsJustifyContentIsWrittenInline_Then_TheStylePassAfterItLandsTheNewValue()
         {
             // Arrange
             var element = Mounted("transition-all " + OneSecond);
             s_receiver.SetValue(element.panel, new AppReceiver());
+            element.style.opacity = 0f;
             element.style.justifyContent = Justify.FlexEnd;
-            RunAQuarterSecond(element);
 
             // Act
-            var landed = AfterWritingInline(element, Justify.Center);
+            var landed = AfterTheStylePass(element);
 
             // Assert
-            Assert.That(landed, Is.EqualTo(Justify.Center));
+            Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        // An element nothing of Velvet's marks: only an inline duration of the application's times it.
+        private VisualElement TimedInline()
+        {
+            var element = Mounted("flex");
+            element.style.transitionDuration = new List<TimeValue> { new(1f, TimeUnit.Second) };
+            ForcePanelUpdate(element.panel);
+            return element;
+        }
+
+        private void Tick(VisualElement element)
+        {
+            _now += 0.016;
+            EditorPanelTestHelpers.DriveSchedulerOnce(element.panel);
+        }
+
+        [Test]
+        public void Given_AReceiverAnApplicationPutInVelvetsPlace_When_TheSchedulerTicksAfterAnInlineWrite_Then_TheNewValueShows()
+        {
+            // Arrange
+            var element = TimedInline();
+            s_receiver.SetValue(element.panel, new AppReceiver());
+            element.style.opacity = 0f;
+            element.style.justifyContent = Justify.FlexEnd;
+
+            // Act
+            Tick(element);
+
+            // Assert
+            Assert.That(Runs(element, "opacity") ? element.resolvedStyle.justifyContent : NoneRan, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        [Test]
+        public void Given_AReceiverAnApplicationPutInVelvetsPlace_When_AWriteLandsAfterTheSchedulerTicks_Then_TheReceiverHearsIt()
+        {
+            // Arrange
+            var element = TimedInline();
+            var receiver = new AppReceiver();
+            s_receiver.SetValue(element.panel, receiver);
+            Tick(element);
+            receiver.Heard = 0;
+
+            // Act
+            var landed = AfterWritingInline(element, Justify.FlexEnd);
+
+            // Assert — -1 where Velvet did not hear the write.
+            Assert.That(landed == Justify.FlexEnd ? receiver.Heard : -1, Is.GreaterThan(0));
         }
 
         [Test]
@@ -825,6 +875,113 @@ namespace Velvet.Tests
 
             // Assert — -1 where nothing hears the panel's changes, or where the probe sees no allocation at all.
             Assert.That(canary > 0 ? blocks : -1, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_AnElementRunningAnOpacityTransition_When_AChangeOfItsStyleIsReported_Then_NothingIsAllocated()
+        {
+            // Arrange
+            var element = Mounted("transition-all " + OneSecond);
+            element.style.opacity = 0f;
+            var receiver = (IDebugPanelChangeReceiver)s_receiver.GetValue(element.panel);
+            receiver?.OnVisualElementChange(element, VersionChangeType.Styles | VersionChangeType.Transform);
+            var canary = GCAllocationProbe.MedianBlocksDuring(() => s_sink = new object());
+
+            // Act
+            var blocks = receiver == null || !Runs(element, "opacity") ? -1 : GCAllocationProbe.MedianBlocksDuring(
+                () => receiver.OnVisualElementChange(element, VersionChangeType.Styles | VersionChangeType.Transform));
+
+            // Assert — -1 where nothing hears the panel's changes, or where the probe sees no allocation at all.
+            Assert.That(canary > 0 ? blocks : -1, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_AMountedTree_When_TheSchedulerTickLooksForVelvetsReceiver_Then_NothingIsAllocated()
+        {
+            // Arrange
+            var element = Mounted("flex");
+            var receiver = s_receiver.GetValue(element.panel);
+            var keep = receiver?.GetType().GetMethod("Keep", Internal) is { } method
+                ? (Action)Delegate.CreateDelegate(typeof(Action), receiver, method)
+                : null;
+            keep?.Invoke();
+            var canary = GCAllocationProbe.MedianBlocksDuring(() => s_sink = new object());
+
+            // Act
+            var blocks = keep == null ? -1 : GCAllocationProbe.MedianBlocksDuring(keep);
+
+            // Assert — -1 where no receiver of Velvet's ticks, or where the probe sees no allocation at all.
+            Assert.That(canary > 0 ? blocks : -1, Is.EqualTo(0));
+        }
+
+        // How many elements' records of transition events the engine holds for the type of value justify-content is, or
+        // -1 where it has transitioned none.
+        private static int JustifyEventRecords(IPanel panel)
+        {
+            var system = EngineMember.PanelStyleAnimationSystem.ResolveProperty()!.GetValue(panel);
+            var byProperty = (System.Collections.IDictionary)EngineMember.AnimationSystemValues.ResolveField()!.GetValue(system);
+            var id = EngineMember.StylePropertyNameId.ResolveProperty()!.GetValue(new StylePropertyName("justify-content"));
+            var values = byProperty[id!];
+            for (var type = values?.GetType(); type != null; type = type.BaseType)
+            {
+                if (type.GetField("m_NextFrameEventsState", Internal | BindingFlags.DeclaredOnly) is { } next)
+                {
+                    var state = next.GetValue(values);
+                    var records = state.GetType().GetField("elementPropertyStateDelta", Internal)!.GetValue(state);
+                    return ((System.Collections.ICollection)records).Count;
+                }
+            }
+            return -1;
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Given_ATransitionCancelledAsItStarted_When_ItsTreeIsUnmounted_Then_TheEngineKeepsNoRecordOfIt(bool inline)
+        {
+            // Arrange
+            var panel = _window.rootVisualElement.panel;
+            var landed = true;
+
+            // Act
+            for (var i = 0; i < 3; i++)
+            {
+                var element = Mounted("transition-all justify-start opacity-100 " + OneSecond);
+                if (inline)
+                {
+                    landed &= AfterWritingInline(element, Justify.FlexEnd) == Justify.FlexEnd;
+                }
+                else
+                {
+                    Swap(element, ("justify-start", "justify-end"), ("opacity-100", "opacity-0"));
+                    landed &= AfterTheStylePass(element) == Justify.FlexEnd;
+                }
+                _mounts[^1].Dispose();
+                _mounts.RemoveAt(_mounts.Count - 1);
+            }
+
+            // Assert — -1 where a write did not land.
+            Assert.That(landed ? JustifyEventRecords(panel) : -1, Is.EqualTo(0));
+        }
+
+        // GREEN_ON_BASE(characterization): UI Toolkit cancels the run a retarget replaces, on the base too.
+        // Clearing the engine's record in CancelledTransitionEvents.Forget while an event waits in it reddens this case.
+        [Test]
+        public void Given_ATransitionDiscreteRunItsElementHeardOf_When_ItsEndChangesUnderTransitionNormal_Then_TheElementHearsItsCancel()
+        {
+            // Arrange
+            var element = Mounted("transition-all transition-discrete justify-start " + OneSecond);
+            Swap(element, "justify-start", "justify-end");
+            RunAQuarterSecond(element);
+            var heard = On(element);
+            element.AddToClassList("transition-normal");
+            ForcePanelUpdate(element.panel);
+            Swap(element, "justify-end", "justify-center");
+
+            // Act
+            RunAQuarterSecond(element);
+
+            // Assert — -1 where the change of end left a transition running.
+            Assert.That(Runs(element) ? -1 : heard.JustifyCancels, Is.EqualTo(1));
         }
 
         // GREEN_ON_BASE(characterization): the base cancels nothing from inside an animation update.

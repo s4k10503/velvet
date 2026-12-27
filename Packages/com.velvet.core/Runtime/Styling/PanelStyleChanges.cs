@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Reflection;
 using UnityEngine.UIElements;
 
@@ -13,25 +14,69 @@ namespace Velvet
         private static readonly FieldInfo? s_receiver = EngineMember.PanelChangeReceiver.ResolveField();
 
         private readonly IPanel _panel;
+        private readonly Action _keep;
         private IDebugPanelChangeReceiver? _inner;
+        private IVisualElementScheduledItem? _tick;
 
-        internal PanelStyleChanges(IPanel panel) => _panel = panel;
+        internal PanelStyleChanges(IPanel panel)
+        {
+            _panel = panel;
+            _keep = Keep;
+        }
 
         private bool Reads => s_receiver != null && s_receiver.DeclaringType!.IsInstanceOfType(_panel);
 
         internal void Hear()
         {
-            if (!Reads || s_receiver!.GetValue(_panel) is var current && ReferenceEquals(current, this))
+            if (!Reads)
             {
                 return;
             }
+            Take();
+            _tick ??= _panel.visualTree.schedule.Execute(_keep).Every(0);
+        }
+
+        // Whether another receiver, or none, was in the place this one takes.
+        private bool Take()
+        {
+            var current = s_receiver!.GetValue(_panel);
+            if (ReferenceEquals(current, this))
+            {
+                return false;
+            }
             _inner = (IDebugPanelChangeReceiver?)current;
             s_receiver.SetValue(_panel, this);
+            return true;
+        }
+
+        // On each scheduler tick, which UI Toolkit runs ahead of its animation update, so that a transition started while
+        // an application's receiver had the place is still cancelled before an event of it is sent
+        // (Given_AReceiverAnApplicationPutInVelvetsPlace_When_TheSchedulerTicksAfterAnInlineWrite_Then_TheNewValueShows).
+        private void Keep()
+        {
+            if (Take())
+            {
+                Report(_panel.visualTree);
+            }
+        }
+
+        private static void Report(VisualElement element)
+        {
+            if (RunningStyleAnimations.Any(element) == true)
+            {
+                StyleTransitionBehavior.Missed(element);
+            }
+            for (var i = 0; i < element.hierarchy.childCount; i++)
+            {
+                Report(element.hierarchy[i]);
+            }
         }
 
         // A receiver an application has put in this one's place since stays there.
         internal void Release()
         {
+            _tick?.Pause();
+            _tick = null;
             if (Reads && ReferenceEquals(s_receiver!.GetValue(_panel), this))
             {
                 s_receiver.SetValue(_panel, _inner);

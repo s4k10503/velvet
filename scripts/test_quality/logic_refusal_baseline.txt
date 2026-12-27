@@ -62,6 +62,7 @@ Packages/com.velvet.core/Runtime/Styling/BackdropFilterLayer.cs	5
 Packages/com.velvet.core/Runtime/Styling/BezierTweenDriver.cs	2
 Packages/com.velvet.core/Runtime/Styling/BorderPreflight.cs	6
 Packages/com.velvet.core/Runtime/Styling/BundledClassTransform.cs	2
+Packages/com.velvet.core/Runtime/Styling/CancelledTransitionEvents.cs	1
 Packages/com.velvet.core/Runtime/Styling/DivideDashPainter.cs	8
 Packages/com.velvet.core/Runtime/Styling/GradientBackground.cs	2
 Packages/com.velvet.core/Runtime/Styling/LayoutIdLook.cs	1
@@ -75,7 +76,6 @@ Packages/com.velvet.core/Runtime/Styling/MotionSpringDriver.cs	3
 Packages/com.velvet.core/Runtime/Styling/NativeTransitionVelocity.cs	2
 Packages/com.velvet.core/Runtime/Styling/OutlineHosting.cs	9
 Packages/com.velvet.core/Runtime/Styling/PanelScaleWatch.cs	3
-Packages/com.velvet.core/Runtime/Styling/PanelStyleChanges.cs	1
 Packages/com.velvet.core/Runtime/Styling/PreflightInlineRule.cs	4
 Packages/com.velvet.core/Runtime/Styling/ProjectedCornerFace.cs	2
 Packages/com.velvet.core/Runtime/Styling/RelationalTreeWatch.cs	4
@@ -131,7 +131,7 @@ Packages/com.velvet.core/Runtime/Styling/StyleTextItemManipulator.cs	3
 Packages/com.velvet.core/Runtime/Styling/StyleThemeClass.cs	7
 Packages/com.velvet.core/Runtime/Styling/StyleThemeTokens.cs	7
 Packages/com.velvet.core/Runtime/Styling/StyleTransformValueParser.cs	6
-Packages/com.velvet.core/Runtime/Styling/StyleTransitionBehavior.cs	6
+Packages/com.velvet.core/Runtime/Styling/StyleTransitionBehavior.cs	5
 Packages/com.velvet.core/Runtime/Styling/StyleTransitionInterpolation.cs	9
 Packages/com.velvet.core/Runtime/Styling/StyleUserClassProperties.cs	1
 Packages/com.velvet.core/Runtime/Styling/StyleUtilityProperties.g.cs	3
