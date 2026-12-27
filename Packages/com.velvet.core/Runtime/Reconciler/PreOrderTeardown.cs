@@ -23,6 +23,7 @@ namespace Velvet
         // Emptied before each goes back, one taken for each Portal whose rows a visit is reading.
         private readonly Stack<List<VisualElement?>> _spareRows = new();
         private int _depth;
+        private readonly Dictionary<VisualElement, HashSet<VisualElement?>> _portalRowsOn = new();
 
         private readonly List<Step> _plan = new();
 
@@ -76,50 +77,64 @@ namespace Velvet
         // Whether the walk goes on past what starts at the element it is visiting, into the element and below it.
         protected virtual bool WalksOn() => true;
 
-        protected List<VisualElement> RenderedChildrenOf(VisualElement container) => _rendered.Of(container);
-
         protected void Place(ComponentFiber fiber)
         {
             var mount = fiber.MountPoint;
             if (mount == null) return;
+            var slot = fiber.MountSlotStart;
             var owning = fiber.OwningPortalPlaceholder;
+            var inOwnRange = false;
             // A child of a Portal holding no row at the end of the Portal's rows is taken down where the walk leaves
             // them: the target's next row there belongs to something else, if the target holds one.
             if (owning != null
                 && Ctx.PortalState.TryGetValue(owning, out var portal)
-                && ReferenceEquals(portal.Target, mount)
-                && fiber.MountSlotStart >= portal.SlotStart + portal.SlotLength)
+                && ReferenceEquals(portal.Target, mount))
             {
-                AddInTreeOrder(_endingInPortal, owning, fiber);
-                return;
+                if (slot >= portal.SlotStart + portal.SlotLength)
+                {
+                    AddInTreeOrder(_endingInPortal, owning, fiber);
+                    return;
+                }
+                inOwnRange = slot >= portal.SlotStart;
             }
-            var rendered = _rendered.Of(mount);
-            var slot = fiber.MountSlotStart;
+            var start = RowAt(mount, slot);
             // A fiber holding no row in front of another Portal's row in its container sits behind the container's
             // own children, where the walk ends the container: that row is reached at its Portal.
-            if (slot < 0 || slot >= rendered.Count || (fiber.MountSlotCount == 0 && IsAnotherPortalsRow(owning, mount, slot)))
+            if (start == null || (fiber.MountSlotCount == 0 && !inOwnRange && IsAPortalsRow(mount, start)))
             {
                 AddInTreeOrder(_endingIn, mount, fiber);
                 return;
             }
             // At the element a placeholder stands for, which is what the walk reaches: as a root, as a Portal's row,
             // or right after the placeholder.
-            var start = rendered[slot];
             PlaceAt(Ctx.ZLayerPlaceholders.TryGetValue(start, out var real) ? real : start, fiber);
         }
 
         // Whether fiber is the first placed at start.
         protected bool PlaceAt(VisualElement start, ComponentFiber fiber) => AddInTreeOrder(_startingAt, start, fiber);
 
-        private bool IsAnotherPortalsRow(VisualElement? owning, VisualElement container, int slot)
+        // By slot for a walk that plans its take-downs, for the reason VisitRowsBySlot gives.
+        private VisualElement? RowAt(VisualElement container, int slot)
         {
-            foreach (var (placeholder, portal) in Ctx.PortalState)
+            if (PlansTakeDowns) return ChildListWrites.RowAt(container, slot);
+            var rendered = _rendered.Of(container);
+            return slot >= 0 && slot < rendered.Count ? rendered[slot] : null;
+        }
+
+        // Every Portal is read once per container, however many fibers of it are placed.
+        private bool IsAPortalsRow(VisualElement container, VisualElement row)
+        {
+            if (!_portalRowsOn.TryGetValue(container, out var rows))
             {
-                if (!ReferenceEquals(portal.Target, container)) continue;
-                if (slot < portal.SlotStart || slot >= portal.SlotStart + portal.SlotLength) continue;
-                return !ReferenceEquals(placeholder, owning);
+                var found = new List<VisualElement?>();
+                foreach (var portal in Ctx.PortalState.Values)
+                {
+                    if (!ReferenceEquals(portal.Target, container)) continue;
+                    ChildListWrites.Rows(container, portal.SlotStart, portal.SlotStart + portal.SlotLength, found);
+                }
+                _portalRowsOn[container] = rows = new HashSet<VisualElement?>(found);
             }
-            return false;
+            return rows.Contains(row);
         }
 
         private struct Placed
@@ -279,6 +294,7 @@ namespace Velvet
             ClearAndTrim(_placed);
             ClearAndTrim(_plan);
             _rendered.Clear();
+            ClearAndTrim(_portalRowsOn);
             ClearAndTrim(_visited);
         }
 

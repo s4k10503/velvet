@@ -135,12 +135,13 @@ namespace Velvet
                 var (element, isExisting) = newElements[i];
                 if (element == null) continue;
                 using var moving = MoveScope(element, isExisting, rows, i);
+                RowKind? kind = null;
                 if (isExisting && ChildListWrites.ParentOf(element) == parent)
                 {
                     var removeAt = ChildListWrites.PhysicalIndexOf(parent, element);
                     if (removeAt >= 0)
                     {
-                        ChildListWrites.RemoveAtForMove(parent, removeAt);
+                        kind = ChildListWrites.RemoveAtForMove(parent, removeAt);
                     }
                     else
                     {
@@ -161,7 +162,7 @@ namespace Velvet
 
                 if (nextSibling != null)
                 {
-                    ChildListWrites.Insert(parent, ChildListWrites.PhysicalIndexOf(parent, nextSibling), element);
+                    ChildListWrites.Insert(parent, ChildListWrites.PhysicalIndexOf(parent, nextSibling), element, kind);
                 }
                 else
                 {
@@ -169,7 +170,7 @@ namespace Velvet
                     // trailing invisible child (a filter bounds spacer) stays last through the reorder — parent.Add
                     // would append past it.
                     var end = LogicalChildSlots.ToPhysical(parent, LogicalChildSlots.Count(parent));
-                    ChildListWrites.Insert(parent, end, element);
+                    ChildListWrites.Insert(parent, end, element, kind);
                 }
             }
         }

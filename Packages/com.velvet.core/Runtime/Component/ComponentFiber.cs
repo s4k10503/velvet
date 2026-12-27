@@ -954,8 +954,9 @@ namespace Velvet
         /// <c>GeneralPathReconciler.FinalizeGeneralCommit</c>, rather than where it decides to: until then it
         /// names the rows the container still holds, which is what a boundary catching inside that walk
         /// rewrites, and a walk that aborts before placing leaves it naming them. Between placements it is
-        /// moved by <c>FiberCommitWork.PropagateInlineSlotShift</c> and
-        /// <c>FiberCommitWork.ShiftTenantsAfterPortalRange</c>.
+        /// moved by <c>FiberCommitWork.PropagateInlineSlotShift</c>,
+        /// <c>FiberCommitWork.ShiftTenantsAfterPortalRange</c> and
+        /// <c>FiberCommitWork.ShiftTenantsAfterLeavingRanges</c>.
         /// </summary>
         internal int MountSlotStart
         {
