@@ -574,7 +574,7 @@ namespace Velvet.Tests
         private const string UnderAShadow = "--shadow-*: initial; --text-lg--line-height: 60px; "
             + "--animate-latetest: kf-latetest 2s linear infinite;";
 
-        // GREEN_ON_BASE(characterization): the base leaves a gesture's shadow as it was and runs no pass for it.
+        // GREEN_ON_BASE(characterization): the text takes the line height on the base too, which taking the shadow off must keep.
         [TestCase(false)]
         [TestCase(true)]
         public void Given_ALitShadow_When_ASheetClearsItAndGivesTheElementsSizeALineHeight_Then_TheTextTakesTheLineHeight(bool blurs)
@@ -637,7 +637,7 @@ namespace Velvet.Tests
             Assert.That(plays, Is.EqualTo((bool?)true));
         }
 
-        // GREEN_ON_BASE(characterization): the base leaves a drag's shadow as it was and runs no pass for it.
+        // GREEN_ON_BASE(characterization): the element plays it on the base too, which taking the shadow off must keep.
         [TestCase("dragging")]
         [TestCase("over")]
         [TestCase("active")]
@@ -663,7 +663,7 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(characterization): the base's teardown takes a lit gesture's classes off too.
+        // GREEN_ON_BASE(characterization): nothing is left on the base either, which moving the lit classes must keep.
         [Test]
         public void Given_AGestureLitWhileItsMeaningMoved_When_TheElementUnmountsAndOneIsMountedAgain_Then_NothingOfItIsLeft()
         {
