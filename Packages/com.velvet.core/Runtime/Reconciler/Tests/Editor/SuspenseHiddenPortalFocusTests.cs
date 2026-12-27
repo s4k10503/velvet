@@ -5,8 +5,9 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Pins the focus a <c>V.FocusScope</c> with <c>autoFocus</c> takes when its <c>V.Portal</c> mounts into a target
-    /// already on a panel, for a boundary that is showing its children and for one keeping them hidden.
+    /// Pins the focus a <c>V.FocusScope</c> with <c>autoFocus</c> takes when it first stands on a panel, for a boundary
+    /// that is showing its children and for one keeping them hidden: as its <c>V.Portal</c> mounts into a target already on
+    /// one, and as the target it mounted into comes on one behind the hide.
     /// </summary>
     internal sealed class SuspenseHiddenPortalFocusTests
     {
@@ -62,6 +63,17 @@ namespace Velvet.Tests
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
         }
 
+        // A Suspense hides only what it has shown, so the scope mounts while its target is off the panel and the target
+        // comes on it behind the hide.
+        private void HideAScopeYetToStandOnAPanel()
+        {
+            s_target.RemoveFromHierarchy();
+            Update(s_setPortal, true);
+            Update(s_setScoped, true);
+            Update(s_setBlocked, 1);
+            _host.Root.Add(s_target);
+        }
+
         private Focusable Focused => _host.Panel.focusController.focusedElement;
 
         // A scope that never tried to focus reads differently from one that did and is waiting for its reveal.
@@ -82,35 +94,17 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_APortalFocusScopeMountedUnderAHiddenBoundary_When_ItMounts_Then_NothingHoldsFocus()
+        public void Given_APortalFocusScopeUnderAHiddenBoundary_When_ItFirstStandsOnAPanel_Then_NothingHoldsFocus()
         {
-            // Arrange
-            Update(s_setBlocked, 1);
-            Update(s_setPortal, true);
-
             // Act
-            Update(s_setScoped, true);
+            HideAScopeYetToStandOnAPanel();
 
             // Assert
             Assert.That(FocusedOrDeferred(), Is.EqualTo("none, 1 deferred"));
         }
 
         [Test]
-        public void Given_APortalMountedTogetherWithAFocusScopeUnderAHiddenBoundary_When_ItMounts_Then_NothingHoldsFocus()
-        {
-            // Arrange
-            Update(s_setBlocked, 1);
-            Update(s_setScoped, true);
-
-            // Act
-            Update(s_setPortal, true);
-
-            // Assert
-            Assert.That(FocusedOrDeferred(), Is.EqualTo("none, 1 deferred"));
-        }
-
-        [Test]
-        public void Given_APortalFocusScopeMountedUnderAHiddenBoundary_When_TheBoundaryReveals_Then_ItsButtonHoldsFocus()
+        public void Given_APortalFocusScopeRenderedUnderAHiddenBoundary_When_TheRevealMountsIt_Then_ItsButtonHoldsFocus()
         {
             // Arrange
             Update(s_setBlocked, 1);
@@ -130,9 +124,7 @@ namespace Velvet.Tests
         public void Given_AHiddenPortalFocusScopeThatUnmounts_When_TheBoundaryReveals_Then_NothingHoldsFocus()
         {
             // Arrange
-            Update(s_setBlocked, 1);
-            Update(s_setPortal, true);
-            Update(s_setScoped, true);
+            HideAScopeYetToStandOnAPanel();
             Update(s_setScoped, false);
 
             // Act
@@ -143,13 +135,11 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AFocusScopeAddedToAPortalWhoseBoundaryIsHidden_When_AnotherBoundaryReveals_Then_NothingHoldsFocus()
+        public void Given_AHiddenPortalFocusScope_When_AnotherBoundaryReveals_Then_NothingHoldsFocus()
         {
             // Arrange
-            Update(s_setBlocked, 1);
-            Update(s_setPortal, true);
+            HideAScopeYetToStandOnAPanel();
             Update(s_setBlockedOther, 1);
-            Update(s_setScoped, true);
 
             // Act
             Resolve(s_sourceOther);
@@ -162,9 +152,7 @@ namespace Velvet.Tests
         public void Given_AHiddenPortalFocusScopeAfterAStylePass_When_TheBoundaryReveals_Then_ItsButtonHoldsFocusWithNoTickBetween()
         {
             // Arrange
-            Update(s_setBlocked, 1);
-            Update(s_setPortal, true);
-            Update(s_setScoped, true);
+            HideAScopeYetToStandOnAPanel();
             EditorPanelTestHelpers.ForcePanelUpdate(_host.Panel);
 
             // Act
@@ -178,9 +166,7 @@ namespace Velvet.Tests
         public void Given_FocusOnAnOutsideButton_When_TheBoundaryRevealsAHiddenPortalFocusScope_Then_TheScopeTakesFocus()
         {
             // Arrange
-            Update(s_setBlocked, 1);
-            Update(s_setPortal, true);
-            Update(s_setScoped, true);
+            HideAScopeYetToStandOnAPanel();
             EditorPanelTestHelpers.ForcePanelUpdate(_host.Panel);
             _host.Root.Q<Button>("beside").Focus();
 
@@ -198,10 +184,8 @@ namespace Velvet.Tests
             var sheet = UnityEditor.AssetDatabase.LoadAssetAtPath<StyleSheet>(
                 "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspenseHiddenPortalFocus.uss");
             _host.Root.styleSheets.Add(sheet);
-            Update(s_setBlocked, 1);
-            Update(s_setPortal, true);
             Update(s_setButtonClass, "portal-focus-stylesheet-hidden");
-            Update(s_setScoped, true);
+            HideAScopeYetToStandOnAPanel();
             EditorPanelTestHelpers.ForcePanelUpdate(_host.Panel);
             Resolve(s_source);
             EditorPanelTestHelpers.DriveSchedulerOnce(_host.Panel);

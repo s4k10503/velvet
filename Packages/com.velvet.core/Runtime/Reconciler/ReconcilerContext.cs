@@ -2418,6 +2418,10 @@ namespace Velvet
         // Pass is CurrentPass at the push, so a commit can leave what a parked pass pushed (FiberEffects.IsHeld).
         public Stack<(ComponentFiber Fiber, Reconciler? Pass)> DeferredInlineLayoutEffectFibers { get; } = new();
 
+        // Whether that stack holds a fiber a reveal pushed (FiberEffects.ShowLayoutEffects), behind the ones the walk pushed
+        // and not in the tree's order.
+        internal bool DeferredStackHoldsAReveal;
+
         // The fiber whose Hooks.Use read threw the Suspense signal last, which is the read a pass the signal
         // reaches with no boundary suspended on — see FiberRenderer.SuspendPassOwner.
         internal ComponentFiber? SuspendingReader;
@@ -2443,17 +2447,13 @@ namespace Velvet
             SuspenseFallbackOwner = null;
         }
 
-        // Returns whether the primary suspended, at its own expansion or where HoldSuspendInPrimary held it. The
-        // renders the primary made come back through renders, for the caller that decides whether the Suspense
-        // shows them (ResolveSuspenseRenders).
-        internal bool CloseSuspensePrimary(out List<SuspenseRender>? renders, out List<ComponentFiber>? mounts)
+        // Returns whether the primary suspended, at its own expansion or where HoldSuspendInPrimary held it.
+        internal bool CloseSuspensePrimary()
         {
             var last = _suspensePrimaries.Count - 1;
             var frame = _suspensePrimaries[last];
             _suspensePrimaries.RemoveAt(last);
             SuspenseFallbackOwner = frame.EnclosingFallbackOwner;
-            renders = frame.Renders;
-            mounts = frame.Mounts;
             return frame.Suspended;
         }
 
@@ -2475,40 +2475,9 @@ namespace Velvet
 
         internal void LeaveSuspenseFallback(ComponentFiber? enclosing) => SuspenseFallbackOwner = enclosing;
 
-        // Whether the Suspense walking the innermost open primary decides, once its walk ends, whether a render
-        // made in it commits: only a primary that retains what it had committed has one to keep or give up, since
-        // one that discards its children has committed nothing of them.
-        internal bool IsInRetainingSuspensePrimary => _suspensePrimaries.Count > 0 && _suspensePrimaries[^1].Retains;
-
-        // A retaining primary that has already suspended in this walk is being hidden.
-        internal bool IsInHidingSuspensePrimary => IsInRetainingSuspensePrimary && _suspensePrimaries[^1].Suspended;
-
-        internal void RecordSuspenseRender(SuspenseRender render)
-            => (_suspensePrimaries[^1].Renders ??= new List<SuspenseRender>()).Add(render);
-
-        // Whether any primary open on the walk retains what it had committed, and so can hide what is mounted inside it.
-        internal bool IsUnderRetainingSuspensePrimary => _suspensePrimaries.Exists(static frame => frame.Retains);
-
-        // The components mounted under a retaining primary, whose first render SettleHooks commits as it settles.
-        internal void RecordSuspenseMount(ComponentFiber fiber)
-            => (_suspensePrimaries[^1].Mounts ??= new List<ComponentFiber>()).Add(fiber);
-
-        // A primary that suspends shows none of them, so each is owed a render, as React renders afresh what it mounted
-        // in an attempt it gave up. One that shows them leaves that to the primaries open around it, while one of them
-        // retains.
-        internal void ResolveSuspenseMounts(List<ComponentFiber>? mounts, bool discard)
-        {
-            if (mounts == null) return;
-            if (discard)
-            {
-                foreach (var fiber in mounts) fiber.RenderOwed = true;
-                return;
-            }
-            if (IsUnderRetainingSuspensePrimary)
-            {
-                (_suspensePrimaries[^1].Mounts ??= new List<ComponentFiber>()).AddRange(mounts);
-            }
-        }
+        // A primary that retains what it had committed and has already suspended in this walk is being hidden.
+        internal bool IsInHidingSuspensePrimary
+            => _suspensePrimaries.Count > 0 && _suspensePrimaries[^1] is { Retains: true, Suspended: true };
 
         // What this context's pass owns while it runs: the child-list writes it has recorded and the journal of its renders.
         internal ReconcilePass Pass { get; } = new();
@@ -2569,31 +2538,6 @@ namespace Velvet
 
         internal BoundaryRemounts Remounts { get; }
 
-        // The Suspense that walked a primary says whether it shows the renders the primary made. One that shows
-        // its children commits them, unless a retaining primary around it is still open to decide for them, or the
-        // pass is, with the journal; one that suspends gives them all up. A walk that throws before this is reached
-        // resolves none.
-        internal void ResolveSuspenseRenders(List<SuspenseRender>? renders, bool discard)
-        {
-            if (renders == null) return;
-            if (!discard && IsInRetainingSuspensePrimary)
-            {
-                (_suspensePrimaries[^1].Renders ??= new List<SuspenseRender>()).AddRange(renders);
-                return;
-            }
-            // Shown by this Suspense, but the pass is still open to being abandoned by a suspend nothing catches.
-            if (!discard && Pass.Journal.IsOpen)
-            {
-                Pass.Journal.RecordHooks(renders);
-                return;
-            }
-            foreach (var render in renders)
-            {
-                if (discard) FiberHookCommit.DiscardSuspenseRender(render);
-                else FiberHookCommit.CommitSuspenseRender(render);
-            }
-        }
-
         // Whether the innermost open primary takes a suspend where it is raised rather than at its own expansion,
         // which it does only where it retains, so that the rest of that primary still renders.
         internal bool HoldSuspendInPrimary()
@@ -2623,8 +2567,6 @@ namespace Velvet
             internal ComponentFiber? Boundary { get; }
             internal ComponentFiber? EnclosingFallbackOwner { get; }
             internal bool Suspended { get; set; }
-            internal List<SuspenseRender>? Renders { get; set; }
-            internal List<ComponentFiber>? Mounts { get; set; }
         }
 
         // The completions of this top-level pass: what runs once the pass has ended, and, BehindLayout, the callbacks of
@@ -3424,11 +3366,6 @@ namespace Velvet
 
         internal bool IsBoundaryShowingFallback(ComponentFiber boundary)
             => _suspenseFallbackKeys.ContainsKey(boundary);
-
-        internal bool IsSuspenseFallbackShown(ComponentFiber? boundary, VisualElement? container, VisualElement? portalScope, long positionKey)
-            => boundary == null
-                ? _rootlessSuspenseFallbackKeys.ContainsKey((container, portalScope, positionKey))
-                : _suspenseFallbackKeys.TryGetValue(boundary, out var keys) && keys.ContainsKey((container, portalScope, positionKey));
 
         internal bool IsBoundaryHidingPrimary(ComponentFiber boundary)
             => _suspenseFallbackKeys.TryGetValue(boundary, out var keys)

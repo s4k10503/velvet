@@ -15,7 +15,7 @@ namespace Velvet
             internal object? PositionKey;
             internal object Identity = null!;
             internal bool InTransition;
-            // The pass that carried it (FiberPassJournal.Pass).
+            // The pass that carried it (FiberPassJournal.PassesEnded).
             internal int CarriedIn;
             internal AsyncReads Reads;
             internal List<Mount>? Below;
@@ -56,7 +56,7 @@ namespace Velvet
                     PositionKey = positionKey,
                     Identity = identity,
                     InTransition = inTransition,
-                    CarriedIn = _ctx.Pass.Journal.Pass,
+                    CarriedIn = _ctx.Pass.Journal.PassesEnded,
                     Reads = fiber.TakeAsync(onSettled),
                     Below = unclaimed,
                 });
@@ -111,7 +111,7 @@ namespace Velvet
             if (!_below.TryGetValue(rendered, out var mounts)) return;
             for (var i = mounts.Count - 1; i >= 0; i--)
             {
-                if (mounts[i].InTransition && !inTransition || mounts[i].CarriedIn == _ctx.Pass.Journal.Pass) continue;
+                if (mounts[i].InTransition && !inTransition || mounts[i].CarriedIn == _ctx.Pass.Journal.PassesEnded) continue;
                 var mount = mounts[i];
                 mounts.RemoveAt(i);
                 mount.Dispose();

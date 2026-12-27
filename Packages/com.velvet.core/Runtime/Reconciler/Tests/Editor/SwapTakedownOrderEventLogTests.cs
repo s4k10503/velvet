@@ -71,7 +71,7 @@ namespace Velvet.Tests
             return V.Div();
         }
 
-        [Component(IsErrorBoundary = true)]
+        [Component(IsErrorBoundary = true, DisplayName = "Boundary")]
         private static VNode Boundary(Scene scene)
         {
             Hooks.UseFallback(_ => V.Component(Fallback, scene, key: "fallback"));

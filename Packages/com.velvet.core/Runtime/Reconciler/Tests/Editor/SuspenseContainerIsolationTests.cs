@@ -296,11 +296,11 @@ namespace Velvet.Tests
             Assert.That((before, context.AnyBoundaryShowingFallback), Is.EqualTo((true, false)));
         }
 
-        // GREEN_ON_BASE(refactor): the base already answers false for another container at one position.
-        // This change retypes the position a fallback row is recorded under, so the query now passes the row's
-        // own position back by reflection; what it pins is that the container still separates the rows.
+        // GREEN_ON_BASE(refactor): the base already holds no record for another container at one position.
+        // The read is the one the reconciler makes, where the base also kept a query only tests called.
+        // Leaving the container out of the position ReconcilerContext.SuspenseRecordAt looks up reddens it.
         [Test]
-        public void Given_OneBoundaryWithFallbackInOneContainer_When_IsSuspenseFallbackShownQueriesAnotherContainerAtTheSameKey_Then_ItReturnsFalse()
+        public void Given_OneBoundaryWithFallbackInOneContainer_When_ItsRecordIsReadForAnotherContainerAtTheSameKey_Then_ThereIsNone()
         {
             // Arrange
             _mounted = V.Mount(_root, V.Component(Host));
@@ -309,12 +309,12 @@ namespace Velvet.Tests
             var ready = _root.Q<VisualElement>("ready");
 
             // Act
-            var shownOnReady = (bool)typeof(ReconcilerContext)
-                .GetMethod(nameof(ReconcilerContext.IsSuspenseFallbackShown), BindingFlags.Instance | BindingFlags.NonPublic)
+            var onReady = typeof(ReconcilerContext)
+                .GetMethod(nameof(ReconcilerContext.SuspenseRecordAt), BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(context, new[] { sample.Boundary, ready, sample.PortalScope, sample.Position });
 
             // Assert
-            Assert.That((Texts("waiting"), shownOnReady), Is.EqualTo(("loading", false)));
+            Assert.That(Texts("waiting") == "loading" ? onReady : "the fallback never showed", Is.Null);
         }
 
         [Test]

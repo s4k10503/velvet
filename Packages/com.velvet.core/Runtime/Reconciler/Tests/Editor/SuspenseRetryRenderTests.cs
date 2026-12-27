@@ -198,8 +198,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base renders the whole boundary again, the new component with it.
-        // What this pins is that a component mounted by an attempt in a hidden primary renders for the reveal: drop
-        // the RecordSuspenseMount call and the retry bails on it.
+        // What this pins is that a component mounted by an attempt in a hidden primary renders for the reveal.
+        // Having GeneralPathReconciler.ExpandNewSideSuspense keep the attempt where it gives it up reddens it.
         [Test]
         public void Given_AComponentMountedByAnAttemptThatSuspendsAShownPrimary_When_TheReadResolves_Then_ItRendersAgain()
         {
@@ -221,7 +221,8 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base renders the whole boundary again, the new Suspense with it.
         // What this pins is that a component mounted under a Suspense of its own inside a hidden primary renders for
-        // the reveal: record the mounts of a retaining innermost primary alone and the retry bails on it.
+        // the reveal. Having GeneralPathReconciler.ExpandNewSideSuspense keep the attempt where it gives it up reddens
+        // it.
         [Test]
         public void Given_AComponentMountedInANewSuspenseByAnAttemptThatSuspendsAShownPrimary_When_TheReadResolves_Then_ItRendersAgain()
         {

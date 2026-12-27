@@ -152,6 +152,7 @@ namespace Velvet
                 }
             }
             ctx.DeferredInlineLayoutEffectFibers.Push((fiber, ctx.CurrentPass));
+            ctx.DeferredStackHoldsAReveal = true;
             ScheduleRunEffects(fiber);
         }
 
@@ -404,7 +405,8 @@ namespace Velvet
         // applied, so the insertion effects it is about to run are promoted here first.
         internal static void RunTurnEnd(ComponentFiber fiber)
         {
-            if (!fiber.IsMounted || fiber.IsBeingDeleted || fiber.LayoutEffectsHidden) return;
+            // Not LayoutEffectsHidden, which the writes that reveal the fiber take off behind its turn.
+            if (!fiber.IsMounted || fiber.IsBeingDeleted || fiber.IsOffscreen) return;
             var ctx = fiber.Reconciler!.Context;
             // MUTANT_SURVIVES(equivalent, boundary): with no insertion effect pending, what the promotion writes is what the
             // journal's close writes, and nothing between the two reads it.
@@ -543,7 +545,9 @@ namespace Velvet
 
             var ordered = bufferPool.RentCommitEntryList();
             OrderByNearestStagedAncestorPostOrder(
-                deduped, pushedSet, static f => f, ordered, bufferPool.CommitEntryPostOrder);
+                deduped, pushedSet, static f => f, ordered, bufferPool.CommitEntryPostOrder,
+                byTree: ctx.DeferredStackHoldsAReveal ? ctx : null);
+            if (stack.Count == 0) ctx.DeferredStackHoldsAReveal = false;
             bufferPool.ReturnFiberSet(pushedSet);
             bufferPool.ReturnDeferredEntryList(popped);
             bufferPool.ReturnCommitEntryList(taken);
@@ -1039,10 +1043,11 @@ namespace Velvet
         // deep inline-mount chains (1k+ nested Provider / Memo subtrees); the same iterative pattern that
         // FiberTreeTraversal.Visit documented away. fiberOf must be a compiler-cached static lambda. The grouping
         // collections are one set per element type on the context rather than rented, since nothing this walk
-        // calls can start another walk.
+        // calls can start another walk. With byTree the entries under one ancestor, none of which is another's ancestor, are
+        // put in the tree's order first.
         private static void OrderByNearestStagedAncestorPostOrder<T>(
             List<T> staged, HashSet<ComponentFiber> stagedSet, Func<T, ComponentFiber> fiberOf, List<T> result,
-            ReconcilerBufferPool.PostOrderBuffers<T> buffers)
+            ReconcilerBufferPool.PostOrderBuffers<T> buffers, ReconcilerContext? byTree = null)
         {
             // A lone entry has no staged ancestor to be grouped under.
             if (staged.Count == 1)
@@ -1075,6 +1080,12 @@ namespace Velvet
                     }
                 }
 
+                if (byTree != null)
+                {
+                    SortByTree(byTree, roots, fiberOf);
+                    foreach (var children in childrenByParent.Values) SortByTree(byTree, children, fiberOf);
+                }
+
                 for (var r = 0; r < roots.Count; r++)
                 {
                     workStack.Push((0, roots[r]));
@@ -1097,6 +1108,24 @@ namespace Velvet
             {
                 buffers.Clear();
             }
+        }
+
+        // An insertion sort, which passes over a list already in order at one comparison an entry.
+        private static void SortByTree<T>(ReconcilerContext ctx, List<T> entries, Func<T, ComponentFiber> fiberOf)
+        {
+            LogicalElementTree? tree = null;
+            for (var i = 1; i < entries.Count; i++)
+            {
+                var entry = entries[i];
+                var j = i - 1;
+                while (j >= 0 && OutputPrecedes(ctx, fiberOf(entry), fiberOf(entries[j]), ref tree))
+                {
+                    entries[j + 1] = entries[j];
+                    j--;
+                }
+                entries[j + 1] = entry;
+            }
+            tree?.Return();
         }
 
         // Runs async effects in 2-pass order (all cleanup → all effect) for a single fiber. Retained
