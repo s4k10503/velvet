@@ -6,4 +6,4 @@
   rather than once for each. Portals with no component beside them, or each in an element of its own, still have a
   removal read the target's components.
 - Reordering keyed children takes less time: moving a child reads its container's row record fewer times and no longer
-  works out again which kind of child it is. Reversing 100 keyed children took about a fifth less in the benchmark.
+  works out again which kind of child it is. Reversing 100 keyed children took about a sixth less in the benchmark.

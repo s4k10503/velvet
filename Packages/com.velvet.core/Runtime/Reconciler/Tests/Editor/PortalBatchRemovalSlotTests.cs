@@ -21,6 +21,7 @@ namespace Velvet.Tests
         private static readonly int[] NoneEmpty = { 2, 1, 1, 3, 1, 1 };
 
         private static readonly StateUpdater<int>[] s_grow = new StateUpdater<int>[Portals];
+        private static readonly StateUpdater<int>[] s_render = new StateUpdater<int>[Portals];
         private static int[] s_sizes;
         private static StateUpdater<int> s_setRemoved;
         private static StateUpdater<bool> s_setReversed;
@@ -39,6 +40,7 @@ namespace Velvet.Tests
         {
             var (grown, grow) = Hooks.UseState(0);
             s_grow[portal] = grow;
+            (_, s_render[portal]) = Hooks.UseState(0);
             return V.Fragment(children: RowNames(portal, grown).Select(name => (VNode)V.Div(name: name, key: name)).ToArray());
         }
 
@@ -105,6 +107,40 @@ namespace Velvet.Tests
                 .Where(read => read.Rows != read.Expected)
                 .Select(read => $"without {System.Convert.ToString(read.Removed, 2)}: {read.Rows} for {read.Expected}");
             return string.Join("\n", wrong);
+        }
+
+        // GREEN_ON_BASE(characterization): the base moves the components left on the target for each Portal removed in turn,
+        // which other code's row, added and taken away with a render between, does not change; this pins that one move for
+        // the whole update does not count the two removed ranges, which the renders left overlapping, twice.
+        [Test]
+        public void Given_RangesThatOverlapAfterOtherCodesRowCameAndWent_When_TheirPortalsAreRemoved_Then_TheComponentBehindGrowsAtItsOwnRow()
+        {
+            // Arrange
+            s_sizes = new[] { 1, 1, 1, 0, 0, 0 };
+            s_target = new VisualElement();
+            using var mounted = V.Mount(new VisualElement(), V.Component(Host, key: "host"));
+            mounted.DrainForTest();
+            var other = new VisualElement();
+            s_target.Insert(0, other);
+            RenderAgain(mounted, portal: 0);
+            other.RemoveFromHierarchy();
+            RenderAgain(mounted, portal: 1);
+
+            // Act
+            s_setRemoved.Invoke(0b11);
+            mounted.DrainForTest();
+            s_grow[2].Invoke(1);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(string.Join(" ", s_target.Children().Select(row => row.name)), Is.EqualTo("2.0 2.1"));
+        }
+
+        // A render of the Portal's component that leaves it the rows it had, which catches its range up with the target.
+        private static void RenderAgain(MountedTree mounted, int portal)
+        {
+            s_render[portal].Invoke(renders => renders + 1);
+            mounted.DrainForTest();
         }
 
         // GREEN_ON_BASE(characterization): the base moves the components left on the target once for each Portal removed,

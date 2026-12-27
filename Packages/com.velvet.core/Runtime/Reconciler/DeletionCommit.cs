@@ -40,8 +40,8 @@ namespace Velvet
         // for a row kept, so that finding a Portal's owner costs the elements above its placeholder rather than every row
         // named before it.
         private readonly Dictionary<VisualElement, ComponentFiber?> _rowOwners = new();
-        // Each range DetachPortals takes out, under its target, as recorded before any of them left.
-        private readonly Dictionary<VisualElement, List<(int End, int Length)>> _leavingRanges = new();
+        // The ranges DetachPortals takes out, under their target.
+        private readonly Dictionary<VisualElement, LeavingRanges> _leavingRanges = new();
         private readonly HashSet<ComponentFiber> _orphans = new();
         private readonly HashSet<ComponentFiber> _collected = new();
         private readonly List<ComponentFiber> _fibers = new();
@@ -128,7 +128,7 @@ namespace Velvet
                 if (recorded.SlotLength > 0)
                 {
                     if (!_leavingRanges.TryGetValue(target, out var leaving)) _leavingRanges[target] = leaving = new();
-                    leaving.Add((recorded.SlotStart + recorded.SlotLength, recorded.SlotLength));
+                    leaving.Record(recorded.SlotStart + recorded.SlotLength, recorded.SlotLength);
                 }
                 _deletion.Portals[placeholder] = new DeletionPlan.DetachedPortal(target, rows);
             }
@@ -143,6 +143,10 @@ namespace Velvet
                 // this one are still in the model, and the shifts for them have moved the ranges behind.
                 var portal = Ctx.PortalState.Stored[placeholder];
                 Ctx.PortalState.Remove(placeholder);
+                if (_leavingRanges.TryGetValue(detached.Target, out var ranges))
+                {
+                    ranges.Remove(portal.SlotStart + portal.SlotLength, portal.SlotLength);
+                }
                 // MUTANT_SURVIVES(equivalent, boundary): a range of no rows leaves its target as it was, and
                 // re-deriving a tree no write changed leaves every match in it as it was.
                 if (portal.SlotLength > 0) FiberNodePatcher.RestyleTreeAround(Ctx, detached.Target);

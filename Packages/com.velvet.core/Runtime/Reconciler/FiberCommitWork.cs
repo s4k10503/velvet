@@ -102,37 +102,21 @@ namespace Velvet
             MoveTenantsBehind(tenancy, target, placeholder, changed, delta);
         }
 
-        // As ShiftTenantsAfterPortalRange for ranges that leave target together, each given as it was recorded before
-        // any of them left, so the fibers on target are read once rather than once per range. A range's own fibers leave
-        // with it, so they are not told apart here.
+        // As ShiftTenantsAfterPortalRange for ranges that leave target together, so the fibers on target are read once rather
+        // than once per range. A range's own fibers leave with it, so they are not told apart here.
         internal static void ShiftTenantsAfterLeavingRanges(
-            ComponentRegistry registry, VisualElement target, List<(int End, int Length)> leaving)
+            ComponentRegistry registry, VisualElement target, LeavingRanges leaving)
         {
             var tenancy = registry.TenancyOf(target);
             if (tenancy == null) return;
-            leaving.Sort(static (a, b) => a.End.CompareTo(b.End));
-            var rowsUpTo = new int[leaving.Count + 1];
-            for (var i = 0; i < leaving.Count; i++) rowsUpTo[i + 1] = rowsUpTo[i] + leaving[i].Length;
-            tenancy.ShiftedRows -= rowsUpTo[leaving.Count];
+            leaving.Close();
+            tenancy.ShiftedRows -= leaving.Rows;
             foreach (var tenant in tenancy.Fibers)
             {
-                var rows = rowsUpTo[EndingAtOrBefore(leaving, tenant.MountSlotStart)];
+                var rows = leaving.RowsAhead(tenant.MountSlotStart);
                 // MUTANT_SURVIVES(equivalent, boundary): a move by no rows writes the start it reads.
                 if (rows > 0) MoveTenant(tenant, -rows);
             }
-        }
-
-        private static int EndingAtOrBefore(List<(int End, int Length)> byEnd, int start)
-        {
-            var low = 0;
-            var high = byEnd.Count;
-            while (low < high)
-            {
-                var middle = (low + high) / 2;
-                if (byEnd[middle].End <= start) low = middle + 1;
-                else high = middle;
-            }
-            return low;
         }
 
         private static void MoveTenantsBehind(
