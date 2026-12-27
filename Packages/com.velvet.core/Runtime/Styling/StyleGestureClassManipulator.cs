@@ -85,17 +85,12 @@ namespace Velvet
             if (before == null)
             {
                 Toggle(lit, false, priority);
+                Toggle(next, true, priority);
             }
-            else if (StyleThemeClass.SameAcross(lit, next, before, _ctx!.ThemeScope!))
+            else if (!StyleThemeClass.SameAcross(lit, next, before, _ctx!.ThemeScope!))
             {
-                return;
+                StyleThemeTokens.Swap(before, _ctx, target, on => Toggle(on ? next : lit, on, priority));
             }
-            else
-            {
-                using var leaving = StyleThemeTokens.Under(before, _ctx!, target);
-                Toggle(lit, false, priority);
-            }
-            Toggle(next, true, priority);
         }
 
         protected override void RegisterCallbacksOnTarget()

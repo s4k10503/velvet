@@ -32,6 +32,7 @@ namespace Velvet.Tests
         public override void TearDown()
         {
             s_setClass = default;
+            s_setShown = default;
             VelvetTheme.IsDark = false;
             try
             {
@@ -567,6 +568,190 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(lit == "16" ? Shown(box, "padding") : "before: " + lit, Is.EqualTo("12"));
+        }
+
+        // A sheet that takes a lit shadow's meaning away and gives the element's own classes one.
+        private const string UnderAShadow = "--shadow-*: initial; --text-lg--line-height: 60px; "
+            + "--animate-latetest: kf-latetest 2s linear infinite;";
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_ALitShadow_When_ASheetClearsItAndGivesTheElementsSizeALineHeight_Then_TheTextTakesTheLineHeight(bool blurs)
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.Button(name: "leaf", className: "text-lg", text: "hi",
+                whileFocusClass: "shadow-lg"));
+            var leaf = _window.rootVisualElement.Q<Button>("leaf");
+            leaf.Focus();
+            Settle();
+            var lit = Shown(leaf, "shadow");
+
+            // Act
+            Attach(UnderAShadow);
+            Settle();
+            if (blurs)
+            {
+                leaf.Blur();
+                Settle();
+            }
+
+            // Assert
+            Assert.That(lit == "drawn" ? RenderedTextProbe.Of(leaf) : "before: " + lit, Does.Contain("line-height=60px"));
+        }
+
+        [TestCase("focus")]
+        [TestCase("dragging")]
+        [TestCase("over")]
+        [TestCase("active")]
+        public void Given_AShadowAGestureOrADragShows_When_ASheetClearsItAndDeclaresTheElementsAnimation_Then_TheElementPlaysIt(string channel)
+        {
+            // Arrange
+            VelvetKeyframes.Register("kf-latetest", new[] { new KeyframeStop(0.5f) { RotateDeg = 10f } });
+            try
+            {
+                VisualElement shown;
+                if (channel == "focus")
+                {
+                    _mounted = V.Mount(_window.rootVisualElement, V.Button(name: "leaf", className: "animate-latetest",
+                        whileFocusClass: "shadow-lg"));
+                    shown = _window.rootVisualElement.Q<Button>("leaf");
+                    shown.Focus();
+                    Settle();
+                }
+                else
+                {
+                    shown = DragOverTheSlot(channel, "shadow-lg", "animate-latetest");
+                }
+                var lit = Shown(shown, "shadow");
+
+                // Act
+                Attach(UnderAShadow);
+                Settle();
+
+                // Assert
+                Assert.That(lit == "drawn" ? _mounted.Root.Reconciler.Context.AnimationBindings.ContainsKey(shown) : (bool?)null,
+                    Is.EqualTo((bool?)true));
+            }
+            finally
+            {
+                VelvetKeyframes.Unregister("kf-latetest");
+            }
+        }
+
+        private static StateUpdater<bool> s_setShown;
+
+        [Component]
+        private static VNode RenderRemovable()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(children: new VNode?[]
+            {
+                shown ? V.Button(key: "leaf", name: "leaf", className: "border-0", whileFocusClass: "border-2") : null,
+            });
+        }
+
+        [Test]
+        public void Given_AGestureLitWhileItsMeaningMoved_When_TheElementUnmountsAndOneIsMountedAgain_Then_NothingOfItIsLeft()
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderRemovable, key: "removable"));
+            _window.rootVisualElement.Q<Button>("leaf").Focus();
+            Settle();
+            var lit = Shown(_window.rootVisualElement.Q<Button>("leaf"), "border");
+            Attach("--color-2: #ff0000;");
+            Settle();
+
+            // Act
+            s_setShown.Invoke(false);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Settle();
+            s_setShown.Invoke(true);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Settle();
+
+            // Assert
+            var leaf = _window.rootVisualElement.Q<Button>("leaf");
+            Assert.That(lit == "2" ? Shown(leaf, "border") + " " + Shown(leaf, "border-colour") : "before: " + lit,
+                Is.EqualTo("0 other"));
+        }
+
+        private static VNode DragScene(string channel, string shows, string own) => V.DndContext(
+            activation: new DragActivation(Distance: 4f), className: "w-[300px] h-[300px]", children: new VNode?[]
+            {
+                V.Draggable("item", key: "item", name: "dragging", whileDraggingClass: channel == "dragging" ? shows : null,
+                    className: "absolute left-[0px] top-[0px] w-[50px] h-[50px] " + own),
+                V.Droppable("slot", key: "slot", name: "slot", whileOverClass: channel == "over" ? shows : null,
+                    whileDragActiveClass: channel == "active" ? shows : null,
+                    className: "absolute left-[150px] top-[0px] w-[100px] h-[100px] " + own),
+            });
+
+        // The element channel shows on, while the drag is over the slot.
+        private VisualElement DragOverTheSlot(string channel, string shows = "border-2", string own = "")
+        {
+            _mounted = V.Mount(_window.rootVisualElement, DragScene(channel, shows, own));
+            Settle();
+            var item = _window.rootVisualElement.Q<VisualElement>("dragging");
+            item.SendPointerDownEvent(new Vector2(10, 10));
+            item.SendPointerMoveEvent(new Vector2(20, 10));
+            item.SendPointerMoveEvent(new Vector2(190, 30));
+            Settle();
+            return channel == "dragging" ? item : _window.rootVisualElement.Q<VisualElement>("slot");
+        }
+
+        [TestCase("dragging")]
+        [TestCase("over")]
+        [TestCase("active")]
+        public void Given_ADragsClass_When_ASheetGivesItAnotherMeaningMidDrag_Then_TheElementShowsThatMeaning(string channel)
+        {
+            // Arrange
+            var shown = DragOverTheSlot(channel);
+            var lit = Shown(shown, "border");
+
+            // Act
+            Attach("--color-2: #ff0000;");
+            Settle();
+
+            // Assert
+            Assert.That(lit == "2" ? Shown(shown, "border") + " " + Shown(shown, "border-colour") : "before: " + lit,
+                Is.EqualTo("0 red"));
+        }
+
+        [TestCase("dragging")]
+        [TestCase("over")]
+        [TestCase("active")]
+        public void Given_ADragsClassReadingAKey_When_TheSheetIsRemovedMidDrag_Then_TheElementShowsTheDefaultMeaning(string channel)
+        {
+            // Arrange
+            Attach("--color-2: #ff0000;");
+            var shown = DragOverTheSlot(channel);
+            var lit = Shown(shown, "border-colour");
+
+            // Act
+            _window.rootVisualElement.styleSheets.Remove(AssetDatabase.LoadAssetAtPath<StyleSheet>(SheetPath));
+            Settle();
+
+            // Assert
+            Assert.That(lit == "red" ? Shown(shown, "border") : "before: " + lit, Is.EqualTo("2"));
+        }
+
+        [TestCase("dragging")]
+        [TestCase("over")]
+        [TestCase("active")]
+        public void Given_ADragsClassASheetTurnedToAColourMidDrag_When_TheDragEnds_Then_NoWidthIsLeft(string channel)
+        {
+            // Arrange
+            var shown = DragOverTheSlot(channel);
+            var lit = Shown(shown, "border");
+            Attach("--color-2: #ff0000;");
+            Settle();
+
+            // Act
+            _window.rootVisualElement.Q<VisualElement>("dragging").SendPointerUpEvent(new Vector2(190, 30));
+            Settle();
+
+            // Assert
+            Assert.That(lit == "2" ? Shown(shown, "border") : "before: " + lit, Is.EqualTo("0"));
         }
 
         // An error the engine logs for a value read out of the sheet as it was fails the case.

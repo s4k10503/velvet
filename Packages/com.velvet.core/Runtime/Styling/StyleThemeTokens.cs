@@ -299,7 +299,11 @@ namespace Velvet
             {
                 patcher.FollowTheme(element);
             }
-            patcher.Appliers.FollowThemeOfGestures(before);
+            if (before.DecidesClasses || ctx.ThemeScope?.DecidesClasses == true)
+            {
+                patcher.Appliers.FollowThemeOfGestures(before);
+                ctx.ActiveDrag?.FollowTheme(before);
+            }
         }
 
         // The class list the scope in progress gives a parsed one: classNames itself where the project's theme leaves its
@@ -402,6 +406,35 @@ namespace Velvet
             {
                 _reading.Dispose();
                 _ctx.ThemeScope = _now;
+            }
+        }
+
+        // Takes a payload of element off under the scope it was put on under, and puts it on under the one ctx has now.
+        // toggle does either. The passes a gate token asks for (ReconcilerContext.VariantGatedReSync) wait for the end:
+        // run while the earlier scope is asked, they would write what the element's other classes meant in it.
+        internal static void Swap(Scope before, ReconcilerContext ctx, VisualElement element, Action<bool> toggle)
+        {
+            var reSync = ctx.VariantGatedReSync;
+            ctx.VariantGatedReSync = null!;
+            try
+            {
+                using (Under(before, ctx, element))
+                {
+                    toggle(false);
+                }
+                toggle(true);
+            }
+            finally
+            {
+                ctx.VariantGatedReSync = reSync;
+            }
+            reSync?.Invoke(element);
+            if (StyleInputBoxSurface.IsControl(element))
+            {
+                if (StyleInputBoxSurface.TryGetBox(element, out var box))
+                {
+                    reSync?.Invoke(box);
+                }
             }
         }
 

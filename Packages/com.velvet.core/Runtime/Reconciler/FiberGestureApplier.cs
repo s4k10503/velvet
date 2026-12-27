@@ -26,10 +26,6 @@ namespace Velvet
         // Brings every gesture's classes from the scope they were written under to the one the mount reads now.
         internal void FollowTheme(StyleThemeTokens.Scope before)
         {
-            if (!before.DecidesClasses && _ctx.ThemeScope?.DecidesClasses != true)
-            {
-                return;
-            }
             foreach (var (element, manipulator) in new List<KeyValuePair<VisualElement, StyleGestureClassManipulator>>(
                 _ctx.GestureManipulators))
             {
