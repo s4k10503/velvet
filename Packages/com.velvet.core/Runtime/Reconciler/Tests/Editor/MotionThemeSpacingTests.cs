@@ -194,6 +194,18 @@ namespace Velvet.Tests
             }
         }
 
+        // Advances the panel's scheduler alone, which styles nothing.
+        private void SchedulerTicks(int count)
+        {
+            UseFrameFakeClockHost.Reset();
+            EditorPanelTestHelpers.SetPanelTimeFunction(Root.panel, UseFrameFakeClockHost.ReadFakeClock);
+            for (var i = 0; i < count; i++)
+            {
+                UseFrameFakeClockHost.Ms += StyleAnimateDriver.TickMs;
+                EditorPanelTestHelpers.DriveSchedulerOnce(Root.panel);
+            }
+        }
+
         // The value the play is heading for, worked out from the opacity it shows on the way there from start; NaN
         // where the play is not under way.
         private static float Target(VisualElement box, Func<IStyle, StyleLength> read, float start = 0f)
@@ -621,6 +633,21 @@ namespace Velvet.Tests
 
             // Assert — -1 where the enter was not waiting.
             Assert.That(waiting == 1 ? box.styleSheets.count : -1, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_AnEnterWaitingForItsFirstStyles_When_ThePanelUpdatesOnlyItsScheduler_Then_ItStarts()
+        {
+            // Arrange
+            s_enters = true;
+            var box = MountUnderRedeclaredUnit("opacity-0 p-2", "opacity-100 p-4", s_bezier);
+            var waiting = box.styleSheets.count;
+
+            // Act
+            SchedulerTicks(5);
+
+            // Assert — NaN where the enter was not waiting.
+            Assert.That(waiting == 1 ? box.style.opacity.value : float.NaN, Is.GreaterThan(0f));
         }
 
         [TestCase(TransitionType.Bezier)]

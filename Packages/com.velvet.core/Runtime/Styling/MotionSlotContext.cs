@@ -809,6 +809,15 @@ namespace Velvet
                 ? resolved : inline.value;
         }
 
+        // value, a slot's in from, in to.
+        public bool TryInUnit(ArbitraryProperty slot, float value, LengthUnit from, LengthUnit to, out float converted)
+        {
+            var style = new ArbitraryStyle(slot, value, from);
+            var read = from == to || TryConvert(slot, ref style, to);
+            converted = style.Value;
+            return read;
+        }
+
         private bool TryConvert(ArbitraryProperty slot, ref ArbitraryStyle value, LengthUnit unit)
         {
             if (!TryPercentBasis(slot, out var basis))

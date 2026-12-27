@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
-using UnityEditor;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
@@ -15,7 +14,6 @@ namespace Velvet.Tests
     internal sealed class MotionInterruptedPlayTests : PanelTestBase
     {
         private const long FrameMs = 8;
-        private const string ThemeSheet = "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/ThemeTokenSheet.uss";
 
         private static readonly StyleTransitionConfig s_linearSecond = new() { DurationSec = 1f, Easing = EasingMode.Linear };
 
@@ -443,26 +441,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(0.05f));
-        }
-
-        [Test]
-        public void Given_ADrivenEnterThatWaitsForItsTheme_When_ThePanelUpdatesOnlyItsScheduler_Then_ItStarts()
-        {
-            // Arrange
-            _window.rootVisualElement.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(ThemeSheet));
-            s_transition = Exit(TransitionType.Bezier);
-            s_poses = Poses("opacity-0 p-0", "opacity-100 p-guttertest", "opacity-0");
-            Mount(Standalone);
-
-            // Act
-            for (var i = 0; i < 10; i++)
-            {
-                UseFrameFakeClockHost.Ms += StyleAnimateDriver.TickMs;
-                EditorPanelTestHelpers.DriveSchedulerOnce(Panel);
-            }
-
-            // Assert
-            Assert.That(Second.style.opacity.value, Is.GreaterThan(0f));
         }
 
         [TestCase(TransitionType.Spring)]

@@ -568,7 +568,8 @@ namespace Velvet
 
         // What a driven exit in place of an enter starts from. The plan reads a color or a length off the screen only
         // where a transition of it runs, which an enter ahead of its swap has not started and a PopLayout pin's width
-        // and height end, so those are read here. translate: the units the exit moves each axis in.
+        // and height end, so those are read here. The enter's cancel has put the resting translate back, so that is taken
+        // from what was read ahead of it, in the units the exit moves it in (translate).
         private static MotionDrawnValues? ShownByEnter(in VariantPlay play, MotionSlotContext? context,
             (LengthUnit? X, LengthUnit? Y) translate, IEnumerable<ArbitraryProperty>? colors,
             IEnumerable<(ArbitraryProperty Property, LengthUnit Unit)>? lengths)
@@ -580,14 +581,8 @@ namespace Velvet
             }
             if (play.Replaced!.Drawn == null)
             {
-                if (translate.X is { } unitX && context.TryReadShown(ArbitraryProperty.TranslateX, unitX, out var x))
-                {
-                    (shown.TranslateX, shown.TranslateXUnit) = ((x.Value, 0f), unitX);
-                }
-                if (translate.Y is { } unitY && context.TryReadShown(ArbitraryProperty.TranslateY, unitY, out var y))
-                {
-                    (shown.TranslateY, shown.TranslateYUnit) = ((y.Value, 0f), unitY);
-                }
+                In(ArbitraryProperty.TranslateX, translate.X, ref shown.TranslateX, ref shown.TranslateXUnit);
+                In(ArbitraryProperty.TranslateY, translate.Y, ref shown.TranslateY, ref shown.TranslateYUnit);
             }
             // A driven enter's own, where it drew any.
             if (shown.Colors == null)
@@ -611,6 +606,14 @@ namespace Velvet
                 }
             }
             return shown;
+
+            void In(ArbitraryProperty axis, LengthUnit? unit, ref (float Value, float Velocity)? value, ref LengthUnit valueUnit)
+            {
+                if (unit is { } wanted && value is { } read && context.TryInUnit(axis, read.Value, valueUnit, wanted, out var length))
+                {
+                    (value, valueUnit) = ((length, 0f), wanted);
+                }
+            }
         }
 
         // Not readonly: a delegate that throws is dropped, as RunningStyleAnimations drops one.
@@ -1477,9 +1480,10 @@ namespace Velvet
 
             if (waits)
             {
-                MotionSpringState? Styled(IMotionPaintLease? lease)
-                    => Planned(PlanStyled(element, fromClasses, toClasses, slots, lease), interrupted());
-                pending.PlanStart = () => Styled(null) is { } start ? MotionSpringDriver.Drawn(start) : null;
+                var resting = OwnClasses(slots);
+                MotionSpringState? Styled(IMotionPaintLease? lease, string[]? before = null)
+                    => Planned(PlanStyled(element, fromClasses, toClasses, slots, lease, before), interrupted());
+                pending.PlanStart = () => Styled(null, resting) is { } start ? MotionSpringDriver.Drawn(start) : null;
                 pending.PlanWaited = () => Replace(element, pending, state, Styled(paint));
             }
             Start(element, pending, startsBehind: delaySec + additionalDelaySec + earliestSec < 0f, ScheduleStart);
@@ -1502,19 +1506,21 @@ namespace Velvet
         }
 
         // The plan of a play that waited for its element's style pass, whose values the theme gives only then. slots is
-        // what was read when the play started, ahead of the class swap that has landed since.
+        // what was read when the play started, ahead of the class swap that has landed since. before: the element's own
+        // classes ahead of a pose that interrupts the play, which may cover some; null for those it has as the wait ends.
         private MotionSpringClassParser.SpringPlan PlanStyled(VisualElement element, string[] fromClasses,
-            string[] toClasses, MotionSlotContext slots, IMotionPaintLease? paint)
+            string[] toClasses, MotionSlotContext slots, IMotionPaintLease? paint, string[]? before)
         {
             StyleCustomProperties.ReresolveInline(element);
-            // Read as the wait ends, for the element's own classes to be those it has by then. A play that interrupts this
-            // one ahead of the pass has put its pose on, which is none of them.
-            var pose = Context?.MotionAppliedClasses.GetValueOrDefault(element).VariantClasses ?? Array.Empty<string>();
-            using var themeScope = slots.UseTheme();
-            var resting = Array.FindAll(slots.AllResting(), cls => Array.IndexOf(pose, cls) < 0);
-            var styled = MotionSlotContext.ReadLanded(element, fromClasses, toClasses, Context, resting);
+            var styled = MotionSlotContext.ReadLanded(element, fromClasses, toClasses, Context, before ?? OwnClasses(slots));
             (styled.ForExit, styled.RestingSkew) = (slots.ForExit, slots.RestingSkew);
             return Plan(element, fromClasses, toClasses, styled, paint);
+        }
+
+        private static string[] OwnClasses(MotionSlotContext slots)
+        {
+            using var themeScope = slots.UseTheme();
+            return slots.AllResting();
         }
 
         // A play's plan until its element's style pass: it moves no value, and holds the paint layers of the pose the play
@@ -1986,9 +1992,10 @@ namespace Velvet
 
             if (waits)
             {
-                BezierTweenState? Styled(IMotionPaintLease? lease)
-                    => Planned(PlanStyled(element, planFrom, planTo, slots, lease), interrupted());
-                pending.PlanStart = () => Styled(null) is { } start ? BezierTweenDriver.Drawn(start, 1f) : null;
+                var resting = OwnClasses(slots);
+                BezierTweenState? Styled(IMotionPaintLease? lease, string[]? before = null)
+                    => Planned(PlanStyled(element, planFrom, planTo, slots, lease, before), interrupted());
+                pending.PlanStart = () => Styled(null, resting) is { } start ? BezierTweenDriver.Drawn(start, 1f) : null;
                 pending.PlanWaited = () => Replace(element, pending, state, Styled(paint));
             }
             Start(element, pending, startsBehind: startDelaySec < 0f, ScheduleStart);
