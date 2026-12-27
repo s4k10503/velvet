@@ -32,6 +32,7 @@ namespace Velvet.Tests
         public override void TearDown()
         {
             s_setClass = default;
+            VelvetTheme.IsDark = false;
             try
             {
                 base.TearDown();
@@ -350,6 +351,76 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(lit == "16" ? Shown(shown, "padding") : "before: " + lit, Is.EqualTo("12"));
+        }
+
+        // GREEN_ON_BASE(characterization): a payload shown after the sheet came reads its key on the base too.
+        [Test]
+        public void Given_AFocusedElementsClassBehindAClosedVariant_When_ASheetGivesItAnotherMeaning_Then_OpeningTheVariantShowsIt()
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.Button(name: "leaf", className: "dark:focus:p-4"));
+            var leaf = _window.rootVisualElement.Q<Button>("leaf");
+            leaf.Focus();
+            Settle();
+            Attach("--spacing: 3px;");
+            Settle();
+
+            // Act
+            VelvetTheme.IsDark = true;
+            Settle();
+
+            // Assert
+            Assert.That(Shown(leaf, "padding"), Is.EqualTo("12"));
+        }
+
+        // GREEN_ON_BASE(characterization): a payload shown after the sheet came reads its key on the base too.
+        [Test]
+        public void Given_AHoveredElementsClassBehindTwoVariants_When_ASheetMovesItsMeaningAndTheOuterOneReopens_Then_TheElementShowsIt()
+        {
+            // Arrange
+            VelvetTheme.IsDark = true;
+            _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "leaf", className: "dark:md:hover:p-4"));
+            var leaf = _window.rootVisualElement.Q<VisualElement>("leaf");
+            Settle();
+            using (var over = PointerOverEvent.GetPooled())
+            {
+                leaf.SimulateEvent(over);
+            }
+            Settle();
+            var lit = Shown(leaf, "padding");
+            Attach("--spacing: 3px;");
+            Settle();
+
+            // Act
+            VelvetTheme.IsDark = false;
+            Settle();
+            VelvetTheme.IsDark = true;
+            Settle();
+
+            // Assert
+            Assert.That(lit == "16" ? Shown(leaf, "padding") : "before: " + lit, Is.EqualTo("12"));
+        }
+
+        // An error the engine logs for a value read out of the sheet as it was fails the case.
+        [Test]
+        public void Given_ASheetEditedUnderAMountedClass_When_AnotherElementIsRenderedBeforeTheStylesRun_Then_TheClassTakesTheKeyWithoutAnError()
+        {
+            // Arrange
+            Attach(Neutral);
+            _mounted = V.Mount(_window.rootVisualElement, V.Div(children: new VNode?[]
+            {
+                V.Div(name: "still", className: "text-center"), V.Component(RenderSwitchable, key: "switchable"),
+            }));
+            Settle();
+            Sheet("--color-center: #ff0000;");
+
+            // Act
+            s_setClass.Invoke("border-2 p-6");
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Settle();
+
+            // Assert
+            Assert.That(Shown(_window.rootVisualElement.Q<VisualElement>("still"), "colour"), Is.EqualTo("red"));
         }
 
         // GREEN_ON_BASE(characterization): the base decides a class list in the parse step, before it knows the theme.

@@ -642,11 +642,11 @@ namespace Velvet
             _ctx.FiberElementFactory.ApplyEvents(scrollView, virtualListNode.Events);
 
             // Apply class-driven styling the same way the ElementNode path does, so a virtualized
-            // list container honours variants and the font layer. Gap is intentionally omitted: a
-            // ScrollView's direct children are the height spacer + absolutely-positioned visible
-            // container, not the list items, so gap-* would have nothing meaningful to space.
+            // list container honours variants, the font layer and pointer-events.
             _patcher.ApplyVariantManipulators(scrollView, virtualListNode.ClassNames);
-            _patcher.ApplyFontLayerOnCreate(scrollView, _patcher.WrittenClasses(scrollView, virtualListNode.ClassNames));
+            var classNames = _patcher.WrittenClasses(scrollView, virtualListNode.ClassNames);
+            _patcher.ApplyFontLayerOnCreate(scrollView, classNames);
+            _patcher.ApplyPointerEventsOfList(scrollView, classNames);
             return scrollView;
         }
 

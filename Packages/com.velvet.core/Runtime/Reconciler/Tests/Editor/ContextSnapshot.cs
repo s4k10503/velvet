@@ -25,6 +25,8 @@ namespace Velvet.Tests
             "_kept", "_keptDependencies", "_keptError", "_keptSequence", "_keptRenderedPending",
             // What StyleThemeTokens.Scope has worked out of a class so far, which is the same whichever render asked.
             "ReadClasses", "Decided", "Routed",
+            // The stylesheets a StyleThemeTokens.Scope was read from: assets, which no render writes.
+            "SheetsRead",
         };
 
         private readonly ConditionalWeakTable<object, string> _ids = new();

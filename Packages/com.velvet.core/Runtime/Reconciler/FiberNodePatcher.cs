@@ -785,6 +785,7 @@ namespace Velvet
         {
             RebindEvents(scrollView, newNode.Events);
             SyncClassDrivenStyling(scrollView, oldNode.ClassNames, newNode.ClassNames);
+            ApplyPointerEventsOfList(scrollView, WrittenClasses(scrollView, newNode.ClassNames));
         }
 
         // The writes a recorded PatchPost makes where the pass applies its ops: a VirtualList's ScrollView, or the element
@@ -4501,8 +4502,7 @@ namespace Velvet
                 // No pass boundary follows a variant toggle, so the inheritors it queued are settled here.
                 _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor);
             }
-            // The children of a V.VirtualList's ScrollView are its spacer and its row container, which no gap, grid or
-            // divider is for.
+            // As ApplyPointerEventsOfList.
             if (_ctx.VirtualListControllers.ContainsKey(element))
             {
                 ApplyPointerEvents(element, resolved);
@@ -4952,6 +4952,11 @@ namespace Velvet
             Configure<GridOp, StyleGridManipulator>(element, hasGrid,
                 new GridOp(new GridSpec(columns, columnGap, rowGap, space, columnMeasured, rowMeasured)));
         }
+
+        // The one layout gate a V.VirtualList's ScrollView takes: its children are its spacer and its row container, which
+        // no gap, grid or divider is for.
+        internal void ApplyPointerEventsOfList(VisualElement scrollView, string[] classNames)
+            => ApplyPointerEvents(scrollView, ResolveGateClasses(scrollView, classNames));
 
         // A scope whose mode moved, or that came or went, can change what an enclosing scope's walk reaches, so
         // every scope is walked again rather than this one alone.

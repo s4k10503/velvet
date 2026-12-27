@@ -164,8 +164,8 @@ namespace Velvet
         internal static bool OwnsPlainToken(string core) => Normalize(core) != null || IsClearedBundled(core);
 
         // The classes of written that stand in next too and mean the same in both scopes; written itself where all do. A
-        // variant that does not stays with a payload that writes nothing, so the manipulator that holds its state (the
-        // element is focused) is there when next gives it one again.
+        // class behind variants that does not leaves them, all of them, with a payload that writes nothing, so the
+        // manipulators that hold their state (the element is focused) are there when next gives it one again.
         internal static string[] KeptAcross(string[] written, string[] next, StyleThemeTokens.Scope a, StyleThemeTokens.Scope z)
         {
             var kept = new List<string>(written.Length);
@@ -179,10 +179,10 @@ namespace Velvet
                 }
                 moved = true;
                 var core = StyleArbitraryValueResolver.StripImportant(token, out _);
-                var outer = StyleSpacingPrecedence.OuterVariantLength(core);
-                if (outer > 0)
+                var variants = StyleSpacingPrecedence.VariantsLength(core);
+                if (variants > 0)
                 {
-                    kept.Add(core.Substring(0, outer) + NoPayload);
+                    kept.Add(core.Substring(0, variants) + NoPayload);
                 }
             }
             return moved ? kept.ToArray() : written;

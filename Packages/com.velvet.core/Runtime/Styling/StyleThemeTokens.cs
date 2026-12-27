@@ -34,6 +34,8 @@ namespace Velvet
             // The classes StyleThemeClass has read against these names.
             public readonly Dictionary<string, (string? Utility, string? General)> ReadClasses = new(StringComparer.Ordinal);
             public int Signature = int.MinValue;
+            // The sheets read, each with its content hash then.
+            public readonly List<(StyleSheet Sheet, int ContentHash)> SheetsRead = new();
             // Whether the project declares a variable or clears a namespace that can change what a class means.
             public bool DecidesClasses;
             // The class lists Decide settled here, each going with the array it was asked for.
@@ -385,7 +387,7 @@ namespace Velvet
             {
                 // A pass nested in a pass of the same mount reads what the outer one did.
                 var held = ctx.ThemeScope;
-                s_current = held == null || (reread && !ReferenceEquals(held, restore.Scope)) ? Refresh(ctx) : held;
+                s_current = held == null || (reread && !ReferenceEquals(held, restore.Scope)) ? Refresh(ctx, stylesRan: false) : held;
             }
             return restore;
         }
@@ -412,7 +414,8 @@ namespace Velvet
 
         // Rebuilds ctx's names when a sheet at or above its theme root was attached, removed or edited since the last
         // reading, and returns the scope.
-        internal static Scope? Refresh(ReconcilerContext? ctx)
+        // stylesRan is false for a caller that can come between an edit and the style pass that follows it.
+        internal static Scope? Refresh(ReconcilerContext? ctx, bool stylesRan = true)
         {
             if (ctx?.ThemeRoot == null)
             {
@@ -422,6 +425,12 @@ namespace Velvet
             var held = ctx.ThemeScope;
             // While a pass records, the elements cannot be brought to a new scope, so the next reading finds the change.
             if (held != null && (signature == held.Signature || ChildListWrites.IsRecording))
+            {
+                return held;
+            }
+            // Until the style pass, the values an element holds are handles into the sheet as it was before the edit, so
+            // the poll takes the edit up after it.
+            if (held != null && !stylesRan && HoldsAnEditedSheet(held))
             {
                 return held;
             }
@@ -450,7 +459,12 @@ namespace Velvet
             {
                 for (var i = 0; i < element.styleSheets.count; i++)
                 {
-                    Observe(scope, element.styleSheets[i], false);
+                    var sheet = element.styleSheets[i];
+                    if (sheet != null && !IsVelvetsOwn(sheet))
+                    {
+                        scope.SheetsRead.Add((sheet, sheet.contentHash));
+                    }
+                    Observe(scope, sheet, false);
                 }
             }
             foreach (var name in scope.Values.Keys)
@@ -493,6 +507,21 @@ namespace Velvet
             });
         }
 
+        private static bool HoldsAnEditedSheet(Scope held)
+        {
+            foreach (var (sheet, contentHash) in held.SheetsRead)
+            {
+                if (sheet != null && sheet.contentHash != contentHash)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // A sheet Velvet attaches for its own reading, which declares nothing of the theme.
+        private static bool IsVelvetsOwn(StyleSheet sheet) => RadiusWatchSheets.IsWatch(sheet) || MarkerSheets.IsMarker(sheet);
+
         private static int SignatureAbove(VisualElement root)
         {
             var hash = 17;
@@ -501,11 +530,7 @@ namespace Velvet
                 for (var i = 0; i < element.styleSheets.count; i++)
                 {
                     var sheet = element.styleSheets[i];
-                    if (sheet != null && RadiusWatchSheets.IsWatch(sheet))
-                    {
-                        continue;
-                    }
-                    if (MarkerSheets.IsMarker(sheet))
+                    if (sheet != null && IsVelvetsOwn(sheet))
                     {
                         continue;
                     }

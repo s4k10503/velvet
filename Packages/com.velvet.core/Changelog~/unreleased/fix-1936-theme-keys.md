@@ -19,3 +19,4 @@
   `--spacing`, and `p-1.3` and the line height of `text-sm/px`, which Tailwind has no rule for, do nothing.
 - `gap-*`, `grid` and `divide-*` on a `V.VirtualList` stay without effect where a theme key or a variant such as `md:`
   gives them. They moved the list's spacer and row container, which are the scroll view's only children.
+- `pointer-events-none` and `pointer-events-auto` on a `V.VirtualList` apply without a variant in front of them.
