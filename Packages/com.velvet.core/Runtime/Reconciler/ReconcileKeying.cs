@@ -40,10 +40,7 @@ namespace Velvet
 
         // nodeIndex counts the array the leaf is written in, nulls included; slotPath is that array's SlotPath.
         internal static ChildKey ScopedKey(VNode? node, string? scope, int nodeIndex, long slotPath)
-        {
-            var key = scope == null ? node?.Key : FiberKeying.LeafScope(scope, node?.Key, nodeIndex);
-            return key != null ? ChildKey.Explicit(key) : ChildKey.Positional(slotPath, nodeIndex);
-        }
+            => FiberKeying.LeafKey(scope, node?.Key, nodeIndex, slotPath);
 
         // The key of a sibling in a child array holding no wrapper, so no scope can apply. An unkeyed node
         // reconciles by its full sibling index — keyed siblings occupy an index too — so the same array slot

@@ -361,9 +361,17 @@ namespace Velvet
         internal static string MemoScope(string? parentScope, int nodeIndex)
             => ComposeFragmentScope(parentScope, "m" + Index(nodeIndex));
 
+        // The key of a leaf. A scoped one leaves here only as a ChildKey, whose hash reads past the delimiter
+        // (ChildKey.HashOf), so no caller holds the string to key a table by.
+        internal static ChildKey LeafKey(string? scope, string? key, int nodeIndex, long slotPath)
+        {
+            if (scope != null) return ChildKey.Explicit(LeafScope(scope, key, nodeIndex));
+            return key != null ? ChildKey.Explicit(key) : ChildKey.Positional(slotPath, nodeIndex);
+        }
+
         // The terminal contribution under a non-null wrapper scope. ChildKey owns the same explicit-vs-positional
         // distinction at an unscoped sibling list; this preserves that distinction after string composition.
-        internal static string LeafScope(string parentScope, string? key, int nodeIndex)
+        private static string LeafScope(string parentScope, string? key, int nodeIndex)
             => ComposeFragmentScope(
                 parentScope, key is { } explicitKey ? TaggedKey(LeafKeyTag, explicitKey) : Index(nodeIndex));
 
