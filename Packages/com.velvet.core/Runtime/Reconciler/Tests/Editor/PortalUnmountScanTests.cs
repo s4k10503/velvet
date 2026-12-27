@@ -218,8 +218,14 @@ namespace Velvet.Tests
             var lookups = new CountedLookups<ComponentFiber>();
             var swapped = false;
             var counted = CountedWhileUnmounting(SiblingPortalsHoldingAComponent, count, new VisualElement(), () => lookups.Hashes,
-                mounted => swapped = Swap(mounted.Root.Reconciler.Context.Pass.Journal, "_slots", lookups));
+                mounted => swapped = Swap(JournalWrites(mounted), "Slots", lookups));
             return swapped ? counted : -1;
+        }
+
+        private static object JournalWrites(MountedTree mounted)
+        {
+            var journal = mounted.Root.Reconciler.Context.Pass.Journal;
+            return journal.GetType().GetField("_writes", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(journal);
         }
 
         private static int TargetReadsWithEmptyComponentsWhileUnmounting(int count)
@@ -229,11 +235,11 @@ namespace Velvet.Tests
         }
 
         // Puts a table counting its lookups in place of the one owner's private field holds, entries and all; false where
-        // the owner has no such field.
+        // there is no owner or it has no such field.
         private static bool Swap<T>(object owner, string name, CountedLookups<T> lookups) where T : class
         {
             FieldInfo field = null;
-            for (var type = owner.GetType(); type != null && field == null; type = type.BaseType)
+            for (var type = owner?.GetType(); type != null && field == null; type = type.BaseType)
             {
                 field = type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
             }
@@ -297,6 +303,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): the base removes these Portals at one cost each too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheirRecordsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
@@ -310,6 +317,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): the base removes these Portals at one cost each too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsHoldingAComponentEachBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheComponentsSlotsAreWrittenAsOftenPerPortalAtThreeCounts()
         {
@@ -323,6 +331,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): the base removes these Portals at one cost each too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsHoldingAnEmptyComponentEachBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheTargetIsReadAsOftenPerPortalAtThreeCounts()
         {
@@ -336,6 +345,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): the base removes these Portals at one cost each too, from a store of ranges.
         [Test]
         public void Given_PortalsInElementsOfTheirOwn_When_AnUpdateRemovesThemAll_Then_TheirRowsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {

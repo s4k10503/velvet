@@ -37,7 +37,7 @@ namespace Velvet.Tests
             Hooks.UseFallback(_ => V.Label(text: "fallback", key: "fallback"));
             return V.Fragment(
                 V.Label(name: "row", text: "row:" + step.Row, key: "row"),
-                V.Component(Throws, step.Throws, key: "throws"));
+                V.Div(key: "after-the-row", children: new VNode[] { V.Component(Throws, step.Throws, key: "throws") }));
         }
 
         [Component(Compiler = false)]
@@ -47,7 +47,7 @@ namespace Velvet.Tests
             s_setStep = setStep;
             return V.Fragment(
                 insideABoundary ? V.Component(Boundary, step, key: "row") : V.Component(Row, step.Row, key: "row"),
-                V.Component(Reads, step.Reads, key: "reads"));
+                V.Div(key: "after-the-row", children: new VNode[] { V.Component(Reads, step.Reads, key: "reads") }));
         }
 
         private static string RowAfter(bool insideABoundary, params Step[] steps)
