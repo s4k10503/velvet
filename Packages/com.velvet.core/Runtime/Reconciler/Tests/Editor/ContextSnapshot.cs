@@ -23,6 +23,10 @@ namespace Velvet.Tests
             "PresenceChildEmissionCount", "ZLayerCandidates",
             "_stagedDependencies", "_isStagingDependencies", "_nextValue", "_nextBaseState", "_nextBaseQueue",
             "_kept", "_keptDependencies", "_keptError", "_keptSequence", "_keptRenderedPending",
+            // What StyleThemeTokens.Scope has worked out of a class so far, which is the same whichever render asked.
+            "ReadClasses", "Decided", "Routed",
+            // The stylesheets a StyleThemeTokens.Scope was read from: assets, which no render writes.
+            "SheetsRead",
         };
 
         private readonly ConditionalWeakTable<object, string> _ids = new();
@@ -124,6 +128,7 @@ namespace Velvet.Tests
             if (LinkedListText(value, type, reading, owner) is { } links) return links;
             // A render swaps the list it stages with the one it committed, and putting it back swaps no list again.
             if (value is List<ContextDependency> reads) return ItemsText(reads, reading, owner);
+            if (IsEmptyLog(value, type)) return "null";
             // Made by the first capture and kept once empty.
             if (value is List<DetachedHostCapture> { Count: 0 }) return "null";
             if (value is IEnumerable || type.Assembly == typeof(ReconcilerContext).Assembly)
@@ -131,6 +136,20 @@ namespace Velvet.Tests
                 reading.Add(value, Id(value), owner);
             }
             return Id(value);
+        }
+
+        // A log is made by the first write a walk makes through it and kept once empty.
+        private static bool IsEmptyLog(object value, Type type)
+        {
+            if (!type.IsGenericType) return false;
+            var open = type.GetGenericTypeDefinition().Name;
+            if (open != "WalkLog`2" && open != "UndoLog`1") return false;
+            foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic))
+            {
+                if (field.GetValue(value) is IList { Count: > 0 }) return false;
+                if (field.FieldType == typeof(ReconcilePass) && field.GetValue(value) != null) return false;
+            }
+            return true;
         }
 
         // A linked list is read by its items in place: putting a member back makes a node, and with the last one a list.

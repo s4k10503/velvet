@@ -9,27 +9,28 @@ namespace Velvet.Tests
     /// </summary>
     internal sealed class ThemeClassShapeTests
     {
-        // GREEN_ON_BASE(refactor): the base gives both verdicts; the rewrite that stops it cutting the utility out early keeps them.
+        // GREEN_ON_BASE(characterization): the base reads the shape of each class as below.
         [TestCase("hover:bg-brandtest", true)]
-        [TestCase("hover:text-red-500", false)]
-        public void Given_AVariantOverAThemeFamilyClass_When_AskedWhetherItMayBecomeAThemeClass_Then_ItIsOneUnlessItsUtilityIsBundled(
+        [TestCase("hover:text-red-500", true)]
+        [TestCase("hover:flex-row", false)]
+        public void Given_AClassBehindAVariant_When_AskedWhetherItMayBeAThemeClass_Then_ItsUtilitysFamilyAnswers(
             string core, bool expected)
         {
             // Act
-            var may = StyleThemeClass.MayBecomeThemeClass(core);
+            var may = StyleThemeClass.MayBeFamilyShapedAsWritten(core);
 
             // Assert
             Assert.That(may, Is.EqualTo(expected));
         }
 
-        // "!" leaves the empty class once its bang is stripped.
+        // GREEN_ON_BASE(characterization): the base reads neither as shaped like a theme class.
         [TestCase("hover:")]
         [TestCase("")]
-        public void Given_AClassHoldingNothingAfterItsVariants_When_AskedWhetherItMayBecomeAThemeClass_Then_ItIsNot(
+        public void Given_AClassHoldingNothingAfterItsVariants_When_AskedWhetherItMayBeAThemeClass_Then_ItIsNot(
             string core)
         {
             // Act
-            var may = StyleThemeClass.MayBecomeThemeClass(core);
+            var may = StyleThemeClass.MayBeFamilyShapedAsWritten(core);
 
             // Assert
             Assert.That(may, Is.False);

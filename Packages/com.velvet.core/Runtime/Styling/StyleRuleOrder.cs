@@ -121,7 +121,7 @@ namespace Velvet
         private static string[]? s_lastTokens;
         private static int[] s_lastOrdinals = Array.Empty<int>();
         private static int[]? s_lastGenerals;
-        private static (StyleThemeTokens.Scope? Scope, int Version) s_lastTheme;
+        private static StyleThemeTokens.Scope? s_lastTheme;
 
         // The place of classNames[index] in Tailwind's order among the tokens of classNames (see OrdinalsOf).
         public static int OrdinalOf(string[] classNames, int index)
@@ -139,9 +139,30 @@ namespace Velvet
             return index >= 0 && s_lastGenerals != null && s_lastGenerals[index] >= 0 ? s_lastGenerals[index] : ordinal;
         }
 
+        // The bits of a declaration (DeclarationOf) its place takes, above which the second utility's place sits.
+        private const int DeclarationPlaceBits = 12;
+        private const int DeclarationPlaceMask = (1 << DeclarationPlaceBits) - 1;
+
+        // The rule place a variant's payload is applied with: OrdinalOf, with GeneralOrdinalOf carried beside it. The
+        // payload can land on another element ([&>*]:, a field's input box), whose own class list says nothing of either.
+        public static int DeclarationOf(string[] classNames, int index)
+        {
+            Order(classNames);
+            var place = Math.Min(s_lastOrdinals[index], DeclarationPlaceMask);
+            var general = s_lastGenerals?[index] ?? -1;
+            return general < 0 ? place : place | (Math.Min(general, DeclarationPlaceMask) + 1) << DeclarationPlaceBits;
+        }
+
+        // The class's own place in a declaration.
+        public static int PlaceIn(int declaration) => declaration < 0 ? declaration : declaration & DeclarationPlaceMask;
+
+        // The place of the class's second utility in a declaration, its own place where the declaration holds none.
+        public static int GeneralPlaceIn(int declaration)
+            => declaration <= DeclarationPlaceMask ? declaration : (declaration >> DeclarationPlaceBits) - 1;
+
         private static void Order(string[] classNames)
         {
-            var theme = StyleThemeTokens.Current is { } scope ? (scope, scope.Version) : s_lastTheme;
+            var theme = StyleThemeTokens.Current ?? s_lastTheme;
             if (ReferenceEquals(classNames, s_lastNames) && SameTokens(classNames, s_lastTokens!) && theme == s_lastTheme)
             {
                 return;
@@ -149,7 +170,7 @@ namespace Velvet
             s_lastOrdinals = OrdinalsOf(classNames, out s_lastGenerals);
             s_lastNames = classNames;
             s_lastTokens = (string[])classNames.Clone();
-            s_lastTheme = StyleThemeTokens.Current == null ? default : theme;
+            s_lastTheme = StyleThemeTokens.Current;
         }
 
         private static bool SameTokens(string[] a, string[] z)
@@ -172,21 +193,22 @@ namespace Velvet
         // one, and is null where none has.
         internal static int[] OrdinalsOf(string[] classNames, out int[]? generals)
         {
-            var keys = new List<SortKey>(classNames.Length);
-            foreach (var className in classNames)
+            var keys = new SortKey[classNames.Length];
+            for (var i = 0; i < keys.Length; i++)
             {
-                keys.Add(SortKey.Of(className ?? string.Empty));
+                keys[i] = SortKey.Of(classNames[i] ?? string.Empty);
             }
             List<int>? owners = null;
             for (var i = 0; i < classNames.Length; i++)
             {
                 if (keys[i].General() is { } general)
                 {
-                    keys.Add(general);
                     (owners ??= new List<int>()).Add(i);
+                    Array.Resize(ref keys, classNames.Length + owners.Count);
+                    keys[^1] = general;
                 }
             }
-            var sorted = new int[keys.Count];
+            var sorted = new int[keys.Length];
             for (var i = 0; i < sorted.Length; i++)
             {
                 sorted[i] = i;

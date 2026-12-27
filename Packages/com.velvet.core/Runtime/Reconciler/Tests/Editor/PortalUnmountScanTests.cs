@@ -12,7 +12,8 @@ namespace Velvet.Tests
     /// <summary>
     /// Specifies that an update removing many sibling Portals costs the same per Portal from one count of them to the
     /// next, read as counts over that update at three counts: how often the target the Portals share is read, how often
-    /// the Portals' rows are looked up, and how often the recorded ranges are. A cost per Portal that grows with the count
+    /// the Portals' rows are looked up, how often the recorded ranges are, and how often the slots of the components the
+    /// Portals hold are written. A cost per Portal that grows with the count
     /// shows as a difference between consecutive counts that grows too.
     /// </summary>
     [TestFixture]
@@ -53,13 +54,13 @@ namespace Velvet.Tests
             public override bool Equals(object obj) => ReferenceEquals(this, obj);
         }
 
-        private sealed class CountedLookups : IEqualityComparer<VisualElement>
+        private sealed class CountedLookups<T> : IEqualityComparer<T> where T : class
         {
             public int Hashes;
 
-            public bool Equals(VisualElement x, VisualElement y) => ReferenceEquals(x, y);
+            public bool Equals(T x, T y) => ReferenceEquals(x, y);
 
-            public int GetHashCode(VisualElement obj)
+            public int GetHashCode(T obj)
             {
                 Hashes++;
                 return RuntimeHelpers.GetHashCode(obj);
@@ -115,6 +116,62 @@ namespace Velvet.Tests
             return V.Div(children: children);
         }
 
+        // Beside a component, as in SiblingPortalsBesideAComponent.
+        [Component(Compiler = false)]
+        private static VNode SiblingPortalsHoldingAComponent()
+        {
+            var (count, setCount) = Hooks.UseState(s_initial);
+            s_setCount = setCount;
+            var portals = new VNode[count + 1];
+            for (var i = 0; i < count; i++)
+            {
+                portals[i] = V.Portal(s_target, children: new VNode[] { V.Component(Child, key: "c") }, key: "p" + i);
+            }
+            portals[count] = V.Component(Child, key: "beside");
+            return V.Div(children: portals);
+        }
+
+        // Each Portal in an element of its own, whose reconcile is what removes it.
+        [Component(Compiler = false)]
+        private static VNode PortalsInElementsOfTheirOwn()
+        {
+            var (count, setCount) = Hooks.UseState(s_initial);
+            s_setCount = setCount;
+            var elements = new VNode[s_initial];
+            for (var i = 0; i < s_initial; i++)
+            {
+                elements[i] = V.Div(key: "d" + i, children: new VNode[]
+                {
+                    i < count
+                        ? V.Portal(s_target, children: new VNode[] { V.Component(Child, key: "c"), V.Custom<CountedRow>() }, key: "p")
+                        : null,
+                });
+            }
+            return V.Div(children: elements);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode Empty() => null;
+
+        // The label is what the empty component stands in front of: a row of its own Portal.
+        [Component(Compiler = false)]
+        private static VNode SiblingPortalsHoldingAnEmptyComponent()
+        {
+            var (count, setCount) = Hooks.UseState(s_initial);
+            s_setCount = setCount;
+            var portals = new VNode[count + 1];
+            for (var i = 0; i < count; i++)
+            {
+                portals[i] = V.Portal(s_target, children: new VNode[]
+                {
+                    V.Component(Empty, key: "e"),
+                    V.Label(text: "p"),
+                }, key: "p" + i);
+            }
+            portals[count] = V.Component(Child, key: "beside");
+            return V.Div(children: portals);
+        }
+
         // What the update removing every Portal of host, mounted with count of them, adds to read. arrange is handed the
         // mounted tree before the count is taken.
         private static int CountedWhileUnmounting(
@@ -143,23 +200,45 @@ namespace Velvet.Tests
         private static int RowLookupsUnderARefWhileUnmounting(int count)
             => CountedWhileUnmounting(SiblingPortalsUnderARef, count, new VisualElement(), () => s_rowHashes, _ => { });
 
-        // The recorded ranges are read through a table keyed by placeholder, which this swaps, entries and all, for one
-        // that counts its lookups; -1 where the table cannot be swapped.
+        private static int RowLookupsInElementsOfTheirOwnWhileUnmounting(int count)
+            => CountedWhileUnmounting(PortalsInElementsOfTheirOwn, count, new VisualElement(), () => s_rowHashes, _ => { });
+
+        // The recorded ranges are read through a table keyed by placeholder.
         private static int RangeLookupsWhileUnmounting(int count)
         {
-            var lookups = new CountedLookups();
+            var lookups = new CountedLookups<VisualElement>();
             var swapped = false;
-            var counted = CountedWhileUnmounting(SiblingPortalsBesideAComponent, count, new VisualElement(), () => lookups.Hashes, mounted =>
-            {
-                var store = mounted.Root.Reconciler.Context.PortalState.Stored;
-                var field = typeof(PortalRangeStore).GetField("_map", BindingFlags.Instance | BindingFlags.NonPublic);
-                if (field == null) return;
-                var table = (IDictionary)Activator.CreateInstance(field.FieldType, lookups);
-                foreach (DictionaryEntry entry in (IDictionary)field.GetValue(store)) table.Add(entry.Key, entry.Value);
-                field.SetValue(store, table);
-                swapped = true;
-            });
+            var counted = CountedWhileUnmounting(SiblingPortalsBesideAComponent, count, new VisualElement(), () => lookups.Hashes,
+                mounted => swapped = Swap(mounted.Root.Reconciler.Context.PortalState.Stored, "_map", lookups));
             return swapped ? counted : -1;
+        }
+
+        // Each write of a component's slots looks the component up in the journal's table of them.
+        private static int SlotWritesWhileUnmounting(int count)
+        {
+            var lookups = new CountedLookups<ComponentFiber>();
+            var swapped = false;
+            var counted = CountedWhileUnmounting(SiblingPortalsHoldingAComponent, count, new VisualElement(), () => lookups.Hashes,
+                mounted => swapped = Swap(mounted.Root.Reconciler.Context.Pass.Journal, "_slots", lookups));
+            return swapped ? counted : -1;
+        }
+
+        private static int TargetReadsWithEmptyComponentsWhileUnmounting(int count)
+        {
+            var target = new CountedTarget();
+            return CountedWhileUnmounting(SiblingPortalsHoldingAnEmptyComponent, count, target, () => target.Reads, _ => { });
+        }
+
+        // Puts a table counting its lookups in place of the one owner's private field holds, entries and all; false where
+        // the owner has no such field.
+        private static bool Swap<T>(object owner, string name, CountedLookups<T> lookups) where T : class
+        {
+            var field = owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+            if (field == null) return false;
+            var table = (IDictionary)Activator.CreateInstance(field.FieldType, lookups);
+            foreach (DictionaryEntry entry in (IDictionary)field.GetValue(owner)) table.Add(entry.Key, entry.Value);
+            field.SetValue(owner, table);
+            return true;
         }
 
         // How much the count grows faster from the second count to the third than from the first to the second: zero
@@ -217,6 +296,45 @@ namespace Velvet.Tests
         {
             // Arrange
             Func<int, int> lookups = RangeLookupsWhileUnmounting;
+
+            // Act
+            var growth = GrowthOfTheGrowth(lookups);
+
+            // Assert
+            Assert.That(growth, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_SiblingPortalsHoldingAComponentEachBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheComponentsSlotsAreWrittenAsOftenPerPortalAtThreeCounts()
+        {
+            // Arrange
+            Func<int, int> writes = SlotWritesWhileUnmounting;
+
+            // Act
+            var growth = GrowthOfTheGrowth(writes);
+
+            // Assert
+            Assert.That(growth, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_SiblingPortalsHoldingAnEmptyComponentEachBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheTargetIsReadAsOftenPerPortalAtThreeCounts()
+        {
+            // Arrange
+            Func<int, int> reads = TargetReadsWithEmptyComponentsWhileUnmounting;
+
+            // Act
+            var growth = GrowthOfTheGrowth(reads);
+
+            // Assert
+            Assert.That(growth, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_PortalsInElementsOfTheirOwn_When_AnUpdateRemovesThemAll_Then_TheirRowsAreLookedUpAsOftenPerPortalAtThreeCounts()
+        {
+            // Arrange
+            Func<int, int> lookups = RowLookupsInElementsOfTheirOwnWhileUnmounting;
 
             // Act
             var growth = GrowthOfTheGrowth(lookups);

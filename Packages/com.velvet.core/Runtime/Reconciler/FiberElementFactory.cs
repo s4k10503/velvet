@@ -158,7 +158,7 @@ namespace Velvet
                 return;
             }
 
-            foreach (var className in classNames)
+            foreach (var className in FiberNodePatcher.AsWritten(element, classNames))
             {
                 if (string.IsNullOrEmpty(className))
                 {
