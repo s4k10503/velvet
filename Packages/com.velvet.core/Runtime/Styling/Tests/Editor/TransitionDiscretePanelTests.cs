@@ -296,13 +296,14 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AContainerTransitioningAll_When_ItsWhiteSpaceIsWrittenInline_Then_ItsChildInheritsTheNewValueInTheNextStylePass()
+        public void Given_AContainerTimedInline_When_ItsWhiteSpaceIsWrittenInline_Then_ItsChildInheritsTheNewValueInTheNextStylePass()
         {
             // Arrange
             var root = NewRoot();
-            Mount(root, V.Div(name: "container", className: "transition-all " + OneSecond,
-                children: new VNode[] { V.Div(name: "child") }));
+            Mount(root, V.Div(name: "container", children: new VNode[] { V.Div(name: "child") }));
             var container = Attached(root.Q<VisualElement>("container"));
+            container.style.transitionDuration = new List<TimeValue> { new(1f, TimeUnit.Second) };
+            ForcePanelUpdate(container.panel);
             var child = root.Q<VisualElement>("child");
             container.style.opacity = 0f;
             container.style.whiteSpace = WhiteSpace.NoWrap;
@@ -570,8 +571,8 @@ namespace Velvet.Tests
             var leaf = Attached(root.Q<VisualElement>("leaf"));
             AfterWritingInline(leaf, Justify.FlexEnd);
 
-            // Act
-            RunAQuarterSecond(leaf);
+            // Act — with no style pass between the write and the update.
+            EditorPanelTestHelpers.DriveAnimationsOnce(leaf.panel);
 
             // Assert — -1 where the listener heard no run of the opacity written with it.
             Assert.That(opacity > 0 ? justify : -1, Is.EqualTo(0));
