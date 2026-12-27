@@ -21,3 +21,5 @@
   travels to a class its `animate` pose leaves uncovered. Before, it could end at another value and jump.
 - A `Spring` or `Bezier` mount enter that waits for its element to be styled starts on an editor panel that updates
   without repainting.
+- A label change of zero duration to a pose with a `bg-[addr:<key>]` image keeps that image once the `Spring` or `Bezier`
+  play it interrupts has ended. Before, the image of the pose that play was heading for came back.

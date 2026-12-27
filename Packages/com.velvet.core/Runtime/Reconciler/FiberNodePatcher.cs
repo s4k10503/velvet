@@ -2157,10 +2157,7 @@ namespace Velvet
             {
                 if (TryGetInlineResolvedCore(rawCls, out var core, out _))
                 {
-                    if (StyleArbitraryValueResolver.TryParseComposed(core, out var style))
-                    {
-                        longhands = longhands.Union(StyleArbitraryLonghands.Of(style.Property));
-                    }
+                    longhands = longhands.Union(InlineLonghandsOf(core));
                 }
                 else if (StyleThemeClass.Normalize(core) is { } themed)
                 {
