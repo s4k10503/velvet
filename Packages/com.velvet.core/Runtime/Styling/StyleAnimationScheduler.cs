@@ -2014,8 +2014,8 @@ namespace Velvet
         private bool DrivesTween(float durationSec) => !Clock.StepsOnPanelTime && IsPlayableDuration(durationSec);
 
         // UI Toolkit's transition cannot move a skew angle, which no style slot holds, so a Tween enter that
-        // moves one runs on the driver that writes it, as a Tween on another clock does; an exit hands the driver the
-        // angle alone (DriveBeside). A Tween on a playback
+        // moves one runs on the driver that writes it, as a Tween on another clock does; an exit hands the driver
+        // what BeyondTransitions gives. A Tween on a playback
         // or with passes to repeat has no transition to hand either: the transition runs on the panel's time, once.
         // Nor can it run a value on a spring or an arbitrary cubic-bezier, which an entry naming no timing takes, or
         // animate an entry's value where the play's own duration of 0 lands the rest at once.

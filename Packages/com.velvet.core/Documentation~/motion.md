@@ -160,8 +160,8 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   Spring and cubic-bezier exits drive the channels they can resolve a number
   for out of the class strings; *Driven channels* below is the single list of what that covers and
   what it deliberately leaves out. A `skew-x-*` / `skew-y-*` angle animates on every driver. UI Toolkit's
-  transition cannot draw one, so the Bezier driver draws it under a `Tween`: beside the transition, which moves
-  the rest of the pose, for an exit, and with the rest of the channels it can resolve for an enter or a label change.
+  transition cannot draw one, so the Bezier driver draws it under a `Tween`: for an exit with the scale, the
+  rotation and the paint layers, beside the transition, which moves the rest of the pose, and with the rest of the channels it can resolve for an enter or a label change.
 - **A removed child's exits play however deep their Motion sits** — behind a component,
   `V.Memoized` or `V.Suspense`, or inside another element or Motion: a Motion plays the `exit` it
   declares, or one it inherits from the Motion above it the way an `animate` label is inherited, and
