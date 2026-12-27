@@ -25,6 +25,11 @@ nothing; `per_case_coverage.py` decides which assemblies a run asks for, and wri
 the records. An assembly asked for that holds no reached line in any record is refused, since what a
 group reaches of it was measured by nobody, and so are inputs holding no `ASKED` to say what was asked.
 
+A run given `--filter` records only the cases it finds, and leaves the filter in `SCOPE` beside the
+records. The report then says it is scoped: a line only one group reaches may be reached by a case that
+was not recorded, while a line two groups reach is neither's alone over the whole suite either. An
+assembly asked for that no recorded case reaches is named there rather than refused.
+
 A record holds only what ran between its own case's start and finish, so what a fixture's
 `[OneTimeSetUp]` reaches before its first case starts is in none. Nor does a record say what a case
 checked of a line it reached: a case alone in reaching a line can assert nothing about it, and a case
@@ -36,7 +41,7 @@ editor's container.
 
 Exits 0 with the report, and 2 where no reading can be taken: an input that is neither a file nor a
 directory, inputs holding no OpenCover file or no `ASKED`, a file that is not one, no file naming a
-test, an assembly asked for holding no reached line, or a `--group` that is not LABEL=REGEX or took no
+test, an assembly asked for holding no reached line in an unscoped run, or a `--group` that is not LABEL=REGEX or took no
 test.
 """
 
@@ -51,6 +56,10 @@ ROOT = "/github/workspace"
 
 # The file beside the records naming, one a line, the assemblies the run asked Code Coverage for.
 ASKED = "asked-assemblies.txt"
+
+# The file beside the records holding the filter a scoped run chose its cases by. A run over every case
+# writes none.
+SCOPE = "recorded-cases-filter.txt"
 
 CANNOT_READ = 2
 
@@ -92,14 +101,14 @@ def coverage_files(inputs):
     return found
 
 
-def asked_assemblies(inputs):
-    """Every assembly an `ASKED` file among `inputs` names, or None where none is there."""
+def noted(inputs, name):
+    """Every line of the files called `name` among `inputs`, or None where none is there."""
     found = [path for given in inputs for path in
-             (sorted(Path(given).rglob(ASKED)) if Path(given).is_dir() else
-              [Path(given).with_name(ASKED)] if Path(given).with_name(ASKED).is_file() else [])]
+             (sorted(Path(given).rglob(name)) if Path(given).is_dir() else
+              [Path(given).with_name(name)] if Path(given).with_name(name).is_file() else [])]
     if not found:
         return None
-    return {name.strip() for path in found for name in path.read_text().splitlines() if name.strip()}
+    return {line.strip() for path in found for line in path.read_text().splitlines() if line.strip()}
 
 
 def references(path):
@@ -233,11 +242,11 @@ def main(argv):
         if not records:
             raise Unreadable("no file among {} names a test: was the run given "
                              "generateTestReferences?".format(len(paths)))
-        asked = asked_assemblies(args.inputs)
+        asked, scope = noted(args.inputs, ASKED), noted(args.inputs, SCOPE)
         if asked is None:
             raise Unreadable("no {} among the inputs says which assemblies the run asked for".format(ASKED))
         unreached = sorted(asked - assemblies)
-        if unreached:
+        if unreached and scope is None:
             raise Unreadable("{} asked for, and no record reaches a line of it, so what a group reaches "
                              "there was measured by nobody".format(", ".join(unreached)))
         empty = [label for label, _ in groups if label not in labels]
@@ -250,6 +259,14 @@ def main(argv):
     print("read {} file(s): {} named a test, to {} test(s) in {} group(s); {} named none".format(
         len(paths), records, len(tests), len(labels), unnamed))
     print("lines reached in: {}".format(", ".join(sorted(assemblies)) or "no assembly"))
+    if scope is not None:
+        print("scoped to the cases found by: {}".format(", ".join(sorted(scope))))
+        print("  a line only one group reaches is alone among the recorded cases, and a case not recorded "
+              "may reach it")
+        print("  a line more than one group reaches is no group's alone over the whole suite either")
+        if unreached:
+            print("  no recorded case reaches a line of {}, so this says nothing of it".format(
+                ", ".join(unreached)))
     for line in report(owner, labels, args.root):
         print(line)
     return 0
