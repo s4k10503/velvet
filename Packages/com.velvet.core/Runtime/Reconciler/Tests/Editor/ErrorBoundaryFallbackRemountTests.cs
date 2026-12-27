@@ -280,8 +280,6 @@ namespace Velvet.Tests
             Assert.That(_root.Q<Label>("count")?.text, Is.EqualTo("count:0"));
         }
 
-        // GREEN_ON_BASE(characterization): the base puts the shown children back as well.
-        // Having BoundaryRemounts.GiveUp and ComponentRegistry.UnhideOnDiscard put nothing back reddens it.
         [Test]
         public void Given_AFallbackRepeatingAShownChild_When_ASiblingSuspendsTheWalkThatCaughtAndTheNextOneDoesNotThrow_Then_TheShownChildKeepsItsState()
         {

@@ -544,7 +544,10 @@ namespace Velvet
         internal bool PutBack(in InlineEntry entry)
         {
             if (entry.Fiber.IsDisposed) return false;
-            AddInline(entry.Fiber, entry.Key);
+            // The undo runs newest first and re-registers a fiber hidden since under the same key, so this one is out by then.
+            var fiber = entry.Fiber;
+            if (ChildListWrites.Undoable) ChildListWrites.OnDiscard(() => Hide(fiber));
+            AddInline(fiber, entry.Key);
             return true;
         }
 

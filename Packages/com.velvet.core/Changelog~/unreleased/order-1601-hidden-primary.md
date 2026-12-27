@@ -11,3 +11,6 @@
   are reported in the order the children are removed, whether or not the fallback suspended.
 - A `Hooks.Use` key that changes while a `V.Suspense` shows its fallback, and then changes back, finds the read it had
   started. Before, that read was let go of and started again.
+- A component an error boundary shows keeps its state where the boundary catches in a render that then suspends outside
+  any `V.Suspense`, its fallback has a component of that type and key, and the next render no longer throws. Before, the
+  component started again from its initial state.
