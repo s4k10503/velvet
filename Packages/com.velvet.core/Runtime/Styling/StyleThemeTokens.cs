@@ -415,7 +415,8 @@ namespace Velvet
         internal static void Swap(Scope before, ReconcilerContext ctx, VisualElement element, Action<bool> toggle)
         {
             var reSync = ctx.VariantGatedReSync;
-            ctx.VariantGatedReSync = null!;
+            var asked = new HashSet<VisualElement>();
+            ctx.VariantGatedReSync = waiting => asked.Add(waiting);
             try
             {
                 using (Under(before, ctx, element))
@@ -428,13 +429,9 @@ namespace Velvet
             {
                 ctx.VariantGatedReSync = reSync;
             }
-            reSync?.Invoke(element);
-            if (StyleInputBoxSurface.IsControl(element))
+            foreach (var waiting in asked)
             {
-                if (StyleInputBoxSurface.TryGetBox(element, out var box))
-                {
-                    reSync?.Invoke(box);
-                }
+                reSync?.Invoke(waiting);
             }
         }
 

@@ -600,6 +600,31 @@ namespace Velvet.Tests
             Assert.That(lit == "drawn" ? RenderedTextProbe.Of(leaf) : "before: " + lit, Does.Contain("line-height=60px"));
         }
 
+        // GREEN_ON_BASE(characterization): the gap stands on the base too, which moving the lit class must keep.
+        [Test]
+        public void Given_AnImportantGapBesideALitHoverClass_When_ASheetGivesThatClassAnotherMeaning_Then_TheGapStands()
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "leaf", className: "flex flex-row !gap-4 gap-2",
+                whileHoverClass: "border-2", children: new VNode?[]
+                {
+                    V.Div(name: "first", className: "w-[10px] h-[10px]"), V.Div(name: "second", className: "w-[10px] h-[10px]"),
+                }));
+            var leaf = _window.rootVisualElement.Q<VisualElement>("leaf");
+            Settle();
+            Light(leaf, "hover");
+            Settle();
+            var lit = Shown(leaf, "border");
+
+            // Act
+            Attach("--color-2: #ff0000;");
+            Settle();
+
+            // Assert
+            var gap = leaf.Q<VisualElement>("second").layout.xMin - leaf.Q<VisualElement>("first").layout.xMax;
+            Assert.That(lit == "2" ? gap : float.NaN, Is.EqualTo(16f));
+        }
+
         // Whether what light returns plays its animate-latetest once a sheet that clears the shadow it shows declares it;
         // null where it showed none.
         private bool? PlaysUnderAShadow(Func<VisualElement> light)
