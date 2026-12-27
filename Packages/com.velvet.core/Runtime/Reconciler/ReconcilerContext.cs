@@ -2595,7 +2595,7 @@ namespace Velvet
         }
 
         // Whether the innermost open primary takes a suspend where it is raised rather than at its own expansion,
-        // which it does only where it retains: that primary has to commit whole to be hidden.
+        // which it does only where it retains, so that the rest of that primary still renders.
         internal bool HoldSuspendInPrimary()
         {
             var last = _suspensePrimaries.Count - 1;

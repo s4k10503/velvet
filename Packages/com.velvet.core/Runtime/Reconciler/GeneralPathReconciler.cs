@@ -1866,9 +1866,9 @@ namespace Velvet
         // FiberSuspendSignal routes here via FindSuspenseBoundaryAbove. If a
         // descendant suspends during the new-side render of a primary the boundary has not committed, the
         // partial primary output is discarded (the partially-mounted fibers stay registered so a later resolve
-        // re-render reuses them with their state) and the fallback subtree is expanded instead. A primary it has
-        // committed is committed again whole and hidden ahead of the fallback (SetPrimaryHidden), so its elements
-        // and the fibers mounted in them are kept for the reveal. The children-vs-fallback decision is
+        // re-render reuses them with their state) and the fallback subtree is expanded instead. Where a primary it has
+        // committed suspends, the walk takes that render back (PrimaryAttempt) and hides the primary as its last commit
+        // left it, ahead of the fallback (AdoptCommittedPrimary). The children-vs-fallback decision is
         // recorded via ReconcilerContext.SetSuspenseFallbackShown so the old-side structural walk
         // reproduces the committed subtree for the diff.
         // Primary and fallback children use distinct fragment scopes so their fibers never collide.
