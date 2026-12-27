@@ -38,9 +38,136 @@ namespace Velvet
             return LogicalChildSlots.IsHostedAfterItsRow(element) ? RowKind.Hosted : RowKind.Invisible;
         }
 
+        private static RowKind ClassifyIn(VisualElement container, VisualElement element)
+        {
+            if (container is PortalContainer { Staged: false }) return RowKind.Rendered;
+            var kind = Classify(element);
+            return kind == RowKind.Rendered && s_portalOf.TryGetValue(element, out _) ? RowKind.Portal : kind;
+        }
+
+        // The Portal container each row was last put into a target through, until it is put anywhere else.
+        private static readonly ConditionalWeakTable<VisualElement, PortalContainer> s_portalOf = new();
+
+        // The live children of a container, which for a Portal's are the rows it holds in its target.
+        private static int LiveCount(VisualElement container)
+            => container is PortalContainer { Staged: false } portal ? portal.Rows.Count : container.hierarchy.childCount;
+
+        private static VisualElement LiveChild(VisualElement container, int index)
+            => container is PortalContainer { Staged: false } portal ? portal.Rows[index] : container.hierarchy[index];
+
         // The child count of a container: the live list's, or the model's where a write is recorded and not yet applied.
         private static int CountOf(VisualElement content)
-            => s_rows.TryGetValue(content, out var rows) && rows.Pending > 0 ? rows.TotalCount : content.hierarchy.childCount;
+            => s_rows.TryGetValue(content, out var rows) && rows.Pending > 0 ? rows.TotalCount : LiveCount(content);
+
+        private static PortalContainer? AsPlaced(VisualElement container)
+            => container is PortalContainer { Staged: false } portal ? portal : null;
+
+        // The container whose slot a row holds: its Portal's where it is one of a Portal's rows, and otherwise its parent.
+        internal static VisualElement? ContainerOf(VisualElement row) => PortalOf(row) ?? ParentOf(row);
+
+        // The container of the Portal that holds row in its target, or null.
+        internal static PortalContainer? PortalOf(VisualElement row)
+            => s_portalOf.TryGetValue(row, out var portal) && (portal.Staged
+                || (CountOf(portal) > 0 && Synced(portal, -1).Contains(row))) ? portal : null;
+
+        // Every row of a Portal in the order of their slots, a staged one's that are still to move among them.
+        internal static List<VisualElement> RowsOf(PortalContainer? portal)
+        {
+            var rows = new List<VisualElement?>();
+            if (portal is { Staged: true }) rows.AddRange(portal.Rows);
+            if (portal != null) Rows(portal, 0, int.MaxValue, rows);
+            return rows!;
+        }
+
+        // The element on screen that holds a container's rows.
+        internal static VisualElement? HostOf(VisualElement? container)
+            => container is PortalContainer { Staged: false } portal ? portal.Destination : container;
+
+        private static void NamePortal(VisualElement row, PortalContainer? portal)
+        {
+            var had = s_portalOf.TryGetValue(row, out var before);
+            if (ReferenceEquals(before, portal)) return;
+            if (Undoable) OnDiscard(() => SetPortal(row, had ? before : null));
+            SetPortal(row, portal);
+        }
+
+        private static void SetPortal(VisualElement row, PortalContainer? portal)
+        {
+            if (portal == null) s_portalOf.Remove(row);
+            else s_portalOf.AddOrUpdate(row, portal);
+        }
+
+        // Ahead of the row's write into container, whose model does not hold it yet: takes it out of the Portal it was a
+        // row of and into the one container is, at the slot the index stands at.
+        private static void MoveToPortal(ReconcilePass? pass, VisualElement row, PortalContainer? into, int index)
+        {
+            LeavePortal(pass, row);
+            NamePortal(row, into);
+            if (into == null) return;
+            if (into.Staged)
+            {
+                into.Rows.Add(row);
+                return;
+            }
+            var slot = ToLogical(into, index);
+            if (pass != null) KeepRows(pass, into);
+            Synced(into, -1).Insert(slot, row, RowKind.Rendered);
+            if (pass != null) Mark(pass, into);
+            else into.Rows.Insert(slot, row);
+        }
+
+        private static void LeavePortal(ReconcilePass? pass, VisualElement row)
+        {
+            if (!s_portalOf.TryGetValue(row, out var portal)) return;
+            if (portal.Staged)
+            {
+                portal.Rows.Remove(row);
+                SetPortal(row, null);
+                return;
+            }
+            if (CountOf(portal) == 0) return;
+            var rows = Synced(portal, -1);
+            if (!rows.Contains(row)) return;
+            if (pass != null) KeepRows(pass, portal);
+            rows.Remove(row);
+            if (pass != null) Mark(pass, portal);
+            else portal.Rows.Remove(row);
+        }
+
+        // A slot of a Portal that changed its occupant in place, by a write that names neither the Portal nor the slot.
+        internal static void PassPortalSlot(VisualElement from, VisualElement to)
+        {
+            if (PortalOf(from) is not { } portal) return;
+            NamePortal(to, portal);
+            if (portal.Staged)
+            {
+                portal.Rows[portal.Rows.IndexOf(from)] = to;
+                NamePortal(from, null);
+                return;
+            }
+            NamePortal(from, null);
+            var pass = s_current is { Recording: true } or { Applying: true } ? s_current : null;
+            if (pass != null) KeepRows(pass, portal);
+            var rows = Synced(portal, -1);
+            var slot = rows.PhysicalIndexOf(from);
+            rows.Remove(from);
+            rows.Insert(slot, to, RowKind.Rendered);
+            if (pass != null) Mark(pass, portal);
+            else portal.Rows[slot] = to;
+            Reclassify(from);
+            Reclassify(to);
+        }
+
+        // The rows each Portal holds now that the ops have applied.
+        private static void SettlePortals(ReconcilePass pass)
+        {
+            foreach (var container in pass.PendingContainers.Keys)
+            {
+                if (AsPlaced(container) is not { } portal || !s_rows.TryGetValue(portal, out var rows)) continue;
+                portal.Rows.Clear();
+                rows.PhysicalRange(0, rows.TotalCount, portal.Rows);
+            }
+        }
 
         // The model of a container that has one, as it stands: a read that never builds or checks. Private until a
         // caller needs one that does not build; the tests reach it by reflection (RowModelAccess).
@@ -66,26 +193,33 @@ namespace Velvet
         // The cheap probes: stale mark, count, first and last child, and the child at readAt.
         private static bool Agrees(ContainerRows rows, VisualElement container, int readAt)
         {
-            var count = container.hierarchy.childCount;
+            var count = LiveCount(container);
             if (rows.Stale || rows.TotalCount != count) return false;
             if (count == 0) return true;
-            if (!ReferenceEquals(rows.FirstElement, container.hierarchy[0])
-                || !ReferenceEquals(rows.LastElement, container.hierarchy[count - 1]))
+            var first = LiveChild(container, 0);
+            var last = LiveChild(container, count - 1);
+            if (!ReferenceEquals(rows.FirstElement, first) || !ReferenceEquals(rows.LastElement, last)) return false;
+            if (container is PortalContainer { Staged: false } portal && (!Holds(portal, first) || !Holds(portal, last)))
             {
                 return false;
             }
             // MUTANT_SURVIVES(equivalent, boundary): at readAt 0 the comparison is the first-child one made above, so skipping it changes no answer.
-            return readAt < 0 || readAt >= count || ReferenceEquals(rows.ElementAt(readAt), container.hierarchy[readAt]);
+            return readAt < 0 || readAt >= count || ReferenceEquals(rows.ElementAt(readAt), LiveChild(container, readAt));
         }
+
+        // Whether the row still stands in the Portal's target, out of which other code can take it.
+        private static bool Holds(PortalContainer portal, VisualElement row)
+            => ReferenceEquals(row.hierarchy.parent, ContentOf(portal));
 
         private static void Fill(ContainerRows rows, VisualElement container)
         {
-            var count = container.hierarchy.childCount;
+            if (AsPlaced(container) is { } portal) portal.Rows.RemoveAll(row => !Holds(portal, row));
+            var count = LiveCount(container);
             rows.Reserve(count);
             for (var i = 0; i < count; i++)
             {
-                var child = container.hierarchy[i];
-                rows.Insert(i, child, Classify(child));
+                var child = LiveChild(container, i);
+                rows.Insert(i, child, ClassifyIn(container, child));
             }
         }
 
@@ -115,8 +249,10 @@ namespace Velvet
             {
                 NoteDuringOp(element);
                 NoteDuringOp(element.hierarchy.parent);
+                NoteDuringOp(s_portalOf.TryGetValue(element, out var held) ? held : null);
                 return;
             }
+            if (s_portalOf.TryGetValue(element, out var portal) && s_rows.TryGetValue(portal, out var portals)) portals.Stale = true;
             if (s_rows.TryGetValue(element, out var own)) own.Stale = true;
             var parent = element.hierarchy.parent;
             if (parent != null && s_rows.TryGetValue(parent, out var rows)) rows.Stale = true;
@@ -137,7 +273,7 @@ namespace Velvet
         // it forwards to.
         internal static VisualElement ContentOf(VisualElement parent)
         {
-            var content = parent;
+            var content = HostOf(parent)!;
             for (var hops = 0; hops < 8 && content.contentContainer is { } next && !ReferenceEquals(next, content); hops++)
             {
                 content = next;
@@ -181,15 +317,32 @@ namespace Velvet
         // built here when the container has children and no model.
         internal static int RenderedCount(VisualElement container)
         {
-            var content = ContentOf(container);
+            var content = AsPlaced(container) ?? ContentOf(container);
             return CountOf(content) == 0 ? 0 : Synced(content, -1).RenderedCount;
         }
 
         internal static int ToLogical(VisualElement container, int physical)
         {
+            if (AsPlaced(container) is { } portal) return RowsAhead(portal, physical);
             var content = ContentOf(container);
             var count = CountOf(content);
             return count == 0 ? 0 : Synced(content, Math.Min(physical, count) - 1).ToLogical(physical);
+        }
+
+        // How many of a Portal's rows stand ahead of the index in its target, where they stand in the order of their slots.
+        private static int RowsAhead(PortalContainer portal, int physical)
+        {
+            if (CountOf(portal) == 0) return 0;
+            var rows = Synced(portal, -1);
+            var low = 0;
+            var high = rows.TotalCount;
+            while (low < high)
+            {
+                var middle = (low + high) / 2;
+                if (PhysicalIndexOf(portal, rows.ElementAt(middle)) < physical) low = middle + 1;
+                else high = middle;
+            }
+            return low;
         }
 
         // What LogicalChildSlots.ToPhysical and TryGetPhysical answer. The slot's element is compared with the live
@@ -197,6 +350,10 @@ namespace Velvet
         // before the answer is returned.
         internal static int ToPhysical(VisualElement container, int logical)
         {
+            if (AsPlaced(container) is { } portal)
+            {
+                return TryGetPhysical(portal, logical, out var at) ? at : ToPhysical(portal.Destination!, int.MaxValue);
+            }
             var content = ContentOf(container);
             if (CountOf(content) == 0) return 0;
             var rows = Synced(content, -1);
@@ -211,6 +368,13 @@ namespace Velvet
 
         internal static bool TryGetPhysical(VisualElement container, int logical, out int physical)
         {
+            if (AsPlaced(container) is { } portal)
+            {
+                physical = RowAt(portal, Math.Max(logical, 0)) is { } held ? PhysicalIndexOf(portal, held) : -1;
+                if (physical >= 0) return logical >= 0;
+                physical = ToPhysical(portal.Destination!, int.MaxValue);
+                return false;
+            }
             var content = ContentOf(container);
             if (CountOf(content) == 0)
             {
@@ -229,7 +393,7 @@ namespace Velvet
 
         private static bool AgreesAt(ContainerRows rows, VisualElement content, int physical)
             => s_open > 0 || rows.Pending > 0 || physical >= CountOf(content)
-                || ReferenceEquals(rows.ElementAt(physical), content.hierarchy[physical]);
+                || ReferenceEquals(rows.ElementAt(physical), LiveChild(content, physical));
 
         private static ContainerRows Rebuilt(ContainerRows rows, VisualElement content)
         {
@@ -253,15 +417,40 @@ namespace Velvet
         // Appends the rendered children at slots [slotStart, end) to into, as OldSlotOccupants reads them.
         internal static void Rows(VisualElement container, int slotStart, int end, List<VisualElement?> into)
         {
-            var content = ContentOf(container);
+            var content = AsPlaced(container) ?? ContentOf(container);
             if (CountOf(content) == 0) return;
             Synced(content, -1).Rows(slotStart, end, into);
+        }
+
+        // The rendered children of the element container puts its rows into, the Portals' rows among them.
+        internal static void ShownRows(VisualElement container, List<VisualElement?> into)
+        {
+            var content = ContentOf(container);
+            if (CountOf(content) > 0) Synced(content, -1).ShownRows(into);
+        }
+
+        internal static int ShownCount(VisualElement container)
+        {
+            var content = ContentOf(container);
+            return CountOf(content) == 0 ? 0 : Synced(content, -1).ShownCount;
+        }
+
+        internal static VisualElement? LastShownRow(VisualElement container)
+        {
+            var content = ContentOf(container);
+            return CountOf(content) == 0 ? null : Synced(content, -1).LastShownRow;
+        }
+
+        internal static int ShownIndexOf(VisualElement container, VisualElement row)
+        {
+            var content = ContentOf(container);
+            return CountOf(content) == 0 ? -1 : Synced(content, -1).ShownIndexOf(row);
         }
 
         // The rendered child holding the slot, or null where none does: what TryGetPhysical finds, read as the element.
         internal static VisualElement? RowAt(VisualElement container, int logical)
         {
-            var content = ContentOf(container);
+            var content = AsPlaced(container) ?? ContentOf(container);
             if (CountOf(content) == 0) return null;
             var rows = Synced(content, -1);
             var row = rows.RowAt(logical);
@@ -292,7 +481,7 @@ namespace Velvet
             var parent = ParentOf(element);
             if (parent != null && s_rows.TryGetValue(parent, out var rows) && rows.Contains(element))
             {
-                rows.Reclassify(element, Classify(element));
+                rows.Reclassify(element, ClassifyIn(parent, element));
             }
         }
 
@@ -308,28 +497,37 @@ namespace Velvet
         }
 
         internal static void Insert(VisualElement parent, int index, VisualElement child)
-            => InsertCore(ContentOf(parent), index, child, viaHierarchy: false, parent);
+            => InsertCore(ContentOf(parent), index, child, new Into(HostOf(parent)!, AsPlaced(parent)));
 
-        internal static void Add(VisualElement parent, VisualElement child)
+        // Puts a row a Portal's mount staged into the target, as one of the Portal's rows.
+        internal static void PlaceStaged(ReconcilePass pass, PortalContainer portal, VisualElement row)
         {
-            var container = ContentOf(parent);
-            InsertCore(container, CountOf(container), child, viaHierarchy: false, parent);
+            var target = portal.Destination!;
+            var content = ContentOf(target);
+            var index = TurnIndex(pass, content, ToPhysical(target, int.MaxValue), portal);
+            pass.Placed.Add(row);
+            InsertCore(content, index, row, new Into(target, portal));
         }
 
+        internal static void Add(VisualElement parent, VisualElement child)
+            => Insert(parent, ChildCount(parent), child);
+
         internal static void HierarchyInsert(VisualElement parent, int index, VisualElement child)
-            => InsertCore(parent, index, child, viaHierarchy: true, parent);
+            => InsertCore(parent, index, child, new Into(parent, ViaHierarchy: true));
 
         internal static void HierarchyAdd(VisualElement parent, VisualElement child)
-            => InsertCore(parent, CountOf(parent), child, viaHierarchy: true, parent);
+            => InsertCore(parent, CountOf(parent), child, new Into(parent, ViaHierarchy: true));
+
+        // The element an insert is called on, and the Portal the row is to be one of.
+        private readonly record struct Into(VisualElement Caller, PortalContainer? Portal = null, bool ViaHierarchy = false);
 
         // UI Toolkit refuses an index past the child count as it stood before it detaches the child, then detaches it
         // and puts it at the index, clamped to the list it has left. The model takes the same two steps.
-        private static void InsertCore(VisualElement container, int index, VisualElement child, bool viaHierarchy,
-            VisualElement caller)
+        private static void InsertCore(VisualElement container, int index, VisualElement child, in Into into)
         {
             if ((RecordingPass(container, child) ?? HoldingPass(container, child)) is { } pass)
             {
-                RecordInsert(pass, container, index, child, viaHierarchy, caller);
+                RecordInsert(pass, container, index, child, into);
                 return;
             }
             var left = child.hierarchy.parent;
@@ -344,10 +542,12 @@ namespace Velvet
                         leftRows.Remove(child);
                         Touch(left);
                     }
-                    rows.Insert(Math.Min(index, rows.TotalCount), child, Classify(child));
+                    index = Math.Min(index, rows.TotalCount);
+                    MoveToPortal(null, child, into.Portal, index);
+                    rows.Insert(index, child, ClassifyIn(container, child));
                 }
-                if (viaHierarchy) container.hierarchy.Insert(index, child);
-                else caller.Insert(index, child);
+                if (into.ViaHierarchy) container.hierarchy.Insert(index, child);
+                else into.Caller.Insert(index, child);
             }
             finally
             {
@@ -374,8 +574,12 @@ namespace Velvet
             var rows = Enter(container, -1, new(child, container));
             try
             {
-                if (ReferenceEquals(child.hierarchy.parent, container)) rows.Remove(child);
-                parent.Remove(child);
+                if (ReferenceEquals(child.hierarchy.parent, container))
+                {
+                    rows.Remove(child);
+                    LeavePortal(null, child);
+                }
+                HostOf(parent)!.Remove(child);
             }
             catch (Exception exception)
             {
@@ -431,7 +635,11 @@ namespace Velvet
             var rows = Enter(parent, -1, new(child, parent));
             try
             {
-                if (ReferenceEquals(child.hierarchy.parent, parent)) rows.Remove(child);
+                if (ReferenceEquals(child.hierarchy.parent, parent))
+                {
+                    rows.Remove(child);
+                    LeavePortal(null, child);
+                }
                 parent.hierarchy.Remove(child);
             }
             catch (Exception exception)
@@ -462,8 +670,12 @@ namespace Velvet
             var rows = Enter(container, index, child != null ? new(child, container) : default);
             try
             {
-                if (child != null) rows.Remove(child);
-                parent.RemoveAt(index);
+                if (child != null)
+                {
+                    rows.Remove(child);
+                    LeavePortal(null, child);
+                }
+                HostOf(parent)!.RemoveAt(index);
             }
             catch (Exception exception)
             {
@@ -499,6 +711,7 @@ namespace Velvet
             try
             {
                 rows.Remove(child);
+                LeavePortal(null, child);
                 child.RemoveFromHierarchy();
             }
             catch (Exception exception)
@@ -535,6 +748,7 @@ namespace Velvet
                 {
                     var child = container.hierarchy[0];
                     s_writing[s_writing.Count - 1] = new(child, container);
+                    LeavePortal(null, child);
                     try
                     {
                         container.hierarchy.RemoveAt(0);
@@ -608,6 +822,7 @@ namespace Velvet
             UnityEngine.Debug.Assert(s_current == null, "A pass began while another was recording or applying.");
             // MUTANT_SURVIVES(equivalent, line removed): EndRecording clears the set as every pass ends, so it is empty when the next one begins.
             pass.Created.Clear();
+            pass.Placed.Clear();
             pass.Recording = true;
             // A suspend can give up any pass, so every one records what its discard would take back.
             pass.Discardable = true;
@@ -667,7 +882,7 @@ namespace Velvet
 
         internal static VisualElement? ParentOf(VisualElement element)
         {
-            if (element is PortalStaging staging) return staging.Placeholder;
+            if (element is PortalContainer portal) return portal.Placeholder;
             var pass = s_current;
             if (pass == null) return element.hierarchy.parent;
             return pass.PendingParent.TryGetValue(element, out var parent) ? parent : element.hierarchy.parent;
@@ -714,7 +929,7 @@ namespace Velvet
                 return;
             }
             model.Clear();
-            for (var i = 0; i < rows.Length; i++) model.Insert(i, rows[i], Classify(rows[i]));
+            for (var i = 0; i < rows.Length; i++) model.Insert(i, rows[i], ClassifyIn(container, rows[i]));
             model.Pending = count;
         }
 
@@ -741,7 +956,7 @@ namespace Velvet
         }
 
         private static void RecordInsert(ReconcilePass pass, VisualElement container, int index, VisualElement child,
-            bool viaHierarchy, VisualElement caller)
+            in Into into)
         {
             var left = ParentOf(child);
             KeepRows(pass, container);
@@ -761,7 +976,14 @@ namespace Velvet
                         Mark(pass, left);
                     }
                 }
-                rows.Insert(Math.Min(index, rows.TotalCount), child, Classify(child));
+                index = Math.Min(index, rows.TotalCount);
+                if (!into.ViaHierarchy)
+                {
+                    index = TurnIndex(pass, container, index, into.Portal);
+                    pass.Placed.Add(child);
+                }
+                MoveToPortal(pass, child, into.Portal, index);
+                rows.Insert(index, child, ClassifyIn(container, child));
                 held = true;
             }
             Mark(pass, container);
@@ -769,8 +991,8 @@ namespace Velvet
             RecordBehindApplyingRoot(pass);
             pass.Ops.Add(new ReconcilePass.Op
             {
-                Container = container, Caller = caller, Child = child, Index = index, Kind = ReconcilePass.OpKind.Insert,
-                ViaHierarchy = viaHierarchy,
+                Container = container, Caller = into.Caller, Child = child, Index = index,
+                Kind = ReconcilePass.OpKind.Insert, ViaHierarchy = into.ViaHierarchy,
             });
             Touch(container);
         }
@@ -810,6 +1032,7 @@ namespace Velvet
             {
                 element = rows.ElementAt(index);
                 rows.Remove(element);
+                LeavePortal(pass, element);
                 KeepParent(pass, element);
                 pass.PendingParent[element] = null;
             }
@@ -817,7 +1040,7 @@ namespace Velvet
             RecordBehindApplyingRoot(pass);
             pass.Ops.Add(new ReconcilePass.Op
             {
-                Container = container, Caller = caller, Child = element!, Index = index, Kind = ReconcilePass.OpKind.RemoveAt,
+                Container = container, Caller = HostOf(caller)!, Child = element!, Index = index, Kind = ReconcilePass.OpKind.RemoveAt,
                 Fiber = s_removalOwner,
             });
             Touch(container);
@@ -848,6 +1071,7 @@ namespace Velvet
                 rows.Remove(child);
                 Mark(pass, container);
                 Touch(container);
+                LeavePortal(pass, child);
             }
             pass.PendingParent[child] = null;
             RecordBehindApplyingRoot(pass);
@@ -875,9 +1099,9 @@ namespace Velvet
             var earlierIndex = Math.Min(atA, atB);
             var laterIndex = Math.Max(atA, atB);
             rows.Remove(later);
-            rows.Insert(earlierIndex, later, Classify(later));
+            rows.Insert(earlierIndex, later, ClassifyIn(parent, later));
             rows.Remove(earlier);
-            rows.Insert(laterIndex, earlier, Classify(earlier));
+            rows.Insert(laterIndex, earlier, ClassifyIn(parent, earlier));
             Mark(pass, parent);
             pass.Ops.Add(new ReconcilePass.Op
             {
@@ -1002,6 +1226,63 @@ namespace Velvet
 
         internal static TeardownScope TearingDown() => new(s_current);
 
+        // React puts a row ahead of the next sibling that the commit does not place itself, or at the end, and places each
+        // row at its own turn. So what the pass has put at the index already and whose turn comes after the row's, a row
+        // of another Portal's or of the target's own, stands behind it. portal is the row's, or null for one of container's.
+        private static int TurnIndex(ReconcilePass pass, VisualElement container, int index, PortalContainer? portal)
+        {
+            if (pass.Placed.Count == 0) return index;
+            var rows = Synced(container, -1);
+            if (index < rows.TotalCount && !pass.Placed.Contains(rows.ElementAt(index))) return index;
+            VisualElement holder = portal ?? container;
+            var slot = -1;
+            for (var i = index - 1; i >= 0; i--)
+            {
+                if (rows.KindAt(i) is not (RowKind.Rendered or RowKind.Portal)) continue;
+                var ahead = rows.ElementAt(i);
+                if (!pass.Placed.Contains(ahead) || ReferenceEquals(ContainerOf(ahead), holder)) break;
+                if (slot < 0) slot = ToLogical(holder, index);
+                if (!ComesAfter(ahead, holder, slot)) break;
+                index = i;
+            }
+            return index;
+        }
+
+        // Whether React's walk completes row after what is put into the slot of holder.
+        private static bool ComesAfter(VisualElement row, VisualElement holder, int slot)
+        {
+            var above = new Dictionary<VisualElement, VisualElement>();
+            VisualElement? below = null;
+            for (var at = row; at != null;)
+            {
+                at = FiberZLayerCoordinator.SlotOccupantOf(at);
+                var container = ContainerOf(at);
+                if (ReferenceEquals(container, holder)) return SlotOf(holder, at) >= slot;
+                if (below != null) above[at] = below;
+                below = at;
+                at = container is PortalContainer portal ? portal.Placeholder : container;
+            }
+            // Outside holder, so the two part where a parent of the holder's holds the row as well.
+            VisualElement? branch = null;
+            for (var at = holder; at != null;)
+            {
+                at = FiberZLayerCoordinator.SlotOccupantOf(at);
+                if (ReferenceEquals(at, row)) return true;
+                if (above.TryGetValue(at, out var other))
+                {
+                    var shared = ContainerOf(other)!;
+                    return branch != null && SlotOf(shared, branch) < SlotOf(shared, other);
+                }
+                branch = at;
+                var container = ContainerOf(at);
+                at = container is PortalContainer portal ? portal.Placeholder : container;
+            }
+            return false;
+        }
+
+        private static int SlotOf(VisualElement container, VisualElement row)
+            => ToLogical(container, PhysicalIndexOf(container, row));
+
         // Puts the recorded writes on the live lists in the order they were made. An op that throws
         // does not stop the ones behind it: the walk has moved on from each of them, so the live tree has to take every
         // one. The first exception FileFailure does not file is rethrown once they have. The held patches due at this
@@ -1049,6 +1330,7 @@ namespace Velvet
             }
             finally
             {
+                SettlePortals(pass);
                 Forget(pass);
             }
             first?.Throw();
@@ -1646,7 +1928,7 @@ namespace Velvet
             first?.Throw();
         }
 
-        // Puts a row the walk staged into its PortalStaging, where the pass is applying and has yet to, so that the row
+        // Puts a row the walk staged into its PortalContainer, where the pass is applying and has yet to, so that the row
         // can leave it for the target at once.
         internal static void PutIntoItsStaging(VisualElement row)
         {
@@ -1771,7 +2053,7 @@ namespace Velvet
         // A container with no children keeps no model.
         private static void PruneIfEmpty(VisualElement container)
         {
-            if (container.hierarchy.childCount == 0 && !(s_rows.TryGetValue(container, out var rows) && rows.Pending > 0)) s_rows.Remove(container);
+            if (LiveCount(container) == 0 && !(s_rows.TryGetValue(container, out var rows) && rows.Pending > 0)) s_rows.Remove(container);
         }
 
         // Sorts the live list and takes the order it came out in; the comparison runs in UI Toolkit's own sort, so the
@@ -1837,7 +2119,7 @@ namespace Velvet
             foreach (var container in s_touched)
             {
                 if (!s_rows.TryGetValue(container, out var rows) || rows.Pending > 0) continue;
-                if (rows.Stale || (carried && rows.TotalCount != container.hierarchy.childCount))
+                if (rows.Stale || (carried && rows.TotalCount != LiveCount(container)))
                 {
                     rows.Clear();
                     Fill(rows, container);
@@ -1860,16 +2142,17 @@ namespace Velvet
 
         private static string? Compare(ContainerRows rows, VisualElement container)
         {
-            var count = container.hierarchy.childCount;
+            var count = LiveCount(container);
             if (rows.TotalCount != count) return $"model holds {rows.TotalCount} children, live list {count}";
             for (var i = 0; i < count; i++)
             {
-                var live = container.hierarchy[i];
+                var live = LiveChild(container, i);
                 if (!ReferenceEquals(rows.ElementAt(i), live))
                 {
                     return $"index {i} holds {Describe(rows.ElementAt(i))} in the model and {Describe(live)} live";
                 }
-                if (rows.KindAt(i) != Classify(live)) return $"index {i} is {rows.KindAt(i)}, classifies as {Classify(live)}";
+                var kind = ClassifyIn(container, live);
+                if (rows.KindAt(i) != kind) return $"index {i} is {rows.KindAt(i)}, classifies as {kind}";
             }
             return null;
         }

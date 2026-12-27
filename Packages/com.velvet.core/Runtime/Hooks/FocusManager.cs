@@ -94,7 +94,7 @@ namespace Velvet
                 return null;
             }
             var range = NearestRangeAbove();
-            for (var current = LogicalMountPoint(ctx); current != null; current = FiberFocusNavigator.LogicalParentOf(current))
+            for (var current = LogicalMountPoint(); current != null; current = FiberFocusNavigator.LogicalParentOf(current))
             {
                 if (current is FocusScopeStart || !ctx.FocusScopeBindings.ContainsKey(current))
                 {
@@ -117,40 +117,14 @@ namespace Velvet
             return null;
         }
 
-        // A component mounted straight into a portal's target stands at the portal's placeholder. A fiber below
-        // the portal's own child can have lost that stamp (ComponentRegistry says when), so the walk goes on to
-        // the fiber above it.
-        private VisualElement? LogicalMountPoint(ReconcilerContext ctx)
+        // A component mounted straight into a portal's target stands at the portal's placeholder.
+        private VisualElement? LogicalMountPoint()
         {
             for (var fiber = _fiber; fiber != null; fiber = fiber.Parent)
             {
-                var mountPoint = fiber.MountPoint;
-                if (mountPoint == null)
-                {
-                    continue;
-                }
-                if (!IsPortalTarget(mountPoint, ctx))
-                {
-                    return mountPoint;
-                }
-                if (fiber.OwningPortalPlaceholder != null)
-                {
-                    return fiber.OwningPortalPlaceholder;
-                }
+                if (fiber.MountPoint is { } mount) return mount is PortalContainer portal ? portal.Placeholder : mount;
             }
             return null;
-        }
-
-        private static bool IsPortalTarget(VisualElement element, ReconcilerContext ctx)
-        {
-            foreach (var info in ctx.PortalState.Values)
-            {
-                if (ReferenceEquals(info.Target, element))
-                {
-                    return true;
-                }
-            }
-            return false;
         }
     }
 

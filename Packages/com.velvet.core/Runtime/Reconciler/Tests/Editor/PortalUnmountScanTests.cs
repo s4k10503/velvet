@@ -151,8 +151,8 @@ namespace Velvet.Tests
             var swapped = false;
             var counted = CountedWhileUnmounting(SiblingPortalsBesideAComponent, count, new VisualElement(), () => lookups.Hashes, mounted =>
             {
-                var store = mounted.Root.Reconciler.Context.PortalState.Stored;
-                var field = typeof(PortalRangeStore).GetField("_map", BindingFlags.Instance | BindingFlags.NonPublic);
+                var store = mounted.Root.Reconciler.Context.PortalState;
+                var field = typeof(PortalTable).BaseType!.GetField("_map", BindingFlags.Instance | BindingFlags.NonPublic);
                 if (field == null) return;
                 var table = (IDictionary)Activator.CreateInstance(field.FieldType, lookups);
                 foreach (DictionaryEntry entry in (IDictionary)field.GetValue(store)) table.Add(entry.Key, entry.Value);

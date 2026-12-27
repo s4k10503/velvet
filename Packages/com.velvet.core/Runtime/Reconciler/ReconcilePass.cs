@@ -64,6 +64,8 @@ namespace Velvet
         // what the pass takes off again where it applies.
         internal readonly Dictionary<VisualElement, int> PendingContainers = new();
         internal readonly HashSet<VisualElement> Created = new();
+        // The rows the pass has put into a container it did not create (ChildListWrites.TurnIndex).
+        internal readonly HashSet<VisualElement> Placed = new();
 
         // Raised once a render of the pass can park, from when what the walk writes outside the ops is recorded in
         // Undo so that discarding the pass can take it back.

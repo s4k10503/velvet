@@ -406,7 +406,7 @@ namespace Velvet
             _parked.RemoveAll(static fiber => !fiber.IsMounted || fiber.Reconciler?.HasPendingWork != true);
             foreach (var fiber in _parked)
             {
-                if (!fiber.IsOffscreen && Host.RunsAlongside(fiber.MountPoint, _anchor)) return true;
+                if (!fiber.IsOffscreen && Host.RunsAlongside(fiber.MountHost, _anchor)) return true;
             }
             return false;
         }

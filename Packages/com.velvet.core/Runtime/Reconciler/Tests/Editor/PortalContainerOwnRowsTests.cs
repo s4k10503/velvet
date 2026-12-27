@@ -9,9 +9,9 @@ namespace Velvet.Tests
     /// <summary>
     /// Specifies that a portal into a container Velvet renders keeps addressing its own children while
     /// the container's own children change around it, the way <c>createPortal</c>'s children stay put
-    /// while React renders the container's other children. The container's own rows sit ahead of the
-    /// portal's, so each case changes how many there are and then patches the portal — or a component
-    /// inside it — and reads where the patch landed.
+    /// while React renders the container's other children, and that a row either gains goes to the end of the
+    /// container where none of its own siblings stays behind it. Each case changes how many rows the container
+    /// has of its own and then patches the portal — or a component inside it — and reads where the patch landed.
     /// </summary>
     internal sealed class PortalContainerOwnRowsTests
     {
@@ -166,8 +166,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_APortalInsideTheContainerItTargets_When_ItAndTheContainersRowsGrowInOneRender_Then_ItsNextPatchLandsOnItsChildren()
         {
-            // Arrange — the portal's growth is counted by its own patch, which runs inside the container's
-            // reconcile, and the container's own growth by the container: one render grows both.
+            // Arrange — the portal patches inside the container's reconcile: one render grows both.
             _mounted = V.Mount(_root, V.Component(SelfTargetRender, key: "host"));
             Flush();
             var container = _root.Q<VisualElement>("container");
@@ -179,7 +178,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(NamedChildren(container), Is.EqualTo("a|b|q1|q2"));
+            Assert.That(NamedChildren(container), Is.EqualTo("a|q1|q2|b"));
         }
 
         [Test]
@@ -200,35 +199,13 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(NamedChildren(container), Is.EqualTo("a|b|q1"));
-        }
-
-        // GREEN_ON_BASE(characterization): the base opens no own-rows frame to leave behind.
-        // This pins that every frame a render opens around a container's own children closes with that render.
-        [Test]
-        public void Given_APortalIntoARenderedContainer_When_ARenderPatchesTheContainer_Then_NoOwnRowsFrameStaysOpen()
-        {
-            // Arrange
-            s_initialOwn = new[] { "a" };
-            MountContainer();
-
-            // Act
-            s_setOwn!.Invoke(new[] { "a", "b" });
-            Flush();
-
-            // Assert — read by reflection, since the base has no such list and the case must still build there.
-            var context = _mounted!.Root.Reconciler!.Context;
-            var frames = typeof(ReconcilerContext).GetProperty("OwnRowFrames",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(context)
-                as System.Collections.ICollection;
-            Assert.That(frames?.Count ?? 0, Is.EqualTo(0));
+            Assert.That(NamedChildren(container), Is.EqualTo("a|q1|b"));
         }
 
         [Test]
         public void Given_APortalAfterTheContainerRowsItTargets_When_ThoseRowsAndItGrowInOneRender_Then_ItsPatchInThatRenderLandsOnItsChildren()
         {
-            // Arrange — the container's own row ahead of the portal is added in the reconcile that patches the
-            // portal, which patches the portal at its old position before it inserts the row.
+            // Arrange — the container's own row ahead of the portal is added in the reconcile that patches the portal.
             s_portalLast = true;
             _mounted = V.Mount(_root, V.Component(SelfTargetRender, key: "host"));
             Flush();
@@ -239,7 +216,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(NamedChildren(container), Is.EqualTo("a|b|q1|q2"));
+            Assert.That(NamedChildren(container), Is.EqualTo("a|q1|b|q2"));
         }
 
         [Component]
@@ -252,8 +229,7 @@ namespace Velvet.Tests
             return V.Fragment(children: new VNode?[]
             {
                 V.Div(name: "first", refCallback: element => Register("first", element)),
-                // The second container's own rows hold the portal into the first, which reaches further
-                // down its target than the second container's own portal range does.
+                // The second container's own rows hold the portal into the first.
                 V.Div(name: "second", refCallback: element => Register("second", element),
                     children: new VNode?[] { V.Portal("first", children: Rows(rows.Portal)) }.Concat(Rows(rows.Own)).ToArray()),
                 V.Portal("second", children: new VNode?[] { V.Div(name: portalChild) }),
@@ -268,7 +244,6 @@ namespace Velvet.Tests
             Flush();
             var first = _root.Q<VisualElement>("first");
             var second = _root.Q<VisualElement>("second");
-            // Behind the first container's portal, so the two containers stand differently behind their ranges.
             first.Add(new VisualElement { name = "m" });
             s_setRows!.Invoke((new[] { "b1", "b2" }, new[] { "a1", "a2", "a3", "a4", "a5", "a6" }));
             Flush();
@@ -281,7 +256,7 @@ namespace Velvet.Tests
             // Assert
             Assert.That(
                 NamedChildren(first) + " / " + NamedChildren(second),
-                Is.EqualTo("c1|c2|c3|c4|c5|c6|m / b1|b2|q"));
+                Is.EqualTo("c1|c2|c3|c4|c5|m|c6 / b1|q|b2"));
         }
 
         [Component]
@@ -324,7 +299,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(container), Is.EqualTo("a|b|f1|f2|q"));
+            Assert.That(Names(container), Is.EqualTo("a|b|f1|q|f2"));
         }
 
         [Test]
@@ -341,7 +316,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(container), Is.EqualTo("a|b|q"));
+            Assert.That(Names(container), Is.EqualTo("a|q|b"));
         }
 
         [Test]
@@ -362,9 +337,9 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AChildAppendedBehindThePortal_When_TheContainerGainsAChildAndThePortalPatches_Then_TheAppendedChildStaysBehind()
+        public void Given_AChildAppendedBehindThePortal_When_TheContainerGainsAChildAndThePortalPatches_Then_TheContainersGoesBehindTheAppendedChild()
         {
-            // Arrange — the appended child sits behind the portal's range before the container's own rows grow.
+            // Arrange — the appended child sits behind the portal's before the container's own rows grow.
             s_initialOwn = new[] { "a" };
             var container = MountContainer();
             container.Add(new VisualElement { name = "m" });
@@ -376,13 +351,13 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(container), Is.EqualTo("a|b|q|m"));
+            Assert.That(Names(container), Is.EqualTo("a|q|m|b"));
         }
 
         [Test]
         public void Given_TheContainersOwnRowsFromAComponent_When_ThatComponentGrowsAloneAndThePortalPatches_Then_ThePatchLandsOnThePortalsChild()
         {
-            // Arrange — the rows ahead of the portal are a component's, which re-renders on its own state.
+            // Arrange — the container's own rows are a component's, which re-renders on its own state.
             s_initialOwn = new[] { "a" };
             s_ownRowsFromComponent = true;
             var container = MountContainer();
@@ -394,7 +369,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(container), Is.EqualTo("a|b|q"));
+            Assert.That(Names(container), Is.EqualTo("a|q|b"));
         }
 
         [Test]
@@ -412,7 +387,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(container), Is.EqualTo("a|b|changed"));
+            Assert.That(Names(container), Is.EqualTo("a|changed|b"));
         }
         private static bool s_portalBeforeContainer;
         private static bool s_registerSelfOnRef = true;
@@ -420,8 +395,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_APortalDeclaredBeforeTheContainer_When_TheContainerGainsAChildAndAComponentInThePortalRerendersAlone_Then_ItPatchesItsOwnElement()
         {
-            // Arrange — the portal patches before the container in the render that adds the row, so nothing
-            // re-places its component after the container's rows move it.
+            // Arrange — the portal patches before the container in the render that adds the row.
             s_initialOwn = new[] { "a" };
             s_portalChildIsComponent = true;
             s_portalBeforeContainer = true;
@@ -434,7 +408,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(container), Is.EqualTo("a|b|changed"));
+            Assert.That(Names(container), Is.EqualTo("a|changed|b"));
         }
 
         // GREEN_ON_BASE(characterization): the base's reconcile of the container places the component at its row too.
@@ -442,8 +416,8 @@ namespace Velvet.Tests
         [Test]
         public void Given_AContainerInsideAnotherPortal_When_ItsOwnRowsGrow_Then_TheComponentAmongThemStartsWhereItsRowIs()
         {
-            // Arrange — the component carries the placeholder of the portal the container sits in, whose range
-            // is on another element.
+            // Arrange — the component carries the placeholder of the portal the container sits in, whose rows
+            // are on another element.
             s_initialOwn = new[] { "f1" };
             _mounted = V.Mount(_root, V.Component(ContainerInsidePortalRender, key: "host"));
             Flush();
@@ -476,7 +450,6 @@ namespace Velvet.Tests
             };
             if (state.ShowSecond)
             {
-                // Two children against the first's one, so the two ranges' lengths differ.
                 children.Add(V.Portal("self-pair", key: "second",
                     children: new VNode?[] { V.Div(name: "p2"), V.Div(name: "p3") }));
             }
@@ -486,9 +459,8 @@ namespace Velvet.Tests
         [Test]
         public void Given_TwoPortalsAmongTheChildrenOfTheContainerTheyTarget_When_TheSecondGoes_Then_TheFirstsNextPatchLandsOnItsChild()
         {
-            // Arrange — the second portal's placeholder is a row of the container's own ahead of the first
-            // portal's range, and its range is the last on the container, so its removal moves both the rows
-            // ahead of the first range and where the last range ends.
+            // Arrange — the second portal's placeholder is a row of the container's own, so its removal takes a row of the
+            // container's and the portal's own rows.
             _mounted = V.Mount(_root, V.Component(TwoSelfPortalsRender, key: "host"));
             Flush();
             var container = _root.Q<VisualElement>("container");
@@ -502,12 +474,11 @@ namespace Velvet.Tests
             // Assert
             Assert.That(NamedChildren(container), Is.EqualTo("a|q1"));
         }
-        // GREEN_ON_BASE(characterization): the base's shifts already follow rows replaced ahead of a last portal. This pins that reading the range from its rows leaves that unchanged.
+        // GREEN_ON_BASE(characterization): the base already follows rows replaced ahead of a last portal.
         [Test]
         public void Given_APortalAfterTheContainerRowsItTargets_When_ThoseRowsShrinkAndAreReplacedAheadOfItAndItChangesInOneRender_Then_ItsPatchInThatRenderLandsOnItsChildren()
         {
-            // Arrange — the portal is the last row, and the rows ahead of it change under it in the reconcile
-            // that patches it: two are replaced by one.
+            // Arrange — the portal is the last row, and two rows ahead of it are replaced by one in the reconcile that patches it.
             s_portalLast = true;
             _mounted = V.Mount(_root, V.Component(SelfTargetRender, key: "host"));
             Flush();
@@ -529,8 +500,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_AnUnkeyedPortalAmongTheContainerRowsItTargets_When_ThoseRowsAndItChangeInOneRender_Then_ItsPatchInThatRenderLandsOnItsChildren()
         {
-            // Arrange — the portal is the first row and unkeyed, so the positional reconcile patches it before it
-            // adds the row behind it.
+            // Arrange — the portal is the first row and unkeyed, so the positional reconcile patches it.
             s_selfPortalUnkeyed = true;
             _mounted = V.Mount(_root, V.Component(SelfTargetRender, key: "host"));
             Flush();
@@ -541,7 +511,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(NamedChildren(container), Is.EqualTo("a|b|q1|q2"));
+            Assert.That(NamedChildren(container), Is.EqualTo("a|q1|q2|b"));
         }
 
         [Test]
@@ -558,7 +528,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(NamedChildren(container), Is.EqualTo("a|b|q1|q2"));
+            Assert.That(NamedChildren(container), Is.EqualTo("a|q1|q2|b"));
         }
 
         private static bool s_registerScrollContent;
@@ -632,7 +602,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(content), Is.EqualTo("a|b|changed"));
+            Assert.That(Names(content), Is.EqualTo("a|changed|b"));
         }
 
         [Test]
@@ -652,7 +622,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(content), Is.EqualTo("a|b|changed"));
+            Assert.That(Names(content), Is.EqualTo("a|changed|b"));
         }
 
         [Test]
@@ -739,7 +709,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(content), Is.EqualTo("a|b|q"));
+            Assert.That(Names(content), Is.EqualTo("a|q|b"));
         }
 
         [Test]
@@ -756,7 +726,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(content), Is.EqualTo("a|b|q"));
+            Assert.That(Names(content), Is.EqualTo("a|q|b"));
         }
 
         [Test]
@@ -774,7 +744,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(content), Is.EqualTo("a|b|q"));
+            Assert.That(Names(content), Is.EqualTo("a|q|b"));
         }
         [Test]
         public void Given_AComponentInAPortalIntoAScrollView_When_TheComponentOfItsOwnRowsGrowsAloneAndThePortalsComponentRerendersAlone_Then_ItPatchesItsOwnElement()
@@ -792,7 +762,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(content), Is.EqualTo("a|b|changed"));
+            Assert.That(Names(content), Is.EqualTo("a|changed|b"));
         }
 
         private static Action<string[]>? s_setFirstPortalRows;
@@ -838,7 +808,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(content), Is.EqualTo("a|p1|p2|q"));
+            Assert.That(Names(content), Is.EqualTo("a|p1|q|p2"));
         }
         private static int s_scrollHostRenders;
 

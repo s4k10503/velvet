@@ -9,13 +9,15 @@ namespace Velvet
     // IsHostedAfterItsRow:
     // a child is Rendered when it holds a logical slot, LeadingInvisible when it holds none and an append steps over
     // it, Hosted when it holds none and stands after the rendered child it decorates, so an append steps over it
-    // there, and Invisible when it holds none and an append stops before it.
+    // there, Portal when it is a Portal's row, which holds a slot of the Portal's container (PortalContainer) and none here,
+    // and an append steps over it, and Invisible when it holds none and an append stops before it.
     internal enum RowKind : byte
     {
         Rendered,
         LeadingInvisible,
         Invisible,
         Hosted,
+        Portal,
     }
 
     // The physical children of one container in order, each with its RowKind, so that the counts and conversions
@@ -33,6 +35,7 @@ namespace Velvet
             internal RowKind[] Kinds;
             internal int Length;
             internal int Rendered;
+            internal int OfPortals;
             internal int Anchors;
 
             internal Block(int capacity)
@@ -91,6 +94,7 @@ namespace Velvet
                 Array.Clear(Elements, 0, Length);
                 Length = 0;
                 Rendered = 0;
+                OfPortals = 0;
                 // MUTANT_SURVIVES(equivalent, line removed): Anchors only lets ToPhysical skip a pointless scan.
                 // ToPhysical is the only code that tests it, and skips a block at zero to spare scanning one with no
                 // row but Invisible ones. Left uncleared, it still counts at least the block's rows that are not
@@ -102,6 +106,7 @@ namespace Velvet
             internal void Tally(RowKind kind, int delta)
             {
                 if (kind == RowKind.Rendered) Rendered += delta;
+                if (kind == RowKind.Portal) OfPortals += delta;
                 if (kind != RowKind.Invisible) Anchors += delta;
             }
         }
@@ -129,6 +134,56 @@ namespace Velvet
 
         // MUTANT_SURVIVES(equivalent, arithmetic): nothing in the repository reads SkippedCount.
         internal int SkippedCount => _total - _rendered;
+
+        // The rendered children and the Portals' rows among them: what :nth-child counts.
+        internal int ShownCount
+        {
+            get
+            {
+                var shown = _rendered;
+                for (var b = 0; b < BlockCount; b++) shown += BlockAt(b).OfPortals;
+                return shown;
+            }
+        }
+
+        internal VisualElement? LastShownRow
+        {
+            get
+            {
+                for (var i = _total - 1; i >= 0; i--)
+                {
+                    if (IsShown(KindAt(i))) return ElementAt(i);
+                }
+                return null;
+            }
+        }
+
+        // How many of them stand ahead of element, or -1 where it is not among them.
+        internal int ShownIndexOf(VisualElement element)
+        {
+            if (!TryFind(element, out var block, out var at) || !IsShown(block!.Kinds[at])) return -1;
+            var shown = 0;
+            for (var b = 0; !ReferenceEquals(BlockAt(b), block); b++) shown += BlockAt(b).Rendered + BlockAt(b).OfPortals;
+            for (var i = 0; i < at; i++)
+            {
+                if (IsShown(block.Kinds[i])) shown++;
+            }
+            return shown;
+        }
+
+        internal void ShownRows(List<VisualElement?> into)
+        {
+            for (var b = 0; b < BlockCount; b++)
+            {
+                var block = BlockAt(b);
+                for (var i = 0; i < block.Length; i++)
+                {
+                    if (IsShown(block.Kinds[i])) into.Add(block.Elements[i]);
+                }
+            }
+        }
+
+        private static bool IsShown(RowKind kind) => kind is RowKind.Rendered or RowKind.Portal;
 
         internal VisualElement? FirstElement => _total == 0 ? null : BlockAt(0).Elements[0];
 

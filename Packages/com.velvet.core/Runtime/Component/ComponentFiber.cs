@@ -970,6 +970,9 @@ namespace Velvet
         /// </summary>
         internal UnityEngine.UIElements.VisualElement? MountPoint { get; set; }
 
+        // The element on screen the rows are children of, which for a Portal's rows is its target.
+        internal UnityEngine.UIElements.VisualElement? MountHost => ChildListWrites.HostOf(MountPoint);
+
         /// <summary>
         /// Absolute starting index in <see cref="MountPoint"/>.children at which this fiber's
         /// rendered output begins. Always 0 in wrapper-mounted mode; non-zero for inline-mounted
@@ -978,8 +981,7 @@ namespace Velvet
         /// <c>GeneralPathReconciler.FinalizeGeneralCommit</c>, rather than where it decides to: until then it
         /// names the rows the container still holds, which is what a boundary catching inside that walk
         /// rewrites, and a walk that aborts before placing leaves it naming them. Between placements it is
-        /// moved by <c>FiberCommitWork.PropagateInlineSlotShift</c> and
-        /// <c>FiberCommitWork.ShiftTenantsAfterPortalRange</c>.
+        /// moved by <c>FiberCommitWork.PropagateInlineSlotShift</c>.
         /// </summary>
         internal int MountSlotStart
         {
@@ -1022,12 +1024,9 @@ namespace Velvet
 
         /// <summary>
         /// The Portal placeholder whose children reconcile last reached this fiber, or null for one
-        /// reached outside any Portal. A Portal's top-level Component child mounts inline with the portal
-        /// TARGET as its <see cref="MountPoint"/>, so it is a sibling of the elements a portal teardown
-        /// removes rather than a descendant of any of them; this is what tells the teardown which of the
-        /// several Portals sharing that target the fiber belongs to.
-        /// It is stamped rather than read off <see cref="MountSlotStart"/> because a fiber holding no rows can
-        /// start at the seam between two neighbouring Portals' ranges, where either could hold it.
+        /// reached outside any Portal. A Portal's top-level Component child mounts inline on the Portal's
+        /// container, so it is a sibling of the elements a portal teardown removes rather than a descendant of
+        /// any of them.
         /// Rewritten whenever a reconcile reaches the fiber rather than at creation only, so it names the
         /// Portal of the last reconcile to reach it; a fiber the teardown must reach that carries none is
         /// reached instead through the parent index (ComponentRegistry.DisposeInlineFibersOwnedByPortal owns

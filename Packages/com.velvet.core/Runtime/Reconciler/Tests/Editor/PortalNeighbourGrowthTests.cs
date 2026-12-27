@@ -73,7 +73,7 @@ namespace Velvet.Tests
             s_grow!.Invoke(2);
             _mounted.FlushStateForTest();
             _mounted.FlushEffectsForTest();
-            Assume.That(Names(target), Is.EqualTo("toast-one|toast-two|content"),
+            Assume.That(Names(target), Is.EqualTo("toast-one|content|toast-two"),
                         "Precondition: the first portal grew and the second's element moved with it");
 
             // Act — the second portal's own child re-renders on its own state.
@@ -82,7 +82,7 @@ namespace Velvet.Tests
             _mounted.FlushEffectsForTest();
 
             // Assert
-            Assert.That(Names(target), Is.EqualTo("toast-one|toast-two|changed"));
+            Assert.That(Names(target), Is.EqualTo("toast-one|changed|toast-two"));
         }
     }
 }

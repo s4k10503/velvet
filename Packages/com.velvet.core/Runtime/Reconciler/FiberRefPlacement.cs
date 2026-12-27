@@ -156,7 +156,7 @@ namespace Velvet
                 if (mount == null) return false;
                 if (!child.IsInlineMounted) return _tree.Precedes(mount, element);
                 if (child.MountSlotCount < 0) return false;
-                return _tree.RowsBefore(_tree.RowParentOf(child), child.MountSlotStart + child.MountSlotCount, element);
+                return _tree.RowsBefore(_tree.RowParentOf(child)!, child.MountSlotStart + child.MountSlotCount, element);
             }
         }
     }
@@ -172,9 +172,6 @@ namespace Velvet
 
         private ReconcilerContext _ctx = null!;
         private readonly Dictionary<VisualElement, VisualElement> _standInOf = new();
-        private readonly Dictionary<VisualElement, List<(VisualElement Placeholder, int Start, int Length)>> _portalsOf
-            = new();
-        private readonly Stack<List<(VisualElement Placeholder, int Start, int Length)>> _spareRanges = new();
         private readonly List<VisualElement> _chainA = new();
         private readonly List<VisualElement> _chainB = new();
         private readonly RenderedChildrenCache _rendered = new();
@@ -196,12 +193,6 @@ namespace Velvet
         {
             _ctx = null!;
             _standInOf.Clear();
-            foreach (var ranges in _portalsOf.Values)
-            {
-                ranges.Clear();
-                _spareRanges.Push(ranges);
-            }
-            _portalsOf.Clear();
             _chainA.Clear();
             _chainB.Clear();
             _rendered.Clear();
@@ -212,41 +203,15 @@ namespace Velvet
         {
             _ctx = ctx;
             foreach (var pair in ctx.ZLayerPlaceholders) _standInOf[pair.Value] = pair.Key;
-            foreach (var pair in ctx.PortalState)
-            {
-                var target = pair.Value.Target;
-                if (target == null) continue;
-                if (!_portalsOf.TryGetValue(target, out var ranges))
-                {
-                    ranges = _spareRanges.Count > 0
-                        ? _spareRanges.Pop()
-                        : new List<(VisualElement Placeholder, int Start, int Length)>();
-                    _portalsOf[target] = ranges;
-                }
-                ranges.Add((pair.Key, pair.Value.SlotStart, pair.Value.SlotLength));
-            }
-            // ParentOf finds the range holding a slot by its start, which takes the ranges on one target to be
-            // disjoint; NestedPortalRangeTests pins that for a Portal inside another's children.
-            foreach (var ranges in _portalsOf.Values) ranges.Sort(s_byStart);
         }
 
-        private static readonly Comparison<(VisualElement Placeholder, int Start, int Length)> s_byStart
-            = static (a, b) => a.Start.CompareTo(b.Start);
+        // Whether a Portal's rows mount after the pass that rendered the Portal: the late arrival SortByTreeOrder
+        // places.
+        internal bool HasPortalRows => _ctx.PortalState.Count != 0;
 
-        // Whether a Portal has rows in a target, which mount after the pass that rendered the Portal: the late
-        // arrival SortByTreeOrder places.
-        internal bool HasPortalRows => _portalsOf.Count != 0;
-
-        // The element an inline fiber's rows are children of in this tree: the Portal placeholder whose range on the
-        // target holds them, a fiber nested in a Portal child included, and otherwise its mount point. The rows'
-        // slots are the target's either way, which is what RowsBefore reads under a placeholder.
-        internal VisualElement RowParentOf(ComponentFiber fiber)
-        {
-            var mount = fiber.MountPoint!;
-            var placeholder = fiber.OwningPortalPlaceholder;
-            if (placeholder == null || !_ctx.PortalState.TryGetValue(placeholder, out var info)) return mount;
-            return ReferenceEquals(info.Target, mount) ? placeholder : mount;
-        }
+        // The element an inline fiber's rows are children of in this tree, whose slots are the ones RowsBefore reads.
+        internal VisualElement? RowParentOf(ComponentFiber fiber)
+            => fiber.MountPoint is PortalContainer portal ? portal.Placeholder : fiber.MountPoint;
 
         // Whether the rows of parent that end at the logical slot end all lie before element: the element is parent
         // or holds it, or sits in a row at or past end, or comes after parent in the tree.
@@ -261,7 +226,7 @@ namespace Velvet
 
         // Where a walk down this tree reaches the fiber's output: in front of the row its slot holds, its own first row
         // where it holds any, or, where its slot holds no child of the element its rows are children of (RowParentOf),
-        // behindLast that element's last child, which for a Portal child past its range's rows is the placeholder's.
+        // behindLast that element's last child, which for a Portal child past the Portal's rows is the placeholder's.
         // Null for a fiber mounted nowhere.
         internal VisualElement? PlaceOf(ComponentFiber fiber, out bool behindLast)
         {
@@ -321,11 +286,11 @@ namespace Velvet
         }
 
         // Whether a comes first among the children of its parent, which is b's as well: a and b are the two
-        // branches under their lowest common ancestor, and a branch is a physical child of it, or a row of the one
-        // Portal target it stands for.
+        // branches under their lowest common ancestor, and a branch is a child of it, or a row of the Portal it stands
+        // for.
         private bool SiblingPrecedes(VisualElement a, VisualElement b)
         {
-            var parent = ChildListWrites.ParentOf(a);
+            var parent = ChildListWrites.ContainerOf(a);
             // MUTANT_SURVIVES(equivalent, boundary): a and b are two distinct branches under their lowest common
             // ancestor, where the loop in Precedes stops once the chains differ, so their indices never tie.
             return _rendered.IndexIn(parent, a) < _rendered.IndexIn(parent, b);
@@ -344,32 +309,9 @@ namespace Velvet
             var physical = ChildListWrites.ParentOf(element);
             if (physical == null) return null;
             if (_standInOf.TryGetValue(element, out var standIn)) return standIn;
-            if (!_portalsOf.TryGetValue(physical, out var ranges)) return physical;
-            var slot = LogicalSlotOf(element);
-            var low = 0;
-            var high = ranges.Count - 1;
-            var at = -1;
-            while (low <= high)
-            {
-                var mid = (low + high) >> 1;
-                if (ranges[mid].Start <= slot)
-                {
-                    at = mid;
-                    low = mid + 1;
-                }
-                else
-                {
-                    high = mid - 1;
-                }
-            }
-            // Empty ranges share a start with the one holding rows, whichever way they sort.
-            for (var i = at; i >= 0 && ranges[i].Start == ranges[at].Start; i--)
-            {
-                if (slot < ranges[i].Start + ranges[i].Length) return ranges[i].Placeholder;
-            }
-            return physical;
+            return ChildListWrites.ContainerOf(element) is PortalContainer portal ? portal.Placeholder : physical;
         }
 
-        private int LogicalSlotOf(VisualElement element) => _rendered.SlotIn(ChildListWrites.ParentOf(element), element);
+        private int LogicalSlotOf(VisualElement element) => _rendered.SlotIn(ChildListWrites.ContainerOf(element), element);
     }
 }

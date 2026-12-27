@@ -168,7 +168,7 @@ namespace Velvet
         private static void RenderPortalsInto(VisualElement previousRoot, ReconcilerContext ctx)
         {
             List<VisualElement>? placeholders = null;
-            foreach (var entry in ctx.PortalState.Stored)
+            foreach (var entry in ctx.PortalState)
             {
                 if (ReferenceEquals(entry.Value.Target, previousRoot) && entry.Value.TargetId == null
                     && entry.Value.DeclaringFiber != null)
@@ -182,8 +182,8 @@ namespace Velvet
             }
             foreach (var placeholder in placeholders)
             {
-                var info = ctx.PortalState.Stored[placeholder];
-                ctx.PortalState.Stored[placeholder] = info with { ChildrenPending = true };
+                var info = ctx.PortalState[placeholder];
+                ctx.PortalState[placeholder] = info with { ChildrenPending = true };
                 info.DeclaringFiber!.PortalRetargetOwed = true;
                 info.DeclaringFiber.InvalidateMemoCache();
                 FiberWorkLoop.RequestRenderFromHook(info.DeclaringFiber);

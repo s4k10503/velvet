@@ -31,9 +31,9 @@ namespace Velvet.Tests
             "AnchoredBindings", "FocusScopeBindings", "DeferredAutoFocus", "ChainedPlaceholders", "ChainedHostRoots",
             "AppendedPlaceholders", "AppendedHosts", "NavigatorScopes", "NavigatorPendingAttachHooks",
             "DndScopeBindings", "DraggableBindings", "DroppableBindings", "DragOverlayBindings", "NoDragElements",
-            "OwnRowFrames", "PendingZLayerRemovals", "PendingZLayerDeadReals", "PendingPoolReturns",
+            "PendingZLayerRemovals", "PendingZLayerDeadReals", "PendingPoolReturns",
             "RetiredWorldSpaceHosts", "ZLayerArrangeQueue", "LayerHosts", "WorldSpaceBindings",
-            "SamePanelPortalBridges", "_portalRowFamilies", "_portalRows", "_portalRowsLeft", "_portalRowRange",
+            "SamePanelPortalBridges", "_portalRowFamilies", "_portalRows", "_portalRowsLeft",
             "PendingPassiveCompletions", "PendingPassiveDeletions", "PassiveCleanupsHeldWhileHidden",
             "_refsDetachedWhileHidden", "ErrorsDuringRootDisposal", "VirtualListControllers", "CleanedElements",
         };

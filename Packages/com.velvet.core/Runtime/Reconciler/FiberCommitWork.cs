@@ -53,17 +53,15 @@ namespace Velvet
 
         // Commits an inline-mount fiber's child-count change: its own count and the counts of the fibers
         // whose rows hold its rows, then the recorded starts the change moves — each fiber on the same
-        // MountPoint whose rows come after this fiber's, and, where this fiber's rows are a Portal's, that
-        // Portal's range and the ranges after it. Reached through HostCommitQueue.CloseRows from ReconcileRows,
+        // MountPoint whose rows come after this fiber's. Reached through HostCommitQueue.CloseRows from ReconcileRows,
         // from each ContinueReconcile resume slice and from the force-drain, since a delta can be committed
         // incrementally across slices. No-op when actualDelta is zero.
         //
         // The fibers moved are read off the registry's index of the MountPoint rather than off the sibling
-        // chain: a fiber's rows come after this one's whether it is a sibling, a sibling's own inline child,
-        // a sibling of a fiber whose rows hold this one's, or a child a neighbouring Portal mounted onto the
-        // same target, and the chain reaches only the first.
+        // chain: a fiber's rows come after this one's whether it is a sibling, a sibling's own inline child or
+        // a sibling of a fiber whose rows hold this one's, and the chain reaches only the first.
         internal static void PropagateInlineSlotShift(
-            ComponentFiber fiber, int actualDelta, PortalRangeDrift drift = default)
+            ComponentFiber fiber, int actualDelta)
         {
             if (actualDelta == 0) return;
             var mountPoint = fiber.MountPoint;
@@ -83,126 +81,7 @@ namespace Velvet
                     if (IsPlacedAfter(tenant, fiber, heldNoRows)) MoveTenant(tenant, actualDelta);
                 }
             }
-            ShiftPortalRangesAround(fiber, mountPoint, actualDelta, drift);
         }
-
-        // A Portal's range on target, changed before this, changed length by delta. The fibers whose rows lie
-        // behind it move with it (PortalSlotTracker.IsBehind decides, as it does for the other Portals' ranges);
-        // the range's own fibers were placed by the reconcile that changed it, or are leaving with it. Called
-        // beside PortalSlotTracker.ShiftRangesBehind.
-        internal static void ShiftTenantsAfterPortalRange(
-            ComponentRegistry registry, VisualElement target, VisualElement placeholder, PortalSlotInfo changed, int delta)
-        {
-            // MUTANT_SURVIVES(equivalent): a zero delta moves no start and adds nothing to the total, so the
-            // loop it skips changes nothing.
-            if (delta == 0) return;
-            var tenancy = registry.TenancyOf(target);
-            if (tenancy == null) return;
-            tenancy.ShiftedRows += delta;
-            MoveTenantsBehind(tenancy, target, placeholder, changed, delta);
-        }
-
-        private static void MoveTenantsBehind(
-            InlineTenancy tenancy, VisualElement target, VisualElement placeholder, PortalSlotInfo changed, int delta)
-        {
-            foreach (var tenant in tenancy.Fibers)
-            {
-                var owning = OwningPortalOf(tenant, target);
-                if (ReferenceEquals(owning, placeholder)) continue;
-                if (!PortalSlotTracker.IsBehind(tenant.MountSlotStart, tenant.MountSlotCount > 0, owning, placeholder, changed))
-                {
-                    continue;
-                }
-                MoveTenant(tenant, delta);
-            }
-        }
-
-        // Brings a Portal's range and what lies behind it up to the rows ahead that other code added to or took
-        // from the target, so a render of a component inside the range starts at the component's own rows. The
-        // range's length is left as recorded: rows a render still open around this one has put inside it read as
-        // length too.
-        internal static void CatchUpWithTarget(ReconcilerContext ctx, ComponentFiber fiber)
-        {
-            var target = fiber.MountPoint;
-            var owning = OwningPortalOf(fiber, target);
-            if (owning == null) return;
-            // The target comparison is ShiftPortalRangesAround's.
-            if (!ctx.PortalState.Stored.TryGetValue(owning, out var range) || !ReferenceEquals(range.Target, target)) return;
-            var start = PortalRangeTable.DriftOf(range).Start;
-            // MUTANT_SURVIVES(equivalent): a zero delta moves no start; the return spares the walk of the ranges.
-            if (start == 0) return;
-            MoveRangeAndBehind(ctx, owning, range, new PortalRangeDrift(start, 0));
-        }
-
-        // As CatchUpWithTarget, for a Portal about to be patched, which also takes the rows other code put inside
-        // its range, so the ranges behind move by those too.
-        internal static void CatchUpBeforePatch(ReconcilerContext ctx, VisualElement placeholder, VisualElement target)
-        {
-            if (!ctx.PortalState.Stored.TryGetValue(placeholder, out var range) || !ReferenceEquals(range.Target, target)) return;
-            var drift = PortalRangeTable.DriftOf(range);
-            if (drift == default) return;
-            MoveRangeAndBehind(ctx, placeholder, range, drift);
-        }
-
-        // Each range behind moves by as far as its own rows still stand from its record, up to what this one moves
-        // them by, so one an earlier catch-up moved stays; a range with no rows to read moves with the range ahead
-        // of it. The tenancy's ShiftedRows is left alone: a RowCountWindow subtracts it from a change in the row
-        // count, and these starts move with no change in that count.
-        private static void MoveRangeAndBehind(
-            ReconcilerContext ctx, VisualElement owning, PortalSlotInfo range, PortalRangeDrift drift)
-        {
-            var stored = ctx.PortalState.Stored;
-            var target = range.Target!;
-            var behind = new List<KeyValuePair<VisualElement, PortalSlotInfo>>();
-            foreach (var pair in stored)
-            {
-                var other = pair.Value;
-                if (ReferenceEquals(pair.Key, owning) || !ReferenceEquals(other.Target, target)) continue;
-                if (PortalSlotTracker.IsBehind(other.SlotStart, other.SlotLength > 0, pair.Key, owning, range))
-                {
-                    behind.Add(pair);
-                }
-            }
-            behind.Sort(static (a, b) =>
-            {
-                var byStart = a.Value.SlotStart.CompareTo(b.Value.SlotStart);
-                if (byStart != 0) return byStart;
-                if (ReferenceEquals(a.Key, b.Key)) return 0;
-                return PortalSlotTracker.PrecedesInTree(a.Key, b.Key) ? -1 : 1;
-            });
-
-            var moves = new Dictionary<VisualElement, int> { [owning] = drift.Start };
-            var most = drift.Start + drift.Length;
-            var carried = most;
-            foreach (var pair in behind)
-            {
-                if (!PortalRangeTable.TryDriftOf(pair.Value, out var own))
-                {
-                    moves[pair.Key] = carried;
-                    continue;
-                }
-                moves[pair.Key] = Toward(own.Start, most);
-                carried = Toward(own.Start + own.Length, most);
-            }
-
-            stored[owning] = range with { SlotStart = range.SlotStart + drift.Start, SlotLength = range.SlotLength + drift.Length };
-            foreach (var pair in behind)
-            {
-                stored[pair.Key] = pair.Value with { SlotStart = pair.Value.SlotStart + moves[pair.Key] };
-            }
-            var tenancy = ctx.ComponentRegistry.TenancyOf(target);
-            if (tenancy == null) return;
-            foreach (var tenant in tenancy.Fibers)
-            {
-                var portal = OwningPortalOf(tenant, target);
-                if (portal == null) continue;
-                if (moves.TryGetValue(portal, out var by)) MoveTenant(tenant, by);
-            }
-        }
-
-        // value, held between zero and limit.
-        private static int Toward(int value, int limit)
-            => limit >= 0 ? Math.Clamp(value, 0, limit) : Math.Clamp(value, limit, 0);
 
         private static void MoveTenant(ComponentFiber tenant, int delta)
         {
@@ -231,12 +110,6 @@ namespace Velvet
             private readonly InlineTenancy? _tenancy;
             private readonly int _rowsBefore;
             private readonly int _shiftedBefore;
-            // The Portal whose range the fiber's rows are in, where the range named its ends when the span began.
-            private readonly VisualElement? _portal;
-
-            // PortalRangeTable.DriftOf that range when the span began: read after it, the rows the span added between
-            // the ends, or took from between them, would count as drift.
-            internal readonly PortalRangeDrift PortalDrift;
 
             internal RowCountWindow(ComponentFiber fiber)
             {
@@ -244,24 +117,6 @@ namespace Velvet
                 _tenancy = TenancyOf(fiber);
                 _rowsBefore = LogicalMountPointChildCount(_mountPoint);
                 _shiftedBefore = _tenancy?.ShiftedRows ?? 0;
-                _portal = null;
-                PortalDrift = default;
-                var portals = fiber.Reconciler?.Context.PortalState;
-                // MUTANT_SURVIVES(equivalent, boundary): with no Portal recorded the lookup below finds no range.
-                if (portals is not { Count: > 0 }) return;
-                var owning = OwningPortalOf(fiber, _mountPoint);
-                if (owning == null || !portals.Stored.TryGetValue(owning, out var range)) return;
-                if (range.First == null || !ReferenceEquals(range.Target, _mountPoint)) return;
-                _portal = owning;
-                PortalDrift = PortalRangeTable.DriftOf(range);
-            }
-
-            // Where the span replaced rows without changing their number, PropagateInlineSlotShift records no range
-            // again, so the ends are named here from the rows that stand there now: a row they named can be back in its
-            // pool, and in another Portal's range from there.
-            internal void KeepPortalEnds(ComponentFiber fiber)
-            {
-                if (_portal != null) fiber.Reconciler?.Context.PortalState.Anchor(_portal, PortalDrift);
             }
 
             internal int UnshiftedChange
@@ -290,7 +145,7 @@ namespace Velvet
         // fiber's own start the answer turns on emptiness. A fiber that held rows starts at its first row, and
         // a tenant starting there either holds that row or holds none and sits before it. One that held none
         // sits before any tenant's first row there; between two that hold none this takes the committed
-        // sibling order, or the order of their Portals where they belong to two.
+        // sibling order.
         private static bool IsPlacedAfter(ComponentFiber tenant, ComponentFiber fiber, bool fiberHeldNoRows)
         {
             if (ReferenceEquals(tenant, fiber)) return false;
@@ -298,15 +153,6 @@ namespace Velvet
             if (tenant.MountSlotStart > fiber.MountSlotStart) return true;
             if (!fiberHeldNoRows || HoldsRowsOf(tenant, fiber)) return false;
             if (tenant.MountSlotCount > 0) return true;
-            // Two components of different Portals take the order those Portals' ranges take, which
-            // PortalSlotTracker.IsBehind reads off the placeholders: the fiber chain need not agree with it once
-            // the two were placed by different walks.
-            var tenantPortal = OwningPortalOf(tenant, fiber.MountPoint);
-            var fiberPortal = OwningPortalOf(fiber, fiber.MountPoint);
-            if (tenantPortal != null && fiberPortal != null && !ReferenceEquals(tenantPortal, fiberPortal))
-            {
-                return PortalSlotTracker.PrecedesInTree(fiberPortal, tenantPortal);
-            }
             return FollowsInSiblingChain(tenant, fiber);
         }
 
@@ -335,106 +181,6 @@ namespace Velvet
             var depth = 0;
             for (var ancestor = fiber.Parent; ancestor != null; ancestor = ancestor.Parent) depth++;
             return depth;
-        }
-
-        // Read off the nearest fiber of the chain that carries a placeholder, since a fiber below a Portal's
-        // own child can have lost its own — ComponentFiber.OwningPortalPlaceholder owns when.
-        private static VisualElement? OwningPortalOf(ComponentFiber fiber, VisualElement? mountPoint)
-        {
-            for (var holder = fiber; IsTenantOf(holder, mountPoint); holder = holder!.Parent)
-            {
-                if (holder!.OwningPortalPlaceholder != null) return holder.OwningPortalPlaceholder;
-            }
-            return null;
-        }
-
-        // A Portal's recorded range on mountPoint is a start of its own, read by that Portal's patch and its
-        // teardown: the range holding fiber takes the change as length, and the ranges after it as start. A
-        // fiber below a Portal's child but inside an element of its own carries that Portal's placeholder
-        // too, and its rows are not the range's, which is what the target comparison separates.
-        private static void ShiftPortalRangesAround(
-            ComponentFiber fiber, VisualElement? mountPoint, int delta, PortalRangeDrift drift)
-        {
-            var table = fiber.Reconciler?.Context.PortalState;
-            if (table == null)
-            {
-                return;
-            }
-            var owning = OwningPortalOf(fiber, mountPoint);
-            var range = default(PortalSlotInfo);
-            // As recorded, not as its rows place it: the rows have changed already, so the change would count twice.
-            if (owning != null && !table.Stored.TryGetValue(owning, out range))
-            {
-                return;
-            }
-            if (ReferenceEquals(range.Target, mountPoint))
-            {
-                table.Stored[owning!] = range with { SlotLength = range.SlotLength + delta };
-                // The rows the component added or removed are not the ones the range was read from.
-                table.Anchor(owning!, drift);
-                PortalSlotTracker.ShiftRangesBehind(table.Stored, mountPoint, owning!, range, delta);
-                table.Stored.AddShiftedBehind(owning!, delta);
-                return;
-            }
-            // Rows of mountPoint's own, which every range on it follows. Only an inline fiber propagates, and
-            // one has a MountPoint.
-            PortalSlotTracker.ShiftRangesOn(table.Stored, mountPoint!, delta);
-        }
-
-        // Follows a reconcile of a Portal target's own children, whose rows sit ahead of every range on the
-        // target, so the change in their count moves every range on it and the fibers mounted in those ranges
-        // here. rowsBehindBefore is PortalSlotTracker.RowsBehindRanges read before that reconcile:
-        // measured behind the ranges rather than as a count, so that a Portal patch or a propagation nested
-        // in that reconcile, which moves the ranges itself, is not counted a second time.
-        internal static void FollowOwnRows(ReconcilerContext ctx, VisualElement target, int rowsBehindBefore)
-        {
-            // No range left on target (the reconcile unmounted the last Portal on it) moves nothing.
-            var rowsBehindAfter = PortalSlotTracker.RowsBehindRanges(ctx.PortalState.Stored, target);
-            var delta = rowsBehindAfter.GetValueOrDefault(rowsBehindBefore) - rowsBehindBefore;
-            PortalSlotTracker.ShiftRangesOn(ctx.PortalState.Stored, target, delta);
-            var tenancy = ctx.ComponentRegistry.TenancyOf(target);
-            if (tenancy == null)
-            {
-                return;
-            }
-            foreach (var tenant in tenancy.Fibers)
-            {
-                // A fiber of the target's own rows can carry the placeholder of a Portal whose range is
-                // elsewhere; the reconcile that changed the rows placed it already.
-                var owner = OwningPortalOf(tenant, target);
-                var range = default(PortalSlotInfo);
-                if (owner != null && ctx.PortalState.TryGetValue(owner, out range) && ReferenceEquals(range.Target, target))
-                {
-                    MoveTenant(tenant, delta);
-                }
-            }
-        }
-
-        // A reconcile of target's own children opens a frame holding PortalSlotTracker.RowsBehindRanges as it
-        // stood, and closing it follows the rows that reconcile placed (FollowOwnRows). A Portal on target
-        // patched from inside it — one declared among target's own children — rebases the frame after, so a
-        // range the patch opens on target, which a frame opened before any range holds as null, is followed
-        // too. Opens nothing where no Portal is mounted in the tree.
-        internal static void OpenOwnRows(ReconcilerContext ctx, VisualElement target)
-        {
-            // MUTANT_SURVIVES(equivalent): with no Portal mounted the frame would hold null, which closing passes
-            // over and removes.
-            if (ctx.PortalState.Count > 0)
-            {
-                ctx.OwnRowFrames[target] = PortalSlotTracker.RowsBehindRanges(ctx.PortalState.Stored, target);
-            }
-        }
-
-        // Closes target's frame and returns what it held; null where none was open.
-        internal static int? PopOwnRows(ReconcilerContext ctx, VisualElement target)
-            => ctx.OwnRowFrames.Remove(target, out var rowsBehind) ? rowsBehind : null;
-
-        internal static void RebaseOwnRows(ReconcilerContext ctx, VisualElement target)
-        {
-            if (ctx.OwnRowFrames.ContainsKey(target))
-            {
-                ctx.OwnRowFrames[target] = PortalSlotTracker.RowsBehindRanges(ctx.PortalState.Stored, target);
-            }
         }
 
         // Drains parked time-sliced work before the new reconcile measures childCount. Force-draining
@@ -515,7 +261,6 @@ namespace Velvet
                 return reconciler.ReconcileCatching(
                     fiber.MountPoint, oldTree, newTree, frameBudgetMs, 0, int.MaxValue, catchingBoundary);
             }
-            reconciler.Context.HostCommit.CatchUpWithTarget(fiber);
             var rows = new RowCountWindow(fiber);
             var slotLimit = NextInlineSiblingSlotStart(fiber);
             var caught = reconciler.ReconcileCatching(
@@ -597,7 +342,7 @@ namespace Velvet
             if (fiber.MountPoint == null) return;
             fiber.Reconciler?.Context.BatchScheduler.NoteParkedPass(fiber);
             var host = HostSchedulers.For(fiber);
-            host.Schedule(fiber.MountPoint, () => host.Run(fiber.MountPoint, fiber, FiberWorkLoop.ContinueReconcile));
+            host.Schedule(fiber.MountHost!, () => host.Run(fiber.MountHost, fiber, FiberWorkLoop.ContinueReconcile));
         }
     }
 }

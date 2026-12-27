@@ -700,7 +700,7 @@ namespace Velvet
                 // mounts a fiber only from the call that created it, so the RunEffects scheduled here returns at its
                 // IsMounted check; the flag the removal leaves set is read only above, and whichever way it reads,
                 // nothing it gates runs an effect of an unmounted fiber.
-                ScheduleStandaloneEffectRun(fiber.MountPoint, fiber);
+                ScheduleStandaloneEffectRun(fiber.MountHost!, fiber);
                 return;
             }
             if (context.PendingPassiveEffectFiberSet.Add(fiber))
@@ -724,7 +724,7 @@ namespace Velvet
         private static void ScheduleStandaloneEffectRun(VisualElement mountPoint, ComponentFiber fiber)
         {
             var host = HostSchedulers.For(fiber);
-            host.Schedule(mountPoint, () => host.Run(fiber.MountPoint, fiber, RunScheduledEffects));
+            host.Schedule(mountPoint, () => host.Run(fiber.MountHost, fiber, RunScheduledEffects));
         }
 
         private static void RunScheduledEffects(ComponentFiber fiber)
@@ -1273,20 +1273,8 @@ namespace Velvet
         private static VisualElement? PlaceElement(
             ReconcilerContext context, LogicalElementTree tree, in StagedDeletion deletion, ComponentFiber start)
         {
-            var element = deletion.Container;
+            var element = deletion.Container is PortalContainer portal ? portal.Placeholder : deletion.Container;
             if (element == null || !start.IsMounted || start.MountPoint == null) return null;
-            var placeholder = deletion.Portal;
-            if (placeholder != null && ReferenceEquals(TargetOfPortal(context, placeholder), element))
-            {
-                element = placeholder;
-            }
-            else
-            {
-                foreach (var portal in context.PortalState.Values)
-                {
-                    if (ReferenceEquals(portal.Target, element)) return null;
-                }
-            }
             var rowParent = tree.RowParentOf(start);
             if (ReferenceEquals(element, rowParent)) return null;
             for (var e = tree.ParentOf(element); e != null; e = tree.ParentOf(e))
@@ -1295,9 +1283,6 @@ namespace Velvet
             }
             return null;
         }
-
-        private static VisualElement? TargetOfPortal(ReconcilerContext context, VisualElement placeholder)
-            => context.PortalState.TryGetValue(placeholder, out var portal) ? portal.Target : null;
 
         private static bool IsBelow(ComponentFiber fiber, ComponentFiber ancestor)
         {

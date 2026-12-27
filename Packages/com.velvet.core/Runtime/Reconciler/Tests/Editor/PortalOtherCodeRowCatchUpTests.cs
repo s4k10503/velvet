@@ -81,7 +81,7 @@ namespace Velvet.Tests
             mounted.DrainForTest();
 
             // Assert
-            Assert.That(Names(), Is.EqualTo("other-code a0 a1 b0 b1 c d"));
+            Assert.That(Names(), Is.EqualTo("other-code a0 b0 d b1 a1 c"));
         }
 
         [Component]

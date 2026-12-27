@@ -7,713 +7,54 @@ namespace Velvet
     // A same-panel target's synthetic-bubbling bridge: what releases it.
     internal readonly record struct SamePanelBridge(System.Action Release);
 
-    // Slot range that a single Portal placeholder owns within its target's children list.
-    // Multiple Portals targeting the same DOM node each carry one entry of this record so
-    // a Portal patch / CleanupPortal can address only that range without disturbing siblings.
-    // Keyed by the RESOLVED target element (not a registry id): registry portals, layer portals
-    // and world-space panels all share this bookkeeping, and only the element identity groups the
-    // portals whose ranges shift together — two layer portals on different layers must never
-    // shift each other even though neither carries a registry id. Null only for the mount-time
-    // path that found no registry target (nothing was mounted; SlotLength is 0), and for the
-    // window a retarget opens between leaving one element and mounting into the next.
-    // TargetId is carried for the one flavor whose element can be replaced under it: it is what
-    // ReconcilerContext.OnPortalTargetRegistered matches an incoming registration against, and it is null
-    // for the layer, world-space and caller-held-element flavors, which no registration addresses.
-    // DeclaringFiber is the component that rendered the node — the one whose re-render carries the
-    // registered element into a patch — and is null for a Portal rendered outside any component body.
-    // First and Last are the first and last rows of the range, held once the Portal has mounted or patched:
-    // PortalRangeTable reads the range from where those rows are, so a row that other code, another tree or
-    // a sibling's render put ahead of the range does not leave SlotStart pointing at somebody else's row.
-    // SlotStart and SlotLength remain what a range with no rows to read — an empty one, or one whose rows
-    // have left the target — is addressed by, which the shifts in PortalSlotTracker keep.
+    // What ReconcilerContext.PortalState holds for each mounted Portal or WorldSpace placeholder. Container holds its rows,
+    // and is null for a Portal no target was found for. Target is the element they stand in, once they do. TargetId is the
+    // registered id the Portal names, which ReconcilerContext.OnPortalTargetRegistered matches an incoming registration
+    // against, and is null for the layer, world-space and caller-held-element flavors, which no registration addresses.
+    // DeclaringFiber is the component that rendered the node, whose re-render carries the registered element into a patch,
+    // and is null for a Portal rendered outside any component body. Order is the place of its mount among the context's.
     // ChildrenPending is set where the host root holding the children was replaced (PanelHostFactory.RenderPortalsInto):
     // the patch that follows diffs them from nothing.
-    internal readonly record struct PortalSlotInfo(
-        VisualElement? Target, int SlotStart, int SlotLength,
-        string? TargetId = null, ComponentFiber? DeclaringFiber = null,
-        VisualElement? First = null, VisualElement? Last = null, bool ChildrenPending = false);
+    internal readonly record struct PortalRecord(
+        PortalContainer? Container, VisualElement? Target, string? TargetId, ComponentFiber? DeclaringFiber, long Order,
+        bool ChildrenPending = false);
 
-    // What rows other code put ahead of a range, and inside it, add to the start and length it is recorded with.
-    internal readonly record struct PortalRangeDrift(int Start, int Length);
-
-    // The ranges as recorded. Each target's ranges are listed by start, and every start is held against an offset the
-    // target keeps, so a shift of every range on a target moves the offset alone (ShiftOn), and one of the ranges
-    // behind a point writes whichever side of the point holds fewer ranges (ShiftBehind). The end of the last range on
-    // each target is kept beside them so PortalSlotTracker.RowsBehindRanges does not read every range per question. A
-    // write that moves an end up keeps it, and one that takes the last end down, or moves its range to another target,
-    // leaves the target's end to be read again from the target's ranges on the next question.
-    internal sealed class PortalRangeStore : IWalkLog, IEnumerable<KeyValuePair<VisualElement, PortalSlotInfo>>
+    internal sealed class PortalTable : WalkTable<VisualElement, PortalRecord>
     {
-        // A recorded range: Start is its SlotStart less the Offset of the target it is listed on, and Info's own
-        // SlotStart is not read.
-        internal sealed class Entry
-        {
-            internal VisualElement Placeholder = null!;
-            internal PortalSlotInfo Info;
-            internal int Start;
-            internal TargetRanges? On;
-        }
-
-        internal sealed class TargetRanges
-        {
-            internal readonly VisualElement Target;
-            internal readonly List<Entry> ByStart = new();
-            internal int Offset;
-            internal bool EndKnown;
-            internal int LastEnd;
-
-            internal TargetRanges(VisualElement target) => Target = target;
-        }
-
-        private static readonly System.Comparison<Entry> s_byStart = static (a, b) => a.Start.CompareTo(b.Start);
-
-        private readonly Dictionary<VisualElement, Entry> _map = new();
-        private readonly Dictionary<VisualElement, TargetRanges> _rangesOn = new();
-        private readonly Dictionary<VisualElement, int> _growth = new();
-        private readonly Dictionary<VisualElement, int> _shiftedBehindOpen = new();
-        private readonly Dictionary<VisualElement, long> _recordedAt = new();
-        private readonly Stack<Entry> _spare = new();
-        private readonly List<Entry> _ties = new();
+        private readonly Dictionary<VisualElement, int> _on = new();
         private long _recorded;
 
-        // The ranges as they were where the pass under way came to write one first, and what each target had grown by.
-        private List<(VisualElement Placeholder, PortalSlotInfo Info, long RecordedAt)> _before = new();
-        private List<(VisualElement Target, int By)> _growthBefore = new();
-        private ReconcilePass? _pass;
+        internal long NextOrder() => _recorded++;
 
-        private void Writing()
-        {
-            if (_pass != null || ChildListWrites.UndoablePass is not { } recording) return;
-            _pass = recording;
-            recording.Logs.Add(this);
-            foreach (var (placeholder, entry) in _map) _before.Add((placeholder, Read(entry), _recordedAt[placeholder]));
-            foreach (var (target, by) in _growth) _growthBefore.Add((target, by));
-        }
+        internal int ByOrder(VisualElement a, VisualElement b) => this[a].Order.CompareTo(this[b].Order);
 
-        public void Restore()
-        {
-            _map.Clear();
-            _rangesOn.Clear();
-            _growth.Clear();
-            _recordedAt.Clear();
-            foreach (var (placeholder, info, recordedAt) in _before)
-            {
-                this[placeholder] = info;
-                _recordedAt[placeholder] = recordedAt;
-            }
-            foreach (var (target, by) in _growthBefore) _growth[target] = by;
-            Forget();
-        }
+        // Whether a Portal's rows stand in target, or in an element below root, from the targets counted rather than from a
+        // read of every Portal.
+        internal bool HasPortalOn(VisualElement target) => _on.ContainsKey(target);
 
-        public void Forget()
-        {
-            _before.Clear();
-            _growthBefore.Clear();
-            _pass = null;
-        }
-
-        public object Detach()
-        {
-            var held = (_before, _growthBefore);
-            (_before, _growthBefore) = (new(), new());
-            _pass = null;
-            return held;
-        }
-
-        public void Attach(object earlier, ReconcilePass pass)
-        {
-            (_before, _growthBefore) = ((List<(VisualElement, PortalSlotInfo, long)>, List<(VisualElement, int)>))earlier;
-            _pass = pass;
-        }
-
-        public int Count => _map.Count;
-
-        public Dictionary<VisualElement, Entry>.KeyCollection Keys => _map.Keys;
-
-        public ValueView Values => new(this);
-
-        public bool ContainsKey(VisualElement placeholder) => _map.ContainsKey(placeholder);
-
-        public bool TryGetValue(VisualElement placeholder, out PortalSlotInfo info)
-        {
-            if (_map.TryGetValue(placeholder, out var entry))
-            {
-                info = Read(entry);
-                return true;
-            }
-            info = default;
-            return false;
-        }
-
-        public Enumerator GetEnumerator() => new(_map.GetEnumerator());
-
-        IEnumerator<KeyValuePair<VisualElement, PortalSlotInfo>> IEnumerable<KeyValuePair<VisualElement, PortalSlotInfo>>.GetEnumerator()
-            => GetEnumerator();
-
-        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
-
-        public PortalSlotInfo this[VisualElement placeholder]
-        {
-            get => Read(_map[placeholder]);
-            set
-            {
-                Writing();
-                if (_map.TryGetValue(placeholder, out var entry))
-                {
-                    var old = Read(entry);
-                    Leave(entry.On, old, value);
-                    if (!ReferenceEquals(old.Target, value.Target))
-                    {
-                        Detach(entry);
-                        Attach(entry, value.Target, value.SlotStart);
-                    }
-                    else if (old.SlotStart != value.SlotStart)
-                    {
-                        Move(entry, value.SlotStart);
-                    }
-                }
-                else
-                {
-                    entry = _spare.Count > 0 ? _spare.Pop() : new Entry();
-                    entry.Placeholder = placeholder;
-                    _map[placeholder] = entry;
-                    _recordedAt[placeholder] = _recorded++;
-                    Attach(entry, value.Target, value.SlotStart);
-                }
-                entry.Info = value;
-                if (entry.On is { EndKnown: true } on)
-                {
-                    var end = value.SlotStart + value.SlotLength;
-                    // MUTANT_SURVIVES(equivalent, boundary): at an equal end the write leaves the end the target holds.
-                    if (end > on.LastEnd) on.LastEnd = end;
-                }
-            }
-        }
-
-        public bool Remove(VisualElement placeholder)
-        {
-            if (!_map.TryGetValue(placeholder, out var entry)) return false;
-            Writing();
-            Leave(entry.On, Read(entry), default);
-            Detach(entry);
-            _recordedAt.Remove(placeholder);
-            _map.Remove(placeholder);
-            entry.Placeholder = null!;
-            entry.Info = default;
-            _spare.Push(entry);
-            return true;
-        }
-
-        public void Clear()
-        {
-            _map.Clear();
-            _rangesOn.Clear();
-            _growth.Clear();
-            // MUTANT_SURVIVES(equivalent): the only caller is Reconciler.Dispose, and a disposed context runs no patch to
-            // read an entry left here.
-            _shiftedBehindOpen.Clear();
-            _recordedAt.Clear();
-        }
-
-        // Orders placeholders by when their range was first recorded.
-        internal int ByRecordedOrder(VisualElement a, VisualElement b) => _recordedAt[a].CompareTo(_recordedAt[b]);
-
-        // The change in rows the ranges on target have recorded by their patches, and taken with them as they left
-        // (PortalRangeTable.Remove), so a Portal patched around another on the same target leaves them out of its own
-        // length. The entry goes with the last range on target.
-        internal int GrowthOn(VisualElement target) => _growth.GetValueOrDefault(target);
-
-        internal void AddGrowth(VisualElement target, int by)
-        {
-            if (!_rangesOn.ContainsKey(target)) return;
-            Writing();
-            _growth[target] = _growth.GetValueOrDefault(target) + by;
-        }
-
-        // What a component of a range has moved the starts behind that range by (FiberCommitWork.ShiftPortalRangesAround)
-        // while a patch of the range is open, which that patch's own shift leaves out
-        // (FiberNodePatcher.RecordPatchedPortalRange).
-        internal void OpenShiftedBehind(VisualElement placeholder) => _shiftedBehindOpen[placeholder] = 0;
-
-        internal void AddShiftedBehind(VisualElement placeholder, int by)
-        {
-            if (_shiftedBehindOpen.TryGetValue(placeholder, out var shifted)) _shiftedBehindOpen[placeholder] = shifted + by;
-        }
-
-        internal int CloseShiftedBehind(VisualElement placeholder)
-            => _shiftedBehindOpen.Remove(placeholder, out var shifted)
-                ? shifted
-                : throw new System.InvalidOperationException("A Portal range's shift was closed without being opened.");
-
-        // Whether a range is still recorded on target, from the ranges listed per target rather than a read of every range.
-        internal bool HasRangeOn(VisualElement target) => _rangesOn.ContainsKey(target);
-
-        // Whether some range's target is below root, read off root's subtree against the targets listed rather than by
-        // testing every range's target against root, so the answer costs what root's subtree is whatever else is
-        // recorded.
         internal bool HasTargetBelow(VisualElement root)
         {
-            if (_rangesOn.Count == 0) return false;
+            if (_on.Count == 0) return false;
             var count = ChildListWrites.HierarchyCount(root);
             for (var i = 0; i < count; i++)
             {
                 var child = ChildListWrites.HierarchyChild(root, i);
-                if (_rangesOn.ContainsKey(child) || HasTargetBelow(child)) return true;
+                if (_on.ContainsKey(child) || HasTargetBelow(child)) return true;
             }
             return false;
         }
 
-        // Names `to` wherever a range on target ends at `from`, for a slot that changed its occupant.
-        internal void RenameEnds(VisualElement target, VisualElement from, VisualElement to)
+        protected override void Changed(PortalRecord before, PortalRecord after)
         {
-            if (!_rangesOn.TryGetValue(target, out var on)) return;
-            Writing();
-            foreach (var entry in on.ByStart)
-            {
-                if (ReferenceEquals(entry.Info.First, from)) entry.Info = entry.Info with { First = to };
-                if (ReferenceEquals(entry.Info.Last, from)) entry.Info = entry.Info with { Last = to };
-            }
+            if (ReferenceEquals(before.Target, after.Target)) return;
+            if (before.Target != null && --_on[before.Target] == 0) _on.Remove(before.Target);
+            if (after.Target != null) _on[after.Target] = _on.GetValueOrDefault(after.Target) + 1;
         }
 
-        // The end of the last range on target, or null where none is on it.
-        internal int? LastEndOn(VisualElement target)
+        public override void Clear()
         {
-            // Most targets asked about hold no range, and answer without reading any.
-            if (!_rangesOn.TryGetValue(target, out var on)) return null;
-            if (!on.EndKnown)
-            {
-                // A target is listed only while a range is on it, so the first entry replaces the floor.
-                on.LastEnd = int.MinValue;
-                foreach (var entry in on.ByStart) on.LastEnd = System.Math.Max(on.LastEnd, EndOf(entry, on));
-                on.EndKnown = true;
-            }
-            return on.LastEnd;
-        }
-
-        internal void ShiftOn(VisualElement target, int delta)
-        {
-            if (!_rangesOn.TryGetValue(target, out var on)) return;
-            Writing();
-            on.Offset += delta;
-            // Read only where EndKnown says it holds.
-            on.LastEnd += delta;
-        }
-
-        // Moves by delta the other ranges on target that lie behind the one changedPlaceholder held before its change
-        // (PortalSlotTracker.IsBehind). A range starting past the changed one's end is behind it, so the list is split
-        // there and the side holding fewer ranges is written (ShiftPast). A range starting at that end is taken out,
-        // decided by IsBehind, and put back where it then starts, and so is the changed range, which none of this moves.
-        internal void ShiftBehind(VisualElement target, VisualElement changedPlaceholder, PortalSlotInfo changed, int delta)
-        {
-            if (delta == 0 || !_rangesOn.TryGetValue(target, out var on)) return;
-            Writing();
-            var list = on.ByStart;
-            var own = _map.TryGetValue(changedPlaceholder, out var changedEntry) && ReferenceEquals(changedEntry.On, on)
-                ? changedEntry
-                : null;
-            if (own != null) RemoveFrom(list, own);
-            var end = changed.SlotStart + changed.SlotLength - on.Offset;
-            var first = FirstAtOrPast(list, end);
-            var past = FirstPast(list, end);
-            _ties.Clear();
-            for (var i = first; i < past; i++) _ties.Add(list[i]);
-            list.RemoveRange(first, past - first);
-            var ends = ShiftEnds.None;
-            var offsetMoved = ShiftPast(on, first, delta, ref ends);
-            foreach (var tie in _ties)
-            {
-                var start = tie.Start + on.Offset - offsetMoved;
-                var isBehind = PortalSlotTracker.IsBehind(start, tie.Info.SlotLength > 0, tie.Placeholder, changedPlaceholder, changed);
-                ends.Add(start + tie.Info.SlotLength, isBehind);
-                tie.Start = start + (isBehind ? delta : 0) - on.Offset;
-                InsertInto(list, tie);
-            }
-            _ties.Clear();
-            if (own != null)
-            {
-                ends.Add(own.Start + on.Offset - offsetMoved + own.Info.SlotLength, moved: false);
-                own.Start -= offsetMoved;
-                InsertInto(list, own);
-            }
-            // MUTANT_SURVIVES(equivalent, clause removed): either clause only spares work. Where nothing moved no
-            // branch of KeepLastEnd changes the end, and where the end is unknown nothing reads what it writes.
-            if (on.EndKnown && ends.Moved) KeepLastEnd(on, ends, offsetMoved != 0, delta);
-        }
-
-        // The largest end before a shift of the ranges it moved and of the ranges it kept, as far as each side was read.
-        private struct ShiftEnds
-        {
-            internal bool Moved;
-            internal int MovedEnd;
-            internal int KeptEnd;
-
-            internal static ShiftEnds None => new() { MovedEnd = int.MinValue, KeptEnd = int.MinValue };
-
-            internal void Add(int end, bool moved)
-            {
-                if (moved)
-                {
-                    Moved = true;
-                    MovedEnd = System.Math.Max(MovedEnd, end);
-                }
-                else
-                {
-                    KeptEnd = System.Math.Max(KeptEnd, end);
-                }
-            }
-        }
-
-        // Moves by delta the ranges listed from first on, which all start past the changed range's end: directly where
-        // they are no more than the ranges ahead of them, and otherwise by moving the target's offset and writing the
-        // ranges ahead back by delta. Returns what the offset moved by.
-        private static int ShiftPast(TargetRanges on, int first, int delta, ref ShiftEnds ends)
-        {
-            var list = on.ByStart;
-            var behind = list.Count - first;
-            if (behind == 0) return 0;
-            ends.Moved = true;
-            var offsetMoved = 0;
-            // MUTANT_SURVIVES(equivalent, boundary): with as many ranges on either side, either way writes as many.
-            if (behind <= first)
-            {
-                for (var i = first; i < list.Count; i++)
-                {
-                    ends.MovedEnd = System.Math.Max(ends.MovedEnd, EndOf(list[i], on));
-                    list[i].Start += delta;
-                }
-            }
-            else
-            {
-                for (var i = 0; i < first; i++)
-                {
-                    ends.KeptEnd = System.Math.Max(ends.KeptEnd, EndOf(list[i], on));
-                    list[i].Start -= delta;
-                }
-                on.Offset += delta;
-                offsetMoved = delta;
-            }
-            // Moved down, a range behind can pass one ahead that starts inside the changed range.
-            // MUTANT_SURVIVES(equivalent, boundary): ShiftBehind returns before a delta of zero reaches this.
-            if (delta < 0 && first > 0 && list[first - 1].Start > list[first].Start) list.Sort(s_byStart);
-            return offsetMoved;
-        }
-
-        // The last end after a shift that moved a range. With the offset unmoved every moved range was read, and of the
-        // kept ones only those at the changed range's end and the changed one; with it moved every kept range was read.
-        private static void KeepLastEnd(TargetRanges on, ShiftEnds ends, bool offsetMoved, int delta)
-        {
-            if (!offsetMoved)
-            {
-                // MUTANT_SURVIVES(equivalent, boundary): ShiftBehind returns before a delta of zero reaches this.
-                if (delta > 0) on.LastEnd = System.Math.Max(on.LastEnd, ends.MovedEnd + delta);
-                else if (ends.MovedEnd >= on.LastEnd) on.EndKnown = false;
-            }
-            else if (ends.KeptEnd < on.LastEnd)
-            {
-                on.LastEnd = System.Math.Max(ends.KeptEnd, on.LastEnd + delta);
-            }
-            // MUTANT_SURVIVES(equivalent, boundary): ShiftBehind returns before a delta of zero reaches this.
-            else if (delta > 0)
-            {
-                on.EndKnown = false;
-            }
-        }
-
-        private static PortalSlotInfo Read(Entry entry)
-            => entry.Info with { SlotStart = entry.Start + (entry.On?.Offset ?? 0) };
-
-        private static int EndOf(Entry entry, TargetRanges on) => entry.Start + on.Offset + entry.Info.SlotLength;
-
-        private void Attach(Entry entry, VisualElement? target, int start)
-        {
-            if (target == null)
-            {
-                entry.On = null;
-                entry.Start = start;
-                return;
-            }
-            if (!_rangesOn.TryGetValue(target, out var on)) _rangesOn[target] = on = new TargetRanges(target);
-            entry.On = on;
-            entry.Start = start - on.Offset;
-            InsertInto(on.ByStart, entry);
-        }
-
-        // The target's growth goes with the last range on it.
-        private void Detach(Entry entry)
-        {
-            var on = entry.On;
-            if (on == null) return;
-            RemoveFrom(on.ByStart, entry);
-            entry.Start += on.Offset;
-            entry.On = null;
-            if (on.ByStart.Count > 0) return;
-            _rangesOn.Remove(on.Target);
-            _growth.Remove(on.Target);
-        }
-
-        private static void Move(Entry entry, int start)
-        {
-            var on = entry.On;
-            if (on == null)
-            {
-                entry.Start = start;
-                return;
-            }
-            RemoveFrom(on.ByStart, entry);
-            entry.Start = start - on.Offset;
-            InsertInto(on.ByStart, entry);
-        }
-
-        private static int FirstAtOrPast(List<Entry> list, int start) => Bound(list, start, past: false);
-
-        private static int FirstPast(List<Entry> list, int start) => Bound(list, start, past: true);
-
-        private static int Bound(List<Entry> list, int start, bool past)
-        {
-            var low = 0;
-            var high = list.Count;
-            while (low < high)
-            {
-                var middle = (low + high) / 2;
-                var at = list[middle].Start;
-                if (at < start || (past && at == start)) low = middle + 1;
-                else high = middle;
-            }
-            return low;
-        }
-
-        private static void InsertInto(List<Entry> list, Entry entry) => list.Insert(FirstPast(list, entry.Start), entry);
-
-        private static void RemoveFrom(List<Entry> list, Entry entry)
-        {
-            var i = FirstAtOrPast(list, entry.Start);
-            while (!ReferenceEquals(list[i], entry)) i++;
-            list.RemoveAt(i);
-        }
-
-        // A range leaving its old state: its target's last end no longer holds where it was that end and the new state
-        // does not keep it there.
-        private static void Leave(TargetRanges? on, PortalSlotInfo old, PortalSlotInfo replacement)
-        {
-            if (on == null || !on.EndKnown) return;
-            var oldEnd = old.SlotStart + old.SlotLength;
-            if (oldEnd < on.LastEnd) return;
-            var stays = ReferenceEquals(replacement.Target, old.Target) && replacement.SlotStart + replacement.SlotLength >= oldEnd;
-            if (!stays) on.EndKnown = false;
-        }
-
-        internal struct Enumerator : IEnumerator<KeyValuePair<VisualElement, PortalSlotInfo>>
-        {
-            private Dictionary<VisualElement, Entry>.Enumerator _inner;
-
-            internal Enumerator(Dictionary<VisualElement, Entry>.Enumerator inner) => _inner = inner;
-
-            public KeyValuePair<VisualElement, PortalSlotInfo> Current => new(_inner.Current.Key, Read(_inner.Current.Value));
-
-            object System.Collections.IEnumerator.Current => Current;
-
-            public bool MoveNext() => _inner.MoveNext();
-
-            public void Reset() => throw new System.NotSupportedException();
-
-            public void Dispose() => _inner.Dispose();
-        }
-
-        internal readonly struct ValueView : IEnumerable<PortalSlotInfo>
-        {
-            private readonly PortalRangeStore _store;
-
-            internal ValueView(PortalRangeStore store) => _store = store;
-
-            public ValueEnumerator GetEnumerator() => new(_store);
-
-            IEnumerator<PortalSlotInfo> IEnumerable<PortalSlotInfo>.GetEnumerator() => GetEnumerator();
-
-            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
-        }
-
-        internal struct ValueEnumerator : IEnumerator<PortalSlotInfo>
-        {
-            private Enumerator _pairs;
-
-            internal ValueEnumerator(PortalRangeStore store) => _pairs = store.GetEnumerator();
-
-            public PortalSlotInfo Current => _pairs.Current.Value;
-
-            object System.Collections.IEnumerator.Current => Current;
-
-            public bool MoveNext() => _pairs.MoveNext();
-
-            public void Reset() => throw new System.NotSupportedException();
-
-            public void Dispose() => _pairs.Dispose();
-        }
-    }
-
-    // ReconcilerContext.PortalState: the ranges as Portals recorded them, read back as their rows place them.
-    // Every read answers from the rows, the way a range with no rows to read answers from what was recorded;
-    // Stored is the recording itself, which the shifts in PortalSlotTracker and FiberCommitWork move and
-    // measure, since a read there would count a row once as moved and once as shifted.
-    internal sealed class PortalRangeTable : IEnumerable<KeyValuePair<VisualElement, PortalSlotInfo>>
-    {
-        private readonly PortalRangeStore _stored = new();
-
-        internal PortalRangeStore Stored => _stored;
-
-        public int Count => _stored.Count;
-
-        public Dictionary<VisualElement, PortalRangeStore.Entry>.KeyCollection Keys => _stored.Keys;
-
-        public ValueView Values => new(this);
-
-        public bool ContainsKey(VisualElement placeholder) => _stored.ContainsKey(placeholder);
-
-        // Only for a range whose rows leave the target with it. They leave the count a Portal patched around this one
-        // reads, as its own growth would, so its length comes off the target's growth ahead of the range itself, whose
-        // removal takes the entry with the last one.
-        public void Remove(VisualElement placeholder)
-        {
-            if (!TryGetValue(placeholder, out var range)) return;
-            if (range.Target != null) _stored.AddGrowth(range.Target, -range.SlotLength);
-            _stored.Remove(placeholder);
-        }
-
-        public void Clear() => _stored.Clear();
-
-        public PortalSlotInfo this[VisualElement placeholder]
-        {
-            get => Resolve(_stored[placeholder]);
-            set => _stored[placeholder] = value;
-        }
-
-        public bool TryGetValue(VisualElement placeholder, out PortalSlotInfo info)
-        {
-            var found = _stored.TryGetValue(placeholder, out info);
-            info = found ? Resolve(info) : default;
-            return found;
-        }
-
-        // Records which rows the range holds now, so later reads follow them. Called where a Portal's range
-        // is final: the end of its mount and of each patch.
-        // drift is DriftOf the range before the change being recorded.
-        internal void Anchor(VisualElement placeholder, PortalRangeDrift drift = default)
-        {
-            if (!_stored.TryGetValue(placeholder, out var info))
-            {
-                return;
-            }
-            VisualElement? first = null;
-            VisualElement? last = null;
-            if (info.Target != null && info.SlotLength > 0)
-            {
-                var start = info.SlotStart + drift.Start;
-                first = ChildListWrites.RowAt(info.Target, start);
-                last = ChildListWrites.RowAt(info.Target, start + info.SlotLength + drift.Length - 1);
-            }
-            _stored[placeholder] = info with { First = first, Last = last };
-        }
-
-        // How far the rows of a range on a target stand from where it is recorded. The recorded start is left as it is:
-        // the ranges behind are recorded without the other code's row too, and ShiftBehind compares the two. None where
-        // an end is no longer a row of the target, whose index is not the range's.
-        internal static PortalRangeDrift DriftOf(PortalSlotInfo recorded)
-            => TryDriftOf(recorded, out var drift) ? drift : default;
-
-        // False where the range has no rows to read it from.
-        internal static bool TryDriftOf(PortalSlotInfo recorded, out PortalRangeDrift drift)
-        {
-            drift = default;
-            if (recorded.First == null) return false;
-            var read = Resolve(recorded);
-            var target = recorded.Target!;
-            var endsAreRows = ReferenceEquals(ChildListWrites.RowAt(target, read.SlotStart), read.First)
-                && ReferenceEquals(ChildListWrites.RowAt(target, read.SlotStart + read.SlotLength - 1), read.Last);
-            if (!endsAreRows) return false;
-            drift = new PortalRangeDrift(read.SlotStart - recorded.SlotStart, read.SlotLength - recorded.SlotLength);
-            return true;
-        }
-
-        // The range as it stands for a patch that is about to change its rows, which nothing reads as anchored
-        // until the patch records them again.
-        internal void Unanchor(VisualElement placeholder)
-        {
-            if (_stored.TryGetValue(placeholder, out var info))
-            {
-                _stored[placeholder] = Resolve(info) with { First = null, Last = null };
-            }
-        }
-
-        private static PortalSlotInfo Resolve(PortalSlotInfo info)
-        {
-            var target = info.Target;
-            if (target == null || info.First == null || info.Last == null)
-            {
-                return info;
-            }
-            var firstIndex = ChildListWrites.PhysicalIndexOf(target, info.First);
-            var lastIndex = ChildListWrites.PhysicalIndexOf(target, info.Last);
-            if (firstIndex < 0 || lastIndex < firstIndex)
-            {
-                return info;
-            }
-            var start = LogicalChildSlots.ToLogical(target, firstIndex);
-            var end = LogicalChildSlots.ToLogical(target, lastIndex);
-            return info with { SlotStart = start, SlotLength = end - start + 1 };
-        }
-
-        public Enumerator GetEnumerator() => new(this);
-
-        IEnumerator<KeyValuePair<VisualElement, PortalSlotInfo>> IEnumerable<KeyValuePair<VisualElement, PortalSlotInfo>>.GetEnumerator()
-            => GetEnumerator();
-
-        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
-
-        internal struct Enumerator : IEnumerator<KeyValuePair<VisualElement, PortalSlotInfo>>
-        {
-            private PortalRangeStore.Enumerator _inner;
-
-            internal Enumerator(PortalRangeTable table) => _inner = table._stored.GetEnumerator();
-
-            public KeyValuePair<VisualElement, PortalSlotInfo> Current
-                => new(_inner.Current.Key, Resolve(_inner.Current.Value));
-
-            object System.Collections.IEnumerator.Current => Current;
-
-            public bool MoveNext() => _inner.MoveNext();
-
-            public void Reset() => throw new System.NotSupportedException();
-
-            public void Dispose() => _inner.Dispose();
-        }
-
-        internal readonly struct ValueView : IEnumerable<PortalSlotInfo>
-        {
-            private readonly PortalRangeTable _table;
-
-            internal ValueView(PortalRangeTable table) => _table = table;
-
-            public ValueEnumerator GetEnumerator() => new(_table);
-
-            IEnumerator<PortalSlotInfo> IEnumerable<PortalSlotInfo>.GetEnumerator() => GetEnumerator();
-
-            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
-        }
-
-        internal struct ValueEnumerator : IEnumerator<PortalSlotInfo>
-        {
-            private Enumerator _pairs;
-
-            internal ValueEnumerator(PortalRangeTable table) => _pairs = new Enumerator(table);
-
-            public PortalSlotInfo Current => _pairs.Current.Value;
-
-            object System.Collections.IEnumerator.Current => Current;
-
-            public bool MoveNext() => _pairs.MoveNext();
-
-            public void Reset() => throw new System.NotSupportedException();
-
-            public void Dispose() => _pairs.Dispose();
+            base.Clear();
+            _on.Clear();
         }
     }
 
@@ -746,77 +87,6 @@ namespace Velvet
     // The z (null for auto) and flex order an element's classes give it, recorded for an element whose classes name
     // either or a position (FiberZLayerCoordinator.Record).
     internal readonly record struct StackingFacts(int? Z, int Order);
-
-    // Shared helpers for maintaining the multi-Portal slot range invariant.
-    internal static class PortalSlotTracker
-    {
-        // Whether rows starting at start lie behind the range changedPlaceholder held before it changed. A
-        // range that held rows ends where the rows behind it begin, and one starting at its first row is
-        // ahead of it. At the first row of a range that held none, rows are behind it, and so is an empty
-        // start whose Portal comes later in the element tree; an empty start of the target's own content,
-        // with no Portal, is ahead.
-        internal static bool IsBehind(
-            int start, bool holdsRows, VisualElement? startsPortal, VisualElement changedPlaceholder, PortalSlotInfo changed)
-        {
-            var end = changed.SlotStart + changed.SlotLength;
-            // MUTANT_SURVIVES(equivalent): start differs from end on this line, so > and >= agree.
-            if (start != end) return start > end;
-            if (changed.SlotLength > 0 || holdsRows) return true;
-            return startsPortal != null && PrecedesInTree(changedPlaceholder, startsPortal);
-        }
-
-        // PortalRangeStore.ShiftBehind owns which ranges move.
-        internal static void ShiftRangesBehind(
-            PortalRangeStore portalState,
-            VisualElement? target,
-            VisualElement changedPlaceholder,
-            PortalSlotInfo changed,
-            int delta)
-        {
-            if (target != null) portalState.ShiftBehind(target, changedPlaceholder, changed, delta);
-        }
-
-        // The rows target holds behind the end of the last range on it, or null when no range is on target.
-        // Target's own children sit ahead of every range, so a change in their count moves this while the
-        // recorded ends stand still.
-        internal static int? RowsBehindRanges(PortalRangeStore portalState, VisualElement target)
-        {
-            var lastEnd = portalState.LastEndOn(target);
-            return lastEnd == null ? null : LogicalChildSlots.Count(target) - lastEnd.Value;
-        }
-
-        // Moves by delta every range on target, which a change in target's own children does.
-        internal static void ShiftRangesOn(PortalRangeStore portalState, VisualElement target, int delta)
-            => portalState.ShiftOn(target, delta);
-
-        // Document order between two distinct Portal placeholders, which hold no children, so neither is an
-        // ancestor of the other; elements in separate trees are unordered.
-        internal static bool PrecedesInTree(VisualElement first, VisualElement second)
-        {
-            var a = first;
-            var b = second;
-            var depthA = Depth(a);
-            var depthB = Depth(b);
-            for (; depthA > depthB; depthA--) a = ChildListWrites.ParentOf(a);
-            for (; depthB > depthA; depthB--) b = ChildListWrites.ParentOf(b);
-            while (!ReferenceEquals(ChildListWrites.ParentOf(a), ChildListWrites.ParentOf(b)))
-            {
-                a = ChildListWrites.ParentOf(a);
-                b = ChildListWrites.ParentOf(b);
-            }
-            var parent = ChildListWrites.ParentOf(a);
-            // MUTANT_SURVIVES(unreachable): every caller passes two placeholders that differ, and neither holds
-            // the other, so a and b are distinct children of parent here and their indices differ.
-            return parent != null && ChildListWrites.PhysicalIndexOf(parent, a) < ChildListWrites.PhysicalIndexOf(parent, b);
-        }
-
-        private static int Depth(VisualElement element)
-        {
-            var depth = 0;
-            for (var ancestor = ChildListWrites.ParentOf(element); ancestor != null; ancestor = ChildListWrites.ParentOf(ancestor)) depth++;
-            return depth;
-        }
-    }
 
     // Per-element bookkeeping for the class-driven passes a variant payload can change, held in
     // ReconcilerContext.VariantGateClasses. An entry is opened by whichever comes first: the reconcile pass
@@ -1703,10 +973,11 @@ namespace Velvet
         // Whether parent, as a reconcile target, is the child container of an element that carries a manipulator.
         internal bool HostsChildVariant(VisualElement? parent)
         {
-            if (parent == null || ChildVariantManipulators.Count == 0)
+            if (ChildVariantManipulators.Count == 0 || ChildListWrites.HostOf(parent) is not { } host)
             {
                 return false;
             }
+            parent = host;
             if (ChildVariantManipulators.ContainsKey(parent))
             {
                 return true;
@@ -1978,25 +1249,13 @@ namespace Velvet
         // null = idle. See DndActiveDrag for the state machine.
         internal DndActiveDrag? ActiveDrag { get; set; }
 
-        // Per-Portal placeholder bookkeeping. SlotStart + SlotLength identify the
-        // range of the resolved target's children owned by this Portal — the
-        // invariant that lets multiple Portals coexist on the same target without overwriting each
-        // other on patch (each Portal reconciles only its own slot range) and on cleanup (only the
-        // range is removed, not the entire target). When a Portal's range grows or shrinks, the
-        // SlotStart of Portals later in target.children is shifted by the delta.
-        // A read answers from the rows the range holds (PortalSlotInfo.First and Last), so a row put ahead of
-        // it by something that did not shift the recorded start does not move it; the shifts keep the
-        // recording that a range with no rows to read is addressed by.
-        public PortalRangeTable PortalState { get; } = new();
-
-        // The reconciles of a Portal target's own children in progress, by target: FiberCommitWork.OpenOwnRows owns
-        // what each frame holds. An element's own children never reconcile inside themselves, so one frame each.
-        internal Dictionary<VisualElement, int?> OwnRowFrames { get; } = new();
+        // The mounted Portals and WorldSpaces, by placeholder.
+        public PortalTable PortalState { get; } = new();
 
         // The Portal placeholder whose children are being reconciled right now, or null outside any such
         // reconcile. Set-and-restore at each entrance a Portal's children reconcile through — the
         // mount (FiberNodeFactory.StagePortal) and every later patch, world-space and heal
-        // included, which all funnel into NodePatchWalk.ReconcilePortalRange. ComponentRegistry stamps it
+        // included, which all funnel into NodePatchWalk.ReconcilePortalRows. ComponentRegistry stamps it
         // onto the inline fibers those reconciles mount, which is what
         // ComponentRegistry.DisposeInlineFibersOwnedByPortal selects by.
         internal VisualElement? CurrentPortalPlaceholder { get; set; }
@@ -2044,7 +1303,7 @@ namespace Velvet
 
         // What joins its parent, or its target, as the pass applies its writes where an effect runs behind it, and once it
         // has applied them otherwise, in the order the walk reached it (ChildReconciler.PlacePortalMounts): a mounted
-        // Portal's or WorldSpace's children, which stand in a PortalStaging until then, or the element Relocated names (FiberZLayerCoordinator.OnCreated). A Portal is
+        // Portal's or WorldSpace's children, which stand in a staged PortalContainer until then, or the element Relocated names (FiberZLayerCoordinator.OnCreated). A Portal is
         // queued ahead of its children's walk, so what they queue finds them on the target.
         public List<(VisualElement Placeholder, ZLayerMountNode? Relocated)> PendingPortalMounts { get; } = new();
 
@@ -2232,12 +1491,12 @@ namespace Velvet
         // reconciler disposal.
         public Dictionary<VisualElement, PanelHostRecord> WorldSpaceBindings { get; } = new();
 
-        // Same-panel portal targets as PortalSlotInfo records them — the content container of the element a
+        // Same-panel portal targets as PortalRecord records them — the content container of the element a
         // registered id names (V.Portal(targetId:)) or the caller passed (V.Portal(target:)) — mapped to the
         // bridge each carries, whose Release lets go of the target's hold on FiberCrossPanelEventDispatcher's
         // synthetic-bubbling listeners and removes the missing-sheet watch. Doubles as the attach-once guard
         // BindPortalTarget checks, since multiple Portals — or repeated mounts of the same Portal — commonly resolve to the SAME target
-        // (see PortalSlotInfo's own multi-Portal-per-target contract), and re-attaching would stack
+        // and re-attaching would stack
         // duplicate callbacks. The guard is scoped to
         // this one context: a second, independently mounted reconciler whose own Portal resolves to the
         // same registered target attaches its own bridge through its own instance of this dictionary,
@@ -2284,7 +1543,6 @@ namespace Velvet
         private readonly Dictionary<VisualElement, System.IDisposable> _portalRowFamilies = new();
         private readonly HashSet<VisualElement> _portalRows = new();
         private readonly List<VisualElement> _portalRowsLeft = new();
-        private readonly List<VisualElement?> _portalRowRange = new();
 
         // Brings the held rows in line with the rows the portals hold now. Called where a pass has placed every row.
         internal void SyncPortalRowFamilies()
@@ -2297,16 +1555,12 @@ namespace Velvet
                 var target = info.Target;
                 if (target == null || !SamePanelPortalBridges.ContainsKey(target)) continue;
 
-                _portalRowRange.Clear();
-                ChildListWrites.Rows(target, info.SlotStart, info.SlotStart + info.SlotLength, _portalRowRange);
-                foreach (var occupant in _portalRowRange)
+                foreach (var occupant in ChildListWrites.RowsOf(info.Container))
                 {
                     // A row FiberZLayerCoordinator relocates keeps only a placeholder in its slot.
-                    _portalRows.Add(ZLayerPlaceholders.TryGetValue(occupant!, out var real) ? real : occupant!);
+                    _portalRows.Add(ZLayerPlaceholders.TryGetValue(occupant, out var real) ? real : occupant);
                 }
             }
-
-            _portalRowRange.Clear();
 
             _portalRowsLeft.Clear();
             foreach (var row in _portalRowFamilies.Keys)
@@ -2353,27 +1607,14 @@ namespace Velvet
             _portalRowFamilies.Clear();
         }
 
-        // The Portal whose range on parent holds row, or null for a row of parent's own — the logical parent both
-        // the synthetic-bubbling walk and the focus navigator read. Where ranges nest, the one starting last is
-        // the innermost.
-        internal VisualElement? PortalHoldingRow(VisualElement row, VisualElement parent)
+        // The Portal row is one of the rows of, or null for a row of its parent's own: the logical parent both the
+        // synthetic-bubbling walk and the focus navigator read.
+        internal VisualElement? PortalHoldingRow(VisualElement row)
         {
-            if (PortalState.Count == 0) return null;
-            var index = LogicalChildSlots.ToLogical(parent, ChildListWrites.PhysicalIndexOf(parent, row));
-            VisualElement? holder = null;
-            var holderStart = -1;
-            foreach (var entry in PortalState)
-            {
-                var range = entry.Value;
-                if (!ReferenceEquals(range.Target, parent)) continue;
-                if (index < range.SlotStart || index >= range.SlotStart + range.SlotLength) continue;
-                // MUTANT_SURVIVES(unreachable, boundary): a portal nested in another on one target opens its range at
-                // the target's row count, behind the outer's rows, so no two ranges on one target start at one slot.
-                if (range.SlotStart <= holderStart) continue;
-                holder = entry.Key;
-                holderStart = range.SlotStart;
-            }
-            return holder;
+            if (PortalState.Count == 0 || ChildListWrites.PortalOf(row) is not { } portal) return null;
+            return PortalState.TryGetValue(portal.Placeholder, out var held) && ReferenceEquals(held.Container, portal)
+                ? portal.Placeholder
+                : null;
         }
 
         // The ancestor whose contentContainer container is, or null where container is its own.
@@ -4013,7 +3254,7 @@ namespace Velvet
             // The element its children expand into, leaving the DOM.
             ParentElement,
 
-            // The Portal placeholder whose children reconcile expanded it, releasing its range.
+            // The Portal placeholder whose children reconcile expanded it, releasing its rows.
             PortalPlaceholder,
         }
 
@@ -4270,56 +3511,6 @@ namespace Velvet
             DropBoundaryReproductions();
         }
 
-        // ComponentRegistry.Rehost, for the Suspense and AnimatePresence records and for the marks the end of the pass
-        // retires them by.
-        internal void RehostBoundaries(VisualElement staging, VisualElement target)
-        {
-            if (_suspenseContainers.Remove(staging))
-            {
-                _suspenseContainers.Add(target);
-                RehostFallbacks(_rootlessSuspenseFallbackKeys.Keys, key =>
-                {
-                    _rootlessSuspenseFallbackKeys.Remove(key, out var record);
-                    _rootlessSuspenseFallbackKeys[(target, key.PortalScope, key.Position)] = record;
-                }, staging);
-                foreach (var keys in _suspenseFallbackKeys.Values)
-                {
-                    RehostFallbacks(keys.Keys, key =>
-                    {
-                        keys.Remove(key, out var record);
-                        keys[(target, key.PortalScope, key.Position)] = record;
-                    }, staging);
-                }
-            }
-            if (_presenceParents.Remove(staging))
-            {
-                _presenceParents.Add(target);
-                foreach (var (key, state) in new List<KeyValuePair<(ComponentFiber? boundary, VisualElement? parent, long presenceKey), PresenceBoundaryState>>(PresenceStates))
-                {
-                    if (!ReferenceEquals(key.parent, staging)) continue;
-                    PresenceStates.Remove(key);
-                    PresenceStates[(key.boundary, target, key.presenceKey)] = state;
-                }
-            }
-            for (var i = 0; i < _boundaryRetirable.Count; i++)
-            {
-                if (!ReferenceEquals(_boundaryRetirable[i].Parent, staging)) continue;
-                var rendered = _boundaryReRendered.Remove(_boundaryRetirable[i]);
-                _boundaryRetirable[i] = _boundaryRetirable[i] with { Parent = target };
-                if (rendered) _boundaryReRendered.Add(_boundaryRetirable[i]);
-            }
-        }
-
-        private static void RehostFallbacks(
-            Dictionary<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord>.KeyCollection positions,
-            System.Action<(VisualElement? Container, VisualElement? PortalScope, long Position)> move, VisualElement staging)
-        {
-            foreach (var position in new List<(VisualElement? Container, VisualElement? PortalScope, long Position)>(positions))
-            {
-                if (ReferenceEquals(position.Container, staging)) move(position);
-            }
-        }
-
         internal void DropBoundaryReproductions()
         {
             // MUTANT_SURVIVES(equivalent): EndBoundaryReproductionScope truncates each scope in a finally, so the list is already empty before this clear runs.
@@ -4555,7 +3746,7 @@ namespace Velvet
             }
             foreach (var info in PortalState.Values)
             {
-                var target = info.Target is PortalStaging staging ? staging.Target : info.Target;
+                var target = info.Target ?? info.Container?.Target;
                 if (info.TargetId != id || ReferenceEquals(target, FiberNodePatcher.PortalContainerOf(registered)))
                 {
                     continue;

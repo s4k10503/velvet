@@ -526,7 +526,7 @@ namespace Velvet
                     {
                         if (fibersBefore != null && fibersBefore.Contains(f)) continue;
                         if (f == null || f.MountPoint == null) continue;
-                        if (IsInsideOrphan(f.MountPoint, orphanContainers))
+                        if (IsInsideOrphan(f.MountHost!, orphanContainers))
                         {
                             (drop ??= new List<ComponentFiber>()).Add(f);
                         }
@@ -1730,7 +1730,7 @@ namespace Velvet
         private PlacementUnit? OpenUnit(InlineWalk walk, ComponentFiber? fiber, bool isConstruct, bool isNew)
         {
             if (walk.Commit is not { } commit || walk.Parent is not { } parent || !_ctx.WaveRecords || !ChildListWrites.IsRecording) return null;
-            if (parent is not PortalStaging && ChildListWrites.IsCreatedByThePass(parent)) return null;
+            if (ChildListWrites.HostOf(parent) is { } host and not PortalContainer && ChildListWrites.IsCreatedByThePass(host)) return null;
             var pass = _ctx.Pass;
             var unit = pass.RentUnit();
             unit.Outer = pass.Around;
@@ -2361,8 +2361,8 @@ namespace Velvet
             }
         }
 
-        // The Portal placeholders at or under an element, read off the element's subtree in the order their ranges were
-        // recorded, so a hide or a reveal costs what the elements it holds are rather than every Portal placed.
+        // The Portal placeholders at or under an element, read off the element's subtree in the order the Portals
+        // mounted, so a hide or a reveal costs what the elements it holds are rather than every Portal placed.
         private sealed class PortalsUnder
         {
             private readonly ReconcilerContext _ctx;
@@ -2378,7 +2378,7 @@ namespace Velvet
                 if (_ctx.PortalState.Count == 0) return null;
                 List<VisualElement>? under = null;
                 Meet(element, ref under);
-                under?.Sort(_ctx.PortalState.Stored.ByRecordedOrder);
+                under?.Sort(_ctx.PortalState.ByOrder);
                 return under;
             }
 
@@ -2386,7 +2386,7 @@ namespace Velvet
             internal List<VisualElement> Met()
             {
                 var met = new List<VisualElement>(_met);
-                met.Sort(_ctx.PortalState.Stored.ByRecordedOrder);
+                met.Sort(_ctx.PortalState.ByOrder);
                 return met;
             }
 
@@ -2395,7 +2395,7 @@ namespace Velvet
                 if (_ctx.PortalState.TryGetValue(element, out var slots))
                 {
                     _met.Add(element);
-                    if (slots.Target != null) (under ??= new List<VisualElement>()).Add(element);
+                    if (slots.Container != null) (under ??= new List<VisualElement>()).Add(element);
                 }
                 var count = ChildListWrites.HierarchyCount(element);
                 for (var i = 0; i < count; i++)
@@ -2417,12 +2417,10 @@ namespace Velvet
             if (candidates == null) return;
             foreach (var placeholder in candidates)
             {
-                var slots = _ctx.PortalState[placeholder];
                 if (HolderOf(placeholder, roots) != element) continue;
-                for (var slot = slots.SlotStart; slot < slots.SlotStart + slots.SlotLength; slot++)
+                foreach (var held in ChildListWrites.RowsOf(_ctx.PortalState[placeholder].Container))
                 {
-                    var portalRow = ChildListWrites.RowAt(slots.Target, slot);
-                    if (portalRow == null) break;
+                    var portalRow = held;
                     // A relocated row is hidden or revealed as the element it stands for, as SetPrimaryHidden takes a
                     // row of the walk's own.
                     if (_ctx.ZLayerPlaceholders.TryGetValue(portalRow, out var relocated)) portalRow = relocated;
@@ -2501,7 +2499,7 @@ namespace Velvet
         // The element a reveal of these roots finds the fiber by. A fiber mounted at a Portal's target is not inside
         // any element of the portal, so its holder is the one the portal's placeholder sits under.
         private static VisualElement? HolderFor(ComponentFiber fiber, VisualElement? placeholder, HashSet<VisualElement> roots)
-            => HolderOf(fiber.MountPoint, roots)
+            => HolderOf(fiber.MountHost, roots)
                 ?? (placeholder == null
                     ? null
                     : HolderOf(placeholder, roots));
@@ -3170,13 +3168,11 @@ namespace Velvet
             return false;
         }
 
-        private bool HoldsAMotionInPortal(PortalSlotInfo portal, List<VisualElement> roots)
+        private bool HoldsAMotionInPortal(PortalRecord portal, List<VisualElement> roots)
         {
-            var target = portal.Target!;
-            for (var slot = portal.SlotStart; slot < portal.SlotStart + portal.SlotLength; slot++)
+            foreach (var row in ChildListWrites.RowsOf(portal.Container))
             {
-                var row = ChildListWrites.RowAt(target, slot);
-                if (row != null && HoldsAMotionUnder(row, roots)) return true;
+                if (HoldsAMotionUnder(row, roots)) return true;
             }
             return false;
         }
@@ -3398,18 +3394,15 @@ namespace Velvet
 
         // A portal's children sit in its target, not under the placeholder the walk reached.
         private int CollectPortalExits(
-            PortalSlotInfo portal,
+            PortalRecord portal,
             string? inheritedExit,
             MotionOrchestrationFrame? frame,
             in DescendantExitWalk walk)
         {
-            // A portal with no target holds an empty range, so the loop never reads the target.
-            var target = portal.Target!;
             var count = 0;
-            for (var slot = portal.SlotStart; slot < portal.SlotStart + portal.SlotLength; slot++)
+            foreach (var row in ChildListWrites.RowsOf(portal.Container))
             {
-                var row = ChildListWrites.RowAt(target, slot);
-                if (row != null) count += CollectDescendantExitsUnder(row, inheritedExit, frame, in walk);
+                count += CollectDescendantExitsUnder(row, inheritedExit, frame, in walk);
             }
             return count;
         }

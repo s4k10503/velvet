@@ -329,7 +329,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_TwoPortalsToOneTarget_When_FirstPortalGrows_Then_SecondPortalSlotShiftsRight()
+        public void Given_TwoPortalsToOneTarget_When_FirstPortalGrows_Then_ItsNewRowsGoToTheEndOfTheTarget()
         {
             // Arrange
             var target = new VisualElement();
@@ -371,8 +371,7 @@ namespace Velvet.Tests
                 ((Label)target.ElementAt(3)).text,
                 ((Label)target.ElementAt(4)).text,
             };
-            Assert.That(texts, Is.EqualTo(new[] { "P1-A", "P1-B", "P1-C", "P2-A", "P2-B" }),
-                "Growing the first Portal shifts the second Portal's slot right so its children follow the grown range");
+            Assert.That(texts, Is.EqualTo(new[] { "P1-A", "P2-A", "P2-B", "P1-B", "P1-C" }));
         }
 
         [Test]

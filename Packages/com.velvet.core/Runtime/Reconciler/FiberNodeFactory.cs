@@ -486,7 +486,7 @@ namespace Velvet
         private bool WantsLayoutIdCorrection(MotionNode motionNode, string[] appliedClasses, bool clipActive)
         {
             if (clipActive || motionNode.LayoutId == null || !MotionLayoutIdDriver.Corrects(appliedClasses)) return false;
-            var parent = _ctx.ReconcileParent is PortalStaging staging ? staging.Target : _ctx.ReconcileParent;
+            var parent = _ctx.ReconcileParent is PortalContainer portal ? portal.Target : _ctx.ReconcileParent;
             return _ctx.LayoutIdMotionDepth > 0 || MotionLayoutIdDriver.HasLayoutIdAncestor(parent, _ctx);
         }
 
@@ -615,8 +615,8 @@ namespace Velvet
                 {
                     FiberLogger.LogWarning("Portal", $"Target \"{portalNode.TargetId}\" is not registered. Its children mount once an element is registered under that id.");
                     var placeholder = CreateHiddenPlaceholder();
-                    _ctx.PortalState[placeholder] = new PortalSlotInfo(
-                        null, 0, 0, portalNode.TargetId, _ctx.FiberStack.Current);
+                    _ctx.PortalState[placeholder] = new PortalRecord(
+                        Container: null, Target: null, portalNode.TargetId, _ctx.FiberStack.Current, _ctx.PortalState.NextOrder());
                     return placeholder;
                 }
             }
@@ -774,16 +774,17 @@ namespace Velvet
         };
 
         // The mount of a Portal or a WorldSpace: a hidden placeholder holds the node's tree position, and the children
-        // render here, in tree order and under the context of that position, into the PortalStaging that
+        // render here, in tree order and under the context of that position, into the PortalContainer that
         // ChildReconciler.PlacePortalMounts empties into the target. Queued ahead of the children's walk, whose own
         // Portals and relocated elements then find their parents on the target.
         private VisualElement StagePortal(VNode node, VNode?[]? children, VisualElement? target, string? targetId)
         {
             var placeholder = CreateHiddenPlaceholder();
-            var staging = new PortalStaging(placeholder, node, target);
+            var staging = new PortalContainer(placeholder, node, target);
             ChildListWrites.MarkCreated(placeholder);
             ChildListWrites.MarkCreated(staging);
-            _ctx.PortalState[placeholder] = new PortalSlotInfo(staging, 0, 0, targetId, _ctx.FiberStack.Current);
+            _ctx.PortalState[placeholder] = new PortalRecord(
+                staging, Target: null, targetId, _ctx.FiberStack.Current, _ctx.PortalState.NextOrder());
             _ctx.PendingHostPlaceholders.Add(placeholder);
             _ctx.PendingPortalMounts.Add((placeholder, null));
             using var host = _ctx.OpenChildVariantHost(_ctx.HostsChildVariant(target));

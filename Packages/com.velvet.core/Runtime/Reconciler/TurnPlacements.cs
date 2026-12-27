@@ -59,7 +59,7 @@ namespace Velvet
                 if (op.Kind == ReconcilePass.OpKind.Insert)
                 {
                     if (i >= _pass.ApplyingAt) Unplaced.Add(op.Child);
-                    if (op.Container is PortalStaging) _staged[op.Child] = i;
+                    if (op.Container is PortalContainer) _staged[op.Child] = i;
                     else
                     {
                         if (_lastInsert.TryGetValue(op.Child, out var superseded)) NoteEarlier(op.Child, superseded);
@@ -71,7 +71,7 @@ namespace Velvet
             foreach (var (row, i) in _lastInsert)
             {
                 if (i < _pass.ApplyingAt) continue;
-                var key = (ops[i].Container, PortalHolding(row, ops[i].Container));
+                var key = (ops[i].Container, ChildListWrites.PortalOf(row)?.Placeholder);
                 if (!_pending.TryGetValue(key, out var pending)) _pending[key] = pending = new Pending();
                 pending.Inserts.Add((0, i));
                 _containers.Add(ops[i].Container);
@@ -122,7 +122,7 @@ namespace Velvet
             _earlier[row] = i;
         }
 
-        // The index of the insert that puts a row into its PortalStaging, null where it has applied.
+        // The index of the insert that puts a row into its staged PortalContainer, null where it has applied.
         internal int? StagedInsertOf(VisualElement row)
         {
             Plan();
@@ -162,7 +162,7 @@ namespace Velvet
             }
             Plan();
             var container = ChildListWrites.ContentOf(mount);
-            Place(container, SpotOfSlot(container, fiber.MountSlotStart), PortalAround(run), run, self: null, ref first);
+            Place(container, SpotOfSlot(mount, fiber.MountSlotStart), PortalAround(run), run, self: null, ref first);
         }
 
         // For what a container's own turn runs, which comes ahead of its children's.
@@ -186,8 +186,8 @@ namespace Velvet
             }
             var container = ChildListWrites.ContentOf(fiber.MountPoint);
             var end = fiber.MountSlotCount > 0
-                ? SpotOfSlot(container, fiber.MountSlotStart + fiber.MountSlotCount - 1) + 1
-                : SpotOfSlot(container, fiber.MountSlotStart);
+                ? SpotOfSlot(fiber.MountPoint, fiber.MountSlotStart + fiber.MountSlotCount - 1) + 1
+                : SpotOfSlot(fiber.MountPoint, fiber.MountSlotStart);
             Place(container, end, PortalAround(unit), unit, self, ref first);
         }
 
@@ -216,15 +216,16 @@ namespace Velvet
                     }
                 }
                 var inPortal = portal != null && IsTargetOf(ctx, portal, container);
-                if (container is PortalStaging staging) ctx.Root!.PlaceStagedAheadOf(staging, limit);
+                var staging = container as PortalContainer;
+                if (staging != null) ctx.Root!.PlaceStagedAheadOf(staging, limit);
                 else if (_pending.TryGetValue((container, inPortal ? portal : null), out var pending))
                 {
                     Take(container, pending, limit, ref first);
                 }
                 var row = container;
-                if (inPortal || container is PortalStaging)
+                if (inPortal || staging != null)
                 {
-                    row = inPortal ? portal! : ((PortalStaging)container).Placeholder;
+                    row = inPortal ? portal! : staging!.Placeholder;
                     while (unit is { Portal: null }) unit = unit.Outer;
                     portal = unit?.Outer != null ? PortalAround(unit.Outer)
                         : ctx.PortalState.TryGetValue(row, out var left) ? FiberCommitWork.EnclosingPortalOf(left.DeclaringFiber) : null;
@@ -286,12 +287,11 @@ namespace Velvet
 
         private static bool IsOf(PlacementUnit unit, VisualElement container)
             => ReferenceEquals(unit.Container, container)
-                || (unit.Container is PortalStaging { Destination: { } target } && ReferenceEquals(ChildListWrites.ContentOf(target), container));
+                || (unit.Container is PortalContainer { Destination: { } target } && ReferenceEquals(ChildListWrites.ContentOf(target), container));
 
         private static bool IsTargetOf(ReconcilerContext ctx, VisualElement portal, VisualElement container)
         {
-            if (!ctx.PortalState.TryGetValue(portal, out var placed) || placed.Target == null) return false;
-            var target = placed.Target is PortalStaging { Destination: { } destination } ? destination : placed.Target;
+            if (!ctx.PortalState.TryGetValue(portal, out var placed) || placed.Container?.Destination is not { } target) return false;
             return ReferenceEquals(ChildListWrites.ContentOf(target), container);
         }
 
@@ -305,36 +305,33 @@ namespace Velvet
             return null;
         }
 
-        private VisualElement? PortalHolding(VisualElement row, VisualElement container)
-            => _pass.Owners.TryGetValue(row, out var rendered) && rendered.Portal != null
-                && rendered.Owner.Reconciler?.Context is { } ctx && IsTargetOf(ctx, rendered.Portal, container) ? rendered.Portal : null;
-
         // Where the unit's rows begin, whether or not it has any.
         private int StartOf(PlacementUnit unit, VisualElement container)
         {
             if (unit.Behind != null && SpotOf(container, unit.Behind) is >= 0 and var behind) return behind + 1;
             return unit.Fiber is { MountPoint: { } mount } fiber && ReferenceEquals(ChildListWrites.ContentOf(mount), container)
-                ? SpotOfSlot(container, fiber.MountSlotStart)
+                ? SpotOfSlot(mount, fiber.MountSlotStart)
                 : 0;
         }
 
-        // A row's place in the model: among the rows the walk staged in a PortalStaging, and among the children otherwise.
+        // A row's place in the model: among the rows of a staged PortalContainer, and among the children otherwise.
         // Below zero for a row that is no longer there. Only a container with rows pending is asked for one.
         private int SpotOf(VisualElement container, VisualElement row)
         {
-            if (container is PortalStaging staging)
+            if (container is PortalContainer staging)
             {
                 var rows = ChildListWrites.Synced(container, -1);
-                return rows.Contains(row) ? staging.Placed + rows.ToLogical(rows.PhysicalIndexOf(row)) : -1;
+                return rows.Contains(row) ? staging.Rows.Count + rows.ToLogical(rows.PhysicalIndexOf(row)) : -1;
             }
             return HasPending(container) ? ChildListWrites.AnchorsFor(_pass, container).PositionOf(row) : -1;
         }
 
-        private int SpotOfSlot(VisualElement container, int slot)
+        private int SpotOfSlot(VisualElement mount, int slot)
         {
-            if (container is PortalStaging) return slot;
+            var container = ChildListWrites.ContentOf(mount);
+            if (container is PortalContainer) return slot;
             if (!HasPending(container)) return 0;
-            var row = ChildListWrites.RowAt(container, slot);
+            var row = ChildListWrites.RowAt(mount, slot);
             var spot = row == null ? -1 : ChildListWrites.AnchorsFor(_pass, container).PositionOf(row);
             return spot >= 0 ? spot : ChildListWrites.ChildCount(container);
         }
