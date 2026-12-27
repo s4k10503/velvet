@@ -1567,6 +1567,8 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.backgroundColor.a, Is.EqualTo(0.5f).Within(0.04f));
         }
 
+        // GREEN_ON_BASE(characterization): the base leaves the exit whole to UI Toolkit's transition. Drop DriveBeside's
+        // write to LeavesTransitions and this reddens: the color lands with the swap.
         [Test]
         public void Given_AnEnterPartWayThroughASkew_When_AnExitThatScalesItIsHalfWay_Then_AnApplicationsColorIsHalfWayToo()
         {
