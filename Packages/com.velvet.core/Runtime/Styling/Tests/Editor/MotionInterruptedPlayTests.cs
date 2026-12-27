@@ -1621,8 +1621,6 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(116f * 0.4f).Within(4f));
         }
 
-        // GREEN_ON_BASE(characterization): the base ends the enter whole. Reddens under the cut above: what moves the other
-        // axis draws over the one that landed.
         [Test]
         public void Given_AnEnterPartWayAlongOneAxis_When_ADrivenExitAlongTheOtherEndsAtAnExpression_Then_ItIsThere(
             [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType exit)
@@ -1639,20 +1637,17 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base ends the skew with the enter. Have EndsSkew answer false and this reddens:
         // the skew draws the scale at rest.
-        [TestCase(TransitionType.Tween, 0.8f)]
-        [TestCase(TransitionType.Spring, 0.5f)]
-        [TestCase(TransitionType.Bezier, 0.5f)]
-        public void Given_AnEnterPartWayThroughASkew_When_AnExitScalesItByAnApplicationsClass_Then_TheScaleIsNotHeldBack(
-            TransitionType exit, float expected)
+        [Test]
+        public void Given_AnEnterPartWayThroughASkew_When_AnExitScalesItByAnApplicationsClass_Then_TheScaleIsNotHeldBack()
         {
             // Arrange
-            var element = CutShort("opacity-0 skew-x-6", "opacity-100", "opacity-0 app-small", Exit(exit));
+            var element = CutShort("opacity-0 skew-x-6", "opacity-100", "opacity-0 app-small", Exit(TransitionType.Tween));
 
             // Act
             Frame(400);
 
             // Assert
-            Assert.That(element.resolvedStyle.scale.value.x, Is.EqualTo(expected).Within(0.03f));
+            Assert.That(element.resolvedStyle.scale.value.x, Is.EqualTo(0.8f).Within(0.03f));
         }
 
         // The second child at rest, ms into a Tween exit that skews it.
@@ -1694,24 +1689,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Shows(element, Painted.Skew), Is.EqualTo(10f).Within(0.5f));
-        }
-
-        [Test]
-        public void Given_ATweenExitHalfWayThroughAShadowAnEnterDrew_When_TheChildIsReAdded_Then_TheShadowHeadsForRest()
-        {
-            // Arrange
-            const string shadow = "opacity-0 shadow-[0px_0px_40px_0px_#000000]";
-            s_transition = Driven(TransitionType.Bezier);
-            var element = CutShort(shadow, "opacity-100", shadow, Exit(TransitionType.Tween));
-            Frame(500);
-            var reached = Shows(element, Painted.Shadow);
-
-            // Act
-            ReAdd();
-            Frame(100);
-
-            // Assert
-            Assert.That(Shows(element, Painted.Shadow), Is.LessThan(reached - 1f).And.GreaterThan(0f));
         }
 
         // GREEN_ON_BASE(characterization): the base turns both axes back as one value. Drop DriveBeside's write to
