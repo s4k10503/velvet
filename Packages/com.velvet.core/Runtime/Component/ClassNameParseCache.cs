@@ -63,7 +63,7 @@ namespace Velvet
             // and reads an open virtual dispatch anywhere under one as opaque, which leaves a component that calls a
             // factory ahead of its hooks unmemoized; the spacing normalizer parses lengths and so reaches one.
             // CompilerILPostProcessorE2ETests pins that such a component stays woven.
-            _normalize ??= StyleSpacingPrecedence.Normalize;
+            _normalize ??= StyleClassOrigin.Parsed;
             tokens = _normalize(classNames.Split(' ', StringSplitOptions.RemoveEmptyEntries));
             var hash = classNames.GetHashCode();
             if (_seenRecent.Contains(hash) || _seenOlder.Contains(hash))

@@ -51,6 +51,17 @@ namespace Velvet.Tests
             return leaf;
         }
 
+        private VisualElement MountUnder(string containerClass, string childClass, string sheet)
+        {
+            VelvetStyleUtilities.AttachTo(_window.rootVisualElement);
+            Attach(sheet);
+            _mounted = V.Mount(_window.rootVisualElement,
+                V.Div(className: containerClass, children: new VNode?[] { V.Div(name: "child", className: childClass) }));
+            var child = _window.rootVisualElement.Q<VisualElement>("child");
+            ForcePanelUpdate(child.panel);
+            return child;
+        }
+
         // The four offsets as "left top right bottom" in px, "-" for one that holds none.
         private static string Edges(VisualElement element)
         {
@@ -83,6 +94,39 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Edges(leaf), Is.EqualTo(expected));
+        }
+
+        [TestCase("[&>*]:inset-s-5 [&>*]:inset-x-2", "", "15 40 6 40")]
+        [TestCase("[&>*]:inset-x-2 [&>*]:inset-s-5", "", "15 40 6 40")]
+        [TestCase("[&>*]:inset-s-5 [&>*]:inset-x-2", "inset-y-2 p-1 m-1", "15 40 6 40")]
+        public void Given_ASpacingKeyALongerPrefixAlsoReads_When_AContainerGivesItsChildrenTheInset_Then_EachEdgeTakesTheLaterRule(
+            string containerClass, string childClass, string expected)
+        {
+            // Arrange / Act
+            var child = MountUnder(containerClass, childClass, PairSheet);
+
+            // Assert
+            Assert.That(Edges(child), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Given_ASpacingKeyALongerPrefixAlsoReads_When_AContainersStackedVariantGivesTheInset_Then_EachEdgeTakesTheLaterRule()
+        {
+            // Arrange
+            var before = VelvetTheme.IsDark;
+            VelvetTheme.IsDark = true;
+            try
+            {
+                // Act
+                var child = MountUnder("[&>*]:dark:inset-s-5 [&>*]:dark:inset-x-2", "", PairSheet);
+
+                // Assert
+                Assert.That(Edges(child), Is.EqualTo("15 40 6 40"));
+            }
+            finally
+            {
+                VelvetTheme.IsDark = before;
+            }
         }
 
         [Test]
