@@ -119,6 +119,8 @@ namespace Velvet.Tests
         private void ResizePanel(float width)
         {
             _window.position = new Rect(0, 0, width, 600);
+            // Pinned as well as requested: the host window does not always get the width it asks for.
+            Leaf.panel.visualTree.style.width = width;
             ForcePanelUpdate(Leaf.panel);
             using var evt = EventBase<GeometryChangedEvent>.GetPooled();
             Leaf.panel.visualTree.SimulateEvent(evt);
@@ -149,6 +151,10 @@ namespace Velvet.Tests
         // What the leaf shows at rest, with the variants on, and once they are off again.
         private string ShownAround(params string[] variants)
         {
+            foreach (var variant in variants)
+            {
+                Gate(variant, on: false);
+            }
             var rest = Shown(Leaf);
             foreach (var variant in variants)
             {
