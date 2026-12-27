@@ -43,12 +43,17 @@ namespace Velvet
 
             internal int IndexOf(VisualElement element)
             {
-                for (var i = 0; i < Length; i++)
+                var elements = Elements;
+                var length = Length;
+                for (var i = 0; i < length; i++)
                 {
-                    if (ReferenceEquals(Elements[i], element)) return i;
+                    if (ReferenceEquals(elements[i], element)) return i;
                 }
                 return -1;
             }
+
+            // Whether a slot and an index in the block are the same number, so neither has to be counted from the kinds.
+            internal bool AllRendered => Rendered == Length;
 
             internal void Reserve(int capacity)
             {
@@ -166,6 +171,22 @@ namespace Velvet
             return block.Kinds[inBlock];
         }
 
+        // The first index whose child or kind is not the live list's, or -1, for a list of as many children as the model.
+        internal int FirstDifference(VisualElement container)
+        {
+            var at = 0;
+            for (var b = 0; b < BlockCount; b++)
+            {
+                var block = BlockAt(b);
+                for (var i = 0; i < block.Length; i++, at++)
+                {
+                    var live = container.hierarchy[at];
+                    if (!ReferenceEquals(block.Elements[i], live) || block.Kinds[i] != ChildListWrites.Classify(live)) return at;
+                }
+            }
+            return -1;
+        }
+
         internal bool Contains(VisualElement element) => TryFind(element, out _, out _);
 
         // LogicalChildSlots.ToPhysical, over the model.
@@ -179,6 +200,7 @@ namespace Velvet
                 var block = BlockAt(b);
                 if (logical < block.Rendered)
                 {
+                    if (block.AllRendered) return start + logical;
                     // MUTANT_SURVIVES(equivalent, boundary): the loop returns at the logical-th Rendered kind, which exists since logical < block.Rendered, before i reaches block.Length.
                     for (var i = 0; i < block.Length; i++)
                     {
@@ -280,6 +302,7 @@ namespace Velvet
                     limit -= block.Length;
                     continue;
                 }
+                if (block.AllRendered) return rendered + limit;
                 for (var i = 0; i < limit; i++)
                 {
                     if (block.Kinds[i] == RowKind.Rendered) rendered++;
@@ -339,11 +362,24 @@ namespace Velvet
 
         internal void Remove(VisualElement element)
         {
-            if (!TryFind(element, out var block, out var at)) return;
-            if (block!.Kinds[at] == RowKind.Rendered) _rendered--;
+            if (TryFind(element, out var block, out var at)) RemoveFrom(block!, at);
+        }
+
+        // Takes out the child at a physical index the container holds, and returns it with the kind it was held as.
+        internal (VisualElement Element, RowKind Kind) RemoveAt(int physical)
+        {
+            var block = BlockAtPhysical(physical, out var at);
+            var removed = (block.Elements[at], block.Kinds[at]);
+            RemoveFrom(block, at);
+            return removed;
+        }
+
+        private void RemoveFrom(Block block, int at)
+        {
+            if (block.Kinds[at] == RowKind.Rendered) _rendered--;
+            _owner?.Remove(block.Elements[at]);
             block.RemoveAt(at);
             _total--;
-            _owner?.Remove(element);
             if (_blocks == null) return;
             if (block.Length == 0) _blocks.Remove(block);
             if (_blocks.Count == 1)

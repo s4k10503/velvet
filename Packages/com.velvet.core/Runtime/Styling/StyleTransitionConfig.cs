@@ -487,23 +487,23 @@ namespace Velvet
         internal bool HasExitAnimation => Type == TransitionType.Spring || DurationSec > 0f
             || (DurationSec == 0f && StylePropertyTransition.AnyAnimates(PropertyOverrides));
 
-        // Parsed class-name array caches (lazily initialized).
+        // Undecided, since one config serves mounts of any theme.
         private string[]? _enterFromClasses;
         private string[]? _enterToClasses;
         private string[]? _exitFromClasses;
         private string[]? _exitToClasses;
 
-        /// <summary>Parsed array of EnterFromClass. Parsed and cached on first access.</summary>
-        internal string[] EnterFromClasses => _enterFromClasses ??= ParseClasses(EnterFromClass);
+        /// <summary>Parsed array of EnterFromClass under the theme scope in progress.</summary>
+        internal string[] EnterFromClasses => StyleThemeTokens.Decide(_enterFromClasses ??= Velvet.V.NodeClassNames(EnterFromClass));
 
         /// <summary>Parsed array of EnterToClass.</summary>
-        internal string[] EnterToClasses => _enterToClasses ??= ParseClasses(EnterToClass);
+        internal string[] EnterToClasses => StyleThemeTokens.Decide(_enterToClasses ??= Velvet.V.NodeClassNames(EnterToClass));
 
         /// <summary>Parsed array of ExitFromClass.</summary>
-        internal string[] ExitFromClasses => _exitFromClasses ??= ParseClasses(ExitFromClass);
+        internal string[] ExitFromClasses => StyleThemeTokens.Decide(_exitFromClasses ??= Velvet.V.NodeClassNames(ExitFromClass));
 
         /// <summary>Parsed array of ExitToClass.</summary>
-        internal string[] ExitToClasses => _exitToClasses ??= ParseClasses(ExitToClass);
+        internal string[] ExitToClasses => StyleThemeTokens.Decide(_exitToClasses ??= Velvet.V.NodeClassNames(ExitToClass));
 
         private MotionPlayback? _playback;
         private StyleTransitionConfig? _playbackOrigin;
@@ -635,7 +635,6 @@ namespace Velvet
             };
         }
 
-        private static string[] ParseClasses(string? classNames) => Velvet.V.ParseClassNames(classNames);
     }
 
     /// <summary>A spring's stiffness, damping and mass; see <see cref="StyleTransitionConfig.Stiffness"/>.</summary>

@@ -133,18 +133,16 @@ namespace Velvet
             {
                 return tokens;
             }
-            var readings = ReadAll(tokens);
+            var readings = ReadAll(tokens, themed: true);
             string[]? rewritten = null;
             List<int>? dropped = null;
             foreach (var reading in readings)
             {
-                // Behind a variant the rule keys already order a logical utility ahead of the physical one of its side
-                // (StyleRuleOrder), so only the base layer, whose keys tie, needs this.
-                if (!reading.Logical || reading.Variants.Length != 0)
+                if (!reading.YieldsToPhysical)
                 {
                     continue;
                 }
-                var physical = readings.FindAll(other => !other.Logical && SameSlot(reading, other));
+                var physical = readings.FindAll(other => !other.Logical && !other.Bound && SameSlot(reading, other));
                 if (physical.Count == 0)
                 {
                     continue;
@@ -163,7 +161,7 @@ namespace Velvet
             }
             foreach (var candidate in readings)
             {
-                if (candidate.Backed && IsNarrowerThanAnInlineNeighbour(candidate, readings, dropped))
+                if (candidate.Backed && IsOutrankedByAnInlineNeighbour(tokens, candidate, readings, dropped))
                 {
                     rewritten ??= (string[])tokens.Clone();
                     rewritten[candidate.Index] = Inlined(candidate);
@@ -185,6 +183,16 @@ namespace Velvet
             }
             return kept.ToArray();
         }
+
+        private static bool IsOutrankedByAnInlineNeighbour(string[] tokens, Reading candidate, List<Reading> readings,
+            List<int>? dropped)
+            => IsNarrowerThanAnInlineNeighbour(candidate, readings, dropped) || FollowsABoundOne(tokens, candidate, readings);
+
+        // Whether a variable gives a value to a utility of candidate's slot that Tailwind emits ahead of it: the value is
+        // written inline, which would outrank candidate as a class.
+        private static bool FollowsABoundOne(string[] tokens, Reading candidate, List<Reading> readings)
+            => readings.Exists(other => other.Bound && SameSlot(candidate, other)
+                && StyleRuleOrder.CompareUtilities(tokens[candidate.Index], tokens[other.Index]) > 0);
 
         // Each class written inline above, dropped when another token of its slot is emitted after it. Two inline
         // tokens of one slot share a layer slot, so the one applied last would hold it. Tailwind's order decides, read
@@ -450,6 +458,11 @@ namespace Velvet
             // The stylesheet class a Backed reading is, without its variants or importance.
             public string Class { get; init; }
             public bool Logical { get; init; }
+            // Whether a custom property gives the utility its value.
+            public bool Bound { get; init; }
+            // Behind a variant the rule keys already order a logical utility ahead of the physical one of its side
+            // (StyleRuleOrder), and StyleCustomProperties ranks a bound one by its rule place.
+            public bool YieldsToPhysical => Logical && !Bound && Variants.Length == 0;
             // The longhands Property writes, and those of the second utility a theme class stands for.
             public StyleLonghandSet Written { get; init; }
         }
@@ -482,7 +495,7 @@ namespace Velvet
                 reading = new Reading
                 {
                     Index = index, Variants = variants, VariantSet = VariantSetOf(variants), Important = important,
-                    TrailingBang = trailingBang, Property = read, InlineForm = string.Empty, Class = string.Empty,
+                    TrailingBang = trailingBang, Property = read, InlineForm = string.Empty, Class = string.Empty, Bound = true,
                     Logical = StyleLogicalUtilities.SortPropertiesOf(payload) != null, Written = written,
                 };
                 return true;

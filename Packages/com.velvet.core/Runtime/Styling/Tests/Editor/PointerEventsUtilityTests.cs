@@ -60,6 +60,7 @@ namespace Velvet.Tests
         {
             _root = new VisualElement();
             s_flag = null;
+            s_setListClass = default;
             s_show = null;
             s_layer = null;
         }
@@ -82,6 +83,41 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That((modes, scroll.verticalScroller.pickingMode), Is.EqualTo(("Ignore", PickingMode.Ignore)));
+        }
+
+        private static StateUpdater<string> s_setListClass;
+
+        [Component]
+        private static VNode ListOfClass()
+        {
+            var (className, setClass) = Hooks.UseState("");
+            s_setListClass = setClass;
+            return V.VirtualList(new[] { "a" }, item => item, 10f, item => V.Label(text: item), className: className);
+        }
+
+        [Test]
+        public void Given_APointerEventsNoneVirtualList_When_Mounted_Then_EveryElementOfItsRawSubtreeIgnoresPicking()
+        {
+            // Act
+            using var mounted = V.Mount(_root, V.VirtualList(new[] { "a" }, item => item, 10f, item => V.Label(text: item),
+                className: "pointer-events-none"));
+
+            // Assert
+            Assert.That(PickingModes.DistinctOf(_root.Q<ScrollView>()), Is.EqualTo("Ignore"));
+        }
+
+        [Test]
+        public void Given_AMountedVirtualList_When_ARenderGivesItPointerEventsNone_Then_EveryElementOfItsRawSubtreeIgnoresPicking()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(ListOfClass, key: "list"));
+
+            // Act
+            s_setListClass.Invoke("pointer-events-none");
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(PickingModes.DistinctOf(_root.Q<ScrollView>()), Is.EqualTo("Ignore"));
         }
 
         [Test]

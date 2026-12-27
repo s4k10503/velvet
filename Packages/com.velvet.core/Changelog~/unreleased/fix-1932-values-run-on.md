@@ -13,5 +13,3 @@
   the exit uncovers has that value held.
 - A `Tween` exit to a `skew-*` animates the values of its pose the Bezier driver cannot read, an application class's
   color among them, on UI Toolkit's transition. Before, they landed at once.
-- A `Spring` or `Bezier` play puts a translate the element has to measure, such as `translate-x-[calc(100%+16px)]`, where
-  the class says. Before, it drew that axis at zero until it ended.
