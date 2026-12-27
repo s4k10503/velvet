@@ -346,13 +346,14 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base holds this mount until the walk's entry has ended as well. Dropping the
         // ResortLayers call in Reconciler.FinishPass reddens it.
         [Test]
-        public void Given_AMountOfAStackedRowAskedForInsideAWalk_When_ThePassEnds_Then_TheRowIsStacked()
+        public void Given_AMountOfStackedRowsAskedForInsideAWalk_When_ThePassEnds_Then_TheyStandInTheOrderTheyStack()
         {
             // Arrange
             var host = new VisualElement();
             var tree = TreeAskingForHeldWork(_ => _mounted = V.Mount(host, V.Div(name: "parent", className: "relative", children: new VNode[]
             {
-                V.Div(name: "z", className: "absolute z-10"),
+                V.Div(name: "high", className: "absolute z-20"),
+                V.Div(name: "low", className: "absolute z-10"),
                 V.Div(name: "after"),
             })));
 
@@ -360,7 +361,7 @@ namespace Velvet.Tests
             _first.Reconcile(new VisualElement(), Array.Empty<VNode>(), tree);
 
             // Assert
-            Assert.That(string.Concat(host.Q("parent").Children().Select(row => row.name)), Is.EqualTo("afterz"));
+            Assert.That(string.Join(" ", host.Q("parent").Children().Select(row => row.name).Where(name => name != null && name.Length > 0)), Is.EqualTo("after low high"));
         }
 
         // GREEN_ON_BASE(characterization): the base writes at once outside a pass as well; the case pins that the
