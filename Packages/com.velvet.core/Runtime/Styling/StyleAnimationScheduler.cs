@@ -3434,7 +3434,7 @@ namespace Velvet
             public float HeldLeftMs;
             public string[]? WithheldClasses;
             // Whether a driven exit's classes land when it starts (LandAtStart), and what it then moves off the timing kept
-            // for the enter it replaced; null where none is kept.
+            // for the enter it replaced; null where it replaced none.
             public bool SwapsAtStart;
             public StyleTransitionHold.Moved? Moved;
             // The timing a transition's play wrote, for an exit that replaces it to keep (KeepRunning), and the part of an

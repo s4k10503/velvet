@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Velvet
 {
     /// <summary>
-    /// Holds what an exit is going to move at the value it has reached, from the commit that starts the exit until its
+    /// Holds what a play is going to move at the value it has reached, from the commit that starts the play until its
     /// swap. What moves an element's values are UI Toolkit's transitions
     /// (<see cref="StyleTransitionInterpolation.Held"/>), the filter tween and the backdrop's.
     /// </summary>
@@ -337,7 +337,7 @@ namespace Velvet
         private void HoldAfterThePass()
             => _context?.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(Hold, null, null));
 
-        // The exit's swap has run: what it moves goes on from the value held, and what it left where it was heading runs
+        // The play's swap has run: what it moves goes on from the value held, and what it left where it was heading runs
         // on to there, once a style pass has told the two apart.
         internal void EndAtSwap(VisualElement host)
         {
@@ -345,7 +345,7 @@ namespace Velvet
             host.schedule.Execute(() => Resume());
         }
 
-        // The exit was cancelled: everything runs on to where it was heading. Returns the milliseconds that takes.
+        // The play was cancelled: everything runs on to where it was heading. Returns the milliseconds that takes.
         internal float End()
         {
             Stop();
