@@ -219,8 +219,14 @@ namespace Velvet.Tests
             var lookups = new CountedLookups<ComponentFiber>();
             var swapped = false;
             var counted = CountedWhileUnmounting(SiblingPortalsHoldingAComponent, count, new VisualElement(), () => lookups.Hashes,
-                mounted => swapped = Swap(mounted.Root.Reconciler.Context.Pass.Journal, "_slots", lookups));
+                mounted => swapped = Swap(JournalWrites(mounted), "Slots", lookups));
             return swapped ? counted : -1;
+        }
+
+        private static object JournalWrites(MountedTree mounted)
+        {
+            var journal = mounted.Root.Reconciler.Context.Pass.Journal;
+            return journal.GetType().GetField("_writes", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(journal);
         }
 
         private static int TargetReadsWithEmptyComponentsWhileUnmounting(int count)
