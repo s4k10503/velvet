@@ -193,21 +193,22 @@ namespace Velvet
         // one, and is null where none has.
         internal static int[] OrdinalsOf(string[] classNames, out int[]? generals)
         {
-            var keys = new List<SortKey>(classNames.Length);
-            foreach (var className in classNames)
+            var keys = new SortKey[classNames.Length];
+            for (var i = 0; i < keys.Length; i++)
             {
-                keys.Add(SortKey.Of(className ?? string.Empty));
+                keys[i] = SortKey.Of(classNames[i] ?? string.Empty);
             }
             List<int>? owners = null;
             for (var i = 0; i < classNames.Length; i++)
             {
                 if (keys[i].General() is { } general)
                 {
-                    keys.Add(general);
                     (owners ??= new List<int>()).Add(i);
+                    Array.Resize(ref keys, classNames.Length + owners.Count);
+                    keys[^1] = general;
                 }
             }
-            var sorted = new int[keys.Count];
+            var sorted = new int[keys.Length];
             for (var i = 0; i < sorted.Length; i++)
             {
                 sorted[i] = i;
