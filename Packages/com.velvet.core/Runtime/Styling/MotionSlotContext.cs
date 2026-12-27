@@ -109,14 +109,28 @@ namespace Velvet
         // The scope a pose's theme classes are read in (Tokens).
         public StyleThemeTokens.Restore UseTheme() => StyleThemeTokens.Use(_context, _element);
 
+        /// <summary>
+        /// What a play that waited for its element's first style pass is planned against in that pass, once its swap has
+        /// landed: as ReadImportant, with every class of resting, the element's own (AllResting), to head for. The
+        /// values the element resolves are left out, since a length among them is the last layout's.
+        /// </summary>
+        public static MotionSlotContext ReadLanded(VisualElement element, string[]? fromClasses, string[]? toClasses,
+            ReconcilerContext? theme, string[] resting)
+            => Swapping(new MotionSlotContext(element, static _ => false, attached: false, theme) { _landedOver = resting },
+                fromClasses, toClasses);
+
+        private string[]? _landedOver;
+
+        // Whether the plan takes the slots a pose leaves to the element's own classes from those (ClaimResting).
+        public bool TakesResting => Attached || _landedOver != null;
+
         // Adds what cls, a class of a pose or one resting on the element, stands for on the element's own theme. place is
         // its rule place among the pose's classes and general the one of its second utility (StyleRuleOrder). A class
         // the theme gives no other value is itself, and one it cleared is nothing.
         public void AddTokens(string cls, int place, int general, List<MotionPoseToken> into)
         {
             var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
-            AwaitsTheme |= _unstyled && (ReadsVariable(StyleThemeClass.Normalize(core)) || ReadsVariable(StyleThemeClass.General(core))
-                || StyleThemeClass.Redeclared(core) != null);
+            AwaitsStyles |= _unstyled && ReadsTheme(core);
             var replaced = StyleCustomProperties.TryResolveThemeClass(_context, _element, core, out var second, out var first);
             foreach (var payload in second)
             {
@@ -138,9 +152,37 @@ namespace Velvet
             }
         }
 
-        // Whether a class reads a variable the element's cascade has not given it yet: it has had no style pass since it
-        // was attached, or none at all, so the value may be another once it has.
-        public bool AwaitsTheme { get; private set; }
+        // Whether the plan needs what only the element's next style pass gives, it having had none since it was attached,
+        // or none at all: the value of a variable a class reads, or that of a resting class a play off the panel leaves
+        // out (RestsOnUnplanned).
+        public bool AwaitsStyles { get; private set; }
+
+        // Whether a class the element rests with shows a value a plan off the panel would miss: a variable's, beside the
+        // axis or the edge a pose writes, or one the pose the play leaves covers and the one it heads for does not.
+        private bool RestsOnUnplanned(string[]? fromClasses, string[]? toClasses)
+        {
+            var (from, to) = (Written(fromClasses), Written(toClasses));
+            foreach (var cls in AllResting())
+            {
+                var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
+                if (StyleVariantClass.IsVariant(core)) continue;
+                var writes = Written(new[] { cls });
+                if (writes.Overlaps(from.Union(to)) && ReadsTheme(core)) return true;
+                for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
+                {
+                    var longhand = (StyleLonghand)i;
+                    if (writes.Contains(longhand) && from.Contains(longhand) && !to.Contains(longhand)) return true;
+                }
+            }
+            return false;
+        }
+
+        private static StyleLonghandSet Written(string[]? classes)
+            => classes is { Length: > 0 } ? FiberNodePatcher.LonghandsOf(classes) : StyleLonghandSet.Empty;
+
+        private static bool ReadsTheme(string core)
+            => ReadsVariable(StyleThemeClass.Normalize(core)) || ReadsVariable(StyleThemeClass.General(core))
+                || StyleThemeClass.Redeclared(core) != null;
 
         private static bool ReadsVariable(string? utility) => utility != null && utility.Contains("var(");
 
@@ -155,6 +197,8 @@ namespace Velvet
             using var themeScope = context.UseTheme();
             context.NoteSwapped(fromClasses);
             context.NoteSwapped(toClasses);
+            context.AwaitsStyles |= context._unstyled && !context.AwaitsStyles
+                && context.RestsOnUnplanned(fromClasses, toClasses);
             return context;
         }
 
@@ -209,6 +253,25 @@ namespace Velvet
                 }
             }
             return resting;
+        }
+
+        // The resting classes a plan reads, besides what it reads off the element.
+        public IEnumerable<string> PlannedResting() => _landedOver ?? RestingClasses();
+
+        // RestingClasses with those the resolver writes inline, which a play on a panel reads off the element instead
+        // (HoldsInlineOutsideSwap).
+        public string[] AllResting()
+        {
+            var resting = new List<string>(RestingClasses());
+            foreach (var cls in _context?.MotionAppliedClasses.GetValueOrDefault(_element).Merged ?? Array.Empty<string>())
+            {
+                var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
+                if (!_swapped.Contains(core) && StyleArbitraryValueResolver.IsInlineResolved(core) && !resting.Contains(cls))
+                {
+                    resting.Add(cls);
+                }
+            }
+            return resting.ToArray();
         }
 
         // Running-play frames are current-value samples instead of resting holders.
@@ -356,6 +419,10 @@ namespace Velvet
 
         // Whether the plan read through this is an exit's, which a gesture channel's value does not keep out.
         public bool ForExit { get; set; }
+
+        // Whether the plan starts from the pose the element rests at though a transition still moves it there: an exit in
+        // place of an unfinished enter is given what it shows apart from the plan, and returns to the rest if cancelled.
+        public bool FromRest { get; set; }
 
         // The skew angles the element rests at, which a play's skew channels run toward or away from.
         public (float X, float Y) RestingSkew { get; set; }
@@ -741,6 +808,15 @@ namespace Velvet
             }
             return native && HasRunningNativeTransition(owner, longhand) || inline.keyword != StyleKeyword.Undefined
                 ? resolved : inline.value;
+        }
+
+        // value, a slot's in from, in to.
+        public bool TryInUnit(ArbitraryProperty slot, float value, LengthUnit from, LengthUnit to, out float converted)
+        {
+            var style = new ArbitraryStyle(slot, value, from);
+            var read = from == to || TryConvert(slot, ref style, to);
+            converted = style.Value;
+            return read;
         }
 
         private bool TryConvert(ArbitraryProperty slot, ref ArbitraryStyle value, LengthUnit unit)

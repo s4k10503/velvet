@@ -96,6 +96,11 @@ namespace Velvet.Tests
             return (box, before, mounted);
         }
 
+        // EditMode has no Addressables group to load from, so seeding the resolver's cache stands in for a loaded image.
+        private static Dictionary<string, Texture2D> AddressCache()
+            => (Dictionary<string, Texture2D>)typeof(StyleBackgroundImageResolver)
+                .GetField("_cache", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null);
+
         private static StyleTransitionConfig Driver(TransitionType type)
             => type == TransitionType.Spring ? s_spring : s_bezier;
 
@@ -278,6 +283,59 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(InlineTranslateX(box), Is.EqualTo(40f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base lands the play's classes as its delay begins. Drop the AddClasses call
+        // from LandWaitedPose and this reddens: the translate falls back to none as the play ends.
+        [TestCase(TransitionType.Spring)]
+        [TestCase(TransitionType.Bezier)]
+        public void Given_ADrivenSwapInItsDelay_When_AZeroDurationPoseNamingOnlyOpacityFollows_Then_TranslateEndsAtThePlaysTarget(
+            TransitionType type)
+        {
+            // Arrange
+            var delayed = new StyleTransitionConfig { Type = type, DurationSec = 0.6f, DelaySec = 0.3f };
+            var (box, before, mounted) = PlayThenLand(new Poses(delayed, "opacity-0 translate-x-[0px]",
+                "opacity-100 translate-x-[40px]", "opacity-50"), InlineTranslateX);
+            using var _ = mounted;
+
+            // Act
+            AdvancePast(2f);
+
+            // Assert — -1 where the play was not waiting.
+            Assert.That(before == 0f ? InlineTranslateX(box) : -1f, Is.EqualTo(40f));
+        }
+
+        [TestCase(TransitionType.Spring, 0f)]
+        [TestCase(TransitionType.Bezier, 0f)]
+        [TestCase(TransitionType.Spring, 0.3f)]
+        [TestCase(TransitionType.Bezier, 0.3f)]
+        public void Given_ADrivenSwapTowardAnImage_When_AZeroDurationPoseWithAnotherImageFollows_Then_ThatOneStaysAfterThePlayEnds(
+            TransitionType type, float delaySec)
+        {
+            // Arrange
+            var driver = new StyleTransitionConfig { Type = type, DurationSec = 0.6f, DelaySec = delaySec };
+            var images = AddressCache();
+            var (played, landed) = (new Texture2D(4, 4), new Texture2D(4, 4));
+            (images["zero-played"], images["zero-landed"]) = (played, landed);
+            try
+            {
+                var (box, _, mounted) = PlayThenLand(new Poses(driver, "opacity-0",
+                    "opacity-100 bg-[addr:zero-played]", "bg-[addr:zero-landed]"), Opacity);
+                using var tree = mounted;
+
+                // Act
+                AdvancePast(2f);
+
+                // Assert
+                Assert.That(box.style.backgroundImage.value.texture, Is.SameAs(landed));
+            }
+            finally
+            {
+                images.Remove("zero-played");
+                images.Remove("zero-landed");
+                Object.DestroyImmediate(played);
+                Object.DestroyImmediate(landed);
+            }
         }
 
         [TestCase(TransitionType.Spring)]

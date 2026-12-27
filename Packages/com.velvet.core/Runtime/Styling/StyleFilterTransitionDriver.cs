@@ -34,6 +34,9 @@ namespace Velvet
         public StyleFilterTransitionDriver.Channel[] Channels = Array.Empty<StyleFilterTransitionDriver.Channel>();
         // The exact static list to settle to on completion (null = clear the inline filter).
         public List<FilterFunction>? Target;
+        // While a play's swap changes the element's classes (StyleSwapBatch), and the last value they compose to.
+        public bool Swapping;
+        public (List<FilterFunction>? To, bool Deferred) Swapped;
     }
 
     // Drives filter-* transitions (blur / brightness / contrast / …) via the scheduler tween Velvet already
@@ -140,12 +143,40 @@ namespace Velvet
             return (float)(b.StartTime + b.DelaySec + b.DurationSec - now);
         }
 
+        // Has the element's running tween take the changes made until EndSwap as one, to the last value written.
+        internal static void BeginSwap(VisualElement element)
+        {
+            if (s_bindings.TryGetValue(element, out var b) && b.Scheduled != null)
+            {
+                (b.Swapping, b.Swapped) = (true, default);
+            }
+        }
+
+        internal static void EndSwap(VisualElement element)
+        {
+            if (!s_bindings.TryGetValue(element, out var b) || !b.Swapping)
+            {
+                return;
+            }
+            b.Swapping = false;
+            if (b.Swapped.Deferred && !TryStartOrRedirect(element, b.Swapped.To))
+            {
+                StyleFilterEngineWrite.Write(element, b.Swapped.To);
+            }
+        }
+
         // The write hook, called from ApplyCombinedFilter with the freshly composed target list (null = clear).
         // Returns true iff it took ownership of the write (started or redirected a tween); false lets the
         // resolver perform its instant write.
         internal static bool TryStartOrRedirect(VisualElement element, List<FilterFunction>? to)
         {
             s_bindings.TryGetValue(element, out var bound);
+            if (bound is { Swapping: true })
+            {
+                var deferred = !StyleFilterEngineWrite.TransitionsWithheld;
+                bound.Swapped = (to, deferred);
+                if (deferred) return true;
+            }
             // The value a running tween heads for is no change to it: it runs on, and its frame is written back over
             // whatever the element shows now.
             if (bound?.Scheduled != null && SameList(bound.Target, to))
@@ -199,7 +230,7 @@ namespace Velvet
             // Transitions' reversing shortening, whose factor is the running tween's eased output weighted by that
             // tween's own factor, and which shortens the duration and a negative delay.
             var factor = 1f;
-            var adjustedStart = element.style.filter.value;
+            var adjustedStart = Copy(element.style.filter.value);
             if (bound?.Scheduled != null && SameList(bound.AdjustedStart, to))
             {
                 var eased = Eased(bound, Progress(bound));
@@ -562,6 +593,10 @@ namespace Velvet
             }
             return neutral;
         }
+
+        // For a start to keep, since a frame is written into the list the inline value reads back as.
+        private static List<FilterFunction>? Copy(List<FilterFunction>? list)
+            => list != null ? new List<FilterFunction>(list) : null;
 
         private static bool SameList(List<FilterFunction>? a, List<FilterFunction>? b)
         {
