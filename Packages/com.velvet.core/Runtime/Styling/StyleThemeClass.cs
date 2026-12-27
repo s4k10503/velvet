@@ -34,7 +34,7 @@ namespace Velvet
             "scroll-ms-", "scroll-me-", "scroll-p-", "scroll-m-", "basis-", "size-", "ps-", "pe-", "pbs-", "pbe-", "ms-", "me-",
             "mbs-", "mbe-", "px-", "py-", "pt-", "pr-", "pb-", "pl-", "p-", "mx-", "my-", "mt-", "mr-", "mb-", "ml-", "m-",
             "gap-", "start-", "end-", "top-", "right-", "bottom-", "left-", "inset-bs-", "inset-be-", "inset-s-", "inset-e-",
-            "inset-", "w-", "h-",
+            "inset-", "translate-", "w-", "h-",
         };
 
         // Longest prefix first, so border-b-primary reads the colour of the bottom side before border- could take
@@ -190,31 +190,89 @@ namespace Velvet
             {
                 return null;
             }
-            if (!scope.Classes.TryGetValue(core, out var normalized))
-            {
-                normalized = Resolve(core, scope);
-                if (scope.Classes.Count < MaxCached)
-                {
-                    scope.Classes[core] = normalized;
-                }
-            }
-            return normalized;
+            return Read(core, scope).Utility;
         }
 
-        private static string? Resolve(string core, StyleThemeTokens.Scope scope)
+        // The second utility Tailwind writes for a core two of its prefixes read, null where only one does: with
+        // `--spacing-s-5` declared, inset-s-5 is `inset-s-` of 5, which Normalize gives, and `inset-` of s-5, which this
+        // gives. Tailwind emits each where its own property sorts, so this one, whose prefix is the shorter, comes first.
+        internal static string? General(string core)
+            => Normalize(core) != null ? Read(core, StyleThemeTokens.Current!).General : null;
+
+        private static (string? Utility, string? General) Read(string core, StyleThemeTokens.Scope scope)
+        {
+            if (!scope.Classes.TryGetValue(core, out var read))
+            {
+                read = Resolve(core, scope);
+                if (scope.Classes.Count < MaxCached)
+                {
+                    scope.Classes[core] = read;
+                }
+            }
+            return read;
+        }
+
+        private static (string? Utility, string? General) Resolve(string core, StyleThemeTokens.Scope scope)
         {
             var negative = core[0] == '-';
             var unsigned = negative ? core.Substring(1) : core;
+            string? longest = null;
+            string? builtIn = null;
+            string? utility = null;
+            string? readBy = null;
             foreach (var family in s_families)
             {
-                if (unsigned.StartsWith(family.Prefix, StringComparison.Ordinal)
-                    && (!negative || family.Namespace == "spacing-")
-                    && TryRewrite(scope, family, unsigned.Substring(family.Prefix.Length), negative, out var rewritten))
+                if (!unsigned.StartsWith(family.Prefix, StringComparison.Ordinal) || family.Prefix == readBy
+                    || (negative && family.Namespace != "spacing-"))
                 {
-                    return rewritten;
+                    continue;
+                }
+                longest ??= family.Prefix;
+                var rest = unsigned.Substring(family.Prefix.Length);
+                if (TryRewrite(scope, family, rest, negative, out var rewritten))
+                {
+                    if (utility != null)
+                    {
+                        return (utility, rewritten);
+                    }
+                    (utility, readBy) = (rewritten, family.Prefix);
+                }
+                else if (family.Prefix == longest)
+                {
+                    builtIn ??= BuiltIn(scope, family, rest, negative);
                 }
             }
-            return null;
+            return utility != null && builtIn != null && readBy != longest ? (builtIn, utility) : (utility, null);
+        }
+
+        // The bracketed utility a class of the default theme stands for, null where family reads none from rest or the
+        // project cleared it.
+        private static string? BuiltIn(StyleThemeTokens.Scope scope, in Family family, string rest, bool negative)
+        {
+            var slash = rest.IndexOf('/');
+            var name = slash < 0 ? rest : rest.Substring(0, slash);
+            if (scope.ClearsBundled(family.Namespace, name))
+            {
+                return null;
+            }
+            if (family.Namespace != "spacing-")
+            {
+                var property = "--" + family.Namespace + name;
+                return scope.Bundled.Contains(property)
+                    ? family.Prefix + "[" + (family.Hint == null ? string.Empty : family.Hint + ":") + "var(" + property + ")]"
+                        + (slash < 0 ? string.Empty : rest.Substring(slash))
+                    : null;
+            }
+            if (slash >= 0 || ClearsNumericSpacing(scope, name))
+            {
+                return null;
+            }
+            var inset = family.Prefix.StartsWith("inset-", StringComparison.Ordinal);
+            var value = StyleArbitraryValueResolver.TryGetSpacingPx(name, out var px) ? Px(px)
+                : name == "full" && (inset || family.Prefix.StartsWith("translate-", StringComparison.Ordinal)) ? "100%"
+                : name == "auto" && inset && !negative ? "auto"
+                : null;
+            return value == null ? null : (negative ? "-" : string.Empty) + family.Prefix + "[" + value + "]";
         }
 
         private static bool TryRewrite(StyleThemeTokens.Scope scope, in Family family, string rest, bool negative, out string rewritten)
@@ -267,6 +325,27 @@ namespace Velvet
                 return false;
             }
             return !VelvetPalette.TryGet(name, out _) && (modified || !StyleUtilityProperties.TryGet(core, out _));
+        }
+
+        // The variable reading of a class a bundled rule writes with a variable the project declares again (rounded-lg
+        // beside the project's own --radius-lg), whose value the names' static scales no longer give. Normalize leaves
+        // such a class to its rule.
+        internal static string? Redeclared(string core)
+        {
+            if (StyleThemeTokens.Current is not { } scope || !StyleUtilityProperties.TryGet(core, out _))
+            {
+                return null;
+            }
+            foreach (var family in s_families)
+            {
+                if (family.Namespace != "spacing-" && core.StartsWith(family.Prefix, StringComparison.Ordinal)
+                    && scope.Project.Contains("--" + family.Namespace + core.Substring(family.Prefix.Length)))
+                {
+                    return family.Prefix + "[" + (family.Hint == null ? string.Empty : family.Hint + ":")
+                        + "var(--" + family.Namespace + core.Substring(family.Prefix.Length) + ")]";
+                }
+            }
+            return null;
         }
 
         // Tailwind's spacing scale: a named --spacing-<name> key is read first, and a number is that many of the one

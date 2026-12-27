@@ -219,17 +219,18 @@ namespace Velvet
         // contains everything it writes, which includes the same property. A base radius a pose overlaps without
         // containing is cut down to the corners the pose leaves (rounded-l-[4px] under a rounded-t-[16px] pose
         // becomes rounded-bl-[4px]), since Tailwind may rank the base ahead of the pose on a shared corner;
-        // baseClasses itself when no token changes.
+        // baseClasses itself when no token changes. Read inside the mount's theme scope, as InlineNarrowerPose is: a class
+        // a theme variable gives its value is an inline value there, whatever its default reading is.
         internal static string[] WithoutOverriddenBase(string[] baseClasses, string[] pose, string[]? morePose = null)
         {
             if (!MayHoldSpacing(pose) && (morePose == null || !MayHoldSpacing(morePose)) || !MayHoldSpacing(baseClasses))
             {
                 return baseClasses;
             }
-            var poseReadings = ReadAll(pose);
+            var poseReadings = ReadAll(pose, themed: true);
             if (morePose != null)
             {
-                poseReadings.AddRange(ReadAll(morePose));
+                poseReadings.AddRange(ReadAll(morePose, themed: true));
             }
             if (poseReadings.Count == 0)
             {
@@ -237,7 +238,7 @@ namespace Velvet
             }
             var overridden = new HashSet<int>();
             var cut = new Dictionary<int, string[]>();
-            foreach (var own in ReadAll(baseClasses))
+            foreach (var own in ReadAll(baseClasses, themed: true))
             {
                 if (own.Backed)
                 {
@@ -292,7 +293,8 @@ namespace Velvet
                 return null;
             }
             var core = StyleArbitraryValueResolver.StripImportant(token, out _);
-            if (!StyleArbitraryValueResolver.TryParseLayer(core.Substring(VariantsLength(core)), out var style))
+            var bracket = BracketOf(core.Substring(VariantsLength(core)));
+            if (bracket == null)
             {
                 return null;
             }
@@ -311,11 +313,24 @@ namespace Velvet
                     touched = true;
                     continue;
                 }
-                var unit = style.Unit == UnityEngine.UIElements.LengthUnit.Percent ? "%" : "px";
-                var value = style.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-                left.Add(Spelled(own, corner.Prefix + "[" + value + unit + "]"));
+                left.Add(Spelled(own, corner.Prefix + bracket));
             }
             return touched ? left.ToArray() : null;
+        }
+
+        // The bracket holding the value of an inline radius utility, its var() where it reads one.
+        private static string? BracketOf(string payload)
+        {
+            if (StyleCustomPropertyClass.Consumer(payload) is { } reader)
+            {
+                return reader.Substring(reader.IndexOf('['));
+            }
+            if (!StyleArbitraryValueResolver.TryParseLayer(payload, out var style))
+            {
+                return null;
+            }
+            var unit = style.Unit == UnityEngine.UIElements.LengthUnit.Percent ? "%" : "px";
+            return "[" + style.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + unit + "]";
         }
 
         private static bool SameLayer(Reading a, Reading z) => a.Important == z.Important && a.VariantSet == z.VariantSet;
@@ -353,12 +368,12 @@ namespace Velvet
             {
                 return pose;
             }
-            var posed = ReadAll(pose);
+            var posed = ReadAll(pose, themed: true);
             if (!posed.Exists(reading => reading.Backed))
             {
                 return pose;
             }
-            var own = ReadAll(baseClasses);
+            var own = ReadAll(baseClasses, themed: true);
             string[]? rewritten = null;
             foreach (var reading in posed)
             {
@@ -377,16 +392,15 @@ namespace Velvet
             {
                 return false;
             }
-            var posedWritten = StyleArbitraryLonghands.Of(posed.Property);
-            return posedWritten.Union(StyleArbitraryLonghands.Of(own.Property)) == posedWritten;
+            return posed.Written.Union(own.Written) == posed.Written;
         }
 
-        private static List<Reading> ReadAll(string[] tokens)
+        private static List<Reading> ReadAll(string[] tokens, bool themed = false)
         {
             var readings = new List<Reading>();
             for (var i = 0; i < tokens.Length; i++)
             {
-                if (TryRead(tokens[i], i, out var reading))
+                if (TryRead(tokens[i], i, themed, out var reading))
                 {
                     readings.Add(reading);
                 }
@@ -436,9 +450,12 @@ namespace Velvet
             // The stylesheet class a Backed reading is, without its variants or importance.
             public string Class { get; init; }
             public bool Logical { get; init; }
+            // The longhands Property writes, and those of the second utility a theme class stands for.
+            public StyleLonghandSet Written { get; init; }
         }
 
-        private static bool TryRead(string token, int index, out Reading reading)
+        // themed also reads a class a custom property gives its value, as the inline value it is written as.
+        private static bool TryRead(string token, int index, bool themed, out Reading reading)
         {
             reading = default;
             var core = StyleArbitraryValueResolver.StripImportant(token, out var important);
@@ -450,12 +467,33 @@ namespace Velvet
             var variants = core.Substring(0, variantsLength);
             var payload = variantsLength == 0 ? core : core.Substring(variantsLength);
             var trailingBang = important && token[token.Length - 1] == '!';
+            if (themed && (StyleCustomPropertyClass.Consumer(payload) != null || StyleThemeClass.OwnsPlainToken(payload)))
+            {
+                if (!TryReadProbe(StyleCustomProperties.SortableOf(payload), out var read))
+                {
+                    return false;
+                }
+                var written = StyleArbitraryLonghands.Of(read);
+                if (StyleThemeClass.General(payload) is { } general
+                    && TryReadProbe(StyleCustomProperties.SortableOf(general) ?? general, out var second))
+                {
+                    written = written.Union(StyleArbitraryLonghands.Of(second));
+                }
+                reading = new Reading
+                {
+                    Index = index, Variants = variants, VariantSet = VariantSetOf(variants), Important = important,
+                    TrailingBang = trailingBang, Property = read, InlineForm = string.Empty, Class = string.Empty,
+                    Logical = StyleLogicalUtilities.SortPropertiesOf(payload) != null, Written = written,
+                };
+                return true;
+            }
             if (StyleArbitraryValueResolver.TryReadStylesheetClass(payload, out var property, out var form))
             {
                 reading = new Reading
                 {
                     Index = index, Variants = variants, VariantSet = VariantSetOf(variants), Important = important,
                     TrailingBang = trailingBang, Property = property, InlineForm = form, Backed = true, Class = payload,
+                    Written = StyleArbitraryLonghands.Of(property),
                 };
                 return true;
             }
@@ -468,10 +506,22 @@ namespace Velvet
                     Index = index, Variants = variants, VariantSet = VariantSetOf(variants), Important = important,
                     TrailingBang = trailingBang, Property = style.Property, InlineForm = string.Empty, Class = string.Empty,
                     Logical = StyleLogicalUtilities.SortPropertiesOf(payload) != null,
+                    Written = StyleArbitraryLonghands.Of(style.Property),
                 };
                 return true;
             }
             return false;
+        }
+
+        private static bool TryReadProbe(string? probe, out ArbitraryProperty property)
+        {
+            property = default;
+            if (probe == null || !StyleArbitraryValueResolver.TryParseLayer(probe, out var style))
+            {
+                return false;
+            }
+            property = style.Property;
+            return StyleArbitraryValueResolver.IsSpacingRadiusOrFlexProperty(property);
         }
 
         // The length of the variants in front of a payload: up to and including the last ':' outside brackets.
@@ -545,13 +595,12 @@ namespace Velvet
 
         private static bool Narrows(Reading candidate, Reading other)
         {
-            if (other.Property == candidate.Property || other.Important != candidate.Important
+            if ((other.Property == candidate.Property && other.Written == candidate.Written) || other.Important != candidate.Important
                 || other.VariantSet != candidate.VariantSet)
             {
                 return false;
             }
-            var written = StyleArbitraryLonghands.Of(candidate.Property);
-            var otherWritten = StyleArbitraryLonghands.Of(other.Property);
+            var (written, otherWritten) = (candidate.Written, other.Written);
             // MUTANT_SURVIVES(equivalent, boundary): two properties that share a longhand are both ranked, and no two ranked properties share a rank, so the comparison is never zero here.
             return written.Overlaps(otherWritten) && (written.Union(otherWritten) != written || CompareCascade(candidate.Property, other.Property) > 0);
         }

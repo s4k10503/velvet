@@ -295,11 +295,15 @@ namespace Velvet
             // further down resolves the one for its OWN target label instead.
             // A Motion a presence mounts already leaving rests at its initial pose, where its exit starts.
             string[] variantClasses;
-            var appliedClasses = _ctx.PresenceMountsLeaving
-                ? MotionVariantResolver.ResolveAppliedAt(motionNode,
-                    MotionVariantResolver.InitialLabel(motionNode, _ctx.ComponentContextStack.Get(MotionContext.InitialLabel)),
-                    out variantClasses, out _)
-                : MotionVariantResolver.ResolveApplied(motionNode, motionAmbient, out variantClasses, out _);
+            string[] appliedClasses;
+            using (StyleThemeTokens.Use(_ctx))
+            {
+                appliedClasses = _ctx.PresenceMountsLeaving
+                    ? MotionVariantResolver.ResolveAppliedAt(motionNode,
+                        MotionVariantResolver.InitialLabel(motionNode, _ctx.ComponentContextStack.Get(MotionContext.InitialLabel)),
+                        out variantClasses, out _)
+                    : MotionVariantResolver.ResolveApplied(motionNode, motionAmbient, out variantClasses, out _);
+            }
             var writtenClasses = StyleInputBoxSurface.IsControlType(motionNode.ElementType)
                 ? StyleInputBoxSurface.Route(appliedClasses)
                 : appliedClasses;

@@ -41,9 +41,6 @@ namespace Velvet
 
         private static readonly Dictionary<string, string?> s_probes = new(StringComparer.Ordinal);
 
-        // The utility a theme class last bound as, which it leaves as once its token is gone.
-        private static readonly Dictionary<string, string> s_themeUtilities = new(StringComparer.Ordinal);
-
         private sealed class Consumers
         {
             public readonly List<Consumer> Entries = new();
@@ -55,6 +52,13 @@ namespace Velvet
 
         private sealed class Consumer
         {
+            // The class token the consumer was bound for, which is what it leaves by: what a theme class reads as
+            // changes with the sheets.
+            public string Token { get; init; }
+            // Whether this is the token's second utility (StyleThemeClass.General), and the rule place its token was
+            // bound at, which that utility's own Declaration differs from.
+            public bool General { get; init; }
+            public int TokenDeclaration { get; init; }
             public readonly string Utility;
             public readonly long Priority;
             public readonly int Declaration;
@@ -113,6 +117,8 @@ namespace Velvet
             public Consumer(string utility, long priority, int declaration, int order, ReconcilerContext? context,
                 bool themed = false)
             {
+                Token = utility;
+                TokenDeclaration = declaration;
                 Utility = utility;
                 Priority = priority;
                 Declaration = declaration;
@@ -183,21 +189,39 @@ namespace Velvet
                 }
                 return;
             }
-            var utility = StyleCustomPropertyClass.Consumer(core);
-            if (utility != null && on)
+            if (!on)
             {
-                s_themeUtilities[core] = utility;
-                // MUTANT_SURVIVES(equivalent, boundary): themed gates only a shadow utility. A core opening with `[` is an arbitrary property, whose utility no entry of s_propertyUtilities writes as a shadow; one opening with `(` is never bound, as WithShorthandsExpanded refuses a parenthesis at index 0.
-                var themed = core.IndexOf('[') < 0 && core.IndexOf('(') < 0;
-                Bind(target, new Consumer(utility, priority, declaration, order, context, themed: themed));
+                Unbind(target, core, priority, declaration);
+                return;
             }
-            else if (!on && (utility ?? (s_themeUtilities.TryGetValue(core, out var last) ? last : null)) is { } leaving)
+            if (StyleCustomPropertyClass.Consumer(core) is not { } utility)
             {
-                // A theme class whose token a sheet stopped declaring no longer reads as a consumer, and leaves as the
-                // utility it was bound as.
-                Unbind(target, leaving, priority, declaration);
+                return;
             }
+            // MUTANT_SURVIVES(equivalent, boundary): themed gates only a shadow utility. A core opening with `[` is an arbitrary property, whose utility no entry of s_propertyUtilities writes as a shadow; one opening with `(` is never bound, as WithShorthandsExpanded refuses a parenthesis at index 0.
+            var themed = core.IndexOf('[') < 0 && core.IndexOf('(') < 0;
+            if (StyleThemeClass.General(core) is { } general)
+            {
+                Bind(target, new Consumer(general, priority, GeneralDeclaration(target, declaration, context), order,
+                    context, themed) { Token = core, General = true, TokenDeclaration = declaration });
+            }
+            Bind(target, new Consumer(utility, priority, declaration, order, context, themed: themed) { Token = core });
         }
+
+        // The rule place of the second utility of a variant's theme class, read off target's own class list, which a
+        // payload another element's class put here ([&>*]:) is looked up in too.
+        private static int GeneralDeclaration(VisualElement target, int declaration, ReconcilerContext? context)
+            => declaration != StyleVariantPayload.NoDeclaration && context != null
+                && context.VariantGateClasses.TryGetValue(target, out var source) && source.Reconciled is { } classes
+                ? StyleRuleOrder.GeneralOrdinalOf(classes, declaration)
+                : declaration;
+
+        // The consumer's place among the element's rules: Order, or for a second utility its own place in the class
+        // list Order was read from.
+        private static int OrderOf(VisualElement target, Consumer consumer)
+            => consumer.General && s_classes.TryGetValue(target, out var classes)
+                ? StyleRuleOrder.GeneralOrdinalOf(classes, consumer.Order)
+                : consumer.Order;
 
         // Holds the consumers a declaration change reaches until ReleaseHeld, so a set of toggles that replaces one
         // declaration with another resolves them against the result rather than against the step between.
@@ -232,12 +256,16 @@ namespace Velvet
             }
         }
 
-        // Records the class list a reconcile applied to element, for Settle.
+        // Records the class list a reconcile applied to element, for Settle and for a play that reads the theme classes
+        // the element rests on (MotionSlotContext.RestingClasses).
         public static void RecordClasses(VisualElement element, string[] classNames)
         {
             s_classes.Remove(element);
             s_classes.Add(element, classNames);
         }
+
+        internal static string[] RecordedClasses(VisualElement element)
+            => s_classes.TryGetValue(element, out var classes) ? classes : Array.Empty<string>();
 
         // The place among the element's rules (StyleRuleOrder) of the base-layer reader whose resolved payload is
         // token, or -1 where no such reader applies it. A payload a class-driven pass reads from the composed class
@@ -254,7 +282,7 @@ namespace Velvet
             {
                 if (consumer.Placed && Array.IndexOf(consumer.Applied!, token) >= 0)
                 {
-                    return consumer.Order;
+                    return OrderOf(element, consumer);
                 }
             }
             return -1;
@@ -334,22 +362,29 @@ namespace Velvet
             Reresolve(target, consumer);
         }
 
-        private static void Unbind(VisualElement target, string utility, long priority, int declaration)
+        // Withdraws what one binding of token added.
+        private static void Unbind(VisualElement target, string token, long priority, int declaration)
         {
             if (!s_consumers.TryGetValue(target, out var consumers))
             {
                 return;
             }
             var entries = consumers.Entries;
-            for (var i = entries.Count - 1; i >= 0; i--)
+            var at = entries.FindLastIndex(consumer => consumer.Token == token && !consumer.General
+                && consumer.Priority == priority && consumer.TokenDeclaration == declaration);
+            if (at < 0)
             {
-                var consumer = entries[i];
-                if (consumer.Utility == utility && consumer.Priority == priority && consumer.Declaration == declaration)
-                {
-                    entries.RemoveAt(i);
-                    Withdraw(target, consumer);
-                    break;
-                }
+                return;
+            }
+            var leaving = entries[at];
+            // Toggle binds a token's second utility right before its first.
+            var second = at > 0 && entries[at - 1].General ? entries[at - 1] : null;
+            entries.Remove(leaving);
+            Withdraw(target, leaving);
+            if (second != null)
+            {
+                entries.Remove(second);
+                Withdraw(target, second);
             }
             if (entries.Count == 0)
             {
@@ -454,6 +489,17 @@ namespace Velvet
 
         private static void ReresolveInlineSubtree(VisualElement root)
         {
+            ReresolveInline(root);
+            var children = root.hierarchy;
+            for (var i = 0; i < children.childCount; i++)
+            {
+                ReresolveInlineSubtree(children[i]);
+            }
+        }
+
+        // Brings the inline values root's readers write up to its variable context, ahead of the tick that would.
+        internal static void ReresolveInline(VisualElement root)
+        {
             if (s_consumers.TryGetValue(root, out var consumers))
             {
                 var deferred = false;
@@ -472,11 +518,6 @@ namespace Velvet
                 {
                     root.schedule.Execute(() => ReresolveAll(root));
                 }
-            }
-            var children = root.hierarchy;
-            for (var i = 0; i < children.childCount; i++)
-            {
-                ReresolveInlineSubtree(children[i]);
             }
         }
 
@@ -810,20 +851,25 @@ namespace Velvet
             {
                 foreach (var consumer in consumers.Entries)
                 {
-                    if (consumer.Key != key || consumer.Order < best)
+                    if (consumer.Key != key)
+                    {
+                        continue;
+                    }
+                    var order = OrderOf(target, consumer);
+                    if (order < best)
                     {
                         continue;
                     }
                     if (consumer.Unset && consumer.Property == property)
                     {
-                        (best, winner) = (consumer.Order, UnsetOf(consumer));
+                        (best, winner) = (order, UnsetOf(consumer));
                         continue;
                     }
                     foreach (var payload in consumer.Applied ?? Array.Empty<string>())
                     {
                         if (StyleArbitraryValueResolver.TryParseLayer(payload, out var style) && style.Property == property)
                         {
-                            (best, winner) = (consumer.Order, style);
+                            (best, winner) = (order, style);
                         }
                     }
                 }
@@ -863,6 +909,7 @@ namespace Velvet
         private static StyleLonghandSet LaterLonghands(VisualElement target, Consumer consumer)
         {
             var later = StyleLonghandSet.Empty;
+            var own = OrderOf(target, consumer);
             if (s_classes.TryGetValue(target, out var classes))
             {
                 for (var i = 0; i < classes.Length; i++)
@@ -870,7 +917,7 @@ namespace Velvet
                     var core = StyleArbitraryValueResolver.StripImportant(classes[i], out var important);
                     if (FiberNodePatcher.IsInlineResolved(classes[i])
                         && (important ? StyleLayerPriority.ImportantOf(StyleLayerPriority.Base) : StyleLayerPriority.Base) == consumer.Key
-                        && StyleRuleOrder.OrdinalOf(classes, i) > consumer.Order
+                        && StyleRuleOrder.OrdinalOf(classes, i) > own
                         && StyleArbitraryValueResolver.TryParseLayer(core, out var style))
                     {
                         later = later.Union(StyleArbitraryLonghands.Of(style.Property));
@@ -881,7 +928,7 @@ namespace Velvet
             {
                 foreach (var other in consumers.Entries)
                 {
-                    if (other != consumer && other.Key == consumer.Key && other.Order > consumer.Order)
+                    if (other != consumer && other.Key == consumer.Key && OrderOf(target, other) > own)
                     {
                         foreach (var property in WrittenBy(other.Applied, other.Unset ? other.Property : null)
                             ?? new List<ArbitraryProperty>())
@@ -920,6 +967,7 @@ namespace Velvet
             {
                 return;
             }
+            using var themeScope = StyleThemeTokens.Use(null, element);
             foreach (var consumer in consumers.Entries.ToArray())
             {
                 if (!consumer.OnBaseLayer)

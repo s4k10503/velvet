@@ -17,23 +17,40 @@ namespace Velvet
     // so a play's gap-*, shadow-* or skew-* applies while the play shows it. A bracket value a preset play shows
     // (realiseInline) is applied as an inline layer at the play's priority beside its list entry. A Motion's own
     // poses leave theirs to the reconciler's inline hold (FiberNodePatcher.HoldInlineForEnter, PlanInlineExit),
-    // which writes them at the base priority.
+    // which writes them at the base priority. A theme class (StyleThemeClass) is on no class list, so a play puts none
+    // there either: a preset play shows what the class resolves to on the element, and a Motion's own pose leaves it to
+    // that hold.
     internal static class StyleAnimationClassUtils
     {
-        // The bracket values each element shows as an inline layer for a play, so only a layer this applied
-        // is cleared: a clear with no layer behind it rewrites the property from the element's other layers.
-        private static readonly ConditionalWeakTable<VisualElement, Dictionary<string, long>> s_inlineShown = new();
+        // The bracket values each element shows as an inline layer for a play, by the class each came from, so only a
+        // layer this applied is cleared: a clear with no layer behind it rewrites the property from the element's other
+        // layers.
+        private static readonly ConditionalWeakTable<VisualElement, Dictionary<string, (string[] Utilities, long Priority)>>
+            s_inlineShown = new();
 
         // priority is StyleLayerPriority.Animation for the classes a running play shows, Exit for an exit's, and the
         // base one for a class that rests on the element.
         internal static void AddClasses(VisualElement element, string[] classes, long priority = StyleLayerPriority.Base,
             ReconcilerContext? ctx = null, bool realiseInline = false)
         {
+            using var themeScope = StyleThemeTokens.Use(ctx, element);
             var changes = new Changes(element);
             foreach (var cls in classes)
             {
                 var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
                 var dest = StyleVariantPayload.DestinationOf(ctx, element, core, on: true);
+                if (StyleThemeClass.OwnsPlainToken(core))
+                {
+                    if (realiseInline && priority != StyleLayerPriority.Base)
+                    {
+                        changes.Note(dest, ShowTheme(dest, core, priority, ctx), core);
+                        if (Companions.Of(element, dest, core, important).Shared is { } box)
+                        {
+                            changes.Note(box, ShowTheme(box, core, priority, ctx), core);
+                        }
+                    }
+                    continue;
+                }
                 CornerRadiusFit.TrackClass(dest, cls);
                 Add(dest, cls, priority);
                 if (realiseInline && priority != StyleLayerPriority.Base)
@@ -103,6 +120,7 @@ namespace Velvet
             ReconcilerContext? ctx = null)
         {
             if (classes == null) return;
+            using var themeScope = StyleThemeTokens.Use(ctx, element);
             var changes = new Changes(element);
             foreach (var cls in classes)
             {
@@ -164,9 +182,14 @@ namespace Velvet
         private static void Settle(VisualElement dest, string cls, string core, bool keep, ReconcilerContext? ctx,
             ref Changes changes)
         {
-            Settle(dest, cls, keep);
-            changes.Note(dest, ctx != null && ctx.TrackPlayGate(dest, core, StyleLayerPriority.Base, on: keep), core);
-            HideInline(dest, core);
+            var themed = StyleThemeClass.OwnsPlainToken(core);
+            if (!themed || !keep)
+            {
+                Settle(dest, cls, keep);
+            }
+            changes.Note(dest, !themed && ctx != null
+                && ctx.TrackPlayGate(dest, core, StyleLayerPriority.Base, on: keep), core);
+            changes.Note(dest, HideInline(dest, core, ctx), core);
         }
 
         // Puts a kept class back at the base priority, else takes it off as the writer that put it on.
@@ -212,18 +235,51 @@ namespace Velvet
                 return;
             }
             StyleArbitraryValueResolver.Apply(element, in style, priority);
-            s_inlineShown.GetOrCreateValue(element)[core] = priority;
+            s_inlineShown.GetOrCreateValue(element)[core] = (new[] { core }, priority);
         }
 
-        // A play's layer is keyed by the priority it was shown at, whichever priority the class leaves at.
-        private static void HideInline(VisualElement element, string core)
+        // Shows what a theme class writes on element, returning whether a gate token moved.
+        private static bool ShowTheme(VisualElement element, string core, long priority, ReconcilerContext? ctx)
         {
-            if (!s_inlineShown.TryGetValue(element, out var shown) || !shown.Remove(core, out var priority)
-                || !StyleArbitraryValueResolver.TryParseLayer(core, out var style))
+            if (!StyleCustomProperties.TryResolveThemeClass(ctx, element, core, out var general, out var utility))
             {
-                return;
+                return false;
             }
-            StyleArbitraryValueResolver.Clear(element, in style, priority);
+            var utilities = new string[general.Length + utility.Length];
+            general.CopyTo(utilities, 0);
+            utility.CopyTo(utilities, general.Length);
+            var gate = false;
+            foreach (var shown in utilities)
+            {
+                gate |= ctx != null && ctx.TrackPlayGate(element, shown, priority, on: true);
+                if (StyleArbitraryValueResolver.IsInlineResolved(shown)
+                    && StyleArbitraryValueResolver.TryParseLayer(shown, out var style))
+                {
+                    StyleArbitraryValueResolver.Apply(element, in style, priority);
+                }
+            }
+            s_inlineShown.GetOrCreateValue(element)[core] = (utilities, priority);
+            return gate;
+        }
+
+        // A play's layer is keyed by the priority it was shown at, whichever priority the class leaves at. Returns
+        // whether a gate token of a theme class moved.
+        private static bool HideInline(VisualElement element, string core, ReconcilerContext? ctx)
+        {
+            if (!s_inlineShown.TryGetValue(element, out var shown) || !shown.Remove(core, out var held))
+            {
+                return false;
+            }
+            var gate = false;
+            foreach (var utility in held.Utilities)
+            {
+                gate |= utility != core && ctx != null && ctx.TrackPlayGate(element, utility, held.Priority, on: false);
+                if (StyleArbitraryValueResolver.TryParseLayer(utility, out var style))
+                {
+                    StyleArbitraryValueResolver.Clear(element, in style, held.Priority);
+                }
+            }
+            return gate;
         }
 
         // Where else a class lands beside its destination, as a payload of it does (StyleVariantPayload.Apply).
