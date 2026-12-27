@@ -974,7 +974,8 @@ namespace Velvet.Tests
         {
             // Arrange
             (s_mode, s_transition) = (AnimatePresenceMode.PopLayout, Driven(TransitionType.Bezier));
-            s_poses = Poses("opacity-0 w-[0px]", "opacity-100 w-[100px]", "opacity-0", Exit(TransitionType.Tween));
+            s_className = "w-[100px]";
+            s_poses = Poses("opacity-0 w-[0px]", "opacity-100", "opacity-0", Exit(TransitionType.Tween));
             Mount(Toggler);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
@@ -1099,7 +1100,7 @@ namespace Velvet.Tests
         // The second child, 100 ms into the half second it waits to enter from p-16, on an exit that moves its left padding.
         private VisualElement WaitingToLoseItsPadding(TransitionType exit)
         {
-            s_poses = Poses("opacity-0 p-16", "opacity-100 p-0", "opacity-0 pl-[10px]", Exit(exit));
+            s_poses = Poses("opacity-0 p-16", "opacity-100 p-0", "opacity-0 pl-2", Exit(exit));
             Mount(Toggler);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
@@ -1123,8 +1124,8 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.paddingTop, Is.EqualTo(64f * (1f - 0.308f)).Within(1.5f));
         }
 
-        // GREEN_ON_BASE(characterization): the base holds the class whole. Have HeldPose.Read hold 5 in place of the
-        // length shown and this reddens.
+        // GREEN_ON_BASE(characterization): the base holds the class whole. Drop HeldPose.Write's body and this reddens:
+        // the value heads for rest.
         [TestCase(TransitionType.Tween)]
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
@@ -1154,7 +1155,7 @@ namespace Velvet.Tests
             PassSlot(500);
 
             // Assert
-            Assert.That(element.resolvedStyle.paddingLeft, Is.EqualTo(37f).Within(3f));
+            Assert.That(element.resolvedStyle.paddingLeft, Is.EqualTo(36f).Within(3f));
         }
 
         // GREEN_ON_BASE(characterization): the base puts the resting classes back. Drop CancelPending's LetGoOfValues call and
