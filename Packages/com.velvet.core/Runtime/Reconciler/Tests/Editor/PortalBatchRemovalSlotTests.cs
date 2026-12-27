@@ -15,7 +15,7 @@ namespace Velvet.Tests
     {
         private const int Portals = 6;
 
-        // The rows each Portal's component mounts with. Portals reversed in the tree each hold one: where two hold none at
+        // The rows each Portal's component mounts with. Portals reversed in the tree each hold a row: where two hold none at
         // the same slot, their order on the target follows the tree instead.
         private static readonly int[] WithEmpty = { 2, 0, 1, 3, 0, 1 };
         private static readonly int[] NoneEmpty = { 2, 1, 1, 3, 1, 1 };
