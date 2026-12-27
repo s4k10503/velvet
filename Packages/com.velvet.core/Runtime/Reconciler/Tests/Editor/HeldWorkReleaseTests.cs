@@ -1706,6 +1706,7 @@ namespace Velvet.Tests
             var body = typeof(FiberVirtualListController).GetMethod(
                 "UpdateVisibleRangeWork", BindingFlags.Instance | BindingFlags.NonPublic)!;
             LogAssert.Expect(LogType.Assert, "A VirtualList range ran with no entry on the stack.");
+            LogAssert.Expect(LogType.Assert, "A layout commit ran with no entry on the stack.");
 
             // Act
             TestDelegate act = () => body.Invoke(controller, new object[] { 2500f, 200f });

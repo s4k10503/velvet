@@ -603,6 +603,49 @@ namespace Velvet.Tests
                 Is.EqualTo((true, false)));
         }
 
+        // Whether the control's box, or the text in it, holds a background or a class of the payloads below.
+        private static bool HoldsPayload(VisualElement field)
+        {
+            var box = Box(field);
+            var text = box.Q<TextElement>();
+            return box.style.backgroundColor.keyword != StyleKeyword.Null || box.ClassListContains("bg-red-500")
+                || text.ClassListContains("text-ellipsis") || text.ClassListContains("overflow-hidden");
+        }
+
+        [TestCase("data-[state=open]:bg-[#ff0000]", false)]
+        [TestCase("aria-[busy=true]:bg-[#ff0000]", false)]
+        [TestCase("first:bg-[#ff0000]", false)]
+        [TestCase("has-[.unity-text-element]:bg-[#ff0000]", false)]
+        [TestCase("supports-[display:flex]:bg-[#ff0000]", false)]
+        [TestCase("data-[state=open]:bg-red-500", false)]
+        [TestCase("data-[state=open]:text-ellipsis", false)]
+        [TestCase("data-[state=open]:bg-[#ff0000]", true)]
+        public void Given_APayloadTheControlDecides_When_TheFieldIsUnmountedWithItOn_Then_ItsInputBoxLetsGoOfIt(
+            string className, bool dropdown)
+        {
+            // Arrange
+            using var scope = new ReconcilerScope();
+            var data = new Dictionary<string, string> { ["state"] = "open" };
+            var aria = new Dictionary<string, string> { ["busy"] = "true" };
+            var tree = new VNode[]
+            {
+                V.Div(children: new VNode[]
+                {
+                    dropdown ? V.DropdownField(className: className, data: data, aria: aria)
+                        : V.TextField(className: className, data: data, aria: aria),
+                }),
+            };
+            scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), tree);
+            var field = scope.Root[0][0];
+            var mounted = HoldsPayload(field);
+
+            // Act
+            scope.Reconciler.Reconcile(scope.Root, tree, new VNode[] { V.Div() });
+
+            // Assert
+            Assert.That(mounted + " " + HoldsPayload(field), Is.EqualTo("True False"));
+        }
+
         #endregion
 
         #region Paint families

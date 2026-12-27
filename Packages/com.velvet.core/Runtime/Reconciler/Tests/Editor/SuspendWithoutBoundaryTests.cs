@@ -57,6 +57,7 @@ namespace Velvet.Tests
             s_outerFiber = null;
             s_innerSetOwn = default;
             s_outerSetTick = default;
+            s_outerStart = default;
             s_innerMemoized = false;
             s_unmemoizedChildRenders = 0;
             s_innerShowsLabel = false;
@@ -66,7 +67,6 @@ namespace Velvet.Tests
             s_innerHandleCreates = 0;
             s_ownerEffectSeen.Clear();
             s_firstMountSetups = 0;
-            s_parentFiber = null;
             s_pageSetId = default;
             s_otherSource = null;
             s_readerSetOwn = default;
@@ -77,6 +77,9 @@ namespace Velvet.Tests
             s_selfSetOwn = default;
             s_tickedSetKey = default;
             s_ownKeyRenders = 0;
+            s_wholeSetTick = default;
+            s_wholeInitialTick = 0;
+            s_wholeSiblingSetups = 0;
             s_ownKeySetOther = default;
             s_tickedSetTick = default;
             s_showSetShow = default;
@@ -554,26 +557,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AParentPassRetriedAfterItsChildSuspended_When_TheRetryHasRendered_Then_TheParentIsNoLongerMarkedSuspended()
-        {
-            // Arrange
-            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
-            using var mounted = V.Mount(_root, V.Component(KeyedParentRender, key: "parent"));
-            s_parentSetKey.Invoke(1);
-            mounted.FlushStateForTest();
-            var markedWhileSuspended = MarkedSuspended(s_parentFiber);
-
-            // Act
-            s_source.TrySetResult(5);
-            mounted.FlushStateForTest();
-
-            // Assert — the retried output is folded in, since a mark that never went up reads false as well
-            Assert.That((markedWhileSuspended, Texts(), MarkedSuspended(s_parentFiber)),
-                Is.EqualTo((true, "child:5|parent:1", false)),
-                "The retry takes down the mark that routed the resolve to the parent's pass");
-        }
-
-        [Test]
         public void Given_AChildPassAndThenItsParentsPassSuspendedOnOneResource_When_TheResourceResolves_Then_TheParentsPassIsRetried()
         {
             // Arrange — the child's own update suspends first, then the parent's pass reaches the same child and
@@ -878,16 +861,16 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AnUpdateThatSuspendedBelowAMemoizedComponent_When_ThatComponentRendersAloneBeforeTheResolve_Then_ItRendersWithThePropsItLastCommitted()
+        public void Given_ATransitionThatSuspendedBelowAMemoizedComponent_When_ThatComponentRendersAloneBeforeTheResolve_Then_ItRendersWithThePropsItLastCommitted()
         {
             // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             s_innerShowsLabel = true;
             using var mounted = V.Mount(_root, V.Component(OuterMemoizedChainRender, key: "outer"));
-            s_outerSetTick.Invoke(1);
-            FiberWorkLoop.FlushState(s_outerFiber);
+            s_outerStart.Invoke(() => s_outerSetTick.Invoke(1));
+            mounted.FlushStateForTest();
 
-            // Act — the component's own update, with the resource still pending
+            // Act — the component's own urgent update, which leaves the suspended transition waiting
             s_innerSetOwn.Invoke(1);
             mounted.FlushStateForTest();
 
@@ -952,7 +935,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base bails the memoized component on its equal props. Drop the
-        // RendersSuspendedLane term of ComponentRegistry.OwesRender and the component renders again.
+        // WaitsForATransition term of ComponentRegistry.OwesRender and the component renders again.
         [Test]
         public void Given_AMemoizedComponentWhoseTransitionSuspendedWithNoBoundary_When_ItsParentUpdatesUrgently_Then_ItDoesNotRender()
         {
@@ -1047,7 +1030,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_APassSuspendedOnOneReadAndAnotherComponentsOwnPassSuspended_When_TheOtherResourceResolves_Then_TheFirstPassIsNotRetried()
+        public void Given_APassSuspendedOnOneReadAndAnotherComponentsOwnPassSuspended_When_TheOtherResourceResolves_Then_NothingCommitsAheadOfTheFirstRead()
         {
             // Arrange — the reader's own pass suspends first, then the outer pass suspends on the other read ahead
             // of it
@@ -1055,18 +1038,18 @@ namespace Velvet.Tests
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             using var mounted = V.Mount(_root, V.Component(TwoReadersRender, key: "two-readers"));
             s_readerSetOwn.Invoke(1);
-            FiberWorkLoop.FlushState(s_readerFiber);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
             s_outerSetTick.Invoke(1);
-            FiberWorkLoop.FlushState(s_outerFiber);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
             var rendersBefore = s_twoReadersRenders;
 
             // Act
             s_otherSource.TrySetResult(7);
-            mounted.FlushStateForTest();
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
 
-            // Assert — the reader's retry is folded in, since a resolve that retried nothing leaves the count too
-            Assert.That((s_twoReadersRenders - rendersBefore, Texts()), Is.EqualTo((0, "child:0|reader:7|outer:0")),
-                "A resolve retries the passes that suspended on the resolving component's read, not every one above it");
+            // Assert — the render count tells a retry that suspended again from a resolve that retried nothing
+            Assert.That($"{s_twoReadersRenders - rendersBefore} {Texts()}", Is.EqualTo("1 child:0|reader:0|outer:0"),
+                "Both updates render together, so neither commits while one of them still waits");
         }
 
         [Test]
@@ -1114,7 +1097,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_APortalWhoseChildSuspendsAheadOfAnotherOnTheSameTarget_When_TheMountingPassEnds_Then_TheOtherPortalHasMounted()
+        public void Given_APortalWhoseChildSuspendsAheadOfAnotherOnTheSameTarget_When_TheMountingPassEnds_Then_TheTargetHoldsNeither()
         {
             // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
@@ -1127,14 +1110,15 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(NamesOf(s_portalTarget), Is.EqualTo("second-a"),
-                "The suspended Portal holds nothing, and the one queued behind it mounts as it would have");
+            Assert.That(NamesOf(s_portalTarget), Is.Empty,
+                "A render that suspends with no boundary commits nothing, the Portal beside the suspended one included");
         }
 
+        // GREEN_ON_BASE(characterization): the base ends in the same order, from a target that already held the second row.
         [Test]
         public void Given_APortalWhoseChildSuspendsAheadOfAnotherOnTheSameTarget_When_TheResourceResolves_Then_TheRetryMountsThePortalsOwnRowsAheadOfTheOthers()
         {
-            // Arrange — the other Portal's row sits where the suspended one's range starts
+            // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             s_portalTarget = new VisualElement { name = "portal-target" };
             using var mounted = V.Mount(_root, V.Component(TwoPortalsHostRender, key: "two-portals-host"));
@@ -1148,7 +1132,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(NamesOf(s_portalTarget), Is.EqualTo("first-a|child:5|second-a"),
-                "The retry builds the first Portal's rows rather than patching them onto the row of the one beside it");
+                "The retry mounts both Portals, each in the place its render gives it");
         }
 
         [Test]
@@ -1282,7 +1266,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_APortalWhoseChildSuspendsInAHostElementItCreates_When_TheFirstResourceResolvesAndTheRetrySuspendsAgain_Then_OnlyTheLatestAttemptsReaderIsRegistered()
+        public void Given_APortalWhoseChildSuspendsAgainInAHostElementItCreates_When_TheSecondResourceResolves_Then_TheAttemptGivenUpRegisteredNoneAndOneReaderIsRegistered()
         {
             // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
@@ -1294,13 +1278,17 @@ namespace Velvet.Tests
             _root.Add(s_portalTarget);
             s_portalHostSetShown.Invoke(true);
             mounted.FlushStateForTest();
+            s_sourceA.TrySetResult(5);
+            mounted.FlushStateForTest();
+            var whileSuspended = RegisteredFibersMountedOnElementsNamed(mounted, "second-a", "reader");
 
             // Act
-            s_sourceA.TrySetResult(5);
+            s_sourceB.TrySetResult(7);
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(RegisteredFibersMountedOnElementsNamed(mounted, "second-a", "reader"), Is.EqualTo(1),
+            Assert.That(whileSuspended == 0 ? RegisteredFibersMountedOnElementsNamed(mounted, "second-a", "reader") : -1,
+                Is.EqualTo(1),
                 "Each attempt creates the host element again, so the fiber of the attempt whose read resolved is released with it");
         }
 
@@ -1328,7 +1316,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AComponentAboveTheReaderInTheHostElement_When_TheFirstResourceResolvesAndTheRetrySuspendsAgain_Then_OnlyTheLatestAttemptsComponentIsRegistered()
+        public void Given_AComponentAboveAReaderThatSuspendsAgainInTheHostElement_When_TheSecondResourceResolves_Then_TheAttemptGivenUpRegisteredNoneAndOneComponentIsRegistered()
         {
             // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
@@ -1340,30 +1328,29 @@ namespace Velvet.Tests
             _root.Add(s_portalTarget);
             s_portalHostSetShown.Invoke(true);
             mounted.FlushStateForTest();
+            s_sourceA.TrySetResult(5);
+            mounted.FlushStateForTest();
+            var whileSuspended = RegisteredFibersMountedOnElementsNamed(mounted, "second-a", "wrapper");
 
             // Act
-            s_sourceA.TrySetResult(5);
+            s_sourceB.TrySetResult(7);
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.That(RegisteredFibersMountedOnElementsNamed(mounted, "second-a", "wrapper"), Is.EqualTo(1),
+            Assert.That(whileSuspended == 0 ? RegisteredFibersMountedOnElementsNamed(mounted, "second-a", "wrapper") : -1,
+                Is.EqualTo(1),
                 "The reader mounts under an element the component creates, so the component is reached through its parent chain and released with the reader");
         }
 
+        // GREEN_ON_BASE(characterization): the base ends with each row once and the child in the target as well.
         [Test]
-        public void Given_AParkedPassWhoseMountedPortalChildSuspendsWithNoBoundary_When_TheResourceResolves_Then_TheHostHoldsEachRowOnceAndThePortalHoldsTheChild()
+        public void Given_ATimeSlicedPassWhoseLaterSliceSuspendsInAPortal_When_TheResourceResolves_Then_TheHostHoldsEachRowOnceAndThePortalHoldsTheChild()
         {
-            // Arrange — the budget runs out after the Portal row, so the pass parks with the rows behind it unplaced
-            // while the drain at its end mounts the Portal
+            // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
-            s_portalTarget = new VisualElement { name = "portal-target" };
-            s_sourceA = new VelvetTaskCompletionSource<int>();
-            using var mounted = V.Mount(_root, V.Component(ParkedListRender, key: "parked-list"));
-            var fiber = s_parkedListFiber;
-            s_parkedRowCount = 41;
-            fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
-            fiber.FlushStateWithTinyBudgetForTest();
-            var parked = fiber.HasPendingReconcileWorkForTest();
+            var (mounted, fiber) = MountOneRowAndParkFortyOneAroundAPortal();
+            ResumeUntilThePortalsChildReads(fiber);
+            var suspended = s_parkedReads == 1;
 
             // Act
             s_sourceA.TrySetResult(5);
@@ -1371,60 +1358,65 @@ namespace Velvet.Tests
             fiber.DrainTimeSlicedReconcileForTest();
 
             // Assert
-            Assert.That((parked, _root.childCount, NamesOf(s_portalTarget)), Is.EqualTo((true, 41, "child:5")),
-                "The retry diffs from the tree whose rows the parked pass placed and resumes, rather than placing them again");
+            Assert.That(suspended ? $"{_root.childCount} rows, {NamesOf(s_portalTarget)}" : null, Is.EqualTo("41 rows, child:5"),
+                "The retry renders every row again, the pass given up having placed none");
+            mounted.Dispose();
         }
 
         [Test]
-        public void Given_ATimeSlicedPassWhoseLaterSliceParksAndThenSuspendsInThePortalDrain_When_TheSliceEnds_Then_TheParkedPassStillHoldsItsBaseline()
+        public void Given_ATimeSlicedPassWhoseLaterSliceSuspendsInAPortal_When_TheSliceEnds_Then_NoRowItRenderedIsShown()
         {
-            // Arrange — the Portal is the twenty-first row, so a slice that has placed it parks with rows behind it
+            // Arrange — the Portal is the twenty-first row, so the slices ahead of it have rendered rows
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            var (mounted, fiber) = MountOneRowAndParkFortyOneAroundAPortal();
+
+            // Act
+            ResumeUntilThePortalsChildReads(fiber);
+
+            // Assert — a count no case expects where the reader never rendered
+            Assert.That(s_parkedReads == 1 ? _root.childCount : -1, Is.EqualTo(1),
+                "A render that suspends with no boundary commits nothing, the rows of its earlier slices included");
+            mounted.Dispose();
+        }
+
+        [Test]
+        public void Given_ATimeSlicedPassGivenUpInAPortal_When_AResumeStillScheduledRuns_Then_NoRowItRenderedIsShown()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            var (mounted, fiber) = MountOneRowAndParkFortyOneAroundAPortal();
+            ResumeUntilThePortalsChildReads(fiber);
+
+            // Act
+            FiberWorkLoop.ContinueReconcile(fiber);
+
+            // Assert — a count no case expects where the reader never rendered
+            Assert.That(s_parkedReads == 1 ? _root.childCount : -1, Is.EqualTo(1),
+                "The resume has nothing to go on with until the read settles");
+            mounted.Dispose();
+        }
+
+        private (MountedTree Mounted, ComponentFiber Fiber) MountOneRowAndParkFortyOneAroundAPortal()
+        {
             s_portalTarget = new VisualElement { name = "portal-target" };
             s_sourceA = new VelvetTaskCompletionSource<int>();
             s_parkedRowCount = 1;
             s_parkedPortalAt = -1;
-            using var mounted = V.Mount(_root, V.Component(ParkedListRender, key: "parked-list"));
+            var mounted = V.Mount(_root, V.Component(ParkedListRender, key: "parked-list"));
             var fiber = s_parkedListFiber;
             s_parkedRowCount = 41;
             s_parkedPortalAt = 20;
             fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             fiber.FlushStateWithTinyBudgetForTest();
+            return (mounted, fiber);
+        }
 
-            // Act — resumes until the slice whose drain mounted the Portal's reader
+        private static void ResumeUntilThePortalsChildReads(ComponentFiber fiber)
+        {
             for (var slices = 0; slices < 100 && fiber.HasPendingReconcileWorkForTest() && s_parkedReads == 0; slices++)
             {
                 FiberWorkLoop.ContinueReconcile(fiber);
             }
-
-            // Assert
-            Assert.That((fiber.HasPendingReconcileWorkForTest(), fiber.PendingOldTree != null), Is.EqualTo((true, true)),
-                "The rows the parked pass has yet to place diff against its baseline, which is not returned to the pool while they wait");
-        }
-
-        [Test]
-        public void Given_AParkedPassTheSuspendedPortalDrainAbandoned_When_ItsScheduledResumeRuns_Then_ItPlacesNoRow()
-        {
-            // Arrange
-            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
-            s_portalTarget = new VisualElement { name = "portal-target" };
-            s_sourceA = new VelvetTaskCompletionSource<int>();
-            s_parkedRowCount = 1;
-            s_parkedPortalAt = -1;
-            using var mounted = V.Mount(_root, V.Component(ParkedListRender, key: "parked-list"));
-            var fiber = s_parkedListFiber;
-            s_parkedRowCount = 41;
-            s_parkedPortalAt = 0;
-            fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
-            fiber.FlushStateWithTinyBudgetForTest();
-            var rowsBefore = _root.childCount;
-
-            // Act
-            FiberWorkLoop.ContinueReconcile(fiber);
-
-            // Assert
-            Assert.That(_root.childCount - rowsBefore, Is.EqualTo(0),
-                "A pass that suspended commits nothing more until its retry, and the resume would place rows of a tree no commit has reached");
         }
 
         // GREEN_ON_BASE(characterization): the merge base already shows the fallback when a Suspense is above the host.
@@ -1822,15 +1814,96 @@ namespace Velvet.Tests
         private static VelvetTaskCompletionSource<int> s_source;
         private static StateUpdater<int> s_setOwn;
         private static StateUpdater<int> s_parentSetKey;
-        private static ComponentFiber s_parentFiber;
-
-        // Read by name so this file still builds on a tree without the property, where the case fails instead.
-        private static bool MarkedSuspended(ComponentFiber fiber)
-            => typeof(ComponentFiber).GetProperty("SuspendedOn",
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                ?.GetValue(fiber) != null;
 
         private string Texts() => string.Join("|", _root.Query<Label>().ToList().Select(label => label.text));
+
+        [Test]
+        public void Given_AnUpdateThatMountsASiblingBesideAReaderThatSuspendsWithNoBoundary_When_ItHasRendered_Then_NothingOfItShows()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            using var mounted = V.Mount(_root, V.Component(WholeHostRender, key: "host"));
+
+            // Act
+            s_wholeSetTick.Invoke(1);
+            mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
+
+            // Assert
+            Assert.That($"{Texts()} effects={s_wholeSiblingSetups}", Is.EqualTo("host:0|read:0 effects=0"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base shows nothing of a first mount that suspends either.
+        [Test]
+        public void Given_AFirstMountWhoseReaderSuspendsWithNoBoundary_When_ItHasRendered_Then_NothingOfItShows()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            s_wholeInitialTick = 1;
+
+            // Act
+            using var mounted = V.Mount(_root, V.Component(WholeHostRender, key: "host"));
+            mounted.FlushEffectsForTest();
+
+            // Assert
+            Assert.That($"{Texts()} effects={s_wholeSiblingSetups}", Is.EqualTo(" effects=0"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base ends in the same tree, having shown part of it before the read settled.
+        [Test]
+        public void Given_AnUpdateThatSuspendedWithNoBoundary_When_TheResourceResolves_Then_TheWholeOfItShows()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            using var mounted = V.Mount(_root, V.Component(WholeHostRender, key: "host"));
+            s_wholeSetTick.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Act
+            s_source.TrySetResult(5);
+            mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
+
+            // Assert
+            Assert.That($"{Texts()} effects={s_wholeSiblingSetups}", Is.EqualTo("host:1|sibling|read:5 effects=1"));
+        }
+
+        private static StateUpdater<int> s_wholeSetTick;
+        private static int s_wholeInitialTick;
+        private static int s_wholeSiblingSetups;
+
+        [Component]
+        private static VNode WholeHostRender()
+        {
+            var (tick, setTick) = Hooks.UseState(s_wholeInitialTick);
+            s_wholeSetTick = setTick;
+            return V.Div(children: new VNode[]
+            {
+                V.Label(text: "host:" + tick),
+                tick == 0 ? null : V.Component(WholeSiblingRender, key: "sibling"),
+                V.Component(WholeReaderRender, tick, key: "reader"),
+            });
+        }
+
+        [Component]
+        private static VNode WholeSiblingRender()
+        {
+            Hooks.UseEffect((Func<Action>)(() =>
+            {
+                s_wholeSiblingSetups++;
+                return null;
+            }), Array.Empty<object>());
+            return V.Label(text: "sibling");
+        }
+
+        [Component]
+        private static VNode WholeReaderRender(int tick)
+        {
+            var value = Hooks.Use<int>(_ => tick == 0
+                ? VelvetTask.FromResult(0)
+                : (s_source = new VelvetTaskCompletionSource<int>()).Task, tick);
+            return V.Label(text: "read:" + value);
+        }
 
         // Memoized, so a pass above re-renders it only for being marked dirty.
         [Component(Memoize = true)]
@@ -1857,7 +1930,6 @@ namespace Velvet.Tests
         [Component]
         private static VNode KeyedParentRender()
         {
-            s_parentFiber = FiberAmbientStack.Current;
             var (key, setKey) = Hooks.UseState(0);
             s_parentSetKey = setKey;
             return V.Div(children: new VNode[]
@@ -1970,6 +2042,8 @@ namespace Velvet.Tests
         private static VNode OuterMemoizedChainRender()
         {
             s_outerFiber = FiberAmbientStack.Current;
+            var (_, start) = Hooks.UseTransition();
+            s_outerStart = start;
             var (tick, setTick) = Hooks.UseState(0);
             s_outerSetTick = setTick;
             return V.Div(children: new VNode[]
@@ -2012,6 +2086,7 @@ namespace Velvet.Tests
 
         // No props, so the outer pass bails on it unless an update of its own is owed. The reader below it suspends on
         // that state.
+        private static TransitionStarter s_outerStart;
         private static int s_innerPassiveSetups;
         private static readonly Ref<string> s_innerHandle = new();
         private static int s_innerHandleCreates;

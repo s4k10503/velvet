@@ -236,6 +236,8 @@ namespace Velvet.Tests
         private static Func<VNode> s_lateRow = LateRowRender;
         private static ComponentFiber s_resumeListFiber;
         private static StateUpdater<int> s_setSiblingDep;
+        private static StateUpdater<int> s_setRunnerDep;
+        private static Action<int> s_runnerEffect;
 
         // Keyed Divs at the top level, so the list's own reconcile takes the time-sliceable keyed path, with a first
         // row whose render outlasts a Transition slice's budget, so the drain's slice parks after it, and a last row
@@ -289,20 +291,50 @@ namespace Velvet.Tests
                 V.Component(EffectSiblingRender, key: "sibling"),
             });
 
-        [Test]
-        public void Given_APassiveEffectCommittedWhileATransitionPassIsParked_When_ThePassResumes_Then_TheEffectRunsBeforeTheResumedSliceRenders()
+        // A second root, whose commit leaves its passive effect pending while the first root's pass is parked.
+        [Component(Compiler = false)]
+        private static VNode EffectRunnerRender()
         {
-            // Arrange — the sibling commits on its own while the list's pass is parked
+            var (dep, setDep) = Hooks.UseState(0);
+            s_setRunnerDep = setDep;
+            Hooks.UseEffect(() =>
+            {
+                s_log.Add($"effect:d{dep}");
+                if (dep > 0) s_runnerEffect?.Invoke(dep);
+                return (Action)null;
+            }, new object[] { dep });
+            return V.Label(text: "runner");
+        }
+
+        private MountedTree ParkAListWithARunnersEffectPending(Func<VNode> host)
+        {
             s_resumeRowsShown = false;
             s_lateRow = LateRowRender;
-            _mounted = V.Mount(_root, V.Component(ResumeHostRender, key: "host"));
+            s_runnerEffect = null;
+            _mounted = V.Mount(_root, V.Component(host, key: "host"));
             _mounted.FlushEffectsForTest();
+            var runner = V.Mount(new VisualElement(), V.Component(EffectRunnerRender, key: "runner"));
+            runner.FlushEffectsForTest();
             s_resumeRowsShown = true;
             s_resumeListFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             _mounted.GetSchedulerForTest().DrainDelayedForTest();
-            s_setSiblingDep.Invoke(1);
-            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            s_setRunnerDep.Invoke(1);
+            runner.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
+            runner.GetSchedulerForTest().DrainImmediateForTest();
             s_log.Clear();
+            return runner;
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ResumeListHostRender()
+            => V.Div(children: new VNode[] { V.Component(ResumeListRender, key: "list") });
+
+        // GREEN_ON_BASE(characterization): the base runs the effect ahead of the resumed slice as well.
+        [Test]
+        public void Given_APassiveEffectPendingWhileATransitionPassIsParked_When_ThePassResumes_Then_TheEffectRunsBeforeTheResumedSliceRenders()
+        {
+            // Arrange
+            using var runner = ParkAListWithARunnersEffectPending(ResumeListHostRender);
 
             // Act
             s_resumeListFiber.DrainTimeSlicedReconcileForTest();
@@ -896,34 +928,63 @@ namespace Velvet.Tests
         }
 
         [Component(Compiler = false)]
-        private static VNode ResumeListWriterOtherHostRender()
+        private static VNode ResumeListOtherHostRender()
             => V.Div(children: new VNode[]
             {
                 V.Component(ResumeListRender, key: "list"),
-                V.Component(EffectWriterRender, key: "writer"),
                 V.Component(OtherRender, key: "other"),
             });
 
         [Test]
-        public void Given_AnEffectPendingAsAParkedPassResumes_When_ItSchedulesAnUpdate_Then_TheUpdateRendersBeforeTheResumedSlice()
+        public void Given_AnEffectPendingAsAParkedPassResumes_When_ItSchedulesAnUpdate_Then_TheUpdateRendersAfterThePassCompletes()
         {
-            // Arrange — the writer's effect is staged after the pass parks
-            s_resumeRowsShown = false;
-            s_lateRow = LateRowRender;
-            _mounted = V.Mount(_root, V.Component(ResumeListWriterOtherHostRender, key: "host"));
-            _mounted.FlushEffectsForTest();
-            s_resumeRowsShown = true;
-            s_resumeListFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
-            _mounted.GetSchedulerForTest().DrainDelayedForTest();
-            s_setWriterDep.Invoke(1);
-            _mounted.GetSchedulerForTest().DrainImmediateForTest();
-            s_log.Clear();
+            // Arrange
+            using var runner = ParkAListWithARunnersEffectPending(ResumeListOtherHostRender);
+            s_runnerEffect = dep => s_setOtherValue.Invoke(dep);
 
             // Act
             s_resumeListFiber.DrainTimeSlicedReconcileForTest();
 
             // Assert
-            Assert.That(s_log, Is.EqualTo(new[] { "effect:d1", "render:other:1", "render:late" }));
+            Assert.That(s_log, Is.EqualTo(new[] { "effect:d1", "render:late", "render:other:1" }));
+        }
+
+        private static Action s_startFromTheStarter;
+
+        [Component(Compiler = false)]
+        private static VNode StarterRender()
+        {
+            var (value, setValue) = Hooks.UseState(0);
+            var (pending, start) = Hooks.UseTransition();
+            s_startFromTheStarter = () => start.Invoke(() => setValue.Invoke(1));
+            s_log.Add($"render:starter:{pending}");
+            return V.Label(text: "starter");
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ResumeListStarterHostRender()
+            => V.Div(children: new VNode[]
+            {
+                V.Component(ResumeListRender, key: "list"),
+                V.Component(StarterRender, key: "starter"),
+            });
+
+        // GREEN_ON_BASE(characterization): the base rendered the starter's pending state ahead of the slice too. Making
+        // FiberBatchScheduler.FlushUpdatesQueuedAheadOfAResume do nothing reddens it.
+        [Test]
+        public void Given_AnEffectPendingAsAParkedPassResumes_When_ItStartsATransition_Then_ItsPendingRenderRunsBeforeTheListRenders()
+        {
+            // Arrange
+            using var runner = ParkAListWithARunnersEffectPending(ResumeListStarterHostRender);
+            s_runnerEffect = _ => s_startFromTheStarter();
+
+            // Act
+            s_resumeListFiber.DrainTimeSlicedReconcileForTest();
+            _mounted.GetSchedulerForTest().DrainDelayedForTest();
+
+            // Assert — what follows the effect; null where the list never rendered.
+            Assert.That(s_log.Count > 1 && s_log.Contains("render:late") ? s_log[1] : null,
+                Is.EqualTo("render:starter:True"));
         }
 
         [Component(Compiler = false)]

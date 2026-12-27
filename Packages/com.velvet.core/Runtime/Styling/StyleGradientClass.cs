@@ -431,6 +431,9 @@ namespace Velvet
 
         internal static bool IsActivatorToken(string cls) => !string.IsNullOrEmpty(cls) && MatchesActivatorPrefix(cls);
 
+        // Whether TryExtract reads cls as a shape, which it does not for an activator whose value it declines.
+        internal static bool IsReadableActivator(string cls) => TryReadActivator(cls, out _);
+
         // Resolves the gradient: last shape activator wins, last from/via/to colour and position each win.
         // Returns false when no from, via or to COLOR is given and the winning activator carries no stop
         // list (positions alone draw nothing), and a missing from/to colour defaults to the transparent

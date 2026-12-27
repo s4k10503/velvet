@@ -179,6 +179,8 @@ namespace Velvet
             // force a re-render below so RunImperativeHandleSlots adopts the new ref.
             var refChanged = !ReferenceEquals(existingFiber.ExternalRef, node.ExternalRef);
             var committed = FiberInputs.Of(existingFiber);
+            // Ahead of the writes, since a render given up takes them back from a fiber that bailed or threw too.
+            _ctx.Pass.Journal.RecordSubsumed(existingFiber, in committed);
             var renderedFromThisNode = ReferenceEquals(existingFiber.SourceNode, node);
             existingFiber.ExternalRef = node.ExternalRef;
             // V.Component<TProps> overload allocates a fresh closure each render that captures
@@ -215,7 +217,7 @@ namespace Velvet
             // A parked pass of the fiber's own renders a memoized component too, as it does a plain one. One reached after
             // a primary being hidden has suspended stays parked, for its resume (FiberWorkLoop.ContinueReconcile).
             var parked = existingFiber.Reconciler?.HasPendingWork == true && !_ctx.IsInHidingSuspensePrimary;
-            reusedAsIs = !(propsChanged || parked || refChanged || OwesRender(existingFiber, isMemoized));
+            reusedAsIs = !(propsChanged || parked || refChanged || OwesRender(existingFiber));
             // Rewritten even where the reconcile reaching the fiber names no Portal, which erases the stamp it
             // was given at creation. A reconcile of a fiber's own rows names the Portal they sit in
             // (FiberCommitWork.ReconcileRows), so an isolated re-render or a fallback swap inside a Portal keeps
@@ -255,9 +257,6 @@ namespace Velvet
                         committed.WriteTo(existingFiber);
                         throw;
                     }
-                    // After the render returned, so one that threw is not in the journal: the catch above puts its
-                    // inputs back itself.
-                    _ctx.Pass.Journal.RecordSubsumed(existingFiber, in committed);
                 }
             }
             else if (propsChanged || refChanged || existingFiber.RenderOwed)
@@ -269,17 +268,14 @@ namespace Velvet
             return existingFiber;
         }
 
-        // Work a reached fiber renders for whatever the comparison of its inputs said. A memoized one renders for a pass
-        // of its own that suspended and was given up, on a lane this pass renders, but not for a read a boundary shows
-        // its fallback for. A plain one has both in that comparison (FiberPendingWork.HasOwn).
-        private static bool OwesRender(ComponentFiber fiber, bool isMemoized)
-            => fiber.IsDirty || fiber.RenderOwed || isMemoized && fiber.SuspendedOn != null && RendersSuspendedLane(fiber);
+        // Work a reached fiber renders for whatever the comparison of its inputs said (FiberPendingWork.IsPendingItself).
+        private static bool OwesRender(ComponentFiber fiber)
+            => fiber.IsDirty && !WaitsForATransition(fiber) || fiber.RenderOwed || fiber.RenderCount == 0;
 
-        private static bool RendersSuspendedLane(ComponentFiber fiber)
-            => FiberLane.Renders(FiberWorkLoop.RenderLane,
-                fiber.SuspendedInTransition && !fiber.SuspendedUrgently
-                    ? FiberUpdatePriority.Transition
-                    : FiberUpdatePriority.Normal);
+        // React bails a component whose only pending lanes the render does not include.
+        private static bool WaitsForATransition(ComponentFiber fiber)
+            => fiber.RenderCount > 0 && fiber.LaneQueue.Count > 0
+                && !FiberLane.Renders(FiberWorkLoop.RenderLane, fiber.LaneQueue.Min);
 
         private ComponentFiber CreateAndMountFiber(ComponentNode node, object identity, in FiberMountSite site)
         {
@@ -295,6 +291,7 @@ namespace Velvet
             // rethrows, so a write placed after the try would not run for it.
             fiber.SourceNode = node;
             fiber.SourceTree = _ctx.CurrentFiberTree;
+            _ctx.CarriedReads.Claim(fiber.Parent, site.PositionKey, identity, fiber);
 
             try
             {
@@ -367,6 +364,16 @@ namespace Velvet
         private void RestampOwningPortal(ComponentFiber fiber, VisualElement? placeholder)
         {
             if (ReferenceEquals(fiber.OwningPortalPlaceholder, placeholder)) return;
+            if (ChildListWrites.Undoable) RestampOnDiscard(fiber, fiber.OwningPortalPlaceholder);
+            WriteOwningPortal(fiber, placeholder);
+        }
+
+        // The journal does not take the stamp back: written there it would leave _inlineFibersOfPortal behind.
+        private void RestampOnDiscard(ComponentFiber fiber, VisualElement? before)
+            => ChildListWrites.OnDiscard(() => WriteOwningPortal(fiber, before));
+
+        private void WriteOwningPortal(ComponentFiber fiber, VisualElement? placeholder)
+        {
             var indexed = _inlineFiberToKey.ContainsKey(fiber);
             if (indexed) RemoveFromOwningPortalIndex(fiber);
             fiber.OwningPortalPlaceholder = placeholder;
@@ -395,6 +402,7 @@ namespace Velvet
         private void RegisterFiber(in FiberMountSite site, object identity, ComponentFiber fiber)
         {
             var anchor = site.Anchor;
+            if (ChildListWrites.Undoable) _ctx.Pass.Mounted.Add(new MountedInPass(fiber, site.PositionKey, identity));
             // Written from the same source on both halves of GetOrCreate — see the carry half in
             // ReconcileExistingFiber for why one write cannot serve.
             fiber.OwningPortalPlaceholder = _ctx.CurrentPortalPlaceholder;
@@ -402,6 +410,8 @@ namespace Velvet
             {
                 var parentFiber = (ComponentFiber)anchor!;
                 AddInline(fiber, (parentFiber, site.PortalScope, site.MountPoint, site.PositionKey, identity));
+                // A discarded pass mounted it for nothing: none of its effects ran.
+                if (ChildListWrites.Undoable) DisposeOnDiscard(fiber);
             }
             else
             {
@@ -441,6 +451,28 @@ namespace Velvet
                 _parentToInlineFibers[key.parentFiber] = siblings;
             }
             siblings.Add(fiber);
+        }
+
+        // A Portal's children leave its staging container for the rows of its target that start at slotStart
+        // (ChildReconciler.PlacePortalMounts): what is registered under the one is registered under the other.
+        internal void Rehost(VisualElement staging, VisualElement target, int slotStart)
+        {
+            if (!_tenancies.Remove(staging, out var staged)) return;
+            if (!_tenancies.TryGetValue(target, out var tenancy))
+            {
+                _tenancies[target] = tenancy = new InlineTenancy(_ctx.Pass.Journal);
+            }
+            foreach (var fiber in staged.Fibers)
+            {
+                var key = _inlineFiberToKey[fiber];
+                _inlineInstances.Remove(key);
+                key.container = target;
+                _inlineInstances[key] = fiber;
+                _inlineFiberToKey[fiber] = key;
+                tenancy.Fibers.Add(fiber);
+                fiber.MountPoint = target;
+                fiber.MountSlotStart += slotStart;
+            }
         }
 
         private void RetainExplicitPositionKey(object? positionKey)
@@ -544,6 +576,7 @@ namespace Velvet
         {
             if (_inlineFiberToKey.TryGetValue(fiber, out var key))
             {
+                if (ChildListWrites.Undoable) UnhideOnDiscard(fiber, key);
                 RemoveFromOwningPortalIndex(fiber);
                 _inlineFiberToKey.Remove(fiber);
                 _inlineInstances.Remove(key);
@@ -568,10 +601,34 @@ namespace Velvet
             }
             if (_wrapperFiberInfo.TryGetValue(fiber, out var info))
             {
+                if (ChildListWrites.Undoable) UnhideOnDiscard(fiber, info);
                 _wrapperFiberInfo.Remove(fiber);
                 _wrapperIndex.Remove(info.wrapper);
             }
         }
+
+        // A walk that hid a fiber for a deletion, and was then discarded, deleted nothing.
+        // The tenancy goes back as the object it was: the pass journal keys its shifted rows by it.
+        private void UnhideOnDiscard(ComponentFiber fiber,
+            (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity) key)
+        {
+            InlineTenancy? before = null;
+            if (key.container != null) _tenancies.TryGetValue(key.container, out before);
+            ChildListWrites.OnDiscard(() =>
+            {
+                if (fiber.IsDisposed || _inlineFiberToKey.ContainsKey(fiber)) return;
+                if (before != null) _tenancies.TryAdd(key.container!, before);
+                AddInline(fiber, key);
+            });
+        }
+
+        private void UnhideOnDiscard(ComponentFiber fiber, (VisualElement wrapper, object identity) info)
+            => ChildListWrites.OnDiscard(() =>
+            {
+                if (fiber.IsDisposed || _wrapperFiberInfo.ContainsKey(fiber)) return;
+                _wrapperIndex[info.wrapper] = fiber;
+                _wrapperFiberInfo[fiber] = info;
+            });
 
         // Disposes an inline-mounted fiber identified by reference and removes its registry entry.
         // Called by HostCommitQueue.DisposeOrphans when a container's per-call old/new fiber-set diff detects
@@ -606,9 +663,15 @@ namespace Velvet
             DisposeTogether(doomed);
         }
 
+        // A component a walk mounted itself has nothing committed for a discard to put back, and goes at once.
         internal void DisposeAndRemove(ComponentFiber fiber)
         {
             if (fiber == null) return;
+            if (ChildListWrites.Undoable && !_ctx.Pass.Mounted.Exists(mounted => ReferenceEquals(mounted.Fiber, fiber)))
+            {
+                DisposeTogether(new List<ComponentFiber> { fiber });
+                return;
+            }
             if (ChildListWrites.IsApplying)
             {
                 _deferredDisposals.Add(fiber);
@@ -826,11 +889,37 @@ namespace Velvet
             DisposeTogether(snapshot);
         }
 
+        // What a discarded pass mounted and no element it created holds: a component mounted into an element that stays.
+        internal void DisposeMounts(List<MountedInPass> mounted)
+        {
+            foreach (var (fiber, _, _) in mounted)
+            {
+                if (!fiber.IsDisposed) DisposeFiberInternal(fiber);
+            }
+        }
+
+        private void DisposeOnDiscard(ComponentFiber fiber)
+            => ChildListWrites.OnDiscard(() =>
+            {
+                if (!fiber.IsDisposed) DisposeFiberInternal(fiber);
+            });
+
+        private void RecordDisposal(List<ComponentFiber> doomed)
+            => ChildListWrites.RecordWrite(() => DisposeTogether(doomed));
+
         // One deletion: begun on every fiber of it before the first is disposed (ComponentFiber.BeginDeletion). A
         // fiber disposed by an earlier one's cascade is skipped.
         internal void DisposeTogether(List<ComponentFiber> doomed)
         {
             ComponentFiber.BeginDeletion(doomed);
+            // A walk whose pass can still be discarded disposes nothing yet. The fibers leave the registry here, so
+            // no render after this decision pairs a node with one.
+            if (ChildListWrites.Undoable)
+            {
+                HideFibers(doomed);
+                RecordDisposal(doomed);
+                return;
+            }
             if (ChildListWrites.IsApplying)
             {
                 // Marked above, before any of them is disposed, as a synchronous disposal marks them; the

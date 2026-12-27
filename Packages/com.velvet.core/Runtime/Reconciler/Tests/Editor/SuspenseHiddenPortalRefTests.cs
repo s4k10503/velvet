@@ -81,6 +81,7 @@ namespace Velvet.Tests
             Assert.That(s_outerAttaches == 1 ? whileHidden : -1, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): only the message of the assertion changed.
         [Test]
         public void Given_APortalInsideAPortalChildMountedWhileItsPrimaryIsHidden_When_TheBoundaryReveals_Then_TheInnerRefAttachesOnlyThen()
         {
@@ -96,7 +97,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That((whileHidden, s_innerAttaches), Is.EqualTo((0, 1)),
-                "The inner portal drains in a later turn than the outer one, and its ref waits for the reveal too");
+                "The inner portal's ref waits for the reveal too");
         }
 
         // GREEN_ON_BASE(characterization): the base detaches an attached portal child's ref at the hide.

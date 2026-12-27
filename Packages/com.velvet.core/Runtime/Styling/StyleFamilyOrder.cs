@@ -269,9 +269,15 @@ namespace Velvet
             {
                 return 0;
             }
+            return GradientDeclarationCount(core) == 3 ? 1 : 2;
+        }
+
+        // How many declarations Tailwind counts for a gradient's shape utility.
+        internal static int GradientDeclarationCount(string core)
+        {
             var linear = core.StartsWith("bg-linear-", StringComparison.Ordinal)
                 || core.StartsWith("-bg-linear-", StringComparison.Ordinal);
-            return linear && !core.StartsWith("bg-linear-[", StringComparison.Ordinal) ? 1 : 2;
+            return linear && !core.StartsWith("bg-linear-[", StringComparison.Ordinal) ? 3 : 2;
         }
 
         // The text-effect tokens a resolver folds (transform, decoration, wrapping, leading, the named and slash sizes),
@@ -293,7 +299,6 @@ namespace Velvet
         private static bool IsZIndexToken(string core)
             => core.StartsWith("z-", StringComparison.Ordinal) || core.StartsWith("-z-", StringComparison.Ordinal);
 
-        private static bool IsBackgroundImageToken(string core)
-            => core.StartsWith("bg-[addr:", StringComparison.Ordinal);
+        private static bool IsBackgroundImageToken(string core) => StyleBackgroundImageResolver.IsImageToken(core);
     }
 }

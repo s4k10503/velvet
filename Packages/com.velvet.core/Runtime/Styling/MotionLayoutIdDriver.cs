@@ -822,7 +822,7 @@ namespace Velvet
             {
                 restored.Rotate = handed ? LayoutIdLook.DeclaredRotate(element, projection).angle.ToDegrees() : projection.RotateCarry.Value;
             }
-            if (ctx.CurrentPass != null && (restored.Translate != null || restored.Scale != null || restored.Rotate != null))
+            if ((ctx.CurrentPass != null || ChildListWrites.IsApplying) && (restored.Translate != null || restored.Scale != null || restored.Rotate != null))
             {
                 ctx.LayoutIdRestored[element] = restored;
             }

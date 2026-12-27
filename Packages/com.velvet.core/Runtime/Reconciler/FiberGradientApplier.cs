@@ -24,10 +24,16 @@ namespace Velvet
             {
                 return;
             }
-            var binding = GradientBackground.Bind(element, spec);
+            var binding = GradientBackground.Bind(element, spec, KeyOf(element));
             _ctx.GradientBackgrounds[element] = binding;
             SyncMeasuredPoll(element, binding, classNames, measured);
         }
+
+        // The key of the shape utility a variant applied, which TryExtract takes over the element's own.
+        private long KeyOf(VisualElement element)
+            => _ctx.VariantGateClasses.TryGetValue(element, out var state)
+                ? state.StrongestKey(static cls => StyleGradientClass.IsReadableActivator(cls))
+                : StyleLayerPriority.Base;
 
         // Reads the classes again on the element once a length they hold measures has moved (its font, the
         // panel), and binds what they come to there.
@@ -45,10 +51,10 @@ namespace Velvet
                     }
                 });
 
-        // Patch-time reconciliation of an element's gradient against its new class list: re-apply on a changed spec, attach a newly-gradiented element, clear one
+        // Patch-time reconciliation of an element's gradient against its new class list: re-apply on a changed spec or rank, attach a newly-gradiented element, clear one
         // whose gradient classes were removed, or the steady state (spec unchanged), which skips the re-bake
-        // and only re-syncs the sizing to whether a StyleOverrides.BackgroundImage shows over the bake (the
-        // image itself is ranked by StyleArbitraryValueResolver, so DiffStyles cannot leave it stale).
+        // and only re-syncs the sizing to whether another image shows over the bake (the images are ranked by
+        // StyleArbitraryValueResolver, so DiffStyles cannot leave the one showing stale).
         internal void ApplyGradientOnPatch(VisualElement element, string[] classNames)
         {
             var bound = _ctx.GradientBackgrounds.TryGetValue(element, out var current);
@@ -61,19 +67,21 @@ namespace Velvet
             {
                 if (bound)
                 {
-                    ClearStraightGradient(element, classNames);
+                    GradientBackground.Clear(element);
                     GradientBackground.Detach(element, current!);
                     _ctx.GradientBackgrounds.Remove(element);
                 }
                 return;
             }
+            var key = KeyOf(element);
             if (!bound)
             {
-                current = GradientBackground.Bind(element, spec);
+                current = GradientBackground.Bind(element, spec, key);
                 _ctx.GradientBackgrounds[element] = current;
             }
-            else if (!current!.Spec.Equals(spec))
+            else if (!current!.Spec.Equals(spec) || current.Key != key)
             {
+                current.Key = key;
                 GradientBackground.Rebind(element, current, spec);
             }
             else
@@ -83,22 +91,6 @@ namespace Velvet
             // A new poll for this pass's classes: the one before held the classes it was started with.
             StyleRelativeLengths.SyncPoll(ref current.Poll, element, false, () => { });
             SyncMeasuredPoll(element, current, classNames, measured);
-        }
-
-        // Clears the straight gradient background-image, but only nulls the image when no className-driven
-        // image (bg-[addr:…]) owns it — that resolver writes the SAME inline property, so an unconditional
-        // clear would wipe an image it applied earlier in this same patch (or one it left from a prior
-        // render and did not re-apply). The backgroundSize the gradient set is reset either way.
-        private static void ClearStraightGradient(VisualElement element, string[] classNames)
-        {
-            if (StyleBackgroundImageResolver.HasBackgroundImageClass(classNames))
-            {
-                GradientBackground.ClearSizeOnly(element);
-            }
-            else
-            {
-                GradientBackground.Clear(element);
-            }
         }
     }
 }

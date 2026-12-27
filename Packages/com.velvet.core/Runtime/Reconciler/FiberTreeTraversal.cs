@@ -69,7 +69,11 @@ namespace Velvet
                     // (reliably prevents double firing).
                     fiber.LastForceRenderGeneration = propagationGeneration;
                 }
+                var journal = fiber.Reconciler?.Context.Pass.Journal;
+                var pending = fiber.IsDirty && journal?.IsContextMarked(fiber) != true;
+                journal?.RecordLanes(fiber);
                 fiber.RequestRenderForContextHandler?.Invoke(fiber);
+                if (!pending) journal?.RecordContextMark(fiber);
             });
         }
     }

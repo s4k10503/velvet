@@ -136,7 +136,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ASliceThatParkedAfterOneRow_When_TheResumedSliceCreatesTheRest_Then_EachSeesTheRowsTheParkedSliceApplied()
+        public void Given_ASliceThatParkedAfterOneRow_When_TheResumedSliceCreatesTheRest_Then_NoneSeesARowOfThePass()
         {
             // Arrange
             var seen = new List<int>();
@@ -149,7 +149,7 @@ namespace Velvet.Tests
             _reconciler.ContinueReconcile(frameBudgetMs: 10000);
 
             // Assert
-            Assert.That(string.Join(",", seen), Is.EqualTo("0,1,1,1"));
+            Assert.That(string.Join(",", seen), Is.EqualTo("0,0,0,0"));
         }
 
         // GREEN_ON_BASE(refactor): the base inserts the replaced row at once, so the index the clip-path pass reads is

@@ -32,9 +32,8 @@ namespace Velvet
         }
     }
 
-    // What a fiber held in its previous and pending old trees and its Portal stamp.
-    internal readonly record struct FiberTrees(
-        VNode?[]? Previous, VNode?[]? PendingOld, UnityEngine.UIElements.VisualElement? OwningPortal);
+    // What a fiber held in its previous and pending old trees.
+    internal readonly record struct FiberTrees(VNode?[]? Previous, VNode?[]? PendingOld);
 
     // What a fiber held in the Suspense and offscreen marks, the fallback flags, the output a reconcile is writing,
     // the presence it sits in, the discarded-mount flag and the marks of work waiting. Kept as a unit, as FiberInputs
@@ -52,10 +51,7 @@ namespace Velvet
         internal ReconcilerContext.PresenceBoundaryState? EnclosingPresence { get; init; }
         internal string? EnclosingPresenceKey { get; init; }
         internal bool MountDiscarded { get; init; }
-        internal bool ParkedPassSuspended { get; init; }
         internal bool PendingWorkBelow { get; init; }
-        internal bool SuspendedInTransition { get; init; }
-        internal bool SuspendedUrgently { get; init; }
 
         internal static FiberBoundaryState Of(ComponentFiber fiber) => new()
         {
@@ -70,10 +66,7 @@ namespace Velvet
             EnclosingPresence = fiber.EnclosingPresence,
             EnclosingPresenceKey = fiber.EnclosingPresenceKey,
             MountDiscarded = fiber.MountDiscarded,
-            ParkedPassSuspended = fiber.ParkedPassSuspended,
             PendingWorkBelow = fiber.PendingWorkBelow,
-            SuspendedInTransition = fiber.SuspendedInTransition,
-            SuspendedUrgently = fiber.SuspendedUrgently,
         };
 
         internal void WriteTo(ComponentFiber fiber)
@@ -89,11 +82,16 @@ namespace Velvet
             fiber.EnclosingPresence = EnclosingPresence;
             fiber.EnclosingPresenceKey = EnclosingPresenceKey;
             fiber.MountDiscarded = MountDiscarded;
-            fiber.ParkedPassSuspended = ParkedPassSuspended;
             fiber.PendingWorkBelow = PendingWorkBelow;
-            fiber.SuspendedInTransition = SuspendedInTransition;
-            fiber.SuspendedUrgently = SuspendedUrgently;
         }
+    }
+
+    // The work a fiber had waiting before a pass took it.
+    internal readonly record struct FiberLanesBefore(
+        FiberLaneSet Queue, bool IsDirty, long TransitionPendingSince, SuspenseRetry SuspenseRetry)
+    {
+        internal static FiberLanesBefore Of(ComponentFiber fiber) => new(
+            fiber.LaneQueue, fiber.IsDirty, fiber.Lanes?.TransitionPendingSince ?? 0, fiber.SuspenseRetry);
     }
 
     // An inline fiber a pass rendered in place, with what it held before the render.
@@ -115,17 +113,32 @@ namespace Velvet
         private int _indexed;
         private readonly List<SubsumedRender> _subsumed = new();
         // What each fiber and tenancy held before the pass first wrote it. The write sites are the setters of
-        // ComponentFiber.MountSlotStart, MountSlotCount, PreviousTree, PendingOldTree, OwningPortalPlaceholder and
+        // ComponentFiber.MountSlotStart, MountSlotCount, PreviousTree, PendingOldTree and
         // the members of FiberBoundaryState, and of InlineTenancy.ShiftedRows, so a new write site of one of those
         // members is journaled with the rest; a new member is not. Rollback reads them, Abandon does not, and Close
         // discards them.
         private readonly Dictionary<ComponentFiber, (int Start, int Count)> _slots = new();
         private readonly Dictionary<InlineTenancy, int> _shiftedRows = new();
-        // The trees and the Portal stamp of a fiber are kept together: a write to any of the three records all of them.
+        // The two trees of a fiber are kept together: a write to either records both.
         private readonly Dictionary<ComponentFiber, FiberTrees> _trees = new();
         private readonly Dictionary<ComponentFiber, FiberBoundaryState> _boundaries = new();
+        private readonly HashSet<ComponentFiber> _renders = new();
+        private readonly HashSet<ComponentFiber> _transitionRenders = new();
+        private readonly Dictionary<ComponentFiber, FiberLanesBefore> _lanes = new();
+        private readonly Dictionary<ComponentFiber, Action> _catches = new();
+        private readonly List<(ComponentFiber Boundary, (Exception Error, ErrorInfo Info) Caught)> _suspendedCatches = new();
+        // The fibers with nothing pending but what a context value the pass rendered asked of them, which goes with it.
+        private readonly HashSet<ComponentFiber> _contextMarks = new();
+        // What a component's body did that is neither hook state nor an op: what to run where the pass is kept, and what
+        // to run where it is given up.
+        private readonly List<(Action? Kept, Action? GivenUp)> _bodyWrites = new();
+        // The first report of a catch a held journal can take back (ReconcilerContext.PendingCaughtErrorReports).
+        private long _firstCatch;
         private ComponentFiber? _owner;
         private bool _held;
+        // Set for a pass that parked: its later slices record with no owner, since discarding the pass takes back
+        // every segment of it.
+        private bool _parked;
         // Where the open segment's renders start in _hooks and _subsumed, which Abandon takes back to.
         private int _hooksAtSegment;
         private int _subsumedAtSegment;
@@ -133,6 +146,10 @@ namespace Velvet
         internal bool IsOpen => _owner != null;
 
         internal bool IsHeld => _held;
+
+        internal bool Records => _owner != null || _parked;
+
+        internal void NotePark() => _parked = true;
 
         // Returns whether this call opened the journal, or a segment of a held one, which makes the caller its owner.
         internal bool TryOpen(ComponentFiber owner)
@@ -145,9 +162,11 @@ namespace Velvet
         }
 
         // A journal something already owns is left to it.
-        internal void Hold()
+        internal void Hold(long nextCaughtErrorSequence)
         {
-            if (_owner == null) _held = true;
+            if (_owner != null || _held) return;
+            _held = true;
+            _firstCatch = nextCaughtErrorSequence;
         }
 
         // A held journal keeps what the segment recorded for Close.
@@ -181,43 +200,106 @@ namespace Velvet
             _indexed = 0;
         }
 
-        // Called once the render has returned, so a render that threw is not in the journal: the catch that saw
-        // it writes its inputs back itself.
         internal void RecordSubsumed(ComponentFiber fiber, in FiberInputs before)
         {
-            if (_owner == null) return;
+            if (!Records) return;
             _subsumed.Add(new SubsumedRender(fiber, before));
         }
 
         // Called by the setters before the first write of a pass, so the entry is the value the pass found.
         internal void RecordSlots(ComponentFiber fiber)
         {
-            if (_owner == null) return;
+            if (!Records) return;
             if (!_slots.ContainsKey(fiber)) _slots.Add(fiber, (fiber.MountSlotStart, fiber.MountSlotCount));
         }
 
         internal void RecordTrees(ComponentFiber fiber)
         {
-            if (_owner == null) return;
-            if (!_trees.ContainsKey(fiber)) _trees.Add(fiber, new FiberTrees(fiber.PreviousTree, fiber.PendingOldTree, fiber.OwningPortalPlaceholder));
+            if (!Records) return;
+            if (!_trees.ContainsKey(fiber)) _trees.Add(fiber, new FiberTrees(fiber.PreviousTree, fiber.PendingOldTree));
         }
 
         internal void RecordBoundary(ComponentFiber fiber)
         {
-            if (_owner == null) return;
+            if (!Records) return;
             if (!_boundaries.ContainsKey(fiber)) _boundaries.Add(fiber, FiberBoundaryState.Of(fiber));
         }
 
         internal void RecordShiftedRows(InlineTenancy tenancy)
         {
-            if (_owner == null) return;
+            if (!Records) return;
             _shiftedRows.TryAdd(tenancy, tenancy.ShiftedRows);
         }
 
-        // Puts back what the pass wrote on the fiber side. Private until the drop that reads it lands; the pass-drop
-        // harness reaches it by reflection.
+        // Taken ahead of a fiber's first render of a pass that can be discarded.
+        internal void RecordRender(ComponentFiber fiber)
+        {
+            if (!Records) return;
+            if (_renders.Add(fiber)) fiber.KeepRender();
+            if (FiberWorkLoop.IsRenderingTransitionLane) _transitionRenders.Add(fiber);
+        }
+
+        // Whether the write is recorded; the caller makes it at once where it is not.
+        internal bool RecordBodyWrite(Action? kept, Action? givenUp)
+        {
+            if (!_held && !_parked) return false;
+            _bodyWrites.Add((kept, givenUp));
+            return true;
+        }
+
+        // Taken before a wave's render takes the lanes, which is ahead of the segment that render opens.
+        internal void RecordLanes(ComponentFiber fiber) => RecordLanes(fiber, FiberLanesBefore.Of(fiber));
+
+        internal void RecordLanes(ComponentFiber fiber, FiberLanesBefore before)
+        {
+            if (_held) _lanes.TryAdd(fiber, before);
+        }
+
+        internal void RecordContextMark(ComponentFiber fiber)
+        {
+            if (_held) _contextMarks.Add(fiber);
+        }
+
+        internal void ForgetContextMark(ComponentFiber fiber) => _contextMarks.Remove(fiber);
+
+        internal bool IsContextMarked(ComponentFiber fiber) => _contextMarks.Contains(fiber);
+
+        // A first render has no lane to take, and one a suspend gives up is asked for again as an update is.
+        internal void RecordFirstRender(ComponentFiber fiber)
+        {
+            var lanes = default(FiberLaneSet);
+            lanes.Add(FiberUpdatePriority.Normal);
+            _lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, TransitionPendingSince: 0, SuspenseRetry.None);
+        }
+
+        // Taken ahead of what a render or a catch of a boundary writes of what it caught.
+        internal void RecordCatch(ComponentFiber boundary)
+        {
+            if (!_held || _catches.ContainsKey(boundary)) return;
+            _catches.Add(boundary, boundary.CheckpointCatch());
+        }
+
+        // A catch whose fallback suspended with no Suspense walk around it to show another fallback.
+        internal void RecordSuspendedCatch(ComponentFiber boundary)
+        {
+            if (_held) _suspendedCatches.Add((boundary, boundary.CaughtError!.Value));
+        }
+
+        internal (ComponentFiber Boundary, (Exception Error, ErrorInfo Info) Caught)[] SuspendedCatches()
+            => _suspendedCatches.ToArray();
+
+        // Puts back what the pass wrote on the fiber side.
         private void Rollback()
         {
+            for (var i = _bodyWrites.Count - 1; i >= 0; i--) _bodyWrites[i].GivenUp?.Invoke();
+            _bodyWrites.Clear();
+            foreach (var fiber in _renders)
+            {
+                if (fiber.IsDisposed || !fiber.IsMounted) continue;
+                fiber.RestoreRender();
+            }
+            _renders.Clear();
+            _transitionRenders.Clear();
             var slots = new List<KeyValuePair<ComponentFiber, (int Start, int Count)>>(_slots);
             var shifted = new List<KeyValuePair<InlineTenancy, int>>(_shiftedRows);
             var trees = new List<KeyValuePair<ComponentFiber, FiberTrees>>(_trees);
@@ -232,14 +314,22 @@ namespace Velvet
             {
                 fiber.PreviousTree = before.Previous;
                 fiber.PendingOldTree = before.PendingOld;
-                fiber.OwningPortalPlaceholder = before.OwningPortal;
             }
             foreach (var (fiber, before) in boundaries) before.WriteTo(fiber);
             _slots.Clear();
             _shiftedRows.Clear();
             _trees.Clear();
             _boundaries.Clear();
+            foreach (var (boundary, restore) in _catches)
+            {
+                if (!boundary.IsDisposed && boundary.IsMounted) restore();
+            }
+            _catches.Clear();
+            _suspendedCatches.Clear();
         }
+
+        // The reports of the catches made since the journal was first held, for a discard to drop.
+        internal bool IsCatchOfThisPass(long sequence) => sequence >= _firstCatch;
 
         internal void Close()
         {
@@ -250,9 +340,17 @@ namespace Velvet
                     var fiber = _hooks[i].Fiber;
                     if (!fiber.IsDisposed && fiber.IsMounted) FiberHookCommit.CommitSuspenseRender(_hooks[i]);
                 }
+                foreach (var fiber in _renders)
+                {
+                    var transition = _transitionRenders.Contains(fiber);
+                    fiber.Reconciler?.Context.CarriedReads.DropUnclaimed(fiber, transition);
+                    fiber.Reconciler?.Context.HeldUpdates.Settle(fiber, transition);
+                }
+                foreach (var (kept, _) in _bodyWrites) kept?.Invoke();
             }
             finally
             {
+                _bodyWrites.Clear();
                 _hooks.Clear();
                 Unindex();
                 _subsumed.Clear();
@@ -260,9 +358,34 @@ namespace Velvet
                 _shiftedRows.Clear();
                 _trees.Clear();
                 _boundaries.Clear();
+                _renders.Clear();
+                _transitionRenders.Clear();
+                _lanes.Clear();
+                _catches.Clear();
+                _suspendedCatches.Clear();
+                _contextMarks.Clear();
                 _owner = null;
                 _held = false;
+                _parked = false;
             }
+        }
+
+        // Abandons every segment of a held journal and puts back what they wrote on the fibers. Returns the work each
+        // fiber had waiting before the pass took it.
+        internal List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)> Discard()
+        {
+            _owner = null;
+            _hooksAtSegment = 0;
+            _subsumedAtSegment = 0;
+            Abandon();
+            Rollback();
+            var lanes = new List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)>();
+            foreach (var (fiber, before) in _lanes) lanes.Add((fiber, before, _contextMarks.Contains(fiber)));
+            _lanes.Clear();
+            _contextMarks.Clear();
+            _held = false;
+            _parked = false;
+            return lanes;
         }
 
         // Takes back the open segment's renders, which outside a held journal are all of them.

@@ -11,18 +11,15 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Pins what a transition's time-sliced pass does when the Portal it mounts suspends with no Suspense above
-    /// it, in the two places that happen: the first slice, whose walk parks with rows still to place, and a later
-    /// slice that parks again before the drain at its end suspends. The parked pass waits for the retry the
-    /// resolve asks for rather than resuming, and that retry's commit is the one that takes <c>isPending</c> down
-    /// and runs the pass's effects, once.
+    /// it, with the Portal's row early or late in the list. The retry the resolve asks for is the commit that takes
+    /// <c>isPending</c> down, and the pass's effects run once.
     /// </summary>
     [TestFixture]
     internal sealed class ParkedTransitionPassSuspendTests
     {
-        // The Portal sits at the first row where the first slice's drain mounts it, and at the twenty-first where a
-        // later slice's does. Both leave rows behind it unplaced under a one-row budget.
-        private const int PortalInTheFirstSlice = 0;
-        private const int PortalInALaterSlice = 20;
+        // The Portal's row is the first or the twenty-first. Both leave rows for later slices under a one-row budget.
+        private const int PortalFirst = 0;
+        private const int PortalLate = 20;
         private const int EffectRowAt = 3;
 
         private VisualElement _root;
@@ -44,12 +41,12 @@ namespace Velvet.Tests
             s_rowEffectSetups = 0;
         }
 
-        // GREEN_ON_BASE(characterization): the base already clears isPending at the retry's commit; this pins it now that its first slice parks before the drain suspends, as the base's arrangement never did; deleting the SuspendPassOwner call in FiberWorkLoop.FlushFiber's suspend catch reddens it.
+        // GREEN_ON_BASE(characterization): the base already clears isPending at the retry's commit; deleting the SuspendPassOwner call in the suspend catch of FiberWorkLoop.RenderFlushedFiber reddens it.
         [Test]
-        public void Given_ATransitionWhoseFirstSliceParkedBeforeItsPortalChildSuspended_When_TheResourceResolvesAndThePassCommits_Then_IsPendingClears()
+        public void Given_ATransitionWhoseFirstSliceSuspendedInAPortal_When_TheResourceResolvesAndThePassCommits_Then_IsPendingClears()
         {
             // Arrange
-            using var mounted = MountAndSuspendInTheFirstSlice();
+            using var mounted = MountAndSuspendWithThePortalFirst();
             var pendingWhileSuspended = s_fiber.IsTransitionPending;
 
             // Act
@@ -58,15 +55,15 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That((pendingWhileSuspended, s_isPending), Is.EqualTo((true, false)),
-                "The transition stays pending while its pass is suspended and parked, and the commit that finally lands it takes the indicator down");
+                "The transition stays pending while its pass is suspended, and the commit that finally lands it takes the indicator down");
         }
 
-        // GREEN_ON_BASE(characterization): the base already clears isPending at the retry's commit; this pins it now that a resumed slice parks again before its drain suspends and so reaches ContinueReconcile's parked-suspend catch, as the base's arrangement never did; deleting that catch's SuspendPassOwner call reddens it.
+        // GREEN_ON_BASE(characterization): the base already clears isPending at the retry's commit; this pins it with the Portal late enough that resumed slices park again ahead of it; deleting the SuspendPassOwner call in the suspend branch of FiberWorkLoop.ContinueReconcileWork's catch reddens it.
         [Test]
-        public void Given_ATransitionWhoseLaterSliceParkedAndThenSuspendedInThePortalDrain_When_TheResourceResolvesAndThePassCommits_Then_IsPendingClears()
+        public void Given_ATransitionWhoseLaterSliceSuspendedInAPortal_When_TheResourceResolvesAndThePassCommits_Then_IsPendingClears()
         {
             // Arrange
-            using var mounted = MountAndSuspendInALaterSlice();
+            using var mounted = MountAndSuspendWithThePortalLate();
             var pendingWhileSuspended = s_fiber.IsTransitionPending;
 
             // Act
@@ -77,12 +74,12 @@ namespace Velvet.Tests
                 "A slice that parks again and then suspends leaves the transition pending until the retry commits it");
         }
 
-        // GREEN_ON_BASE(characterization): the base already runs the host's effect once per committed tick; this pins it now that its first slice parks before the drain suspends, as the base's arrangement never did; deleting the SuspendPassOwner call in FiberWorkLoop.FlushFiber's suspend catch reddens it.
+        // GREEN_ON_BASE(characterization): the base already runs the host's effect once per committed tick; deleting the SuspendPassOwner call in the suspend catch of FiberWorkLoop.RenderFlushedFiber reddens it.
         [Test]
-        public void Given_ATransitionWhoseFirstSliceParkedBeforeItsPortalChildSuspended_When_TheScheduledResumeRunsAndTheResourceResolves_Then_TheHostsEffectRunsOncePerTick()
+        public void Given_ATransitionWhoseFirstSliceSuspendedInAPortal_When_TheScheduledResumeRunsAndTheResourceResolves_Then_TheHostsEffectRunsOncePerTick()
         {
             // Arrange
-            using var mounted = MountAndSuspendInTheFirstSlice();
+            using var mounted = MountAndSuspendWithThePortalFirst();
 
             // Act
             ResumeWhileSuspended();
@@ -93,12 +90,12 @@ namespace Velvet.Tests
                 "The pass's own effect runs once, with the commit of the retry, and neither the suspended pass nor its resume runs it");
         }
 
-        // GREEN_ON_BASE(characterization): the base already runs the host's effect once per committed tick; this pins it now that a resumed slice parks again before its drain suspends and so reaches ContinueReconcile's parked-suspend catch, as the base's arrangement never did; deleting that catch's SuspendPassOwner call reddens it.
+        // GREEN_ON_BASE(characterization): the base already runs the host's effect once per committed tick; this pins it with the Portal late enough that resumed slices park again ahead of it; deleting the SuspendPassOwner call in the suspend branch of FiberWorkLoop.ContinueReconcileWork's catch reddens it.
         [Test]
-        public void Given_ATransitionWhoseLaterSliceParkedAndThenSuspendedInThePortalDrain_When_TheResourceResolves_Then_TheHostsEffectRunsOncePerTick()
+        public void Given_ATransitionWhoseLaterSliceSuspendedInAPortal_When_TheResourceResolves_Then_TheHostsEffectRunsOncePerTick()
         {
             // Arrange
-            using var mounted = MountAndSuspendInALaterSlice();
+            using var mounted = MountAndSuspendWithThePortalLate();
 
             // Act
             ResolveAndCommit(mounted);
@@ -108,12 +105,12 @@ namespace Velvet.Tests
                 "The slices that resumed before the suspend and the retry after it run the pass's effect once between them");
         }
 
-        // GREEN_ON_BASE(characterization): the base already runs a mounted component's effect once; this pins it now that its first slice parks before the drain suspends, as the base's arrangement never did; deleting the SuspendPassOwner call in FiberWorkLoop.FlushFiber's suspend catch reddens it.
+        // GREEN_ON_BASE(characterization): the base already runs a mounted component's effect once; deleting the SuspendPassOwner call in the suspend catch of FiberWorkLoop.RenderFlushedFiber reddens it.
         [Test]
         public void Given_AComponentTheFirstSlicesPassMounted_When_TheScheduledResumeRunsAndTheResourceResolves_Then_ItsEffectRunsOnce()
         {
             // Arrange
-            using var mounted = MountAndSuspendInTheFirstSlice();
+            using var mounted = MountAndSuspendWithThePortalFirst();
 
             // Act
             ResumeWhileSuspended();
@@ -124,12 +121,12 @@ namespace Velvet.Tests
                 "A component mounted by a pass that suspended runs its effect with the commit that keeps it, once");
         }
 
-        // GREEN_ON_BASE(characterization): the base already runs a mounted component's effect once; this pins it now that a resumed slice parks again before its drain suspends and so reaches ContinueReconcile's parked-suspend catch, as the base's arrangement never did; deleting that catch's SuspendPassOwner call reddens it.
+        // GREEN_ON_BASE(characterization): the base already runs a mounted component's effect once; this pins it with the Portal late enough that resumed slices park again ahead of it; deleting the SuspendPassOwner call in the suspend branch of FiberWorkLoop.ContinueReconcileWork's catch reddens it.
         [Test]
         public void Given_AComponentASliceThatParkedAgainMounted_When_TheResourceResolves_Then_ItsEffectRunsOnce()
         {
             // Arrange
-            using var mounted = MountAndSuspendInALaterSlice();
+            using var mounted = MountAndSuspendWithThePortalLate();
 
             // Act
             ResolveAndCommit(mounted);
@@ -139,20 +136,18 @@ namespace Velvet.Tests
                 "A component mounted by slices that parked before the suspend runs its effect with the retry's commit, once");
         }
 
-        // The first slice's budget runs out after the Portal row, so its drain mounts the Portal with the rows
-        // behind it unplaced.
-        private MountedTree MountAndSuspendInTheFirstSlice()
+        // The first slice is the one that suspends, with the rows behind the Portal's still to render.
+        private MountedTree MountAndSuspendWithThePortalFirst()
         {
-            var mounted = MountAndStartTheTransition(PortalInTheFirstSlice);
+            var mounted = MountAndStartTheTransition(PortalFirst);
             s_fiber.FlushStateWithTinyBudgetForTest();
             return mounted;
         }
 
-        // The Portal is the twenty-first row, so a slice that has placed it parks with rows behind it, and the
-        // drain at the end of that slice is the one that suspends.
-        private MountedTree MountAndSuspendInALaterSlice()
+        // Slices park ahead of the Portal's row before the one that reaches it suspends.
+        private MountedTree MountAndSuspendWithThePortalLate()
         {
-            var mounted = MountAndStartTheTransition(PortalInALaterSlice);
+            var mounted = MountAndStartTheTransition(PortalLate);
             s_fiber.FlushStateWithTinyBudgetForTest();
             for (var slices = 0; slices < 100 && s_fiber.HasPendingReconcileWorkForTest() && s_readerRenders == 0; slices++)
             {

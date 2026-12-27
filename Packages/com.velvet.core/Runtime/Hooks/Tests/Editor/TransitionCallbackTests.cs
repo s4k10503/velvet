@@ -178,6 +178,25 @@ namespace Velvet.Tests
                 "A declaring component reached by an ancestor's Transition-lane pass throws the error there");
         }
 
+        [Test]
+        public void Given_AnActionThatWritesThenThrowsBeforeItReturnsATask_When_TheImmediateTierDrains_Then_IsPendingShows()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(PendingStarterRender, key: "pending-starter"));
+            Func<VelvetTask> action = () =>
+            {
+                s_pendingSet.Invoke(1);
+                throw new InvalidOperationException("boom");
+            };
+
+            // Act
+            s_pendingStart.Invoke(action);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert — React dispatches the pending update ahead of the callback
+            Assert.That(_root.Q<Label>("pending-out").text, Is.EqualTo("True 0"));
+        }
+
         // GREEN_ON_BASE(refactor): only how this case spells its MountOptions changed.
         // OnCaughtError is now set as the init property the options take, which the base's record accepts too.
         [Test]
@@ -463,6 +482,18 @@ namespace Velvet.Tests
             var (_, start) = Hooks.UseTransition();
             s_throwingStart = start;
             return V.Label(name: "starter-out", text: "content");
+        }
+
+        private static TransitionStarter s_pendingStart;
+        private static StateUpdater<int> s_pendingSet;
+
+        [Component]
+        private static VNode PendingStarterRender()
+        {
+            var (value, setValue) = Hooks.UseState(0);
+            var (pending, start) = Hooks.UseTransition();
+            (s_pendingStart, s_pendingSet) = (start, setValue);
+            return V.Label(name: "pending-out", text: $"{pending} {value}");
         }
 
         private static TransitionStarter s_filterStart;

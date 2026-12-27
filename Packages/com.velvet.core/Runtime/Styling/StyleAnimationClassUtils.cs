@@ -229,12 +229,19 @@ namespace Velvet
 
         private static void ShowInline(VisualElement element, string core, long priority)
         {
-            if (!StyleArbitraryValueResolver.IsInlineResolved(core)
-                || !StyleArbitraryValueResolver.TryParseLayer(core, out var style))
+            if (StyleBackgroundImageResolver.TryParse(core, out var texture))
+            {
+                StyleBackgroundImageResolver.Apply(element, texture, priority);
+            }
+            else if (StyleArbitraryValueResolver.IsInlineResolved(core)
+                && StyleArbitraryValueResolver.TryParseLayer(core, out var style))
+            {
+                StyleArbitraryValueResolver.Apply(element, in style, priority);
+            }
+            else
             {
                 return;
             }
-            StyleArbitraryValueResolver.Apply(element, in style, priority);
             s_inlineShown.GetOrCreateValue(element)[core] = (new[] { core }, priority);
         }
 
@@ -277,6 +284,10 @@ namespace Velvet
                 if (StyleArbitraryValueResolver.TryParseLayer(utility, out var style))
                 {
                     StyleArbitraryValueResolver.Clear(element, in style, held.Priority);
+                }
+                else if (StyleBackgroundImageResolver.IsImageToken(utility))
+                {
+                    StyleBackgroundImageResolver.Clear(element, held.Priority);
                 }
             }
             return gate;

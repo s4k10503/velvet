@@ -9,8 +9,9 @@ namespace Velvet
     /// the callbacks of a commit or passive effect flush it runs that the migration guide's <c>useTransition</c>
     /// row names; failing that, the Urgent lane while a discrete event handler runs; failing that, the Normal
     /// lane.
-    /// A starved Transition lane is promoted to Normal. Lower numeric values indicate higher priority; a
-    /// fiber's lane queue drains lowest-value-first.
+    /// Lower numeric values indicate higher priority; a fiber's lane queue drains lowest-value-first. While a
+    /// time-sliced transition render is parked, queued Normal work waits for it to complete, unless sync or
+    /// Urgent work is queued, which takes it along.
     /// </summary>
     public enum FiberUpdatePriority
     {
@@ -21,9 +22,7 @@ namespace Velvet
         /// </summary>
         Urgent = 0,
         /// <summary>
-        /// Default priority for state updates that are not part of a transition. A starved Transition lane
-        /// is promoted to it, coalescing with the very traffic that kept preempting it, so the starved
-        /// work commits with the next Normal drain instead of waiting behind it. Belongs to
+        /// Default priority for state updates that are not part of a transition. Belongs to
         /// <c>FiberBatchScheduler</c>'s Immediate tier (drained by <c>DrainImmediate</c> / registered via
         /// <c>ScheduleImmediate</c>).
         /// </summary>
@@ -34,11 +33,9 @@ namespace Velvet
         /// <c>UseDeferredValue</c> derivations.
         /// Its flush runs in a later panel scheduler pass than the request that queued it, within the bound
         /// <c>FiberBatchScheduler.ScheduleDelayed</c> describes, behind any higher-priority lanes still queued,
-        /// which commit first, and once it has been starved for a
-        /// fixed number of flushes it is promoted to Normal — draining in that same flush, or right after
-        /// any co-pending Urgent drains; <c>isPending</c> survives until the promoted work commits. Belongs
-        /// to <c>FiberBatchScheduler</c>'s Delayed tier (enrolled through <c>ScheduleDelayed</c>, which registers
-        /// the drains that commit it) until a starvation promotion moves it to the Immediate tier.
+        /// which commit first. A transition pending for five seconds expires: its render is no longer time-sliced.
+        /// Belongs to <c>FiberBatchScheduler</c>'s Delayed tier (enrolled through <c>ScheduleDelayed</c>, which
+        /// registers the drains that commit it).
         /// </summary>
         Transition = 2,
     }

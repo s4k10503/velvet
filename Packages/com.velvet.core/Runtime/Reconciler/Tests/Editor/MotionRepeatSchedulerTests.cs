@@ -92,6 +92,7 @@ namespace Velvet.Tests
             Assert.That(completed, Is.False);
         }
 
+        // GREEN_ON_BASE(refactor): only the type of the zero delay handed in changed.
         [Test]
         public void Given_BeforeChildrenOnARepeatingTweenSwap_When_AChildClaimsItsSlot_Then_ItWaitsOutEveryPass()
         {
@@ -104,7 +105,7 @@ namespace Velvet.Tests
 
             // Act
             var frame = FiberNodePatcher.ResolveChildOrchestration(V.Motion(), swap, childLabelChanged: true,
-                ambientOrchestration: null, extraDelaySec: 0f, new[] { "opacity-0" }, new[] { "opacity-100" });
+                ambientOrchestration: null, extraDelaySec: default, new[] { "opacity-0" }, new[] { "opacity-100" });
             var delay = frame?.ClaimNextChildDelaySec() ?? float.NaN;
 
             // Assert
@@ -187,7 +188,8 @@ namespace Velvet.Tests
             Assert.That((completed, opacity.keyword, opacity.value), Is.EqualTo((true, StyleKeyword.Undefined, 0f)));
         }
 
-        // GREEN_ON_BASE(characterization): the base already waits out every pass of a bezier swap; the opacity pair
+        // GREEN_ON_BASE(refactor): only the type of the zero delay handed in changed. Before that, as characterization:
+        // the base already waits out every pass of a bezier swap; the opacity pair
         // only gives the swap a channel, without which it now lands at once.
         [Test]
         public void Given_BeforeChildrenOnARepeatingBezierSwap_When_AChildClaimsItsSlot_Then_ItWaitsOutEveryPass()
@@ -201,14 +203,15 @@ namespace Velvet.Tests
 
             // Act
             var frame = FiberNodePatcher.ResolveChildOrchestration(V.Motion(), swap, childLabelChanged: true,
-                ambientOrchestration: null, extraDelaySec: 0f, new[] { "opacity-0" }, new[] { "opacity-100" });
+                ambientOrchestration: null, extraDelaySec: default, new[] { "opacity-0" }, new[] { "opacity-100" });
             var delay = frame?.ClaimNextChildDelaySec() ?? float.NaN;
 
             // Assert
             Assert.That(delay, Is.EqualTo(1.35f).Within(1e-5f));
         }
 
-        // GREEN_ON_BASE(characterization): the base already never ends an endlessly repeating bezier swap's wait;
+        // GREEN_ON_BASE(refactor): only the type of the zero delay handed in changed. Before that, as characterization:
+        // the base already never ends an endlessly repeating bezier swap's wait;
         // the opacity pair only gives the swap a channel, without which it now lands at once.
         [Test]
         public void Given_BeforeChildrenOnAnEndlesslyRepeatingSwap_When_AChildClaimsItsSlot_Then_ItsWaitNeverRunsOut()
@@ -222,14 +225,15 @@ namespace Velvet.Tests
 
             // Act
             var frame = FiberNodePatcher.ResolveChildOrchestration(V.Motion(), swap, childLabelChanged: true,
-                ambientOrchestration: null, extraDelaySec: 0f, new[] { "opacity-0" }, new[] { "opacity-100" });
+                ambientOrchestration: null, extraDelaySec: default, new[] { "opacity-0" }, new[] { "opacity-100" });
             var delay = frame?.ClaimNextChildDelaySec() ?? float.NaN;
 
             // Assert
             Assert.That(delay, Is.EqualTo(float.PositiveInfinity));
         }
 
-        // GREEN_ON_BASE(characterization): the base reads no spring's duration; the physics knob keeps this one's
+        // GREEN_ON_BASE(refactor): only the type of the zero delay handed in changed. Before that, as characterization:
+        // the base reads no spring's duration; the physics knob keeps this one's
         // duration unread once a spring setting none takes its physics from it.
         [Test]
         public void Given_BeforeChildrenOnASpringSwap_When_AChildClaimsItsSlot_Then_ItWaitsUntilTheSpringRests()
@@ -244,7 +248,7 @@ namespace Velvet.Tests
 
             // Act
             var frame = FiberNodePatcher.ResolveChildOrchestration(V.Motion(), swap, childLabelChanged: true,
-                ambientOrchestration: null, extraDelaySec: 0f, new[] { "opacity-0" }, new[] { "opacity-100" });
+                ambientOrchestration: null, extraDelaySec: default, new[] { "opacity-0" }, new[] { "opacity-100" });
             var delay = frame?.ClaimNextChildDelaySec() ?? float.NaN;
 
             // Assert

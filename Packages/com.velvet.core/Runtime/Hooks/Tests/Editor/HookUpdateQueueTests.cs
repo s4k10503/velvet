@@ -24,8 +24,6 @@ namespace Velvet.Tests
     /// <item>A component that is gone queues nothing and runs no updater.</item>
     /// <item>The lane a flush renders is back to the one outside every flush when it returns, and a parked
     /// transition's resumed slice renders the Transition lane.</item>
-    /// <item>The scheduler's update-depth cap drops a starvation-promoted transition's Normal lane without
-    /// stranding its queued writes: the Transition lane and the pending flag survive it.</item>
     /// </list>
     /// </summary>
     [TestFixture]
@@ -351,77 +349,6 @@ namespace Velvet.Tests
             // Assert
             Assert.That(FiberWorkLoop.RenderLane, Is.EqualTo(FiberUpdatePriority.Normal),
                 "A flush hands the render lane back as it found it, which is not the Transition lane outside a flush");
-        }
-
-        private const int StarvationThreshold = 30;
-
-        // Parks a starvation-promoted lane behind an Urgent one, with the transition's write still queued.
-        private MountedTree ArrangePromotedTransition()
-        {
-            var mounted = V.Mount(_root, V.Component(RebaseRender, key: "rebase"));
-            s_rebaseStart.Invoke(() => s_rebaseSetCount.Invoke(11));
-            for (var i = 0; i < StarvationThreshold - 1; i++)
-            {
-                s_rebaseSetCount.Invoke(20 + i);
-                mounted.FlushStateForTest();
-            }
-            ComponentOf(mounted).ScheduleRerenderForTest(FiberUpdatePriority.Urgent);
-            mounted.FlushStateForTest();
-            return mounted;
-        }
-
-        private static void DropImmediateIntake(MountedTree mounted)
-        {
-            var scheduler = mounted.GetSchedulerForTest();
-            typeof(FiberBatchScheduler).GetMethod("DropImmediateIntake", BindingFlags.NonPublic | BindingFlags.Instance)
-                .Invoke(scheduler, null);
-        }
-
-        [Test]
-        public void Given_APromotedTransitionBehindUrgentWork_When_TheUpdateDepthCapDropsTheImmediateIntake_Then_TheTransitionLaneIsQueuedAgain()
-        {
-            // Arrange
-            using var mounted = ArrangePromotedTransition();
-            var promoted = ComponentOf(mounted).HasPromotedTransition;
-
-            // Act
-            DropImmediateIntake(mounted);
-
-            // Assert — the promoted term, since a lane that was never promoted keeps its own Transition lane
-            Assert.That(
-                (promoted, ComponentOf(mounted).LaneQueue.Contains(FiberUpdatePriority.Transition)),
-                Is.EqualTo((true, true)),
-                "The drop leaves the transition's writes a lane to flush on");
-        }
-
-        [Test]
-        public void Given_APromotedTransitionBehindUrgentWork_When_TheUpdateDepthCapDropsTheImmediateIntake_Then_ItsFlagStaysLit()
-        {
-            // Arrange
-            using var mounted = ArrangePromotedTransition();
-            var promoted = ComponentOf(mounted).HasPromotedTransition;
-
-            // Act
-            DropImmediateIntake(mounted);
-
-            // Assert
-            Assert.That((promoted, ComponentOf(mounted).IsTransitionPending), Is.EqualTo((true, true)),
-                "The transition's write is still queued, so the drop does not settle it");
-        }
-
-        [Test]
-        public void Given_APromotedTransitionBehindUrgentWork_When_TheUpdateDepthCapDropsTheImmediateIntake_Then_ThePromotedMarkerRetires()
-        {
-            // Arrange
-            using var mounted = ArrangePromotedTransition();
-            var promoted = ComponentOf(mounted).HasPromotedTransition;
-
-            // Act
-            DropImmediateIntake(mounted);
-
-            // Assert
-            Assert.That((promoted, ComponentOf(mounted).HasPromotedTransition), Is.EqualTo((true, false)),
-                "The Normal lane the marker rode is gone, so a later settle is not skipped for it");
         }
 
         [Test]

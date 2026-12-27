@@ -28,7 +28,7 @@ namespace Velvet.Tests
     /// the fallback takes the rows it gives the boundary; where such a pass has already committed and a later
     /// render of the thrower throws, the rows rewritten are the ones it placed. An element callback's error
     /// raised while that pass creates an element is caught the same way; where the catch is of the error a
-    /// removed ref's cleanup raises on the walk's stack (AbortingRef), which aborts that pass, the rows rewritten are the ones the container still
+    /// created element raises on the walk's stack (AbortingElement), which aborts that pass, the rows rewritten are the ones the container still
     /// holds.</item>
     /// <item>A catch inside its parent's render leaves the rest of that render to commit: a sibling behind the
     /// boundary, one inside a child that re-rendered in that render, and the fallback a Suspense behind the
@@ -68,7 +68,7 @@ namespace Velvet.Tests
 
         #region No boundary
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_NoErrorBoundary_When_RenderThrows_Then_LogsException()
         {
@@ -88,7 +88,7 @@ namespace Velvet.Tests
 
         #region Boundary's own normal mount
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_BoundaryComponent_When_MountedWithoutError_Then_ShowsNormalTree()
         {
@@ -100,7 +100,7 @@ namespace Velvet.Tests
                 "A boundary that renders cleanly shows its normal subtree");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_BoundaryComponent_When_MountedWithoutError_Then_FallbackIsNotShown()
         {
@@ -115,7 +115,7 @@ namespace Velvet.Tests
 
         #region Propagation to an enclosing boundary
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ChildWithNoBoundary_When_ChildRenderThrows_Then_ParentBoundaryShowsFallback()
         {
@@ -133,7 +133,7 @@ namespace Velvet.Tests
                 "A throwing child propagates to the parent boundary, firing its fallback factory");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ChildWithNoBoundary_When_ChildRenderThrows_Then_BoundaryReceivesThrownException()
         {
@@ -150,7 +150,7 @@ namespace Velvet.Tests
                 "The fallback factory receives the exact exception thrown by the descendant");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ThreeComponentChain_When_GrandchildRenderThrows_Then_GrandparentBoundaryShowsFallback()
         {
@@ -172,7 +172,7 @@ namespace Velvet.Tests
 
         #region Multi-child boundary abort and recovery
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_MultiChildBoundary_When_FirstChildThrows_Then_FallbackShown()
         {
@@ -190,7 +190,7 @@ namespace Velvet.Tests
                 "A first child that throws aborts the multi-child render and fires the boundary's fallback factory");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the merge base renders the children of a boundary given a new key too.
         // A boundary keeps its fallback until it remounts now, and a new key remounting it is what this pins.
         [Test]
@@ -215,7 +215,7 @@ namespace Velvet.Tests
                 "A boundary given a new key remounts, and every child mounts");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the merge base runs no fallback factory for a boundary given a new key.
         // A boundary keeps its fallback until it remounts now, and a remount not showing it is what this pins.
         [Test]
@@ -240,7 +240,7 @@ namespace Velvet.Tests
                 "A remounted boundary does not run its fallback factory");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_MultiChildBoundaryAfterFallback_When_ItRendersAgainWithNoChildThrowing_Then_ItKeepsItsFallback()
         {
@@ -419,7 +419,7 @@ namespace Velvet.Tests
             s_effectCleanupChildSetTick = null;
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ChildLayoutEffectThrows_When_Mounted_Then_EnclosingBoundaryShowsFallback()
         {
@@ -433,7 +433,7 @@ namespace Velvet.Tests
                 "A throwing layout effect propagates to the enclosing boundary, firing its fallback factory");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ChildLayoutEffectThrows_When_Mounted_Then_BoundaryReceivesThrownException()
         {
@@ -464,7 +464,7 @@ namespace Velvet.Tests
             return V.Label(text: "ok");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ChildEffectCleanupThrows_When_DepsChange_Then_EachSetupsCleanupRunsOnce()
         {
@@ -485,7 +485,7 @@ namespace Velvet.Tests
             Assert.That(s_effectCleanupRunCount, Is.EqualTo(2));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ChildEffectCleanupThrows_When_DepsChange_Then_EnclosingBoundaryShowsFallback()
         {
@@ -540,7 +540,7 @@ namespace Velvet.Tests
             s_outerBoundaryForCascadeFallbackRenderCount = 0;
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ABoundarysOwnFallbackContentThrows_When_TheOriginalExceptionTriggersIt_Then_TheFallbackContentRendersExactlyOnce()
         {
@@ -563,7 +563,7 @@ namespace Velvet.Tests
                 "The broken fallback content renders exactly once, not recursively");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ABoundarysOwnFallbackContentThrows_When_NoAncestorBoundaryExists_Then_OnlyTheFallbackContentsErrorIsReported()
         {
@@ -585,7 +585,7 @@ namespace Velvet.Tests
             LogAssert.NoUnexpectedReceived();
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ABoundarysOwnFallbackContentThrows_When_AnAncestorBoundaryExists_Then_TheAncestorShowsItsFallbackExactlyOnce()
         {
@@ -648,7 +648,7 @@ namespace Velvet.Tests
             s_placementSetTick = null;
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ABoundaryWithSiblingsOnBothSides_When_ItCatches_Then_OnlyItsOwnSlotsAreRewritten()
         {
@@ -701,8 +701,7 @@ namespace Velvet.Tests
         #region A catch on either side of the expansion that re-places the boundary
 
         private static bool s_movedShouldThrow;
-        private static bool s_movedThrowsInCleanup;
-        private static readonly Func<VisualElement, Action> s_movedAbortingRef = AbortingRef.Raising("Moved boundary throw");
+        private static bool s_movedAbortsTheWalk;
         private static Action<int> s_movedSetOrder;
         private static Action<int> s_movedSetLeading;
         private static Action<int> s_movedSetGrow;
@@ -711,14 +710,14 @@ namespace Velvet.Tests
         private static void ResetMoved()
         {
             s_movedShouldThrow = false;
-            s_movedThrowsInCleanup = false;
+            s_movedAbortsTheWalk = false;
             s_movedSetOrder = null;
             s_movedSetLeading = null;
             s_movedSetGrow = null;
             s_movedSetTick = null;
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the base renders the thrower again with its host, as this still does.
         // The host and the boundary are built without the compiler, so each render hands the thrower a new node.
         [Test]
@@ -738,7 +737,7 @@ namespace Velvet.Tests
                 Is.EqualTo("moved-ahead,moved-fallback"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the base renders the thrower again with its host, as this still does.
         // The host and the boundary are built without the compiler, so each render hands the thrower a new node.
         [Test]
@@ -758,7 +757,7 @@ namespace Velvet.Tests
                 Is.EqualTo("moved-lead0,moved-fallback"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the base renders the thrower again with its host, as this still does.
         // The host and the boundary are built without the compiler, so each render hands the thrower a new node.
         [Test]
@@ -778,16 +777,16 @@ namespace Velvet.Tests
                 Is.EqualTo("moved-lead0,moved-lead1,moved-lead2,moved-fallback"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the merge base aborts on this error as it does here, and renders the thrower.
-        // What the removed ref's cleanup raises (AbortingRef) is caught on the aborting path, and the
+        // What the element it creates raises (AbortingElement) is caught on the aborting path, and the
         // rows its fallback rewrites are what this pins. The host and the boundary are built without the compiler, so
         // each render hands the thrower a new node.
         [Test]
-        public void Given_APassReorderingTheBoundaryBehindItsSibling_When_ItAbortsOnARemovedRefsCleanupError_Then_TheRowsItStillHoldsAreTheOnesRewritten()
+        public void Given_APassReorderingTheBoundaryBehindItsSibling_When_ItAbortsOnAnErrorRaisedInTheWalk_Then_TheRowsItStillHoldsAreTheOnesRewritten()
         {
             // Arrange
-            s_movedThrowsInCleanup = true;
+            s_movedAbortsTheWalk = true;
             using var mounted = V.Mount(_root, V.Component(UncompiledReorderHostRender, key: "host"), CaughtErrors.Unlogged);
             s_movedShouldThrow = true;
 
@@ -801,16 +800,16 @@ namespace Velvet.Tests
                 Is.EqualTo("moved-fallback,moved-ahead"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the merge base aborts on this error as it does here, and renders the thrower.
-        // What the removed ref's cleanup raises (AbortingRef) is caught on the aborting path, and the
+        // What the element it creates raises (AbortingElement) is caught on the aborting path, and the
         // rows its fallback rewrites are what this pins. The host and the boundary are built without the compiler, so
         // each render hands the thrower a new node.
         [Test]
-        public void Given_APassDroppingRowsAheadOfTheBoundary_When_ItAbortsOnARemovedRefsCleanupError_Then_TheRowsItStillHoldsAreTheOnesRewritten()
+        public void Given_APassDroppingRowsAheadOfTheBoundary_When_ItAbortsOnAnErrorRaisedInTheWalk_Then_TheRowsItStillHoldsAreTheOnesRewritten()
         {
             // Arrange
-            s_movedThrowsInCleanup = true;
+            s_movedAbortsTheWalk = true;
             using var mounted = V.Mount(_root, V.Component(UncompiledShrinkHostRender, key: "host"), CaughtErrors.Unlogged);
             s_movedShouldThrow = true;
 
@@ -824,16 +823,16 @@ namespace Velvet.Tests
                 Is.EqualTo("moved-lead0,moved-lead1,moved-lead2,moved-fallback"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the merge base aborts on this error as it does here, and renders the thrower.
-        // What the removed ref's cleanup raises (AbortingRef) is caught on the aborting path, and the
+        // What the element it creates raises (AbortingElement) is caught on the aborting path, and the
         // rows its fallback rewrites are what this pins. The host and the boundary are built without the compiler, so
         // each render hands the thrower a new node.
         [Test]
-        public void Given_APassAddingRowsAheadOfTheBoundary_When_ItAbortsOnARemovedRefsCleanupError_Then_TheRowsItStillHoldsAreTheOnesRewritten()
+        public void Given_APassAddingRowsAheadOfTheBoundary_When_ItAbortsOnAnErrorRaisedInTheWalk_Then_TheRowsItStillHoldsAreTheOnesRewritten()
         {
             // Arrange
-            s_movedThrowsInCleanup = true;
+            s_movedAbortsTheWalk = true;
             using var mounted = V.Mount(_root, V.Component(UncompiledGrowHostRender, key: "host"), CaughtErrors.Unlogged);
             s_movedShouldThrow = true;
 
@@ -847,7 +846,7 @@ namespace Velvet.Tests
                 Is.EqualTo("moved-lead0,moved-fallback"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_APassAlreadyReorderedTheBoundaryBehindItsSibling_When_ALaterRenderThrows_Then_TheRowsItStillHoldsAreTheOnesRewritten()
         {
@@ -872,11 +871,9 @@ namespace Velvet.Tests
         {
             var (_, setTick) = Hooks.UseState(0);
             s_movedSetTick = setTick;
-            if (s_movedShouldThrow && !s_movedThrowsInCleanup) throw new InvalidOperationException("Moved boundary throw");
-            // The ref is there until the render that throws drops it, and its cleanup is what fails.
-            return V.Label(name: "moved-thrown", text: "ok", refCallback: s_movedThrowsInCleanup && !s_movedShouldThrow
-                ? s_movedAbortingRef
-                : null);
+            if (s_movedShouldThrow && !s_movedAbortsTheWalk) throw new InvalidOperationException("Moved boundary throw");
+            if (s_movedShouldThrow) return AbortingElement.Raising("Moved boundary throw");
+            return V.Label(name: "moved-thrown", text: "ok");
         }
 
         [Component(IsErrorBoundary = true)]
@@ -978,7 +975,7 @@ namespace Velvet.Tests
             s_throwingFiber = null;
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ASiblingBehindACatchingBoundary_When_ItCatchesInTheParentsRender_Then_TheSiblingKeepsItsStateAndEffect()
         {
@@ -1005,7 +1002,7 @@ namespace Velvet.Tests
                 Is.EqualTo("fell back, cleanups 0, unreached-fallback,count:1"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ABoundaryCatchingAChildsRender_When_ThePassEnds_Then_NoFiberIsLeftOnTheStack()
         {
@@ -1050,7 +1047,7 @@ namespace Velvet.Tests
         private static int s_droppedCleanups;
         private static Action<int> s_droppedSetValue;
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the merge base sweeps the dropped child with the orphans of the walk it stops.
         // The catch taken in the walk leaves that walk to complete, and the child going in its sweep is what this pins.
         [Test]
@@ -1083,7 +1080,7 @@ namespace Velvet.Tests
                 Is.EqualTo("fell back, cleanups 2, grandchild:0"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ASiblingBehindACatchInsideAChildThatReRendered_When_ItCatchesInThatRender_Then_TheSiblingKeepsItsStateAndEffect()
         {
@@ -1111,7 +1108,7 @@ namespace Velvet.Tests
                 Is.EqualTo("fell back, cleanups 0, unreached-fallback,count:1"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the merge base sweeps this component with the orphans of the walk it stops.
         // The catch taken in the walk leaves that walk to complete, and its sweep is what this pins.
         [Test]
@@ -1163,7 +1160,7 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AParentWhoseRenderDropsAChildBesideACatch_When_ItRendersTheChildAgain_Then_TheChildMountsAfresh()
         {
@@ -1195,7 +1192,7 @@ namespace Velvet.Tests
         private static Action<int> s_shownFallbackSetValue;
         private static int s_shownFallbackCleanups;
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the merge base keeps this fallback by stopping the pass short of it.
         // The catch taken in the walk keeps it by rendering the Suspense again, still pending, which this pins.
         [Test]
@@ -1320,7 +1317,7 @@ namespace Velvet.Tests
         private static int s_throwingCleanupRuns;
         private static Action<int> s_throwingSetValue;
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the merge base already disposes an orphan whose cleanup threw into a boundary.
         // The cleanup's error is captured for the boundary, which shows its fallback in the commit that follows, and the
         // orphan is disposed where the deletion tears down, whatever the boundary does.
@@ -1426,7 +1423,7 @@ namespace Velvet.Tests
             ResetBoundaryState();
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_NoEnclosingBoundary_When_ComponentRenderThrows_Then_LogsException()
         {
@@ -1439,7 +1436,7 @@ namespace Velvet.Tests
             // Assert — LogAssert.Expect verifies the unhandled exception was logged
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_BoundaryWrappingThrowingChild_When_ChildRenderThrows_Then_FallbackFactoryRuns()
         {
@@ -1451,7 +1448,7 @@ namespace Velvet.Tests
                 "The factory registered via Hooks.UseFallback at the boundary fires on a child exception");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_BoundaryWrappingThrowingChild_When_ChildRenderThrows_Then_FactoryReceivesCaughtException()
         {
@@ -1464,7 +1461,7 @@ namespace Velvet.Tests
                 "The fallback factory receives the exact exception thrown by the child render");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_BoundaryWhoseOwnRenderThrows_When_Mounted_Then_LogsException()
         {
@@ -1477,7 +1474,7 @@ namespace Velvet.Tests
             // Assert — LogAssert.Expect verifies the own-Render exception was not self-caught but logged
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_BoundaryWhoseOwnRenderThrows_When_Mounted_Then_OwnFallbackFactoryDoesNotRun()
         {
@@ -1492,7 +1489,7 @@ namespace Velvet.Tests
                 "A boundary does not catch an exception thrown by its own Render");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_BoundaryWithoutFallback_When_ChildRenderThrows_Then_ExceptionBubblesAndIsLogged()
         {
@@ -1597,7 +1594,7 @@ namespace Velvet.Tests
             s_setTick = null;
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_BoundaryInClosedGenericClass_When_ChildThrows_Then_FallbackFires()
         {
@@ -1616,7 +1613,7 @@ namespace Velvet.Tests
                 "A boundary in a closed generic class resolves through the registry's open-form key and catches");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_BoundaryInNestedTypeOfClosedGeneric_When_ChildThrows_Then_FallbackFires()
         {
@@ -1689,7 +1686,7 @@ namespace Velvet.Tests
             return V.Label(text: "ok");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the base clears the failure once the boundary above is handed it. Drop
         // `boundary.FallbackReconcileFailure = null;` and the fiber keeps the failure for a later attempt to take.
         [Test]

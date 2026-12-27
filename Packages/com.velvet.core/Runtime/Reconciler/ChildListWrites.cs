@@ -359,12 +359,12 @@ namespace Velvet
 
         internal static void Remove(VisualElement parent, VisualElement child)
         {
-            if (s_current is { Applying: true } applying)
+            var container = ContentOf(parent);
+            if (ApplyingPass(container, child) is { } applying)
             {
                 RecordRemoveChild(applying, child);
                 return;
             }
-            var container = ContentOf(parent);
             if (HoldingPass(container, child) is { } holding)
             {
                 RequireChildOf(container, child);
@@ -417,7 +417,7 @@ namespace Velvet
 
         internal static void HierarchyRemove(VisualElement parent, VisualElement child)
         {
-            if (s_current is { Applying: true } applying)
+            if (ApplyingPass(parent, child) is { } applying)
             {
                 RecordRemoveChild(applying, child);
                 return;
@@ -448,7 +448,7 @@ namespace Velvet
         internal static void RemoveAt(VisualElement parent, int index)
         {
             var container = ContentOf(parent);
-            if (s_current is { Applying: true } applying)
+            if (ApplyingPass(container, null) is { } applying)
             {
                 RecordRemoveAt(applying, container, parent, index);
                 return;
@@ -478,7 +478,7 @@ namespace Velvet
 
         internal static void RemoveFromHierarchy(VisualElement child)
         {
-            if (s_current is { Applying: true } applying)
+            if (ApplyingPass(null, child) is { } applying)
             {
                 RecordRemoveChild(applying, child);
                 return;
@@ -515,7 +515,7 @@ namespace Velvet
         internal static void Clear(VisualElement parent)
         {
             var container = ContentOf(parent);
-            if ((s_current is { Applying: true } applying ? applying : HoldingPass(container, null)) is { } recording)
+            if ((ApplyingPass(container, null) ?? HoldingPass(container, null)) is { } recording)
             {
                 RecordClear(recording, container, parent);
                 return;
@@ -598,6 +598,8 @@ namespace Velvet
 
         internal static QueueWriteScope QueueWrite() => new(s_current);
 
+        internal static bool IsRecordingViaQueue => s_current is { Recording: true, Applying: false, ViaQueue: > 0 };
+
         // Whether a pass is recording or its recorded writes are applying, whatever it has recorded.
         internal static bool PassIsOpen => s_current is { Recording: true } or { Applying: true };
 
@@ -606,6 +608,24 @@ namespace Velvet
             UnityEngine.Debug.Assert(s_current == null, "A pass began while another was recording or applying.");
             // MUTANT_SURVIVES(equivalent, line removed): EndRecording clears the set as every pass ends, so it is empty when the next one begins.
             pass.Created.Clear();
+            pass.Recording = true;
+            // A suspend can give up any pass, so every one records what its discard would take back.
+            pass.Discardable = true;
+            s_current = pass;
+        }
+
+        // Stops recording without applying: the pass keeps what it recorded until Reattach, and writes made in
+        // between go to the live list.
+        internal static void Suspend(ReconcilePass pass)
+        {
+            UnityEngine.Debug.Assert(ReferenceEquals(s_current, pass), "A pass that is not recording was suspended.");
+            pass.Recording = false;
+            s_current = null;
+        }
+
+        internal static void Reattach(ReconcilePass pass)
+        {
+            UnityEngine.Debug.Assert(s_current == null, "A pass resumed while another was recording or applying.");
             pass.Recording = true;
             s_current = pass;
         }
@@ -623,12 +643,14 @@ namespace Velvet
 
         // The pass that records a write into the container: one made while the recorded ones apply (a child attaching to
         // the panel places the layer it hosts beside itself) is recorded behind them, since the model already holds the
-        // rows still to apply and the live list does not. Null where the write is made at once.
+        // rows still to apply and the live list does not. A recorded teardown is the exception for a container they do
+        // not hold, which it writes at once: its VirtualList's rows leave ahead of the recorded removal of the list.
+        // Null where the write is made at once.
         private static ReconcilePass? RecordingPass(VisualElement container, VisualElement child)
         {
             var pass = s_current;
             if (pass == null) return null;
-            if (pass.Applying) return pass;
+            if (pass.Applying) return !pass.TearingDown || Holds(pass, container, child) ? pass : null;
             return pass.Recording && pass.ViaQueue > 0
                 && (!pass.Created.Contains(container) || pass.PendingParent.ContainsKey(child)) ? pass : null;
         }
@@ -645,6 +667,7 @@ namespace Velvet
 
         internal static VisualElement? ParentOf(VisualElement element)
         {
+            if (element is PortalStaging staging) return staging.Placeholder;
             var pass = s_current;
             if (pass == null) return element.hierarchy.parent;
             return pass.PendingParent.TryGetValue(element, out var parent) ? parent : element.hierarchy.parent;
@@ -718,7 +741,8 @@ namespace Velvet
         {
             var container = ContentOf(parent);
             var pass = s_current;
-            if (pass != null && (pass.Applying || (pass.Recording && pass.ViaQueue > 0 && !pass.Created.Contains(container))))
+            if (pass != null && (pass.Applying ? !pass.TearingDown || Holds(pass, container, null)
+                : pass.Recording && pass.ViaQueue > 0 && !pass.Created.Contains(container)))
             {
                 RecordRemoveAt(pass, container, parent, index);
                 return;
@@ -829,6 +853,21 @@ namespace Velvet
             return true;
         }
 
+        // Records a write behind the ops recorded so far, to be made where they apply. Only where IsRecording.
+        internal static void RecordWrite(Action write)
+            => s_current!.Ops.Add(new ReconcilePass.Op { Write = write, Kind = ReconcilePass.OpKind.Write });
+
+        // A write that runs ahead of the ops, and at once where no pass is recording.
+        internal static void BeforeTheOps(Action write)
+        {
+            if (IsRecording) s_current!.BeforeOps.Add(write);
+            else write();
+        }
+
+        // What the pass has decided about hiding element and not written, or null where it decided nothing.
+        internal static bool? HideDecided(VisualElement element)
+            => s_current is { Recording: true } pass && pass.HidesDecided.TryGetValue(element, out var hidden) ? hidden : null;
+
         // An op recorded while the ops of a wave's pass apply belongs to the root whose op is applying.
         private static void RecordBehindApplyingRoot(ReconcilePass pass)
         {
@@ -873,10 +912,37 @@ namespace Velvet
         {
             var pass = s_current;
             if (pass == null || pass.Ops.Count == 0 || pass.Applying) return null;
-            return (container != null && pass.PendingContainers.ContainsKey(container))
-                || (child != null && (pass.PendingParent.ContainsKey(child)
-                    || (child.hierarchy.parent is { } live && pass.PendingContainers.ContainsKey(live)))) ? pass : null;
+            return Holds(pass, container, child) ? pass : null;
         }
+
+        private static bool Holds(ReconcilePass pass, VisualElement? container, VisualElement? child)
+            => (container != null && pass.PendingContainers.ContainsKey(container))
+                || (child != null && (pass.PendingParent.ContainsKey(child)
+                    || (child.hierarchy.parent is { } live && pass.PendingContainers.ContainsKey(live))));
+
+        private static ReconcilePass? ApplyingPass(VisualElement? container, VisualElement? child)
+            => s_current is { Applying: true } pass && (!pass.TearingDown || Holds(pass, container, child)) ? pass : null;
+
+        // Marks the writes made until the scope closes as a recorded teardown's.
+        internal readonly struct TeardownScope : IDisposable
+        {
+            private readonly ReconcilePass? _pass;
+            private readonly bool _enclosing;
+
+            internal TeardownScope(ReconcilePass? pass)
+            {
+                _pass = pass;
+                _enclosing = pass is { TearingDown: true };
+                if (pass != null) pass.TearingDown = true;
+            }
+
+            public void Dispose()
+            {
+                if (_pass != null) _pass.TearingDown = _enclosing;
+            }
+        }
+
+        internal static TeardownScope TearingDown() => new(s_current);
 
         // Puts the recorded writes on the live lists in the order they were made. An op that throws
         // does not stop the ones behind it: the walk has moved on from each of them, so the live tree has to take every
@@ -889,6 +955,17 @@ namespace Velvet
             var segment = -1;
             try
             {
+                for (var i = 0; i < pass.BeforeOps.Count; i++)
+                {
+                    try
+                    {
+                        pass.BeforeOps[i]();
+                    }
+                    catch (Exception exception)
+                    {
+                        first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+                    }
+                }
                 ApplyReleased(pass, ref first);
                 for (var i = 0; i < pass.Ops.Count; i++)
                 {
@@ -911,45 +988,104 @@ namespace Velvet
             }
             finally
             {
-                pass.Applying = false;
-                pass.RunsTurnEnds = false;
-                // MUTANT_SURVIVES(equivalent, line removed): what is thrown then takes the last op's place, 2g - 1, for
-                // the 2g behind it. Ops are odd and elements even, so the only places it can now tie or pass are that
-                // op's, whose captures were held first, and an element's at 2g, whose failure is held as the wave routes,
-                // after it: it keeps its order against both.
-                pass.Meets = ReconcilePass.NoPlace;
-                pass.Applied += pass.Ops.Count;
-                pass.Released.Clear();
-                // MUTANT_SURVIVES(equivalent, line removed): ApplyingRoot is read only while Applying is set, and Apply
-                // writes it ahead of each op; the reset lets go of the fiber.
-                pass.ApplyingRoot = null;
-                pass.Segments.Clear();
-                pass.Owners.Clear();
-                pass.Ops.Clear();
-                pass.Patches.Clear();
-                pass.PendingParent.Clear();
-                pass.Shifted.Clear();
-                pass.PlacedAhead.Clear();
-                pass.PlacementRows.Clear();
-                pass.LastObserver = null;
-                pass.Waiting.Clear();
-                pass.Anchors.Clear();
-                pass.AwaitingTeardown.Clear();
-                pass.PlacementsPlanned = false;
-                foreach (var (container, marked) in pass.PendingContainers)
-                {
-                    if (s_rows.TryGetValue(container, out var rows)) rows.Pending = Math.Max(0, rows.Pending - marked);
-                }
-                foreach (var container in pass.PendingContainers.Keys)
-                {
-                    Touch(container);
-                    PruneIfEmpty(container);
-                }
-                pass.PendingContainers.Clear();
-                foreach (var nested in s_nested) Settle(nested, full: true);
-                s_nested.Clear();
+                Forget(pass);
             }
             first?.Throw();
+        }
+
+        // True while a walk's writes outside the ops have to be taken back if the pass is discarded.
+        internal static bool Undoable => UndoablePass != null;
+
+        internal static ReconcilePass? UndoablePass
+            => s_current is { Recording: true, Applying: false, Discardable: true, Discarding: false } pass ? pass : null;
+
+        internal static void OnDiscard(Action undo) => s_current!.Undo.Add(undo);
+
+        // For an object the walk changes in place: checkpoint reads it and returns what puts it back, and is asked once
+        // a pass.
+        internal static void KeepForDiscard<T>(T state, Func<T, Action> checkpoint) where T : class
+        {
+            if (UndoablePass is { } pass && pass.Kept.Add(state)) pass.Undo.Add(checkpoint(state));
+        }
+
+        // Lets go of what the pass recorded, applied or not.
+        private static void Forget(ReconcilePass pass)
+        {
+            pass.Applying = false;
+            pass.RunsTurnEnds = false;
+            // MUTANT_SURVIVES(equivalent, line removed): what is thrown then takes the last op's place, 2g - 1, for
+            // the 2g behind it. Ops are odd and elements even, so the only places it can now tie or pass are that
+            // op's, whose captures were held first, and an element's at 2g, whose failure is held as the wave routes,
+            // after it: it keeps its order against both.
+            pass.Meets = ReconcilePass.NoPlace;
+            pass.Applied += pass.Ops.Count;
+            pass.Released.Clear();
+            // MUTANT_SURVIVES(equivalent, line removed): ApplyingRoot is read only while Applying is set, and Apply
+            // writes it ahead of each op; the reset lets go of the fiber.
+            pass.ApplyingRoot = null;
+            pass.Segments.Clear();
+            pass.Owners.Clear();
+            pass.Ops.Clear();
+            pass.BeforeOps.Clear();
+            pass.Undo.Clear();
+            pass.Mounted.Clear();
+            pass.Unfinished.Clear();
+            pass.Kept.Clear();
+            pass.HidesDecided.Clear();
+            pass.ForgetLogs();
+            pass.Discardable = false;
+            pass.Patches.Clear();
+            pass.PendingParent.Clear();
+            pass.Shifted.Clear();
+            pass.PlacedAhead.Clear();
+            pass.PlacementRows.Clear();
+            pass.LastObserver = null;
+            pass.Waiting.Clear();
+            pass.Anchors.Clear();
+            pass.AwaitingTeardown.Clear();
+            pass.PlacementsPlanned = false;
+            foreach (var (container, marked) in pass.PendingContainers)
+            {
+                if (s_rows.TryGetValue(container, out var rows)) rows.Pending = Math.Max(0, rows.Pending - marked);
+            }
+            foreach (var container in pass.PendingContainers.Keys)
+            {
+                Touch(container);
+                PruneIfEmpty(container);
+            }
+            pass.PendingContainers.Clear();
+            foreach (var nested in s_nested) Settle(nested, full: true);
+            s_nested.Clear();
+        }
+
+        // Ends a suspended pass without applying it: the live lists stay as the last commit left them, and the models
+        // of the containers it wrote are dropped to be read from them again. Returns the elements the pass created
+        // that no live list holds.
+        internal static HashSet<VisualElement> Abandon(ReconcilePass pass)
+        {
+            var created = new HashSet<VisualElement>();
+            foreach (var op in pass.Ops)
+            {
+                if (op.Kind == ReconcilePass.OpKind.Insert && op.Child.hierarchy.parent == null) created.Add(op.Child);
+            }
+            foreach (var element in pass.Unfinished)
+            {
+                if (element.hierarchy.parent == null) created.Add(element);
+            }
+            var written = new List<VisualElement>(pass.PendingContainers.Keys);
+            try
+            {
+                Forget(pass);
+                foreach (var container in written) s_rows.Remove(container);
+            }
+            finally
+            {
+                pass.Recording = false;
+                pass.Created.Clear();
+                pass.ReleaseAnchors();
+                s_current = null;
+            }
+            return created;
         }
 
         private static bool FileOpFailure(ReconcilePass pass, ReconcilePass.Op op, Exception exception)
@@ -1128,6 +1264,21 @@ namespace Velvet
             pass.Ops.Add(new ReconcilePass.Op { Fiber = fiber, Kind = ReconcilePass.OpKind.FiberEnd, Placement = placed });
         }
 
+        // Where a span of the walk whose turn ends HoldTurnEndsSince may take back starts.
+        internal static int OpsRecorded => IsRecording ? s_current!.Ops.Count : 0;
+
+        // Takes back the turn ends recorded since from, of the components of a primary that turned out to suspend: their
+        // effects wait for the reveal.
+        internal static void HoldTurnEndsSince(int from)
+        {
+            if (!IsRecording) return;
+            var ops = s_current!.Ops;
+            for (var i = from; i < ops.Count; i++)
+            {
+                if (ops[i].Kind == ReconcilePass.OpKind.FiberEnd) ops[i] = new ReconcilePass.Op { Kind = ReconcilePass.OpKind.Held };
+            }
+        }
+
         // Records the detach of the ref the element's queued setup replaces, where the walk has reconciled the element's
         // children, for a pass whose wave runs turn ends to run there (ReconcilerContext.DetachReplacedRefAtItsTurn).
         internal static void RecordRefDetach(VisualElement element, ComponentFiber owner)
@@ -1198,7 +1349,7 @@ namespace Velvet
                 return;
             }
             if (op.Kind == ReconcilePass.OpKind.Held) return;
-            if (op.Kind == ReconcilePass.OpKind.Presence)
+            if (op.Kind is ReconcilePass.OpKind.Presence or ReconcilePass.OpKind.Write)
             {
                 op.Write!();
                 return;
@@ -1366,6 +1517,17 @@ namespace Velvet
 
         internal static void TornDown(VisualElement row) => s_current?.AwaitingTeardown.Remove(row);
 
+        // Whether a write the open pass recorded takes element, or something that holds it, out of the tree.
+        internal static bool IsTakenOut(VisualElement element)
+        {
+            if (s_current is not { Recording: true } pass) return false;
+            for (var at = element; at != null; at = ParentOf(at))
+            {
+                if (pass.PendingParent.TryGetValue(at, out var parent) && parent == null) return true;
+            }
+            return false;
+        }
+
         // Searches for the row only in a container an earlier removal threw out of with its row still there
         // (ReconcilePass.Shifted), so an apply in which no removal threw searches no child list.
         private static int LiveIndex(ReconcilePass pass, ReconcilePass.Op op)
@@ -1409,6 +1571,7 @@ namespace Velvet
             UnityEngine.Debug.Assert(s_current == null || ReferenceEquals(s_current, pass),
                 "A pass ended while another was recording or applying.");
             pass.Recording = false;
+            pass.ForgetLogs();
             try
             {
                 Apply(pass);

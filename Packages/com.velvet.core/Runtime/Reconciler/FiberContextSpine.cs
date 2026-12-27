@@ -195,7 +195,7 @@ namespace Velvet
                 // child reads as it was where that stamp was taken; the edges below still push over it.
                 var stampHoldsThisEdge = stamp != null && stampDepth < spine.Count - i;
 
-                // Detached-mount top-level child (a Portal's drained children, or a VirtualList's
+                // Detached-mount top-level child (a Portal's children, or a VirtualList's
                 // controller-rendered items): the subtree mounted outside the parent-walked reconcile, so
                 // `ancestor`'s output hides this child behind a wrapper-emitting leaf the canonical
                 // descent skips (see the default arm of PushEnclosingProvidersForNode, which is where both
@@ -491,7 +491,7 @@ namespace Velvet
                 default:
                     // Reaching a wrapper-emitting leaf (Portal / VirtualList) here means it sits in this
                     // ancestor's output but does NOT host the spine child being searched for. A
-                    // detached mount that DID host it (a Portal's drained children, a VirtualList's items)
+                    // detached mount that DID host it (a Portal's children, a VirtualList's items)
                     // is handled before this walk — see the DetachedMountContext branch in Push, which
                     // rebuilds the enclosing context from the host's capture instead of descending the
                     // host's tree. So skip it: its own subtree cannot enclose a spine child not inside it.

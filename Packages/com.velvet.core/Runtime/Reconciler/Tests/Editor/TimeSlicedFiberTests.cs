@@ -251,10 +251,10 @@ namespace Velvet.Tests
 
         #region Resume from the panel scheduler
 
-        // GREEN_ON_BASE(characterization): the base resumes a parked pass from the panel scheduler. Drop
+        // GREEN_ON_BASE(characterization): the base resumes a parked pass from the panel scheduler until the list is whole. Drop
         // `ScheduleParkedPassResume(fiber);` and the tick has nothing to run.
         [Test]
-        public void Given_AParkedTransitionPassOnAPanel_When_ThePanelSchedulerTicks_Then_TheResumeCommitsMoreOfTheList()
+        public void Given_AParkedTransitionPassOnAPanel_When_ThePanelSchedulerTicks_Then_TheResumesCommitTheList()
         {
             // Arrange
             using var host = new HeadlessEditorPanelHost();
@@ -266,21 +266,20 @@ namespace Velvet.Tests
             s_flatListCount = 400;
             fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             fiber.FlushStateWithTinyBudgetForTest();
-            var committedWhenParked = host.Root.childCount;
 
             // Act
-            EditorPanelTestHelpers.DriveSchedulerOnce(host.Panel);
+            DriveTheSchedulerUntilTheCommit(host, fiber);
 
             // Assert
-            Assert.That(host.Root.childCount, Is.GreaterThan(committedWhenParked));
+            Assert.That(host.Root.childCount, Is.EqualTo(400));
         }
 
-        // GREEN_ON_BASE(characterization): the base schedules the next slice when a resume leaves work pending. Drop
+        // GREEN_ON_BASE(characterization): the base schedules a next slice each time a resume leaves work pending. Drop
         // `ScheduleNextSlice(mountPoint, fiber);` and the tick finds nothing registered by the slices before it. A
         // slice run by hand stands in for the one the parked pass's own registration would have run, so the case
         // does not also depend on that registration.
         [Test]
-        public void Given_ResumeSlicesThatLeftWorkPending_When_ThePanelSchedulerTicks_Then_TheNextSliceCommitsMoreOfTheList()
+        public void Given_ResumeSlicesThatLeftWorkPending_When_ThePanelSchedulerTicks_Then_TheNextSlicesCommitTheList()
         {
             // Arrange
             using var host = new HeadlessEditorPanelHost();
@@ -292,13 +291,21 @@ namespace Velvet.Tests
             fiber.FlushStateWithTinyBudgetForTest();
             EditorPanelTestHelpers.DriveSchedulerOnce(host.Panel);
             FiberWorkLoop.ContinueReconcile(fiber);
-            var committedBeforeTheTick = host.Root.childCount;
 
             // Act
-            EditorPanelTestHelpers.DriveSchedulerOnce(host.Panel);
+            DriveTheSchedulerUntilTheCommit(host, fiber);
 
             // Assert
-            Assert.That(host.Root.childCount, Is.GreaterThan(committedBeforeTheTick));
+            Assert.That(host.Root.childCount, Is.EqualTo(400));
+        }
+
+        // The bound ends a run whose slices stop being scheduled, which the assertion then reads as uncommitted.
+        private static void DriveTheSchedulerUntilTheCommit(HeadlessEditorPanelHost host, ComponentFiber fiber)
+        {
+            for (var tick = 0; tick < 1000 && fiber.HasPendingReconcileWorkForTest(); tick++)
+            {
+                EditorPanelTestHelpers.DriveSchedulerOnce(host.Panel);
+            }
         }
 
         #endregion
@@ -602,7 +609,7 @@ namespace Velvet.Tests
                 "The commit that completes the pass lets the effect it held run");
         }
 
-        // GREEN_ON_BASE(characterization): the base runs the effect at the earlier flush, so the click's own
+        // GREEN_ON_BASE(characterization): the base runs the effect at the earlier flush, so the urgent update's own
         // commit finds it run already. Drop the `IsHeld(entry.Pass) && roots.Exists(...)` line from TakeBatch and
         // this reddens.
         [Test]
@@ -618,6 +625,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainDelayedForTest();
             mounted.FlushEffectsForTest();
             s_slowRowSetOwn.Invoke(1);
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Act
@@ -625,7 +633,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(s_slowRowOwnRuns, Is.GreaterThan(0),
-                "A discrete commit of the row's own render runs its passive effect while the pass is still parked");
+                "An urgent commit of the row's own render runs its passive effect while the pass is still parked");
         }
 
         [Test]
@@ -1268,6 +1276,7 @@ namespace Velvet.Tests
             return V.Fragment(children: children);
         }
 
+        // GREEN_ON_BASE(characterization): the base reads the row's committed value as well.
         [Test]
         public void Given_AParkedKeyedListWhoseRowsCarryProviders_When_ARowPastTheParkPointReRendersAlone_Then_ItReadsItsOwnRowsCommittedProvider()
         {
@@ -1282,7 +1291,8 @@ namespace Velvet.Tests
 
             // Act — the last row re-renders on its own before the resume.
             s_parkBumps[target].Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert — a list that did not park, or a row that did not re-render and so still holds what its last
             // render read, reads as null, which no row's Provider value equals.
@@ -1431,24 +1441,22 @@ namespace Velvet.Tests
                 "A suspend in a resumed slice of a transition leaves the boundary showing its primary alone, and the transition it belonged to has not committed");
         }
 
-        // GREEN_ON_BASE(refactor): the immediate drain after the call renders the pending state on the head and
-        // finds the tier empty on the base, where the transition lane stays queued for the flush that parks.
         [Test]
-        public void Given_AParkedPassThatMountedAComponentRow_When_ItsResumedSliceSuspends_Then_ThatRowsLayoutEffectRunsBeforeTheResumeReturns()
+        public void Given_AParkedPassThatMountedAComponentRow_When_ItsResumedSliceSuspends_Then_NothingOfThePassCommits()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(SlicedBoundaryHost, key: "sliced-boundary"));
             s_slicedSuspendStart.Invoke(() => s_slicedSuspendSetCount.Invoke(2));
             mounted.GetSchedulerForTest().DrainImmediateForTest();
             s_slicedSuspendFiber.FlushStateWithTinyBudgetForTest();
-            var ranWhileParked = s_slicedRowLayoutEffects;
 
             // Act
             FiberWorkLoop.ContinueReconcile(s_slicedSuspendFiber);
 
-            // Assert — the count while parked is folded in, since an effect the first slice already ran reads 1 too
-            Assert.That((ranWhileParked, s_slicedRowLayoutEffects), Is.EqualTo((0, 1)),
-                "The parked pass no longer holds the first row back once its resume suspends, and the resume commits it");
+            // Assert — whether slices are left tells a pass given up from one still parked
+            Assert.That(
+                $"effects={s_slicedRowLayoutEffects} slices={s_slicedSuspendFiber.HasPendingReconcileWorkForTest()} pending={s_slicedSuspendFiber.IsTransitionPending}",
+                Is.EqualTo("effects=0 slices=False pending=True"));
         }
 
         // GREEN_ON_BASE(refactor): the immediate drain after the call renders the pending state on the head and

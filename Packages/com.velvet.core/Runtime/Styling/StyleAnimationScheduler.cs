@@ -256,11 +256,11 @@ namespace Velvet
                 : config.Type == TransitionType.Bezier ? config.DurationSec == 0f
                 : config.SpringLandsAtOnceAfter(additionalDelaySec));
 
+        // Whether a hold is still owed: by the pending enter's swap, or by the exit that cancelled that enter ahead of
+        // the element's patch and lands the hold on its own transition.
         internal bool IsSwapPending(VisualElement element, Action onSwap)
-            // MUTANT_SURVIVES(unreachable): a registered hold's swap is always the element's pending enter.
-            // Each call that ends or replaces that enter releases, lands or replaces the hold before it returns:
-            // the swap's onSwap, ResolveInlineHold, an exit, a presence enter that cancels it, and a teardown.
-            => _pendingEnters.TryGetValue(element, out var enter) && ReferenceEquals(enter.OnSwap, onSwap);
+            => _interruptedEnters.ContainsKey(element)
+                || (_pendingEnters.TryGetValue(element, out var enter) && ReferenceEquals(enter.OnSwap, onSwap));
 
         // Variant-driven enter (initial → animate). Unlike PlayEnter, the
         // element already carries the toClasses (the resting variants[animate], applied
@@ -2484,11 +2484,13 @@ namespace Velvet
 
         // Null off a panel, which the spring and bezier starts read as a play to continue from the values drawn and
         // inherit no native velocity; SlotContext stands ReadImportant's in for it in the plan alone.
-        // The poses of an element on a panel that no style pass has reached yet have the panel's styles applied first.
+        // The poses of an element on a panel that no style pass has reached yet have the panel's styles applied first,
+        // except by a render still under way: that would leave the panel styled where the render is given up. A span is
+        // read again ahead of that render's ops (MotionOrchestrationWait.HeldSec).
         private MotionSlotContext? ReadSlotContext(VisualElement element, string[]? fromClasses, string[]? toClasses)
         {
             var context = Read();
-            if (context is not { AwaitsStyles: true } && (context == null || !WaitsForStyles(element)))
+            if (ChildListWrites.IsRecording || context == null || !AwaitsStyles(element, context))
             {
                 return context;
             }
@@ -2499,6 +2501,10 @@ namespace Velvet
             MotionSlotContext? Read() => MotionSlotContext.Read(element, fromClasses, toClasses,
                 slot => DrivenByRunningPlay(element, slot), slot => DrivenByLivePlay(element, slot), Context);
         }
+
+        // Whether context, read for element, gives way to one read once a style pass has reached the element.
+        internal bool AwaitsStyles(VisualElement element, MotionSlotContext context)
+            => element.panel != null && (context.AwaitsStyles || WaitsForStyles(element));
 
         private bool WaitsForStyles(VisualElement element)
             => _pendingEnters.GetValueOrDefault(element)?.PlanWaited != null

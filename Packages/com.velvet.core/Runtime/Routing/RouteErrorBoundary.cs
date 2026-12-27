@@ -22,12 +22,16 @@ namespace Velvet
         [Component(IsErrorBoundary = true)]
         public static VNode Render(Props p)
         {
-            FiberAmbientStack.Current!.IsFrameworkErrorBoundary = true;
+            var fiber = FiberAmbientStack.Current!;
+            fiber.IsFrameworkErrorBoundary = true;
             var shownAt = Hooks.UseRef<RouterLocation>();
-            if (!ReferenceEquals(shownAt.Current, p.Location))
+            var shown = shownAt.Current;
+            if (!ReferenceEquals(shown, p.Location))
             {
-                FiberAmbientStack.Current!.CaughtError = null;
+                fiber.CaughtError = null;
                 shownAt.Set(p.Location);
+                // Giving the render up puts the error back (ComponentFiber.CheckpointCatch), so its location goes with it.
+                fiber.Reconciler!.Context.Pass.Journal.RecordBodyWrite(kept: null, givenUp: () => shownAt.Set(shown));
             }
             Hooks.UseFallback(error => V.Provider(RenderError, error, new VNode?[] { p.ErrorElement }));
             return p.Element;

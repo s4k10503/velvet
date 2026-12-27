@@ -444,7 +444,6 @@ namespace Velvet
         // drain, so it would otherwise absorb the drain's delta and leave the starts behind it stale.
         internal static void DrainPendingWork(ComponentFiber fiber)
         {
-            fiber.ParkedPassSuspended = false;
             using var portal = new PortalScope(fiber.Reconciler!.Context, fiber);
             if (fiber.IsInlineMounted)
             {
@@ -591,6 +590,7 @@ namespace Velvet
         private static void ScheduleParkedPassResume(ComponentFiber fiber)
         {
             if (fiber.MountPoint == null) return;
+            fiber.Reconciler?.Context.BatchScheduler.NoteParkedPass(fiber);
             var host = HostSchedulers.For(fiber);
             host.Schedule(fiber.MountPoint, () => host.Run(fiber.MountPoint, fiber, FiberWorkLoop.ContinueReconcile));
         }

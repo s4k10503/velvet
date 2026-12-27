@@ -26,7 +26,8 @@ namespace Velvet.Tests
         private static bool s_secondList;
         private static bool s_uppercaseRows;
         private static bool s_rowSwapsWhenClicked;
-        private static bool s_portalInRow0;
+        private static bool s_portalInLastRow;
+        private static bool s_liftedRow0;
         private static int s_readerRenders;
         private static VisualElement s_portalTarget;
         private static VelvetTaskCompletionSource<int> s_source;
@@ -47,7 +48,8 @@ namespace Velvet.Tests
             s_secondList = false;
             s_uppercaseRows = false;
             s_rowSwapsWhenClicked = false;
-            s_portalInRow0 = false;
+            s_portalInLastRow = false;
+            s_liftedRow0 = false;
             s_readerRenders = 0;
             s_portalTarget = new VisualElement();
             s_source = new VelvetTaskCompletionSource<int>();
@@ -74,7 +76,8 @@ namespace Velvet.Tests
             Assert.That(parked ? RowText("a0") : null, Is.EqualTo("a0:1+"));
         }
 
-        // GREEN_ON_BASE(characterization): the base held a wave's patches where the context's own reconciler had parked,
+        // GREEN_ON_BASE(characterization): the base shows an urgent update of the row at once too. It held a wave's patches
+        // where the context's own reconciler had parked,
         // and under V.Mount, the one mount that owns a context, that is the mount's wrapper, which renders no hook and is
         // scheduled on the urgent lane alone, so it never slices.
         [Test]
@@ -86,12 +89,14 @@ namespace Velvet.Tests
 
             // Act
             s_rowSetters["a7"].Invoke(true);
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
             mounted.DrainForTest();
 
             // Assert — null where the slice did not park short of the row
             Assert.That(parked ? RowText("a7") : null, Is.EqualTo("a7:0+"));
         }
 
+        // GREEN_ON_BASE(characterization): the base ends with the transition's value as well.
         [Test]
         public void Given_AParkedTransitionThatPatchedARow_When_AnotherComponentSuspendsAndTheTransitionCompletes_Then_TheRowShowsTheTransitionsValue()
         {
@@ -102,6 +107,7 @@ namespace Velvet.Tests
 
             // Act
             s_setSuspends.Invoke(true);
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
             mounted.DrainForTest();
             ResolveAndComplete(mounted);
 
@@ -109,22 +115,25 @@ namespace Velvet.Tests
             Assert.That(parked ? RowText("a0") : null, Is.EqualTo("a0:1"));
         }
 
-        // GREEN_ON_BASE(characterization): the base dropped the held patches here too, but the suspend abandoned the
-        // segment the list's render owned, which put row 0's props back and owed it a render, so the retry wrote it.
+        // GREEN_ON_BASE(characterization): the base ends with the transition's value too. It dropped the held patches, but
+        // the suspend abandoned the segment the list's render owned, which put row 0's props back and owed it a render,
+        // so the retry wrote it.
         [Test]
-        public void Given_ATransitionWhoseFirstSliceParkedAndWhosePortalSuspendedInItsDrain_When_TheResourceResolvesAndThePassCompletes_Then_TheRowShowsTheTransitionsValue()
+        public void Given_ATransitionWhoseFirstSliceParkedAndWhoseLastRowSuspendedInAPortal_When_TheResourceResolvesAndThePassCompletes_Then_TheRowShowsTheTransitionsValue()
         {
             // Arrange
-            s_portalInRow0 = true;
+            s_portalInLastRow = true;
             using var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
             LogAssert.Expect(LogType.Warning, new Regex(NoSuspenseBoundary));
-            var parked = ParkFirstList() && s_readerRenders > 0;
+            var parked = ParkFirstList();
+            s_listFibers["a"].DrainTimeSlicedReconcileForTest();
+            var suspended = s_readerRenders > 0;
 
             // Act
             ResolveAndComplete(mounted);
 
             // Assert — null where the first slice did not park after patching the row or its Portal did not suspend
-            Assert.That(parked ? RowText("a0") : null, Is.EqualTo("a0:1"));
+            Assert.That(parked && suspended ? RowText("a0") : null, Is.EqualTo("a0:1"));
         }
 
         [Test]
@@ -201,6 +210,22 @@ namespace Velvet.Tests
             Assert.That(parked ? ShownText("a0") : null, Is.EqualTo("A0:1+"));
         }
 
+        [Test]
+        public void Given_AParkedTransitionThatPatchedARelocatedRow_When_TheFirstSliceReturns_Then_TheRowStillHoldsItsOldClass()
+        {
+            // Arrange
+            s_liftedRow0 = true;
+            using var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
+            var row = _root.Q<VisualElement>("row0");
+            var relocated = FiberZLayerCoordinator.PlaceholderOf(s_listFibers["a"].Reconciler!.Context, row) != null;
+
+            // Act
+            var parked = ParkFirstList();
+
+            // Assert — null where the row was not relocated or the first slice did not park after patching it
+            Assert.That(relocated && parked ? row.ClassListContains("p-2") : (bool?)null, Is.False);
+        }
+
         // True where list a's first slice parked having rendered its first row at the new generation.
         private static bool ParkFirstList()
         {
@@ -260,11 +285,12 @@ namespace Velvet.Tests
             for (var i = 0; i < RowCount; i++)
             {
                 var row = V.Component(RowRender, new RowProps(props.Prefix, i, generation), key: "row");
-                var children = i == 0 && s_portalInRow0 && generation == 1
+                var children = i == RowCount - 1 && s_portalInLastRow && generation == 1
                     ? new VNode[] { row, V.Portal(s_portalTarget, new VNode[] { V.Component(ReaderRender, key: "reader") }) }
                     : new VNode[] { row };
-                rows[i] = V.Div(key: "row" + i, className: s_uppercaseRows && generation == 1 ? "uppercase" : null,
-                    children: children);
+                var className = s_uppercaseRows && generation == 1 ? "uppercase" : null;
+                if (s_liftedRow0 && i == 0) className = generation == 1 ? "absolute z-10 p-2" : "absolute z-10";
+                rows[i] = V.Div(key: "row" + i, name: "row" + i, className: className, children: children);
             }
             return V.Fragment(children: rows);
         }

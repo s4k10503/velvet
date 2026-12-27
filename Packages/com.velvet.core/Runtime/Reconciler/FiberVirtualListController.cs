@@ -20,6 +20,8 @@ namespace Velvet
         private readonly HashSet<VisualElement> _rowsInRange = new();
         private readonly HashSet<VisualElement> _rowsStaying = new();
         private readonly IReconcilerBridge _reconciler;
+        // The ref holding the handle, which the ref a render names replaces only where its write is made.
+        private Ref<VirtualListHandle>? _attachedRef;
         // The fiber that rendered V.VirtualList, which the rows parent under; null where no component was rendering
         // it. DetachedHost is null only for a controller a unit test builds directly, whose rows render under no
         // context.
@@ -118,7 +120,7 @@ namespace Velvet
             _scrollView.contentContainer.RegisterCallback<GeometryChangedEvent>(OnContentGeometryChanged);
 
             _handle = new VirtualListHandle(this, scrollView);
-            node.ListRef?.Set(_handle);
+            AttachRefAtCommit();
         }
 
         // What the walks that reach the list capture around it, for the rows' renders.
@@ -131,11 +133,9 @@ namespace Velvet
                 return;
             }
 
-            var previousRef = _node.ListRef;
+            KeepForDiscard();
             _node = newNode ?? throw new ArgumentNullException(nameof(newNode));
-            // A ref the list no longer names lets go of the handle, as React detaches a replaced ref.
-            ReleaseRef(previousRef);
-            newNode.ListRef?.Set(_handle);
+            AttachRefAtCommit();
             MeasureItems();
             if (_horizontal != newNode.Horizontal) FlipAxis();
             SizeSpacer();
@@ -151,6 +151,7 @@ namespace Velvet
                 return;
             }
 
+            KeepForDiscard();
             _keepRenderedNodes = true;
             try
             {
@@ -160,6 +161,37 @@ namespace Velvet
             {
                 _keepRenderedNodes = false;
             }
+        }
+
+        // Every field a walk writes, rather than the ones its range changes: the buffers are reused in place.
+        private void KeepForDiscard() => ChildListWrites.KeepForDiscard(this, static list => list.Checkpoint());
+
+        private Action Checkpoint()
+        {
+            var (node, horizontal, viewport) = (_node, _horizontal, _viewportHeight);
+            var (first, last, bufferFirst) = (_firstRenderedIndex, _lastRenderedIndex, _bufferFirstItemIndex);
+            var (axisValue, axisRange) = (_axisValue, _axisRange);
+            var (nodes, keys, elements, offsets) = (_renderedNodes, _renderedKeys, _renderedElements, _offsets);
+            // The walk writes into copies.
+            _renderedNodes = (VNode[])nodes.Clone();
+            _renderedKeys = (string?[])keys.Clone();
+            _renderedElements = (VisualElement[])elements.Clone();
+            _offsets = (double[])offsets.Clone();
+            var rows = new List<(VisualElement Element, DetachedRow Row, Action Restore)>(_rows.Count);
+            foreach (var (element, row) in _rows) rows.Add((element, row, row.Checkpoint()));
+            return () =>
+            {
+                (_node, _horizontal, _viewportHeight) = (node, horizontal, viewport);
+                (_firstRenderedIndex, _lastRenderedIndex, _bufferFirstItemIndex) = (first, last, bufferFirst);
+                (_axisValue, _axisRange) = (axisValue, axisRange);
+                (_renderedNodes, _renderedKeys, _renderedElements, _offsets) = (nodes, keys, elements, offsets);
+                _rows.Clear();
+                foreach (var (element, row, restore) in rows)
+                {
+                    restore();
+                    _rows[element] = row;
+                }
+            };
         }
 
         public void Dispose()
@@ -176,13 +208,29 @@ namespace Velvet
             _scrollView.verticalScroller.valueChanged -= OnVerticalScrollValueChanged;
             _scrollView.horizontalScroller.valueChanged -= OnHorizontalScrollValueChanged;
             _scrollView.contentContainer.UnregisterCallback<GeometryChangedEvent>(OnContentGeometryChanged);
-            ReleaseRef(_node.ListRef);
+            ReleaseRef(_attachedRef);
 
             ClearRenderedItems();
         }
 
-        // A list mounted in this one's place under a new key has set the ref already: the removal of this one
-        // runs after that creation.
+        // Not WriteForController, which writes at once for an element the walk created: the ref is the caller's, and the
+        // list this one replaces may still hold it.
+        private void AttachRefAtCommit()
+        {
+            if (ChildListWrites.IsRecording) ChildListWrites.RecordWrite(AttachRef);
+            else AttachRef();
+        }
+
+        // A ref the list no longer names lets go of the handle, as React detaches a replaced ref.
+        private void AttachRef()
+        {
+            if (_isDisposed) return;
+            ReleaseRef(_attachedRef);
+            _attachedRef = _node.ListRef;
+            _attachedRef?.Set(_handle);
+        }
+
+        // A list mounted in this one's place under a new key may have set the ref already.
         private void ReleaseRef(Ref<VirtualListHandle>? listRef)
         {
             if (listRef != null && ReferenceEquals(listRef.Current, _handle)) listRef.Set(null);
@@ -238,23 +286,32 @@ namespace Velvet
         private void SizeSpacer()
         {
             var length = (float)OffsetOf(_node.Items.Count);
-            _spacer.style.height = _horizontal ? StyleKeyword.Null : length;
-            _spacer.style.width = _horizontal ? length : StyleKeyword.Null;
+            var horizontal = _horizontal;
+            _reconciler.WriteForController(_spacer, () =>
+            {
+                _spacer.style.height = horizontal ? StyleKeyword.Null : length;
+                _spacer.style.width = horizontal ? length : StyleKeyword.Null;
+            });
         }
 
         // The rows keep the length the last rebuild wrote along the old axis, which nothing writes again.
         private void FlipAxis()
         {
-            CancelScrollRequest();
+            _reconciler.WriteForController(_scrollView, CancelScrollRequest);
             for (var i = 0; i < _renderedElements.Length; i++)
             {
                 var row = _renderedElements[i];
                 if (row == null) continue;
-                if (_horizontal) row.style.width = StyleKeyword.Null;
-                else row.style.height = StyleKeyword.Null;
+                var horizontal = _horizontal;
+                _reconciler.WriteForController(row, () =>
+                {
+                    if (horizontal) row.style.width = StyleKeyword.Null;
+                    else row.style.height = StyleKeyword.Null;
+                });
             }
             _horizontal = !_horizontal;
-            _scrollView.mode = _horizontal ? ScrollViewMode.Horizontal : ScrollViewMode.Vertical;
+            var mode = _horizontal ? ScrollViewMode.Horizontal : ScrollViewMode.Vertical;
+            _reconciler.WriteForController(_scrollView, () => _scrollView.mode = mode);
             RememberAxisState();
             MeasureViewport();
         }
@@ -268,7 +325,11 @@ namespace Velvet
                 return;
             }
             FiberExecutionContext.Enter(scheduler, (List: this, ScrollY: scrollY, Viewport: viewportHeight),
-                static state => state.List.UpdateVisibleRangeWork(state.ScrollY, state.Viewport));
+                static state =>
+                {
+                    state.List._reconciler.CompleteParkedPassForController();
+                    state.List.UpdateVisibleRangeWork(state.ScrollY, state.Viewport);
+                });
         }
 
         // Worked out again from where the scroller is when it is made, since one range is held for however many were
@@ -313,13 +374,15 @@ namespace Velvet
 
         private void RenderRange(int newFirst, int newLast)
         {
+            var outsidePass = _reconciler.BeginRangeForController(_hostFiber);
             // A row's refs and layout effects read the row, which is in the list only once RebuildVisibleContainer
             // places it. Committed after DisposeUntakenRows too, so a recycled item's ref cleanup runs before the
             // setup of whatever took its place.
             _reconciler.HoldRowLayoutEffects();
             try
             {
-                PlaceRange(newFirst, newLast);
+                if (outsidePass) PlaceRangeOfItsOwn(newFirst, newLast);
+                else PlaceRows(newFirst, newLast, outsidePass: false);
             }
             finally
             {
@@ -329,41 +392,39 @@ namespace Velvet
                 }
                 finally
                 {
-                    _reconciler.CommitStrandedLayoutWorkForController();
+                    try
+                    {
+                        if (outsidePass) _reconciler.CommitRangeForController();
+                    }
+                    finally
+                    {
+                        _reconciler.CommitStrandedLayoutWorkForController();
+                    }
                 }
             }
         }
 
-        private void PlaceRange(int newFirst, int newLast)
+        // The list's host owns a range rendered outside a pass as a fiber owns its own pass, so the suspend of a row
+        // goes where a pass owner's does, and the host's next render renders the range again.
+        private void PlaceRangeOfItsOwn(int newFirst, int newLast)
         {
-            var opened = _reconciler.BeginRangeForController();
+            var suspended = false;
             try
             {
-                PlaceRows(newFirst, newLast, opened);
+                KeepForDiscard();
+                PlaceRows(newFirst, newLast, outsidePass: true);
+            }
+            catch (FiberSuspendSignal) when (_hostFiber != null)
+            {
+                suspended = true;
+                FiberRenderer.SuspendPassOwner(_hostFiber, transitionPass: false);
             }
             finally
             {
-                // Once the buffers name the rows placed, or the range has given them up.
-                try
-                {
-                    _reconciler.EndRangeForController(_visibleContainer, opened);
-                }
-                catch (FiberSuspendSignal)
-                {
-                    // A child of a Portal a row placed suspended as the range's end mounted it. The list's host owns a
-                    // range rendered outside a pass as a fiber owns its own pass, so the suspend goes where a pass
-                    // owner's does.
-                    if (_hostFiber != null)
-                    {
-                        FiberRenderer.SuspendPassOwner(_hostFiber, transitionPass: false);
-                    }
-                }
-                finally
-                {
-                    // Behind the range's end, which places a Portal's children and a relocated row, and ahead of the
-                    // rows' layout effects (RenderRange).
-                    _reconciler.RefreshHasVariantsForController(_visibleContainer);
-                }
+                _reconciler.EndRangeForController(_visibleContainer);
+                // The host's cached output would hand the list back as it is.
+                if (suspended) _hostFiber!.InvalidateMemoCache();
+                _reconciler.RefreshHasVariantsForController(_visibleContainer);
             }
         }
 
@@ -385,7 +446,8 @@ namespace Velvet
             {
                 PatchOrReplaceVisibleItems(newFirst, newCount, newNodes, newKeys, newElements, outsidePass);
             }
-            catch
+            // A range of its own that suspends is discarded with its wave.
+            catch (Exception exception) when (!outsidePass || exception is not FiberSuspendSignal)
             {
                 DiscardFailedPass(newElements);
                 throw;
@@ -459,6 +521,22 @@ namespace Velvet
             _reusedKeys.Clear();
         }
 
+        private void ForgetOldRow(OldRowTable table, string? key, int itemIndex)
+        {
+            switch (table)
+            {
+                case OldRowTable.ByKey:
+                    _oldNodesByKey.Remove(key!);
+                    break;
+                case OldRowTable.RepeatedKey:
+                    _oldRepeatedKeyRows.Remove((key!, itemIndex));
+                    break;
+                case OldRowTable.ByItemIndex:
+                    _oldNodesByItemIndex.Remove(itemIndex);
+                    break;
+            }
+        }
+
         // Renders each visible-range item and either patches its reused element or creates a replacement,
         // filling newNodes/newKeys/newElements in place.
         private void PatchOrReplaceVisibleItems(
@@ -476,9 +554,9 @@ namespace Velvet
             {
                 for (var i = 0; i < newCount; i++)
                 {
-                    // Rows rendered for a disposed list would be released unseen, their bodies run for
-                    // nothing.
-                    if (_isDisposed)
+                    // Rows rendered for a list that is disposed, or that the pass has deleted, would be released
+                    // unseen, their bodies run for nothing.
+                    if (_isDisposed || ChildListWrites.IsTakenOut(_scrollView))
                     {
                         break;
                     }
@@ -559,18 +637,7 @@ namespace Velvet
                     // The prior row leaves its table only once the slot holds an element, the order
                     // GeneralPathReconciler.CommitLeaf keeps for an old leaf it marks taken: a throw from the create
                     // or the patch above leaves it there for DiscardFailedPass to release.
-                    switch (found.table)
-                    {
-                        case OldRowTable.ByKey:
-                            _oldNodesByKey.Remove(key!);
-                            break;
-                        case OldRowTable.RepeatedKey:
-                            _oldRepeatedKeyRows.Remove((key!, itemIndex));
-                            break;
-                        case OldRowTable.ByItemIndex:
-                            _oldNodesByItemIndex.Remove(itemIndex);
-                            break;
-                    }
+                    ForgetOldRow(found.table, key, itemIndex);
 
                     // Stamp this item's newly created fibers with its own vnode so an isolated re-render can
                     // rebuild a Provider the renderer placed above the item's consumer (reused items add none).
@@ -669,7 +736,7 @@ namespace Velvet
 
             DisposeUntakenRows();
 
-            using (new ChildListWrites.RemovalOwnerScope(_hostFiber)) ChildListWrites.Clear(_visibleContainer);
+            using (new ChildListWrites.RemovalOwnerScope(_hostFiber)) _reconciler.ClearRowsForController(_visibleContainer);
             _renderedNodes = Array.Empty<VNode>();
             _renderedKeys = Array.Empty<string?>();
             _renderedElements = Array.Empty<VisualElement>();
@@ -733,12 +800,16 @@ namespace Velvet
             }
             _slotRows.Clear();
             var offset = (float)OffsetOf(newFirst);
-            var container = _visibleContainer.style;
-            container.flexDirection = _horizontal ? FlexDirection.Row : StyleKeyword.Null;
-            container.top = _horizontal ? 0 : offset;
-            container.left = _horizontal ? offset : 0;
-            container.bottom = _horizontal ? 0 : StyleKeyword.Null;
-            container.right = _horizontal ? StyleKeyword.Null : 0;
+            var horizontal = _horizontal;
+            _reconciler.WriteForController(_visibleContainer, () =>
+            {
+                var container = _visibleContainer.style;
+                container.flexDirection = horizontal ? FlexDirection.Row : StyleKeyword.Null;
+                container.top = horizontal ? 0 : offset;
+                container.left = horizontal ? offset : 0;
+                container.bottom = horizontal ? 0 : StyleKeyword.Null;
+                container.right = horizontal ? StyleKeyword.Null : 0;
+            });
 
             // The rows staying are what the list holds now, in the range's order, so each slot before the one a row is
             // put at already holds the row the range gives it.
@@ -747,8 +818,12 @@ namespace Velvet
             {
                 if (_rangeOccupants[i] is not { } occupant) continue;
                 var length = (float)(OffsetOf(newFirst + i + 1) - OffsetOf(newFirst + i));
-                if (_horizontal) newElements[i].style.width = length;
-                else newElements[i].style.height = length;
+                var row = newElements[i];
+                _reconciler.WriteForController(row, () =>
+                {
+                    if (horizontal) row.style.width = length;
+                    else row.style.height = length;
+                });
                 if (!_rowsStaying.Contains(occupant)) _reconciler.InsertRowAtSlotForController(_visibleContainer, slot, occupant);
                 slot++;
             }

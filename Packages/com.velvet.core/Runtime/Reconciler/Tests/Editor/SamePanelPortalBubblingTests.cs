@@ -397,8 +397,8 @@ namespace Velvet.Tests
         public void Given_TargetRegisteredAfterMount_When_PatchedAfterRegistration_Then_LogicalAncestorHandlerFires()
         {
             // Arrange — the target does not exist at mount time: CreateElement's registry-portal branch
-            // warns and returns a hidden placeholder without enqueuing a DrainPendingPortalMounts entry,
-            // so the mount-time attach (ChildReconciler's drain branch) never runs for this target. The
+            // warns and returns a hidden placeholder without queueing a placement,
+            // so the mount-time attach (ChildReconciler.ResolveSamePanelTarget) never runs for this target. The
             // only remaining place the bridge can attach is the Portal patch's healing branch, on the first
             // patch after the id registers.
             LogAssert.Expect(LogType.Warning,
@@ -443,13 +443,13 @@ namespace Velvet.Tests
         [Component]
         private static VNode GrowthPortalChildRender() => V.Div(name: "growth-pc");
 
+        // GREEN_ON_BASE(refactor): only the comments and a precondition message of this case changed.
         [Test]
         public void Given_RegistryPortalMountedWithNoChildren_When_ALaterPatchAddsAChild_Then_LogicalAncestorHandlerFires()
         {
             // Arrange — unlike the late-registration-heal case above, the target IS registered before
-            // mount, so the Portal resolves and drains through DrainPendingPortalMounts on the very
-            // first render — with ZERO children, since `show` starts false. That one-time drain stamp
-            // finds nothing new to mark, and the Portal patch's own bookkeeping already records this
+            // mount, so the Portal resolves on the very
+            // first render — with ZERO children, since `show` starts false, and the Portal patch's own bookkeeping already records this
             // placeholder's target as resolved (PortalState[placeholder].Target != null), so the
             // steady-state (already-resolved) branch of the Portal patch — not the healing branch pinned
             // above — is what this test exercises once the child actually mounts.
@@ -462,10 +462,10 @@ namespace Velvet.Tests
                 name: "growth-logical",
                 events: new FiberEventBinding[] { binding },
                 children: new VNode[] { V.Component(GrowthCallerRender) }));
-            Assume.That(target.childCount, Is.EqualTo(0), "Precondition: the portal drained with no children");
+            Assume.That(target.childCount, Is.EqualTo(0), "Precondition: the portal mounted with no children");
 
             // Act — flipping `show` patches the ALREADY-RESOLVED Portal and mounts its first top-level
-            // child, long after the initial (empty) drain's own stamp already ran with nothing to mark.
+            // child, long after the initial (empty) mount.
             s_showGrowthChildren.Invoke(true);
             _mounted.FlushStateForTest();
             var portalChild = target.Q<VisualElement>("growth-pc");

@@ -47,21 +47,10 @@ namespace Velvet
             handle.Rerender = () => setVersion.Invoke(version => version + 1);
 
             var children = props.Children ?? Array.Empty<VNode?>();
-            VNode?[] shown;
-            if (children.Length > 0)
-            {
-                retained.Set(children);
-                shown = children;
-            }
-            else if (handle.Dropping && retained.Current != null)
-            {
-                shown = retained.Current;
-            }
-            else
-            {
-                retained.Set(null);
-                shown = children;
-            }
+            var shown = children.Length == 0 && handle.Dropping && retained.Current != null ? retained.Current : children;
+            // The children a drop goes on showing are ones a commit showed.
+            HookCommitWrite.Use(retained, shown,
+                static (retained, shown) => retained.Set(shown.Length > 0 ? shown : null));
 
             var positionerProps = new FiberElementProps();
             positionerProps.DragOverlay = new DragOverlaySettings

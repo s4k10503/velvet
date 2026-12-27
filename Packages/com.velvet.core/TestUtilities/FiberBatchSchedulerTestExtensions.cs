@@ -35,6 +35,24 @@ namespace Velvet.TestUtilities
             Drain(scheduler, DrainImmediateMethodName);
         }
 
+        /// <summary>
+        /// Moves every Normal-lane render queued on the immediate tier to the Urgent lane, so it is drained while a
+        /// transition is parked. Unlike a discrete event it leaves the sync lane alone, so the drain flushes no
+        /// passive effect at its end.
+        /// </summary>
+        // Bypasses: the classification of an update by where it was made; only a discrete event or a render the reconciler asks for itself takes the Urgent lane in production.
+        internal static void RaiseQueuedRendersToUrgentForTest(this FiberBatchScheduler scheduler)
+        {
+            var field = typeof(FiberBatchScheduler).GetField("_immediateOrder", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?? throw new MissingFieldException(typeof(FiberBatchScheduler).FullName, "_immediateOrder");
+            foreach (var fiber in (System.Collections.Generic.List<ComponentFiber>)field.GetValue(scheduler))
+            {
+                if (fiber.Lanes == null) continue;
+                fiber.Lanes.Queue.Remove(FiberUpdatePriority.Normal);
+                fiber.Lanes.Queue.Add(FiberUpdatePriority.Urgent);
+            }
+        }
+
         /// <summary>Runs the callback the Normal / Urgent tier registers with the panel scheduler.</summary>
         // Bypasses: the panel scheduler that decides when it runs.
         internal static void RunImmediateCallbackForTest(this FiberBatchScheduler scheduler)
