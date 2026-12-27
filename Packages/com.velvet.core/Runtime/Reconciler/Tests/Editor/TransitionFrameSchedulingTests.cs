@@ -29,6 +29,7 @@ namespace Velvet.Tests
     /// <item>The Transition tier's drain commits the Normal / Urgent work still queued before its own, and an
     /// immediate pass does not commit a deferred value through the entry of a component queued beside the
     /// parent that passes its input (TransitionTierGateTests holds the rest of that gate).</item>
+    /// <item>What one transition queued on several components drains in one pass.</item>
     /// <item>A discrete flush that consumed the immediate queue leaves that tier's registered callback in place,
     /// so a later Normal update rides it rather than registering a second one, and still commits.</item>
     /// </list>
@@ -333,6 +334,29 @@ namespace Velvet.Tests
                 "A later request outside a pass waits for an admission of its own, not one that already ran");
         }
 
+        // An urgent update of the component that declares the transition moves what it queued to a later pass, and the
+        // write another component holds for the transition waits with it.
+        [Test]
+        public void Given_ATransitionWritingAnotherComponent_When_AnUrgentUpdateOfItsOwnerComesFirst_Then_TheWriteAndTheClearedFlagCommitTogether()
+        {
+            // Arrange — the first pass renders the flag lit and queues the transition for the second
+            var log = new EventLog();
+            using var mounted = V.Mount(_sim.rootVisualElement, log.Provide(V.Fragment(
+                V.Component(TransitionOwnerRender, key: "owner"), V.Component(TransitionWriterRender, key: "writer"))));
+            log.Transition("D").Invoke(() => log.Setter<int>("W").Invoke(1));
+            _sim.FrameUpdateMs(FrameMs);
+            log.Setter<int>("U").Invoke(1);
+            log.Clear();
+
+            // Act
+            _sim.FrameUpdateMs(FrameMs);
+            log.Add("frame");
+            _sim.FrameUpdateMs(FrameMs);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=True,1 frame commit:D=False,1 commit:W=1"));
+        }
+
         // GREEN_ON_BASE(characterization): the base coalesced both requests onto one delayed callback already.
         [Test]
         public void Given_TwoComponentsTransitionsStartedOutsideAPass_When_TheyAreRequested_Then_OneCallbackIsRegistered()
@@ -487,6 +511,23 @@ namespace Velvet.Tests
             var (_, start) = Hooks.UseTransition();
             s_start = start;
             return V.Label(name: "value", text: value.ToString());
+        }
+
+        [Component]
+        private static VNode TransitionOwnerRender()
+        {
+            var pending = EventLog.UseTransition("D");
+            var (urgent, _) = EventLog.UseState("U", 0);
+            EventLog.UseCommit("D", pending + "," + urgent);
+            return V.Label();
+        }
+
+        [Component]
+        private static VNode TransitionWriterRender()
+        {
+            var (value, _) = EventLog.UseState("W", 0);
+            EventLog.UseCommit("W", value);
+            return V.Label();
         }
 
         [Component(Compiler = false)]

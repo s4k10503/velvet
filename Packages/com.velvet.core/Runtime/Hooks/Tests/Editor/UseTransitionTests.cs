@@ -50,12 +50,10 @@ namespace Velvet.Tests
     /// <item>A transition's callback covers the updates it schedules on other fibers too, so a setter a component
     /// received as a prop is deferred by the transition that wraps the call. <c>isPending</c> then stays lit
     /// until each of those other fibers has discharged that work — committed it, unmounted, or had the
-    /// scheduler drop it — and the declaring component re-renders after the commit that finishes them,
+    /// scheduler drop it — and the render that commits it renders the declaring component with the flag cleared,
     /// including where nothing else would have re-rendered it, as for a write to a store another component
-    /// reads, and whether or not it had the indicator up — that settle carries no counterpart of the
-    /// exit's last-rendered term. Two such fibers wait on each other: the first to commit settles nothing. For an async
-    /// callback that commit is not the end of the transition, and the render falls to whichever of the two
-    /// lands last.</item>
+    /// reads. Two such fibers wait on each other: the first to commit settles nothing. For an async callback that
+    /// commit is not the end of the transition, and the render falls to whichever of the two lands last.</item>
     /// <item>A slot the unmount of its own component released mid-callback records no further work.</item>
     /// <item>Each <c>UseTransition</c> slot tracks its own pending flag independently of other slots in the same
     /// component, including a slot started while another slot's async transition is still awaiting.</item>
@@ -114,7 +112,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_StartedTransition_When_Drained_Then_PendingRenderContentCommitAndPendingClearRenderFollowTheMount()
+        public void Given_StartedTransition_When_Drained_Then_ThePendingRenderAndOneContentRenderFollowTheMount()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(TransitionRender, key: "transition"));
@@ -124,8 +122,8 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainDelayedForTest();
 
             // Assert
-            Assert.AreEqual(4, s_transitionRenderCount,
-                "The pending render comes first, then the transition content commits while pending, and the terminal clear renders last");
+            Assert.AreEqual(3, s_transitionRenderCount,
+                "The pending render comes first, and the render of the transition's content shows the flag cleared");
         }
 
         // GREEN_ON_BASE(refactor): one drain of both tiers stands where one flush of the lane stood, and the
@@ -1169,13 +1167,11 @@ namespace Velvet.Tests
                 "The indicator comes down on the commit that renders the transition's content");
         }
 
-        // GREEN_ON_BASE(characterization): the base renders the child pending and then cleared, as this still does.
         // The parent is built without the compiler, so its commit hands the child a new node and renders it.
         [Test]
-        public void Given_AChildsTransitionOnTheParentsState_When_TheParentCommitsIt_Then_TheChildRendersPendingAndCleared()
+        public void Given_AChildsTransitionOnTheParentsState_When_TheParentCommitsIt_Then_TheChildRendersOnce()
         {
-            // Arrange — the child is pending, so this commit owes it both the parent's new output and the
-            // render that takes its indicator down
+            // Arrange — the child is pending, and the commit has both the parent's new output and the cleared flag for it
             using var mounted = V.Mount(_root, V.Component(UncompiledPropSetterParentRender, key: "prop-setter-parent"));
             s_propSetterChildStart.Invoke(() => s_propSetterChildSetCount.Invoke(1));
             s_propSetterChildSetTick.Invoke(1);
@@ -1187,8 +1183,8 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainDelayedForTest();
 
             // Assert — the difference, since the mount and the pending render both land before the act
-            Assert.That(s_propSetterChildRenderCount - rendersBeforeTheCommit, Is.EqualTo(2),
-                "The parent commit renders the child pending before the terminal clear renders it again");
+            Assert.That(s_propSetterChildRenderCount - rendersBeforeTheCommit, Is.EqualTo(1),
+                "The child's one render shows the parent's new output and the flag cleared");
         }
 
         // GREEN_ON_BASE(refactor): the wait this bounds is the same wait, and a run where the code

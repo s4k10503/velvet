@@ -302,7 +302,39 @@ namespace Velvet
             var admission = Host.InPassOf(_anchor) ? AdmissionForNextPass() : Unadmitted();
             if (!queued) _delayedOrder.Add(fiber);
             _delayedEntries[fiber] = admission;
+            MoveWithItsTransitions(fiber, admission);
         }
+
+        // Everything one transition queued renders together, as React renders its lane: the writes, and the render of the
+        // declaring component that shows isPending cleared.
+        private void MoveWithItsTransitions(ComponentFiber fiber, DelayedAdmission admission)
+        {
+            if (fiber.TransitionSlots != null)
+            {
+                foreach (var slot in fiber.TransitionSlots) MoveTransition(slot, admission);
+            }
+            if (fiber.EnrolledTransitionSlots != null)
+            {
+                foreach (var slot in fiber.EnrolledTransitionSlots) MoveTransition(slot, admission);
+            }
+        }
+
+        private void MoveTransition(HookTransitionSlot slot, DelayedAdmission admission)
+        {
+            if (!slot.HasQueuedWork) return;
+            MoveQueued(slot.DeclaringFiber, admission);
+            foreach (var writer in slot.EnrolledFibers!) MoveQueued(writer, admission);
+        }
+
+        private void MoveQueued(ComponentFiber fiber, DelayedAdmission admission)
+        {
+            if (!_delayedEntries.TryGetValue(fiber, out var current) || current == admission) return;
+            if (FiberLane.IsTransitionExpired(fiber)) return;
+            _delayedEntries[fiber] = admission;
+            MoveWithItsTransitions(fiber, admission);
+        }
+
+        internal bool WaitsOnTheDelayedTier(ComponentFiber fiber) => _delayedEntries.ContainsKey(fiber);
 
         internal void NoteParkedPass(ComponentFiber fiber)
         {

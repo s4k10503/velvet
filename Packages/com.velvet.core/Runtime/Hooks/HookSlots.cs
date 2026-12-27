@@ -315,6 +315,7 @@ namespace Velvet
             {
                 var settled = _isPending && !value;
                 _isPending = value;
+                ShownCleared = false;
                 if (settled)
                 {
                     RetireOptimisticEntries();
@@ -349,12 +350,14 @@ namespace Velvet
         internal Action Checkpoint()
         {
             var pending = _isPending;
+            var shownCleared = ShownCleared;
             var enrolled = EnrolledFibers?.ToArray() ?? Array.Empty<ComponentFiber>();
             var dependents = OptimisticDependents?.ToArray() ?? Array.Empty<HookOptimisticSlot>();
             var entries = Array.ConvertAll(dependents, static dependent => dependent.Checkpoint());
             return () =>
             {
                 _isPending = pending;
+                ShownCleared = shownCleared;
                 foreach (var fiber in enrolled)
                 {
                     if (!fiber.IsDisposed && fiber.IsMounted) fiber.EnrolTransitionSlot(this);
@@ -422,6 +425,9 @@ namespace Velvet
         // exactly when its last render read the flag true; asking on every clear instead would charge a
         // render to every startTransition whose flag no render had seen.
         public bool LastRenderedPending;
+        // Set by the render of the transition's own lane that showed the flag cleared (ReadPending), so that a render
+        // after it shows the same while a write of the transition is still to be made, one hidden under a Suspense say.
+        public bool ShownCleared;
         // Bumped whenever ownership changes hands, including the release an unmount forces on a slot whose
         // async action is still awaiting. An owner compares its own value before touching the flags above,
         // so a task settling after that release cannot clear a pending state a later owner is managing.
@@ -435,16 +441,46 @@ namespace Velvet
         private System.Runtime.ExceptionServices.ExceptionDispatchInfo? _keptError;
         private int _keptSequence;
         private bool _keptRenderedPending;
+        private bool _keptShownCleared;
 
         // Takes what a render writes here, which Restore puts back; the error of a call that has returned since is the
         // one the transition ends with.
         internal void Keep()
-            => (_keptError, _keptSequence, _keptRenderedPending) = (PendingError, OutcomeSequence, LastRenderedPending);
+            => (_keptError, _keptSequence, _keptRenderedPending, _keptShownCleared)
+                = (PendingError, OutcomeSequence, LastRenderedPending, ShownCleared);
 
         internal void Restore()
         {
             if (OutcomeSequence == _keptSequence) PendingError = _keptError;
             LastRenderedPending = _keptRenderedPending;
+            ShownCleared = _keptShownCleared;
+        }
+
+        // The isPending the declaring component's render shows. React's startTransition queues the update that clears the
+        // flag in the transition's own lane as the callback returns, so the render of that lane shows it cleared beside
+        // the writes, and any render before it shows it lit. The declaring component need not hold a write of its own, so
+        // a render showing it lit asks for that render.
+        internal bool ReadPending()
+        {
+            if (IsPending && !ShownCleared && !HasActiveOwner && !IsAsyncInFlight)
+            {
+                if (FiberWorkLoop.IsRenderingTransitionLane && !HoldsAWriteForALaterRender()) ShownCleared = true;
+                else FiberWorkLoop.RequestTransitionRerender(DeclaringFiber);
+            }
+            LastRenderedPending = IsPending && !ShownCleared;
+            return LastRenderedPending;
+        }
+
+        // Another root commits its writes on its own, as in React.
+        private bool HoldsAWriteForALaterRender()
+        {
+            if (EnrolledFibers == null) return false;
+            var scheduler = DeclaringFiber.Reconciler?.Context.BatchScheduler;
+            foreach (var fiber in EnrolledFibers)
+            {
+                if (!ReferenceEquals(fiber, DeclaringFiber) && scheduler?.WaitsOnTheDelayedTier(fiber) == true) return true;
+            }
+            return false;
         }
     }
 

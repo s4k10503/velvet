@@ -27,7 +27,6 @@ namespace Velvet
                 "A wave opened inside a pass or ahead of another wave's commit.");
             ctx.WaveOpen = true;
             ctx.WaveRecords = true;
-            ctx.WaveOwesIndicatorFlush = false;
             ctx.WaveKeepsBatchOrder = false;
             ctx.DeferDrainLayoutEffects = true;
             ctx.Pass.HoldsCaptures = true;

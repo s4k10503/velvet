@@ -2384,9 +2384,9 @@ namespace Velvet
         /// </summary>
         /// <returns>
         /// 2-tuple in the order (<c>isPending</c>, <c>startTransition</c>):
-        /// - <c>isPending</c>: true while an update this starter's callback scheduled is queued or being
-        ///   committed — through the terminal reconcile slice, wherever the state it wrote lives — and across
-        ///   an async transition's awaits. The component renders it true on the Urgent lane as soon as the
+        /// - <c>isPending</c>: true while an update this starter's callback scheduled is queued, and across an
+        ///   async transition's awaits. The render that commits those updates returns it false, wherever the
+        ///   state they wrote lives. The component renders it true on the Urgent lane as soon as the
         ///   call returns with it lit, ahead of the transition's own render.
         /// - <c>startTransition</c>: a <see cref="TransitionStarter"/>, reference-stable across renders. Call
         ///   <c>startTransition.Invoke(() =&gt; ...)</c>
@@ -2416,9 +2416,7 @@ namespace Velvet
 
             var existing = fiber.TransitionSlots[index];
             ThrowPendingError(fiber, existing);
-            // See HookTransitionSlot.LastRenderedPending for why a read site writes.
-            existing.LastRenderedPending = existing.IsPending;
-            return (existing.IsPending, existing.Starter);
+            return (existing.ReadPending(), existing.Starter);
         }
 
         // A render off the Transition lane asks for it again rather than throwing, since React throws the error

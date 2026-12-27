@@ -9,9 +9,8 @@ namespace Velvet.Tests
     /// Pins the order a transition's writes commit in, as one <see cref="EventLog"/> string per case, each what
     /// react-reconciler 19.1 commits for the same tree: they land on a transition lane, which an urgent update
     /// outranks and which every transition started in one event shares (<c>requestTransitionLane</c>), and a
-    /// concurrent render commits nothing until it completes. The probes record the committed state and not
-    /// <c>isPending</c>, whose clearing commits a render later here than in React (react-migration.md's
-    /// <c>useTransition</c> row).
+    /// concurrent render commits nothing until it completes. The commit that shows them shows <c>isPending</c> cleared,
+    /// whichever component declared the transition, and no commit before it does.
     /// </summary>
     [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.All))]
     internal sealed class TransitionCommitOrderEventLogTests
@@ -75,6 +74,136 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("commit:T=2,0"));
+        }
+
+        [Component]
+        private static VNode Declares()
+        {
+            var pending = EventLog.UseTransition("D");
+            EventLog.UseCommit("D", pending);
+            return V.Div();
+        }
+
+        [Component]
+        private static VNode Writes()
+        {
+            var (value, _) = EventLog.UseState("W", 0);
+            EventLog.UseCommit("W", value);
+            return V.Div();
+        }
+
+        [Component]
+        private static VNode DeclaresAndWrites()
+        {
+            var pending = EventLog.UseTransition("D");
+            var (value, _) = EventLog.UseState("W", 0);
+            EventLog.UseCommit("D", pending + "," + value);
+            return V.Div();
+        }
+
+        private static VelvetTaskCompletionSource<int> s_read = new();
+
+        [Component]
+        private static VNode ReadsWhenTold(bool reads)
+        {
+            if (reads) Hooks.Use<int>(_ => s_read.Task, "read");
+            return V.Div();
+        }
+
+        [Component]
+        private static VNode DeclaresAboveAHiddenWriter()
+        {
+            var pending = EventLog.UseTransition("D");
+            var (hides, _) = EventLog.UseState("Hides", false);
+            var (urgent, _) = EventLog.UseState("U", 0);
+            EventLog.UseCommit("D", pending + "," + urgent);
+            return V.Suspense(fallback: V.Div(), children: new VNode[]
+            {
+                V.Component(Writes, key: "writes"),
+                V.Component(ReadsWhenTold, hides, key: "reads"),
+            });
+        }
+
+        [Test]
+        public void Given_AComponentWithATransition_When_ItWritesItsOwnState_Then_OneCommitShowsTheWriteAndTheFlagCleared()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(DeclaresAndWrites)));
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Transition("D").Invoke(() => log.Setter<int>("W").Invoke(1));
+            mounted.DrainTransitionsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=True,0 commit:D=False,1"));
+        }
+
+        [Test]
+        public void Given_ATransitionWritingALaterSiblingsState_When_ItCommits_Then_TheFlagClearsInThatCommit()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Fragment(
+                V.Component(Declares, key: "d"), V.Component(Writes, key: "w"))));
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Transition("D").Invoke(() => log.Setter<int>("W").Invoke(1));
+            mounted.DrainTransitionsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=True commit:D=False commit:W=1"));
+        }
+
+        [Test]
+        public void Given_AnAsyncActionThatEndsWithItsWriteStillQueued_When_TheWriteCommits_Then_TheFlagClearsInThatCommit()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Fragment(
+                V.Component(Declares, key: "d"), V.Component(Writes, key: "w"))));
+            mounted.DrainForTest();
+            log.Clear();
+            var gate = new VelvetTaskCompletionSource();
+            log.Transition("D").Invoke(async () =>
+            {
+                log.Setter<int>("W").Invoke(1);
+                await gate.Task.Bounded();
+            });
+            mounted.DrainForTest();
+
+            // Act
+            gate.TrySetResult();
+            mounted.DrainTransitionsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=True commit:D=False commit:W=1"));
+        }
+
+        [Test]
+        public void Given_ATransitionWritingStateASuspenseHides_When_AnUrgentUpdateFollowsItsCommit_Then_TheFlagStaysCleared()
+        {
+            // Arrange — the write is made where the Suspense reveals its children, which it does not here
+            s_read = new VelvetTaskCompletionSource<int>();
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(DeclaresAboveAHiddenWriter)));
+            mounted.DrainForTest();
+            log.Setter<bool>("Hides").Invoke(true);
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Transition("D").Invoke(() => log.Setter<int>("W").Invoke(1));
+            mounted.DrainTransitionsForTest();
+            log.Setter<int>("U").Invoke(1);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=True,0 commit:D=False,0 commit:D=False,1"));
         }
 
         private sealed class Slicing
