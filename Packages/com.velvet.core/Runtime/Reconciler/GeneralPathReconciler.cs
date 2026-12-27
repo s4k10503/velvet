@@ -1627,8 +1627,8 @@ namespace Velvet
             return _ctx.Remounts.Open(boundary, walk, commit.RecordsBefore ??= new(), shownRecords, treesFrom);
         }
 
-        // An error out of the disposal of what a boundary's failed output mounted is the boundary's own, taken as one
-        // out of its fallback swap is (FiberErrorBoundary.TakeDuringTheSwap), which records it rather than raising
+        // An error out of the disposal of what a boundary's failed output mounted is the boundary's own, captured as one
+        // out of its fallback swap is (FiberErrorBoundary.TryCatch), which queues it rather than raising
         // an abort that would release the elements around it.
         private static void DisposingFailedOutputOf(ComponentFiber boundary, Action dispose)
         {
@@ -2231,7 +2231,7 @@ namespace Velvet
                 {
                     // The catch was made outside this walk, before the fallback suspended: React keeps it, and
                     // reports it from the commit that reveals the fallback. The last of the boundary's reports is of
-                    // the error it holds (QueueCatch), and those before it are carried ahead of it again.
+                    // the error it holds (RecordCatch), and those before it are carried ahead of it again.
                     if (!boundary.CatchUnreported) boundary.CatchUnreported = true;
                     else (boundary.CarriedEarlierCaptures ??= new()).Insert(0, (report.Error, report.Info));
                 }

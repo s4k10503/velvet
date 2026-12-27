@@ -2800,10 +2800,6 @@ namespace Velvet
         internal readonly List<(ComponentFiber Boundary, System.Exception Error, ErrorInfo Info, long Sequence)> PendingCaughtErrorReports = new();
         internal long NextCaughtErrorSequence;
 
-        // Errors a boundary took while showing its fallback (FiberErrorBoundary.TakeDuringTheSwap), which
-        // FiberErrorBoundary.RecordCatch queues behind the report of the error the swap is for.
-        internal readonly List<(ComponentFiber Boundary, System.Exception Error, ErrorInfo Info)> ErrorsDuringFallbackSwap = new();
-
         // The boundaries holding errors a commit captured (CommitErrors.Capture) that no render has taken yet, and the
         // sequence the next capture takes. FlushingCaptures is raised while FiberEffects.CommitStrandedLayoutWork
         // renders them, so the commits that render ends leave the loop to its caller.

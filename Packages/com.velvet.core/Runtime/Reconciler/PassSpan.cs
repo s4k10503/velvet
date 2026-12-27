@@ -21,7 +21,7 @@ namespace Velvet
         private readonly Dictionary<VisualElement, bool> _hidesBefore;
         private readonly HashSet<VisualElement> _realignedBefore;
         private readonly int _ops, _patches, _beforeOps, _undo, _mounted, _unfinished, _failures, _heldCaptures, _anchors;
-        private readonly int _layoutFibers, _drainFibers, _reports, _swapErrors, _regions, _portals, _settles, _poolReturns;
+        private readonly int _layoutFibers, _drainFibers, _reports, _regions, _portals, _settles, _poolReturns;
 
         internal PassSpan(ReconcilerContext ctx)
         {
@@ -50,7 +50,6 @@ namespace Velvet
             _layoutFibers = ctx.DeferredInlineLayoutEffectFibers.Count;
             _drainFibers = ctx.PendingDrainLayoutEffects.Count;
             _reports = ctx.PendingCaughtErrorReports.Count;
-            _swapErrors = ctx.ErrorsDuringFallbackSwap.Count;
             _regions = ctx.WaveHasVariantRegions.Count;
             _portals = ctx.PendingPortalMounts.Count;
             _settles = ctx.PendingSettles.Count;
@@ -119,7 +118,6 @@ namespace Velvet
             while (_ctx.DeferredInlineLayoutEffectFibers.Count > _layoutFibers) _ctx.DeferredInlineLayoutEffectFibers.Pop();
             CutTo(_ctx.PendingDrainLayoutEffects, _drainFibers);
             CutTo(_ctx.PendingCaughtErrorReports, _reports);
-            CutTo(_ctx.ErrorsDuringFallbackSwap, _swapErrors);
             CutTo(_ctx.WaveHasVariantRegions, _regions);
             CutTo(_ctx.PendingSettles, _settles);
             for (var i = _portals; i < _ctx.PendingPortalMounts.Count; i++)

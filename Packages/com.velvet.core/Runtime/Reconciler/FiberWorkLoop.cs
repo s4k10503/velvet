@@ -1073,7 +1073,6 @@ namespace Velvet
                 if (fiber.PendingOldTree != null) fiber.PreviousTree = fiber.PendingOldTree;
                 fiber.PendingOldTree = null;
             }
-            context.ErrorsDuringFallbackSwap.Clear();
             context.WaveHasVariantRegions.Clear();
             context.TreeRestyleSeeds.Clear();
             context.PendingPortalMounts.Clear();

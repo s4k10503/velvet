@@ -402,6 +402,10 @@ namespace Velvet
                     fiber.Reconciler?.Context.HeldUpdates.Settle(fiber, transition);
                 }
                 foreach (var (kept, _) in _writes.Body) kept?.Invoke();
+                foreach (var fiber in _writes.Renders)
+                {
+                    if (!fiber.IsOffscreen) fiber.DisposeReplacedAsync();
+                }
             }
             finally
             {

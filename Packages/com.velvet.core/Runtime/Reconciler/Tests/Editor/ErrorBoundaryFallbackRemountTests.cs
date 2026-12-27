@@ -230,6 +230,118 @@ namespace Velvet.Tests
             Assert.That(_root.Q<Label>("count")?.text, Is.EqualTo("count:0"));
         }
 
+        // Throws ahead of the counter it shows, which its failed output therefore never reaches.
+        [Component(Compiler = false, IsErrorBoundary = true)]
+        private static VNode ThrowerAheadOfACounterBoundary(int tick)
+        {
+            Hooks.UseFallback(_ => V.Component(Counter, key: "counter"));
+            return V.Fragment(new VNode[]
+            {
+                V.Component(RenderThrower, tick, key: "thrower"),
+                V.Component(Counter, key: "counter"),
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ReadsWhenTicked(int tick)
+        {
+            Hooks.Use(() => tick > 0 ? s_never.Task : VelvetTask.FromResult(0), tick);
+            return V.Label(text: "reader");
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ParentOfThrowerAheadOfACounterBoundary(bool besideAReader)
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_setParentTick = setTick;
+            return V.Fragment(new VNode[]
+            {
+                V.Component(ThrowerAheadOfACounterBoundary, tick, key: "boundary"),
+                besideAReader ? V.Component(ReadsWhenTicked, tick, key: "reader") : null,
+            });
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes every child the boundary shows out of the fallback's reach.
+        // Leaving out the HideInto call of BoundaryRemounts.Open reddens it.
+        [Test]
+        public void Given_AFallbackRepeatingAChildBehindTheOneThatThrows_When_TheParentsWalkCatches_Then_TheFallbacksChildStartsFromItsInitialState()
+        {
+            // Arrange
+            using var mounted = V.Mount(
+                _root, V.Component(ParentOfThrowerAheadOfACounterBoundary, false, key: "parent"), CaughtErrors.Unlogged);
+            s_setCount.Invoke(5);
+            mounted.FlushStateForTest();
+
+            // Act
+            s_setParentTick.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — a boundary that did not catch shows the child it had, which reads count:5
+            Assert.That(_root.Q<Label>("count")?.text, Is.EqualTo("count:0"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base puts the shown children back as well.
+        // Having BoundaryRemounts.GiveUp and ComponentRegistry.UnhideOnDiscard put nothing back reddens it.
+        [Test]
+        public void Given_AFallbackRepeatingAShownChild_When_ASiblingSuspendsTheWalkThatCaught_Then_TheShownChildStillTakesUpdates()
+        {
+            // Arrange
+            using var mounted = V.Mount(
+                _root, V.Component(ParentOfThrowerAheadOfACounterBoundary, true, key: "parent"), CaughtErrors.Unlogged);
+            var setShownCount = s_setCount;
+            s_setParentTick.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Act
+            setShownCount.Invoke(5);
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(_root.Q<Label>("count")?.text, Is.EqualTo("count:5"));
+        }
+
+        [Component(Compiler = false, IsErrorBoundary = true)]
+        private static VNode BoundaryWhoseFallbackThrows(int tick)
+        {
+            Hooks.UseFallback(_ => V.Component(RenderThrower, 1, key: "fallback"));
+            return V.Fragment(new VNode[]
+            {
+                V.Label(text: "inner-row"),
+                V.Component(RenderThrower, tick, key: "thrower"),
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ParentOfABoundaryWhoseFallbackThrows()
+        {
+            var (tick, setTick) = Hooks.UseState(0);
+            s_setParentTick = setTick;
+            return V.Component(BoundaryWhoseFallbackThrows, tick, key: "boundary");
+        }
+
+        [Component(Compiler = false, IsErrorBoundary = true)]
+        private static VNode BoundaryAboveTheUpdate()
+        {
+            Hooks.UseFallback(_ => V.Label(text: "outer-fallback"));
+            return V.Component(ParentOfABoundaryWhoseFallbackThrows, key: "parent");
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the rows down as well.
+        // Leaving out the GiveUpBelow call of FiberErrorBoundary.UnmountShownRows reddens it.
+        [Test]
+        public void Given_ABoundaryAboveTheUpdatedComponent_When_TheFallbackOfOneBelowItThrows_Then_ItShowsItsFallbackAlone()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(BoundaryAboveTheUpdate, key: "outer"), CaughtErrors.Unlogged);
+
+            // Act
+            s_setParentTick.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(string.Join(" ", _root.Query<Label>().ToList().Select(label => label.text)), Is.EqualTo("outer-fallback"));
+        }
+
         // GREEN_ON_BASE(characterization): the base already mounts the second fallback afresh when a ref cleanup throws during the first fallback's swap; this case keeps that from regressing.
         [Test]
         public void Given_ASecondFallbackRepeatingAStatefulChildOfTheFirstFallback_When_ARefCleanupThrowsDuringTheFirstFallbacksSwap_Then_TheChildStartsFromItsInitialState()
