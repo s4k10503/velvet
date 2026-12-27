@@ -1430,12 +1430,12 @@ namespace Velvet.Tests
             Assert.That(Unchanged(element, "repeated scale"), Is.EqualTo(0.408f).Within(0.02f));
         }
 
-        // left: how much of the value is left a quarter second past the slot. UI Toolkit runs a transition back to where
-        // the enter began for the half second the enter had taken; in these swaps Velvet's own run the whole second.
+        // left: how much of the value is left a quarter second past the slot, a transition back to where the enter began
+        // running for the half second the enter had taken.
         [TestCase("color", 0.5f)]
         [TestCase("filter", 0.5f)]
-        [TestCase("filter on its own timing", 0.75f)]
-        [TestCase("backdrop", 0.75f)]
+        [TestCase("filter on its own timing", 0.5f)]
+        [TestCase("backdrop", 0.5f)]
         public void Given_AStaggeredChildHalfEntered_When_ItsExitsSlotPasses_Then_ItMovesFromTheValueReached(
             string kind, float left)
         {

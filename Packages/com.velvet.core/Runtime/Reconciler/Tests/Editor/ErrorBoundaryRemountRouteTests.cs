@@ -187,6 +187,22 @@ namespace Velvet.Tests
             });
         }
 
+        // As BrokenFallbackBoundary, over a counter that holds a store subscription.
+        [Component(Compiler = false, IsErrorBoundary = true)]
+        private static VNode BrokenFallbackOverAStoreBoundary(int tick)
+        {
+            Hooks.UseFallback(_ => V.Fragment(new VNode[]
+            {
+                V.Component(StoreCounter, key: "counter"),
+                V.Component(BrokenContent, key: "broken"),
+            }));
+            return V.Fragment(new VNode[]
+            {
+                V.Component(StoreCounter, key: "counter"),
+                V.Component(RenderThrower, tick, key: "thrower"),
+            });
+        }
+
         [Component(Compiler = false, IsErrorBoundary = true)]
         private static VNode OuterBoundary()
         {
@@ -384,6 +400,25 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(s_catches, Is.EqualTo(1));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the fallback's component down before it puts the shown one back.
+        // Have BoundaryRemounts.GiveUp skip TakeFallbackDown and ComponentRegistry.PutBack decline a held key, and one subscriber is left.
+        [Test]
+        public void Given_AFallbackRepeatingTheShownComponentAheadOfContentThatThrows_When_ABoundaryOutsideThePassTakesThatError_Then_TheShownComponentsStoreSubscriptionIsGone()
+        {
+            // Arrange
+            s_hostContent = tick => V.Component(BrokenFallbackOverAStoreBoundary, tick, key: "boundary");
+            using var mounted = V.Mount(_root, V.Component(OuterBoundary, key: "outer"), CaughtErrors.Unlogged);
+            mounted.DrainForTest();
+            mounted.FlushEffectsForTest();
+
+            // Act
+            s_setHostTick.Invoke(1);
+            mounted.DrainForTest();
+
+            // Assert — a boundary that never showed its fallback reads -1
+            Assert.That(Texts() == "outer-fallback" ? StoreSubscriberCount(s_store) : -1, Is.EqualTo(0));
         }
 
         [Test]
