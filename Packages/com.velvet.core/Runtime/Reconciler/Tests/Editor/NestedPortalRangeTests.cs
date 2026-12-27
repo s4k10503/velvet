@@ -154,7 +154,7 @@ namespace Velvet.Tests
                 .GetField("s_attachedContexts", BindingFlags.Static | BindingFlags.NonPublic)!
                 .GetValue(null);
 
-        // GREEN_ON_BASE(characterization): the base attributes the row to the Portal whose range starts last too.
+        // GREEN_ON_BASE(characterization): the base attributes the row to the inner Portal too.
         // Having ReconcilerContext.PortalHoldingRow answer null reddens it.
         [Test]
         public void Given_APortalInsideAnotherOnOneTarget_When_TheLogicalParentOfItsRowIsRead_Then_ItIsTheInnerPortalsPlaceholder()
@@ -173,8 +173,8 @@ namespace Velvet.Tests
         }
 
         // Stage 0 mounts both Portals, 1 drops the inner one, and 2 unmounts the outer one. The inner one is held in an
-        // element of the outer's and dropped for a null, so its range leaves through DeletionCommit.DetachPortals;
-        // dropped from among the outer's own children, it leaves through FiberElementCleaner.CleanupPortal.
+        // element of the outer's and dropped for a null, so its rows leave through DeletionCommit.DetachPortals;
+        // dropped from among the outer's own children, they leave through FiberElementCleaner.CleanupPortal.
         [Component]
         private static VNode HeldInnerHost()
         {
@@ -194,6 +194,8 @@ namespace Velvet.Tests
             });
         }
 
+        // GREEN_ON_BASE(characterization): the base takes the outer Portal's rows off the target too.
+        // Having DeletionCommit.DetachPortals leave the rows of a Portal in place reddens it.
         [Test]
         public void Given_AnOuterPortalWhosePatchDroppedAnInnerOneHeldInAnElementOfItsOwn_When_TheOuterUnmounts_Then_OnlyTheTargetsOwnRowIsLeft()
         {

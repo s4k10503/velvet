@@ -12,7 +12,7 @@ namespace Velvet.Tests
     /// <summary>
     /// Specifies that an update removing many sibling Portals costs the same per Portal from one count of them to the
     /// next, read as counts over that update at three counts: how often the target the Portals share is read, how often
-    /// the Portals' rows are looked up, and how often the recorded ranges are. A cost per Portal that grows with the count
+    /// the Portals' rows are looked up, and how often the Portals' records are. A cost per Portal that grows with the count
     /// shows as a difference between consecutive counts that grows too.
     /// </summary>
     [TestFixture]
@@ -143,16 +143,16 @@ namespace Velvet.Tests
         private static int RowLookupsUnderARefWhileUnmounting(int count)
             => CountedWhileUnmounting(SiblingPortalsUnderARef, count, new VisualElement(), () => s_rowHashes, _ => { });
 
-        // The recorded ranges are read through a table keyed by placeholder, which this swaps, entries and all, for one
+        // The Portals' records are read through a table keyed by placeholder, which this swaps, entries and all, for one
         // that counts its lookups; -1 where the table cannot be swapped.
-        private static int RangeLookupsWhileUnmounting(int count)
+        private static int RecordLookupsWhileUnmounting(int count)
         {
             var lookups = new CountedLookups();
             var swapped = false;
             var counted = CountedWhileUnmounting(SiblingPortalsBesideAComponent, count, new VisualElement(), () => lookups.Hashes, mounted =>
             {
                 var store = mounted.Root.Reconciler.Context.PortalState;
-                var field = typeof(PortalTable).BaseType!.GetField("_map", BindingFlags.Instance | BindingFlags.NonPublic);
+                var field = store.GetType().BaseType!.GetField("_map", BindingFlags.Instance | BindingFlags.NonPublic);
                 if (field == null) return;
                 var table = (IDictionary)Activator.CreateInstance(field.FieldType, lookups);
                 foreach (DictionaryEntry entry in (IDictionary)field.GetValue(store)) table.Add(entry.Key, entry.Value);
@@ -173,6 +173,7 @@ namespace Velvet.Tests
             return second > first ? third - second - (second - first) : int.MinValue;
         }
 
+        // GREEN_ON_BASE(refactor): the base reads the target as often at each count too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsOnOneTarget_When_AnUpdateRemovesThemAll_Then_TheTargetIsReadAsOftenPerPortalAtThreeCounts()
         {
@@ -186,6 +187,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): the base looks the rows up as often at each count too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsOnOneTarget_When_AnUpdateRemovesThemAll_Then_TheirRowsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
@@ -199,6 +201,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): the base looks the rows up as often at each count too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsUnderAnElementWithARef_When_AnUpdateRemovesThemAll_Then_TheirRowsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
@@ -213,10 +216,10 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_SiblingPortalsBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheRangesAreLookedUpAsOftenPerPortalAtThreeCounts()
+        public void Given_SiblingPortalsBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheirRecordsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
             // Arrange
-            Func<int, int> lookups = RangeLookupsWhileUnmounting;
+            Func<int, int> lookups = RecordLookupsWhileUnmounting;
 
             // Act
             var growth = GrowthOfTheGrowth(lookups);
