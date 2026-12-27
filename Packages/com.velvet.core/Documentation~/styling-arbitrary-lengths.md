@@ -288,6 +288,11 @@ one (`p-4`, `max-h-4`, `basis-4`, `inset-x-4`, `space-x-4`, `translate-x-4`, `ps
 the bundled `--space-N` scale gives the step. `--*: initial` removes the numeric scale unless the project declares
 `--spacing`.
 
+A key can make one class name two utilities. Where no other class sets one of their edges, both apply, as in
+Tailwind. With `--spacing-s-5: 40px` declared, `inset-s-5` is `inset-s-*` of `5` and `inset-*` of `s-5`: the start edge takes the step and the other three take 40px.
+The same holds for `inset-x-*` / `inset-y-*` and the other logical insets, `gap-x-*` / `gap-y-*` and
+`translate-x-*` / `translate-y-*`. The utility with the shorter prefix sorts first, where its own property does.
+
 ### A shorthand and its longhand
 
 Where a shorthand and a longhand of one family meet in one `className`, the longhand holds its side whichever
@@ -328,7 +333,7 @@ The rule is made where a shorthand and a longhand meet in one `className` string
   inline. Behind a variant the rule keys already give the physical one the side.
 - A `V.Motion` pose overrides the node's own spacing, as Framer Motion's `animate` overrides `style`: a base
   `pt-[8px]` beside a pose `p-[52px]` leaves the top at 52px, the base token being left out while that pose
-  applies. A base class beside an inline pose needs no such step, the inline value outranking it already; a pose class that is the narrower of a pair with an inline base token (`p-13` base, `pt-2` pose) is written inline like any other, so it holds its side and the base keeps the rest.
+  applies. A base class beside an inline pose needs no such step, the inline value outranking it already; a pose class that is the narrower of a pair with an inline base token (`p-13` base, `pt-2` pose) is written inline like any other, so it holds its side and the base keeps the rest. A base class whose value a project's theme gives (`pt-4` under a declared `--spacing`, `pt-gutter`) gives way as a bracket does.
 - A class list assembled outside a `className` string, or beside a class list of another element, is not ordered this way.
 
 `z-<n>` takes a whole number the same way (`z-15`, `-z-15`); see [styling-z-index.md](styling-z-index.md).

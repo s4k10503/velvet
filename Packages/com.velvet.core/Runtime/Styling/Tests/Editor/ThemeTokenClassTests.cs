@@ -396,7 +396,7 @@ namespace Velvet.Tests
         [TestCase("-inset-e-2", "right", -6f)]
         [TestCase("inset-bs-7", "top", 10f)]
         [TestCase("-inset-be-guttertest", "bottom", -10f)]
-        [TestCase("inset-s-5", "left", 15f)] // The sheet declares --spacing-s-5 too, which inset-* would read.
+        [TestCase("inset-s-5", "left", 15f)] // The sheet declares --spacing-s-5 too, which inset-* reads for the other edges.
         [TestCase("!mbs-4", "margin-top", 12f)]
         [TestCase("first:inset-bs-4", "top", 12f)]
         public void Given_AProjectSpacingScale_When_ABlockAxisOrInsetLogicalUtilityIsMounted_Then_ItsEdgeTakesTheProjectsStep(
@@ -1221,6 +1221,22 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(RenderedTextProbe.Of(inside), Does.Contain("line-height"));
+        }
+
+        [Test]
+        public void Given_AnElementStyledUnderAThemeClass_When_ItIsReturnedToThePool_Then_ItHoldsNoStylesheetContext()
+        {
+            // Arrange
+            Attach(ScopedSheet);
+            var leaf = Mount("p-4");
+            var styled = StyleCustomProperties.HasStylesheetContext(leaf);
+
+            // Act
+            leaf.RemoveFromHierarchy();
+            FiberElementPoolReset.ResetCommonState(leaf);
+
+            // Assert — null where the arrangement's element never held one.
+            Assert.That(styled ? StyleCustomProperties.HasStylesheetContext(leaf) : (bool?)null, Is.EqualTo((bool?)false));
         }
     }
 }

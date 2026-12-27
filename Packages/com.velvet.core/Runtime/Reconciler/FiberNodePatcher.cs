@@ -358,6 +358,8 @@ namespace Velvet
         internal void SyncClassDrivenStyling(VisualElement element, string[] oldClasses, string[] newClasses)
         {
             using var batch = StyleTransitionBehavior.Batch();
+            // A swap's onSwap gets here outside any pass, and only a scope tells a theme class from a plain one.
+            using var themeScope = StyleThemeTokens.Use(_ctx);
             (oldClasses, newClasses) = (AsWritten(element, oldClasses), AsWritten(element, newClasses));
             var changed = DiffClassList(element, oldClasses, newClasses);
             if (changed)
@@ -824,12 +826,16 @@ namespace Velvet
             // A Motion a presence mounted already leaving keeps resting at its initial pose while it exits.
             string[] newVariantClasses;
             StyleTransitionConfig? swapTransition;
-            var appliedNew = _ctx.PresenceMountsLeaving
-                ? MotionVariantResolver.ResolveAppliedAt(newNode,
-                    MotionVariantResolver.InitialLabel(newNode, _ctx.ComponentContextStack.Get(MotionContext.InitialLabel)),
-                    out newVariantClasses, out swapTransition)
-                : MotionVariantResolver.ResolveApplied(newNode, motionAmbient,
-                    out newVariantClasses, out swapTransition);
+            string[] appliedNew;
+            using (StyleThemeTokens.Use(_ctx))
+            {
+                appliedNew = _ctx.PresenceMountsLeaving
+                    ? MotionVariantResolver.ResolveAppliedAt(newNode,
+                        MotionVariantResolver.InitialLabel(newNode, _ctx.ComponentContextStack.Get(MotionContext.InitialLabel)),
+                        out newVariantClasses, out swapTransition)
+                    : MotionVariantResolver.ResolveApplied(newNode, motionAmbient,
+                        out newVariantClasses, out swapTransition);
+            }
             // Diff against the previously-APPLIED set (base + resolved variant), not the raw ClassNames — so a
             // changed effective label swaps the variant classes even when this node's base classes are equal.
             // When no entry exists (variant-less, never stored) the baseline is the node's base classes with no
@@ -1174,6 +1180,7 @@ namespace Velvet
                 return (syncOld, appliedNew, null);
             }
 
+            using var themeScope = StyleThemeTokens.Use(_ctx);
             kept.Applied = ComposeWithHeldTokens(baseClasses ?? Array.Empty<string>(), newVariantClasses,
                 kept.HeldTokens);
             kept.Target = appliedNew;
@@ -1186,6 +1193,7 @@ namespace Velvet
         private MotionHeldInline? TryHoldInline(VisualElement element, string[]? baseClasses,
             string[] fromVariantClasses, MotionAppliedClassSet target)
         {
+            using var themeScope = StyleThemeTokens.Use(_ctx);
             var heldTokens = CollectInlineResolved(fromVariantClasses);
             if (SameTokens(heldTokens, CollectInlineResolved(target.VariantClasses)))
             {
@@ -1250,6 +1258,7 @@ namespace Velvet
         // RestoreInlineAfterExit nothing to write back; PlayVariantEnter's onSwap says which plays those are.
         internal Action? PlanInlineExit(VisualElement element, string[]? baseClasses, string[] exitVariantClasses)
         {
+            using var themeScope = StyleThemeTokens.Use(_ctx);
             var exitTokens = CollectInlineResolved(exitVariantClasses);
             if (SameTokens(exitTokens, CollectInlineResolved(RestingClassSet(element, baseClasses).VariantClasses)))
             {
@@ -1257,6 +1266,7 @@ namespace Velvet
             }
             return () =>
             {
+                using var swapScope = StyleThemeTokens.Use(_ctx);
                 var resting = RestingClassSet(element, baseClasses);
                 SyncClassDrivenStyling(element, resting.Merged, WithExitTokens(baseClasses, resting, exitTokens));
                 _ctx.MotionInlineExits[element] = exitTokens;
@@ -1271,6 +1281,7 @@ namespace Velvet
         {
             if (_ctx.MotionInlineExits.Remove(element, out var exitTokens))
             {
+                using var themeScope = StyleThemeTokens.Use(_ctx);
                 var resting = RestingClassSet(element, baseClasses);
                 SyncClassDrivenStyling(element, WithExitTokens(baseClasses, resting, exitTokens), resting.Merged);
             }
@@ -1285,13 +1296,18 @@ namespace Velvet
             List<string>? tokens = null;
             foreach (var cls in classes)
             {
-                if (TryGetInlineResolvedCore(cls, out _, out _))
+                if (IsWrittenInline(cls))
                 {
                     (tokens ??= new List<string>()).Add(cls);
                 }
             }
             return tokens?.ToArray() ?? Array.Empty<string>();
         }
+
+        // Whether the class sync writes cls as inline style rather than putting it on the class list: a value the
+        // resolver parses, or a theme class (StyleThemeClass), which its custom-property reader writes.
+        private static bool IsWrittenInline(string cls)
+            => TryGetInlineResolvedCore(cls, out var core, out _) || StyleThemeClass.OwnsPlainToken(core);
 
         private static bool SameTokens(string[] a, string[] b)
             => ContainsAll(a, b) && ContainsAll(b, a);
@@ -1325,7 +1341,7 @@ namespace Velvet
             composed.AddRange(StyleSpacingPrecedence.WithoutOverriddenBase(baseClasses, variantClasses, heldTokens));
             foreach (var cls in variantClasses)
             {
-                if (!TryGetInlineResolvedCore(cls, out _, out _))
+                if (!IsWrittenInline(cls))
                 {
                     composed.Add(cls);
                 }
@@ -2027,6 +2043,10 @@ namespace Velvet
                         longhands = longhands.Union(StyleArbitraryLonghands.Of(style.Property));
                     }
                 }
+                else if (StyleThemeClass.Normalize(core) is { } themed)
+                {
+                    longhands = longhands.Union(ReaderLonghands(themed)).Union(ReaderLonghands(StyleThemeClass.General(core)));
+                }
                 else if (StyleUtilityProperties.TryGet(core, out var rule) && rule.Gate == StyleUtilityGate.None)
                 {
                     longhands = longhands.Union(rule.Properties);
@@ -2034,6 +2054,12 @@ namespace Velvet
             }
             return longhands;
         }
+
+        private static StyleLonghandSet ReaderLonghands(string? utility)
+            => utility != null
+                && StyleArbitraryValueResolver.TryParseComposed(StyleCustomProperties.SortableOf(utility) ?? utility, out var style)
+                ? StyleArbitraryLonghands.Of(style.Property)
+                : StyleLonghandSet.Empty;
 
         internal static bool IsInlineResolved(string rawCls) => TryGetInlineResolvedCore(rawCls, out _, out _);
 
@@ -4469,6 +4495,7 @@ namespace Velvet
         }
 
         private static readonly List<string> s_placedScratch = new();
+        private static readonly List<string> s_placedTokens = new();
         private static readonly List<int> s_placedAt = new();
         private static readonly List<int> s_placedSlot = new();
 
@@ -4486,11 +4513,21 @@ namespace Velvet
             s_placedScratch.Clear();
             s_placedAt.Clear();
             s_placedSlot.Clear();
+            s_placedTokens.Clear();
             foreach (var token in tokens)
             {
-                s_placedAt.Add(StyleCustomProperties.PlaceOf(element, token));
-                s_placedSlot.Add(StyleFamilyOrder.SlotOf(token));
+                // By place, since a reader that resolves again moves its payload to the end of tokens.
+                var place = StyleCustomProperties.PlaceOf(element, token);
+                var at = s_placedAt.Count;
+                while (at > 0 && s_placedAt[at - 1] > place)
+                {
+                    at--;
+                }
+                s_placedAt.Insert(at, place);
+                s_placedSlot.Insert(at, StyleFamilyOrder.SlotOf(token));
+                s_placedTokens.Insert(at, token);
             }
+            tokens = s_placedTokens;
             for (var j = 0; j < classNames.Length; j++)
             {
                 if (!Kept(classNames[j], withheld))

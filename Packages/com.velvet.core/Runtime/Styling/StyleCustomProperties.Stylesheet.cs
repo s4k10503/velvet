@@ -34,12 +34,28 @@ namespace Velvet
         // The variable context the engine last gave element, null before its first style pass.
         internal static object? ContextOf(VisualElement element) => s_variableContext?.GetValue(element);
 
-        // Whether the element has had its style pass: its context holds a variable, or it has been laid out, which
-        // follows the pass and leaves its width a number. An element with neither reads as not yet styled, so an
-        // empty context before the pass is not taken for one the cascade gave it.
+        // Whether element's context is one a style pass gave it since the pool last handed the element out. A context that
+        // holds a variable or a width that is a number tells it of an element taken off its panel and put back, which
+        // goes on reading its last context until the next pass; styleInitialized tells it of one inside its first pass,
+        // which can hold neither yet.
         internal static bool HasStylesheetContext(VisualElement element)
             => TryReadContext(element, out var context)
-                && (context.Count > 0 || (element.panel != null && !float.IsNaN(element.layout.width)));
+                && !ReferenceEquals(ContextOf(element), s_forgotten)
+                && (context.Count > 0 || StyleAnimationScheduler.StyleInitialized(element) == true
+                    || (element.panel != null && !float.IsNaN(element.layout.width)));
+
+        // An empty context of Velvet's own, which stands on a pooled element for the one its last consumer had, until the
+        // next style pass gives it another.
+        private static readonly object? s_forgotten = EngineMember.VariableContextConstruct.ResolveType() is { } type
+            ? Activator.CreateInstance(type) : null;
+
+        internal static void ForgetContext(VisualElement element)
+        {
+            if (s_variableContext != null && s_forgotten != null)
+            {
+                s_variableContext.SetValue(element, s_forgotten);
+            }
+        }
 
         internal static bool TryStylesheetValue(VisualElement element, string name, out string? value)
         {

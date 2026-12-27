@@ -1,0 +1,4 @@
+/* A spacing key of its own and no --spacing unit. */
+:root {
+    --spacing-s-5: 40px;
+}

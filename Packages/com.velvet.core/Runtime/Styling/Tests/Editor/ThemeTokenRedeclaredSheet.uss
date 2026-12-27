@@ -1,0 +1,5 @@
+/* Variables of the bundled scales, declared again by a project. */
+:root {
+    --text-lg: 30px;
+    --radius-lg: 20px;
+}

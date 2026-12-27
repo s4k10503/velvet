@@ -6,6 +6,22 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
+    // One class of a pose as a play reads it: the class that ranks it in the cascade, the class its value is read off,
+    // which differs where the project declares the variable of a bundled rule again, and its rule place in the pose.
+    internal readonly struct MotionPoseToken
+    {
+        public readonly string Class;
+        public readonly string Reads;
+        public readonly int Place;
+
+        public MotionPoseToken(string cls, string reads, int place)
+        {
+            Class = cls;
+            Reads = reads;
+            Place = place;
+        }
+    }
+
     // Resolve before cancellation or class swaps remove starting values and ownership.
     internal sealed class MotionSlotContext
     {
@@ -16,13 +32,18 @@ namespace Velvet
         private readonly HashSet<ArbitraryProperty> _inlineBySwap = new();
         private readonly HashSet<ArbitraryProperty> _importantInlineBySwap = new();
 
+        private readonly ReconcilerContext? _context;
+        private readonly bool _unstyled;
+
         private MotionSlotContext(VisualElement element, Func<ArbitraryProperty, bool> drivenByRunningPlay,
-            bool attached)
+            bool attached, ReconcilerContext? context)
         {
             _element = element;
+            _context = context;
             _drivenByRunningPlay = drivenByRunningPlay;
             _drivenByLivePlay = drivenByRunningPlay;
             Attached = attached;
+            _unstyled = StyleAnimationScheduler.StyleInitialized(element) == false;
         }
 
         // False for ReadImportant's: a play planned off a panel takes from it only the important declarations of the
@@ -51,24 +72,27 @@ namespace Velvet
             return carried;
         }
 
-        // The classes that can be told by the class list.
+        // The classes that can be told by the class list, which a theme class (StyleThemeClass) never enters.
         private static IEnumerable<string> ClassNames(string[]? classes)
         {
             foreach (var cls in classes ?? Array.Empty<string>())
             {
                 var core = StyleArbitraryValueResolver.StripImportant(cls ?? string.Empty, out _);
-                if (core.Length > 0 && !StyleArbitraryValueResolver.IsInlineResolved(core)) yield return core;
+                if (core.Length > 0 && !StyleArbitraryValueResolver.IsInlineResolved(core)
+                    && !StyleThemeClass.OwnsPlainToken(core)) yield return core;
             }
         }
 
         public static MotionSlotContext? Read(VisualElement element, string[]? fromClasses, string[]? toClasses,
-            Func<ArbitraryProperty, bool> drivenByRunningPlay, Func<ArbitraryProperty, bool>? drivenByLivePlay = null)
+            Func<ArbitraryProperty, bool> drivenByRunningPlay, Func<ArbitraryProperty, bool>? drivenByLivePlay = null,
+            ReconcilerContext? theme = null)
         {
             if (element.panel == null)
             {
                 return null;
             }
-            var context = new MotionSlotContext(element, drivenByRunningPlay, attached: true)
+            using var themeScope = StyleThemeTokens.Use(theme, element);
+            var context = new MotionSlotContext(element, drivenByRunningPlay, attached: true, theme)
             {
                 CarriesTarget = CarriesPose(element, toClasses, fromClasses),
             };
@@ -78,11 +102,57 @@ namespace Velvet
 
         // An important declaration of the element's own holds its slot through a play on a panel or off one, as
         // !important outranks an animation in CSS.
-        public static MotionSlotContext ReadImportant(VisualElement element, string[]? fromClasses, string[]? toClasses)
-            => Swapping(new MotionSlotContext(element, static _ => false, attached: false), fromClasses, toClasses);
+        public static MotionSlotContext ReadImportant(VisualElement element, string[]? fromClasses, string[]? toClasses,
+            ReconcilerContext? theme = null)
+            => Swapping(new MotionSlotContext(element, static _ => false, attached: false, theme), fromClasses, toClasses);
+
+        // The scope a pose's theme classes are read in (Tokens).
+        public StyleThemeTokens.Restore UseTheme() => StyleThemeTokens.Use(_context, _element);
+
+        // Adds what cls, a class of a pose or one resting on the element, stands for on the element's own theme. place is
+        // its rule place among the pose's classes and general the one of its second utility (StyleRuleOrder). A class
+        // the theme gives no other value is itself, and one it cleared is nothing.
+        public void AddTokens(string cls, int place, int general, List<MotionPoseToken> into)
+        {
+            var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
+            AwaitsTheme |= _unstyled && (ReadsVariable(StyleThemeClass.Normalize(core)) || ReadsVariable(StyleThemeClass.General(core))
+                || StyleThemeClass.Redeclared(core) != null);
+            if (!StyleCustomProperties.TryResolveThemeClass(_context, _element, core, out var second, out var first))
+            {
+                into.Add(new MotionPoseToken(cls, ReadsAs(cls, core), place));
+                return;
+            }
+            foreach (var payload in second)
+            {
+                Add(payload, general);
+            }
+            foreach (var payload in first)
+            {
+                Add(payload, place);
+            }
+
+            void Add(string payload, int at)
+            {
+                var token = important ? "!" + payload : payload;
+                into.Add(new MotionPoseToken(token, token, at));
+            }
+        }
+
+        // Whether a class reads a variable the element's cascade has not given it yet: it has had no style pass since it
+        // was attached, or none at all, so the value may be another once it has.
+        public bool AwaitsTheme { get; private set; }
+
+        private static bool ReadsVariable(string? utility) => utility != null && utility.Contains("var(");
+
+        private string ReadsAs(string cls, string core)
+            => StyleThemeClass.Redeclared(core) is { } redeclared
+                && StyleCustomProperties.ResolveUtility(_context, _element, redeclared) is { Length: 1 } value
+                ? value[0]
+                : cls;
 
         private static MotionSlotContext Swapping(MotionSlotContext context, string[]? fromClasses, string[]? toClasses)
         {
+            using var themeScope = context.UseTheme();
             context.NoteSwapped(fromClasses);
             context.NoteSwapped(toClasses);
             return context;
@@ -94,25 +164,42 @@ namespace Velvet
             {
                 return;
             }
+            var tokens = new List<MotionPoseToken>();
             foreach (var cls in classes)
             {
                 if (string.IsNullOrEmpty(cls))
                 {
                     continue;
                 }
-                var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
-                _swapped.Add(core);
-                if (StyleArbitraryValueResolver.IsInlineResolved(core) && StyleArbitraryValueResolver.TryParse(core, out var style))
+                _swapped.Add(StyleArbitraryValueResolver.StripImportant(cls, out var important));
+                tokens.Clear();
+                AddTokens(cls, 0, 0, tokens);
+                foreach (var token in tokens)
                 {
-                    _inlineBySwap.Add(style.Property);
-                    if (important) _importantInlineBySwap.Add(style.Property);
+                    var core = StyleArbitraryValueResolver.StripImportant(token.Class, out _);
+                    if (StyleArbitraryValueResolver.IsInlineResolved(core)
+                        && StyleArbitraryValueResolver.TryParse(core, out var style))
+                    {
+                        _inlineBySwap.Add(style.Property);
+                        if (important) _importantInlineBySwap.Add(style.Property);
+                    }
                 }
             }
         }
 
+        // The classes the element rests on outside the swap: those on its class list, and those its theme writes inline.
         public IEnumerable<string> RestingClasses()
         {
             var resting = new List<string>();
+            // While a swap holds the pose it leaves (MotionHeldInline), the list recorded has the base classes that pose
+            // overrides left out of it.
+            var written = _context != null && _context.MotionHeldInline.TryGetValue(_element, out var hold)
+                ? hold.Target : StyleCustomProperties.RecordedClasses(_element);
+            foreach (var cls in written)
+            {
+                var core = StyleArbitraryValueResolver.StripImportant(cls ?? string.Empty, out _);
+                if (!_swapped.Contains(core) && StyleThemeClass.OwnsPlainToken(core)) resting.Add(cls!);
+            }
             foreach (var cls in _element.GetClasses())
             {
                 if (!_swapped.Contains(cls))
