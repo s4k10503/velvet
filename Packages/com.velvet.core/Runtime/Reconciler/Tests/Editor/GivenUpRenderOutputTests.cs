@@ -47,7 +47,7 @@ namespace Velvet.Tests
             s_setStep = setStep;
             return V.Fragment(
                 insideABoundary ? V.Component(Boundary, step, key: "row") : V.Component(Row, step.Row, key: "row"),
-                V.Component(Reads, step.Reads, key: "reads"));
+                V.Div(key: "after-the-row", children: new VNode[] { V.Component(Reads, step.Reads, key: "reads") }));
         }
 
         private static string RowAfter(bool insideABoundary, params Step[] steps)
