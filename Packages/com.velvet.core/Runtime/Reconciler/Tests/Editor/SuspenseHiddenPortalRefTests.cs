@@ -139,6 +139,8 @@ namespace Velvet.Tests
                 "No callback attaches while the fallback shows, and the reveal attaches the one the last render gave");
         }
 
+        // GREEN_ON_BASE(characterization): the base holds a hidden component's own update until the reveal as well.
+        // Having FiberWorkLoop.FlushFiber flush a component of a hidden primary reddens it.
         [Test]
         public void Given_AStatefulComponentInAPortalMountedBeforeItsPrimaryIsHidden_When_ItsStateChangesAndTheBoundaryReveals_Then_TheNewestRefAttachesOnlyThen()
         {
@@ -198,6 +200,8 @@ namespace Velvet.Tests
                 "The hide runs the layout effect's cleanup and the reveal sets it up again");
         }
 
+        // GREEN_ON_BASE(characterization): the base holds a hidden component's own update until the reveal as well.
+        // Having FiberWorkLoop.FlushFiber flush a component of a hidden primary reddens it.
         [Test]
         public void Given_APortalThatIsADirectChildOfTheBoundaryMountedBeforeItsPrimaryIsHidden_When_ItsComponentsStateChangesAndTheBoundaryReveals_Then_TheNewestRefAttachesOnlyThen()
         {

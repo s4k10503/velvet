@@ -2477,7 +2477,7 @@ namespace Velvet
 
         // A primary that retains what it had committed and has already suspended in this walk is being hidden.
         internal bool IsInHidingSuspensePrimary
-            => _suspensePrimaries.Count > 0 && _suspensePrimaries[^1] is { Retains: true, Suspended: true };
+            => _suspensePrimaries.Count > 0 && _suspensePrimaries[^1].Retains && _suspensePrimaries[^1].Suspended;
 
         // What this context's pass owns while it runs: the child-list writes it has recorded and the journal of its renders.
         internal ReconcilePass Pass { get; } = new();

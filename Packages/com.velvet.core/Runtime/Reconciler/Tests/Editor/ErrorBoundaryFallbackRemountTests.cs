@@ -283,17 +283,18 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base puts the shown children back as well.
         // Having BoundaryRemounts.GiveUp and ComponentRegistry.UnhideOnDiscard put nothing back reddens it.
         [Test]
-        public void Given_AFallbackRepeatingAShownChild_When_ASiblingSuspendsTheWalkThatCaught_Then_TheShownChildStillTakesUpdates()
+        public void Given_AFallbackRepeatingAShownChild_When_ASiblingSuspendsTheWalkThatCaughtAndTheNextOneDoesNotThrow_Then_TheShownChildKeepsItsState()
         {
             // Arrange
             using var mounted = V.Mount(
                 _root, V.Component(ParentOfThrowerAheadOfACounterBoundary, true, key: "parent"), CaughtErrors.Unlogged);
-            var setShownCount = s_setCount;
+            s_setCount.Invoke(5);
+            mounted.FlushStateForTest();
             s_setParentTick.Invoke(1);
             mounted.FlushStateForTest();
 
             // Act
-            setShownCount.Invoke(5);
+            s_setParentTick.Invoke(0);
             mounted.FlushStateForTest();
 
             // Assert
