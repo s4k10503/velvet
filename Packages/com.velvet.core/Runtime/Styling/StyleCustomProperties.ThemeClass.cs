@@ -9,22 +9,20 @@ namespace Velvet
         /// What a theme class (<see cref="StyleThemeClass"/>) writes on <paramref name="element"/> now, as bracketed
         /// utilities holding values: <paramref name="general"/> for the second utility Tailwind emits for the class,
         /// <paramref name="utility"/> for the first. Both are empty for a class the theme cleared and for one whose
-        /// variable resolves to nothing; false for a class no theme variable reads. Asked inside
+        /// variable resolves to nothing; false for a class whose own rule applies, alone or beside
+        /// <paramref name="general"/>. Asked inside
         /// <see cref="StyleThemeTokens.Use(ReconcilerContext, VisualElement)"/>.
         /// </summary>
         internal static bool TryResolveThemeClass(ReconcilerContext? context, VisualElement element, string core,
             out string[] general, out string[] utility)
         {
-            general = utility = Array.Empty<string>();
+            general = StyleThemeClass.General(core) is { } second ? ResolveUtility(context, element, second) : Array.Empty<string>();
+            utility = Array.Empty<string>();
             if (StyleThemeClass.Normalize(core) is not { } reads)
             {
                 return StyleThemeClass.IsClearedBundled(core);
             }
             utility = ResolveUtility(context, element, reads);
-            if (StyleThemeClass.General(core) is { } second)
-            {
-                general = ResolveUtility(context, element, second);
-            }
             return true;
         }
 

@@ -2156,7 +2156,9 @@ namespace Velvet
             var longhands = StyleLonghandSet.Empty;
             foreach (var rawCls in classes)
             {
-                if (TryGetInlineResolvedCore(rawCls, out var core, out _))
+                var inline = TryGetInlineResolvedCore(rawCls, out var core, out _);
+                longhands = longhands.Union(ReaderLonghands(StyleThemeClass.General(core)));
+                if (inline)
                 {
                     if (StyleArbitraryValueResolver.TryParseComposed(core, out var style))
                     {
@@ -2165,7 +2167,7 @@ namespace Velvet
                 }
                 else if (StyleThemeClass.Normalize(core) is { } themed)
                 {
-                    longhands = longhands.Union(ReaderLonghands(themed)).Union(ReaderLonghands(StyleThemeClass.General(core)));
+                    longhands = longhands.Union(ReaderLonghands(themed));
                 }
                 else if (StyleUtilityProperties.TryGet(core, out var rule) && rule.Gate == StyleUtilityGate.None)
                 {
@@ -3306,7 +3308,7 @@ namespace Velvet
             {
                 if (className != null && (className.IndexOfAny(s_variantStateChars) >= 0
                     || (StyleThemeClass.MayBeFamilyShapedAsWritten(className)
-                        && StyleThemeClass.Normalize(StyleArbitraryValueResolver.StripImportant(className, out _)) != null)))
+                        && StyleThemeClass.IsRead(StyleArbitraryValueResolver.StripImportant(className, out _)))))
                 {
                     return true;
                 }
@@ -3350,7 +3352,7 @@ namespace Velvet
                         continue;
                     }
                     var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
-                    if (!string.IsNullOrEmpty(core) && StyleCustomPropertyClass.IsCustomPropertyToken(core))
+                    if (StyleCustomPropertyClass.IsBound(core))
                     {
                         // A reader takes the layer the literal base utilities share, where its rule place ranks it
                         // against them (StyleCustomProperties.Settle); a declaration ranks only against declarations,
@@ -4580,12 +4582,12 @@ namespace Velvet
         // matches the cached one builds no array. This runs on every patch of every element a variant has a gate
         // token applied to.
         //
-        // A token a play withheld (VariantGateState.Withheld) is left out of the head.
+        // A token a play withheld or the theme replaced (VariantGateState.LeftOut) is left out of the head.
         private static string[] ComposeVariantClasses(VisualElement element, string[] classNames, VariantGateState state,
             string[]? reuse)
         {
             var tokens = state.Tokens;
-            var withheld = state.Withheld;
+            var withheld = state.LeftOut;
             if (tokens.Count == 0 && withheld.Count == 0)
             {
                 return classNames;

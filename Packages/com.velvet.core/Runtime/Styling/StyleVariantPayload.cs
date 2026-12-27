@@ -223,6 +223,10 @@ namespace Velvet
                 StyleCustomProperties.Toggle(target, core, on, effectivePriority, declaration, ctx);
                 return false;
             }
+            if (StyleThemeClass.General(core) != null)
+            {
+                StyleCustomProperties.Toggle(target, core, on, effectivePriority, declaration, ctx);
+            }
             // A payload's layer, class slot and gate slot are keyed by the rule as well as its rank, so a rule
             // turning off clears its own value and not that of another rule on the same rank (nth-1: beside
             // nth-2:), and two that hold at once order by the place StyleRuleOrder gave the rule's declaration.
@@ -331,7 +335,13 @@ namespace Velvet
                 // A custom-property reader is a payload of the element's own, toggled whenever what it reads moves.
                 // Asked of the reader rather than of what it resolves to, which the gate tests cannot read before it
                 // resolves: a reader writing an inline value tracks nothing, so the record costs it only its entry.
-                if (StyleCustomPropertyClass.Consumer(core) != null)
+                if (StyleCustomPropertyClass.Consumer(core) != null || StyleThemeClass.General(core) != null)
+                {
+                    return true;
+                }
+                // The record is what leaves the literal of a class the theme removed out of the class source
+                // (VariantGateState.LeftOut).
+                if (!variant && IsVariantGateToken(core) && StyleThemeClass.IsClearedBundled(core))
                 {
                     return true;
                 }

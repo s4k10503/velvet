@@ -165,7 +165,7 @@ namespace Velvet
             public bool Placed => Applied != null && OnBaseLayer && ((Priority & StyleLayerPriority.Important) == 0 || KeepsBang);
         }
 
-        // Applies (on) or withdraws one token StyleCustomPropertyClass.IsCustomPropertyToken accepts, at the
+        // Applies (on) or withdraws one token StyleCustomPropertyClass.IsBound accepts, at the
         // priority and rule place a payload carries (StyleVariantPayload.Apply). order is the token's place among
         // the element's rules, for a token on the base layer.
         public static void Toggle(VisualElement target, string core, bool on, long priority, int declaration,
@@ -194,10 +194,6 @@ namespace Velvet
                 Unbind(target, core, priority, declaration);
                 return;
             }
-            if (StyleCustomPropertyClass.Consumer(core) is not { } utility)
-            {
-                return;
-            }
             // MUTANT_SURVIVES(equivalent, boundary): themed gates only a shadow utility. A core opening with `[` is an arbitrary property, whose utility no entry of s_propertyUtilities writes as a shadow; one opening with `(` is never bound, as WithShorthandsExpanded refuses a parenthesis at index 0.
             var themed = core.IndexOf('[') < 0 && core.IndexOf('(') < 0;
             if (StyleThemeClass.General(core) is { } general)
@@ -205,7 +201,10 @@ namespace Velvet
                 Bind(target, new Consumer(general, priority, StyleRuleOrder.GeneralPlaceIn(declaration), order,
                     context, themed) { Token = core, General = true, TokenDeclaration = declaration });
             }
-            Bind(target, new Consumer(utility, priority, declaration, order, context, themed: themed) { Token = core });
+            if (StyleCustomPropertyClass.Consumer(core) is { } utility)
+            {
+                Bind(target, new Consumer(utility, priority, declaration, order, context, themed: themed) { Token = core });
+            }
         }
 
         // The consumer's place among the element's rules: Order, or for a second utility its own place in the class
@@ -362,22 +361,8 @@ namespace Velvet
                 return;
             }
             var entries = consumers.Entries;
-            var at = entries.FindLastIndex(consumer => consumer.Token == token && !consumer.General
-                && consumer.Priority == priority && consumer.TokenDeclaration == declaration);
-            if (at < 0)
-            {
-                return;
-            }
-            var leaving = entries[at];
-            // Toggle binds a token's second utility right before its first.
-            var second = at > 0 && entries[at - 1].General ? entries[at - 1] : null;
-            entries.Remove(leaving);
-            Withdraw(target, leaving);
-            if (second != null)
-            {
-                entries.Remove(second);
-                Withdraw(target, second);
-            }
+            UnbindOne(target, entries, token, priority, declaration, general: false);
+            UnbindOne(target, entries, token, priority, declaration, general: true);
             if (entries.Count == 0)
             {
                 if (consumers.Poll != null)
@@ -386,6 +371,20 @@ namespace Velvet
                 }
                 s_consumers.Remove(target);
             }
+        }
+
+        private static void UnbindOne(VisualElement target, List<Consumer> entries, string token, long priority, int declaration,
+            bool general)
+        {
+            var at = entries.FindLastIndex(consumer => consumer.Token == token && consumer.General == general
+                && consumer.Priority == priority && consumer.TokenDeclaration == declaration);
+            if (at < 0)
+            {
+                return;
+            }
+            var leaving = entries[at];
+            entries.RemoveAt(at);
+            Withdraw(target, leaving);
         }
 
         // Attaching to a panel is when the element first has the ancestors its declarations come from. A

@@ -55,7 +55,7 @@ namespace Velvet
                 Add(dest, cls, priority);
                 if (realiseInline && priority != StyleLayerPriority.Base)
                 {
-                    ShowInline(dest, core, priority);
+                    changes.Note(dest, ShowRule(dest, core, priority, ctx), core);
                 }
                 changes.Note(dest, ctx != null && ctx.TrackPlayGate(dest, core, priority, on: true), core);
                 var also = Companions.Of(element, dest, core, important);
@@ -64,7 +64,7 @@ namespace Velvet
                     Add(also.Shared, cls, priority);
                     if (realiseInline && priority != StyleLayerPriority.Base)
                     {
-                        ShowInline(also.Shared, core, priority);
+                        changes.Note(also.Shared, ShowRule(also.Shared, core, priority, ctx), core);
                     }
                     changes.Note(also.Shared, ctx != null && ctx.TrackPlayGate(also.Shared, core, priority, on: true),
                         core);
@@ -227,6 +227,18 @@ namespace Velvet
             StyleClassProjection.RawAdded(element, cls, priority);
         }
 
+        // Shows the inline part of a class the play puts on the list: its own value, and what a theme variable writes
+        // beside its rule. Returns whether a gate token moved.
+        private static bool ShowRule(VisualElement element, string core, long priority, ReconcilerContext? ctx)
+        {
+            if (StyleThemeClass.General(core) != null)
+            {
+                return ShowTheme(element, core, priority, ctx);
+            }
+            ShowInline(element, core, priority);
+            return false;
+        }
+
         private static void ShowInline(VisualElement element, string core, long priority)
         {
             if (StyleBackgroundImageResolver.TryParse(core, out var texture))
@@ -248,9 +260,10 @@ namespace Velvet
         // Shows what a theme class writes on element, returning whether a gate token moved.
         private static bool ShowTheme(VisualElement element, string core, long priority, ReconcilerContext? ctx)
         {
-            if (!StyleCustomProperties.TryResolveThemeClass(ctx, element, core, out var general, out var utility))
+            if (!StyleCustomProperties.TryResolveThemeClass(ctx, element, core, out var general, out var utility)
+                && StyleArbitraryValueResolver.IsInlineResolved(core))
             {
-                return false;
+                utility = new[] { core };
             }
             var utilities = new string[general.Length + utility.Length];
             general.CopyTo(utilities, 0);

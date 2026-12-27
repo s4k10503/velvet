@@ -117,14 +117,14 @@ namespace Velvet
             var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
             AwaitsTheme |= _unstyled && (ReadsVariable(StyleThemeClass.Normalize(core)) || ReadsVariable(StyleThemeClass.General(core))
                 || StyleThemeClass.Redeclared(core) != null);
-            if (!StyleCustomProperties.TryResolveThemeClass(_context, _element, core, out var second, out var first))
-            {
-                into.Add(new MotionPoseToken(cls, ReadsAs(cls, core), place));
-                return;
-            }
+            var replaced = StyleCustomProperties.TryResolveThemeClass(_context, _element, core, out var second, out var first);
             foreach (var payload in second)
             {
                 Add(payload, general);
+            }
+            if (!replaced)
+            {
+                into.Add(new MotionPoseToken(cls, ReadsAs(cls, core), place));
             }
             foreach (var payload in first)
             {

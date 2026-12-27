@@ -37,14 +37,21 @@ namespace Velvet
             "inset-", "translate-", "w-", "h-",
         };
 
+        private static readonly string[] s_containerPrefixes = { "max-w-", "min-w-", "basis-", "w-" };
+
         // Longest prefix first, so border-b-primary reads the colour of the bottom side before border- could take
-        // `b-primary` as a name. A prefix two namespaces share (text-, shadow-, font-) lists the colour or the
-        // first-declared namespace first, and the first whose variable is declared wins.
+        // `b-primary` as a name. A prefix several namespaces share (text-, shadow-, font-) lists them in the order
+        // Tailwind asks them, and the first holding the name, in the project's theme or the default one, is the one read.
         private static readonly Family[] s_families = BuildFamilies();
 
         private static Family[] BuildFamilies()
         {
-            var list = new List<Family>();
+            var list = new List<Family>
+            {
+                new("shadow-", "shadow-", null),
+                new("inset-shadow-", "inset-shadow-", null),
+                new("drop-shadow-", "drop-shadow-", null),
+            };
             foreach (var prefix in new[]
             {
                 "border-bs-", "border-be-", "border-t-", "border-r-", "border-b-", "border-l-", "border-x-", "border-y-",
@@ -55,15 +62,12 @@ namespace Velvet
                 list.Add(new Family(prefix, "color-", "color"));
             }
             list.Add(new Family("text-", "text-", "length"));
-            list.Add(new Family("font-", "font-weight-", "weight"));
             list.Add(new Family("font-", "font-", "family-name"));
+            list.Add(new Family("font-", "font-weight-", "weight"));
             list.Add(new Family("tracking-", "tracking-", null));
             list.Add(new Family("leading-", "leading-", null));
             list.Add(new Family("leading-", "spacing-", "length"));
-            list.Add(new Family("shadow-", "shadow-", null));
             list.Add(new Family("blur-", "blur-", null));
-            list.Add(new Family("inset-shadow-", "inset-shadow-", null));
-            list.Add(new Family("drop-shadow-", "drop-shadow-", null));
             list.Add(new Family("aspect-", "aspect-", null));
             list.Add(new Family("ease-", "ease-", null));
             foreach (var prefix in new[]
@@ -75,12 +79,12 @@ namespace Velvet
                 list.Add(new Family(prefix, "radius-", null));
             }
             // Tailwind reads these from --spacing (the one multiplier) and the named --spacing-* keys; --container-* is
-            // read after them where a utility takes both (w-, min-w-, max-w-).
+            // read after them, and ahead of the multiplier, where a utility takes both.
             foreach (var prefix in SpacingPrefixes)
             {
                 list.Add(new Family(prefix, "spacing-", "length"));
             }
-            foreach (var prefix in new[] { "max-w-", "min-w-", "w-" })
+            foreach (var prefix in s_containerPrefixes)
             {
                 list.Add(new Family(prefix, "container-", "length"));
             }
@@ -154,7 +158,7 @@ namespace Velvet
                 return false;
             }
             var utility = start == 0 ? core : core.Substring(start);
-            return Normalize(utility) != null || !StyleUtilityProperties.TryGet(utility, out _);
+            return IsRead(utility) || !StyleUtilityProperties.TryGet(utility, out _);
         }
 
         // The scale names Tailwind and the bundled sheets give a namespace by default, which its `initial` removes.
@@ -184,24 +188,45 @@ namespace Velvet
 
         // The bracketed utility core stands for, or null where core is no utility a declared theme variable makes.
         // core carries no important bang and no variant. Null as well outside a mount's pass (StyleThemeTokens.Use).
-        internal static string? Normalize(string core)
+        internal static string? Normalize(string core) => Read(core).Utility;
+
+        // The second utility Tailwind writes for a core, null where it writes one. With `--spacing-s-5` declared,
+        // inset-s-5 is `inset-s-` of 5, which Normalize gives, and `inset-` of s-5, which this gives. Tailwind emits each
+        // where its own property sorts, so this one, whose prefix is the shorter, comes first. With `--color-x-2` declared,
+        // border-x-2 keeps its own rule and its place on the class list: Normalize gives null and this the colour.
+        internal static string? General(string core) => Read(core).General;
+
+        // Whether a theme variable makes the class write something, in place of its rule or beside it.
+        internal static bool IsRead(string core)
+        {
+            var (utility, general) = Read(core);
+            return utility != null || general != null;
+        }
+
+        // Puts into replaced the gate tokens of classNames whose default meaning the theme replaced or removed.
+        internal static void CollectReplacedGates(string[] classNames, List<string> replaced)
+        {
+            foreach (var className in classNames)
+            {
+                if (string.IsNullOrEmpty(className) || !MayBeFamilyShapedAsWritten(className))
+                {
+                    continue;
+                }
+                var core = StyleArbitraryValueResolver.StripImportant(className, out _);
+                if (OwnsPlainToken(core) && StyleVariantPayload.IsVariantGateToken(core))
+                {
+                    replaced.Add(core);
+                }
+            }
+        }
+
+        private static (string? Utility, string? General) Read(string core)
         {
             if (core.Length < 3 || core.IndexOf('[') >= 0 || core.IndexOf('(') >= 0
                 || StyleThemeTokens.Current is not { } scope)
             {
-                return null;
+                return (null, null);
             }
-            return Read(core, scope).Utility;
-        }
-
-        // The second utility Tailwind writes for a core two of its prefixes read, null where only one does: with
-        // `--spacing-s-5` declared, inset-s-5 is `inset-s-` of 5, which Normalize gives, and `inset-` of s-5, which this
-        // gives. Tailwind emits each where its own property sorts, so this one, whose prefix is the shorter, comes first.
-        internal static string? General(string core)
-            => Normalize(core) != null ? Read(core, StyleThemeTokens.Current!).General : null;
-
-        private static (string? Utility, string? General) Read(string core, StyleThemeTokens.Scope scope)
-        {
             if (!scope.Classes.TryGetValue(core, out var read))
             {
                 read = Resolve(core, scope);
@@ -220,31 +245,138 @@ namespace Velvet
             string? longest = null;
             string? builtIn = null;
             string? utility = null;
-            string? readBy = null;
+            // The prefix a family of which holds the name, whose other families are not asked.
+            string? settled = null;
+            var read = default(Family);
             foreach (var family in s_families)
             {
-                if (!unsigned.StartsWith(family.Prefix, StringComparison.Ordinal) || family.Prefix == readBy
+                if (!unsigned.StartsWith(family.Prefix, StringComparison.Ordinal) || family.Prefix == settled
                     || (negative && family.Namespace != "spacing-"))
                 {
                     continue;
                 }
                 longest ??= family.Prefix;
                 var rest = unsigned.Substring(family.Prefix.Length);
+                // A ring offset's bare number is its width, whatever colour the project names by it.
+                if (family.Prefix == "ring-offset-" && IsMultiple(rest))
+                {
+                    settled = family.Prefix;
+                    continue;
+                }
                 if (TryRewrite(scope, family, rest, negative, out var rewritten))
                 {
                     if (utility != null)
                     {
                         return (utility, rewritten);
                     }
-                    (utility, readBy) = (rewritten, family.Prefix);
+                    (utility, settled, read) = (rewritten, family.Prefix, family);
+                    continue;
                 }
-                else if (family.Prefix == longest)
+                if (family.Prefix == longest)
                 {
                     builtIn ??= BuiltIn(scope, family, rest, negative);
                 }
+                if (HoldsByDefault(scope, family, rest))
+                {
+                    settled = family.Prefix;
+                }
             }
-            return utility != null && builtIn != null && readBy != longest ? (builtIn, utility) : (utility, null);
+            if (utility == null)
+            {
+                return (null, null);
+            }
+            var own = read.Prefix == longest;
+            builtIn = own ? BareRadius(scope, unsigned) : builtIn;
+            return builtIn != null ? (builtIn, utility)
+                : KeepsItsRule(scope, core, unsigned, read, own) ? (null, utility)
+                : (utility, null);
         }
+
+        // Whether the default theme has the name in the family's namespace.
+        private static bool HoldsByDefault(StyleThemeTokens.Scope scope, in Family family, string rest)
+        {
+            var slash = rest.IndexOf('/');
+            var name = slash < 0 ? rest : rest.Substring(0, slash);
+            return !scope.ClearsBundled(family.Namespace, name)
+                && (scope.Bundled.Contains("--" + family.Namespace + name) || IsBuiltInName(family.Namespace, name));
+        }
+
+        // `rounded-t`, whose rule reads the default radius, as the bracketed utility a project's `--radius-t` comes ahead of.
+        private static string? BareRadius(StyleThemeTokens.Scope scope, string core)
+        {
+            foreach (var family in s_families)
+            {
+                if (family.Namespace == "radius-" && family.Prefix.Length == core.Length + 1
+                    && family.Prefix.StartsWith(core, StringComparison.Ordinal) && !scope.ClearsBundled("radius-", "default"))
+                {
+                    return family.Prefix + "[var(--radius-default)]";
+                }
+            }
+            return null;
+        }
+
+        // Whether the rule core has without the project's variable is one Tailwind goes on writing beside the utility the
+        // variable gives. It is where another prefix gives it (border-x-2 beside `--color-x-2`) or the whole name does
+        // (text-center beside `--color-center`), and is not where it is the value the prefix read falls back to (border-2
+        // beside `--color-2`, text-lg beside `--color-lg`).
+        private static bool KeepsItsRule(StyleThemeTokens.Scope scope, string core, string unsigned, in Family read, bool own)
+        {
+            if (IsClearedBundled(core) || !HasRule(core))
+            {
+                return false;
+            }
+            if (!own)
+            {
+                return true;
+            }
+            var name = unsigned.Substring(read.Prefix.Length);
+            if (read.Namespace is not ("color-" or "text-") || name.IndexOf('/') >= 0 || IsMultiple(name))
+            {
+                return false;
+            }
+            foreach (var family in s_families)
+            {
+                if (family.Prefix == read.Prefix && HoldsByDefault(scope, family, name))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // Whether core means something without a theme variable: a bundled rule, a value written inline, or a name a C#
+        // painter reads.
+        private static bool HasRule(string core)
+        {
+            if (StyleUtilityProperties.TryGet(core, out _) || Array.IndexOf(s_painted, core) >= 0
+                || StyleArbitraryValueResolver.TryParseLayerQuietly(core, out _))
+            {
+                return true;
+            }
+            foreach (var prefix in s_paintedSteps)
+            {
+                if (core.StartsWith(prefix, StringComparison.Ordinal) && IsMultiple(core.Substring(prefix.Length)))
+                {
+                    return true;
+                }
+            }
+            return core.StartsWith(InsetShadowPrefix, StringComparison.Ordinal)
+                && IsBuiltInName(InsetShadowPrefix, core.Substring(InsetShadowPrefix.Length));
+        }
+
+        private const string InsetShadowPrefix = "inset-shadow-";
+
+        private static readonly string[] s_painted =
+        {
+            "border-solid", "border-dashed", "border-dotted", "ring-inset", "inset-ring", "outline-none",
+            "divide-x", "divide-y", "divide-x-reverse", "divide-y-reverse", "divide-solid", "divide-dashed", "divide-dotted",
+            "text-wrap", "text-nowrap", "text-balance", "text-pretty",
+        };
+
+        private static readonly string[] s_paintedSteps =
+        {
+            "divide-x-", "divide-y-", "inset-ring-", "ring-offset-", "outline-offset-",
+        };
 
         // The bracketed utility a class of the default theme stands for, null where family reads none from rest or the
         // project cleared it.
@@ -312,14 +444,14 @@ namespace Velvet
 
         // A variable the bundled sheets declare already has its utilities where the sheet or a palette name gives
         // them; the class is read here when it is a form those do not give (a modifier, a border side), or when a
-        // project sheet declares the variable and so changes what the static reading would draw. A named spacing key
-        // is read before the multiplier, so it overrides the bundled numeric utility of its name.
+        // project sheet declares a variable the class's rule does not read. A named spacing key is read before the
+        // multiplier, so it overrides the bundled numeric utility of its name.
         private static bool Generates(StyleThemeTokens.Scope scope, string core, in Family family, string name, bool modified, string property)
         {
             if (scope.Project.Contains(property))
             {
                 return modified || family.Namespace == "spacing-" || family.Namespace == "ease-"
-                    || !StyleUtilityProperties.TryGet(core, out _);
+                    || !scope.Bundled.Contains(property) || !StyleUtilityProperties.TryGet(core, out _);
             }
             if (family.Namespace != "color-" || !scope.Bundled.Contains(property))
             {
@@ -340,7 +472,8 @@ namespace Velvet
             foreach (var family in s_families)
             {
                 if (family.Namespace != "spacing-" && core.StartsWith(family.Prefix, StringComparison.Ordinal)
-                    && scope.Project.Contains("--" + family.Namespace + core.Substring(family.Prefix.Length)))
+                    && scope.Project.Contains("--" + family.Namespace + core.Substring(family.Prefix.Length))
+                    && scope.Bundled.Contains("--" + family.Namespace + core.Substring(family.Prefix.Length)))
                 {
                     return family.Prefix + "[" + (family.Hint == null ? string.Empty : family.Hint + ":")
                         + "var(--" + family.Namespace + core.Substring(family.Prefix.Length) + ")]";
@@ -363,7 +496,8 @@ namespace Velvet
                 rewritten = sign + family.Prefix + "[" + hint + Px(named) + "]";
                 return true;
             }
-            if (keyed || !scope.Project.Contains("--spacing") || scope.Project.Contains(property) || !IsMultiple(name))
+            if (keyed || !scope.Project.Contains("--spacing") || scope.Project.Contains(property) || !IsMultiple(name)
+                || (Array.IndexOf(s_containerPrefixes, family.Prefix) >= 0 && scope.Project.Contains("--container-" + name)))
             {
                 return false;
             }

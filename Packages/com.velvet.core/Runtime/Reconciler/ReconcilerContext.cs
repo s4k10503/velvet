@@ -838,8 +838,27 @@ namespace Velvet
         // the composed source leaves out until the play puts them back.
         public List<string> Withheld { get; } = new();
 
+        // Gate tokens of the reconciled array the project's theme gives another meaning or none
+        // (StyleThemeClass.CollectReplacedGates).
+        private readonly List<string> _replaced = new();
+
+        // What the composed source leaves out of the reconciled array.
+        public List<string> LeftOut
+        {
+            get
+            {
+                if (_replaced.Count == 0 || Withheld.Count == 0)
+                {
+                    return _replaced.Count == 0 ? Withheld : _replaced;
+                }
+                var both = new List<string>(Withheld);
+                both.AddRange(_replaced);
+                return both;
+            }
+        }
+
         // Whether the composed source differs from the reconciled array.
-        public bool Composes => _tokens.Count != 0 || Withheld.Count != 0;
+        public bool Composes => _tokens.Count != 0 || Withheld.Count != 0 || _replaced.Count != 0;
 
         // Withholds or restores one reconciled token, reporting whether that changed anything.
         public bool Withhold(string token, bool on)
@@ -1033,7 +1052,22 @@ namespace Velvet
         // no class list can hold (variant tokens, and the bracket / static-scale values that resolve to
         // inline style), which is why the resolved array is built ON it rather than from the live list alone.
         //
-        public string[]? Reconciled;
+        public string[]? Reconciled
+        {
+            get => _reconciled;
+            set
+            {
+                _reconciled = value;
+                // Outside a scope a theme class reads as a plain one, so what the last pass collected stands.
+                if (StyleThemeTokens.Current != null)
+                {
+                    _replaced.Clear();
+                    StyleThemeClass.CollectReplacedGates(value ?? System.Array.Empty<string>(), _replaced);
+                }
+            }
+        }
+
+        private string[]? _reconciled;
 
         // The array the passes were last given. Returned again, by reference, whenever the freshly composed
         // one matches it token for token — so a tracked element allocates only on a real change, and the
