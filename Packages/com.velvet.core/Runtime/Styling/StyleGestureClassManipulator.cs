@@ -44,7 +44,13 @@ namespace Velvet
             _focusClasses = focusClasses ?? Array.Empty<string>();
         }
 
-        public void UpdateClasses(string[] hoverClasses, string[] tapClasses, string[] focusClasses)
+        // The gesture class strings as the node gives them, null on a field's input box, which has a share of the
+        // control's.
+        public (string? Hover, string? Tap, string? Focus)? Declared { get; set; }
+
+        // before is the scope the classes held now were put on under, where the mount has another since.
+        public void UpdateClasses(string[] hoverClasses, string[] tapClasses, string[] focusClasses,
+            StyleThemeTokens.Scope? before = null)
         {
             var oldHover = _hoverClasses;
             var oldTap = _tapClasses;
@@ -60,21 +66,36 @@ namespace Velvet
 
             if (_isHovered)
             {
-                Toggle(oldHover, false, HoverPriority);
-                Toggle(_hoverClasses, true, HoverPriority);
+                Replace(oldHover, _hoverClasses, HoverPriority, before);
             }
 
             if (_isTapped)
             {
-                Toggle(oldTap, false, ActivePriority);
-                Toggle(_tapClasses, true, ActivePriority);
+                Replace(oldTap, _tapClasses, ActivePriority, before);
             }
 
             if (_isFocused)
             {
-                Toggle(oldFocus, false, FocusPriority);
-                Toggle(_focusClasses, true, FocusPriority);
+                Replace(oldFocus, _focusClasses, FocusPriority, before);
             }
+        }
+
+        private void Replace(string[] lit, string[] next, long priority, StyleThemeTokens.Scope? before)
+        {
+            if (before == null)
+            {
+                Toggle(lit, false, priority);
+            }
+            else if (StyleThemeClass.SameAcross(lit, next, before, _ctx!.ThemeScope!))
+            {
+                return;
+            }
+            else
+            {
+                using var leaving = StyleThemeTokens.Under(before, _ctx!, target);
+                Toggle(lit, false, priority);
+            }
+            Toggle(next, true, priority);
         }
 
         protected override void RegisterCallbacksOnTarget()

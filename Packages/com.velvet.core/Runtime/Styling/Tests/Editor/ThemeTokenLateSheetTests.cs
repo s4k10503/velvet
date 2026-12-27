@@ -87,6 +87,7 @@ namespace Velvet.Tests
             "padding" => leaf.resolvedStyle.paddingLeft.ToString(),
             "padding-top" => leaf.resolvedStyle.paddingTop.ToString(),
             "radius" => leaf.resolvedStyle.borderBottomLeftRadius.ToString(),
+            "border-colour" => leaf.resolvedStyle.borderLeftColor == Color.red ? "red" : "other",
             "colour" => leaf.resolvedStyle.color == Color.red ? "red" : "inherited",
             _ => throw new ArgumentOutOfRangeException(nameof(property)),
         };
@@ -420,6 +421,185 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Shown(_window.rootVisualElement.Q<VisualElement>("still"), "colour"), Is.EqualTo("red"));
+        }
+
+        private Button MountGestures(string whileFocus = "", string whileHover = "", string whileTap = "")
+        {
+            _mounted = V.Mount(_window.rootVisualElement, V.Button(name: "leaf", className: "border-0",
+                whileFocusClass: whileFocus, whileHoverClass: whileHover, whileTapClass: whileTap));
+            Settle();
+            return _window.rootVisualElement.Q<Button>("leaf");
+        }
+
+        private static void Light(VisualElement leaf, string gesture)
+        {
+            switch (gesture)
+            {
+                case "focus":
+                    leaf.Focus();
+                    break;
+                case "hover":
+                    using (var over = PointerOverEvent.GetPooled())
+                    {
+                        leaf.SimulateEvent(over);
+                    }
+                    break;
+                default:
+                    using (var down = PointerDownEvent.GetPooled())
+                    {
+                        leaf.SimulateEvent(down);
+                    }
+                    break;
+            }
+        }
+
+        [TestCase("focus", "border", "0")]
+        [TestCase("focus", "border-colour", "red")]
+        [TestCase("hover", "border", "0")]
+        [TestCase("tap", "border", "0")]
+        public void Given_ALitGestureClass_When_ASheetGivesItAnotherMeaning_Then_TheElementShowsThatMeaning(
+            string gesture, string property, string expected)
+        {
+            // Arrange
+            var leaf = MountGestures(gesture == "focus" ? "border-2" : "", gesture == "hover" ? "border-2" : "",
+                gesture == "tap" ? "border-2" : "");
+            Light(leaf, gesture);
+            Settle();
+            var lit = Shown(leaf, "border");
+
+            // Act
+            Attach("--color-2: #ff0000;");
+            Settle();
+
+            // Assert
+            Assert.That(lit == "2" ? Shown(leaf, property) : "before: " + lit, Is.EqualTo(expected));
+        }
+
+        [TestCase("border", "0")]
+        [TestCase("border-colour", "other")]
+        public void Given_AFocusClassASheetGaveAnotherMeaningWhileLit_When_TheElementBlurs_Then_NothingOfItIsLeft(
+            string property, string expected)
+        {
+            // Arrange
+            var leaf = MountGestures("border-2");
+            leaf.Focus();
+            Settle();
+            var lit = Shown(leaf, "border");
+            Attach("--color-2: #ff0000;");
+            Settle();
+
+            // Act
+            leaf.Blur();
+            Settle();
+
+            // Assert
+            Assert.That(lit == "2" ? Shown(leaf, property) : "before: " + lit, Is.EqualTo(expected));
+        }
+
+        [TestCase(false, "border", "2")]
+        [TestCase(false, "border-colour", "other")]
+        [TestCase(true, "border", "0")]
+        [TestCase(true, "border-colour", "other")]
+        public void Given_ALitFocusClassReadingAKey_When_TheSheetIsRemoved_Then_TheElementShowsTheDefaultMeaningUntilItBlurs(
+            bool blurs, string property, string expected)
+        {
+            // Arrange
+            Attach("--color-2: #ff0000;");
+            var leaf = MountGestures("border-2");
+            leaf.Focus();
+            Settle();
+            var lit = Shown(leaf, "border-colour");
+            _window.rootVisualElement.styleSheets.Remove(AssetDatabase.LoadAssetAtPath<StyleSheet>(SheetPath));
+            Settle();
+
+            // Act
+            if (blurs)
+            {
+                leaf.Blur();
+                Settle();
+            }
+
+            // Assert
+            Assert.That(lit == "red" ? Shown(leaf, property) : "before: " + lit, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Given_ALitHoverClassOnAFieldsInputBox_When_ASheetGivesItAnotherMeaning_Then_TheBoxShowsThatMeaning()
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.TextField(name: "field", whileHoverClass: "p-4"));
+            var box = _window.rootVisualElement.Q(className: "unity-base-field__input");
+            Settle();
+            Light(box, "hover");
+            Settle();
+            var lit = Shown(box, "padding");
+
+            // Act
+            Attach("--spacing: 3px;");
+            Settle();
+
+            // Assert
+            Assert.That(lit == "16" ? Shown(box, "padding") : "before: " + lit, Is.EqualTo("12"));
+        }
+
+        // An error the engine logs for a value read out of the sheet as it was fails the case.
+        [Test]
+        public void Given_AnEditedSheetWhoseStylesHaveNotRun_When_ARenderGivesAnElementAClassOfItsKey_Then_ItTakesTheKeyWithoutAnError()
+        {
+            // Arrange
+            Attach("--color-center: #0000ff;");
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderSwitchable, key: "switchable"));
+            Settle();
+            Sheet("--color-center: #ff0000;");
+
+            // Act
+            s_setClass.Invoke("text-center p-6");
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Settle();
+
+            // Assert
+            Assert.That(Shown(_window.rootVisualElement.Q<VisualElement>("leaf"), "colour"), Is.EqualTo("red"));
+        }
+
+        // An error the engine logs for a value read out of the sheet as it was fails the case.
+        [Test]
+        public void Given_ASheetEditedAgainAfterThePollFoundIt_When_TheStylesRun_Then_TheClassTakesTheLastKeyWithoutAnError()
+        {
+            // Arrange
+            Attach(Neutral);
+            var leaf = Mount("text-center");
+            Settle();
+            Sheet("--color-center: #0000ff;");
+            System.Threading.Thread.Sleep(110);
+            EditorPanelTestHelpers.DriveSchedulerOnce(leaf.panel);
+            ForcePanelUpdate(leaf.panel);
+            Sheet("--color-center: #ff0000;");
+
+            // Act
+            EditorPanelTestHelpers.DriveSchedulerOnce(leaf.panel);
+            Settle();
+
+            // Assert
+            Assert.That(Shown(leaf, "colour"), Is.EqualTo("red"));
+        }
+
+        [Test]
+        public void Given_AMountOffEveryPanel_When_ItsSheetIsEditedBeforeARender_Then_TheRenderReadsTheEdit()
+        {
+            // Arrange
+            var root = new VisualElement();
+            root.styleSheets.Add(Sheet(Neutral));
+            _mounted = V.Mount(root, V.Component(RenderSwitchable, key: "switchable"));
+            var leaf = root.Q<VisualElement>("leaf");
+            var before = leaf.ClassListContains("border-2");
+            Sheet("--color-2: #ff0000;");
+
+            // Act
+            s_setClass.Invoke("border-2 p-6");
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(before ? leaf.ClassListContains("border-2") : (bool?)null, Is.EqualTo((bool?)false));
         }
 
         // GREEN_ON_BASE(characterization): the base decides a class list in the parse step, before it knows the theme.

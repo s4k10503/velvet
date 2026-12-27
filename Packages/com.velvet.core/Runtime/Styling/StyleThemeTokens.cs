@@ -145,6 +145,13 @@ namespace Velvet
 
         private static readonly ConditionalWeakTable<StyleSheet, Read> s_reads = new();
         private static Scope? s_current;
+        // The scope a pass went on with because a sheet it was read from has been edited since.
+        private static Scope? s_awaiting;
+
+        // Whether the reading in progress comes between an edit of a sheet and the style pass that follows it.
+        internal static bool AwaitsStyles
+            => s_current != null && ReferenceEquals(s_current, s_awaiting) && HoldsAnEditedSheet(s_current);
+
         private static VisualElement? s_element;
 
         // Whether the mount's sheets declare a value a width-driven variant reads, so its variants listen for the
@@ -281,6 +288,10 @@ namespace Velvet
             {
                 return;
             }
+            if (ReferenceEquals(s_awaiting, ctx.ThemeScope))
+            {
+                s_awaiting = null;
+            }
             ctx.ThemeScope?.PollItem?.Pause();
             ctx.ThemeScope = null;
             if (ctx.ThemeRoot != null && s_mounts.TryGetValue(ctx.ThemeRoot, out var registered) && ReferenceEquals(registered, ctx))
@@ -290,7 +301,7 @@ namespace Velvet
         }
 
         // Brings every element whose classes a theme variable can reach to the sheets ctx reads now.
-        private static void Reread(ReconcilerContext ctx)
+        private static void Reread(ReconcilerContext ctx, Scope before)
         {
             var patcher = new FiberNodePatcher(ctx);
             var elements = new VisualElement[ctx.ThemedClasses.Count];
@@ -299,6 +310,7 @@ namespace Velvet
             {
                 patcher.FollowTheme(element);
             }
+            patcher.Appliers.FollowThemeOfGestures(before);
         }
 
         // The class list the scope in progress gives a parsed one: classNames itself where the project's theme leaves its
@@ -375,6 +387,35 @@ namespace Velvet
             return restore;
         }
 
+        // Makes an earlier scope of ctx the one its readers ask about element, to take off what was written under it. The
+        // handle gives ctx back the scope it has now.
+        internal static AsOf Under(Scope earlier, ReconcilerContext ctx, VisualElement element)
+        {
+            var now = ctx.ThemeScope;
+            ctx.ThemeScope = earlier;
+            return new AsOf(ctx, now, Use(ctx, element));
+        }
+
+        internal readonly struct AsOf : IDisposable
+        {
+            private readonly ReconcilerContext _ctx;
+            private readonly Scope? _now;
+            private readonly Restore _reading;
+
+            public AsOf(ReconcilerContext ctx, Scope? now, Restore reading)
+            {
+                _ctx = ctx;
+                _now = now;
+                _reading = reading;
+            }
+
+            public void Dispose()
+            {
+                _reading.Dispose();
+                _ctx.ThemeScope = _now;
+            }
+        }
+
         // As Use, reading the sheets again first: a pass of the mount does, so a sheet attached since the last one
         // declares its tokens to it.
         internal static Restore Pass(ReconcilerContext? ctx) => Enter(ctx, true);
@@ -387,7 +428,7 @@ namespace Velvet
             {
                 // A pass nested in a pass of the same mount reads what the outer one did.
                 var held = ctx.ThemeScope;
-                s_current = held == null || (reread && !ReferenceEquals(held, restore.Scope)) ? Refresh(ctx, stylesRan: false) : held;
+                s_current = held == null || (reread && !ReferenceEquals(held, restore.Scope)) ? Refresh(ctx) : held;
             }
             return restore;
         }
@@ -415,7 +456,7 @@ namespace Velvet
         // Rebuilds ctx's names when a sheet at or above its theme root was attached, removed or edited since the last
         // reading, and returns the scope.
         // stylesRan is false for a caller that can come between an edit and the style pass that follows it.
-        internal static Scope? Refresh(ReconcilerContext? ctx, bool stylesRan = true)
+        internal static Scope? Refresh(ReconcilerContext? ctx, bool stylesRan = false)
         {
             if (ctx?.ThemeRoot == null)
             {
@@ -429,9 +470,10 @@ namespace Velvet
                 return held;
             }
             // Until the style pass, the values an element holds are handles into the sheet as it was before the edit, so
-            // the poll takes the edit up after it.
-            if (held != null && !stylesRan && HoldsAnEditedSheet(held))
+            // the poll takes the edit up after it. A theme root off its panel has neither.
+            if (held != null && !stylesRan && ctx.ThemeRoot.panel != null && HoldsAnEditedSheet(held))
             {
+                s_awaiting = held;
                 return held;
             }
             return Rebuild(ctx, held, signature);
@@ -485,7 +527,7 @@ namespace Velvet
                 ScopeChanged?.Invoke(ctx);
                 // Before anything else runs under the new scope: a render diffs each class list against the one it last
                 // wrote, and only the scope that one was written under knows what to take off.
-                Reread(ctx);
+                Reread(ctx, held);
             }
             return scope;
         }
@@ -494,16 +536,24 @@ namespace Velvet
         // holds the values they gave it before.
         private static void RefreshAfterStyles(ReconcilerContext ctx)
         {
-            if (ctx.ThemeScope == null || SignatureAbove(ctx.ThemeRoot!) == ctx.ThemeScope.Signature)
+            var found = SignatureAbove(ctx.ThemeRoot!);
+            if (ctx.ThemeScope == null || found == ctx.ThemeScope.Signature)
             {
                 return;
             }
             ctx.ThemeRoot!.schedule.Execute(() =>
             {
-                if (ctx.ThemeScope != null)
+                if (ctx.ThemeScope == null)
                 {
-                    Refresh(ctx);
+                    return;
                 }
+                // Changed again since, so the style pass between was the earlier change's.
+                if (SignatureAbove(ctx.ThemeRoot!) != found)
+                {
+                    RefreshAfterStyles(ctx);
+                    return;
+                }
+                Refresh(ctx, stylesRan: true);
             });
         }
 
