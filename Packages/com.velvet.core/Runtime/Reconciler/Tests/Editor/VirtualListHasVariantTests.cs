@@ -139,24 +139,22 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AHasElementAboveAVirtualListMatchingARow_When_AResizeTakesTheRowsOfEmptiedItemsAway_Then_ItStopsMatching()
+        public void Given_AHasElementAboveAVirtualListMatchingARow_When_ItsItemsAreEmptiedWhileItsViewportHasNoExtent_Then_ItStopsMatching()
         {
-            // Arrange — a render of the host places "a" to "c" inside its pass. A viewport collapsed to nothing then
-            // keeps the render that empties the items from taking the rows away.
+            // Arrange — a render of the host places "a" to "c" inside its pass.
             using var mounted = V.Mount(_root, V.Component(ListHost, key: "host"));
             var controller = Controller(mounted);
             SetViewport(controller, 200f);
             Render(mounted);
             SetViewport(controller, 0f);
             s_items = Array.Empty<string>();
+            var matchedBeforeTheUpdate = Parent.ClassListContains("bg-mark");
+
+            // Act
             Render(mounted);
-            var matchedBeforeTheResize = Parent.ClassListContains("bg-mark");
 
-            // Act — the viewport comes back, and the range it asks for, outside any pass, holds no item.
-            controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
-
-            // Assert — null where the element did not match the rows before the resize.
-            Assert.That(matchedBeforeTheResize ? Parent.ClassListContains("bg-mark") : (bool?)null, Is.False);
+            // Assert — null where the element did not match the rows before the update.
+            Assert.That(matchedBeforeTheUpdate ? Parent.ClassListContains("bg-mark") : (bool?)null, Is.False);
         }
 
         [Test]
@@ -176,11 +174,10 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AHasElementAboveTheTargetOfAPortalRow_When_AResizeTakesTheRowsOfEmptiedItemsAway_Then_ItStopsMatching()
+        public void Given_AHasElementAboveTheTargetOfAPortalRow_When_ItsItemsAreEmptiedWhileItsViewportHasNoExtent_Then_ItStopsMatching()
         {
             // Arrange — the row for "c" is a Portal into "target", which sits under "holder" rather than "parent", and a
-            // render of the host places "a" to "c" inside its pass. A viewport collapsed to nothing then keeps the render
-            // that empties the items from taking the rows away.
+            // render of the host places "a" to "c" inside its pass.
             using var mounted = V.Mount(_root, V.Component(ListHost, key: "host"));
             s_target = _root.Q<VisualElement>("target");
             s_selectedRow = _ => V.Portal(s_target, new VNode[] { V.Div(className: "selected") });
@@ -189,14 +186,13 @@ namespace Velvet.Tests
             Render(mounted);
             SetViewport(controller, 0f);
             s_items = Array.Empty<string>();
+            var matchedBeforeTheUpdate = Holder.ClassListContains("bg-mark");
+
+            // Act
             Render(mounted);
-            var matchedBeforeTheResize = Holder.ClassListContains("bg-mark");
 
-            // Act — the viewport comes back, and the range it asks for, outside any pass, holds no item.
-            controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
-
-            // Assert — null where the element did not match the Portal's child before the resize.
-            Assert.That(matchedBeforeTheResize ? Holder.ClassListContains("bg-mark") : (bool?)null, Is.False);
+            // Assert — null where the element did not match the Portal's child before the update.
+            Assert.That(matchedBeforeTheUpdate ? Holder.ClassListContains("bg-mark") : (bool?)null, Is.False);
         }
 
         [Test]

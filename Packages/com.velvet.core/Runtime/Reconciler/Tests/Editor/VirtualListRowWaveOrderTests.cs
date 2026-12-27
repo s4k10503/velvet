@@ -31,7 +31,8 @@ namespace Velvet.Tests
             => V.VirtualList(items, item => item, itemHeight: 50f,
                 renderer: item => V.Component(Logged, new Named(item), key: item), overscan: 0, key: "list");
 
-        [Component]
+        // Without the compiler, which would hand the list back by instance and leave its unset row unrendered.
+        [Component(Compiler = false)]
         private static VNode ListThenSibling()
         {
             var (tick, _) = EventLog.UseState("P", 0);
@@ -56,7 +57,7 @@ namespace Velvet.Tests
         {
             var (tick, _) = EventLog.UseState(props.Name, 0);
             EventLog.UseEffects(props.Name, new object[] { tick });
-            if (tick > 0) Hooks.Use<int>(_ => s_read.Task, "read");
+            Hooks.Use(_ => tick > 0 ? s_read.Task : VelvetTask.FromResult(0), tick);
             return V.Label(text: props.Name + tick);
         }
 

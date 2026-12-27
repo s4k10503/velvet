@@ -401,15 +401,14 @@ namespace Velvet.Tests
             Assume.That(visibleContainer.ElementAt(0), Is.InstanceOf<Label>(), "Precondition: item 0 first renders as a Label");
 
             // Act: the same key now renders as a Div — a same-key type flip, applied via Update (not a fresh mount).
-            // ForceRefresh resets the tracked range but only re-renders once _viewportHeight is known (normally
-            // set by a live GeometryChangedEvent), so re-supply the range directly, as the other tests do.
+            // The range is supplied again afterwards, as the other tests do.
             var node2 = V.VirtualList(
                 items: CreateItems(10),
                 keySelector: item => item.Id,
                 itemHeight: 50f,
                 renderer: item => V.Div(key: item.Id),
                 overscan: 0);
-            controller.Update(node2);
+            FiberExecutionContextTestAccess.RunAsEntryForTest(() => controller.Update(node2));
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
 
             // Assert: item 0 is a fresh VisualElement, not the old Label patched in place.
@@ -587,6 +586,8 @@ namespace Velvet.Tests
                 Is.EqualTo("b under row-item-1 via a captured setter"));
         }
 
+        // GREEN_ON_BASE(characterization): the base keeps an unkeyed row through an update of the list too. Reading
+        // _firstRenderedIndex for _bufferFirstItemIndex in FiberVirtualListController.IndexOldRenderedItems reddens it.
         [Test]
         public void Given_AKeySelectorReturningNullForOneItem_When_TheListIsUpdatedOverTheSameWindow_Then_TheRowKeepsItsState()
         {
@@ -604,9 +605,8 @@ namespace Velvet.Tests
             s_keptRowMark.Invoke("b");
             mounted.FlushStateForTest();
 
-            // Act — Update renders nothing while no viewport height is known, so the range is re-supplied
-            // as the type-flip case in the visible-range region does.
-            controller.Update(NullKeyedRowsList());
+            // Act
+            FiberExecutionContextTestAccess.RunAsEntryForTest(() => controller.Update(NullKeyedRowsList()));
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
 
             // Assert — the setter's capture rides along for the reason the scrolling case gives.
@@ -946,9 +946,9 @@ namespace Velvet.Tests
             }
             var items = CreateItems(4);
 
-            // Act — the list becomes item-3, item-2, item-0; the range is re-supplied as the update-over-
-            // the-same-window case does.
-            controller.Update(MarkedByIdList(new[] { items[3], items[2], items[0] }));
+            // Act — the list becomes item-3, item-2, item-0.
+            FiberExecutionContextTestAccess.RunAsEntryForTest(
+                () => controller.Update(MarkedByIdList(new[] { items[3], items[2], items[0] })));
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
 
             // Assert
@@ -1285,8 +1285,7 @@ namespace Velvet.Tests
             using var controller = new FiberVirtualListController(scrollView, LabelRowsList(10, renderer), Reconciler);
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 250f);
 
-            // Act — Update renders nothing while no viewport height is known, so the range is re-supplied
-            // as the type-flip case in the visible-range region does.
+            // Act
             controller.Update(LabelRowsList(0, renderer));
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 250f);
 
@@ -1305,7 +1304,7 @@ namespace Velvet.Tests
             var visibleContainer = scrollView.contentContainer.ElementAt(1);
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
 
-            // Act — the range re-supplied for the reason the case above gives.
+            // Act
             controller.Update(LabelRowsList(0, renderer));
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
 
@@ -1327,7 +1326,7 @@ namespace Velvet.Tests
             controller.Update(TextFieldRowsList(0));
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
 
-            // Act — the items come back, the range re-supplied as above.
+            // Act — the items come back.
             controller.Update(TextFieldRowsList(10));
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
 
