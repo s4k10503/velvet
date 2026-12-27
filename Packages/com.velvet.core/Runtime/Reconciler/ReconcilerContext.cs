@@ -842,6 +842,13 @@ namespace Velvet
         // (StyleThemeClass.CollectReplacedGates).
         private readonly List<string> _replaced = new();
 
+        // Called in the theme scope of the pass that records classNames as the reconciled array.
+        public void ReadReplaced(string[] classNames)
+        {
+            _replaced.Clear();
+            StyleThemeClass.CollectReplacedGates(classNames, _replaced);
+        }
+
         // What the composed source leaves out of the reconciled array.
         public List<string> LeftOut
         {
@@ -1052,22 +1059,7 @@ namespace Velvet
         // no class list can hold (variant tokens, and the bracket / static-scale values that resolve to
         // inline style), which is why the resolved array is built ON it rather than from the live list alone.
         //
-        public string[]? Reconciled
-        {
-            get => _reconciled;
-            set
-            {
-                _reconciled = value;
-                // Outside a scope a theme class reads as a plain one, so what the last pass collected stands.
-                if (StyleThemeTokens.Current != null)
-                {
-                    _replaced.Clear();
-                    StyleThemeClass.CollectReplacedGates(value ?? System.Array.Empty<string>(), _replaced);
-                }
-            }
-        }
-
-        private string[]? _reconciled;
+        public string[]? Reconciled;
 
         // The array the passes were last given. Returned again, by reference, whenever the freshly composed
         // one matches it token for token — so a tracked element allocates only on a real change, and the

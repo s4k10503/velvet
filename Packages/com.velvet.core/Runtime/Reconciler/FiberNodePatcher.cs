@@ -4418,16 +4418,20 @@ namespace Velvet
         // did not change leaves an equivalent array already recorded.
         private void RecordVariantGateSource(VisualElement element, string[] classNames)
         {
+            using var themeScope = StyleThemeTokens.Use(_ctx);
             if (_ctx.VariantGateClasses.TryGetValue(element, out var state))
             {
                 state.Reconciled = classNames;
+                state.ReadReplaced(classNames);
                 return;
             }
             // A child of a [&>*]: container declares nothing itself, yet the container's payload reaches it, so
             // the array is put aside for the re-sync that payload raises.
             if (_ctx.ChildVariantHostDepth > 0 || StyleVariantPayload.DeclaresGatePayload(classNames))
             {
-                _ctx.VariantGateClasses[element] = new VariantGateState { Reconciled = classNames };
+                state = new VariantGateState { Reconciled = classNames };
+                state.ReadReplaced(classNames);
+                _ctx.VariantGateClasses[element] = state;
             }
         }
 
@@ -4523,6 +4527,11 @@ namespace Velvet
                 return newClassNames;
             }
 
+            // An array the record has not seen: ExpectGatePayload's state is made with none.
+            if (!ReferenceEquals(state.Reconciled, newClassNames))
+            {
+                RecordVariantGateSource(element, newClassNames);
+            }
             // An element that DECLARES a gated payload but has none applied right now reads its reconciled
             // array unchanged — there is no token to append — so the common `hover:shadow-lg` element pays
             // the composition only while it is actually hovered, and a dictionary probe the rest of the time.

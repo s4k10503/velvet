@@ -16,8 +16,10 @@ namespace Velvet.Tests
     {
         // Written from this file, since base_red_check.py carries a test's .cs to the merge base without a sheet beside it.
         private const string SheetPath = "Assets/VelvetThemeTokenBesideRule.uss";
+        // Without --color-2, which border-x-* would read as its own colour.
+        private const string SideTheme = ":root {\n    --color-x-2: #ff0000;\n}\n";
         private const string Theme =
-            ":root {\n    --color-2: #ff0000;\n    --color-x-2: #ff0000;\n    --color-center: #ff0000;\n    --color-lg: #ff0000;\n"
+            ":root {\n    --color-2: #ff0000;\n    --color-center: #ff0000;\n    --color-lg: #ff0000;\n"
             + "    --color-sm: #ff0000;\n    --color-offset-2: #ff0000;\n    --radius-t: 20px;\n    --radius-t-lg: 20px;\n"
             + "    --font-bold: serif;\n    --container-4: 90px;\n    --spacing: 3px;\n}\n";
         private const string ClearedTheme = ":root {\n    --*: initial;\n}\n";
@@ -66,7 +68,7 @@ namespace Velvet.Tests
         public void Given_AColourNamedAsABorderSideWidth_When_TheWidthIsMounted_Then_TheBorderTakesTheColour(string className)
         {
             // Arrange / Act
-            var leaf = MountLeaf(Theme, className);
+            var leaf = MountLeaf(SideTheme, className);
 
             // Assert
             Assert.That(leaf.resolvedStyle.borderLeftColor, Is.EqualTo(Color.red));
@@ -76,7 +78,7 @@ namespace Velvet.Tests
         public void Given_AColourNamedAsABorderSideWidth_When_AContainerGivesItsChildrenTheWidth_Then_TheirBordersTakeTheColour()
         {
             // Arrange / Act
-            var leaf = Mount(Theme, V.Div(className: "[&>*]:border-x-2", children: new VNode?[] { V.Div(name: "leaf") }));
+            var leaf = Mount(SideTheme, V.Div(className: "[&>*]:border-x-2", children: new VNode?[] { V.Div(name: "leaf") }));
 
             // Assert
             Assert.That(leaf.resolvedStyle.borderLeftColor, Is.EqualTo(Color.red));
@@ -88,7 +90,7 @@ namespace Velvet.Tests
         public void Given_AColourNamedAsABorderSideWidth_When_TheWidthIsMounted_Then_TheSideKeepsTheWidth(string className)
         {
             // Arrange / Act
-            var leaf = MountLeaf(Theme, className);
+            var leaf = MountLeaf(SideTheme, className);
 
             // Assert
             Assert.That(leaf.resolvedStyle.borderLeftWidth, Is.EqualTo(2f));
@@ -98,7 +100,7 @@ namespace Velvet.Tests
         public void Given_ABorderTakingAColourBesideItsWidth_When_TheClassLeaves_Then_TheColourLeavesWithIt()
         {
             // Arrange
-            var leaf = Mount(Theme, V.Component(RenderSwitchable, key: "switchable"));
+            var leaf = Mount(SideTheme, V.Component(RenderSwitchable, key: "switchable"));
             var before = leaf.style.borderLeftColor.keyword;
 
             // Act

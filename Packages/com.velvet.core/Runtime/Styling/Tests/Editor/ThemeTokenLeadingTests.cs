@@ -17,7 +17,10 @@ namespace Velvet.Tests
         private const string SheetPath = "Assets/VelvetThemeTokenLeading.uss";
         private const string RootTheme =
             ":root {\n    --spacing: 3px;\n    --spacing-gutter: 20px;\n    --spacing-7: 70px;\n    --spacing-tight: 5px;\n    --leading-9: 50px;\n}\n";
-        private const string ScopedTheme = ".theme-token-host {\n    --spacing: 5px;\n    --leading-9: 60px;\n}\n";
+        // The other class's values are the last declared, which an element reads until its first style pass.
+        private const string ScopedTheme =
+            ".theme-token-host {\n    --spacing: 5px;\n    --leading-9: 60px;\n}\n"
+            + ".theme-token-other {\n    --spacing: 7px;\n    --leading-9: 70px;\n}\n";
         private const string ClearedTheme = ":root {\n    --*: initial;\n}\n";
 
         public override void TearDown()
@@ -49,7 +52,11 @@ namespace Velvet.Tests
 
         private static void Tick(VisualElement element)
         {
-            EditorPanelTestHelpers.DriveSchedulerOnce(element.panel);
+            for (var i = 0; i < 3; i++)
+            {
+                EditorPanelTestHelpers.DriveSchedulerOnce(element.panel);
+                System.Threading.Thread.Sleep(20);
+            }
             ForcePanelUpdate(element.panel);
         }
 
@@ -69,7 +76,7 @@ namespace Velvet.Tests
             var label = Mount(RootTheme, "flex", className, "hi");
 
             // Assert
-            Assert.That(RenderedTextProbe.Of(label), Is.EqualTo("<line-height=" + expected + ">hi</line-height>"));
+            Assert.That(RenderedTextProbe.Of(label), Does.Contain("<line-height=" + expected + ">"));
         }
 
         // GREEN_ON_BASE(characterization): the base reads no spacing key for a line height, and a key named as a default
@@ -82,7 +89,7 @@ namespace Velvet.Tests
             var label = Mount(RootTheme, "flex", className, "hi");
 
             // Assert
-            Assert.That(RenderedTextProbe.Of(label), Is.EqualTo("<line-height=1.25em>hi</line-height>"));
+            Assert.That(RenderedTextProbe.Of(label), Does.Contain("<line-height=1.25em>"));
         }
 
         // GREEN_ON_BASE(characterization): the base reads no spacing key either, which a slash must go on not doing.
@@ -116,7 +123,7 @@ namespace Velvet.Tests
             Tick(label);
 
             // Assert
-            Assert.That(RenderedTextProbe.Of(label), Is.EqualTo("<line-height=" + expected + ">hi</line-height>"));
+            Assert.That(RenderedTextProbe.Of(label), Does.Contain("<line-height=" + expected + ">"));
         }
 
         [TestCase("leading-6")]

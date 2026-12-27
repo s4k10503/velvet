@@ -567,6 +567,7 @@ namespace Velvet
                 && !name.StartsWith("--container-", StringComparison.Ordinal)
                 && !name.StartsWith("--animate-", StringComparison.Ordinal)
                 && !name.StartsWith("--ease-", StringComparison.Ordinal)
+                && !name.StartsWith("--leading-", StringComparison.Ordinal)
                 && name != "--spacing" && !name.StartsWith("--spacing-", StringComparison.Ordinal)
                 && !(name.StartsWith("--text-", StringComparison.Ordinal) && name.EndsWith("--line-height", StringComparison.Ordinal)))
             {

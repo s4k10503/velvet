@@ -203,7 +203,8 @@ namespace Velvet
             return utility != null || general != null;
         }
 
-        // Puts into replaced the gate tokens of classNames whose default meaning the theme replaced or removed.
+        // Puts into replaced the gate tokens of classNames whose default meaning the theme replaced or removed. A text
+        // size it declares is not one: the line height paired with it is read off the class.
         internal static void CollectReplacedGates(string[] classNames, List<string> replaced)
         {
             foreach (var className in classNames)
@@ -213,7 +214,8 @@ namespace Velvet
                     continue;
                 }
                 var core = StyleArbitraryValueResolver.StripImportant(className, out _);
-                if (OwnsPlainToken(core) && StyleVariantPayload.IsVariantGateToken(core))
+                if (OwnsPlainToken(core) && Normalize(core)?.StartsWith("text-[length:", StringComparison.Ordinal) != true
+                    && StyleVariantPayload.IsVariantGateToken(core))
                 {
                     replaced.Add(core);
                 }

@@ -341,7 +341,7 @@ namespace Velvet
                 }
                 // The record is what leaves the literal of a class the theme removed out of the class source
                 // (VariantGateState.LeftOut).
-                if (!variant && IsVariantGateToken(core) && StyleThemeClass.IsClearedBundled(core))
+                if (!variant && StyleThemeClass.OwnsPlainToken(core) && IsVariantGateToken(core))
                 {
                     return true;
                 }
