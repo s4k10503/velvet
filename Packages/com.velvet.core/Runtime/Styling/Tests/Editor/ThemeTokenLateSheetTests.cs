@@ -373,7 +373,6 @@ namespace Velvet.Tests
             Assert.That(Shown(leaf, "padding"), Is.EqualTo("12"));
         }
 
-        // GREEN_ON_BASE(characterization): a payload shown after the sheet came reads its key on the base too.
         [Test]
         public void Given_AHoveredElementsClassBehindTwoVariants_When_ASheetMovesItsMeaningAndTheOuterOneReopens_Then_TheElementShowsIt()
         {
