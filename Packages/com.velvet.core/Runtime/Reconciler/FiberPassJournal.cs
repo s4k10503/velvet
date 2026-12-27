@@ -174,6 +174,8 @@ namespace Velvet
 
         // Those since the innermost open span began (OpenSpan), or since the pass did.
         private Writes _writes = new();
+        // The fibers whose resources a hidden render replaced, which wait for the pass that shows the fiber.
+        private readonly HashSet<ComponentFiber> _replacedWhileHidden = new();
         // The first report of a catch a held journal can take back (ReconcilerContext.PendingCaughtErrorReports).
         private long _firstCatch;
         private ComponentFiber? _owner;
@@ -185,8 +187,7 @@ namespace Velvet
         private int _hooksAtSegment;
         private int _subsumedAtSegment;
 
-        // Counts the passes the journal has seen end.
-        internal int Pass { get; private set; }
+        internal int PassesEnded { get; private set; }
 
         internal bool IsOpen => _owner != null;
 
@@ -218,8 +219,6 @@ namespace Velvet
         internal void EndSegment() => _owner = null;
 
         internal void RecordHooks(SuspenseRender render) => _hooks.Add(render);
-
-        internal void RecordHooks(List<SuspenseRender> renders) => _hooks.AddRange(renders);
 
         // Whether a render of the fiber waits in the journal, whose hook state Close commits.
         internal bool Holds(ComponentFiber fiber)
@@ -301,6 +300,8 @@ namespace Velvet
             _writes.Body.Add((kept, givenUp));
             return true;
         }
+
+        internal void ReplacedWhileHidden(ComponentFiber fiber) => _replacedWhileHidden.Add(fiber);
 
         // Taken before a wave's render takes the lanes, which is ahead of the segment that render opens.
         internal void RecordLanes(ComponentFiber fiber) => RecordLanes(fiber, FiberLanesBefore.Of(fiber));
@@ -402,10 +403,12 @@ namespace Velvet
                     fiber.Reconciler?.Context.HeldUpdates.Settle(fiber, transition);
                 }
                 foreach (var (kept, _) in _writes.Body) kept?.Invoke();
-                foreach (var fiber in _writes.Renders)
+                _replacedWhileHidden.RemoveWhere(static fiber =>
                 {
-                    if (!fiber.IsOffscreen) fiber.DisposeReplacedAsync();
-                }
+                    if (!fiber.IsDisposed && fiber.IsOffscreen) return false;
+                    fiber.DisposeReplacedAsync();
+                    return true;
+                });
             }
             finally
             {
@@ -413,7 +416,7 @@ namespace Velvet
                 Unindex();
                 _subsumed.Clear();
                 _writes.Clear();
-                Pass++;
+                PassesEnded++;
                 _owner = null;
                 _held = false;
                 _parked = false;
@@ -429,7 +432,7 @@ namespace Velvet
             _subsumedAtSegment = 0;
             Abandon();
             Rollback();
-            Pass++;
+            PassesEnded++;
             var lanes = new List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)>();
             foreach (var (fiber, before) in _writes.Lanes) lanes.Add((fiber, before, _writes.ContextMarks.Contains(fiber)));
             _writes.Lanes.Clear();
@@ -500,7 +503,12 @@ namespace Velvet
                 if (!_writes.Renders.Contains(fiber)) asked.Add(fiber);
             }
             var lanes = new List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)>();
-            foreach (var (fiber, before) in _writes.Lanes) lanes.Add((fiber, before, _writes.ContextMarks.Contains(fiber)));
+            foreach (var (fiber, before) in _writes.Lanes)
+            {
+                lanes.Add((fiber, before, _writes.ContextMarks.Contains(fiber)));
+                // A discard of the whole pass has the update wait with the rest of what the pass took.
+                _writes.Enclosing!.Lanes.TryAdd(fiber, before);
+            }
             Rollback();
             _writes = _writes.Enclosing!;
             return lanes;

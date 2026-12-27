@@ -8,7 +8,7 @@ namespace Velvet.Tests
     /// <summary>
     /// Pins when the callback ref of an element inside a <c>V.Portal</c> attaches, for a component a
     /// <c>V.Suspense</c> keeps hidden: not while the fallback shows, whether the portal mounted before the boundary
-    /// hid it or while it was hidden, and once when the boundary reveals the tree. The components inside the portal are
+    /// hid it or a render of the hidden tree added it, and once when the boundary reveals the tree. The components inside the portal are
     /// hidden with it.
     /// </summary>
     [TestFixture]
@@ -140,13 +140,13 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AStatefulComponentInAPortalMountedWhileItsPrimaryIsHidden_When_ItsStateChangesAndTheBoundaryReveals_Then_TheNewestRefAttachesOnlyThen()
+        public void Given_AStatefulComponentInAPortalMountedBeforeItsPrimaryIsHidden_When_ItsStateChangesAndTheBoundaryReveals_Then_TheNewestRefAttachesOnlyThen()
         {
             // Arrange
             s_withInner = true;
             using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
-            SetBlocked(mounted);
             ShowPortal(mounted);
+            SetBlocked(mounted);
             s_setInner.Invoke(1);
             mounted.FlushStateForTest();
             mounted.GetSchedulerForTest().DrainImmediateForTest();
@@ -158,7 +158,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That((whileHidden, s_lastInnerAttached), Is.EqualTo((-1, 1)),
+            Assert.That((whileHidden, s_lastInnerAttached), Is.EqualTo((0, 1)),
                 "No ref attaches while the fallback shows, and the reveal attaches the one the last state change gave");
         }
 
@@ -199,13 +199,13 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_APortalThatIsADirectChildOfTheBoundaryMountedWhileItsPrimaryIsHidden_When_ItsComponentsStateChangesAndTheBoundaryReveals_Then_TheNewestRefAttachesOnlyThen()
+        public void Given_APortalThatIsADirectChildOfTheBoundaryMountedBeforeItsPrimaryIsHidden_When_ItsComponentsStateChangesAndTheBoundaryReveals_Then_TheNewestRefAttachesOnlyThen()
         {
             // Arrange
             s_portalDirect = true;
             using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
-            SetBlocked(mounted);
             ShowPortal(mounted);
+            SetBlocked(mounted);
             s_setInner.Invoke(1);
             mounted.FlushStateForTest();
             mounted.GetSchedulerForTest().DrainImmediateForTest();
@@ -217,7 +217,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That((whileHidden, s_lastInnerAttached), Is.EqualTo((-1, 1)),
+            Assert.That((whileHidden, s_lastInnerAttached), Is.EqualTo((0, 1)),
                 "No ref attaches while the fallback shows, and the reveal attaches the one the last state change gave");
         }
 

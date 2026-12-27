@@ -25,6 +25,7 @@ namespace Velvet.Tests
             BoundaryWhoseFallbackReads,
             BoundaryWhoseFallbackReadsAfterAnEffectThrew,
             BoundaryAheadOfAReader,
+            RowsInsideAndBesideElements,
         }
 
         private sealed class Gate
@@ -62,6 +63,14 @@ namespace Velvet.Tests
         }
 
         [Component]
+        private static VNode? ReaderOnItsOwnUpdate(Gate gate)
+        {
+            var (reads, _) = EventLog.UseState("Reads", false);
+            Hooks.Use(() => reads ? gate.Source.Task : VelvetTask.FromResult(0), reads);
+            return null;
+        }
+
+        [Component]
         private static VNode? Throws(bool throws)
         {
             if (throws) throw new InvalidOperationException("render");
@@ -87,7 +96,7 @@ namespace Velvet.Tests
             return V.Label(text: count.ToString());
         }
 
-        [Component(IsErrorBoundary = true)]
+        [Component(IsErrorBoundary = true, DisplayName = "Boundary")]
         private static VNode Boundary(BoundaryProps props)
         {
             var (gate, shape) = props.Host;
@@ -125,6 +134,13 @@ namespace Velvet.Tests
                 Shape.BoundaryAheadOfAReader => new VNode?[]
                 {
                     boundary, V.Component(Reader, new ReaderProps(props.Gate, step > 0), key: "reader"),
+                },
+                Shape.RowsInsideAndBesideElements => new VNode?[]
+                {
+                    V.Div(key: "a", children: new VNode[] { V.Component(Row, new Named("A", 0), key: "a") }),
+                    V.Component(Row, new Named("B", 0), key: "b"),
+                    V.Div(key: "c", children: new VNode[] { V.Component(Row, new Named("C", 0), key: "c") }),
+                    V.Component(ReaderOnItsOwnUpdate, props.Gate, key: "reader"),
                 },
                 _ => new VNode?[] { boundary },
             };
@@ -182,6 +198,25 @@ namespace Velvet.Tests
             // Assert
             Assert.That(log.ToString(), Is.EqualTo(
                 "ins-x:F lay-x:F ref-x:F ins-x:D ins-x:U ins:U ins:N ref:U lay:U ref:N lay:N eff-x:D eff-x:U eff:U eff:N"));
+        }
+
+        [Test]
+        public void Given_AHiddenPrimaryNoRenderChanged_When_TheReadResolves_Then_TheRevealSetsItsRowsUpInTreeOrder()
+        {
+            // Arrange
+            var log = new EventLog();
+            var gate = new Gate();
+            using var mounted = MountShown(log, gate, Shape.RowsInsideAndBesideElements);
+            log.Setter<bool>("Reads").Invoke(true);
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            Resolve(gate, mounted);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "ins-x:F lay-x:F ref-x:F ref:A lay:A ref:B lay:B ref:C lay:C"));
         }
 
         [Test]
