@@ -226,7 +226,7 @@ namespace Velvet.Tests
         private static object JournalWrites(MountedTree mounted)
         {
             var journal = mounted.Root.Reconciler.Context.Pass.Journal;
-            return journal.GetType().GetField("_writes", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(journal);
+            return journal.GetType().GetField("_writes", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(journal);
         }
 
         private static int TargetReadsWithEmptyComponentsWhileUnmounting(int count)
@@ -236,10 +236,10 @@ namespace Velvet.Tests
         }
 
         // Puts a table counting its lookups in place of the one owner's private field holds, entries and all; false where
-        // the owner has no such field.
+        // there is no owner or it has no such field.
         private static bool Swap<T>(object owner, string name, CountedLookups<T> lookups) where T : class
         {
-            var field = owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+            var field = owner?.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
             if (field == null) return false;
             var table = (IDictionary)Activator.CreateInstance(field.FieldType, lookups);
             foreach (DictionaryEntry entry in (IDictionary)field.GetValue(owner)) table.Add(entry.Key, entry.Value);
@@ -258,6 +258,7 @@ namespace Velvet.Tests
             return second > first ? third - second - (second - first) : int.MinValue;
         }
 
+        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
         [Test]
         public void Given_SiblingPortalsOnOneTarget_When_AnUpdateRemovesThemAll_Then_TheTargetIsReadAsOftenPerPortalAtThreeCounts()
         {
@@ -271,6 +272,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
         [Test]
         public void Given_SiblingPortalsOnOneTarget_When_AnUpdateRemovesThemAll_Then_TheirRowsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
@@ -284,6 +286,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
         [Test]
         public void Given_SiblingPortalsUnderAnElementWithARef_When_AnUpdateRemovesThemAll_Then_TheirRowsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
@@ -297,6 +300,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
         [Test]
         public void Given_SiblingPortalsBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheRangesAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
@@ -323,6 +327,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
         [Test]
         public void Given_SiblingPortalsHoldingAnEmptyComponentEachBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheTargetIsReadAsOftenPerPortalAtThreeCounts()
         {
@@ -336,6 +341,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
         [Test]
         public void Given_PortalsInElementsOfTheirOwn_When_AnUpdateRemovesThemAll_Then_TheirRowsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
