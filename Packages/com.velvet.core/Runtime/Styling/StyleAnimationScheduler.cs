@@ -1480,10 +1480,10 @@ namespace Velvet
 
             if (waits)
             {
-                var resting = OwnClasses(slots);
-                MotionSpringState? Styled(IMotionPaintLease? lease, string[]? before = null)
-                    => Planned(PlanStyled(element, fromClasses, toClasses, slots, lease, before), interrupted());
-                pending.PlanStart = () => Styled(null, resting) is { } start ? MotionSpringDriver.Drawn(start) : null;
+                var resting = OwnClasses(element, slots);
+                MotionSpringState? Styled(IMotionPaintLease? lease)
+                    => Planned(PlanStyled(element, fromClasses, toClasses, slots, lease, resting), interrupted());
+                pending.PlanStart = () => Styled(null) is { } start ? MotionSpringDriver.Drawn(start) : null;
                 pending.PlanWaited = () => Replace(element, pending, state, Styled(paint));
             }
             Start(element, pending, startsBehind: delaySec + additionalDelaySec + earliestSec < 0f, ScheduleStart);
@@ -1506,21 +1506,31 @@ namespace Velvet
         }
 
         // The plan of a play that waited for its element's style pass, whose values the theme gives only then. slots is
-        // what was read when the play started, ahead of the class swap that has landed since. before: the element's own
-        // classes ahead of a pose that interrupts the play, which may cover some; null for those it has as the wait ends.
+        // what was read when the play started, ahead of the class swap that has landed since.
         private MotionSpringClassParser.SpringPlan PlanStyled(VisualElement element, string[] fromClasses,
-            string[] toClasses, MotionSlotContext slots, IMotionPaintLease? paint, string[]? before)
+            string[] toClasses, MotionSlotContext slots, IMotionPaintLease? paint, Func<string[]> resting)
         {
             StyleCustomProperties.ReresolveInline(element);
-            var styled = MotionSlotContext.ReadLanded(element, fromClasses, toClasses, Context, before ?? OwnClasses(slots));
+            var styled = MotionSlotContext.ReadLanded(element, fromClasses, toClasses, Context, resting());
             (styled.ForExit, styled.RestingSkew) = (slots.ForExit, slots.RestingSkew);
             return Plan(element, fromClasses, toClasses, styled, paint);
         }
 
-        private static string[] OwnClasses(MotionSlotContext slots)
+        // Reads the element's own classes as a waiting play is planned: those it has by then, or those it has now where
+        // another pose has been put on it meanwhile. That one is of a play interrupting this one, and may cover some.
+        private Func<string[]> OwnClasses(VisualElement element, MotionSlotContext slots)
         {
-            using var themeScope = slots.UseTheme();
-            return slots.AllResting();
+            var (pose, before) = (Pose(), Read());
+            return () => Pose().AsSpan().SequenceEqual(pose) ? Read() : before;
+
+            string[] Pose()
+                => Context?.MotionAppliedClasses.GetValueOrDefault(element).VariantClasses ?? Array.Empty<string>();
+
+            string[] Read()
+            {
+                using var themeScope = slots.UseTheme();
+                return slots.AllResting();
+            }
         }
 
         // A play's plan until its element's style pass: it moves no value, and holds the paint layers of the pose the play
@@ -1992,10 +2002,10 @@ namespace Velvet
 
             if (waits)
             {
-                var resting = OwnClasses(slots);
-                BezierTweenState? Styled(IMotionPaintLease? lease, string[]? before = null)
-                    => Planned(PlanStyled(element, planFrom, planTo, slots, lease, before), interrupted());
-                pending.PlanStart = () => Styled(null, resting) is { } start ? BezierTweenDriver.Drawn(start, 1f) : null;
+                var resting = OwnClasses(element, slots);
+                BezierTweenState? Styled(IMotionPaintLease? lease)
+                    => Planned(PlanStyled(element, planFrom, planTo, slots, lease, resting), interrupted());
+                pending.PlanStart = () => Styled(null) is { } start ? BezierTweenDriver.Drawn(start, 1f) : null;
                 pending.PlanWaited = () => Replace(element, pending, state, Styled(paint));
             }
             Start(element, pending, startsBehind: startDelaySec < 0f, ScheduleStart);

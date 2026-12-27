@@ -194,7 +194,7 @@ namespace Velvet.Tests
             }
         }
 
-        // Advances the panel's scheduler alone, which styles nothing.
+        // Advances the panel's scheduler alone, without the style pass of a frame.
         private void SchedulerTicks(int count)
         {
             UseFrameFakeClockHost.Reset();
