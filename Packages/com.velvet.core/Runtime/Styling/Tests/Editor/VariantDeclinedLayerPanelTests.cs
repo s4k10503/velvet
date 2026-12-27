@@ -147,7 +147,7 @@ namespace Velvet.Tests
         public void Given_ATextSizeBehindDark_When_ALoopEndsInTheDark_Then_TheSizeStillGoesInTheLight()
         {
             // Act
-            var size = AfterALoopInTheDark("text-[10px] dark:text-lg", leaf => leaf.style.fontSize.value.value);
+            var size = AfterALoopInTheDark("text-[10px] dark:text-lg/6", leaf => leaf.style.fontSize.value.value);
 
             // Assert
             Assert.That(size, Is.EqualTo("18 10"));

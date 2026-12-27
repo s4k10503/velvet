@@ -470,11 +470,13 @@ namespace Velvet.Tests
             Assert.That(lit + " " + Shown(Leaf), Is.EqualTo("lit base"));
         }
 
-        [Test]
-        public void Given_ALitVariantsImage_When_AnotherVariantsLoopEndsAndTheVariantStops_Then_NoImageShows()
+        [TestCase("", "lit none")]
+        [TestCase("bg-[addr:variant-base] ", "lit base")]
+        public void Given_ALitVariantsImage_When_AnotherVariantsLoopEndsAndTheVariantStops_Then_TheImageBeneathShows(
+            string beneath, string expected)
         {
             // Arrange
-            Mount("dark:bg-[addr:variant-lit] hover:animate-pulse");
+            Mount(beneath + "dark:bg-[addr:variant-lit] hover:animate-pulse");
             Gate("dark:", on: true);
             Gate("hover:", on: true);
             Gate("hover:", on: false);
@@ -484,7 +486,7 @@ namespace Velvet.Tests
             Gate("dark:", on: false);
 
             // Assert
-            Assert.That(lit + " " + Shown(Leaf), Is.EqualTo("lit none"));
+            Assert.That(lit + " " + Shown(Leaf), Is.EqualTo(expected));
         }
 
         [Test]
