@@ -84,7 +84,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(refactor): only the read of the record changed, to the one the reconciler makes.
-        // Having RemoveSuspenseContainer remove every position reddens it.
+        // Having ReconcilerContext.PruneSuspenseContainerState drop every record, whatever the element, reddens it.
         [Test]
         public void Given_AFallbackShownInAContainer_When_AnotherElementIsPruned_Then_TheFallbackIsStillShown()
         {
