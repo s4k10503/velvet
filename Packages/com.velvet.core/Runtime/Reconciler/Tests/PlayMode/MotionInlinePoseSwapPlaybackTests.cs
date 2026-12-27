@@ -138,17 +138,18 @@ namespace Velvet.Tests
         [UnityTest]
         public IEnumerator Given_ANearInstantFlipAndATweenFlipRenderedInOneFrame_When_FramesAdvance_Then_TranslatePassesThroughAnIntermediateValue()
         {
-            // Arrange
+            // Arrange — a pose further on than the near-instant flip's, from which the way there shows nothing between.
+            s_slide["far"] = "translate-x-[600px]";
             var root = CreateRuntimePanel();
             yield return null;
             _mounted = V.Mount(root, V.Component(SlideHost, key: "root"));
             var m = root.Q<VisualElement>("m");
             yield return null;
 
-            // Act — the second flip renders before the first one's swap, so it interrupts it.
+            // Act — the second flip renders before the first one's swap, so it interrupts it and starts from the pose shown.
             _store.Set("visible", 0.001f);
             _mounted.FlushStateForTest();
-            _store.Set("cover", 0.3f);
+            _store.Set("far", 0.3f);
             _mounted.FlushStateForTest();
             var sawIntermediate = false;
             var deadline = Time.realtimeSinceStartupAsDouble + 1.0;

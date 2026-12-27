@@ -158,10 +158,8 @@ namespace Velvet.Tests
             Assert.That(Root.Q<VisualElement>("item").ClassListContains("opacity-100"), Is.False);
         }
 
-        // GREEN_ON_BASE(characterization): the base's enter never writes initial's translate at all.
-        // So an axis neither exit pose names stays at its resting 0 whatever the exit reads.
         [Test]
-        public void Given_ASpringExitThatDeclaresADuration_When_TheChildIsRemovedBeforeItsEnterSwaps_Then_AnAxisNoPoseNamesStaysAtRest()
+        public void Given_ASpringExitThatDeclaresADuration_When_TheChildIsRemovedBeforeItsEnterSwaps_Then_AnAxisItDoesNotNameGoesToRestFromTheInitialPose()
         {
             // Arrange — the enter starts from a y the resting and exit poses leave unnamed, and the spring
             // carries a duration, which describes it in place of its physics knobs.
@@ -185,7 +183,7 @@ namespace Velvet.Tests
             Tick();
 
             // Assert
-            Assert.That(item.style.translate.value.y.value, Is.EqualTo(0f));
+            Assert.That(item.style.translate.value.y.value, Is.GreaterThan(0f).And.LessThan(40f));
         }
     }
 }

@@ -307,6 +307,35 @@ namespace Velvet
             return start == end ? null : (start, end);
         }
 
+        // What the channels of `plan` write.
+        internal static StyleLonghandSet Longhands(SpringPlan plan)
+        {
+            var longhands = StyleLonghandSet.Empty;
+            void Add(StyleLonghandSet written) => longhands = longhands.Union(written);
+            if (plan.Opacity != null) Add(StyleLonghandSet.Of(StyleLonghand.Opacity));
+            if (plan.TranslateX != null || plan.TranslateY != null) Add(StyleLonghandSet.Of(StyleLonghand.Translate));
+            if (plan.Scale != null) Add(StyleLonghandSet.Of(StyleLonghand.Scale));
+            if (plan.Rotate != null) Add(StyleLonghandSet.Of(StyleLonghand.Rotate));
+            plan.Colors?.ForEach(color => Add(StyleArbitraryLonghands.Of(color.Property)));
+            plan.Lengths?.ForEach(length => Add(StyleArbitraryLonghands.Of(length.Property)));
+            return longhands;
+        }
+
+        // `plan` with the channels that write none of `longhands` left out, or whole where that leaves nothing to play.
+        internal static SpringPlan Only(SpringPlan plan, StyleLonghandSet longhands)
+        {
+            var whole = plan;
+            if (!longhands.Contains(StyleLonghand.Opacity)) plan.Opacity = null;
+            if (!longhands.Contains(StyleLonghand.Translate)) (plan.TranslateX, plan.TranslateY) = (null, null);
+            if (!longhands.Contains(StyleLonghand.Scale)) (plan.Scale, plan.ScaleY) = (null, null);
+            if (!longhands.Contains(StyleLonghand.Rotate)) plan.Rotate = null;
+            plan.Colors = plan.Colors?.FindAll(color => longhands.Overlaps(StyleArbitraryLonghands.Of(color.Property)));
+            plan.Lengths = plan.Lengths?.FindAll(length => longhands.Overlaps(StyleArbitraryLonghands.Of(length.Property)));
+            if (plan.Colors is { Count: 0 }) plan.Colors = null;
+            if (plan.Lengths is { Count: 0 }) plan.Lengths = null;
+            return plan.IsEmpty ? whole : plan;
+        }
+
         // `plan`, each channel `start` also holds starting from `start`'s value rather than its own from-side.
         internal static SpringPlan StartingFrom(SpringPlan plan, SpringPlan start)
         {
@@ -371,16 +400,20 @@ namespace Velvet
             }
             if (fromValue.HasValue && HoldsExplicitStart(context, from.WasSwapped(axis), axis))
             {
-                if (!SharedUnit(fromValue, from.UnitOf(axis), toValue, to.UnitOf(axis), out unit))
+                if (SharedUnit(fromValue, from.UnitOf(axis), toValue, to.UnitOf(axis), out unit))
+                {
+                    return (fromValue.Value, toValue ?? identity);
+                }
+                if (context is not { FromRest: true })
                 {
                     // A translate of 20px and one of 50% share no space to move through without the element's size,
                     // so the axis lands with the swap.
                     return (toValue!.Value, toValue.Value);
                 }
-                return (fromValue.Value, toValue ?? identity);
             }
             unit = toValue.HasValue ? to.UnitOf(axis) : from.UnitOf(axis);
-            if (context != null)
+            if (context != null && !(context.FromRest && !fromValue.HasValue && context.NativeTransitionRunning(axis)
+                && !from.HeldUnread(axis)))
             {
                 return context.TryReadCurrent(axis, unit, out var current)
                     ? (current.Value, toValue ?? identity)
@@ -411,7 +444,8 @@ namespace Velvet
         // class value is where that slot rests, not where it is.
         private static bool HoldsExplicitStart(MotionSlotContext? context, bool swapped, ArbitraryProperty slot)
             => context == null
-                || (swapped && !context.DrivenByLivePlay(slot) && !context.NativeTransitionRunning(slot));
+                || (swapped && (context.FromRest
+                    || (!context.DrivenByLivePlay(slot) && !context.NativeTransitionRunning(slot))));
 
         private readonly struct SideScan
         {
@@ -675,9 +709,9 @@ namespace Velvet
             var holders = new ScaleHolders(CollectImportantClasses(swapTokens, context));
             if (context != null)
             {
-                foreach (var cls in context.RestingClasses())
+                foreach (var cls in context.PlannedResting())
                 {
-                    if (context.Attached || cls.StartsWith("!", StringComparison.Ordinal))
+                    if (context.TakesResting || cls.StartsWith("!", StringComparison.Ordinal))
                     {
                         holders.Add(cls, 0, swapped: false);
                     }
@@ -908,10 +942,10 @@ namespace Velvet
         {
             var resting = new List<MotionPoseToken>();
             var posed = pose.ConvertAll(token => token.Class).ToArray();
-            var own = new List<string>(context.RestingClasses()).ToArray();
+            var own = new List<string>(context.PlannedResting()).ToArray();
             foreach (var cls in StyleSpacingPrecedence.WithoutOverriddenBase(own, posed))
             {
-                if (context.Attached || cls.StartsWith("!", StringComparison.Ordinal))
+                if (context.TakesResting || cls.StartsWith("!", StringComparison.Ordinal))
                 {
                     context.AddTokens(cls, 0, 0, resting);
                 }
@@ -1043,7 +1077,7 @@ namespace Velvet
             }
             if (context != null)
             {
-                foreach (var cls in context.RestingClasses())
+                foreach (var cls in context.PlannedResting())
                 {
                     if (TryRank(cls, 0, out var token) && token.Important && !token.Inline)
                     {

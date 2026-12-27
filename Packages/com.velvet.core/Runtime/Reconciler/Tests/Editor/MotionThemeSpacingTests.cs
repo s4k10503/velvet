@@ -49,6 +49,7 @@ namespace Velvet.Tests
         private static bool s_enters;
         private static string s_base;
         private static int s_entered;
+        private static StateUpdater<string> s_setBase;
 
         private MountedTree _mounted;
 
@@ -83,6 +84,19 @@ namespace Velvet.Tests
                         animate: label == "from" ? "to" : label, transition: s_transition, onEnterComplete: () => s_entered++)
                     : V.Motion(name: "m", className: s_base, variants: s_poses, animate: label, transition: s_transition,
                         enterOnMount: false),
+            });
+        }
+
+        // A Motion entering over a class of its own that a state gives it.
+        [Component]
+        private static VNode Rebased()
+        {
+            var (own, setOwn) = Hooks.UseState("p-8");
+            s_setBase = setOwn;
+            return V.Div(className: Host, children: new VNode[]
+            {
+                V.Motion(name: "m", className: own, variants: s_poses, initial: "from", animate: "to",
+                    transition: s_transition),
             });
         }
 
@@ -177,6 +191,18 @@ namespace Velvet.Tests
             for (var i = 0; i < count; i++)
             {
                 Tick();
+            }
+        }
+
+        // Advances the panel's scheduler alone, without the style pass of a frame.
+        private void SchedulerTicks(int count)
+        {
+            UseFrameFakeClockHost.Reset();
+            EditorPanelTestHelpers.SetPanelTimeFunction(Root.panel, UseFrameFakeClockHost.ReadFakeClock);
+            for (var i = 0; i < count; i++)
+            {
+                UseFrameFakeClockHost.Ms += StyleAnimateDriver.TickMs;
+                EditorPanelTestHelpers.DriveSchedulerOnce(Root.panel);
             }
         }
 
@@ -609,6 +635,21 @@ namespace Velvet.Tests
             Assert.That(waiting == 1 ? box.styleSheets.count : -1, Is.EqualTo(0));
         }
 
+        [Test]
+        public void Given_AnEnterWaitingForItsFirstStyles_When_ThePanelUpdatesOnlyItsScheduler_Then_ItStarts()
+        {
+            // Arrange
+            s_enters = true;
+            var box = MountUnderRedeclaredUnit("opacity-0 p-2", "opacity-100 p-4", s_bezier);
+            var waiting = box.styleSheets.count;
+
+            // Act
+            SchedulerTicks(5);
+
+            // Assert — NaN where the enter was not waiting.
+            Assert.That(waiting == 1 ? box.style.opacity.value : float.NaN, Is.GreaterThan(0f));
+        }
+
         [TestCase(TransitionType.Bezier)]
         [TestCase(TransitionType.Spring)]
         public void Given_AnEnterNoFrameHasStyledYet_When_ItsBoxIsRemoved_Then_TheExitStartsFromTheEntersFromPose(
@@ -655,6 +696,98 @@ namespace Velvet.Tests
 
             // Assert — NaN where the enter was not part way.
             Assert.That(partWay ? box.resolvedStyle.scale.value.x : float.NaN, Is.EqualTo(1f).Within(0.001f));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_ABaseStepBesideAnEnterThatReadsNoTheme_When_ItEntersUnderAClasssUnit_Then_TheBaseStepKeepsThatUnit(
+            TransitionType type)
+        {
+            // Arrange
+            s_enters = true;
+            s_base = "translate-y-4";
+            var box = MountUnderRedeclaredUnit("opacity-0 translate-x-[0px]", "opacity-100 translate-x-[8px]", Driven(type));
+
+            // Act
+            Ticks(10);
+
+            // Assert — NaN where the enter is not under way.
+            Assert.That(box.style.opacity.value is > 0.05f and < 0.95f ? box.style.translate.value.y.value : float.NaN,
+                Is.EqualTo(20f));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_AnEnterWhoseAnimatePoseUncoversABaseClass_When_ItRuns_Then_ItTravelsToTheBaseClasssValue(
+            TransitionType type)
+        {
+            // Arrange — from the 10px the unit gives the initial pose to the 40px it gives the base class.
+            s_enters = true;
+            s_base = "p-8";
+            var box = MountUnderRedeclaredUnit("opacity-0 p-2", "opacity-100", Driven(type));
+
+            // Act
+            Ticks(10);
+
+            // Assert
+            Assert.That(Target(box, Property("padding-left"), start: 10f), Is.EqualTo(40f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AnEnterWhoseAnimatePoseUncoversABracketValue_When_ItRuns_Then_ItTravelsToThatValue()
+        {
+            // Arrange
+            s_enters = true;
+            s_base = "p-[40px]";
+            var box = MountUnderRedeclaredUnit("opacity-0 p-[10px]", "opacity-100", s_bezier);
+
+            // Act
+            Ticks(10);
+
+            // Assert
+            Assert.That(Target(box, Property("padding-left"), start: 10f), Is.EqualTo(40f).Within(0.05f));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_AnEnterNoFrameHasStyledYet_When_ItsOwnClassChanges_Then_ItTravelsToTheNewClasssValue(
+            TransitionType type)
+        {
+            // Arrange — from the 10px the unit gives the initial pose.
+            Root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(RootSheet));
+            Root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(ScopedSheet));
+            s_transition = Driven(type);
+            s_poses = new Dictionary<string, MotionVariant> { ["from"] = "opacity-0 p-2", ["to"] = "opacity-100" };
+            _mounted = V.Mount(Root, V.Component(Rebased, key: "root"));
+
+            // Act
+            s_setBase.Invoke("p-4");
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Ticks(10);
+
+            // Assert
+            Assert.That(Target(Root.Q<VisualElement>("m"), Property("padding-left"), start: 10f),
+                Is.EqualTo(20f).Within(0.05f));
+        }
+
+        // The label's p-8 outranks the initial pose's p-2 in the cascade, and is on the element by the pass that plans the enter.
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_AnUnstyledEnterUncoveringItsOwnClass_When_TheLabelChanges_Then_TheNewPlayStartsFromTheEntersFromPose(
+            TransitionType type)
+        {
+            // Arrange
+            s_enters = true;
+            s_base = "p-1";
+            var box = MountUnderRedeclaredUnit("opacity-0 p-2", "opacity-100", Driven(type));
+            s_poses["third"] = "opacity-50 p-8";
+
+            // Act
+            SetLabel("third");
+            Tick();
+
+            // Assert — opacity runs from 0 to 0.5 beside the 30px the padding has to go, so it says how far that has come.
+            Assert.That(box.style.paddingLeft.value.value - box.style.opacity.value * 60f, Is.EqualTo(10f).Within(0.05f));
         }
     }
 }

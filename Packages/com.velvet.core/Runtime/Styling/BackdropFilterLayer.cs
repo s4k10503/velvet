@@ -41,6 +41,9 @@ namespace Velvet
         private readonly VisualElement _element;
         private BackdropSpec _spec = BackdropSpec.None;
         private BackdropTransition? _transition;
+        // While a play's swap changes the element's classes (StyleSwapBatch), and the last value they declare.
+        private bool _swapping;
+        private BackdropSpec? _swapped;
 
         private BackdropFilterLayer(VisualElement element)
         {
@@ -104,6 +107,11 @@ namespace Velvet
         // name UI Toolkit has no property for reads back as none of them (StyleFilterTransitionDriver.TryFindTransition).
         internal void ChangeTo(BackdropSpec spec)
         {
+            if (_swapping)
+            {
+                _swapped = spec;
+                return;
+            }
             var target = BackdropFilterSteps.Resolve(spec, _element);
             var shown = Shown();
             _spec = spec;
@@ -157,6 +165,33 @@ namespace Velvet
         internal BackdropStep[] Shown()
             => _transition != null ? _transition.Now : BackdropFilterSteps.Resolve(_spec, _element);
 
+        // StyleFilterTransitionDriver.BeginSwap's and EndSwap's counterparts.
+        internal void BeginSwap() => (_swapping, _swapped) = (_transition != null, null);
+
+        internal static void EndSwap(BackdropBinding binding)
+        {
+            var layer = binding.Layer;
+            layer._swapping = false;
+            if (layer._swapped is { } spec)
+            {
+                layer._swapped = null;
+                layer.ChangeTo(spec);
+                // The applier released the element ahead of this change, which nothing may time by now.
+                layer.SettledToNone(binding);
+            }
+        }
+
+        // Runs what waited for a transition to none, and says whether it did: the layer is off the tree from there.
+        private bool SettledToNone(BackdropBinding binding)
+        {
+            if (_transition != null || _spec.Ops.Length != 0 || binding.OnSettledToNone is not { } settled)
+            {
+                return false;
+            }
+            settled();
+            return true;
+        }
+
         // StyleFilterTransitionDriver.Hold's and Resume's counterparts.
         internal void Hold(bool started)
         {
@@ -187,9 +222,9 @@ namespace Velvet
                 if (layer._transition.Progress >= 1f)
                 {
                     layer._transition = null;
-                    if (layer._spec.Ops.Length == 0)
+                    if (layer.SettledToNone(binding))
                     {
-                        binding.OnSettledToNone?.Invoke();
+                        return;
                     }
                 }
             }

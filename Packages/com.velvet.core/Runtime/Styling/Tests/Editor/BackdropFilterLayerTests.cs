@@ -307,6 +307,34 @@ namespace Velvet.Tests
             Assert.That(ShownAmount(glass), Is.EqualTo(0.75f).Within(1e-3f));
         }
 
+        [Test]
+        public void Given_TransitionAll_When_ARemovedBackdropClasssDurationHasPassed_Then_TheLayerLeavesTheParent()
+        {
+            // Arrange
+            UseFrameFakeClockHost.Reset();
+            EditorPanelTestHelpers.SetPanelTimeFunction(_window.rootVisualElement.panel, UseFrameFakeClockHost.ReadFakeClock);
+            var clock = new HeldMotionClock();
+            s_dim = new Flag();
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(LosingItsBackdrop, key: "root"),
+                new MountOptions { MotionClock = clock });
+            var glass = _window.rootVisualElement.Q<VisualElement>("glass");
+            ForcePanelUpdate(glass.panel);
+            var layer = LayerBefore(glass);
+            s_dim.Set(true);
+            _mounted.FlushStateForTest();
+
+            // Act
+            clock.Now += 1.1;
+            for (var i = 0; i < 3; i++)
+            {
+                UseFrameFakeClockHost.Ms += StyleAnimateDriver.TickMs;
+                EditorPanelTestHelpers.DriveSchedulerOnce(glass.panel);
+            }
+
+            // Assert — a layer never hosted would throw here rather than read as gone.
+            Assert.That(layer.parent, Is.Null);
+        }
+
         // GREEN_ON_BASE(characterization): the base takes the layer out of the parent once a dropped backdrop class owes no transition.
         [Test]
         public void Given_ABackdropClassWithNoTransition_When_TheClassIsRemoved_Then_TheLayerLeavesTheParent()
