@@ -39,6 +39,8 @@ namespace Velvet.Tests
             s_keyedTask = VelvetTask.FromResult("a");
         }
 
+        // GREEN_ON_BASE(characterization): the base's one render of the child satisfies the update too.
+        // FiberRenderer.SettleSubsumedFiber keeping every lane that is queued reddens it.
         [Test]
         public void Given_AHiddenMemoizedChildWithAnUpdateQueued_When_ItsResourceResolvesAndTheRevealFlushes_Then_ItRendersOnceAndShowsTheUpdate()
         {
@@ -57,6 +59,8 @@ namespace Velvet.Tests
                 Is.EqualTo("b-2 after 1"));
         }
 
+        // GREEN_ON_BASE(characterization): the base keeps the lane the render asks for too.
+        // FiberRenderer.SettleSubsumedFiber dropping LanesRequestedSinceReset reddens it.
         [Test]
         public void Given_AHiddenMemoizedChildDeferringAnUpdate_When_ItsResourceResolvesAndTheLanesDrain_Then_TheDeferredValueCommits()
         {
@@ -75,6 +79,8 @@ namespace Velvet.Tests
                 "The Transition lane the resolve's render queues for the deferred value survives that render's settle");
         }
 
+        // GREEN_ON_BASE(characterization): the base clears the flag with the fallback shown too.
+        // ComponentFiber.OpenSubsumedRenderWindow and SettleTransitionPending both keeping the enrolments redden it.
         [Test]
         public void Given_AHiddenChild_When_ATransitionUpdatesItWhileItsReadWaits_Then_IsPendingClearsWithTheFallbackShown()
         {

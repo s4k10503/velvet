@@ -66,6 +66,11 @@ namespace Velvet.Tests
 
         [Component(Memoize = true)]
         private static VNode SuspenseOver(string source)
+            => source == "context in an element"
+                ? V.Div(children: new[] { SuspenseHolding("context") })
+                : SuspenseHolding(source);
+
+        private static VNode SuspenseHolding(string source)
             => V.Suspense(fallback: V.Label(text: "loading"), children: new VNode[]
             {
                 source switch
@@ -77,11 +82,16 @@ namespace Velvet.Tests
             });
 
         [Component]
+        private static VNode Starter()
+        {
+            (_, s_start) = Hooks.UseTransition();
+            return V.Div();
+        }
+
+        [Component]
         private static VNode Host(string source)
         {
-            var (_, start) = Hooks.UseTransition();
-            s_start = start;
-            if (source != "context") return V.Component(SuspenseOver, source, key: "suspense");
+            if (!source.StartsWith("context")) return V.Component(SuspenseOver, source, key: "suspense");
             var (key, setKey) = Hooks.UseState("none");
             s_setKey = setKey;
             return V.Provider(s_context, key, new VNode[] { V.Component(SuspenseOver, source, key: "suspense") });
@@ -120,6 +130,8 @@ namespace Velvet.Tests
             Assert.That(shown, Is.EqualTo("ready"));
         }
 
+        // GREEN_ON_BASE(characterization): the base already renders the Suspense on its way to the consumer.
+        // FiberPendingWork.Below answering false reddens it.
         [Test]
         public void Given_AHiddenComponent_When_AContextAboveItsSuspenseStopsThePendingRead_Then_TheChildrenAreShownAtOnce()
         {
@@ -130,9 +142,23 @@ namespace Velvet.Tests
             Assert.That(shown, Is.EqualTo("ready"));
         }
 
+        // GREEN_ON_BASE(characterization): as above.
+        [Test]
+        public void Given_AHiddenComponentUnderAnElement_When_AContextAboveItsSuspenseStopsThePendingRead_Then_TheChildrenAreShownAtOnce()
+        {
+            // Act
+            var shown = ShownAfterHidingAnd("context in an element", static key => s_setKey.Invoke(key));
+
+            // Assert
+            Assert.That(shown, Is.EqualTo("ready"));
+        }
+
         [Test]
         public void Given_AHiddenComponent_When_ATransitionStopsThePendingRead_Then_TheChildrenAreShownAtOnce()
         {
+            // Arrange — the starter's component is in another tree, so its own renders reach nothing of the Suspense
+            using var starter = V.Mount(new VisualElement(), V.Component(Starter));
+
             // Act
             var shown = ShownAfterHidingAnd("state", static key => s_setKey.Invoke(key),
                 static key => s_start.Invoke(() => s_setKey.Invoke(key)));
