@@ -1260,8 +1260,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base runs a Portal child's insertion effect at the Portal.
-        // Having ChildListWrites.RecordTurnEnd record nothing for a component whose rows a PortalStaging holds reddens it:
-        // the later component's turn then runs as the pass applies, and the Portal child's effect in the layout commit.
+        // Having ChildListWrites.RecordTurnEnd skip a component that has not committed reddens it: the later component's
+        // turn then runs as the pass applies, and the Portal child's effect in the layout commit.
         [Test]
         public void Given_AComponentWhoseRenderFirstMountsAPortalAheadOfAnUpdatedChild_When_ADrainRendersIt_Then_ThePortalsChildsInsertionEffectRunsFirst()
         {
