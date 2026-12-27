@@ -21,6 +21,10 @@ namespace Velvet.Tests
         private const int MaxSlices = 50;
 
         private static readonly AnimationSequenceStep[] s_oneStep = { AnimationSequenceStep.To("committed", holdSec: 0.05f) };
+        private static readonly AnimationSequenceStep[] s_callingStep =
+        {
+            AnimationSequenceStep.Call(static () => s_log.Add("pass")), AnimationSequenceStep.To("committed", holdSec: 0.05f),
+        };
         private static readonly AnimationSequenceStep[] s_otherStep = { AnimationSequenceStep.To("given up", holdSec: 0.05f) };
 
         private static readonly List<string> s_log = new();
@@ -85,16 +89,19 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ASequencePlayingOnce_When_ARenderAskingForMorePassesIsGivenUp_Then_ItCompletesAfterOne()
+        public void Given_ASequencePlayingOnce_When_ARenderAskingForMorePassesIsGivenUp_Then_ItStartsNoOther()
         {
             // Arrange
-            Mount(static step => V.Component(SequenceRender, new Playing(s_oneStep, 1 + step * 9, 0f), key: "sequence"));
+            Mount(static step => V.Component(SequenceRender, new Playing(s_callingStep, 1 + step * 9, 0f), key: "sequence"));
 
             // Act
             GiveUpTheNextStep();
+            s_log.Clear();
+            var completed = StateAfter(0.1f).IsComplete;
 
-            // Assert
-            Assert.That(StateAfter(0.1f).IsComplete, Is.True);
+            // Assert — the start of a pass, and not only the completion: a second pass renders the component again, which
+            // sets the committed count, and the sequence then completes at once. -1 where it has not completed.
+            Assert.That(completed ? s_log.Count : -1, Is.Zero);
         }
 
         [Test]

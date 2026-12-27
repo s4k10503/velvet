@@ -138,7 +138,6 @@ namespace Velvet.Tests
             Assert.That((errored, HasLabel("a"), HasLabel("a-error:a-boom")), Is.EqualTo((true, true, false)));
         }
 
-        // GREEN_ON_BASE(characterization): the base commits what a render that suspends did, the error let go included.
         [Test]
         public void Given_AnErroredRoute_When_TheRouteNavigatedToSuspendsWithNoSuspenseAboveIt_Then_ItRendersOnceItsReadSettles()
         {

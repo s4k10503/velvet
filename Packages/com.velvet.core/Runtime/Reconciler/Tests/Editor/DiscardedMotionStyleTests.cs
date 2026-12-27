@@ -84,6 +84,8 @@ namespace Velvet.Tests
             Assert.That(Root.Q<VisualElement>("m").resolvedStyle.opacity, Is.EqualTo(1f));
         }
 
+        // GREEN_ON_BASE(characterization): the base cleans the elements a suspended walk made as it rolls the walk back,
+        // which cancels an enter waiting on one.
         [Test]
         public void Given_AnEnterThatWaitsForItsElementsStyles_When_TheRenderThatMountsItIsGivenUp_Then_TheElementKeepsNoSheetOfTheWait()
         {
@@ -93,14 +95,15 @@ namespace Velvet.Tests
             Change();
             var waiting = Entered.Last.styleSheets.count;
             _mounted.Dispose();
+            Entered.Last = null;
             s_reads = true;
             Mount(EnteringScene);
 
             // Act
             GiveUpTheChange();
 
-            // Assert — -1 where an enter that commits is not waiting.
-            Assert.That(waiting == 1 ? Entered.Last.styleSheets.count : -1, Is.EqualTo(0));
+            // Assert — -1 where an enter that commits is not waiting, or the render given up made no element.
+            Assert.That(waiting == 1 ? Entered.Last?.styleSheets.count ?? -1 : -1, Is.EqualTo(0));
         }
 
         // The element last made for an enter.
