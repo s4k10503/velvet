@@ -2539,6 +2539,7 @@ namespace Velvet
         {
             if (!PassSuspended) return false;
             PassSuspended = false;
+            _holdChangesAtThePark = 0;
             ChildListWrites.Reattach(Pass);
             return true;
         }
