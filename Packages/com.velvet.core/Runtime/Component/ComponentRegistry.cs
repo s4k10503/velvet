@@ -404,7 +404,7 @@ namespace Velvet
                 var parentFiber = (ComponentFiber)anchor!;
                 AddInline(fiber, (parentFiber, site.PortalScope, site.MountPoint, site.PositionKey, identity));
                 // A discarded pass mounted it for nothing: none of its effects ran.
-                if (ChildListWrites.Undoable) DisposeOnDiscard(fiber);
+                ChildListWrites.UndoablePass?.UndoMount(new MountedInline(this, fiber));
             }
             else
             {
@@ -545,10 +545,14 @@ namespace Velvet
         {
             if (entry.Fiber.IsDisposed) return false;
             // The undo runs newest first and re-registers a fiber hidden since under the same key, so this one is out by then.
-            var fiber = entry.Fiber;
-            if (ChildListWrites.Undoable) ChildListWrites.OnDiscard(() => Hide(fiber));
-            AddInline(fiber, entry.Key);
+            ChildListWrites.UndoablePass?.UndoReturn(new ReturnedFiber(this, entry.Fiber));
+            AddInline(entry.Fiber, entry.Key);
             return true;
+        }
+
+        internal readonly record struct ReturnedFiber(ComponentRegistry Registry, ComponentFiber Fiber)
+        {
+            internal void Undo() => Registry.Hide(Fiber);
         }
 
         internal void PutBackHeldFallback(ComponentFiber boundary)
@@ -572,7 +576,7 @@ namespace Velvet
         {
             if (_inlineFiberToKey.TryGetValue(fiber, out var key))
             {
-                if (ChildListWrites.Undoable) UnhideOnDiscard(fiber, key);
+                ChildListWrites.UndoablePass?.UndoHide(new HiddenFiber(this, fiber, key));
                 RemoveFromOwningPortalIndex(fiber);
                 _inlineFiberToKey.Remove(fiber);
                 _inlineInstances.Remove(key);
@@ -597,34 +601,52 @@ namespace Velvet
             }
             if (_wrapperFiberInfo.TryGetValue(fiber, out var info))
             {
-                if (ChildListWrites.Undoable) UnhideOnDiscard(fiber, info);
+                ChildListWrites.UndoablePass?.UndoHide(new HiddenFiber(this, fiber, info));
                 _wrapperFiberInfo.Remove(fiber);
                 _wrapperIndex.Remove(info.wrapper);
             }
         }
 
         // A walk that hid a fiber for a deletion, and was then discarded, deleted nothing.
-        // The tenancy goes back as the object it was: the pass journal keys its shifted rows by it.
-        private void UnhideOnDiscard(ComponentFiber fiber,
-            (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity) key)
+        internal readonly struct HiddenFiber
         {
-            InlineTenancy? before = null;
-            if (key.container != null) _tenancies.TryGetValue(key.container, out before);
-            ChildListWrites.OnDiscard(() =>
-            {
-                if (fiber.IsDisposed || _inlineFiberToKey.ContainsKey(fiber)) return;
-                if (before != null) _tenancies.TryAdd(key.container!, before);
-                AddInline(fiber, key);
-            });
-        }
+            private readonly ComponentRegistry _registry;
+            private readonly ComponentFiber _fiber;
+            private readonly (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity) _key;
+            // The tenancy goes back as the object it was: the pass journal keys its shifted rows by it.
+            private readonly InlineTenancy? _tenancy;
+            // The element a wrapper-mounted fiber is anchored on, null for an inline one.
+            private readonly VisualElement? _wrapper;
 
-        private void UnhideOnDiscard(ComponentFiber fiber, (VisualElement wrapper, object identity) info)
-            => ChildListWrites.OnDiscard(() =>
+            internal HiddenFiber(ComponentRegistry registry, ComponentFiber fiber,
+                (ComponentFiber? parentFiber, VisualElement? portalScope, VisualElement? container, object? positionKey, object identity) key)
             {
-                if (fiber.IsDisposed || _wrapperFiberInfo.ContainsKey(fiber)) return;
-                _wrapperIndex[info.wrapper] = fiber;
-                _wrapperFiberInfo[fiber] = info;
-            });
+                (_registry, _fiber, _key, _wrapper) = (registry, fiber, key, null);
+                _tenancy = null;
+                if (key.container != null) registry._tenancies.TryGetValue(key.container, out _tenancy);
+            }
+
+            internal HiddenFiber(ComponentRegistry registry, ComponentFiber fiber, (VisualElement wrapper, object identity) info)
+            {
+                (_registry, _fiber, _wrapper, _tenancy) = (registry, fiber, info.wrapper, null);
+                _key = (null, null, null, null, info.identity);
+            }
+
+            internal void Undo()
+            {
+                if (_fiber.IsDisposed) return;
+                if (_wrapper != null)
+                {
+                    if (_registry._wrapperFiberInfo.ContainsKey(_fiber)) return;
+                    _registry._wrapperIndex[_wrapper] = _fiber;
+                    _registry._wrapperFiberInfo[_fiber] = (_wrapper, _key.identity);
+                    return;
+                }
+                if (_registry._inlineFiberToKey.ContainsKey(_fiber)) return;
+                if (_tenancy != null) _registry._tenancies.TryAdd(_key.container!, _tenancy);
+                _registry.AddInline(_fiber, _key);
+            }
+        }
 
         // Disposes an inline-mounted fiber identified by reference and removes its registry entry.
         // Called by HostCommitQueue.DisposeOrphans when a container's per-call old/new fiber-set diff detects
@@ -663,7 +685,7 @@ namespace Velvet
         internal void DisposeAndRemove(ComponentFiber fiber)
         {
             if (fiber == null) return;
-            if (ChildListWrites.Undoable && !_ctx.Pass.Mounted.Exists(mounted => ReferenceEquals(mounted.Fiber, fiber)))
+            if (ChildListWrites.Undoable && !IsMountedInThePass(fiber))
             {
                 DisposeTogether(new List<ComponentFiber> { fiber });
                 return;
@@ -674,6 +696,15 @@ namespace Velvet
                 return;
             }
             DisposeFiberInternal(fiber);
+        }
+
+        private bool IsMountedInThePass(ComponentFiber fiber)
+        {
+            foreach (var mounted in _ctx.Pass.Mounted)
+            {
+                if (ReferenceEquals(mounted.Fiber, fiber)) return true;
+            }
+            return false;
         }
 
         // Runs the disposals deferred while a pass applied, at the end of that pass, where a disposal's own
@@ -894,11 +925,13 @@ namespace Velvet
             }
         }
 
-        private void DisposeOnDiscard(ComponentFiber fiber)
-            => ChildListWrites.OnDiscard(() =>
+        internal readonly record struct MountedInline(ComponentRegistry Registry, ComponentFiber Fiber)
+        {
+            internal void Undo()
             {
-                if (!fiber.IsDisposed) DisposeFiberInternal(fiber);
-            });
+                if (!Fiber.IsDisposed) Registry.DisposeFiberInternal(Fiber);
+            }
+        }
 
         private void RecordDisposal(List<ComponentFiber> doomed)
             => ChildListWrites.RecordWrite(() => DisposeTogether(doomed));

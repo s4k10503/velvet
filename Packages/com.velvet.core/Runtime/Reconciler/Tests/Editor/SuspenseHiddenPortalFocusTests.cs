@@ -123,7 +123,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base unmounts the scope while it is hidden.
-        // Having BoundaryRemounts.GiveUp and ComponentRegistry.UnhideOnDiscard put nothing back reddens it.
+        // Having BoundaryRemounts.GiveUp and HiddenFiber.Undo put nothing back reddens it.
         [Test]
         public void Given_AHiddenPortalFocusScopeThatUnmounts_When_TheBoundaryReveals_Then_NothingHoldsFocus()
         {
