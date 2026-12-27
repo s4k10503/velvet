@@ -96,7 +96,7 @@ namespace Velvet.Tests
                 + "ElementSideTable, or name it above with why it needs neither");
         }
 
-        // GREEN_ON_BASE(characterization): the base has the same fields.
+        // GREEN_ON_BASE(characterization): the base's presence state has the same fields.
         // Adding a mutable field to ReconcilerContext.PresenceBoundaryState reddens it.
         [Test]
         public void Given_TheStateOfAPresence_When_ItsFieldsAreRead_Then_TheyAreTheOnesItsCheckpointPutsBack()
@@ -114,7 +114,7 @@ namespace Velvet.Tests
             }), "a field added here joins PresenceBoundaryState.Checkpoint, and then this list");
         }
 
-        // GREEN_ON_BASE(characterization): the base has the same fields.
+        // GREEN_ON_BASE(characterization): the base's list controller has the same fields.
         // Adding a mutable field to FiberVirtualListController reddens it.
         [Test]
         public void Given_AVirtualListsController_When_ItsMutableFieldsAreRead_Then_TheyAreTheOnesItsCheckpointPutsBack()
