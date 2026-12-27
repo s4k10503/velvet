@@ -39,7 +39,12 @@ namespace Velvet.Tests
             s_filterStart = default;
             s_filterSet = default;
             FiberWorkLoop.IsInDiscreteEvent = false;
+            AsyncActionsInFlightTestAccess.ResetForTest();
         }
+
+        // An action a case leaves awaiting would hold back every later transition of the process.
+        [TearDown]
+        public void TearDown() => AsyncActionsInFlightTestAccess.ResetForTest();
 
         #region An await of a completed VelvetTask
 

@@ -523,33 +523,6 @@ namespace Velvet.Tests
                 "The descendant commits with the parent's drain, so its first render there already omits the entry");
         }
 
-        // GREEN_ON_BASE(characterization): the base keeps an entry through every render until the pass-through
-        // state changes, so it holds this one too. What the case pins is that the leave-out this change adds
-        // stays off while an action is in flight.
-        [Test]
-        public void Given_ASyncTransitionsEntryAlreadyShown_When_AnAsyncActionIsInFlightAtTheDrain_Then_ThatRenderKeepsIt()
-        {
-            // Arrange — the entry waits for the action, so the drain's commit is not what takes it down
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
-            var scheduler = mounted.GetSchedulerForTest();
-            var gate = new VelvetTaskCompletionSource();
-            s_hostStartFirst.Invoke(async () => await gate.Task);
-            s_hostStartSecond.Invoke(() =>
-            {
-                s_hostAdd.Invoke("sent");
-                s_hostSetTick.Invoke(1);
-            });
-            scheduler.DrainImmediateForTest();
-            var shownBefore = s_hostReadings.Count;
-
-            // Act
-            scheduler.DrainDelayedForTest();
-
-            // Assert
-            Assert.That(s_hostReadings.Skip(shownBefore).FirstOrDefault(), Is.EqualTo("base+sent"),
-                "The leave-out applies only where the transition settles with the commit");
-        }
-
         // GREEN_ON_BASE(characterization): the base logged no warning from addOptimistic anywhere. What this
         // pins is that the warning this change adds stays out of a callback run by a starter whose component
         // has unmounted, which is a transition with nothing left to own the entry.

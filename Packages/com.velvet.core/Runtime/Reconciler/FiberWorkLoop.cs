@@ -189,12 +189,73 @@ namespace Velvet
         internal static bool IsInTransitionScope => OpenTransitionScopes.Count > 0;
 
         // Stands for no single slot: its isPending is lit while the count holds an action that has not completed,
-        // so the entries it owns retire when the last of those does. Outside every scope nothing says which
-        // in-flight action's code made the call, so the entry waits for all of them. A transition settling
-        // while any action is in flight hands its entries to this slot as well (see
-        // HookTransitionSlot.RetireOptimisticEntries).
+        // and the render that takes up the work of the transitions leaves out the entries it owned once the last of
+        // those does. Outside every scope nothing says which in-flight action's code made the call, so the entry waits
+        // for all of them. A transition an unmount releases while any action is in flight hands its entries to this slot
+        // as well (see HookTransitionSlot.RetireOptimisticEntries).
         internal static readonly HookTransitionSlot AsyncActionsInFlight = new();
         private static int s_asyncActionsInFlight;
+
+        // React gives every transition update made while an async action is in flight the lane of that action, and a
+        // render that meets one waits for the actions to end. So no render takes up a transition's update meanwhile, nor
+        // its isPending going false, and the components they are for wait here, to render in one commit.
+        internal static bool TransitionsWaitForActions => s_asyncActionsInFlight > 0;
+        private static readonly List<ComponentFiber> s_waitingForActions = new();
+
+        // Whether a render at renderLane takes up a state update made on updateLane.
+        internal static bool TakesUp(FiberUpdatePriority renderLane, FiberUpdatePriority updateLane)
+            => FiberLane.Renders(renderLane, updateLane)
+                && !(TransitionsWaitForActions && updateLane == FiberUpdatePriority.Transition);
+
+        // Whether this render shows what a transition's updates come to.
+        internal static bool IsRenderingTransitionUpdates => IsRenderingTransitionLane && !TransitionsWaitForActions;
+
+        // For a transition's own work, unlike RequestTransitionRerender: a value UseDeferredValue defers waits for no
+        // action.
+        internal static void RequestRenderOfTransition(ComponentFiber fiber)
+        {
+            if (fiber.IsDisposed || !fiber.IsMounted) return;
+            var lanes = fiber.EnsureLanes();
+            if (!TransitionsWaitForActions)
+            {
+                var alone = lanes.TransitionHoldsOnlyUpdates || !lanes.Queue.Contains(FiberUpdatePriority.Transition);
+                ScheduleRerender(fiber, FiberUpdatePriority.Transition);
+                lanes.TransitionHoldsOnlyUpdates = alone;
+                return;
+            }
+            WaitForActions(fiber, lanes);
+        }
+
+        private static void WaitForActions(ComponentFiber fiber, LaneState lanes)
+        {
+            if (lanes.WaitsForActions) return;
+            lanes.WaitsForActions = true;
+            s_waitingForActions.Add(fiber);
+        }
+
+        // A transition queued before the first of the actions began waits with those queued after it.
+        private static bool LeavesTheTransitionToTheActions(ComponentFiber fiber)
+        {
+            if (!TransitionsWaitForActions || fiber.Lanes is not { TransitionHoldsOnlyUpdates: true } lanes) return false;
+            if (lanes.Queue.Count == 0 || lanes.Queue.Min != FiberUpdatePriority.Transition) return false;
+            lanes.Queue.Remove(FiberUpdatePriority.Transition);
+            fiber.IsDirty = false;
+            WaitForActions(fiber, lanes);
+            return true;
+        }
+
+        private static void ReleaseTransitions()
+        {
+            AsyncActionsInFlight.LeaveEntriesToTheTransitionRender();
+            AsyncActionsInFlight.IsPending = false;
+            var waiting = s_waitingForActions.ToArray();
+            s_waitingForActions.Clear();
+            foreach (var fiber in waiting)
+            {
+                if (fiber.Lanes != null) fiber.Lanes.WaitsForActions = false;
+                RequestTransitionRerender(fiber);
+            }
+        }
         // Bumped by the reset below, so an action counted in before it cannot count itself out of the new count.
         private static int s_asyncActionsEpoch;
 
@@ -215,19 +276,18 @@ namespace Velvet
                 return;
             }
             s_asyncActionsInFlight--;
-            AsyncActionsInFlight.IsPending = s_asyncActionsInFlight > 0;
+            if (s_asyncActionsInFlight == 0) ReleaseTransitions();
         }
 
         // Without a domain reload between play sessions the count would carry an action the previous session
-        // never completed, and every transition settling afterwards would hand its entries to a slot that stays
-        // lit. The entries the slot holds retire through the setter like any other settle: a render requested
-        // for a fiber that is no longer mounted is ignored, and one still mounted drops its entries.
+        // never completed, and every later transition would wait for it. A render requested for a fiber that is no
+        // longer mounted is ignored.
         [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetAsyncActionsInFlight()
         {
             s_asyncActionsEpoch++;
             s_asyncActionsInFlight = 0;
-            AsyncActionsInFlight.IsPending = false;
+            ReleaseTransitions();
         }
 
         // A UseSyncExternalStore change notification never takes the Transition lane and always takes the
@@ -294,7 +354,7 @@ namespace Velvet
                 // UseDeferredValue's own Transition-lane request (RequestTransitionRerender) to a
                 // transition slot that did not ask for it.
                 MarkTransitionWorkQueued(fiber);
-                ScheduleRerender(fiber, FiberUpdatePriority.Transition);
+                RequestRenderOfTransition(fiber);
                 return;
             }
 
@@ -377,6 +437,7 @@ namespace Velvet
             // reads it (FiberRenderer.SubsumeFiberIntoThisPass, FiberRenderer.NotifyAsyncResourceCompleted), so it is
             // otherwise inert history.
             lanes.LanesRequestedSinceReset.Add(priority);
+            if (priority == FiberUpdatePriority.Transition) lanes.TransitionHoldsOnlyUpdates = false;
 
             // A coalesced re-add keeps the clock, and so does the lane a parked pass asks for again: the transition
             // has been pending since it was first queued.
@@ -557,6 +618,8 @@ namespace Velvet
                 if (fiber.Reconciler?.HasPendingWork != true) fiber.SettleTransitionPending();
                 return;
             }
+
+            if (LeavesTheTransitionToTheActions(fiber)) return;
 
             // Offscreen guard: a fiber inside a wrapper-less Suspense boundary that is currently showing its
             // fallback must not flush independently where its host slot is occupied by the fallback, and a primary
@@ -1102,7 +1165,9 @@ namespace Velvet
                 fiber.PendingReconcileBudgetMs = 0;
                 fiber.PendingReconcileDrainsTransitionWork = false;
                 if (!contextMarked) pending.UnionWith(fiber.LaneQueue);
-                pending.UnionWith(fiber.LanesOfScheduledUpdates());
+                var updated = fiber.LanesOfScheduledUpdates();
+                if (fiber.Lanes is { WaitsForActions: true }) updated.Remove(FiberUpdatePriority.Transition);
+                pending.UnionWith(updated);
                 fiber.Lanes?.Queue.Clear();
                 var dirty = before.IsDirty || (fiber.IsDirty && !contextMarked);
                 fiber.IsDirty = false;
@@ -1275,7 +1340,7 @@ namespace Velvet
                     RecordOutcome(fiber, slot, Dispatch(slot), failure);
                     slot.OwnerDepth--;
                     if (!slot.HasActiveOwner && !slot.HasQueuedWork) QueueTheClear(fiber, slot);
-                    if (opensTransition) RequestPendingRender(fiber);
+                    if (opensTransition) RequestPendingRender(fiber, slot);
                 }
             }
         }
@@ -1284,9 +1349,13 @@ namespace Velvet
         // optimistic update startTransition dispatches ahead of the callback (ReactFiberHooks.js:
         // startTransition, dispatchOptimisticSetState). Asked as the call that opened the transition hands control
         // back. Both callers have checked that the call still owns the slot, which an unmount takes away, so the fiber
-        // is mounted here.
-        private static void RequestPendingRender(ComponentFiber fiber)
-            => ScheduleRerender(fiber, FiberUpdatePriority.Urgent);
+        // is mounted here. React bails out of that render where the flag is lit already, so its commit runs no effect
+        // of the component: one that starts a transition from an effect without dependencies would otherwise ask again
+        // inside each commit.
+        private static void RequestPendingRender(ComponentFiber fiber, HookTransitionSlot slot)
+        {
+            if (!slot.LastRenderedPending) ScheduleRerender(fiber, FiberUpdatePriority.Urgent);
+        }
 
         // React queues the update that clears isPending in the transition's lane whatever the callback did. Beside writes
         // the render of that lane clears the flag with them (HookTransitionSlot.ReadPending); with none, the clear is
@@ -1294,19 +1363,17 @@ namespace Velvet
         private static void QueueTheClear(ComponentFiber fiber, HookTransitionSlot slot)
         {
             fiber.EnrolTransitionSlot(slot);
-            RequestTransitionRerender(fiber);
+            RequestRenderOfTransition(fiber);
         }
 
-        private static void ClearBehind(ComponentFiber fiber, HookTransitionSlot slot, bool suspended)
+        // The last writer of a transition unmounting takes its write, and the flag still waits for the actions.
+        internal static bool LeavesTheClearToTheActions(HookTransitionSlot slot, ComponentFiber writer)
         {
-            if (!fiber.IsDisposed && !(suspended && slot.LastRenderedPending))
-            {
-                QueueTheClear(fiber, slot);
-                return;
-            }
-            var wasPending = slot.IsPending;
-            slot.IsPending = false;
-            if (wasPending) ComponentFiber.RequestRenderForClearedPending(slot);
+            var declaring = slot.DeclaringFiber;
+            if (!TransitionsWaitForActions || !slot.IsPending || slot.HasActiveOwner || slot.HasQueuedWork) return false;
+            if (ReferenceEquals(declaring, writer) || declaring.IsDisposed || !declaring.IsMounted) return false;
+            QueueTheClear(declaring, slot);
+            return true;
         }
 
         // React's startTransition catches the callback's error and dispatches it as the isPending update, so the
@@ -1329,7 +1396,7 @@ namespace Velvet
                 return;
             }
             slot.PendingError = failure;
-            RequestTransitionRerender(fiber);
+            RequestRenderOfTransition(fiber);
         }
 
         private static void MarkTransitionWorkQueued(ComponentFiber fiber)
@@ -1436,7 +1503,6 @@ namespace Velvet
             var countEpoch = CountAsyncActionIn();
             slot.OwnerDepth++;
             var ownerGeneration = slot.OwnerGeneration;
-            var suspended = false;
             var sequence = 0;
             ExceptionDispatchInfo? failure = null;
             try
@@ -1447,15 +1513,11 @@ namespace Velvet
                 try
                 {
                     action = RunInTransitionScope(slot, asyncUpdates);
-                    // A task still pending where the scope has already closed is a callback that suspended, since
-                    // the scope closes exactly where it hands the task back. Pinned by the completion case for an
-                    // action that never suspended, which fails if that stops answering.
-                    suspended = action.Status == VelvetTaskStatus.Pending;
                 }
                 finally
                 {
                     sequence = Dispatch(slot);
-                    if (opensTransition && slot.OwnerGeneration == ownerGeneration) RequestPendingRender(fiber);
+                    if (opensTransition && slot.OwnerGeneration == ownerGeneration) RequestPendingRender(fiber, slot);
                 }
                 await action;
             }
@@ -1476,11 +1538,8 @@ namespace Velvet
                     slot.AsyncOwnerDepth--;
                     slot.OwnerDepth--;
                     // A render while the action ran showed the flag lit without asking for the one that clears it.
-                    if (slot.LastRenderedPending && !slot.HasActiveOwner && slot.HasQueuedWork) RequestTransitionRerender(fiber);
-                    if (!slot.HasActiveOwner && (fiber.IsDisposed || !slot.HasQueuedWork))
-                    {
-                        ClearBehind(fiber, slot, suspended);
-                    }
+                    if (slot.LastRenderedPending && !slot.HasActiveOwner && slot.HasQueuedWork) RequestRenderOfTransition(fiber);
+                    if (!slot.HasActiveOwner && !slot.HasQueuedWork) QueueTheClear(fiber, slot);
                 }
             }
         }

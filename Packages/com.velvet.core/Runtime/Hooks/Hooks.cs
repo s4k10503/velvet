@@ -2428,9 +2428,9 @@ namespace Velvet
             {
                 return;
             }
-            if (!FiberWorkLoop.IsRenderingTransitionLane)
+            if (!FiberWorkLoop.IsRenderingTransitionUpdates)
             {
-                FiberWorkLoop.RequestTransitionRerender(fiber);
+                FiberWorkLoop.RequestRenderOfTransition(fiber);
                 return;
             }
             slot.PendingError = null;

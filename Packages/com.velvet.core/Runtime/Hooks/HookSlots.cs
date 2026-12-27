@@ -164,7 +164,7 @@ namespace Velvet
 
         internal abstract void Restore();
 
-        internal abstract void Reown(HookTransitionSlot from, HookTransitionSlot to);
+        internal abstract void Reown(HookTransitionSlot from, HookTransitionSlot? to);
 
         // For a fiber whose slot list is being dropped: a transition settling afterwards would otherwise ask
         // that fiber, reused or not, for a render on behalf of a slot it no longer holds.
@@ -265,7 +265,7 @@ namespace Velvet
             }
         }
 
-        internal override void Reown(HookTransitionSlot from, HookTransitionSlot to)
+        internal override void Reown(HookTransitionSlot from, HookTransitionSlot? to)
         {
             foreach (var entry in Entries)
             {
@@ -374,16 +374,28 @@ namespace Velvet
             };
         }
 
+        // Leaves the entries to no owner, which the next Transition-lane render of each holder drops, and asks for that
+        // render: the one that takes up what the transitions wrote.
+        internal void LeaveEntriesToTheTransitionRender()
+        {
+            if (OptimisticDependents == null) return;
+            foreach (var slot in OptimisticDependents)
+            {
+                slot.Reown(this, null);
+                FiberWorkLoop.RequestTransitionRerender(slot.Fiber);
+            }
+            OptimisticDependents.Clear();
+        }
+
         private void RetireOptimisticEntries()
         {
             if (OptimisticDependents == null)
             {
                 return;
             }
-            // The in-flight slot's own clear reaches here with its flag already false, so this is never it.
-            // A transition settling while any async action is in flight keeps its entries until none is left:
-            // the settle is not the last thing the entries wait for, so they move to the slot that stands for
-            // the actions in flight and no render is asked for here.
+            // The in-flight slot's own clear reaches here with its entries handed on already.
+            // A transition an unmount releases while any async action is in flight keeps its entries until none is left,
+            // so they move to the slot that stands for the actions in flight and no render is asked for here.
             var inFlight = FiberWorkLoop.AsyncActionsInFlight;
             if (inFlight.IsPending)
             {
@@ -471,8 +483,8 @@ namespace Velvet
         {
             if (IsPending && !ShownCleared && !HasActiveOwner && !IsAsyncInFlight)
             {
-                if (FiberWorkLoop.IsRenderingTransitionLane && !HoldsAWriteForALaterRender()) ShownCleared = true;
-                else FiberWorkLoop.RequestTransitionRerender(DeclaringFiber);
+                if (FiberWorkLoop.IsRenderingTransitionUpdates && !HoldsAWriteForALaterRender()) ShownCleared = true;
+                else FiberWorkLoop.RequestRenderOfTransition(DeclaringFiber);
             }
             LastRenderedPending = IsPending && !ShownCleared;
             return LastRenderedPending;
@@ -752,7 +764,7 @@ namespace Velvet
             foreach (var update in _baseQueue)
             {
                 // A replayed update is in the state already, whatever its lane.
-                if (!FiberLane.Renders(renderLane, update.Lane)
+                if (!FiberWorkLoop.TakesUp(renderLane, update.Lane)
                     || leavesHeld && !update.Replayed && update.Lane != FiberUpdatePriority.Transition)
                 {
                     if (newBaseQueue == null)
@@ -761,7 +773,8 @@ namespace Velvet
                         newBaseState = state;
                     }
                     newBaseQueue.Add(update);
-                    FiberWorkLoop.ScheduleRerender(fiber, update.Lane);
+                    if (update.Lane == FiberUpdatePriority.Transition) FiberWorkLoop.RequestRenderOfTransition(fiber);
+                    else FiberWorkLoop.ScheduleRerender(fiber, update.Lane);
                     continue;
                 }
                 newBaseQueue?.Add(update.Rebased());
@@ -819,7 +832,7 @@ namespace Velvet
             if (updates == null) return false;
             foreach (var update in updates)
             {
-                if (update.Scheduled && !FiberLane.Renders(lane, update.Lane)) return true;
+                if (update.Scheduled && !FiberWorkLoop.TakesUp(lane, update.Lane)) return true;
             }
             return false;
         }

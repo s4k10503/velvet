@@ -18,28 +18,16 @@ namespace Velvet.Tests
     /// component the writes land on and inside a discrete handler's own flush. It is owed for a flag still lit as
     /// the call returns: an <c>async</c> action that suspended, queued work or left a joined call open, not a callback that queued
     /// nothing, a call joining a transition already open, or a call whose component unmounted meanwhile.</item>
-    /// <item>The render that commits a transition observes <c>isPending == true</c> until its terminal commit
-    /// completes, then a follow-up render observes it false. It stays lit while something else still is: an
-    /// <c>async</c> action in flight, whose pre-<c>await</c> write commits with the flag up, or a second
-    /// fiber the same callback enrolled that this commit does not reach.</item>
+    /// <item>The render that commits a transition's writes shows <c>isPending</c> false.</item>
     /// <item>Setting a state to an equal value inside a transition schedules no re-render.</item>
     /// <item>A Normal-priority update may interrupt a pending transition: <c>isPending</c> stays true through the
     /// flush that drains the Normal lane and returns to false at the flush that commits the transition's own
     /// work.</item>
-    /// <item>Either overload's exit clears a flag no render is behind, so it asks the declaring component for
-    /// the render that observes the clear whenever that component's last render read the flag lit — a
-    /// synchronous callback that drove a flush of its own reaches this — and asks for nothing where that
-    /// last render read it false. That render is never itself deferred by a transition scope it is reached
-    /// inside.</item>
-    /// <item>An async <c>startTransition</c> keeps <c>isPending</c> true across awaits until the task completes,
-    /// and its completion asks the declaring component for the render that observes the cleared flag — the
-    /// work it queued having already committed is not what finishes it. An action that suspended asks for it
-    /// unconditionally, since a task continuation renders nobody. The updates it makes after an
+    /// <item>An async <c>startTransition</c> keeps <c>isPending</c> true across awaits until the task completes
+    /// (AsyncActionsInFlightEventLogTests holds what commits meanwhile and at its end). The updates it makes after an
     /// <c>await</c> that suspended it fall outside the scope its callback opened: they take the Normal lane,
     /// or the priority of whatever scope they do land in — a discrete handler's, or a further
-    /// <c>startTransition</c> call's — and a completion reached inside a discrete handler asks for its render
-    /// there too, coalescing with a resumed update that asked alongside it rather than costing a second pass.
-    /// An <c>await</c> of an already-completed <see cref="Task"/> suspends
+    /// <c>startTransition</c> call's. An <c>await</c> of an already-completed <see cref="Task"/> suspends
     /// nothing, so what follows such an await is still inside the scope and is still a transition;
     /// TransitionCallbackTests holds the <see cref="VelvetTask"/> side, whose await of one does suspend. An update
     /// from elsewhere that lands while the action awaits keeps its own priority.</item>
@@ -52,14 +40,10 @@ namespace Velvet.Tests
     /// until each of those other fibers has discharged that work — committed it, unmounted, or had the
     /// scheduler drop it — and the render that commits it renders the declaring component with the flag cleared,
     /// including where nothing else would have re-rendered it, as for a write to a store another component
-    /// reads. Two such fibers wait on each other: the first to commit settles nothing. For an async callback that
-    /// commit is not the end of the transition, and the render falls to whichever of the two lands last.</item>
+    /// reads. Two such fibers wait on each other: the first to commit settles nothing.</item>
     /// <item>A slot the unmount of its own component released mid-callback records no further work.</item>
     /// <item>Each <c>UseTransition</c> slot tracks its own pending flag independently of other slots in the same
     /// component, including a slot started while another slot's async transition is still awaiting.</item>
-    /// <item>An async transition that queued nothing clears a flag on screen on its own completion, even while
-    /// another slot's transition work is still queued on the same fiber and even while another slot's in-flight
-    /// action writes to it.</item>
     /// <item>A render that does not drain the Transition lane leaves the transition's queued writes queued, and
     /// the transition pending, whether it is the component's own or an ancestor's pass subsuming it; the
     /// Transition-lane pass that does drain them commits them and settles the transition.</item>
@@ -91,8 +75,13 @@ namespace Velvet.Tests
         {
             _root = new VisualElement();
             _liveRoot = new VisualElement();
+            AsyncActionsInFlightTestAccess.ResetForTest();
             ResetTransition();
         }
+
+        // An action a case leaves awaiting would hold back every later transition of the process.
+        [TearDown]
+        public void TearDown() => AsyncActionsInFlightTestAccess.ResetForTest();
 
         #region StartTransition scheduling
 
@@ -564,16 +553,10 @@ namespace Velvet.Tests
             gate.TrySetResult();
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
-            // Assert — the committed value is what separates the two answers: a Normal-lane term reads true for
-            // the render the completion asks for whether or not the write landed at all. The leading term is
+            // Assert — the immediate tier commits the write only where it took no transition lane. The leading term is
             // folded in because a case where no transition was awaiting reads the same as one where the scope
-            // correctly closed. Which immediate-tier lane the write took is not read here: the completion's own
-            // request puts Normal on this fiber either way
-            Assert.That(
-                (awaitingBeforeTheAct,
-                 s_transitionFiber.LaneQueue.Contains(FiberUpdatePriority.Transition),
-                 s_transitionLastValue),
-                Is.EqualTo((true, false, 1)),
+            // correctly closed
+            Assert.That((awaitingBeforeTheAct, s_transitionLastValue), Is.EqualTo((true, 1)),
                 "An update made after an await that suspended is outside the scope the callback opened, so it takes no transition lane");
         }
 
@@ -789,36 +772,6 @@ namespace Velvet.Tests
                 "An update outside the transition's callback keeps its own priority while that transition awaits");
         }
 
-        // GREEN_ON_BASE(refactor): the wait this bounds is the same wait, and a run where the code
-        // under test arrives cannot tell the two apart. What the bound changes is the run where it
-        // does not: a hang becomes a failure naming the wait.
-        [Test]
-        public void Given_AnAsyncTransitionWhoseWorkAlreadyCommitted_When_ItsTaskCompletes_Then_ADrainRendersTheComponentNotPending()
-        {
-            // Arrange — the write lands before the await and the delayed tier commits it there, which is the
-            // ordinary shape for any load lasting longer than a frame or two. That commit renders the component with
-            // the flag still lit, so the completion is the only thing left that can take it down.
-            using var mounted = V.Mount(_root, V.Component(TransitionRender, key: "transition"));
-            var gate = new VelvetTaskCompletionSource();
-            Func<VelvetTask> asyncUpdates = async () =>
-            {
-                s_transitionSetValue.Invoke(1);
-                await gate.Task.Bounded();
-            };
-            s_transitionStarter.Invoke(asyncUpdates);
-            mounted.GetSchedulerForTest().DrainDelayedForTest();
-            var pendingAtTheCommit = s_transitionLastIsPending;
-
-            // Act — the completing task is the whole interaction; nothing else touches the component
-            gate.TrySetResult();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-
-            // Assert — the commit render is folded in, since a component that never rendered pending reports
-            // false for a reason the case is not about, and a precondition would report that as inconclusive
-            Assert.That((pendingAtTheCommit, s_transitionLastIsPending), Is.EqualTo((true, false)),
-                "An async action's completion asks for the render that observes its cleared flag");
-        }
-
         // GREEN_ON_BASE(characterization): an async action's isPending clears on completion either way.
         // The head leaves a lane more behind, the pending render's, so the case gained a third flush, which
         // finds the fiber clean on the base. The wait it makes is bounded: same wait where the code under
@@ -934,96 +887,6 @@ namespace Velvet.Tests
                 "A slot started while another slot's async transition is in flight reports its own pending");
         }
 
-        // GREEN_ON_BASE(characterization): the base clears a flag on screen where its action completes too. Having
-        // FiberWorkLoop.ClearBehind queue the clear of such a flag reddens it.
-        [Test]
-        public void Given_AnAwaitingAsyncTransitionThatQueuedNothing_When_AnotherSlotsCallbackQueuesWork_Then_ItStillClearsOnItsOwnCompletion()
-        {
-            // Arrange — slot A's action parks on its gate having written nothing; slot B then runs a
-            // synchronous transition that does write, so the fiber carries B's transition lane while A awaits
-            using var mounted = V.Mount(_root, V.Component(TwoTransitionRender, key: "two"));
-            var gateA = new VelvetTaskCompletionSource();
-            Func<VelvetTask> actionA = async () => await gateA.Task.Bounded();
-            s_twoStarterA.Invoke(actionA);
-            s_twoStartB.Invoke(() => s_twoSetValueB.Invoke(1));
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-            var inFlightBeforeTheAct = s_twoFiber.TransitionSlots[0].IsAsyncInFlight;
-
-            // Act — A's action completes, still having queued nothing of its own
-            gateA.TrySetResult();
-
-            // Assert — three terms, because A clearing means nothing unless A really was in flight while B's
-            // work was queued, and a precondition would report either miss as inconclusive
-            Assert.That(
-                (inFlightBeforeTheAct,
-                 s_twoFiber.LaneQueue.Contains(FiberUpdatePriority.Transition),
-                 s_twoFiber.TransitionSlots[0].IsPending),
-                Is.EqualTo((true, true, false)),
-                "A slot's pending flag answers for what its own callback queued, not for another slot's");
-        }
-
-        // GREEN_ON_BASE(characterization): the base clears a flag on screen where its action completes too. Having
-        // FiberWorkLoop.ClearBehind queue the clear of such a flag reddens it.
-        [Test]
-        public void Given_TwoAsyncTransitionsInFlight_When_OneContinuationSetsState_Then_TheOtherSlotClearsOnItsOwnCompletion()
-        {
-            // Arrange — both slots park on their own gate, and only slot A's action ever writes
-            using var mounted = V.Mount(_root, V.Component(TwoTransitionRender, key: "two"));
-            var gateA = new VelvetTaskCompletionSource();
-            var gateB = new VelvetTaskCompletionSource();
-            Func<VelvetTask> actionA = async () =>
-            {
-                await gateA.Task.Bounded();
-                s_twoSetValue.Invoke(1);
-            };
-            Func<VelvetTask> actionB = async () => await gateB.Task.Bounded();
-            s_twoStarterA.Invoke(actionA);
-            s_twoStarterB.Invoke(actionB);
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-            var bothInFlightBeforeTheAct = s_twoFiber.TransitionSlots[0].IsAsyncInFlight
-                && s_twoFiber.TransitionSlots[1].IsAsyncInFlight;
-
-            // Act — A resumes and writes, then B's own action completes having queued nothing
-            gateA.TrySetResult();
-            gateB.TrySetResult();
-            // Read B before the drain: the drain's own settle sweep finds B outstanding nowhere and clears it
-            // there too, so a flag B's completion never touched still reads false afterwards.
-            var pendingAfterItsOwnCompletion = s_twoFiber.TransitionSlots[1].IsPending;
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-
-            // Assert — three terms, because B clearing means nothing unless two actions really were in flight
-            // together and A's write really landed. A's committed value is what says the second of those: a
-            // lane or dirty term reads true for the render each completion asks for, write or no write
-            Assert.That(
-                (bothInFlightBeforeTheAct, s_twoLastValueA, pendingAfterItsOwnCompletion),
-                Is.EqualTo((true, 1, false)),
-                "A slot settles on what its own callback queued, not on what another slot's action wrote");
-        }
-
-        // GREEN_ON_BASE(characterization): the base clears a flag on screen where its action completes too. Having
-        // FiberWorkLoop.ClearBehind queue the clear of such a flag reddens it.
-        [Test]
-        public void Given_AnAsyncTransitionsCompletion_When_ItIsReachedInsideAnotherSlotsScope_Then_ItsRenderIsNotDeferred()
-        {
-            // Arrange — slot A's action parks on a gate having written nothing, so its completion is nothing
-            // but the clear; slot B's callback is what releases that gate, so A's continuation and the
-            // completion behind it both run with B's transition scope open around them
-            using var mounted = V.Mount(_root, V.Component(TwoTransitionRender, key: "two"));
-            var gate = new VelvetTaskCompletionSource();
-            Func<VelvetTask> actionA = async () => await gate.Task.Bounded();
-            s_twoStarterA.Invoke(actionA);
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-            var pendingBeforeTheAct = s_twoLastIsPendingA;
-
-            // Act
-            s_twoStartB.Invoke(() => gate.TrySetResult());
-
-            // Assert
-            Assert.That(
-                pendingBeforeTheAct && s_twoFiber.LaneQueue.Contains(FiberUpdatePriority.Normal), Is.True,
-                "The render that takes an indicator down is not deferred by the transition it is reached inside");
-        }
-
         #endregion
 
         #region A transition wrapping a setter owned by another fiber
@@ -1105,105 +968,6 @@ namespace Velvet.Tests
             // Assert — the difference, since the mount and the pending render both land before the act
             Assert.That(s_propSetterChildRenderCount - rendersBeforeTheCommit, Is.EqualTo(1),
                 "The child's one render shows the parent's new output and the flag cleared");
-        }
-
-        // GREEN_ON_BASE(refactor): the wait this bounds is the same wait, and a run where the code
-        // under test arrives cannot tell the two apart. What the bound changes is the run where it
-        // does not: a hang becomes a failure naming the wait.
-        [Test]
-        public void Given_AnAsyncTransitionOnTheParentsStateThatAlreadyCommitted_When_ItsTaskCompletes_Then_TheChildsIndicatorComesDown()
-        {
-            // Arrange — the child's action writes the parent's state before its await, so the delayed tier
-            // commits that write while the action is still in flight and the child stays lit through it
-            using var mounted = V.Mount(_root, V.Component(PropSetterParentRender, key: "prop-setter-parent"));
-            var gate = new VelvetTaskCompletionSource();
-            Func<VelvetTask> asyncUpdates = async () =>
-            {
-                s_propSetterChildSetCount.Invoke(1);
-                await gate.Task.Bounded();
-            };
-            s_propSetterChildStart.Invoke(asyncUpdates);
-            mounted.GetSchedulerForTest().DrainDelayedForTest();
-            var indicatorAfterThatCommit = _root.Q<Label>("prop-setter-pending").text;
-
-            // Act
-            gate.TrySetResult();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-
-            // Assert — the still-lit indicator is folded in, since one that had already come down at the
-            // parent's commit reads "idle" here whatever the completion does
-            Assert.That(
-                (indicatorAfterThatCommit, _root.Q<Label>("prop-setter-pending").text),
-                Is.EqualTo(("pending", "idle")),
-                "The completion takes the indicator down on the component that declared the transition");
-        }
-
-        // GREEN_ON_BASE(refactor): the wait this bounds is the same wait, and a run where the code
-        // under test arrives cannot tell the two apart. What the bound changes is the run where it
-        // does not: a hang becomes a failure naming the wait.
-        [Test]
-        public void Given_AnAsyncTransitionOnTheParentsStateThatAlreadyCommitted_When_ItsTaskCompletes_Then_TheChildRendersOnceForIt()
-        {
-            // Arrange — as above: the only render this completion is owed is the one that observes the
-            // cleared flag, and no drain is left to subsume it into
-            using var mounted = V.Mount(_root, V.Component(PropSetterParentRender, key: "prop-setter-parent"));
-            var gate = new VelvetTaskCompletionSource();
-            Func<VelvetTask> asyncUpdates = async () =>
-            {
-                s_propSetterChildSetCount.Invoke(1);
-                await gate.Task.Bounded();
-            };
-            s_propSetterChildStart.Invoke(asyncUpdates);
-            mounted.GetSchedulerForTest().DrainDelayedForTest();
-            // Both tiers, so the act measures the completion alone: a callback write that did not reach the
-            // delayed tier would otherwise still be queued here and commit inside the act, counting as the
-            // completion's render.
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-            var rendersBeforeTheCompletion = s_propSetterChildRenderCount;
-
-            // Act
-            gate.TrySetResult();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-
-            // Assert — the difference, since the mount and the parent's commit both land before the act
-            Assert.That(s_propSetterChildRenderCount - rendersBeforeTheCompletion, Is.EqualTo(1),
-                "The completion costs one render, not a pass per component the action enrolled");
-        }
-
-        // GREEN_ON_BASE(characterization): the post-await write re-renders the parent either way.
-        // The parent's render is what reaches the child. What this pins is that the completion's own request
-        // coalesces into that render rather than costing a second one.
-        // The wait it makes is bounded now: same wait where the code under test arrives, a failure
-        // naming it where that stops happening.
-        [Test]
-        public void Given_AnAsyncTransitionWhoseContinuationWritesTheParentToo_When_ItCompletes_Then_TheChildStillRendersOnce()
-        {
-            // Arrange — the continuation writes after the await, so a render of the parent is already owed
-            // when the completion asks for the child's
-            using var mounted = V.Mount(_root, V.Component(PropSetterParentRender, key: "prop-setter-parent"));
-            var gate = new VelvetTaskCompletionSource();
-            Func<VelvetTask> asyncUpdates = async () =>
-            {
-                s_propSetterChildSetCount.Invoke(1);
-                await gate.Task.Bounded();
-                s_propSetterChildSetCount.Invoke(2);
-            };
-            s_propSetterChildStart.Invoke(asyncUpdates);
-            mounted.GetSchedulerForTest().DrainDelayedForTest();
-            var rendersBeforeTheCompletion = s_propSetterChildRenderCount;
-
-            // Act
-            gate.TrySetResult();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-
-            // Assert — the parent's output is folded in, since a continuation whose write never landed owes
-            // no render and the count would then hold for the reason the case is arranged to rule out. The
-            // second term is the difference, the mount and the first commit having landed before the act
-            Assert.That(
-                (_root.Q<Label>("prop-setter-out").text,
-                 s_propSetterChildRenderCount - rendersBeforeTheCompletion),
-                Is.EqualTo(("2", 1)),
-                "A render already owed absorbs the one the completion asks for");
         }
 
         [Test]
@@ -1650,9 +1414,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): an explicitly wrapped update kept transition priority on the base.
-        // Only the comment naming the mechanism changed, since the carve-out it named is gone.
-        // The wait it makes is bounded now: same wait where the code under test arrives, a failure
-        // naming it where that stops happening.
+        // Having FiberWorkLoop.RequestRenderFromHook take its transition branch only outside a discrete event reddens it.
         [Test]
         public void Given_AnAwaitingAsyncTransition_When_AClickReusesTheSameStarter_Then_ItsUpdateStaysOnTheTransitionLane()
         {
@@ -1665,12 +1427,12 @@ namespace Velvet.Tests
 
             // Act — a discrete click whose handler wraps its update in that same starter
             _root.Q<Button>("bump-deferred").SimulateClick();
+            var afterTheClick = _root.Q<Label>("out").text;
+            gate.TrySetResult();
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
 
-            // Assert — an explicitly wrapped update keeps transition priority inside a discrete handler, so it
-            // is queued rather than committed by the click's synchronous flush
-            Assert.That(
-                (_root.Q<Label>("out").text, s_clickableFiber.LaneQueue.Contains(FiberUpdatePriority.Transition)),
-                Is.EqualTo(("0", true)),
+            // Assert — the click's synchronous flush leaves the update queued, and the transition's render makes it
+            Assert.That($"{afterTheClick}|{_root.Q<Label>("out").text}", Is.EqualTo("0|1"),
                 "A joined startTransition call keeps its updates on the transition lane inside a discrete event");
         }
 
@@ -1702,73 +1464,15 @@ namespace Velvet.Tests
                 "An action resumed inside a discrete handler has its updates classified as that handler's");
         }
 
-        // GREEN_ON_BASE(characterization): the base's completion asked for no render at all.
-        // One is therefore all the click could cost there — for want of the request rather than by
-        // coalescing with it. Red against this branch's own previous head, which asked for that render at a
-        // fixed Normal: Expected 1 But was 2.
-        // The wait it makes is bounded now: same wait where the code under test arrives, a failure
-        // naming it where that stops happening.
-        [Test]
-        public void Given_AnAwaitingAsyncTransition_When_AClickCompletesItsAwaitedTask_Then_TheComponentRendersOnceForIt()
-        {
-            // Arrange — same shape as the case above: the continuation's write and the completion's cleared
-            // flag are two requests on one fiber inside one handler
-            using var mounted = V.Mount(_root, V.Component(ClickableTransitionRender, key: "clickable"));
-            var gate = new VelvetTaskCompletionSource();
-            s_clickableGate = gate;
-            Func<VelvetTask> asyncUpdates = async () =>
-            {
-                await gate.Task;
-                s_clickableSetValue.Invoke(v => v + 1);
-            };
-            s_clickableStarter.Invoke(asyncUpdates);
-            var rendersBeforeTheClick = s_clickableRenderCount;
-
-            // Act
-            _root.Q<Button>("release").SimulateClick();
-
-            // Assert
-            Assert.That(s_clickableRenderCount - rendersBeforeTheClick, Is.EqualTo(1),
-                "The render a cleared pending flag asks for coalesces with the update that resumed alongside it");
-        }
-
-        // The case above cannot fall to nought: the continuation's own write renders the component whether or
-        // not the completion asked for anything, so it separates the lane the request takes and not whether one
-        // was made. Dropping the write is what leaves the request alone in the handler.
-        // GREEN_ON_BASE(refactor): the wait this bounds is the same wait, and a run where the code
-        // under test arrives cannot tell the two apart. What the bound changes is the run where it
-        // does not: a hang becomes a failure naming the wait.
-        [Test]
-        public void Given_AnAwaitingAsyncTransitionThatWroteNothing_When_AClickCompletesItsAwaitedTask_Then_TheClearedFlagStillCostsARender()
-        {
-            // Arrange — the action's whole effect is its await, so nothing but the completion can render the
-            // component inside the click
-            using var mounted = V.Mount(_root, V.Component(ClickableTransitionRender, key: "clickable"));
-            var gate = new VelvetTaskCompletionSource();
-            s_clickableGate = gate;
-            Func<VelvetTask> asyncUpdates = async () => await gate.Task;
-            s_clickableStarter.Invoke(asyncUpdates);
-            var rendersBeforeTheClick = s_clickableRenderCount;
-
-            // Act
-            _root.Q<Button>("release").SimulateClick();
-
-            // Assert
-            Assert.That(s_clickableRenderCount - rendersBeforeTheClick, Is.EqualTo(1),
-                "A completion reached inside a discrete handler still asks for the render that observes its clear");
-        }
-
         #endregion
 
         #region Two-transition component
 
         private static Action<int> s_twoSetValue;
         private static Action<int> s_twoSetValueB;
-        private static int s_twoLastValueA;
         private static Action<Action> s_twoStartA;
         private static Action<Action> s_twoStartB;
         private static TransitionStarter s_twoStarterA;
-        private static TransitionStarter s_twoStarterB;
         private static bool s_twoLastIsPendingA;
         private static bool s_twoLastIsPendingB;
         private static ComponentFiber s_twoFiber;
@@ -1777,9 +1481,8 @@ namespace Velvet.Tests
         private static VNode TwoTransitionRender()
         {
             s_twoFiber = FiberAmbientStack.Current;
-            var (valueA, setValueA) = Hooks.UseState(0);
+            var (_, setValueA) = Hooks.UseState(0);
             var (_, setValueB) = Hooks.UseState(0);
-            s_twoLastValueA = valueA;
             s_twoSetValue = setValueA;
             s_twoSetValueB = setValueB;
             var (isPendingA, startA) = Hooks.UseTransition();
@@ -1787,7 +1490,6 @@ namespace Velvet.Tests
             s_twoStartA = startA;
             s_twoStartB = startB;
             s_twoStarterA = startA;
-            s_twoStarterB = startB;
             s_twoLastIsPendingA = isPendingA;
             s_twoLastIsPendingB = isPendingB;
             return V.Label();
@@ -1967,11 +1669,9 @@ namespace Velvet.Tests
             s_transitionFiber = null;
             s_twoSetValue = null;
             s_twoSetValueB = null;
-            s_twoLastValueA = 0;
             s_twoStartA = null;
             s_twoStartB = null;
             s_twoStarterA = default;
-            s_twoStarterB = default;
             s_twoLastIsPendingA = false;
             s_twoLastIsPendingB = false;
             s_twoFiber = null;
