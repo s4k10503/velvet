@@ -592,10 +592,9 @@ namespace Velvet
                 // DrainRefAttaches asks each entry's own pass instead. A pass whose caller commits layout work
                 // leaves the cleanups of the refs it replaces and its setups to that commit.
                 _ctx.DrainRefAttaches();
-                // A setup the drain left to the layout commit attaches before the enters complete, as a ref is
-                // set by the time an enter that plays nothing reports; the commit's end completes them
+                // The commit's end runs what is left, behind the refs and the layout effects it runs
                 // (FiberEffects.CommitStrandedLayoutWork).
-                if (!_ctx.HasAttachableRefs()) _ctx.RunPendingCompletions();
+                if (!_ctx.HasAttachableRefs()) _ctx.RunPendingCompletions(beforeLayout: _ctx.CommitFollowsThePass);
             }
         }
 

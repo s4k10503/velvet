@@ -1306,6 +1306,7 @@ namespace Velvet.Tests
             Assert.That(ColorFrom(plan, ArbitraryProperty.BorderRightColor), Is.EqualTo((Color?)Color.black));
         }
 
+        // GREEN_ON_BASE(refactor): only the type of the zero delay handed in changed.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
         public void Given_AnImportantWidthOfTheElementsOwn_When_ABeforeChildrenWidthSwapOrchestrates_Then_ChildrenDoNotWait(
@@ -1323,7 +1324,7 @@ namespace Velvet.Tests
 
             // Act
             var frame = FiberNodePatcher.ResolveChildOrchestration(V.Motion(), swap, childLabelChanged: true,
-                ambientOrchestration: null, extraDelaySec: 0f, from, to, element, new StyleAnimationScheduler());
+                ambientOrchestration: null, extraDelaySec: default, from, to, element, new StyleAnimationScheduler());
             var delay = frame?.ClaimNextChildDelaySec() ?? float.NaN;
 
             // Assert

@@ -92,6 +92,7 @@ namespace Velvet.Tests
             Assert.That(completed, Is.False);
         }
 
+        // GREEN_ON_BASE(refactor): only the type of the zero delay handed in changed.
         [Test]
         public void Given_BeforeChildrenOnARepeatingTweenSwap_When_AChildClaimsItsSlot_Then_ItWaitsOutEveryPass()
         {
@@ -104,7 +105,7 @@ namespace Velvet.Tests
 
             // Act
             var frame = FiberNodePatcher.ResolveChildOrchestration(V.Motion(), swap, childLabelChanged: true,
-                ambientOrchestration: null, extraDelaySec: 0f, new[] { "opacity-0" }, new[] { "opacity-100" });
+                ambientOrchestration: null, extraDelaySec: default, new[] { "opacity-0" }, new[] { "opacity-100" });
             var delay = frame?.ClaimNextChildDelaySec() ?? float.NaN;
 
             // Assert
@@ -201,7 +202,7 @@ namespace Velvet.Tests
 
             // Act
             var frame = FiberNodePatcher.ResolveChildOrchestration(V.Motion(), swap, childLabelChanged: true,
-                ambientOrchestration: null, extraDelaySec: 0f, new[] { "opacity-0" }, new[] { "opacity-100" });
+                ambientOrchestration: null, extraDelaySec: default, new[] { "opacity-0" }, new[] { "opacity-100" });
             var delay = frame?.ClaimNextChildDelaySec() ?? float.NaN;
 
             // Assert
@@ -222,7 +223,7 @@ namespace Velvet.Tests
 
             // Act
             var frame = FiberNodePatcher.ResolveChildOrchestration(V.Motion(), swap, childLabelChanged: true,
-                ambientOrchestration: null, extraDelaySec: 0f, new[] { "opacity-0" }, new[] { "opacity-100" });
+                ambientOrchestration: null, extraDelaySec: default, new[] { "opacity-0" }, new[] { "opacity-100" });
             var delay = frame?.ClaimNextChildDelaySec() ?? float.NaN;
 
             // Assert
@@ -244,7 +245,7 @@ namespace Velvet.Tests
 
             // Act
             var frame = FiberNodePatcher.ResolveChildOrchestration(V.Motion(), swap, childLabelChanged: true,
-                ambientOrchestration: null, extraDelaySec: 0f, new[] { "opacity-0" }, new[] { "opacity-100" });
+                ambientOrchestration: null, extraDelaySec: default, new[] { "opacity-0" }, new[] { "opacity-100" });
             var delay = frame?.ClaimNextChildDelaySec() ?? float.NaN;
 
             // Assert

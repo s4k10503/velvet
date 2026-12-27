@@ -2599,13 +2599,13 @@ namespace Velvet
             internal List<ComponentFiber>? Mounts { get; set; }
         }
 
-        // The completions of this top-level pass, an enter's that played nothing and an exit's, which run once the
-        // pass has ended — see CompleteEnterAfterThePass. RemovedBy is the commit whose removals an exit's child
-        // waits on: that exit completes from the passive-effect flush after the pass, and the commit takes it
-        // back if its removals never run (DropCompletionsRemovedBy).
+        // The completions of this top-level pass: what runs once the pass has ended, and, BehindLayout, the callbacks of
+        // an enter that played nothing and of an exit (CompleteEnterAfterThePass). RemovedBy is the commit whose
+        // removals an exit's child waits on: that exit completes from the passive-effect flush after the pass, and the
+        // commit takes it back if its removals never run (DropCompletionsRemovedBy).
         internal readonly record struct PendingCompletion(
             System.Action Complete, ComponentFiber? Boundary, object? RemovedBy, ExitSettlePhase Phase = ExitSettlePhase.Effect,
-            bool Urgent = false);
+            bool Urgent = false, bool BehindLayout = false);
 
         // The two ways an exit that animates nothing settles in Framer Motion: a child holding a motion component
         // from the promise of its exit, which resolves at once when the exit names no target or one reached with a
@@ -2641,12 +2641,10 @@ namespace Velvet
         // FiberEffects.AnyPassiveCleanupPending reads until the reveal's drain runs it.
         internal readonly HashSet<ComponentFiber> PassiveCleanupsHeldWhileHidden = new();
 
-        // An enter that plays nothing completes with the pass that rendered it rather than inside the walk, so a
-        // boundary catching later in that pass can take it back with the rest of the failed output — in the walk
-        // (GeneralPathReconciler.ExpandBoundaryInline), in its own reconcile (Reconciler.ReconcileCatching) or on
-        // the aborting path (FiberErrorBoundary.TryCatch). A
-        // VirtualList renders its rows outside any pass as it scrolls, and there it completes at once, since no
-        // pass end would reach it.
+        // An enter that plays nothing completes behind the layout effects of the commit that shows it, where one that
+        // plays ends as well. A boundary catching later in the pass can then take it back with the rest of the failed
+        // output — in the walk (GeneralPathReconciler.ExpandBoundaryInline), in its own reconcile
+        // (Reconciler.ReconcileCatching) or on the aborting path (FiberErrorBoundary.TryCatch).
         internal void CompleteEnterAfterThePass(MotionNode? motion, ComponentFiber? boundary)
         {
             // MUTANT_SURVIVES(equivalent, guard removed): every caller passes a motion it has resolved an enter for,
@@ -2654,6 +2652,11 @@ namespace Velvet
             if (motion?.OnEnterComplete == null) return;
             CompleteAfterThePass(() => GeneralPathReconciler.InvokeEnterComplete(motion), boundary, removedBy: null);
         }
+
+        // What StyleAnimationScheduler is handed for an enter: a play with nothing to animate completes inside the call
+        // that starts it, which a render that may be given up makes, or a pass as it applies.
+        internal System.Action? EnterCompletion(MotionNode motion, ComponentFiber? boundary)
+            => motion.OnEnterComplete == null ? null : () => CompleteEnterAfterThePass(motion, boundary);
 
         // An AnimatePresence's onExitComplete completes as an enter does, and for the same reason. Framer Motion
         // calls PresenceChild's from a passive effect once a child with nothing to animate is removed, whose error
@@ -2675,12 +2678,13 @@ namespace Velvet
         private void CompleteAfterThePass(System.Action complete, ComponentFiber? boundary, object? removedBy,
             ExitSettlePhase phase = ExitSettlePhase.Effect)
         {
-            if (SharedReconcileDepth == 0 && removedBy == null) complete();
+            if (SharedReconcileDepth == 0 && !CommitFollowsThePass && removedBy == null) complete();
             else
             {
                 _pendingCompletionsLog.Writing();
                 PendingCompletions.Add(new PendingCompletion(
-                    complete, boundary, removedBy, phase, FiberWorkLoop.RenderLane == FiberUpdatePriority.Urgent));
+                    complete, boundary, removedBy, phase, FiberWorkLoop.RenderLane == FiberUpdatePriority.Urgent,
+                    BehindLayout: removedBy == null));
             }
         }
 
@@ -2732,7 +2736,11 @@ namespace Velvet
             foreach (var finish in waited) finish();
         }
 
-        internal void RunPendingCompletions()
+        // Whether the pass that is ending is followed by a commit, which ends with
+        // FiberEffects.CommitStrandedLayoutWork. A bare Reconciler.Reconcile has none.
+        internal bool CommitFollowsThePass => FiberStack.Current != null || DeferDrainLayoutEffects;
+
+        internal void RunPendingCompletions(bool beforeLayout = false)
         {
             RunWhatWaitedForThePass();
             // MUTANT_SURVIVES(equivalent, guard removed): an empty list copies out nothing and the loop runs no
@@ -2741,9 +2749,11 @@ namespace Velvet
             // Copied out first: a callback can start a pass whose own end reaches this list.
             var completions = PendingCompletions.ToArray();
             PendingCompletions.Clear();
+            if (beforeLayout) PendingCompletions.AddRange(System.Array.FindAll(completions, static entry => entry.BehindLayout));
             List<PendingCompletion>? staged = null;
             foreach (var entry in completions)
             {
+                if (beforeLayout && entry.BehindLayout) continue;
                 if (entry.RemovedBy == null) entry.Complete();
                 else (staged ??= new List<PendingCompletion>()).Add(entry);
             }
@@ -3830,7 +3840,7 @@ namespace Velvet
         // The delay the expansion plays PresenceAnchorMotion's enter in: its stagger slot, which the create path raises
         // to the end of its children's plays once they have been created where the Motion waits for them
         // (TransitionWhen.AfterChildren). Same set/restore discipline.
-        internal float PresenceAnchorEnterDelaySec;
+        internal OrchestrationSec PresenceAnchorEnterDelaySec;
 
         // The keyed child being emitted now and whether it is present: what a presence expanding inside that
         // child's subtree reads as its nearest enclosing presence. Same set/restore discipline as
@@ -3863,10 +3873,18 @@ namespace Velvet
         }
 
         // One descendant Motion's exit: the element, the config PlayExit was handed, and whether that config's
-        // from classes are the resting pose a cancel returns to. WaitSec: the part of DelaySec a wait above makes up
-        // (MotionOrchestrationFrame.WaitSec).
+        // from classes are the resting pose a cancel returns to.
         internal readonly record struct PresenceDescendantExit(
-            VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, float DelaySec, float WaitSec = 0f);
+            VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, PresenceExitStart Start = default);
+
+        // When an exit starts, given the slot its Motion claimed and the part of that slot a wait above makes up.
+        // WaitSec is the part of Sec a wait makes up (MotionOrchestrationFrame.WaitSec): the claim's, and an
+        // AfterChildren exit's for the exits below it.
+        internal readonly record struct PresenceExitStart(
+            OrchestrationSec Sec, OrchestrationSec ClaimSec, OrchestrationSec ClaimWaitSec)
+        {
+            internal float WaitSec => ClaimWaitSec + (float)Sec - ClaimSec;
+        }
 
         // Counts one exiting presence child's exits down and settles when the last has completed or left the
         // tree. A re-entry cancels the exits still playing and drops the wait from

@@ -98,8 +98,8 @@ namespace Velvet
             internal string[] OldVariantClasses;
             internal string[] NewVariantClasses;
             internal StyleTransitionConfig? PlayedTransition;
-            internal float ExtraDelaySec;
-            internal float ClaimWaitSec;
+            internal OrchestrationSec ExtraDelaySec;
+            internal OrchestrationSec ClaimWaitSec;
             internal MotionPlayback? Playback;
             internal MotionOrchestrationFrame? Ambient;
             internal MotionOrchestrationFrame? ChildOrchestration;
@@ -894,14 +894,14 @@ namespace Velvet
             // runtime-swap play's additionalDelaySec further below (delaying the SWAP itself, not a parked CSS
             // transition-delay for utilities this element may not even declare), layered on top of whatever
             // this node's own Transition.DelaySec the play's own config already carries. Declared OUTSIDE the
-            // `if` (0f when this node claims nothing) so it can be folded into a fresh orchestration frame THIS
+            // `if` (zero when this node claims nothing) so it can be folded into a fresh orchestration frame THIS
             // node establishes below for its OWN children (see ResolveChildOrchestration): this node's own swap
             // does not start until extraDelaySec has elapsed, so a child frame it establishes must measure its
             // claims from that same origin, not from render-commit time as if this node's swap were immediate.
             // Claimed before the class-driven sync, since whether an instant spring swap lands at once depends on
             // it (StyleTransitionConfig.SpringLandsAtOnceAfter).
-            var extraDelaySec = 0f;
-            var claimWaitSec = 0f;
+            var extraDelaySec = default(OrchestrationSec);
+            var claimWaitSec = default(OrchestrationSec);
             if (MotionVariantResolver.IsVariantChild(newNode) && ambientOrchestration != null)
             {
                 extraDelaySec = ambientOrchestration.ClaimNextChildDelaySec();
@@ -989,7 +989,7 @@ namespace Velvet
         // An AfterChildren Motion starts its swap when the plays below it have ended, which the children's
         // patches have reported by now. The report reads those walk-time reports, so it runs in the walk even
         // where the second half's writes are recorded; it returns the delay the recorded play starts with.
-        private float ReportMotionPlayEnd(in SelfPatch patch, MotionNode newNode)
+        private OrchestrationSec ReportMotionPlayEnd(in SelfPatch patch, MotionNode newNode)
         {
             var motion = patch.Motion;
             var playDelaySec = MotionOrchestrationWait.PlayStartSec(motion.ChildOrchestration,
@@ -1018,7 +1018,7 @@ namespace Velvet
             var oldVariantClasses = motion.OldVariantClasses;
             var newVariantClasses = motion.NewVariantClasses;
             var playedTransition = motion.PlayedTransition;
-            var extraDelaySec = motion.ExtraDelaySec;
+            float extraDelaySec = motion.ExtraDelaySec;
 
             // Runtime variant swap: PatchBaseElement already synced the class list to the final resting
             // state (appliedNew) via a plain, instant diff, less the inline-resolved tokens ResolveInlineHold
@@ -1411,9 +1411,10 @@ namespace Velvet
         // measured; element and scheduler: where it plays, read for the span before the play's swap lands.
         internal static MotionOrchestrationFrame? ResolveChildOrchestration(
             MotionNode newNode, StyleTransitionConfig? swapTransition, bool childLabelChanged,
-            MotionOrchestrationFrame? ambientOrchestration, float extraDelaySec,
+            MotionOrchestrationFrame? ambientOrchestration, OrchestrationSec extraDelaySec,
             string[]? fromClasses = null, string[]? toClasses = null,
-            VisualElement? element = null, StyleAnimationScheduler? scheduler = null, float extraWaitSec = 0f)
+            VisualElement? element = null, StyleAnimationScheduler? scheduler = null,
+            OrchestrationSec extraWaitSec = default)
         {
             var hasOwnOrchestration = swapTransition != null
                 && (swapTransition.StaggerChildrenSec > 0f || swapTransition.DelayChildrenSec > 0f
@@ -1422,9 +1423,8 @@ namespace Velvet
             if (childLabelChanged && hasOwnOrchestration)
             {
                 var extraBeforeChildrenSec = swapTransition.When == TransitionWhen.BeforeChildren
-                    ? (float)MotionPlaySpan.HeldBy(swapTransition, fromClasses, toClasses,
-                        element != null ? scheduler?.SlotContext(element, fromClasses, toClasses) : null)
-                    : 0f;
+                    ? MotionOrchestrationWait.HeldSec(swapTransition, fromClasses, toClasses, element, scheduler)
+                    : default;
                 // Framer starts a BeforeChildren Motion's children once its play has ended, delayed by delayChildren
                 // and the stagger alone: everything before that is the wait.
                 return new MotionOrchestrationFrame(swapTransition.DelayChildrenSec,
@@ -1443,7 +1443,7 @@ namespace Velvet
             }
             // A frame with no stagger over a zero base hands each claim the zero no frame hands it, so the
             // allocation is spared, unless a play above waits on the ends the claims report.
-            return extraDelaySec == 0f && !tracksEnds
+            return extraDelaySec.IsZero && !tracksEnds
                 ? null
                 : new MotionOrchestrationFrame(0f, 0f, extraDelaySec, TransitionWhen.Together, tracksEnds, 0, extraWaitSec);
         }
@@ -1458,9 +1458,9 @@ namespace Velvet
             internal StyleTransitionConfig? Transition { get; init; }
             internal bool Resolved { get; init; }
             // The part of DelaySec a wait above makes up (MotionOrchestrationFrame.WaitSec).
-            internal float WaitSec { get; init; }
+            internal OrchestrationSec WaitSec { get; init; }
             internal MotionOrchestrationFrame? Ambient { get; init; }
-            internal float DelaySec { get; init; }
+            internal OrchestrationSec DelaySec { get; init; }
             internal string[]? From { get; init; }
             internal string[]? To { get; init; }
         }
@@ -1510,16 +1510,17 @@ namespace Velvet
         // the play changes what its span is measured against. A Motion that is no variant child, or whose frame no
         // AfterChildren Motion sits above, reports nothing.
         internal void ReportPlayEnd(VisualElement element, MotionNode node, MotionOrchestrationFrame? ambientFrame,
-            MotionOrchestrationFrame? ownFrame, StyleTransitionConfig? played, float playStartSec,
+            MotionOrchestrationFrame? ownFrame, StyleTransitionConfig? played, OrchestrationSec playStartSec,
             string[]? fromClasses = null, string[]? toClasses = null)
         {
             if (ambientFrame is not { TracksEnds: true } || !MotionVariantResolver.IsVariantChild(node))
             {
                 return;
             }
-            var context = _ctx.StyleAnimationScheduler.SlotContext(element, fromClasses, toClasses);
-            MotionOrchestrationWait.ReportEnd(ambientFrame, ownFrame,
-                MotionOrchestrationWait.PlayEndSec(played, playStartSec, fromClasses, toClasses, context));
+            MotionOrchestrationWait.ReportEnd(ambientFrame, ownFrame, played == null
+                ? default
+                : playStartSec + MotionOrchestrationWait.HeldSec(played, fromClasses, toClasses, element,
+                    _ctx.StyleAnimationScheduler));
         }
 
         // A PortalNode's patch reconciles only this Portal's own slot range

@@ -3131,10 +3131,7 @@ namespace Velvet
 
         private sealed class AnchorExitStart
         {
-            internal float Sec;
-            // The part of Sec a wait makes up (MotionOrchestrationFrame.WaitSec): an AfterChildren exit's wait for
-            // the exits below it, and any wait its claim carried.
-            internal float WaitSec;
+            internal ReconcilerContext.PresenceExitStart Start;
         }
 
         // inheritedExit is the exit label an ancestor Motion hands down and frame the orchestration an
@@ -3181,11 +3178,11 @@ namespace Velvet
         private readonly struct OwnExit
         {
             internal MotionNode? Motion { get; init; }
-            internal float ClaimSec { get; init; }
+            internal OrchestrationSec ClaimSec { get; init; }
             // The part of ClaimSec a wait above makes up (MotionOrchestrationFrame.WaitSec).
-            internal float ClaimWaitSec { get; init; }
+            internal OrchestrationSec ClaimWaitSec { get; init; }
             internal int EntryIndex { get; init; }
-            internal double SpanSec { get; init; }
+            internal OrchestrationSec SpanSec { get; init; }
         }
 
         // The half of a Motion's exit orchestration that follows the Motions below it: an exit that waits for them
@@ -3198,23 +3195,20 @@ namespace Velvet
             {
                 return;
             }
-            var startSec = MotionOrchestrationWait.PlayStartSec(ownFrame, own.ClaimSec);
+            var start = new ReconcilerContext.PresenceExitStart(
+                MotionOrchestrationWait.PlayStartSec(ownFrame, own.ClaimSec), own.ClaimSec, own.ClaimWaitSec);
             if (own.EntryIndex >= 0)
             {
-                walk.Into![own.EntryIndex] = walk.Into[own.EntryIndex] with
-                {
-                    DelaySec = startSec, WaitSec = own.ClaimWaitSec + startSec - own.ClaimSec,
-                };
+                walk.Into![own.EntryIndex] = walk.Into[own.EntryIndex] with { Start = start };
             }
             if (ReferenceEquals(own.Motion, walk.Anchor) && walk.AnchorStart != null)
             {
-                walk.AnchorStart.Sec = startSec;
-                walk.AnchorStart.WaitSec = own.ClaimWaitSec + startSec - own.ClaimSec;
+                walk.AnchorStart.Start = start;
             }
             if (MotionVariantResolver.IsVariantChild(own.Motion))
             {
                 MotionOrchestrationWait.ReportEnd(ambientFrame, ownFrame,
-                    own.EntryIndex >= 0 ? startSec + own.SpanSec : 0.0);
+                    own.EntryIndex >= 0 ? start.Sec + own.SpanSec : default);
             }
         }
 
@@ -3252,8 +3246,8 @@ namespace Velvet
             StyleTransitionConfig? exitTransition = null;
             string? exitPoseClass = null;
             var claims = MotionVariantResolver.IsVariantChild(motion) && frame != null;
-            var claimSec = claims ? frame!.ClaimNextChildDelaySec() : 0f;
-            var claimWaitSec = claims ? frame!.WaitSec : 0f;
+            var claimSec = claims ? frame!.ClaimNextChildDelaySec() : default;
+            var claimWaitSec = claims ? frame!.WaitSec : default;
             var reportsEnd = frame is { TracksEnds: true };
             var plays = 0;
             var entryIndex = -1;
@@ -3276,13 +3270,12 @@ namespace Velvet
                             hasPose
                                 ? exitTransition.WithExitClasses(RestingVariantClass(element), pose.ClassName ?? string.Empty)
                                 : exitTransition,
-                            RestoresResting: hasPose,
-                            DelaySec: claimSec, WaitSec: claimWaitSec));
+                            RestoresResting: hasPose));
                     }
                 }
             }
             inheritedExit = label;
-            var spanSec = 0.0;
+            var spanSec = default(OrchestrationSec);
             // A count reads no delay, so it opens no frame and measures no span.
             if (walk.Into != null)
             {
@@ -3292,9 +3285,9 @@ namespace Velvet
                     childLabelChanged: label != null, frame, claimSec, fromClasses, toClasses, element,
                     _ctx.StyleAnimationScheduler, claimWaitSec);
                 spanSec = reportsEnd && entryIndex >= 0 && exitTransition != null
-                    ? MotionPlaySpan.HeldBy(exitTransition, fromClasses, toClasses,
-                        _ctx.StyleAnimationScheduler.SlotContext(element, fromClasses, toClasses))
-                    : 0.0;
+                    ? MotionOrchestrationWait.HeldSec(exitTransition, fromClasses, toClasses, element,
+                        _ctx.StyleAnimationScheduler)
+                    : default;
             }
             own = new OwnExit
             {
@@ -3527,8 +3520,8 @@ namespace Velvet
                         // cancelled (the key is re-added before it finishes) the element must return to that resting
                         // variant rather than be left without it (interrupt handling).
                         _ctx.StyleAnimationScheduler.PlayExit(exitTarget, exitTransition, exitWait.CompleteAnchor,
-                            restoreFromOnCancel: variantExit != null, additionalDelaySec: staggerSec + anchorStart.Sec,
-                            onSwap: onExitSwap, waitSec: anchorStart.WaitSec);
+                            restoreFromOnCancel: variantExit != null, additionalDelaySec: staggerSec + anchorStart.Start.Sec,
+                            onSwap: onExitSwap, waitSec: anchorStart.Start.WaitSec);
                     }
                     if (landsAfterExit != null)
                     {
@@ -3590,8 +3583,8 @@ namespace Velvet
                     exit.Config.ExitToClasses)
                 : null;
             _ctx.StyleAnimationScheduler.PlayExit(element, exit.Config, () => wait.CompleteDescendant(element),
-                restoreFromOnCancel: exit.RestoresResting, additionalDelaySec: staggerSec + exit.DelaySec,
-                waitSec: exit.WaitSec,
+                restoreFromOnCancel: exit.RestoresResting, additionalDelaySec: staggerSec + exit.Start.Sec,
+                waitSec: exit.Start.WaitSec,
                 onSwap: onExitSwap);
             if (!landsBeforeExit)
             {
@@ -3744,7 +3737,8 @@ namespace Velvet
                 Position = pass.Position,
                 State = pass.State,
                 SuppressInitial = pass.State.InitialBlocked.Contains(key),
-                AnchorEnterDelaySec = pass.Presence.StaggerDelaySec(pass.Tally.VisualIndex, pass.NewKeyed.Count),
+                AnchorEnterDelaySec = OrchestrationSec.Of(
+                    pass.Presence.StaggerDelaySec(pass.Tally.VisualIndex, pass.NewKeyed.Count)),
             };
         }
 
@@ -3963,7 +3957,7 @@ namespace Velvet
             VisualElement anchor,
             VisualElement? motionElement,
             PresenceReturn returning,
-            float playDelaySec)
+            OrchestrationSec playDelaySec)
         {
             if (ResolveEnterTransition(motion) != null)
             {
@@ -4010,13 +4004,6 @@ namespace Velvet
             }
         }
 
-        // What StyleAnimationScheduler is handed, rather than the user's own delegate: a play whose
-        // duration is zero — StyleTransitionConfig.None is one — completes inside the Play* call that
-        // starts it (StyleAnimationScheduler.ValidateDuration), and a presence's enter dispatch makes that call as the
-        // pass applies.
-        internal static Action? ContainedEnterComplete(MotionNode motion)
-            => motion.OnEnterComplete == null ? null : () => InvokeEnterComplete(motion);
-
         // A variant Motion (carrying variants and an animate label, its own or inherited) manages its resting state
         // through variant classes: variants[animate] is applied at mount and restored by CancelExit on an
         // exit-cancel. So it only ever plays a VARIANT enter (when an initial label resolves) and must NOT fall through to the classic
@@ -4035,7 +4022,7 @@ namespace Velvet
             VisualElement anchor,
             VisualElement? motionElement,
             PresenceReturn returning,
-            float staggerDelaySec)
+            OrchestrationSec staggerDelaySec)
         {
             // Resolved as FiberNodeFactory.ResolveMountEnter resolves them, so an anchor inheriting its labels from
             // the Motion above the presence is a variant Motion here too.
@@ -4054,13 +4041,14 @@ namespace Velvet
                 // and with it the onSwap that would write the swap's held inline values, so they land first.
                 // Resolved here rather than in the commit, while the Motion context that decides it is on the stack.
                 var playback = MotionVariantResolver.PlaybackForChildren(motion, stack.Get(MotionContext.Playback));
+                var completion = _ctx.EnterCompletion(motion, pass.BoundaryFiber);
                 _ctx.HostCommit.WritePresence(pass.BoundaryFiber, motionElement!, () =>
                 {
                     _patcher.LandInlineHold(motionElement!);
                     var onSwap = _patcher.HoldInlineForEnter(motionElement!, motion.ClassNames, fromClasses!,
                         enterTransition);
                     _ctx.StyleAnimationScheduler.PlayVariantEnter(motionElement, fromClasses, toClasses,
-                        enterTransition, ContainedEnterComplete(motion), staggerDelaySec, onSwap,
+                        enterTransition, completion, staggerDelaySec, onSwap,
                         playback: playback);
                 });
             }
@@ -4073,6 +4061,7 @@ namespace Velvet
             {
                 // As for the variant enter above; of the classic enters, only a timed tween cancels it.
                 var target = ClassicTarget(anchor, motionElement);
+                var completion = _ctx.EnterCompletion(motion, pass.BoundaryFiber);
                 _ctx.HostCommit.WritePresence(pass.BoundaryFiber, target, () =>
                 {
                     if (motion.Transition != null && StyleAnimationScheduler.TweensOnSwap(motion.Transition))
@@ -4080,7 +4069,7 @@ namespace Velvet
                         _patcher.LandInlineHold(target);
                     }
                     _ctx.StyleAnimationScheduler.PlayEnter(target, motion.Transition,
-                        ContainedEnterComplete(motion), staggerDelaySec, fromShown: returning.Interrupted,
+                        completion, staggerDelaySec, fromShown: returning.Interrupted,
                         shown: returning.Shown);
                 });
             }
@@ -4273,7 +4262,7 @@ namespace Velvet
 
             // How long the anchor's own enter waits: its stagger slot, or the end of its children's plays where it
             // waits for them.
-            internal float PlayDelaySec { get; init; }
+            internal OrchestrationSec PlayDelaySec { get; init; }
         }
 
         // The restore RestorePinnedReentry queued, and the ghost it is for.
@@ -4292,7 +4281,7 @@ namespace Velvet
             internal WalkPosition Position { get; init; }
             internal ReconcilerContext.PresenceBoundaryState? State { get; init; }
             internal bool SuppressInitial { get; init; }
-            internal float AnchorEnterDelaySec { get; init; }
+            internal OrchestrationSec AnchorEnterDelaySec { get; init; }
 
             // The key is leaving: a presence expanding inside its subtree reads that as its enclosing child
             // not being present.

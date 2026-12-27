@@ -408,20 +408,12 @@ namespace Velvet
                     }
                     else
                     {
-                        // A play with nothing to animate completes inside the call, for a render that may be given up.
+                        var startSec = MotionOrchestrationWait.PlayStartSec(childOrchestration, enter.DelaySec);
+                        var playback = MotionVariantResolver.PlaybackForChildren(motionNode,
+                            _ctx.ComponentContextStack.Get(MotionContext.Playback));
                         var owner = _ctx.FiberStack.Current;
-                        Action? enterComplete = motionNode.OnEnterComplete == null
-                            ? null
-                            : () => _ctx.CompleteEnterAfterThePass(motionNode, owner);
-                        var onSwap = _patcher.HoldInlineForEnter(element, motionNode.ClassNames,
-                            enter.From!, enter.Transition!);
-                        _ctx.StyleAnimationScheduler.PlayVariantEnter(element, enter.From, enter.To,
-                            enter.Transition!, enterComplete,
-                            MotionOrchestrationWait.PlayStartSec(childOrchestration, enter.DelaySec), onSwap,
-                            playback: MotionVariantResolver.PlaybackForChildren(motionNode,
-                                _ctx.ComponentContextStack.Get(MotionContext.Playback)),
-                            waitSec: enter.WaitSec + MotionOrchestrationWait.PlayStartSec(childOrchestration, enter.DelaySec)
-                                - enter.DelaySec);
+                        if (startSec.IsKnown) PlayMountEnter(element, motionNode, enter, startSec, playback, owner);
+                        else PlayMountEnterOnceMeasured(element, motionNode, enter, startSec, playback, owner);
                     }
                 }
                 else if (motionNode.Initial != null && motionNode.Animate != null)
@@ -450,6 +442,27 @@ namespace Velvet
             var stackingClasses = _patcher.ResolveStackingClasses(element, appliedClasses);
             return FiberZLayerCoordinator.OnCreated(_ctx, outer, element, appliedClasses, stackingClasses,
                 motionNode.Props?.Anchored != null);
+        }
+
+        private void PlayMountEnter(VisualElement element, MotionNode motionNode, in MountEnter enter,
+            OrchestrationSec startSec, MotionPlayback? playback, ComponentFiber? owner)
+        {
+            var onSwap = _patcher.HoldInlineForEnter(element, motionNode.ClassNames, enter.From!, enter.Transition!);
+            float delaySec = startSec;
+            _ctx.StyleAnimationScheduler.PlayVariantEnter(element, enter.From, enter.To, enter.Transition!,
+                _ctx.EnterCompletion(motionNode, owner), delaySec, onSwap, playback: playback,
+                waitSec: enter.WaitSec + delaySec - enter.DelaySec);
+        }
+
+        // Behind the measurements the frames above have recorded, and ahead of the op that puts the element in the tree.
+        private void PlayMountEnterOnceMeasured(VisualElement element, MotionNode motionNode, MountEnter enter,
+            OrchestrationSec startSec, MotionPlayback? playback, ComponentFiber? owner)
+        {
+            var serial = _ctx.CleanupSerial;
+            ChildListWrites.BeforeTheOps(() =>
+            {
+                if (!_ctx.CleanedSince(element, serial)) PlayMountEnter(element, motionNode, enter, startSec, playback, owner);
+            });
         }
 
         // Behind the teardowns the walk recorded ahead of this creation, so a member leaving in the same render has left
@@ -489,7 +502,7 @@ namespace Velvet
                 MotionVariantResolver.LabelForChildren(motionNode, motionAmbient), out var from, out var to,
                 out var transition);
             var claims = MotionVariantResolver.IsVariantChild(motionNode) && ambient != null;
-            var delaySec = claims ? ambient!.ClaimNextChildDelaySec() : 0f;
+            var delaySec = claims ? ambient!.ClaimNextChildDelaySec() : default;
             if (ReferenceEquals(motionNode, _ctx.PresenceAnchorMotion))
             {
                 delaySec += _ctx.PresenceAnchorEnterDelaySec;
@@ -497,7 +510,7 @@ namespace Velvet
             return new MountEnter
             {
                 From = from, To = to, Transition = transition, InitialLabel = initialLabel, Ambient = ambient,
-                Resolved = resolved, DelaySec = delaySec, WaitSec = claims ? ambient!.WaitSec : 0f,
+                Resolved = resolved, DelaySec = delaySec, WaitSec = claims ? ambient!.WaitSec : default,
             };
         }
 
@@ -547,9 +560,9 @@ namespace Velvet
             internal string? InitialLabel { get; init; }
             internal MotionOrchestrationFrame? Ambient { get; init; }
             internal bool Resolved { get; init; }
-            internal float DelaySec { get; init; }
+            internal OrchestrationSec DelaySec { get; init; }
             // The part of DelaySec a wait above makes up (MotionOrchestrationFrame.WaitSec).
-            internal float WaitSec { get; init; }
+            internal OrchestrationSec WaitSec { get; init; }
         }
 
         // Exit plays only when an AnimatePresence removal defers the unmount, so it is inert outside one.

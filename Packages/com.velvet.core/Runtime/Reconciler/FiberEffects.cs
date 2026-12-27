@@ -186,8 +186,7 @@ namespace Velvet
                 if (stranded) CommitLayoutBatch(ctx, null, s_noRoots);
                 else if (!FlushCaptures(ctx)) break;
             }
-            // Completions a pass left until its refs attach (Reconciler.FinishTopLevelPass): an enter that
-            // played nothing completes here, an exit stages for the passive flush.
+            // The completions a pass left to its commit (Reconciler.FinishPass).
             ctx.RunPendingCompletions();
             // What is left undelivered is held by a parked pass or names a boundary that is gone, which nothing
             // delivers.
