@@ -188,12 +188,12 @@ namespace Velvet
         // Names whose utilities Tailwind writes with no theme variable, which a namespace's `initial` therefore leaves.
         // Fixed ones ignore a variable of their name; the others read it first.
         internal static bool IsStaticName(string ns, string name)
-            => IsFixedName(ns, name) || ns switch
+            => ns switch
             {
                 "leading-" or "blur-" or "animate-" => name == "none",
                 "radius-" => name is "none" or "full",
                 "aspect-" => name is "auto" or "square",
-                _ => false,
+                _ => IsFixedName(ns, name),
             };
 
         private static bool IsFixedName(string ns, string name) => ns switch
