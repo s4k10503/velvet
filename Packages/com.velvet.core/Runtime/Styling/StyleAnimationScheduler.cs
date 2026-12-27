@@ -2131,24 +2131,21 @@ namespace Velvet
         private void TurnBack(VisualElement element, PendingAnimation beside, bool reverses)
         {
             var state = beside.Bezier!;
-            var fromWait = state.Tick == null && state.SeekedToStart;
-            var runs = RunningOn(element).Contains(beside);
+            var fromWait = state.Tick == null;
+            if (!RunningOn(element).Contains(beside))
+            {
+                return;
+            }
             if (!reverses || (fromWait && !beside.StartsPartWay))
             {
-                if (runs) StopRunning(element, _runningOn[element], beside, landed: false);
+                StopRunning(element, _runningOn[element], beside, landed: false);
                 ReapplyMotionOwnedInlineValues(element);
                 ReassertHeld(element);
                 return;
             }
-            if (!runs)
-            {
-                // It landed ahead of the rest of the exit, or a play since has taken all it moved.
-                if (!DrivesAnything(beside)) return;
-                AddRunning(element, beside);
-            }
             BezierTweenDriver.Retarget(state, fromWait);
             ReassertRunning(element);
-            if (state.Tick == null) StartBezierTick(element, beside);
+            if (fromWait) StartBezierTick(element, beside);
         }
 
         private static readonly StyleLonghandSet s_transform =

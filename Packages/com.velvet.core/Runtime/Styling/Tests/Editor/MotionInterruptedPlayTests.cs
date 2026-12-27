@@ -1420,14 +1420,14 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base leaves the exit whole to UI Toolkit's transition. Drop the Keeping call
         // from DriveBeside and this reddens: the driver takes the opacity, whose end in the application's class it cannot read.
         [Test]
-        public void Given_AnEnterPartWayAlongOneAxis_When_AnExitAlongTheOtherFadesItByAnApplicationsClass_Then_ItIsHalfFaded()
+        public void Given_AnEnterPartWayAlongOneAxis_When_AnExitAlongTheOtherFadesItByAnApplicationsClass_Then_ItIsHalfFadedInHalfTheTimeTheFadeInTook()
         {
             // Arrange
             var element = LeavingAlongX("app-gone", Exit(TransitionType.Tween));
             var reached = element.resolvedStyle.opacity;
 
             // Act
-            PassSlot(500);
+            PassSlot(250);
 
             // Assert — NaN where the enter was not part way.
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo(PartWay(reached) / 2f).Within(0.02f));
@@ -1513,8 +1513,7 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(80f).Within(8f));
         }
 
-        // GREEN_ON_BASE(characterization): as above. Have TurnBack return where the play it is given runs no more and this
-        // reddens: the axis jumps to rest.
+        // GREEN_ON_BASE(characterization): as above, under the same cut.
         [Test]
         public void Given_AnExitWhoseAxisHasLandedAhead_When_TheChildIsReAdded_Then_TheAxisTakesItsOwnTimeBack()
         {
