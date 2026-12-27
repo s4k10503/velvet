@@ -33,8 +33,8 @@ namespace Velvet
         }
 
         // Ranges other code's rows were caught up with one at a time can overlap (FiberCommitWork.CatchUpWithTarget), and
-        // there the total of the ranges ending at or ahead of start is not what each removal in turn takes from it. Nor is
-        // it for a start inside a range.
+        // there the total of the ranges ending at or ahead of start can differ from what each removal in turn takes. A
+        // start inside a range can lose rows to a range behind that one, which has moved up by the time it leaves.
         internal int RowsAhead(int start)
         {
             var ahead = EndingAtOrBefore(start);
