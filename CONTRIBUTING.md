@@ -2032,5 +2032,6 @@ docs/build.py                     # → docs/_site/index.html
 ```
 
 For a non-default editor install, set `UnityEditorContents` (see `docs/build.py`). The
-**Docs** workflow publishes the site to GitHub Pages on release (it needs the Unity license secret;
+**Docs** workflow publishes the site to GitHub Pages on a push to `main` that touches what the site
+renders (it needs the Unity license secret;
 verify its editor-image tag and managed-assembly path on the first run).
