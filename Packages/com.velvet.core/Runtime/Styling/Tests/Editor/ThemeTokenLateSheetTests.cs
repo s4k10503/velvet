@@ -78,6 +78,8 @@ namespace Velvet.Tests
 
         private string Shown(VisualElement leaf, string property) => property switch
         {
+            "gap" => _mounted.Root.Reconciler.Context.GapManipulators.ContainsKey(leaf) ? "drawn" : "none",
+            "background" => leaf.resolvedStyle.backgroundColor == Color.red ? "red" : "other",
             "ring" => RingOverlay.TryGet(leaf) == null ? "none" : "drawn",
             "shadow" => _mounted.Root.Reconciler.Context.ShadowBindings.ContainsKey(leaf) ? "drawn" : "none",
             "border" => leaf.resolvedStyle.borderLeftWidth.ToString(),
@@ -220,6 +222,141 @@ namespace Velvet.Tests
 
             // Assert — the padding says the render reached the element.
             Assert.That(leaf.resolvedStyle.paddingLeft == 24f ? leaf.resolvedStyle.borderLeftWidth : float.NaN, Is.Zero);
+        }
+
+        [Test]
+        public void Given_ASheetThePollHasFound_When_ARenderChangesTheClassListBeforeTheNextTick_Then_TheClassesLeftReadTheKey()
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderSwitchable, key: "switchable"));
+            var leaf = _window.rootVisualElement.Q<VisualElement>("leaf");
+            Settle();
+            Attach("--color-2: #ff0000;");
+            ForcePanelUpdate(leaf.panel);
+            System.Threading.Thread.Sleep(110);
+            EditorPanelTestHelpers.DriveSchedulerOnce(leaf.panel);
+
+            // Act
+            s_setClass.Invoke("border-2 p-6");
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Settle();
+
+            // Assert — the padding says the render reached the element.
+            Assert.That(leaf.resolvedStyle.paddingLeft == 24f ? leaf.resolvedStyle.borderLeftWidth : float.NaN, Is.Zero);
+        }
+
+        [Test]
+        public void Given_ASheetARenderFoundBeforeItsStylesRan_When_TheyHaveRun_Then_TheElementShowsTheKeysValue()
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderSwitchable, key: "switchable"));
+            var leaf = _window.rootVisualElement.Q<VisualElement>("leaf");
+            Settle();
+            Attach("--color-center: #ff0000;");
+            s_setClass.Invoke("text-center p-6");
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            Settle();
+
+            // Assert
+            Assert.That(Shown(leaf, "colour"), Is.EqualTo("red"));
+        }
+
+        [Test]
+        public void Given_AMountedColourClass_When_ItsKeyIsEditedToAnotherColour_Then_TheElementTakesIt()
+        {
+            // Arrange
+            Attach("--color-center: #0000ff;");
+            var leaf = Mount("text-center");
+            Settle();
+
+            // Act
+            Sheet("--color-center: #ff0000;");
+            Settle();
+
+            // Assert
+            Assert.That(Shown(leaf, "colour"), Is.EqualTo("red"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base binds a class a new key makes, important or not, to a mounted element.
+        [TestCase("bg-brandtest")]
+        [TestCase("!bg-brandtest")]
+        public void Given_AMountedClassNothingDefines_When_ASheetDeclaringItsKeyIsAttached_Then_TheElementShowsIt(string className)
+        {
+            // Arrange
+            var leaf = Mount(className);
+            Settle();
+
+            // Act
+            Attach("--color-brandtest: #ff0000;");
+            Settle();
+
+            // Assert
+            Assert.That(Shown(leaf, "background"), Is.EqualTo("red"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base binds a list's theme classes again and runs none of the passes its mount leaves out.
+        [TestCase("p-4 gap-4", "gap", "--spacing: 3px;")]
+        [TestCase("p-4 shadow-md", "shadow", "--spacing: 3px;")]
+        public void Given_AClassAVirtualListDoesNotDraw_When_ASheetDeclaringAKeyIsAttached_Then_TheListStillDoesNotDrawIt(
+            string className, string property, string declaration)
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.VirtualList(new[] { "a", "b" }, item => item, 10f,
+                item => V.Div(name: item), className: className, name: "leaf"));
+            var list = _window.rootVisualElement.Q<ScrollView>();
+            Settle();
+
+            // Act
+            Attach(declaration);
+            Settle();
+
+            // Assert — the padding says the sheet reached the list.
+            Assert.That(list.resolvedStyle.paddingLeft == 12f ? Shown(list, property) : "not reached", Is.EqualTo("none"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base binds a payload again without taking the manipulator holding its state off.
+        [TestCase("", "focus:p-4", "leaf")]
+        [TestCase("has-[:focus]:p-4", "", "parent")]
+        [TestCase("[&>*]:focus:p-4", "", "leaf")]
+        public void Given_AFocusedElementsVariant_When_ASheetGivesItsClassAnotherMeaning_Then_TheElementShowsThatMeaning(
+            string parentClass, string className, string shownBy)
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "parent", className: parentClass,
+                children: new VNode?[] { V.Button(name: "leaf", className: className) }));
+            _window.rootVisualElement.Q<Button>("leaf").Focus();
+            Settle();
+            var shown = _window.rootVisualElement.Q<VisualElement>(shownBy);
+            var lit = Shown(shown, "padding");
+
+            // Act
+            Attach("--spacing: 3px;");
+            Settle();
+
+            // Assert
+            Assert.That(lit == "16" ? Shown(shown, "padding") : "before: " + lit, Is.EqualTo("12"));
+        }
+
+        [Test]
+        public void Given_ATransitionAThemedMountHasPlayed_When_AMountWithoutTheThemePlaysIt_Then_ItsPoseIsTheDefaultThemes()
+        {
+            // Arrange
+            var transition = new StyleTransitionConfig { DurationSec = 0.3f, EnterFromClass = "p-13 pt-2", EnterToClass = "p-0" };
+            VNode Playing() => V.AnimatePresence(children: new VNode[] { V.Motion(key: "m", name: "m", transition: transition) });
+            var (themed, plain) = (new VisualElement(), new VisualElement());
+            _window.rootVisualElement.Add(themed);
+            _window.rootVisualElement.Add(plain);
+            themed.styleSheets.Add(Sheet("--spacing: 3px;"));
+            _mounted = V.Mount(themed, Playing());
+
+            // Act
+            using var second = V.Mount(plain, Playing());
+            ForcePanelUpdate(plain.panel);
+
+            // Assert
+            Assert.That(plain.Q<VisualElement>("m").resolvedStyle.paddingTop, Is.EqualTo(8f));
         }
 
         [Test]

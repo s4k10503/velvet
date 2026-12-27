@@ -538,7 +538,12 @@ namespace Velvet
         }
 
         // The length of the variants in front of a payload: up to and including the last ':' outside brackets.
-        internal static int VariantsLength(ReadOnlySpan<char> core)
+        internal static int VariantsLength(ReadOnlySpan<char> core) => VariantsLength(core, false);
+
+        // The length of the outermost variant and its ':', 0 where core has none.
+        internal static int OuterVariantLength(ReadOnlySpan<char> core) => VariantsLength(core, true);
+
+        private static int VariantsLength(ReadOnlySpan<char> core, bool outermost)
         {
             var depth = 0;
             var length = 0;
@@ -555,6 +560,10 @@ namespace Velvet
                 else if (core[i] == ':' && depth == 0)
                 {
                     length = i + 1;
+                    if (outermost)
+                    {
+                        break;
+                    }
                 }
             }
             return length;

@@ -288,14 +288,14 @@ namespace Velvet
         }
 
         // Brings every element whose classes a theme variable can reach to the sheets ctx reads now.
-        private static void Reread(ReconcilerContext ctx, bool rebind)
+        private static void Reread(ReconcilerContext ctx)
         {
             var patcher = new FiberNodePatcher(ctx);
             var elements = new VisualElement[ctx.ThemedClasses.Count];
             ctx.ThemedClasses.Keys.CopyTo(elements, 0);
             foreach (var element in elements)
             {
-                patcher.FollowTheme(element, rebind);
+                patcher.FollowTheme(element);
             }
         }
 
@@ -386,11 +386,6 @@ namespace Velvet
                 // A pass nested in a pass of the same mount reads what the outer one did.
                 var held = ctx.ThemeScope;
                 s_current = held == null || (reread && !ReferenceEquals(held, restore.Scope)) ? Refresh(ctx) : held;
-                // Ahead of the pass, which diffs each class list against the one it last wrote.
-                if (held != null && !ReferenceEquals(held, s_current) && !ChildListWrites.IsRecording)
-                {
-                    Reread(ctx, rebind: false);
-                }
             }
             return restore;
         }
@@ -425,14 +420,15 @@ namespace Velvet
             }
             var signature = SignatureAbove(ctx.ThemeRoot);
             var held = ctx.ThemeScope;
-            if (held != null && signature == held.Signature)
+            // While a pass records, the elements cannot be brought to a new scope, so the next reading finds the change.
+            if (held != null && (signature == held.Signature || ChildListWrites.IsRecording))
             {
                 return held;
             }
             return Rebuild(ctx, held, signature);
         }
 
-        // Apart from Refresh, which every pass asks: the closures below are allocated where a method holding them starts.
+        // Apart from Refresh, which every pass asks: the closure below is allocated where a method holding it starts.
         private static Scope Rebuild(ReconcilerContext ctx, Scope? held, int signature)
         {
             var weak = new WeakReference<ReconcilerContext>(ctx);
@@ -473,13 +469,9 @@ namespace Velvet
             if (held != null)
             {
                 ScopeChanged?.Invoke(ctx);
-                ctx.ThemeRoot.schedule.Execute(() =>
-                {
-                    if (weak.TryGetTarget(out var live) && live.ThemeScope != null)
-                    {
-                        Reread(live, rebind: true);
-                    }
-                });
+                // Before anything else runs under the new scope: a render diffs each class list against the one it last
+                // wrote, and only the scope that one was written under knows what to take off.
+                Reread(ctx);
             }
             return scope;
         }

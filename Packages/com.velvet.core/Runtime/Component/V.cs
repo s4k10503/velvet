@@ -3380,7 +3380,7 @@ namespace Velvet
 
         // What a factory hands its node: a render's output outlives the theme it ran under, so the reconciler decides
         // (StyleThemeTokens.Decide).
-        private static string[] NodeClassNames(string? classNames)
+        internal static string[] NodeClassNames(string? classNames)
             => string.IsNullOrEmpty(classNames) ? EmptyClassNames : s_classNameCache.Parse(classNames);
 
         /// <summary>The class list of <paramref name="classNames"/> under the theme scope in progress.</summary>

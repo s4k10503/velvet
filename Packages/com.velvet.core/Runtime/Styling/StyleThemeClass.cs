@@ -163,12 +163,33 @@ namespace Velvet
         // removes, which the custom-property pass owns rather than the class list.
         internal static bool OwnsPlainToken(string core) => Normalize(core) != null || IsClearedBundled(core);
 
-        // The classes of written that stand in next too and mean the same in both scopes; written itself where all do.
+        // The classes of written that stand in next too and mean the same in both scopes; written itself where all do. A
+        // variant that does not stays with a payload that writes nothing, so the manipulator that holds its state (the
+        // element is focused) is there when next gives it one again.
         internal static string[] KeptAcross(string[] written, string[] next, StyleThemeTokens.Scope a, StyleThemeTokens.Scope z)
         {
-            var kept = Array.FindAll(written, token => Array.IndexOf(next, token) >= 0 && ReadsAlike(token, a, z));
-            return kept.Length == written.Length ? written : kept;
+            var kept = new List<string>(written.Length);
+            var moved = false;
+            foreach (var token in written)
+            {
+                if (Array.IndexOf(next, token) >= 0 && ReadsAlike(token, a, z))
+                {
+                    kept.Add(token);
+                    continue;
+                }
+                moved = true;
+                var core = StyleArbitraryValueResolver.StripImportant(token, out _);
+                var outer = StyleSpacingPrecedence.OuterVariantLength(core);
+                if (outer > 0)
+                {
+                    kept.Add(core.Substring(0, outer) + NoPayload);
+                }
+            }
+            return moved ? kept.ToArray() : written;
         }
+
+        // A bang with no class behind it, which StyleVariantPayload.Apply passes over.
+        private const string NoPayload = "!";
 
         private static bool ReadsAlike(string token, StyleThemeTokens.Scope a, StyleThemeTokens.Scope z)
         {

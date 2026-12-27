@@ -3291,26 +3291,22 @@ namespace Velvet
 
         // Brings element from the scope its class list was last written under to the one the mount reads now. The classes
         // whose meaning moved leave under the scope that gave them it, which alone knows what they wrote, and the list
-        // the new scope decides is written over what is left. rebind also binds the custom-property tokens again, for a
-        // call that comes after the sheets' style pass.
-        internal void FollowTheme(VisualElement element, bool rebind)
+        // the new scope decides is written over what is left.
+        internal void FollowTheme(VisualElement element)
         {
             // An earlier element's passes can have dropped this one's record.
-            if (!_ctx.ThemedClasses.TryGetValue(element, out var before) || _ctx.ThemeScope is not { } now)
+            if (!_ctx.ThemedClasses.TryGetValue(element, out var before) || _ctx.ThemeScope is not { } now
+                || ReferenceEquals(before.Scope, now))
             {
+                return;
+            }
+            if (!before.Scope.DecidesClasses && !now.DecidesClasses)
+            {
+                _ctx.ThemedClasses[element] = new StyleThemeTokens.ThemedClassList(before.Declared, before.Written, now);
                 return;
             }
             using var batch = StyleTransitionBehavior.Batch();
             using var themeScope = StyleThemeTokens.Use(_ctx, element);
-            if (ReferenceEquals(before.Scope, now))
-            {
-                if (rebind)
-                {
-                    ApplyCustomPropertyConfig(element, Array.Empty<string>());
-                    ApplyVariantManipulators(element, before.Declared);
-                }
-                return;
-            }
             var declared = _ctx.MotionNodes.TryGetValue(element, out var motion)
                 ? MotionClassesUnder(element, motion, before, now)
                 : before.Declared;
@@ -3331,15 +3327,15 @@ namespace Velvet
                     _ctx.ThemeScope = now;
                 }
             }
-            if (rebind)
-            {
-                ApplyCustomPropertyConfig(element, Array.Empty<string>());
-            }
             DiffClassList(element, kept, written);
             ApplyVariantManipulators(element, declared);
             ApplyFontLayer(element, before.Written, written);
-            RunPostChildrenClassPasses(element, before.Written, written,
-                StyleClipPathClass.WantsClipWrapper(ResolveGateClasses(element, written)));
+            // A list's ScrollView gets none of them where it is created and patched (CommitVirtualList).
+            if (!_ctx.VirtualListControllers.ContainsKey(element))
+            {
+                RunPostChildrenClassPasses(element, before.Written, written,
+                    StyleClipPathClass.WantsClipWrapper(ResolveGateClasses(element, written)));
+            }
         }
 
         // The class list a Motion's node gives under the mount's new scope, and its record of the pose. The list it was
