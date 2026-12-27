@@ -1675,8 +1675,9 @@ namespace Velvet
             // An invalid configuration (see ValidateSpringParameters) degrades exactly like an empty plan
             // below: no state is built, so the shared "land the classes, complete immediately" branch handles
             // it without a separate code path.
+            var valid = ValidateSpringParameters(stiffness, damping, mass);
             MotionSpringState? Create(MotionSpringClassParser.SpringPlan from) => Skewing(
-                ValidateSpringParameters(stiffness, damping, mass)
+                valid
                     ? MotionSpringDriver.WithOverrides(
                         MotionSpringDriver.Create(from, stiffness, damping, mass, repeat, settleSec, description,
                             perValueDefaults),
@@ -1809,7 +1810,12 @@ namespace Velvet
                 MotionSpringState? Styled(IMotionPaintLease? lease)
                     => Planned(PlanStyled(element, fromClasses, toClasses, slots, lease, resting), interrupted());
                 pending.PlanStart = () => Styled(null) is { } start ? MotionSpringDriver.Drawn(start) : null;
-                pending.PlanWaited = () => Replace(element, pending, state, Styled(paint));
+                pending.PlanWaited = () =>
+                {
+                    var next = Styled(paint);
+                    pending.LandsOnly = LandsLater(in started, next, waits: false, delaySec + additionalDelaySec + earliestSec);
+                    Replace(element, pending, state, next);
+                };
             }
             Start(element, pending, startsBehind: delaySec + additionalDelaySec + earliestSec < 0f, ScheduleStart);
         }
@@ -1976,14 +1982,14 @@ namespace Velvet
 
         // Puts next, the state a waiting play was planned, in place of the one it waited with. The paint lease goes on
         // with next, which already draws the pose the play starts from. A plan that moves nothing completes the play, a
-        // tick later for the reason Start gives.
+        // tick later for the reason Start gives, or once its delay has passed where it only lands (LandsOnly).
         private void Replace(VisualElement element, PendingAnimation pending, MotionSpringState state,
             MotionSpringState? next)
         {
             if (next == null)
             {
                 state.Repeat = default;
-                FinishNextTick(element, pending);
+                if (!pending.LandsOnly) FinishNextTick(element, pending);
                 return;
             }
             next.OnSettled = state.OnSettled;
@@ -2003,7 +2009,7 @@ namespace Velvet
             if (next == null)
             {
                 state.Repeat = default;
-                FinishNextTick(element, pending);
+                if (!pending.LandsOnly) FinishNextTick(element, pending);
                 return;
             }
             next.OnSettled = state.OnSettled;
@@ -2107,8 +2113,9 @@ namespace Velvet
             var orchestrationSec = play.OrchestrationSec;
             // A play of no duration still runs the entries that animate their values; its own curve lands at once.
             var curveSec = durationSec == 0f && StylePropertyTransition.AnyAnimates(overrides) ? 1f : durationSec;
+            var valid = ValidateBezierParameters(x1, y1, x2, y2, curveSec);
             StartDriven(in play, play.FromClasses, play.ToClasses,
-                plan => ValidateBezierParameters(x1, y1, x2, y2, curveSec)
+                plan => valid
                     ? BezierTweenDriver.WithOverrides(
                         BezierTweenDriver.Create(plan, x1, y1, x2, y2, durationSec, repeat), overrides, delaySec,
                         orchestrationSec)
@@ -2489,7 +2496,12 @@ namespace Velvet
                 BezierTweenState? Styled(IMotionPaintLease? lease)
                     => Planned(PlanStyled(element, planFrom, planTo, slots, lease, resting), interrupted());
                 pending.PlanStart = () => Styled(null) is { } start ? BezierTweenDriver.Drawn(start, 1f) : null;
-                pending.PlanWaited = () => Replace(element, pending, state, Styled(paint));
+                pending.PlanWaited = () =>
+                {
+                    var next = Styled(paint);
+                    pending.LandsOnly = LandsLater(in started, next, waits: false, startDelaySec);
+                    Replace(element, pending, state, next);
+                };
             }
             Start(element, pending, startsBehind: startDelaySec < 0f, ScheduleStart);
         }

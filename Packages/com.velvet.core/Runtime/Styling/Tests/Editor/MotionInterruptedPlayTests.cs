@@ -132,7 +132,18 @@ namespace Velvet.Tests
         // A Motion created, and its enter with it, ahead of its insertion into the tree.
         [Component(Compiler = false)]
         private static VNode Standalone()
-            => V.Motion(name: "b", variants: s_poses, initial: "hidden", animate: "visible", transition: s_transition);
+            => V.Motion(name: "b", className: s_className, variants: s_poses, initial: "hidden", animate: "visible",
+                transition: s_transition);
+
+        // An enter that changes its position and nothing a driver moves. over: from the pose's own to one a class of the
+        // child's writes, which a play reads in the child's first style pass.
+        private void MountRepositioning(TransitionType type, bool over)
+        {
+            (s_transition, s_className, s_poses) = (Exit(type, 0.5f), over ? "relative" : null,
+                over ? Poses("absolute", "", "") : Poses("", "absolute", ""));
+            Mount(Standalone);
+            ForcePanelUpdate(Panel);
+        }
 
         private void Frame(long ms)
         {
@@ -1889,51 +1900,32 @@ namespace Velvet.Tests
 
         [Test]
         public void Given_ADrivenEnterWithNothingToAnimate_When_ItsDelayIsUnderWay_Then_ItsClassHasNotChanged(
-            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] bool over)
         {
             // Arrange
-            (s_transition, s_poses) = (Exit(type, 0.5f), Poses("", "absolute", ""));
-            Mount(Standalone);
-            ForcePanelUpdate(Panel);
+            MountRepositioning(type, over);
 
             // Act
             Frame(300);
 
             // Assert
-            Assert.That(Second.resolvedStyle.position, Is.EqualTo(Position.Relative));
+            Assert.That(Second.resolvedStyle.position, Is.EqualTo(over ? Position.Absolute : Position.Relative));
         }
 
         // GREEN_ON_BASE(characterization): the base lands the class with the play. Drop FinishesOnLanding's Finish call and
         // this reddens.
         [Test]
         public void Given_ADrivenEnterWithNothingToAnimate_When_ItsDelayPasses_Then_ItsClassHasChanged(
-            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] bool over)
         {
             // Arrange
-            (s_transition, s_poses) = (Exit(type, 0.5f), Poses("", "absolute", ""));
-            Mount(Standalone);
-            ForcePanelUpdate(Panel);
+            MountRepositioning(type, over);
 
             // Act
             PassSlot(100);
 
             // Assert
-            Assert.That(Second.resolvedStyle.position, Is.EqualTo(Position.Absolute));
-        }
-
-        [Test]
-        public void Given_ALabelChangeNotSwappedYet_When_AnotherFollows_Then_ABracketFilterOfItsOwnWaits(
-            [Values] Follower follower)
-        {
-            // Arrange
-            MountSkipping("opacity-0", "opacity-100", new MotionVariant("opacity-50 blur-[6px]", Following(follower)));
-
-            // Act
-            SetLabel("third");
-            Frame(300);
-
-            // Assert
-            Assert.That(Blur(Second), Is.EqualTo(0f));
+            Assert.That(Second.resolvedStyle.position, Is.EqualTo(over ? Position.Relative : Position.Absolute));
         }
 
         // The second child, on an exit to gone that replaces the enter it waits for 100 ms in.

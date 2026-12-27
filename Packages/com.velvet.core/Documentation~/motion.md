@@ -283,7 +283,7 @@ V.Motion(key: "list", animate: label, className: "flex flex-col gap-2",
   `DurationSec` for a tween or a bezier, the time its slowest channel takes to rest for a spring
   (measured as *Repeating a play* gives), and every repeat of either (see *Repeating a play*). A
   play with no channel to animate, as when an important utility of the element's own keeps the only one
-  out, holds them for its delay, after which Framer sets a value it cannot animate. A
+  out, holds them for its delay. A
   spring's wait is measured from the pose classes at rest, so a spring that interrupts a running
   one, starting where that one stood and with its velocity, can end before or after its children
   start, where Framer's children wait for the animation itself.
