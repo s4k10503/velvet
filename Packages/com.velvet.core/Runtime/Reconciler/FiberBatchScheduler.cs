@@ -343,6 +343,17 @@ namespace Velvet
                 ? held
                 : null;
 
+        // A fiber queued already asks for no render as it takes a write of another transition. Where the two wait for
+        // different admissions, the slot's entry gives way to the fibers', which the next request of either reads.
+        internal void NoteEnrolment(ComponentFiber fiber, HookTransitionSlot slot)
+        {
+            if (_delayedEntries.TryGetValue(fiber, out var held) && _delayedEntries.TryGetValue(slot, out var known)
+                && held != known)
+            {
+                _delayedEntries.Remove(slot);
+            }
+        }
+
         private void TakeEarlier(ComponentFiber fiber, ref DelayedAdmission? earliest)
         {
             if (_delayedEntries.TryGetValue(fiber, out var held) && held.RunsAheadOf(earliest)) earliest = held;

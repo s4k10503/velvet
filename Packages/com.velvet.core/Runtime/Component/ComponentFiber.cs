@@ -703,6 +703,7 @@ namespace Velvet
             }
             slot.EnrolledFibers.Add(this);
             (EnrolledTransitionSlots ??= new List<HookTransitionSlot>()).Add(slot);
+            Reconciler?.Context.BatchScheduler.NoteEnrolment(this, slot);
         }
 
         /// <summary>
