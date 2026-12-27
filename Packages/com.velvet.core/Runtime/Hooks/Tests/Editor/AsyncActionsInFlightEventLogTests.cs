@@ -1,5 +1,7 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using Velvet.TestUtilities;
 
@@ -357,6 +359,279 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo(
                 "run:A=True,0 run:B=True,0 end:A run:A=False,0 run:B=False,1 run:C=False,1"));
         }
+
+        [Test]
+        public void Given_AnActionThatWroteAndAddedAnOptimisticEntryBeforeSuspending_When_ItEnds_Then_TheWriteReplacesTheEntry()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(Cells, "A"));
+            var a = Start(log, "A", () =>
+            {
+                s_add["A"]("x");
+                log.Setter<int>("A").Invoke(1);
+            });
+            mounted.DrainTransitionsForTest();
+
+            // Act
+            End(log, mounted, "A", a);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:A=True,0,base0+x end:A commit:A=False,1,base1"));
+        }
+
+        [Test]
+        public void Given_TwoActionsInFlightThatEachAddedAnOptimisticEntry_When_TheyEnd_Then_EntriesAndFlagsStayUntilTheLast()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(Cells, "AB"));
+            var a = Start(log, "A", () => s_add["A"]("x"),
+                () => log.Transition("A").Invoke(() => log.Setter<int>("A").Invoke(1)));
+            var b = Start(log, "B", () => s_add["B"]("y"));
+            mounted.DrainTransitionsForTest();
+
+            // Act
+            End(log, mounted, "A", a);
+            End(log, mounted, "B", b);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "commit:A=True,0,base0+x commit:B=True,0,base0+y end:A end:B commit:A=False,1,base1 commit:B=False,0,base0"));
+        }
+
+        [Test]
+        public void Given_AnEntryAnActionAddedAfterItsAwait_When_AnotherStartsBeforeTheWriteOfTheFirstRenders_Then_TheEntryStaysWithTheWriteHeld()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(Cells, "AB"));
+            var resumed = new VelvetTaskCompletionSource();
+            var gate = new VelvetTaskCompletionSource();
+            log.Transition("A").Invoke(async () =>
+            {
+                await resumed.Task.Bounded();
+                s_add["A"]("late");
+                await gate.Task.Bounded();
+                log.Transition("A").Invoke(() => log.Setter<int>("A").Invoke(1));
+            });
+            mounted.DrainTransitionsForTest();
+            resumed.TrySetResult();
+            mounted.DrainTransitionsForTest();
+
+            // Act
+            log.Add("end:A");
+            gate.TrySetResult();
+            var b = Start(log, "B");
+            mounted.DrainTransitionsForTest();
+            End(log, mounted, "B", b);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "commit:A=True,0,base0 commit:A=True,0,base0+late end:A commit:B=True,0,base0 end:B "
+                + "commit:A=False,1,base1 commit:B=False,0,base0"));
+        }
+
+        [Test]
+        public void Given_AnActionThatEndedWithAWrite_When_AnotherStartsBeforeTheWriteRenders_Then_NothingItReleasedRendersUntilTheOtherEnds()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Fragment(children: new VNode[]
+            {
+                V.Component(RunsAnEffectEachCommit, "A", key: "a"),
+                V.Component(RunsAnEffectEachCommit, "B", key: "b"),
+                V.Component(RunsAnEffectEachCommit, "C", key: "c"),
+            }));
+            var a = Start(log, "A", afterwards: () => log.Transition("A").Invoke(() => log.Setter<int>("C").Invoke(1)));
+            mounted.DrainTransitionsForTest();
+
+            // Act
+            log.Add("end:A");
+            a.TrySetResult();
+            var b = Start(log, "B");
+            mounted.DrainTransitionsForTest();
+            End(log, mounted, "B", b);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "run:A=True,0 end:A run:B=True,0 end:B run:A=False,0 run:B=False,0 run:C=False,1"));
+        }
+
+        [Component]
+        private static VNode DerivesFromADeferredValue()
+        {
+            var (urgent, _) = EventLog.UseState("U", 0);
+            var deferred = Hooks.UseDeferredValue(urgent);
+            var (previous, setPrevious) = Hooks.UseState(0);
+            var (changes, setChanges) = Hooks.UseState(0);
+            if (previous != deferred)
+            {
+                setPrevious.Invoke(deferred);
+                setChanges.Invoke(changes + 1);
+            }
+            EventLog.UseCommit("D", urgent + "," + deferred + "," + previous + "," + changes);
+            return V.Div();
+        }
+
+        // GREEN_ON_BASE(characterization): no action holds a transition's updates on the base. HookUpdate.IsTakenUpAt
+        // asking FiberWorkLoop.TakesUp of an update made in the render phase as well reddens it.
+        [Test]
+        public void Given_AnActionInFlight_When_ADeferredRenderSetsStateAsItRenders_Then_ThatRenderCommitsTheState()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Fragment(children: new VNode[]
+            {
+                V.Component(Cell, "A", key: "a"),
+                V.Component(DerivesFromADeferredValue, key: "d"),
+            }));
+            Start(log, "A");
+            mounted.DrainTransitionsForTest();
+            log.Clear();
+
+            // Act
+            log.Setter<int>("U").Invoke(1);
+            mounted.DrainTransitionsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=1,0,0,0 commit:D=1,1,1,1"));
+        }
+
+        [Component]
+        private static VNode TwoStarters()
+        {
+            var first = EventLog.UseTransition("A");
+            var second = EventLog.UseTransition("B");
+            var (value, _) = EventLog.UseState("V", 0);
+            EventLog.UseCommit("T", first + "," + second + "," + value);
+            return V.Div();
+        }
+
+        [Test]
+        public void Given_AnActionInFlightThatWroteNothing_When_AnotherStarterOfTheComponentWrites_Then_BothFlagsClearWithTheWriteAsTheActionEnds()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(TwoStarters));
+            var a = Start(log, "A");
+            mounted.DrainTransitionsForTest();
+
+            // Act
+            log.Transition("B").Invoke(() => log.Setter<int>("V").Invoke(1));
+            mounted.DrainTransitionsForTest();
+            End(log, mounted, "A", a);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "commit:T=True,False,0 commit:T=True,True,0 end:A commit:T=False,False,1"));
+        }
+
+        [Test]
+        public void Given_TwoActionsOfOneComponentInFlight_When_TheFirstWritesAfterItsAwaitAndEnds_Then_TheWriteCommitsWithBothFlagsLitUntilTheOtherEnds()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(TwoStarters));
+            var a = Start(log, "A", afterwards: () => log.Setter<int>("V").Invoke(1));
+            var b = Start(log, "B");
+            mounted.DrainTransitionsForTest();
+
+            // Act
+            End(log, mounted, "A", a);
+            End(log, mounted, "B", b);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "commit:T=True,True,0 end:A commit:T=True,True,1 end:B commit:T=False,False,1"));
+        }
+
+        [Test]
+        public void Given_AnActionInFlight_When_AnotherStartersCallbackEndsIt_Then_BothFlagsClearInOneCommit()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(TwoStarters));
+            var a = Start(log, "A");
+            mounted.DrainTransitionsForTest();
+
+            // Act
+            log.Transition("B").Invoke(() => a.TrySetResult());
+            mounted.DrainTransitionsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "commit:T=True,False,0 commit:T=True,True,0 commit:T=False,False,0"));
+        }
+
+        [Component]
+        private static VNode Holder()
+        {
+            var (value, _) = EventLog.UseState("P", 0);
+            return V.Component(Starts, value, key: "starts");
+        }
+
+        [Component]
+        private static VNode Starts(int value)
+        {
+            var pending = EventLog.UseTransition("S");
+            EventLog.UseRender("S", pending + "," + value);
+            return V.Div();
+        }
+
+        [Test]
+        public void Given_AnActionThatWroteTheParentBeforeSuspending_When_ItEnds_Then_TheChildThatStartedItRendersOnce()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(Holder));
+            var gate = Start(log, "S", () => log.Setter<int>("P").Invoke(1));
+            mounted.DrainTransitionsForTest();
+
+            // Act
+            End(log, mounted, "S", gate);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("render:S=True,0 end:S render:S=False,1"));
+        }
+
+        [Test]
+        public void Given_AnActionThatWritesTheParentOnBothSidesOfItsAwait_When_ItEnds_Then_TheLaterWriteCommitsAheadOfTheFlag()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(Holder));
+            var gate = Start(log, "S", () => log.Setter<int>("P").Invoke(1), () => log.Setter<int>("P").Invoke(2));
+            mounted.DrainTransitionsForTest();
+
+            // Act
+            End(log, mounted, "S", gate);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("render:S=True,0 end:S render:S=True,2 render:S=False,2"));
+        }
+
+        [Test]
+        public void Given_AComponentWaitingForAnActionThatNeverEnds_When_ItUnmounts_Then_NothingKeepsItWaiting()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = Mount(log, V.Component(Cells, "AB"));
+            Start(log, "A", () => log.Setter<int>("B").Invoke(1));
+            mounted.DrainTransitionsForTest();
+            var waitedBefore = Waiting();
+
+            // Act
+            log.Setter<string>("shown").Invoke("A");
+            mounted.DrainTransitionsForTest();
+
+            // Assert — one that waited for nothing beforehand reads as a count no list has
+            Assert.That(waitedBefore == 1 ? Waiting() : -1, Is.EqualTo(0));
+        }
+
+        private static int Waiting()
+            => typeof(FiberWorkLoop).GetField("s_waitingForActions", BindingFlags.Static | BindingFlags.NonPublic)
+                ?.GetValue(null) is ICollection waiting ? waiting.Count : -1;
 
         [Component]
         private static VNode StartsFromItsLayoutEffect()

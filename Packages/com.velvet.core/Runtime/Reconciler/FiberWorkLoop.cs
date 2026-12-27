@@ -202,6 +202,9 @@ namespace Velvet
         internal static bool TransitionsWaitForActions => s_asyncActionsInFlight > 0;
         private static readonly List<ComponentFiber> s_waitingForActions = new();
 
+        // How often TransitionsWaitForActions has changed.
+        internal static int TransitionHoldChanges { get; private set; }
+
         // Whether a render at renderLane takes up a state update made on updateLane.
         internal static bool TakesUp(FiberUpdatePriority renderLane, FiberUpdatePriority updateLane)
             => FiberLane.Renders(renderLane, updateLane)
@@ -233,6 +236,12 @@ namespace Velvet
             s_waitingForActions.Add(fiber);
         }
 
+        // An action that never ends would otherwise keep every component that waited for it.
+        internal static void ForgetWaitForActions(ComponentFiber unmounted)
+        {
+            if (unmounted.Lanes is { WaitsForActions: true }) s_waitingForActions.Remove(unmounted);
+        }
+
         // A transition queued before the first of the actions began waits with those queued after it.
         private static bool LeavesTheTransitionToTheActions(ComponentFiber fiber)
         {
@@ -246,6 +255,7 @@ namespace Velvet
 
         private static void ReleaseTransitions()
         {
+            TransitionHoldChanges++;
             AsyncActionsInFlight.LeaveEntriesToTheTransitionRender();
             AsyncActionsInFlight.IsPending = false;
             var waiting = s_waitingForActions.ToArray();
@@ -253,7 +263,7 @@ namespace Velvet
             foreach (var fiber in waiting)
             {
                 if (fiber.Lanes != null) fiber.Lanes.WaitsForActions = false;
-                RequestTransitionRerender(fiber);
+                RequestRenderOfTransition(fiber);
             }
         }
         // Bumped by the reset below, so an action counted in before it cannot count itself out of the new count.
@@ -262,7 +272,7 @@ namespace Velvet
         // Returns the epoch the action was counted in, which its completion hands back to CountAsyncActionOut.
         internal static int CountAsyncActionIn()
         {
-            s_asyncActionsInFlight++;
+            if (s_asyncActionsInFlight++ == 0) TransitionHoldChanges++;
             AsyncActionsInFlight.IsPending = true;
             return s_asyncActionsEpoch;
         }
@@ -905,6 +915,7 @@ namespace Velvet
             }
 
             var resumeContext = fiber.Reconciler.Context;
+            if (DiscardsAStalePass(resumeContext)) return;
             FiberWave.Open(resumeContext);
             var owed = OpenOwedSettleWindow(out var enclosingOwed);
             var pushedOnto = FiberRenderer.PushFiber(fiber);
@@ -980,7 +991,7 @@ namespace Velvet
             bool urgent = false, Reconciler? superseding = null)
         {
             if (context is not { PassSuspended: true, CompletingParkedPass: false, SharedReconcileDepth: 0 }) return;
-            var interrupts = urgent || (incoming != null && Interrupts(context, incoming));
+            var interrupts = urgent || context.ParkedPassIsStale || (incoming != null && Interrupts(context, incoming));
             if (interrupts && CanRenderAgain(context, superseding)) DiscardParkedPass(context);
             else CompleteParkedPass(context);
         }
@@ -1010,12 +1021,20 @@ namespace Velvet
             return false;
         }
 
+        private static bool DiscardsAStalePass(ReconcilerContext context)
+        {
+            if (!context.ParkedPassIsStale || !CanRenderAgain(context, superseding: null)) return false;
+            DiscardParkedPass(context);
+            return true;
+        }
+
         // Renders what is left of the parked renders without time slicing and commits their pass, ahead of another
         // render of the context. A render that cannot resume (suspended or hidden) has what it recorded committed
         // as it stands.
         internal static void CompleteParkedPass(ReconcilerContext? context)
         {
             if (context is not { PassSuspended: true, CompletingParkedPass: false, SharedReconcileDepth: 0 }) return;
+            if (DiscardsAStalePass(context)) return;
             context.CompletingParkedPass = true;
             try
             {

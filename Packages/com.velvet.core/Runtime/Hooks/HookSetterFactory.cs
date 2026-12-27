@@ -27,7 +27,7 @@ namespace Velvet
             HookUpdateQueueSlot<TState, TAction> slot, ComponentFiber fiber, TAction action)
         {
             if (fiber.IsDisposed) return;
-            if (slot.Enqueue(action, FiberWorkLoop.HookUpdateLane(fiber)))
+            if (slot.Enqueue(action, FiberWorkLoop.HookUpdateLane(fiber), fiber.IsInRenderPhase))
             {
                 FiberWorkLoop.RequestUpdateRender(fiber);
             }

@@ -1464,6 +1464,52 @@ namespace Velvet.Tests
                 "An action resumed inside a discrete handler has its updates classified as that handler's");
         }
 
+        [Test]
+        public void Given_AnAwaitingAsyncTransition_When_AClickCompletesItsAwaitedTask_Then_TheResumedWriteCommitsAheadOfTheClearedFlag()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(ClickableTransitionRender, key: "clickable"));
+            var gate = new VelvetTaskCompletionSource();
+            s_clickableGate = gate;
+            s_clickableStarter.Invoke(async () =>
+            {
+                await gate.Task.Bounded();
+                s_clickableSetValue.Invoke(static value => value + 1);
+            });
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            var shown = ShownAfterTheReleaseClickAndTheTransitions(mounted);
+
+            // Assert
+            Assert.That(shown, Is.EqualTo("True,1|False,1"));
+        }
+
+        [Test]
+        public void Given_AnAwaitingAsyncTransitionThatWroteNothing_When_AClickCompletesItsAwaitedTask_Then_TheTransitionsRenderClearsTheFlag()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(ClickableTransitionRender, key: "clickable"));
+            var gate = new VelvetTaskCompletionSource();
+            s_clickableGate = gate;
+            s_clickableStarter.Invoke(async () => await gate.Task.Bounded());
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            var shown = ShownAfterTheReleaseClickAndTheTransitions(mounted);
+
+            // Assert
+            Assert.That(shown, Is.EqualTo("True,0|False,0"));
+        }
+
+        private string ShownAfterTheReleaseClickAndTheTransitions(MountedTree mounted)
+        {
+            _root.Q<Button>("release").SimulateClick();
+            var afterTheClick = $"{s_clickableLastIsPending},{_root.Q<Label>("out").text}";
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
+            return $"{afterTheClick}|{s_clickableLastIsPending},{_root.Q<Label>("out").text}";
+        }
+
         #endregion
 
         #region Two-transition component

@@ -29,8 +29,8 @@ namespace Velvet.Tests
     /// <item>An entry added outside every scope while an async action is in flight belongs to the actions in
     /// flight, and is discarded once none is left. The count follows each action's task, and the subsystem
     /// reset puts it back to none.</item>
-    /// <item>An entry no transition owns is discarded by the component's next Transition-lane render, which a
-    /// parent pass subsuming the component does not cancel. Added outside every scope it logs a warning;
+    /// <item>An entry no transition owns is discarded by the component's next render that takes up the updates of
+    /// transitions, which a parent pass subsuming the component does not cancel. Added outside every scope it logs a warning;
     /// added in a callback run by a starter whose component has unmounted it does not.</item>
     /// <item>A remounted fiber folds none of the previous mount's entries, and their action's settle does not
     /// render it.</item>
@@ -371,30 +371,6 @@ namespace Velvet.Tests
             // Assert
             Assert.That($"{shown}|{s_hostObserved}", Is.EqualTo("base+pending|base"),
                 "An entry no transition owns shows at the next render and is discarded by the Transition-lane one");
-        }
-
-        [Test]
-        public void Given_AnAsyncActionWhoseWriteBeforeSuspendingCommits_When_ThatTransitionLaneRenderRuns_Then_TheEntryStaysUntilTheActionCompletes()
-        {
-            // Arrange
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
-            var gate = new VelvetTaskCompletionSource();
-            s_hostStartFirst.Invoke(async () =>
-            {
-                s_hostAdd.Invoke("sent");
-                s_hostSetTick.Invoke(1);
-                await gate.Task;
-            });
-
-            // Act — the delayed drain renders the component on the Transition lane with the entry still owned
-            DrainBothTiers(mounted);
-            var whilePending = s_hostObserved;
-            gate.TrySetResult();
-            DrainBothTiers(mounted);
-
-            // Assert
-            Assert.That($"{whilePending}|{s_hostObserved}", Is.EqualTo("base+sent|base"),
-                "A Transition-lane render drops only the entries no transition owns");
         }
 
         [Test]

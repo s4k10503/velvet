@@ -3961,7 +3961,7 @@ namespace Velvet
         /// <paramref name="passthroughState"/> changed and whether the action succeeded or faulted; one
         /// transition settling leaves another's entries in place. An entry added where no such transition is
         /// open, while an async action is in flight, belongs to the actions in flight together, and is discarded
-        /// by the render that follows the end of the last. An action counts from its start
+        /// by the render that takes up the updates of transitions once none is. An action counts from its start
         /// until its task completes, whether or not the component that started it is still mounted, so one
         /// awaiting a task that never completes holds every entry. A component rendered by the
         /// Transition-lane drain that lands the last work a transition queued leaves that transition's
@@ -4000,7 +4000,7 @@ namespace Velvet
             else if (fiber.OptimisticSlots[index] is HookOptimisticSlot<TState, TAction> typed)
             {
                 slot = typed;
-                if (FiberWorkLoop.IsRenderingTransitionLane)
+                if (FiberWorkLoop.IsRenderingTransitionUpdates)
                 {
                     slot.DropUnownedEntries();
                 }
@@ -4019,7 +4019,7 @@ namespace Velvet
             // for, so a request made once, when the entry was added, is dropped there.
             if (slot.HasUnownedEntry)
             {
-                FiberWorkLoop.RequestTransitionRerender(fiber);
+                FiberWorkLoop.RequestRenderOfTransition(fiber);
             }
             return (optimisticState, slot.Add);
         }

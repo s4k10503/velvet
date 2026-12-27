@@ -175,7 +175,7 @@ namespace Velvet
     {
         public TAction Action = default!;
         // Null for an entry no transition owns (FiberWorkLoop.CurrentOptimisticOwner read null), which the
-        // component's next Transition-lane render drops.
+        // component's next render that takes up the updates of transitions drops.
         public HookTransitionSlot? Owner;
         // An entry its transition settles before any render folded it is disowned rather than dropped, so the
         // render addOptimistic requested still shows it once.
@@ -374,15 +374,15 @@ namespace Velvet
             };
         }
 
-        // Leaves the entries to no owner, which the next Transition-lane render of each holder drops, and asks for that
-        // render: the one that takes up what the transitions wrote.
+        // Leaves the entries to no owner, which the render of each holder that takes up what the transitions wrote drops,
+        // and asks for that render.
         internal void LeaveEntriesToTheTransitionRender()
         {
             if (OptimisticDependents == null) return;
             foreach (var slot in OptimisticDependents)
             {
                 slot.Reown(this, null);
-                FiberWorkLoop.RequestTransitionRerender(slot.Fiber);
+                FiberWorkLoop.RequestRenderOfTransition(slot.Fiber);
             }
             OptimisticDependents.Clear();
         }
@@ -683,6 +683,11 @@ namespace Velvet
         public TState EagerState = default!;
         public bool Scheduled;
         public bool Replayed;
+        // Made by the component's own render, whose rerun is owed it.
+        public bool InRenderPhase;
+
+        internal bool IsTakenUpAt(FiberUpdatePriority renderLane)
+            => InRenderPhase ? FiberLane.Renders(renderLane, Lane) : FiberWorkLoop.TakesUp(renderLane, Lane);
 
         // The copy a rebase keeps of an update that was applied after one that was skipped. Urgent is never
         // skipped by a render, so the update is never taken back out of the state.
@@ -730,9 +735,9 @@ namespace Velvet
         }
 
         // Queues action at lane and returns whether a render has to run for it.
-        internal bool Enqueue(TAction action, FiberUpdatePriority lane)
+        internal bool Enqueue(TAction action, FiberUpdatePriority lane, bool inRenderPhase)
         {
-            var update = new HookUpdate<TState, TAction> { Action = action, Lane = lane, Scheduled = true };
+            var update = new HookUpdate<TState, TAction> { Action = action, Lane = lane, Scheduled = true, InRenderPhase = inRenderPhase };
             if (_computesAtTheCall && !HoldsScheduledUpdate())
             {
                 update.EagerState = Reducer(Value, action);
@@ -764,7 +769,7 @@ namespace Velvet
             foreach (var update in _baseQueue)
             {
                 // A replayed update is in the state already, whatever its lane.
-                if (!FiberWorkLoop.TakesUp(renderLane, update.Lane)
+                if (!update.IsTakenUpAt(renderLane)
                     || leavesHeld && !update.Replayed && update.Lane != FiberUpdatePriority.Transition)
                 {
                     if (newBaseQueue == null)
@@ -832,7 +837,7 @@ namespace Velvet
             if (updates == null) return false;
             foreach (var update in updates)
             {
-                if (update.Scheduled && !FiberWorkLoop.TakesUp(lane, update.Lane)) return true;
+                if (update.Scheduled && !update.IsTakenUpAt(lane)) return true;
             }
             return false;
         }
