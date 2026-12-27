@@ -703,18 +703,20 @@ namespace Velvet
             if (context.PendingPassiveEffectFiberSet.Add(fiber))
             {
                 context.PendingPassiveEffectFibers.Add(fiber);
-                if (ChildListWrites.Undoable) DequeueOnDiscard(context, fiber);
+                ChildListWrites.UndoablePass?.UndoPassiveEnrolment(new PassiveEnrolment(context, fiber));
             }
             ArmPassiveDrain(context);
         }
 
-        private static void DequeueOnDiscard(ReconcilerContext context, ComponentFiber fiber)
-            => ChildListWrites.OnDiscard(() =>
+        internal readonly record struct PassiveEnrolment(ReconcilerContext Context, ComponentFiber Fiber)
+        {
+            internal void Undo()
             {
-                context.PendingPassiveEffectFiberSet.Remove(fiber);
-                context.PendingPassiveEffectFibers.Remove(fiber);
-                fiber.EffectFlushScheduled = false;
-            });
+                Context.PendingPassiveEffectFiberSet.Remove(Fiber);
+                Context.PendingPassiveEffectFibers.Remove(Fiber);
+                Fiber.EffectFlushScheduled = false;
+            }
+        }
 
         // Kept out of ScheduleRunEffects, whose every call would otherwise build this closure
         // (RenderCommitAllocationTests).
