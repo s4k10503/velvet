@@ -33,7 +33,7 @@ namespace Velvet.Tests
             "DndScopeBindings", "DraggableBindings", "DroppableBindings", "DragOverlayBindings", "NoDragElements",
             "PendingZLayerRemovals", "PendingZLayerDeadReals", "PendingPoolReturns",
             "RetiredWorldSpaceHosts", "ZLayerArrangeQueue", "LayerHosts", "WorldSpaceBindings",
-            "SamePanelPortalBridges", "_portalRowFamilies", "_portalRows", "_portalRowsLeft",
+            "SamePanelPortalBridges", "_portalRowFamilies", "_portalRows", "_portalRowsLeft", "_portalRowsRead",
             "PendingPassiveCompletions", "PendingPassiveDeletions", "PassiveCleanupsHeldWhileHidden",
             "_refsDetachedWhileHidden", "ErrorsDuringRootDisposal", "VirtualListControllers", "CleanedElements",
         };

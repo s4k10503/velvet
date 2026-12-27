@@ -1543,6 +1543,7 @@ namespace Velvet
         private readonly Dictionary<VisualElement, System.IDisposable> _portalRowFamilies = new();
         private readonly HashSet<VisualElement> _portalRows = new();
         private readonly List<VisualElement> _portalRowsLeft = new();
+        private readonly List<VisualElement?> _portalRowsRead = new();
 
         // Brings the held rows in line with the rows the portals hold now. Called where a pass has placed every row.
         internal void SyncPortalRowFamilies()
@@ -1555,12 +1556,15 @@ namespace Velvet
                 var target = info.Target;
                 if (target == null || !SamePanelPortalBridges.ContainsKey(target)) continue;
 
-                foreach (var occupant in ChildListWrites.RowsOf(info.Container))
+                _portalRowsRead.Clear();
+                ChildListWrites.Rows(info.Container!, 0, int.MaxValue, _portalRowsRead);
+                foreach (var occupant in _portalRowsRead)
                 {
                     // A row FiberZLayerCoordinator relocates keeps only a placeholder in its slot.
-                    _portalRows.Add(ZLayerPlaceholders.TryGetValue(occupant, out var real) ? real : occupant);
+                    _portalRows.Add(ZLayerPlaceholders.TryGetValue(occupant!, out var real) ? real : occupant!);
                 }
             }
+            _portalRowsRead.Clear();
 
             _portalRowsLeft.Clear();
             foreach (var row in _portalRowFamilies.Keys)
