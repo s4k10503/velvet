@@ -60,13 +60,19 @@ namespace Velvet
         private readonly List<ComponentFiber> _held = new();
 
         // One registered Transition-tier callback. RegisteredIn is the PanelSchedulerCallback it was registered
-        // from, or 0 for the admission a request made outside this panel's passes waits in.
+        // from, or 0 for the admission a request made outside this panel's passes waits in. Admissions run in the order
+        // they were made.
         private sealed class DelayedAdmission
         {
             internal readonly int RegisteredIn;
+            private readonly int _order;
 
-            internal DelayedAdmission(int registeredIn) => RegisteredIn = registeredIn;
+            internal DelayedAdmission(int registeredIn, int order) => (RegisteredIn, _order) = (registeredIn, order);
+
+            internal bool RunsAheadOf(DelayedAdmission? other) => other == null || _order < other._order;
         }
+
+        private int _admissionsMade;
 
         private DelayedAdmission? _unadmitted;
         private DelayedAdmission? _admittedForNextPass;
@@ -282,7 +288,7 @@ namespace Velvet
             }
         }
 
-        // Short of the bound below, a Transition request does not join a drain the panel can run in the
+        // A Transition request that finds nothing of its transition queued does not join a drain the panel can run in the
         // scheduler pass the request was made in, so the render that asked for it — an urgent render reaching
         // UseDeferredValue, the urgent flush that re-enrols a surviving Transition lane — commits in an earlier
         // pass than the transition. Made inside a PanelSchedulerCallback that this scheduler's own panel is
@@ -291,47 +297,67 @@ namespace Velvet
         // whose pass does not hold back a registration on this one — nothing places it relative to this
         // panel's passes, so it waits one pass more: for an admission this panel's next pass runs, which
         // registers the drain for a pass after that. TransitionFrameSchedulingTests holds both.
-        // The bound: a queued fiber moves to the admission its latest request chose, so an urgent update
-        // arriving every frame would keep it moving indefinitely. Once its transition has expired
-        // (FiberLane.IsTransitionExpired) the entry stays where it is.
+        // A fiber already queued keeps its admission, and one whose transition has work queued joins the admission that
+        // work holds: a later one would let an urgent update of any of them in every frame put the transition off each
+        // time. The drain commits that urgent update ahead of the entries it takes (DrainDelayedTierWork).
         internal void ScheduleDelayed(ComponentFiber fiber)
         {
             if (fiber?.MountPoint == null) return;
-            var queued = _delayedEntries.ContainsKey(fiber);
-            if (queued && FiberLane.IsTransitionExpired(fiber)) return;
-            var admission = Host.InPassOf(_anchor) ? AdmissionForNextPass() : Unadmitted();
-            if (!queued) _delayedOrder.Add(fiber);
-            _delayedEntries[fiber] = admission;
-            MoveWithItsTransitions(fiber, admission);
+            var admission = EarliestHeldWith(fiber) ?? (Host.InPassOf(_anchor) ? AdmissionForNextPass() : Unadmitted());
+            if (_delayedEntries.TryAdd(fiber, admission)) _delayedOrder.Add(fiber);
+            else _delayedEntries[fiber] = admission;
+            BringTransitionsForward(fiber, admission);
+        }
+
+        private DelayedAdmission? EarliestHeldWith(ComponentFiber fiber)
+        {
+            _delayedEntries.TryGetValue(fiber, out var earliest);
+            TakeEarliest(fiber.TransitionSlots, ref earliest);
+            TakeEarliest(fiber.EnrolledTransitionSlots, ref earliest);
+            return earliest;
+        }
+
+        private void TakeEarliest(List<HookTransitionSlot>? slots, ref DelayedAdmission? earliest)
+        {
+            if (slots == null) return;
+            foreach (var slot in slots)
+            {
+                if (!slot.HasQueuedWork) continue;
+                TakeEarlier(slot.DeclaringFiber, ref earliest);
+                foreach (var writer in slot.EnrolledFibers!) TakeEarlier(writer, ref earliest);
+            }
+        }
+
+        private void TakeEarlier(ComponentFiber fiber, ref DelayedAdmission? earliest)
+        {
+            if (_delayedEntries.TryGetValue(fiber, out var held) && held.RunsAheadOf(earliest)) earliest = held;
         }
 
         // Everything one transition queued renders together, as React renders its lane: the writes, and the render of the
-        // declaring component that shows isPending cleared.
-        private void MoveWithItsTransitions(ComponentFiber fiber, DelayedAdmission admission)
+        // declaring component that shows isPending cleared. Two transitions queued in different passes meet where one
+        // component holds a write of both.
+        private void BringTransitionsForward(ComponentFiber fiber, DelayedAdmission admission)
         {
-            if (fiber.TransitionSlots != null)
+            BringForward(fiber.TransitionSlots, admission);
+            BringForward(fiber.EnrolledTransitionSlots, admission);
+        }
+
+        private void BringForward(List<HookTransitionSlot>? slots, DelayedAdmission admission)
+        {
+            if (slots == null) return;
+            foreach (var slot in slots)
             {
-                foreach (var slot in fiber.TransitionSlots) MoveTransition(slot, admission);
-            }
-            if (fiber.EnrolledTransitionSlots != null)
-            {
-                foreach (var slot in fiber.EnrolledTransitionSlots) MoveTransition(slot, admission);
+                if (!slot.HasQueuedWork) continue;
+                BringForward(slot.DeclaringFiber, admission);
+                foreach (var writer in slot.EnrolledFibers!) BringForward(writer, admission);
             }
         }
 
-        private void MoveTransition(HookTransitionSlot slot, DelayedAdmission admission)
+        private void BringForward(ComponentFiber fiber, DelayedAdmission admission)
         {
-            if (!slot.HasQueuedWork) return;
-            MoveQueued(slot.DeclaringFiber, admission);
-            foreach (var writer in slot.EnrolledFibers!) MoveQueued(writer, admission);
-        }
-
-        private void MoveQueued(ComponentFiber fiber, DelayedAdmission admission)
-        {
-            if (!_delayedEntries.TryGetValue(fiber, out var current) || current == admission) return;
-            if (FiberLane.IsTransitionExpired(fiber)) return;
+            if (!_delayedEntries.TryGetValue(fiber, out var held) || !admission.RunsAheadOf(held)) return;
             _delayedEntries[fiber] = admission;
-            MoveWithItsTransitions(fiber, admission);
+            BringTransitionsForward(fiber, admission);
         }
 
         internal bool WaitsOnTheDelayedTier(ComponentFiber fiber) => _delayedEntries.ContainsKey(fiber);
@@ -377,7 +403,7 @@ namespace Velvet
         {
             var current = _admittedForNextPass;
             if (current != null && current.RegisteredIn == Host.CurrentPass) return current;
-            var admission = new DelayedAdmission(Host.CurrentPass);
+            var admission = new DelayedAdmission(Host.CurrentPass, ++_admissionsMade);
             _admittedForNextPass = admission;
             Register(() => RunDelayedCallback(admission));
             return admission;
@@ -387,7 +413,7 @@ namespace Velvet
         {
             var current = _unadmitted;
             if (current != null) return current;
-            var admission = new DelayedAdmission(0);
+            var admission = new DelayedAdmission(0, ++_admissionsMade);
             _unadmitted = admission;
             Register(() => RunAdmitCallback(admission));
             return admission;
@@ -718,8 +744,7 @@ namespace Velvet
         private void DrainDelayedTierWork(DelayedAdmission? admission)
         {
             // The immediate queue is committed first rather than trusting the panel to run its callback ahead of
-            // this one. A Transition lane that pass re-enrols takes a later admission (see ScheduleDelayed), so
-            // only a drain of every admission picks it up below.
+            // this one.
             var drained = false;
             try
             {
@@ -845,9 +870,7 @@ namespace Velvet
                     if (immediateTier && HoldsOnlyDelayedTierLanes(fiber))
                     {
                         // Enrolled here rather than trusted to be, so a skipped entry is not stranded whichever
-                        // route left the fiber holding only delayed-tier lanes. ScheduleDelayed moves a fiber
-                        // waiting on an earlier admission to the one this request chooses, so the skipped work
-                        // lands in a later pass, within the bound it describes.
+                        // route left the fiber holding only delayed-tier lanes.
                         FiberWorkLoop.ScheduleFlush(fiber, fiber.LaneQueue.Min);
                         continue;
                     }

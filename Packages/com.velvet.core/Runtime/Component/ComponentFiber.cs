@@ -793,7 +793,7 @@ namespace Velvet
             UnsettleOnDiscard(TransitionSlots);
             foreach (var slot in TransitionSlots)
             {
-                SettleIfNothingOutstanding(slot);
+                if (!SettleIfNothingOutstanding(slot)) slot.RetireEntriesShownCleared();
             }
         }
 

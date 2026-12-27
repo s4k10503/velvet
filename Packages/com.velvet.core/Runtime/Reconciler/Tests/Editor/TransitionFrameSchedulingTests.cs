@@ -17,9 +17,9 @@ namespace Velvet.Tests
     /// inside a Velvet callback its own panel's scheduler is running drains on the next pass, one made anywhere
     /// else — a discrete handler's flush, another panel's callback, a call from outside every panel — on the pass
     /// after that.</item>
-    /// <item>An urgent update reaching a component whose deferred value is already queued for the coming pass
-    /// commits in that pass without the deferred value, which moves to the pass after — until its transition
-    /// has expired, after which it stays and commits.</item>
+    /// <item>An urgent update reaching a component whose deferred value or transition is already queued for the coming
+    /// pass commits in that pass without it, and what was queued commits behind it in the same pass, so an update in
+    /// every frame holds neither back.</item>
     /// <item>A request stays outside every pass after a frame callback's tick has run, and a cleared scheduler
     /// queues a fiber it held afresh.</item>
     /// <item>Requests made outside every pass share one admission, and requests made inside one callback share
@@ -49,7 +49,6 @@ namespace Velvet.Tests
         private static TransitionStarter s_start;
         private static StateUpdater<int> s_setInput;
         private static StateUpdater<int> s_setTick;
-        private static ComponentFiber s_deferredChild;
         private static StateUpdater<string> s_setGatedQuery;
         private static StateUpdater<int> s_setGatedChildTick;
         private static int s_chainRenders;
@@ -117,23 +116,23 @@ namespace Velvet.Tests
                 "The deferred value commits on the pass after the urgent render that observed its input");
         }
 
-        // GREEN_ON_BASE(characterization): the base's fixed delay already held the deferred value out of that pass.
         [Test]
-        public void Given_AnUrgentUpdateArrivingBeforeAQueuedDeferredValueDrains_When_ThatPassRuns_Then_OnlyTheUrgentValueCommits()
+        public void Given_AnUrgentUpdateArrivingBeforeAQueuedDeferredValueDrains_When_ThatPassRuns_Then_TheDeferredValueCommitsBehindIt()
         {
             // Arrange — the first pass queues the deferred value for the second, and a second urgent update
             // arrives before the second pass runs
-            using var mounted = V.Mount(_sim.rootVisualElement, V.Component(DeferredRender, key: "deferred"));
-            s_setInput.Invoke(v => v + 1);
+            var log = new EventLog();
+            using var mounted = V.Mount(_sim.rootVisualElement, log.Provide(V.Component(LoggedDeferredRender, key: "deferred")));
+            log.Setter<int>("input").Invoke(1);
             _sim.FrameUpdateMs(FrameMs);
-            s_setInput.Invoke(v => v + 1);
+            log.Setter<int>("input").Invoke(2);
+            log.Clear();
 
             // Act
             _sim.FrameUpdateMs(FrameMs);
 
             // Assert
-            Assert.That((Text("input"), Text("deferred")), Is.EqualTo(("2", "0")),
-                "The urgent render's own request waits for the pass after the one that commits it");
+            Assert.That(log.ToString(), Is.EqualTo("commit:deferred=2,0 commit:deferred=2,2"));
         }
 
         // GREEN_ON_BASE(characterization): the base's fixed delay already held the deferred value out of that pass.
@@ -334,27 +333,94 @@ namespace Velvet.Tests
                 "A later request outside a pass waits for an admission of its own, not one that already ran");
         }
 
-        // An urgent update of the component that declares the transition moves what it queued to a later pass, and the
-        // write another component holds for the transition waits with it.
         [Test]
-        public void Given_ATransitionWritingAnotherComponent_When_AnUrgentUpdateOfItsOwnerComesFirst_Then_TheWriteAndTheClearedFlagCommitTogether()
+        public void Given_ATransitionWritingAnotherComponent_When_ItsOwnerIsUpdatedEveryFrame_Then_TheWriteAndTheClearedFlagCommitTogetherOnTheSecond()
         {
-            // Arrange — the first pass renders the flag lit and queues the transition for the second
+            // Arrange
             var log = new EventLog();
             using var mounted = V.Mount(_sim.rootVisualElement, log.Provide(V.Fragment(
-                V.Component(TransitionOwnerRender, key: "owner"), V.Component(TransitionWriterRender, key: "writer"))));
-            log.Transition("D").Invoke(() => log.Setter<int>("W").Invoke(1));
-            _sim.FrameUpdateMs(FrameMs);
-            log.Setter<int>("U").Invoke(1);
+                V.Component(TransitionOwnerRender, "D", key: "d"), V.Component(TransitionWriterRender, "W", key: "w"))));
             log.Clear();
+            log.Transition("D").Invoke(() => log.Setter<int>("W").Invoke(1));
+
+            // Act
+            UpdateEveryFrame(log, "D-urgent", frames: 3);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "commit:D=True,1 frame commit:D=True,2 commit:D=False,2 commit:W=1,0 frame commit:D=False,3 frame"));
+        }
+
+        [Test]
+        public void Given_ATransitionWritingTwoComponents_When_OneOfThemIsUpdatedEveryFrame_Then_BothWritesCommitTogetherOnTheSecond()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(_sim.rootVisualElement, log.Provide(V.Fragment(
+                V.Component(TransitionOwnerRender, "D", key: "d"),
+                V.Component(TransitionWriterRender, "A", key: "a"),
+                V.Component(TransitionWriterRender, "B", key: "b"))));
+            log.Clear();
+            log.Transition("D").Invoke(() =>
+            {
+                log.Setter<int>("A").Invoke(1);
+                log.Setter<int>("B").Invoke(1);
+            });
+
+            // Act
+            UpdateEveryFrame(log, "A-urgent", frames: 3);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=True,0 commit:A=0,1 frame "
+                + "commit:A=0,2 commit:D=False,0 commit:A=1,2 commit:B=1,0 frame commit:A=1,3 frame"));
+        }
+
+        [Test]
+        public void Given_ATransitionQueuedForTheComingPass_When_ItsStarterWritesAnotherComponentBeforeThatPass_Then_BothWritesCommitInIt()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(_sim.rootVisualElement, log.Provide(V.Fragment(
+                V.Component(TransitionOwnerRender, "D", key: "d"),
+                V.Component(TransitionWriterRender, "A", key: "a"),
+                V.Component(TransitionWriterRender, "B", key: "b"))));
+            log.Transition("D").Invoke(() => log.Setter<int>("A").Invoke(1));
+            _sim.FrameUpdateMs(FrameMs);
+            log.Clear();
+            log.Transition("D").Invoke(() => log.Setter<int>("B").Invoke(1));
 
             // Act
             _sim.FrameUpdateMs(FrameMs);
-            log.Add("frame");
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=False,0 commit:A=1,0 commit:B=1,0"));
+        }
+
+        [Test]
+        public void Given_ATransitionQueuedForTheComingPass_When_AnotherWritesItsComponentAndOneBeforeThatPass_Then_BothTransitionsCommitInIt()
+        {
+            // Arrange — the second transition's own component is queued ahead of the one the first holds
+            var log = new EventLog();
+            using var mounted = V.Mount(_sim.rootVisualElement, log.Provide(V.Fragment(
+                V.Component(TransitionOwnerRender, "D", key: "d"),
+                V.Component(TransitionOwnerRender, "E", key: "e"),
+                V.Component(TransitionWriterRender, "A", key: "a"),
+                V.Component(TransitionWriterRender, "B", key: "b"))));
+            log.Transition("D").Invoke(() => log.Setter<int>("A").Invoke(1));
+            _sim.FrameUpdateMs(FrameMs);
+            log.Clear();
+            log.Transition("E").Invoke(() =>
+            {
+                log.Setter<int>("B").Invoke(1);
+                log.Setter<int>("A").Invoke(2);
+            });
+
+            // Act
             _sim.FrameUpdateMs(FrameMs);
 
             // Assert
-            Assert.That(log.ToString(), Is.EqualTo("commit:D=True,1 frame commit:D=False,1 commit:W=1"));
+            Assert.That(log.ToString(), Is.EqualTo(
+                "commit:E=True,0 commit:D=False,0 commit:E=False,0 commit:A=2,0 commit:B=1,0"));
         }
 
         // GREEN_ON_BASE(characterization): the base coalesced both requests onto one delayed callback already.
@@ -394,27 +460,21 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AParentUpdatedEveryFrameAboveADeferredChild_When_ItsTransitionExpires_Then_TheChildCommitsOnThatFrameAndNotBefore()
+        public void Given_AParentUpdatedEveryFrameAboveADeferredChild_When_AnEvenNumberOfFramesPass_Then_TheChildHasCommittedTheLatestValue()
         {
-            // Arrange — every frame the parent's urgent render hands the child a new value, which moves the
-            // child's queued deferred render to the pass after, until the transition has expired
+            // Arrange
             using var mounted = V.Mount(_sim.rootVisualElement, V.Component(DeferredParentRender, key: "parent"));
-            const int frames = 40;
-            for (var i = 0; i < frames; i++)
+
+            // Act
+            for (var i = 0; i < 4; i++)
             {
                 s_setTick.Invoke(v => v + 1);
                 _sim.FrameUpdateMs(FrameMs);
             }
-            var beforeExpiry = Text("child-a");
-            TransitionExpiry.Age(s_deferredChild, 6);
-
-            // Act
-            s_setTick.Invoke(v => v + 1);
-            _sim.FrameUpdateMs(FrameMs);
 
             // Assert
-            Assert.That((beforeExpiry, Text("child-a")), Is.EqualTo(("0", (frames + 1).ToString())),
-                "A deferred value an urgent update keeps moving stays put once its transition has expired");
+            Assert.That(Text("child-a"), Is.EqualTo("4"),
+                "Each deferred value is queued by one frame's urgent render and commits behind the next frame's");
         }
 
         // GREEN_ON_BASE(characterization): the base's next registration already committed the update.
@@ -494,6 +554,16 @@ namespace Velvet.Tests
                 "The child's own immediate entry does not commit the deferred value its parent's pass re-requested");
         }
 
+        private void UpdateEveryFrame(EventLog log, string state, int frames)
+        {
+            for (var i = 1; i <= frames; i++)
+            {
+                log.Setter<int>(state).Invoke(i);
+                _sim.FrameUpdateMs(FrameMs);
+                log.Add("frame");
+            }
+        }
+
         private string Text(string name) => _sim.rootVisualElement.Q<Label>(name).text;
 
         private MountedTree MountLanePair()
@@ -514,19 +584,29 @@ namespace Velvet.Tests
         }
 
         [Component]
-        private static VNode TransitionOwnerRender()
+        private static VNode TransitionOwnerRender(string name)
         {
-            var pending = EventLog.UseTransition("D");
-            var (urgent, _) = EventLog.UseState("U", 0);
-            EventLog.UseCommit("D", pending + "," + urgent);
+            var pending = EventLog.UseTransition(name);
+            var (urgent, _) = EventLog.UseState(name + "-urgent", 0);
+            EventLog.UseCommit(name, pending + "," + urgent);
             return V.Label();
         }
 
         [Component]
-        private static VNode TransitionWriterRender()
+        private static VNode TransitionWriterRender(string name)
         {
-            var (value, _) = EventLog.UseState("W", 0);
-            EventLog.UseCommit("W", value);
+            var (value, _) = EventLog.UseState(name, 0);
+            var (urgent, _) = EventLog.UseState(name + "-urgent", 0);
+            EventLog.UseCommit(name, value + "," + urgent);
+            return V.Label();
+        }
+
+        [Component(Compiler = false)]
+        private static VNode LoggedDeferredRender()
+        {
+            var (input, _) = EventLog.UseState("input", 0);
+            var deferred = Hooks.UseDeferredValue(input);
+            EventLog.UseCommit("deferred", input + "," + deferred);
             return V.Label();
         }
 
@@ -602,7 +682,6 @@ namespace Velvet.Tests
         [Component(Compiler = false)]
         private static VNode DeferredChildARender(int value)
         {
-            s_deferredChild = FiberAmbientStack.Current;
             var deferred = Hooks.UseDeferredValue(value);
             return V.Label(name: "child-a", text: deferred.ToString());
         }

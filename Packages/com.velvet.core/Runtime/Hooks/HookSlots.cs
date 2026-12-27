@@ -336,15 +336,22 @@ namespace Velvet
         }
 
         // True where this transition's last outstanding work is the commit of drainingFiber's Transition-lane
-        // drain, which is when the settle clears this slot. The conditions are the ones
-        // ComponentFiber.SettleIfNothingOutstanding clears on, plus that no async action is in flight, since
-        // RetireOptimisticEntries holds the entries behind one.
+        // drain, which is when the settle clears this slot, or where that commit shows the flag cleared over a write
+        // still to be made. The conditions are the ones ComponentFiber.SettleIfNothingOutstanding clears on, plus that
+        // no async action is in flight, since RetireOptimisticEntries holds the entries behind one.
         internal bool SettlesWithCommitOf(ComponentFiber drainingFiber)
             => !HasActiveOwner
                 && !IsAsyncInFlight
                 && !FiberWorkLoop.AsyncActionsInFlight.IsPending
-                && EnrolledFibers is { Count: 1 }
-                && ReferenceEquals(EnrolledFibers[0], drainingFiber);
+                && (ShownCleared
+                    || EnrolledFibers is { Count: 1 } && ReferenceEquals(EnrolledFibers[0], drainingFiber));
+
+        // The entries go with the flag, as React reverts both in the transition's lane: what is still to be written
+        // holds neither.
+        internal void RetireEntriesShownCleared()
+        {
+            if (ShownCleared) RetireOptimisticEntries();
+        }
 
         // Puts back, where the returned call runs, what a settle of this transition takes away.
         internal Action Checkpoint()

@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine.UIElements;
@@ -73,10 +75,106 @@ namespace Velvet.Tests
             });
         }
 
+        [Component]
+        private static VNode ThrowsOnceNegative(Named props)
+        {
+            var (tick, _) = EventLog.UseState(props.Name, 0);
+            if (tick < 0) throw new InvalidOperationException(props.Name);
+            EventLog.UseEffects(props.Name, new object[] { tick });
+            return V.Label(text: props.Name + tick);
+        }
+
+        [Component]
+        private static VNode LoggedFallback(Named props)
+        {
+            EventLog.UseEffects(props.Name, Array.Empty<object>());
+            return V.Label(text: props.Name);
+        }
+
+        [Component(IsErrorBoundary = true)]
+        private static VNode RowUnderItsBoundary(Named props)
+        {
+            Hooks.UseFallback(_ => V.Component(LoggedFallback, new Named("F" + props.Name)));
+            return V.Component(ThrowsOnceNegative, props);
+        }
+
+        [Component(IsErrorBoundary = true)]
+        private static VNode BoundaryAroundItsList(Named props)
+        {
+            Hooks.UseFallback(_ => V.Component(LoggedFallback, new Named("F" + props.Name)));
+            return V.VirtualList(new[] { "Ra", "Rb" }, item => item, itemHeight: 50f,
+                renderer: item => V.Component(ThrowsOnceNegative, new Named(item), key: item), overscan: 0);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ListOfThrowingRowsThenSibling(bool boundaryPerRow)
+        {
+            var (tick, _) = EventLog.UseState("P", 0);
+            EventLog.UseEffects("P", new object[] { tick });
+            return V.Div(children: new[]
+            {
+                boundaryPerRow
+                    ? V.VirtualList(new[] { "Ra", "Rb" }, item => item, itemHeight: 50f,
+                        renderer: item => V.Component(RowUnderItsBoundary, new Named(item), key: item), overscan: 0, key: "list")
+                    : V.Component(BoundaryAroundItsList, new Named("L"), key: "list"),
+                V.Component(ThrowsOnceNegative, new Named("Y"), key: "y"),
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode RowHoldingAList(Named props)
+        {
+            var (tick, _) = EventLog.UseState(props.Name, 0);
+            EventLog.UseRender(props.Name);
+            EventLog.UseEffects(props.Name, new object[] { tick });
+            return ListOf(new[] { props.Name + "a", props.Name + "b" });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ListOfListsThenSibling()
+        {
+            var (tick, _) = EventLog.UseState("P", 0);
+            EventLog.UseRender("P");
+            EventLog.UseEffects("P", new object[] { tick });
+            return V.Div(children: new[]
+            {
+                V.VirtualList(new[] { "M", "N" }, item => item, itemHeight: 50f,
+                    renderer: item => V.Component(RowHoldingAList, new Named(item), key: item), overscan: 0, key: "list"),
+                V.Component(Logged, new Named("Y"), key: "y"),
+            });
+        }
+
+        [Component]
+        private static VNode DoublesItsStateWhileRendering(Named props)
+        {
+            var (tick, _) = EventLog.UseState(props.Name, 0);
+            var (doubled, setDoubled) = Hooks.UseState(0);
+            EventLog.UseRender(props.Name, tick + "," + doubled);
+            if (doubled != tick * 2) setDoubled.Invoke(tick * 2);
+            EventLog.UseEffects(props.Name, new object[] { tick });
+            return V.Label(text: props.Name + doubled);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ListOfDoublingRowsThenSibling()
+        {
+            var (tick, _) = EventLog.UseState("P", 0);
+            EventLog.UseRender("P");
+            EventLog.UseEffects("P", new object[] { tick });
+            return V.Div(children: new[]
+            {
+                V.VirtualList(new[] { "Ra", "Rb" }, item => item, itemHeight: 50f,
+                    renderer: item => V.Component(DoublesItsStateWhileRendering, new Named(item), key: item),
+                    overscan: 0, key: "list"),
+                V.Component(Logged, new Named("Y"), key: "y"),
+            });
+        }
+
         // The rows a layout pass would have the list render, and the viewport height it would leave.
         private static void ShowRows(MountedTree mounted, float viewportHeight = 100f)
         {
-            foreach (var list in mounted.Root.Reconciler.Context.VirtualListControllers.Values)
+            var lists = mounted.Root.Reconciler.Context.VirtualListControllers;
+            foreach (var list in lists.Values.ToArray())
             {
                 list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 100f);
                 typeof(FiberVirtualListController)
@@ -169,6 +267,80 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("lay-x:a lay-x:b ins-x:P ins:P lay-x:P lay:P eff-x:P eff:P"));
+        }
+
+        [TestCase(true, "ins-x:Ra lay-x:Ra ins:FRa ins-x:Rb ins:Rb lay-x:Rb ins-x:Y ins:Y lay-x:Y ins-x:P ins:P lay-x:P "
+            + "lay:FRa lay:Rb lay:Y lay:P eff-x:Ra eff-x:Rb eff-x:Y eff-x:P eff:FRa eff:Rb eff:Y eff:P")]
+        [TestCase(false, "ins-x:Ra lay-x:Ra ins-x:Rb lay-x:Rb ins:FL ins-x:Y ins:Y lay-x:Y ins-x:P ins:P lay-x:P "
+            + "lay:FL lay:Y lay:P eff-x:Ra eff-x:Rb eff-x:Y eff-x:P eff:FL eff:Y eff:P")]
+        public void Given_AListWhoseFirstRowThrowsInItsOwnersRender_When_OneDrainRendersThem_Then_TheFallbackTakesItsPlaceInTheCommit(
+            bool boundaryPerRow, string expected)
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(),
+                log.Provide(V.Component(ListOfThrowingRowsThenSibling, boundaryPerRow)), CaughtErrors.Unlogged);
+            ShowRows(mounted);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Ra").Invoke(-1);
+            log.Setter<int>("Rb").Invoke(1);
+            log.Setter<int>("Y").Invoke(1);
+            log.Setter<int>("P").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.FlushEffectsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Given_AListOfListsBothLevelsOfWhichAreSet_When_OneDrainRendersThem_Then_TheInnerRowsRenderAndCommitInTreeOrder()
+        {
+            // Arrange — the inner lists are mounted by the first call, and show their rows from the second
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(ListOfListsThenSibling)));
+            ShowRows(mounted);
+            ShowRows(mounted);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Mb").Invoke(1);
+            log.Setter<int>("N").Invoke(1);
+            log.Setter<int>("Y").Invoke(1);
+            log.Setter<int>("P").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.FlushEffectsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "render:P render:M render:Ma render:Mb render:N render:Na render:Nb render:Y "
+                + "ins-x:Mb ins:Mb lay-x:Mb ins-x:N ins:N lay-x:N ins-x:Y ins:Y lay-x:Y ins-x:P ins:P lay-x:P "
+                + "lay:Mb lay:N lay:Y lay:P eff-x:Mb eff-x:N eff-x:Y eff-x:P eff:Mb eff:N eff:Y eff:P"));
+        }
+
+        [Test]
+        public void Given_ARowThatSetsItsStateWhileRendering_When_OneDrainRendersItWithItsOwner_Then_ItRendersAgainAtOnceAndCommitsInItsPlace()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(ListOfDoublingRowsThenSibling)));
+            ShowRows(mounted);
+            log.Clear();
+
+            // Act
+            log.Setter<int>("Ra").Invoke(1);
+            log.Setter<int>("Y").Invoke(1);
+            log.Setter<int>("P").Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.FlushEffectsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "render:P render:Ra=1,0 render:Ra=1,2 render:Rb=0,0 render:Y "
+                + "ins-x:Ra ins:Ra lay-x:Ra ins-x:Y ins:Y lay-x:Y ins-x:P ins:P lay-x:P lay:Ra lay:Y lay:P "
+                + "eff-x:Ra eff-x:Y eff-x:P eff:Ra eff:Y eff:P"));
         }
     }
 }
