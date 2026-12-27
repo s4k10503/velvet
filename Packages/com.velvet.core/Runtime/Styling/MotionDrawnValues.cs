@@ -29,7 +29,8 @@ namespace Velvet
         public List<(ArbitraryProperty Property, Color Color)>? Colors;
         public List<(ArbitraryProperty Property, LengthUnit Unit, float Value, float Velocity)>? Lengths;
 
-        public (float Value, float Velocity)? YScale => ScaleY ?? (_xScaleAlone ? null : Scale);
+        public (float Value, float Velocity)? YScale
+            => ScaleY ?? (_xScaleAlone ? null : Scale);
 
         // Takes out the axes the play leaves to another (MotionAxisShare).
         public void Leave(ArbitraryProperty? translate, ArbitraryProperty? scale)
