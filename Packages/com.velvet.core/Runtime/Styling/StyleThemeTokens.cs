@@ -145,12 +145,12 @@ namespace Velvet
 
         private static readonly ConditionalWeakTable<StyleSheet, Read> s_reads = new();
         private static Scope? s_current;
-        // The scope a pass went on with because a sheet it was read from has been edited since.
+        // The scope the pass in progress goes on with because a sheet it was read from has been edited since; null again
+        // when that pass ends, for the readers that run after the style pass.
         private static Scope? s_awaiting;
 
         // Whether the reading in progress comes between an edit of a sheet and the style pass that follows it.
-        internal static bool AwaitsStyles
-            => s_current != null && ReferenceEquals(s_current, s_awaiting) && HoldsAnEditedSheet(s_current);
+        internal static bool AwaitsStyles => s_current != null && ReferenceEquals(s_current, s_awaiting);
 
         private static VisualElement? s_element;
 
@@ -288,10 +288,6 @@ namespace Velvet
             {
                 return;
             }
-            if (ReferenceEquals(s_awaiting, ctx.ThemeScope))
-            {
-                s_awaiting = null;
-            }
             ctx.ThemeScope?.PollItem?.Pause();
             ctx.ThemeScope = null;
             if (ctx.ThemeRoot != null && s_mounts.TryGetValue(ctx.ThemeRoot, out var registered) && ReferenceEquals(registered, ctx))
@@ -368,7 +364,7 @@ namespace Velvet
         // Makes no scope the one asked until the returned handle is disposed, for a reading every mount shares.
         internal static Restore UseNone()
         {
-            var restore = new Restore(s_current, s_element);
+            var restore = new Restore(s_current, s_element, s_awaiting);
             (s_current, s_element) = (null, null);
             return restore;
         }
@@ -422,7 +418,7 @@ namespace Velvet
 
         private static Restore Enter(ReconcilerContext? ctx, bool reread)
         {
-            var restore = new Restore(s_current, s_element);
+            var restore = new Restore(s_current, s_element, s_awaiting);
             s_element = null;
             if (ctx != null)
             {
@@ -437,11 +433,13 @@ namespace Velvet
         {
             private readonly Scope? _previous;
             private readonly VisualElement? _element;
+            private readonly Scope? _awaiting;
 
-            public Restore(Scope? previous, VisualElement? element)
+            public Restore(Scope? previous, VisualElement? element, Scope? awaiting)
             {
                 _previous = previous;
                 _element = element;
+                _awaiting = awaiting;
             }
 
             public Scope? Scope => _previous;
@@ -450,6 +448,7 @@ namespace Velvet
             {
                 s_current = _previous;
                 s_element = _element;
+                s_awaiting = _awaiting;
             }
         }
 

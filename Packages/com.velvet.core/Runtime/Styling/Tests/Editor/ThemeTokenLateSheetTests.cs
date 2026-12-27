@@ -475,35 +475,44 @@ namespace Velvet.Tests
             Assert.That(lit == "2" ? Shown(leaf, property) : "before: " + lit, Is.EqualTo(expected));
         }
 
-        [TestCase("border", "0")]
-        [TestCase("border-colour", "other")]
-        public void Given_AFocusClassASheetGaveAnotherMeaningWhileLit_When_TheElementBlurs_Then_NothingOfItIsLeft(
-            string property, string expected)
+        // What a focused element shows of property once a sheet gave its border-2 the other meaning and it blurred.
+        private string ShownAfterABlur(string property)
         {
-            // Arrange
             var leaf = MountGestures("border-2");
             leaf.Focus();
             Settle();
             var lit = Shown(leaf, "border");
             Attach("--color-2: #ff0000;");
             Settle();
-
-            // Act
             leaf.Blur();
             Settle();
-
-            // Assert
-            Assert.That(lit == "2" ? Shown(leaf, property) : "before: " + lit, Is.EqualTo(expected));
+            return lit == "2" ? Shown(leaf, property) : "before: " + lit;
         }
 
-        [TestCase(false, "border", "2")]
-        [TestCase(false, "border-colour", "other")]
-        [TestCase(true, "border", "0")]
-        [TestCase(true, "border-colour", "other")]
-        public void Given_ALitFocusClassReadingAKey_When_TheSheetIsRemoved_Then_TheElementShowsTheDefaultMeaningUntilItBlurs(
-            bool blurs, string property, string expected)
+        [Test]
+        public void Given_AFocusClassASheetTurnedToAColourWhileLit_When_TheElementBlurs_Then_NoWidthIsLeft()
         {
-            // Arrange
+            // Act
+            var shown = ShownAfterABlur("border");
+
+            // Assert
+            Assert.That(shown, Is.EqualTo("0"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base never shows the colour, so it leaves none.
+        [Test]
+        public void Given_AFocusClassASheetTurnedToAColourWhileLit_When_TheElementBlurs_Then_NoColourIsLeft()
+        {
+            // Act
+            var shown = ShownAfterABlur("border-colour");
+
+            // Assert
+            Assert.That(shown, Is.EqualTo("other"));
+        }
+
+        // A focused element whose border-2 read a key until its sheet was removed; null where it did not show the colour.
+        private Button UnthemedWhileLit()
+        {
             Attach("--color-2: #ff0000;");
             var leaf = MountGestures("border-2");
             leaf.Focus();
@@ -511,16 +520,34 @@ namespace Velvet.Tests
             var lit = Shown(leaf, "border-colour");
             _window.rootVisualElement.styleSheets.Remove(AssetDatabase.LoadAssetAtPath<StyleSheet>(SheetPath));
             Settle();
+            return lit == "red" ? leaf : null;
+        }
 
+        [Test]
+        public void Given_ALitFocusClassReadingAKey_When_TheSheetIsRemoved_Then_TheElementShowsTheDefaultMeaning()
+        {
             // Act
-            if (blurs)
-            {
-                leaf.Blur();
-                Settle();
-            }
+            var leaf = UnthemedWhileLit();
 
             // Assert
-            Assert.That(lit == "red" ? Shown(leaf, property) : "before: " + lit, Is.EqualTo(expected));
+            Assert.That(leaf?.resolvedStyle.borderLeftWidth, Is.EqualTo(2f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the colour off with its sheet and never shows the width.
+        [TestCase("border", "0")]
+        [TestCase("border-colour", "other")]
+        public void Given_AFocusClassWhoseSheetWasRemovedWhileLit_When_TheElementBlurs_Then_NothingOfItIsLeft(
+            string property, string expected)
+        {
+            // Arrange
+            var leaf = UnthemedWhileLit();
+
+            // Act
+            leaf?.Blur();
+            Settle();
+
+            // Assert
+            Assert.That(leaf == null ? null : Shown(leaf, property), Is.EqualTo(expected));
         }
 
         [Test]
@@ -546,8 +573,8 @@ namespace Velvet.Tests
         [Test]
         public void Given_AnEditedSheetWhoseStylesHaveNotRun_When_ARenderGivesAnElementAClassOfItsKey_Then_ItTakesTheKeyWithoutAnError()
         {
-            // Arrange
-            Attach("--color-center: #0000ff;");
+            // Arrange — the edit leaves the sheet one colour, so what the element holds of the second is a place it lacks.
+            Attach("--unread: #00ff00; --color-center: #0000ff;");
             _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderSwitchable, key: "switchable"));
             Settle();
             Sheet("--color-center: #ff0000;");

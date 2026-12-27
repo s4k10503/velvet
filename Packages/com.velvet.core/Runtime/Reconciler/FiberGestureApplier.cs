@@ -19,7 +19,9 @@ namespace Velvet
         // exists, updates the existing one's classes when present, and removes it (clearing the tracking entry)
         // once all three class strings are empty.
         internal void ApplyGestureManipulator(VisualElement element, string? whileHoverClass, string? whileTapClass, string? whileFocusClass)
-            => Apply(element, (whileHoverClass, whileTapClass, whileFocusClass), null);
+        {
+            Apply(element, (whileHoverClass, whileTapClass, whileFocusClass), null);
+        }
 
         // Brings every gesture's classes from the scope they were written under to the one the mount reads now.
         internal void FollowTheme(StyleThemeTokens.Scope before)
