@@ -1027,11 +1027,12 @@ namespace Velvet
         private static bool SwapsAtStart(in VariantPlay play, float startDelaySec, bool waits)
             => startDelaySec > 0f && (!play.IsExit || (!waits && play.Element.panel != null));
 
-        // play, from the pose the element shows where the tween it interrupts has not swapped: the pose that one was heading
+        // play, from the pose the element shows where the one it interrupts has not swapped: the pose that one was heading
         // for, which its cancel would put on as the resting one, has not been shown.
         private VariantPlay FromPoseShown(in VariantPlay play)
         {
-            if (!play.FromShown || _pendingEnters.GetValueOrDefault(play.Element) is not { SwapAhead: true } waiting)
+            var waiting = play.FromShown ? _pendingEnters.GetValueOrDefault(play.Element) : null;
+            if (waiting is not ({ SwapAhead: true } or { SwapsAtStart: true }))
             {
                 return play;
             }

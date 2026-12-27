@@ -1165,13 +1165,12 @@ namespace Velvet
                     // A re-render inside the window before the swap: the swap still owes the held tokens.
                     kept = hold;
                 }
+                // A swap interrupting one that has not run leaves the pose that one was leaving: the other was not shown.
+                oldVariantClasses = hold.HeldTokens;
             }
 
             if (swapTransition != null && StyleAnimationScheduler.RunsOnSwap(swapTransition, extraDelaySec))
             {
-                // The pose this swap starts from, not a hold's HeldTokens: where this swap interrupts one that
-                // had not swapped, that pose was never written, and this sync writes it so the new swap starts
-                // there, as the class path's cancel restores the interrupted pose's classes.
                 var created = TryHoldInline(element, baseClasses, oldVariantClasses, next);
                 return (syncOld, created?.Applied ?? appliedNew, created?.Release);
             }

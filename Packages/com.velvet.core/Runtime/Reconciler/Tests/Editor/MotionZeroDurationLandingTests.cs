@@ -296,8 +296,8 @@ namespace Velvet.Tests
             // Act
             AdvancePast(2f);
 
-            // Assert — NaN where the play was not waiting.
-            Assert.That(before == 0f ? InlineTranslateX(box) : float.NaN, Is.EqualTo(40f));
+            // Assert — -1 where the play was not waiting.
+            Assert.That(before == 0f ? InlineTranslateX(box) : -1f, Is.EqualTo(40f));
         }
 
         [TestCase(TransitionType.Spring)]

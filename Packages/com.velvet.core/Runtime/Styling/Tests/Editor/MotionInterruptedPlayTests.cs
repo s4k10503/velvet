@@ -96,10 +96,19 @@ namespace Velvet.Tests
             };
             var parent = new Dictionary<string, MotionVariant>
             {
-                ["hidden"] = "", ["visible"] = "", ["third"] = "",
+                ["hidden"] = "", ["visible"] = "", ["third"] = "", ["fourth"] = "",
             };
             return V.Motion(variants: parent, animate: label, transition: orchestration, enterOnMount: false,
                 children: new VNode[] { V.Motion(name: "b", variants: s_poses, transition: s_transition) });
+        }
+
+        // A Motion entering from hidden to visible as it mounts, whose label then changes.
+        [Component(Compiler = false)]
+        private static VNode Entering()
+        {
+            var (label, setLabel) = Hooks.UseState("visible");
+            s_setLabel = setLabel;
+            return V.Motion(name: "b", variants: s_poses, initial: "hidden", animate: label, transition: s_transition);
         }
 
         // A Motion created, and its enter with it, ahead of its insertion into the tree.
@@ -174,19 +183,19 @@ namespace Velvet.Tests
             StyleTransitionConfig exit = null)
             => new() { ["hidden"] = hidden, ["visible"] = visible, ["gone"] = new MotionVariant(gone, exit) };
 
-        private static StyleTransitionConfig Exit(TransitionType type)
+        private static StyleTransitionConfig Exit(TransitionType type, float delaySec = 0f)
             => new()
             {
-                Type = type, DurationSec = 1f, Easing = EasingMode.Linear,
+                Type = type, DurationSec = 1f, DelaySec = delaySec, Easing = EasingMode.Linear,
                 BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
             };
 
         // A transition a driver of Velvet's runs: a Tween takes one for its second pass.
-        private static StyleTransitionConfig Driven(TransitionType type)
+        private static StyleTransitionConfig Driven(TransitionType type, float delaySec = 0f)
         {
-            var config = Exit(type);
+            var config = Exit(type, delaySec);
             return type == TransitionType.Tween
-                ? new StyleTransitionConfig { DurationSec = 1f, Easing = EasingMode.Linear, Repeat = 1f }
+                ? new StyleTransitionConfig { DurationSec = 1f, DelaySec = delaySec, Easing = EasingMode.Linear, Repeat = 1f }
                 : config;
         }
 
@@ -588,13 +597,111 @@ namespace Velvet.Tests
             Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(0f).Within(0.001f));
         }
 
-        // The child waits to tween to a pose of its own while its parent goes on to a label a driver plays.
-        private void MountSkippingALabel(TransitionType type)
+        public enum Follower { Spring, Bezier, DrivenTween, Tween }
+
+        private static StyleTransitionConfig Following(Follower follower, float delaySec = 0f) => follower switch
+        {
+            Follower.Spring => Driven(TransitionType.Spring, delaySec),
+            Follower.Bezier => Driven(TransitionType.Bezier, delaySec),
+            Follower.DrivenTween => Driven(TransitionType.Tween, delaySec),
+            _ => Exit(TransitionType.Tween, delaySec),
+        };
+
+        [Test]
+        public void Given_ALabelChangeNotSwappedYet_When_AnotherFollows_Then_ABracketValueOfTheSkippedPoseDoesNotShow(
+            [Values] Follower follower)
+        {
+            // Arrange
+            MountSkipping("opacity-0", "opacity-100 translate-x-[100px]",
+                new MotionVariant("opacity-50", Following(follower)));
+
+            // Act
+            SetLabel("third");
+            Frame(300);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.translate.x, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void Given_ALabelChangeNotSwappedYet_When_OneNamingTheOtherAxisPlays_Then_TheSkippedPosesAxisStaysAtRest(
+            [Values] Follower follower)
+        {
+            // Arrange
+            MountSkipping("opacity-0", "opacity-100 translate-x-[100px]",
+                new MotionVariant("translate-y-[20px]", Following(follower)));
+
+            // Act
+            SetLabel("third");
+            PassSlot(500);
+
+            // Assert — NaN where the play is not under way.
+            var translate = Second.resolvedStyle.translate;
+            Assert.That(translate.y > 0f ? translate.x : float.NaN, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void Given_TwoLabelChangesNotSwappedYet_When_AThirdFollows_Then_NoBracketValueOfEitherShows(
+            [Values] Follower follower)
+        {
+            // Arrange
+            MountSkipping("opacity-0", "opacity-100 translate-x-[100px]", "opacity-50 translate-x-[50px]");
+            s_poses["fourth"] = new MotionVariant("opacity-25", Following(follower));
+            SetLabel("third");
+            Frame(100);
+
+            // Act
+            SetLabel("fourth");
+            Frame(300);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.translate.x, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void Given_AMountEnterNotSwappedYet_When_ALabelChangeFollows_Then_ItWaitsAtTheInitialPosesBracketValue(
+            [Values] Follower follower)
+        {
+            // Arrange
+            s_transition = new StyleTransitionConfig { DurationSec = 1f, DelaySec = 0.5f, Easing = EasingMode.Linear };
+            s_poses = Poses("translate-x-[10px]", "translate-x-[100px]", "");
+            s_poses["third"] = new MotionVariant("translate-x-[50px]", Following(follower, delaySec: 0.5f));
+            Mount(Entering);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(100);
+
+            // Act
+            SetLabel("third");
+            Frame(300);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.translate.x, Is.EqualTo(10f).Within(0.01f));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Tween)]
+        public void Given_ADrivenLabelChangeWaiting_When_AnotherPlaysHalfWay_Then_ABracketValueNeitherNamesIsHalfWayToRest(
+            TransitionType type)
+        {
+            // Arrange
+            s_transition = Driven(type);
+            MountSkipping("opacity-0 translate-y-[10px]", "opacity-100", "opacity-50");
+
+            // Act
+            SetLabel("third");
+            PassSlot(500);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.translate.y, Is.EqualTo(5f).Within(0.2f));
+        }
+
+        // The child waits to play from hidden to visible, for a change to third to skip.
+        private void MountSkipping(string hidden, string visible, MotionVariant third)
         {
             s_poses = new Dictionary<string, MotionVariant>
             {
-                ["hidden"] = "opacity-0", ["visible"] = "opacity-100 absolute",
-                ["third"] = new MotionVariant("opacity-50", Driven(type)),
+                ["hidden"] = hidden, ["visible"] = visible, ["third"] = third,
             };
             Mount(Labelled);
             ForcePanelUpdate(Panel);
@@ -602,6 +709,9 @@ namespace Velvet.Tests
             SetLabel("visible");
             Frame(100);
         }
+
+        private void MountSkippingALabel(TransitionType type)
+            => MountSkipping("opacity-0", "opacity-100 absolute", new MotionVariant("opacity-50", Driven(type)));
 
         // GREEN_ON_BASE(characterization): the base has put the waiting change's classes on already. Drop the
         // LandWaitedPose call from PlayVariantEnter and this reddens: the pose waited at stays on.
