@@ -956,7 +956,7 @@ namespace Velvet.Tests
             // Arrange
             s_transition = Driven(enter);
             var (hidden, visible) = Travel(layer);
-            s_className = layer == Painted.Gradient ? "bg-gradient-to-r to-[#0000ff]" : null;
+            s_className = layer == Painted.Gradient ? "bg-gradient-to-r to-[#400000]" : null;
             s_poses = Poses("opacity-0 " + hidden, "opacity-100 " + visible, "opacity-0", Exit(exit));
             var undisturbed = AfterHalfAnEnter(layer, removed: false);
 
