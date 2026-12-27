@@ -121,7 +121,7 @@ namespace Velvet.Tests
         #region Park and resume
 
         [Test]
-        public void Given_ExceededBudget_When_Reconciled_Then_AtLeastOneNodeCommittedImmediately()
+        public void Given_ExceededBudget_When_Reconciled_Then_NothingIsCommittedBeforeThePassCompletes()
         {
             // Arrange
             var newChildren = BuildLabelArray(100);
@@ -130,7 +130,8 @@ namespace Velvet.Tests
             _reconciler.Reconcile(_root, Array.Empty<VNode>(), newChildren, frameBudgetMs: 0.001);
 
             // Assert
-            Assert.That(_root.childCount, Is.GreaterThan(0), "A parked diff commits at least one node before yielding");
+            Assert.That(_reconciler.HasPendingWork ? _root.childCount : -1, Is.Zero,
+                "A parked diff shows nothing until it has rendered the whole list");
         }
 
         [Test]
@@ -904,33 +905,17 @@ namespace Velvet.Tests
     }
 
     /// <summary>
-    /// Specifies that a time-sliced (Transition-lane) reconcile which enqueues a <see cref="V.Portal"/> mount
-    /// and then parks (frame budget exhausted) survives its own top-level finally draining that Portal in the
-    /// SAME pass. The drain's Portal-target resolution re-enters <c>ChildReconciler.Reconcile</c> on the SAME
-    /// instance, whose entry unconditionally discards the just-parked state as though it were stale leftovers
-    /// from a finished pass; without pinning it across that nested call, the wipe destroys the continuation
-    /// before the caller ever observes <see cref="Reconciler.HasPendingWork"/> — the remaining rows are then
-    /// silently never created (a truncated commit, no error).
-    /// <list type="bullet">
-    /// <item>An unkeyed (Indexed-path) grow that creates a Portal as its very first new row, then parks under a
-    /// tiny budget with that Portal still queued, still resumes and commits every trailing row once drained —
-    /// and the Portal's own content mounts exactly once.</item>
-    /// <item>The same shape on the keyed path (every row, including the Portal, carries a key) exercises
-    /// <c>PendingKeyedState</c> instead of <c>PendingIndexedState</c> — the entry-clear this bug is about
-    /// discards both unconditionally, regardless of which one is actually parked.</item>
-    /// </list>
+    /// Specifies a time-sliced (Transition-lane) grow whose first new row is a <see cref="V.Portal"/> and which parks
+    /// behind it, on the unkeyed and the keyed path. The Portal's target holds nothing while the pass is parked, and
+    /// once it resumes to completion the list holds each row and the target the Portal's content once.
     /// </summary>
     /// <remarks>
-    /// Registry-form <c>V.Portal(targetId:)</c> is used throughout: its target resolves at CREATE time, and its
-    /// drain-time resolution falls through to the exact same nested-Reconcile call as the layer
-    /// (<c>V.Portal(layer:)</c>) and <c>V.WorldSpace</c> arms once the target is known, so this one form
-    /// exercises the shared fix for all three.
     /// <see cref="MountedTreeTestExtensions.FlushStateWithTinyBudgetForTest"/> forces a deterministic pause after
     /// one node (the UIToolkit scheduler does not advance in EditMode), and a parked slice is driven to
     /// completion manually via <see cref="MountedTreeTestExtensions.DrainTimeSlicedReconcileForTest"/>.
     /// </remarks>
     [TestFixture]
-    internal sealed class TimeSlicedPortalDrainParkTests
+    internal sealed class TimeSlicedPortalParkTests
     {
         private VisualElement _root;
 
@@ -942,7 +927,6 @@ namespace Velvet.Tests
             RuntimeStateProbe.ClearPortalRegistry();
             ResetIndexedList();
             ResetKeyedList();
-            ResetProbeList();
         }
 
         [TearDown]
@@ -952,8 +936,9 @@ namespace Velvet.Tests
             RuntimeStateProbe.ClearPortalRegistry();
         }
 
+        // GREEN_ON_BASE(characterization): the base commits each row and the content once as well, the content ahead of the rows.
         [Test]
-        public void Given_UnkeyedGrowEnqueuesPortalThenParks_When_DrainedAfterSamePassPortalDrain_Then_ResumesAndCommitsFullList()
+        public void Given_AnUnkeyedGrowThatParksBehindAPortal_When_ItResumes_Then_EachRowAndThePortalsContentCommitOnce()
         {
             // Arrange — initial mount is empty (no Portal, no rows), so the grow below creates the Portal fresh
             // (not a patch) as the reconcile's very first Add-phase iteration.
@@ -963,26 +948,22 @@ namespace Velvet.Tests
             var fiber = s_indexedListFiber;
             Assume.That(_root.childCount, Is.EqualTo(0), "Precondition: the initial mount renders no rows");
 
-            // Act — grow to a Portal row + 40 trailing rows under a tiny budget: the very first Add iteration
-            // (the Portal) both enqueues the deferred mount AND exhausts the budget, so this SAME FlushState call
-            // parks with the Portal still queued — its own top-level finally (Reconciler.Reconcile) drains that
-            // queue before FlushState returns, re-entering ChildReconciler.Reconcile on this fiber's own instance.
+            // Act
             s_indexedTotalCount = 41;
             fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             fiber.FlushStateWithTinyBudgetForTest();
-            var parkedThroughThePortalDrain = fiber.HasPendingReconcileWorkForTest();
+            var parked = fiber.HasPendingReconcileWorkForTest();
             fiber.DrainTimeSlicedReconcileForTest();
 
-            // Assert — RED without the fix: the same-pass drain's nested Reconcile call wipes PendingIndexedState
-            // the instant it is set, so HasPendingWork already reads false when FlushState returns; the drain
-            // above is then a no-op and the list stays truncated at 1 (only the Portal placeholder) forever.
-            Assert.That((parkedThroughThePortalDrain, _root.childCount, target.childCount),
+            // Assert
+            Assert.That((parked, _root.childCount, target.childCount),
                 Is.EqualTo((true, 41, 1)),
-                "The parked pass survives the same-pass Portal drain, then resumes and commits every trailing row, with the Portal's content mounted exactly once");
+                "The parked pass goes on behind the Portal");
         }
 
+        // GREEN_ON_BASE(characterization): the base commits each row and the content once as well, the content ahead of the rows.
         [Test]
-        public void Given_KeyedGrowEnqueuesPortalThenParks_When_DrainedAfterSamePassPortalDrain_Then_ResumesAndCommitsFullList()
+        public void Given_AKeyedGrowThatParksBehindAPortal_When_ItResumes_Then_EachRowAndThePortalsContentCommitOnce()
         {
             // Arrange — same shape, but every row (including the Portal) carries a key, so the reconcile takes
             // the Keyed path and parks into PendingKeyedState instead of PendingIndexedState.
@@ -992,41 +973,35 @@ namespace Velvet.Tests
             var fiber = s_keyedListFiber;
             Assume.That(_root.childCount, Is.EqualTo(0), "Precondition: the initial mount renders no rows");
 
-            // Act — same tiny-budget grow as the unkeyed case, on the keyed path.
+            // Act
             s_keyedTotalCount = 41;
             fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             fiber.FlushStateWithTinyBudgetForTest();
-            var parkedThroughThePortalDrain = fiber.HasPendingReconcileWorkForTest();
+            var parked = fiber.HasPendingReconcileWorkForTest();
             fiber.DrainTimeSlicedReconcileForTest();
 
-            // Assert — RED without the fix: DiscardPendingKeyedState (invoked by the same entry-clear) also
-            // returns PendingKeyedState's pooled buffers to the shared pool, so the wipe is destructive twice
-            // over here; the list stays truncated at 1 (only the Portal placeholder) forever.
-            Assert.That((parkedThroughThePortalDrain, _root.childCount, target.childCount),
+            // Assert
+            Assert.That((parked, _root.childCount, target.childCount),
                 Is.EqualTo((true, 41, 1)),
-                "The parked keyed pass survives the same-pass Portal drain, then resumes and commits every trailing row, with the Portal's content mounted exactly once");
+                "The parked keyed pass goes on behind the Portal");
         }
 
         [Test]
-        public void Given_AGrowThatParksWithAPortalQueued_When_TheDrainMountsThePortal_Then_TheListsParentStillCountsAsParked()
+        public void Given_AGrowThatParksBehindAPortal_When_TheSliceEnds_Then_ThePortalsTargetIsStillEmpty()
         {
-            // Arrange — the unkeyed grow above, with the Portal's content a component that records, as the drain
-            // mounts it, whether the list's own parent still counts as one a diff is parked over.
+            // Arrange
             var target = new VisualElement();
-            FiberPortalRegistry.Register("probe-park-target", target);
-            using var mounted = V.Mount(_root, V.Component(ProbeListRender, key: "list"));
-            var fiber = s_probeListFiber;
-            s_probeParent = _root;
+            FiberPortalRegistry.Register("indexed-park-target", target);
+            using var mounted = V.Mount(_root, V.Component(IndexedListRender, key: "list"));
+            var fiber = s_indexedListFiber;
+            s_indexedTotalCount = 41;
+            fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
 
             // Act
-            s_probeTotalCount = 41;
-            fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             fiber.FlushStateWithTinyBudgetForTest();
-            var parkedThroughThePortalDrain = fiber.HasPendingReconcileWorkForTest();
-            fiber.DrainTimeSlicedReconcileForTest();
 
-            // Assert — null where nothing parked, which the expected value cannot equal.
-            Assert.That(parkedThroughThePortalDrain ? s_parentParkedWhileTheProbeMounted : null, Is.True);
+            // Assert — a count no case expects where nothing parked
+            Assert.That(fiber.HasPendingReconcileWorkForTest() ? target.childCount : -1, Is.EqualTo(0));
         }
 
         #region Indexed list component (unkeyed; Portal occupies index 0 once the count is nonzero)
@@ -1055,47 +1030,6 @@ namespace Velvet.Tests
                 }
             }
             return V.Fragment(children: children);
-        }
-
-        #endregion
-
-        #region Probe list component (the unkeyed list, its Portal's content a component reading the park)
-
-        private static int s_probeTotalCount;
-        private static ComponentFiber s_probeListFiber;
-        private static VisualElement s_probeParent;
-        private static bool? s_parentParkedWhileTheProbeMounted;
-
-        private static void ResetProbeList()
-        {
-            s_probeTotalCount = 0;
-            s_probeListFiber = null;
-            s_probeParent = null;
-            s_parentParkedWhileTheProbeMounted = null;
-        }
-
-        [Component(Compiler = false)]
-        private static VNode ProbeListRender()
-        {
-            s_probeListFiber = FiberAmbientStack.Current;
-            var total = s_probeTotalCount;
-            var children = new VNode[total];
-            if (total > 0)
-            {
-                children[0] = V.Portal("probe-park-target", children: new VNode[] { V.Component(ParkProbe) });
-                for (var i = 1; i < total; i++)
-                {
-                    children[i] = V.Label(text: $"row-{i}");
-                }
-            }
-            return V.Fragment(children: children);
-        }
-
-        [Component(Compiler = false)]
-        private static VNode ParkProbe()
-        {
-            s_parentParkedWhileTheProbeMounted ??= s_probeListFiber.Reconciler!.Context.IsParkedParent(s_probeParent);
-            return V.Label(text: "probe");
         }
 
         #endregion

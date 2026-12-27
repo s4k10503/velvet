@@ -13,7 +13,7 @@ namespace Velvet
     // already on the stack, they open none.
     //
     // While the wave records, a top-level render records into the context's pass rather than ending one of its own
-    // (Reconciler.ReconcileCatching; Reconciler.FinishTopLevelPass owns where a Portal's mount ends the pass early),
+    // (Reconciler.ReconcileCatching),
     // and a fiber's effect commit waits (FiberEffects.CommitSubtreeEffects). End
     // applies the pass once the renders are done; Commit runs the one layout batch. The opener ends its wave in a
     // finally that sits inside the one that commits it, so a throw leaves neither the pass recording nor the commit
@@ -31,14 +31,15 @@ namespace Velvet
             ctx.WaveKeepsBatchOrder = false;
             ctx.DeferDrainLayoutEffects = true;
             ctx.Pass.HoldsCaptures = true;
-            ctx.Pass.Journal.Hold();
+            ctx.Pass.Journal.Hold(ctx.NextCaughtErrorSequence);
+            ctx.ResumePass();
         }
 
         // A wave runs each fiber's insertion effects and layout cleanups, and each replaced ref's detach, as its pass
         // applies, at the fiber's or the element's turn (ChildListWrites.RecordTurnEnd, RecordRefDetach); the layout
         // commit runs what is left in tree order. The two agree only where the pass holds a turn for exactly what the
         // commit would run, each where the tree puts it, so the wave leaves all of it to the layout commit where it
-        // - applied its writes up to a Portal's or a WorldSpace's mount, whose components mount behind them;
+        // - mounted a Portal or a WorldSpace, whose children join their target behind those writes;
         // - parked a render, whose cleanups wait for the commit that completes it;
         // - resumed one, whose earlier slices left their turns to passes that have applied;
         // - rendered a component a settle owes a render, after the renders that settle followed, wherever it sits;
@@ -53,10 +54,24 @@ namespace Velvet
         // Applies the pass the wave's renders recorded into, commits the hook state they staged, routes what the
         // writes threw and refreshes the has- regions of the flushes and the mount it rendered, each step whether or not the
         // one before it threw.
-        internal static void End(ReconcilerContext ctx)
+        // A render parked in the wave leaves the pass and everything its end commits to the wave that completes it,
+        // unless force is set.
+        internal static void End(ReconcilerContext ctx, bool force = false)
         {
             ctx.WaveOpen = false;
             ctx.WaveRecords = false;
+            if (ctx.SuspendDiscardsWave)
+            {
+                ctx.SuspendDiscardsWave = false;
+                ctx.WaveHasVariantRegions.Clear();
+                FiberWorkLoop.DiscardSuspendedPass(ctx);
+                return;
+            }
+            if (!force && ctx.Pass.Recording && ctx.HasParkedRender)
+            {
+                ctx.SuspendPass();
+                return;
+            }
             try
             {
                 if (ctx.Pass.Recording) ctx.Root!.FinishWavePass();
@@ -91,13 +106,18 @@ namespace Velvet
             }
             finally
             {
-                MotionLayoutIdDriver.EndRender(ctx);
+                if (!ctx.PassSuspended) MotionLayoutIdDriver.EndRender(ctx);
             }
         }
 
         // The drag session's overlay join follows the layout effects but does not depend on them completing.
         internal static void CommitDeferred(ReconcilerContext ctx)
         {
+            if (ctx.PassSuspended)
+            {
+                ctx.DeferDrainLayoutEffects = false;
+                return;
+            }
             try
             {
                 // Ahead of the layout effects, which read the tree the wave committed.
@@ -120,7 +140,7 @@ namespace Velvet
         // wave's commit, as a flush outside a wave refreshes its own after its pass applies.
         internal static void RefreshHasVariants(ReconcilerContext? ctx, VisualElement? region)
         {
-            if (ctx is { WaveOpen: true })
+            if (ctx is { WaveOpen: true } or { PassSuspended: true })
             {
                 ctx.WaveHasVariantRegions.Add(region);
                 return;

@@ -23,13 +23,12 @@ namespace Velvet
         public static VNode Render(Props props)
         {
             var store = Hooks.UseRef(() => new DndSortableContextStore { Id = "sortable-" + s_nextId++ }).Current!;
-            store.Items = props.Items;
-            store.Strategy = props.Strategy ?? DndSortingStrategies.Rect;
-            if (props.Id != null)
-            {
-                store.Id = props.Id;
-            }
-            var value = new DndSortableContextValue(store, store.Items, store.Strategy, store.Id);
+            var strategy = props.Strategy ?? DndSortingStrategies.Rect;
+            var id = props.Id ?? store.Id;
+            // A drag under way reads the store, so it takes only what a commit shows.
+            HookCommitWrite.Use(store, (props.Items, strategy, id),
+                static (store, shown) => (store.Items, store.Strategy, store.Id) = shown);
+            var value = new DndSortableContextValue(store, props.Items, strategy, id);
             return V.Provider(DndSortableContextValue.Context, value, children: props.Children ?? Array.Empty<VNode?>());
         }
     }

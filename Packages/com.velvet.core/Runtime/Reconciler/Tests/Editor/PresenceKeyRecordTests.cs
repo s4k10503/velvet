@@ -50,7 +50,7 @@ namespace Velvet.Tests
             s_exitCallbacks = new List<int>();
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the base put both finished exits back in their order after the abort as well.
         // The removing render goes through one drain, since a later fiber's door in FlushStateForTest's walk would run
         // the settles and render the owner's drop before the render the boundary aborts.
@@ -73,7 +73,7 @@ namespace Velvet.Tests
             Assert.That(CommittedKeys(mounted), Is.EqualTo("a,b,c"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the base rendered the staying children under mode="wait" instead.
         // It removed the leaving child at once and put that one back where it stood.
         [Test]
@@ -95,7 +95,7 @@ namespace Velvet.Tests
             Assert.That(CommittedKeys(mounted), Is.EqualTo("x,y,k"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the base put the withheld key's records back after the abort as well.
         // A settle a committed removal staged now runs where the next entry starts, ahead of the next render, so the
         // removing render is aborted as well, which takes its settles back and leaves both exits pending.
@@ -124,7 +124,7 @@ namespace Velvet.Tests
             Assert.That(Holds(mounted, record, "x"), Is.True);
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the base rendered a staying child under mode="wait" rather than withholding it.
         // Its initial: false record was never taken.
         [Test]
@@ -145,7 +145,7 @@ namespace Velvet.Tests
             Assert.That(Holds(mounted, "InitialBlocked", "x"), Is.True);
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the base recorded no anchor for a child it removed at once.
         // It rendered a key coming back under mode="wait" as a re-entry, which drops the key's anchor.
         [TestCase("drop", "a")]
@@ -178,7 +178,7 @@ namespace Velvet.Tests
             Assert.That(Holds(mounted, "ExitAnchors", key), Is.False);
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AWaitModeRenderWithholdingAKeyStillLeaving_When_ItCommits_Then_ThePresenceKeepsNoMotionElementForTheKey()
         {
@@ -197,7 +197,7 @@ namespace Velvet.Tests
             Assert.That(Holds(mounted, "MotionElements", "x"), Is.False);
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the base completed each removal with the callback its own render gave.
         // It removed the key at once each time.
         [Test]
@@ -220,7 +220,7 @@ namespace Velvet.Tests
             Assert.That(s_exitCallbacks.LastOrDefault(), Is.EqualTo(3));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the base removed the child at once where its exit had nothing to animate.
         // No settle of that exit was left to reach the later one.
         [Test]
@@ -256,7 +256,7 @@ namespace Velvet.Tests
 
         // Its descendant's exit is what the key's exit waits on, so cancelling it leaves the key's exit nothing to
         // settle on.
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AWaitModeRenderWithholdingAKeyWhoseDescendantIsLeavingThatAnAbortStopped_When_ItsRemovalsArePutBack_Then_TheDescendantsExitIsStillRunning()
         {
@@ -283,7 +283,7 @@ namespace Velvet.Tests
                 Is.True);
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AnExitWaitingOnThePassiveFlush_When_TheTreeIsDisposed_Then_OnExitCompleteRunsFirst()
         {
@@ -302,7 +302,7 @@ namespace Velvet.Tests
 
         // Framer lets the exit animation of a presence unmounted with its tree run out and then calls onExitComplete;
         // the disposal cancels the animation, so it completes the exit itself.
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AKeyWhoseExitIsPlaying_When_TheTreeIsDisposed_Then_OnExitCompleteRuns()
         {
@@ -320,7 +320,7 @@ namespace Velvet.Tests
         }
 
         // The teardown of the descendant's element settles the same wait the disposal already settled.
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AKeyLeavingThroughADescendantsExit_When_TheTreeIsDisposed_Then_OnExitCompleteRunsOnce()
         {
@@ -421,20 +421,17 @@ namespace Velvet.Tests
             => V.AnimatePresence(key: "p", mode: s_mode, initial: s_initial, onExitComplete: () => s_exitCallbacks.Add(tick),
                 children: s_children(tick));
 
-        private static readonly Func<VisualElement, Action> s_abortingRef = AbortingRef.Raising("Ref cleanup throw");
-
-        // Its ref is removed by the render moving its tick off 0, whose cleanup the boundary catches on the aborting
+        // The element the render moving its tick off 0 creates raises an error the boundary catches on the aborting
         // path.
         [Component(Compiler = false)]
-        private static VNode RefCleanupFailsRender(int tick)
-            => V.Label(text: "child",
-                refCallback: tick == 0 ? s_abortingRef : null);
+        private static VNode AbortingChildRender(int tick)
+            => tick == 0 ? V.Label(text: "child") : AbortingElement.Raising("Walk throw");
 
         [Component(Compiler = false, IsErrorBoundary = true)]
         private static VNode AbortingBoundaryRender(int tick)
         {
             Hooks.UseFallback(_ => V.Label(text: "o-fallback"));
-            return V.Component(RefCleanupFailsRender, tick, key: "child");
+            return V.Component(AbortingChildRender, tick, key: "child");
         }
     }
 }

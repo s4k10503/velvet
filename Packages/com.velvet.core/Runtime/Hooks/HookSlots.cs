@@ -79,6 +79,12 @@ namespace Velvet
         public object?[]? LastDeps { get; set; }
         public Delegate? NextCallback { get; set; }
         public object?[]? NextDeps { get; set; }
+
+        private (Delegate?, object?[]?) _kept;
+
+        internal void Keep() => _kept = (Callback, LastDeps);
+
+        internal void Restore() => (Callback, LastDeps) = _kept;
     }
 
     internal abstract class HookMemoValueSlot
@@ -87,6 +93,11 @@ namespace Velvet
         public object?[]? NextDeps { get; set; }
         public bool Committed { get; set; }
         public abstract void Commit();
+
+        // Takes what Commit overwrites, which Restore puts back.
+        internal abstract void Keep();
+
+        internal abstract void Restore();
     }
 
     internal sealed class HookMemoValueSlot<T> : HookMemoValueSlot
@@ -100,15 +111,33 @@ namespace Velvet
             LastDeps = NextDeps;
             Committed = true;
         }
+
+        private (T, object?[]?, bool) _kept;
+
+        internal override void Keep() => _kept = (Value, LastDeps, Committed);
+
+        internal override void Restore() => (Value, LastDeps, Committed) = _kept;
     }
 
-    internal abstract class HookDeferredValueSlot { }
+    internal abstract class HookDeferredValueSlot
+    {
+        // Takes what a render writes here, which Restore puts back.
+        internal abstract void Keep();
+
+        internal abstract void Restore();
+    }
 
     internal sealed class HookDeferredValueSlot<T> : HookDeferredValueSlot
     {
         public T Current = default!;
         public T? Pending;
         public bool HasPending;
+
+        private (T, T?, bool) _kept;
+
+        internal override void Keep() => _kept = (Current, Pending, HasPending);
+
+        internal override void Restore() => (Current, Pending, HasPending) = _kept;
     }
 
     internal abstract class HookOptimisticSlot
@@ -126,6 +155,14 @@ namespace Velvet
         }
 
         internal abstract void Retire(HookTransitionSlot owner);
+
+        // Puts back, where the returned call runs, the entries and their owners. An entry added since stays.
+        internal abstract Action Checkpoint();
+
+        // As Checkpoint, for what a render writes here.
+        internal abstract void Keep();
+
+        internal abstract void Restore();
 
         internal abstract void Reown(HookTransitionSlot from, HookTransitionSlot to);
 
@@ -195,6 +232,36 @@ namespace Velvet
                 {
                     entry.Owner = null;
                 }
+            }
+        }
+
+        internal override Action Checkpoint()
+        {
+            var kept = new List<(OptimisticEntry<TAction>, HookTransitionSlot?, bool)>();
+            Keep(kept);
+            return () => Restore(kept);
+        }
+
+        private readonly List<(OptimisticEntry<TAction>, HookTransitionSlot?, bool)> _kept = new();
+
+        internal override void Keep() => Keep(_kept);
+
+        internal override void Restore() => Restore(_kept);
+
+        private void Keep(List<(OptimisticEntry<TAction>, HookTransitionSlot?, bool)> kept)
+        {
+            kept.Clear();
+            foreach (var entry in Entries) kept.Add((entry, entry.Owner, entry.Rendered));
+        }
+
+        private void Restore(List<(OptimisticEntry<TAction>, HookTransitionSlot?, bool)> kept)
+        {
+            for (var i = 0; i < kept.Count; i++)
+            {
+                var (entry, owner, rendered) = kept[i];
+                (entry.Owner, entry.Rendered) = (owner, rendered);
+                Entries.Remove(entry);
+                Entries.Insert(i, entry);
             }
         }
 
@@ -278,6 +345,25 @@ namespace Velvet
                 && EnrolledFibers is { Count: 1 }
                 && ReferenceEquals(EnrolledFibers[0], drainingFiber);
 
+        // Puts back, where the returned call runs, what a settle of this transition takes away.
+        internal Action Checkpoint()
+        {
+            var pending = _isPending;
+            var enrolled = EnrolledFibers?.ToArray() ?? Array.Empty<ComponentFiber>();
+            var dependents = OptimisticDependents?.ToArray() ?? Array.Empty<HookOptimisticSlot>();
+            var entries = Array.ConvertAll(dependents, static dependent => dependent.Checkpoint());
+            return () =>
+            {
+                _isPending = pending;
+                foreach (var fiber in enrolled)
+                {
+                    if (!fiber.IsDisposed && fiber.IsMounted) fiber.EnrolTransitionSlot(this);
+                }
+                foreach (var dependent in dependents) EnrolOptimisticDependent(dependent);
+                foreach (var restore in entries) restore();
+            };
+        }
+
         private void RetireOptimisticEntries()
         {
             if (OptimisticDependents == null)
@@ -345,6 +431,21 @@ namespace Velvet
         public System.Runtime.ExceptionServices.ExceptionDispatchInfo? PendingError;
         public int OutcomeSequence;
         public TransitionStarter Starter = default!;
+
+        private System.Runtime.ExceptionServices.ExceptionDispatchInfo? _keptError;
+        private int _keptSequence;
+        private bool _keptRenderedPending;
+
+        // Takes what a render writes here, which Restore puts back; the error of a call that has returned since is the
+        // one the transition ends with.
+        internal void Keep()
+            => (_keptError, _keptSequence, _keptRenderedPending) = (PendingError, OutcomeSequence, LastRenderedPending);
+
+        internal void Restore()
+        {
+            if (OutcomeSequence == _keptSequence) PendingError = _keptError;
+            LastRenderedPending = _keptRenderedPending;
+        }
     }
 
     internal sealed class HookImperativeHandleSlot
@@ -375,6 +476,12 @@ namespace Velvet
         public int HookCallCountAtGate { get; set; }
         // Set once and never cleared: no hit is served after a hook has run past the gate.
         public bool RunsHooksPastGate { get; set; }
+
+        private (object?[]?, VNode?, object?) _kept;
+
+        internal void Keep() => _kept = (LastDeps, CachedResult, CachedValue);
+
+        internal void Restore() => (LastDeps, CachedResult, CachedValue) = _kept;
     }
 
     internal abstract class HookMutationSlot
@@ -500,12 +607,14 @@ namespace Velvet
     {
         public abstract void Commit();
 
-        // Puts back what the committed state was when the render that last committed began, for a render whose
-        // output nothing shows, so the updates it folded are folded again by the render that retries.
-        public abstract void UndoCommit();
-
         // Whether a render at lane would skip an update still queued here that asked for a render.
         public abstract bool HoldsUpdateBeyond(FiberUpdatePriority lane);
+
+        // Whether an update that asked for a render is still queued here.
+        public abstract bool HoldsScheduledUpdate();
+
+        // The lanes of the updates still queued here that asked for a render, less those a rebase replays.
+        public abstract FiberLaneSet LanesOfScheduledUpdates();
     }
 
     // An update a setter queued. Lane is the one the setter ran on. EagerState is the result the setter computed
@@ -518,6 +627,7 @@ namespace Velvet
         public bool HasEagerState;
         public TState EagerState = default!;
         public bool Scheduled;
+        public bool Replayed;
 
         // The copy a rebase keeps of an update that was applied after one that was skipped. Urgent is never
         // skipped by a render, so the update is never taken back out of the state.
@@ -528,6 +638,7 @@ namespace Velvet
             HasEagerState = HasEagerState,
             EagerState = EagerState,
             Scheduled = Scheduled,
+            Replayed = true,
         };
     }
 
@@ -552,18 +663,13 @@ namespace Velvet
         private TState _nextBaseState;
         private List<HookUpdate<TState, TAction>>? _nextBaseQueue;
 
-        // The committed fields as the last Process found them, which UndoCommit puts back.
-        private TState _beforeValue;
-        private TState _beforeBaseState;
-        private List<HookUpdate<TState, TAction>>? _beforeBaseQueue;
-
         // React's useState computes an update's result at the call while nothing is scheduled and bails out of
         // rendering on an equal one; its useReducer dispatch never does either.
         private readonly bool _computesAtTheCall;
 
         protected HookUpdateQueueSlot(TState seed, Func<TState, TAction, TState> reducer, bool computesAtTheCall)
         {
-            Value = _baseState = _nextValue = _nextBaseState = _beforeValue = _beforeBaseState = seed;
+            Value = _baseState = _nextValue = _nextBaseState = seed;
             Reducer = reducer;
             _computesAtTheCall = computesAtTheCall;
         }
@@ -594,17 +700,17 @@ namespace Velvet
                 (_baseQueue ??= new List<HookUpdate<TState, TAction>>()).AddRange(_pending);
                 _pending.Clear();
             }
-            _beforeValue = Value;
-            _beforeBaseState = _baseState;
-            _beforeBaseQueue = _baseQueue;
             if (_baseQueue == null || _baseQueue.Count == 0) return Value;
 
             var state = _baseState;
             var newBaseState = state;
+            var leavesHeld = renderLane == FiberUpdatePriority.Transition && fiber.HoldsAnUrgentUpdate;
             List<HookUpdate<TState, TAction>>? newBaseQueue = null;
             foreach (var update in _baseQueue)
             {
-                if (!FiberLane.Renders(renderLane, update.Lane))
+                // A replayed update is in the state already, whatever its lane.
+                if (!FiberLane.Renders(renderLane, update.Lane)
+                    || leavesHeld && !update.Replayed && update.Lane != FiberUpdatePriority.Transition)
                 {
                     if (newBaseQueue == null)
                     {
@@ -633,14 +739,24 @@ namespace Velvet
             _baseQueue = _nextBaseQueue;
         }
 
-        public override void UndoCommit()
+        public override bool HoldsScheduledUpdate() => AnyScheduled(_baseQueue) || AnyScheduled(_pending);
+
+        public override FiberLaneSet LanesOfScheduledUpdates()
         {
-            Value = _beforeValue;
-            _baseState = _beforeBaseState;
-            _baseQueue = _beforeBaseQueue;
+            var lanes = default(FiberLaneSet);
+            AddScheduledLanes(_baseQueue, ref lanes);
+            AddScheduledLanes(_pending, ref lanes);
+            return lanes;
         }
 
-        private bool HoldsScheduledUpdate() => AnyScheduled(_baseQueue) || AnyScheduled(_pending);
+        private static void AddScheduledLanes(List<HookUpdate<TState, TAction>>? updates, ref FiberLaneSet lanes)
+        {
+            if (updates == null) return;
+            foreach (var update in updates)
+            {
+                if (update.Scheduled && !update.Replayed) lanes.Add(update.Lane);
+            }
+        }
 
         private static bool AnyScheduled(List<HookUpdate<TState, TAction>>? updates)
         {

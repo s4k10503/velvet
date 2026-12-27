@@ -7,7 +7,7 @@ namespace Velvet
     // Dependency-array cache for MemoNode.
     // Skips the Factory invocation and returns the cached VNode when the dependency array is unchanged, or
     // when the same node instance is expanded again.
-    internal sealed class FiberMemoCache
+    internal sealed class FiberMemoCache : IWalkLog
     {
         private sealed class Entry
         {
@@ -20,6 +20,11 @@ namespace Velvet
             internal MemoNode Node = null!;
             internal MemoNode? PreviousNode;
             internal VNode Cached = null!;
+
+            internal Entry Copy() => (Entry)MemberwiseClone();
+
+            internal void CopyFrom(Entry other)
+                => (Deps, Node, PreviousNode, Cached) = (other.Deps, other.Node, other.PreviousNode, other.Cached);
         }
 
         private readonly Dictionary<(MemoPosition Position, VisualElement? Container), Entry> _cache = new();
@@ -33,6 +38,43 @@ namespace Velvet
         // element would otherwise answer for that element's next holder, and one naming a discarded element
         // would keep it.
         private readonly Dictionary<object, HashSet<Entry>> _entriesByReferent = new();
+
+        // What the pass under way has done to the entries. Before is the entry as it stood, and null for one the pass filed.
+        private readonly List<(Entry Entry, Entry? Before, bool Dropped)> _written = new();
+        private ReconcilePass? _pass;
+
+        private void Writing(Entry entry, bool isNew = false, bool dropped = false)
+        {
+            if (ChildListWrites.UndoablePass is not { } recording) return;
+            if (_pass == null)
+            {
+                _pass = recording;
+                recording.Logs.Add(this);
+            }
+            _written.Add((entry, isNew ? null : entry.Copy(), dropped));
+        }
+
+        public void Restore()
+        {
+            for (var i = _written.Count - 1; i >= 0; i--)
+            {
+                var (entry, before, dropped) = _written[i];
+                if (before == null)
+                {
+                    if (_cache.TryGetValue((entry.Position, entry.Container), out var held) && ReferenceEquals(held, entry)) Drop(entry);
+                    continue;
+                }
+                entry.CopyFrom(before);
+                if (dropped) File(entry);
+            }
+            Forget();
+        }
+
+        public void Forget()
+        {
+            _written.Clear();
+            _pass = null;
+        }
 
         public VNode GetOrCompute(MemoPosition position, VisualElement? container, MemoNode memo)
         {
@@ -48,6 +90,7 @@ namespace Velvet
                 if (ReferenceEquals(entry.Node, memo)
                     || (memo.Dependencies != null && ObjectIs.AreEqualDeps(entry.Deps, memo.Dependencies)))
                 {
+                    Writing(entry);
                     HandIn(entry, memo);
                     return entry.Cached;
                 }
@@ -61,11 +104,12 @@ namespace Velvet
             if (entry == null)
             {
                 entry = new Entry { Position = position, Container = container };
-                _cache[(position, container)] = entry;
-                FileUnderPosition(entry);
-                FileUnderReferent(position.Owner, entry);
-                FileUnderReferent(position.PortalScope, entry);
-                FileUnderReferent(container, entry);
+                Writing(entry, isNew: true);
+                File(entry);
+            }
+            else
+            {
+                Writing(entry);
             }
             HandIn(entry, memo);
             entry.Deps = memo.Dependencies;
@@ -110,17 +154,44 @@ namespace Velvet
 
         public void Forget(VisualElement element) => ForgetReferent(element);
 
+        // ComponentRegistry.Rehost, for the entries.
+        internal void Rehost(VisualElement staging, VisualElement target)
+        {
+            if (!_entriesByReferent.TryGetValue(staging, out var entries)) return;
+            foreach (var entry in new List<Entry>(entries))
+            {
+                Drop(entry);
+                entry.Container = target;
+                File(entry);
+            }
+        }
+
         private void ForgetReferent(object referent)
         {
             if (!_entriesByReferent.Remove(referent, out var entries)) return;
             foreach (var entry in entries)
             {
-                _cache.Remove((entry.Position, entry.Container));
-                UnfileFromPosition(entry);
-                UnfileFromReferent(entry.Position.Owner, entry);
-                UnfileFromReferent(entry.Position.PortalScope, entry);
-                UnfileFromReferent(entry.Container, entry);
+                Writing(entry, dropped: true);
+                Drop(entry);
             }
+        }
+
+        private void File(Entry entry)
+        {
+            _cache[(entry.Position, entry.Container)] = entry;
+            FileUnderPosition(entry);
+            FileUnderReferent(entry.Position.Owner, entry);
+            FileUnderReferent(entry.Position.PortalScope, entry);
+            FileUnderReferent(entry.Container, entry);
+        }
+
+        private void Drop(Entry entry)
+        {
+            _cache.Remove((entry.Position, entry.Container));
+            UnfileFromPosition(entry);
+            UnfileFromReferent(entry.Position.Owner, entry);
+            UnfileFromReferent(entry.Position.PortalScope, entry);
+            UnfileFromReferent(entry.Container, entry);
         }
 
         private void FileUnderPosition(Entry entry)

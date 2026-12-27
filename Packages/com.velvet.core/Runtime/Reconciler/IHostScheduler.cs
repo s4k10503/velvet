@@ -22,6 +22,9 @@ namespace Velvet
 
         // Whether a registration made now on on's scheduler lands on a later pass than the running one.
         bool InPassOf(VisualElement? on);
+
+        // Whether a registration on on gets to run while those on beside do: false where only beside's host is live.
+        bool RunsAlongside(VisualElement? on, VisualElement? beside);
     }
 
     // What Enter returns and Exit restores. Host is whatever the implementation keyed the pass on.

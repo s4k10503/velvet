@@ -51,6 +51,20 @@ namespace Velvet
         internal DetachedPortal? TakePortal(VisualElement placeholder)
             => Portals.Remove(placeholder, out var detached) ? detached : null;
 
+        // Whether a Portal the deletion detached has its rows inside root, which the cleanup of its placeholder hands to
+        // the pools.
+        internal bool EmptiesAPortalBelow(VisualElement root)
+        {
+            foreach (var portal in Portals.Values)
+            {
+                for (VisualElement? at = portal.Target; at != null; at = ChildListWrites.ParentOf(at))
+                {
+                    if (ReferenceEquals(at, root)) return true;
+                }
+            }
+            return false;
+        }
+
         internal static DeletionPlan Rent() => s_pool.Count > 0 ? s_pool.Pop() : new DeletionPlan();
 
         internal void Release()

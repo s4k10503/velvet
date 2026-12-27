@@ -37,6 +37,10 @@ namespace Velvet
 
         internal static bool IsHidden(VisualElement element) => s_hidden.TryGetValue(element, out _);
 
+        // As the walk under way leaves it, which the commit has still to write.
+        internal static bool IsHiddenInTheWalk(VisualElement element)
+            => ChildListWrites.HideDecided(element) ?? IsHidden(element);
+
         internal static bool IsAtOrUnderHidden(VisualElement? element)
         {
             for (var ve = element; ve != null; ve = ChildListWrites.ParentOf(ve))
@@ -44,15 +48,6 @@ namespace Velvet
                 if (IsHidden(ve)) return true;
             }
             return false;
-        }
-
-        internal static VisualElement? NearestHiddenAtOrAbove(VisualElement? element)
-        {
-            for (var ve = element; ve != null; ve = ChildListWrites.ParentOf(ve))
-            {
-                if (IsHidden(ve)) return ve;
-            }
-            return null;
         }
 
         // The elements SuspenseOffscreenCommit hides once the cleanups ahead of its hide have run. Release drops the

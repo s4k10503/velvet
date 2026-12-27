@@ -43,7 +43,7 @@ namespace Velvet
         /// produce externally visible side effects suppress those during this pass. Always false in player
         /// builds (the diagnostic exists only in the Editor).
         /// </summary>
-        private static bool IsStrictDiagnosticPass(ComponentFiber? fiber)
+        internal static bool IsStrictDiagnosticPass(ComponentFiber? fiber)
         {
 #if UNITY_EDITOR
             return fiber!.IsStrictDiagnosticPass;
@@ -1291,8 +1291,8 @@ namespace Velvet
 
         /// <summary>
         /// Per-frame callback: <paramref name="onFrame"/> runs once per frame with the elapsed time in
-        /// seconds while the component stays mounted, and stops on unmount. The latest render's closure
-        /// is always the one invoked — a re-render swaps the callback without re-subscribing — so
+        /// seconds while the component stays mounted, and stops on unmount. The last committed render's closure
+        /// is always the one invoked — a commit swaps the callback without re-subscribing — so
         /// per-frame data flows without touching component state (the escape hatch for
         /// simulation-driven visuals; setting state per frame would re-render the world every tick).
         /// Frames tick while the component's host is attached to a panel and pause while it is not. The elapsed
@@ -1303,7 +1303,7 @@ namespace Velvet
         /// reorder of the host. A positive priority also takes rendering over, as in react-three-fiber:
         /// while the host is attached, a <see cref="V.SceneView"/> showing its camera in the same panel
         /// holds that camera disabled, and the callback renders it with <c>Camera.Render()</c>. The
-        /// latest render's priority applies live, the same way <paramref name="onFrame"/>
+        /// last committed render's priority applies live, the same way <paramref name="onFrame"/>
         /// does — changing it does not restart the subscription or move it among same-priority siblings.
         /// </summary>
         /// <param name="onFrame">Invoked once per frame with the elapsed time in seconds (always positive).</param>
@@ -1312,30 +1312,21 @@ namespace Velvet
         {
             if (onFrame == null) throw new ArgumentNullException(nameof(onFrame));
             var fiber = Resolve("UseFrame");
-            // Every render overwrites the ref slot, and the subscribed callback below reads through it —
-            // that is what swaps in the latest closure without re-subscribing (the effect's empty deps
-            // never re-run). StrictMode's throwaway diagnostic pass must not swap the LIVE closure (its
-            // captures are the discarded pass's state), matching UseImperativeHandle's gate.
-            var latest = UseRef<Action<float>>();
-            // Kept live independent of whether a Subscription exists yet: a host that has not attached to
-            // a panel on its first several renders (an off-tree subtree, a not-yet-revealed Suspense
-            // branch) would otherwise lose every priority value except the very first one — EnsureSubscribed
-            // below has nothing else to fall back on once no live Subscription exists to mutate directly.
-            var latestPriority = UseMutableRef<int>(priority);
-            var subscriptionRef = UseRef<IFrameSubscription>();
-            if (!IsStrictDiagnosticPass(fiber))
+            // The subscribed callback below reads through the ticker, which is what swaps in a commit's closure without
+            // re-subscribing (the effect's empty deps never re-run).
+            var ticker = UseRef(static () => new FrameTicker()).Current!;
+            HookCommitWrite.Use(ticker, (onFrame, priority), static (ticker, latest) =>
             {
-                latest.Set(onFrame);
-                latestPriority.Current = priority;
-                // Applied directly to the live Subscription object (not deferred to the effect, which
-                // never re-runs for a priority-only change) — same "latest render wins" treatment as
-                // onFrame above, so a priority change takes effect next tick without disturbing this
-                // subscription's position among same-priority siblings.
-                if (subscriptionRef.Current != null)
+                ticker.OnFrame = latest.onFrame;
+                ticker.Priority = latest.priority;
+                // Applied directly to the live Subscription object (not deferred to the effect below, which
+                // never re-runs for a priority-only change), so a priority change takes effect next tick without
+                // disturbing this subscription's position among same-priority siblings.
+                if (ticker.Subscription != null)
                 {
-                    subscriptionRef.Current.Priority = priority;
+                    ticker.Subscription.Priority = latest.priority;
                 }
-            }
+            });
 
             UseEffect(() =>
             {
@@ -1349,14 +1340,14 @@ namespace Velvet
 
                 var subscription = (fiber.Reconciler?.Context.FrameClock ?? PanelFrameClock.Instance).Subscribe(
                     host,
-                    latestPriority.Current,
+                    ticker.Priority,
                     dt =>
                     {
                         // A deleted component unsubscribes in its passive cleanup, which runs after the commit.
                         if (!fiber.IsMounted) return;
                         try
                         {
-                            latest.Current?.Invoke(dt);
+                            ticker.OnFrame?.Invoke(dt);
                         }
                         catch (Exception ex)
                         {
@@ -1367,9 +1358,18 @@ namespace Velvet
                         }
                     },
                     fiber.Reconciler?.Context.StyleAnimationScheduler.Clock);
-                subscriptionRef.Set(subscription);
+                ticker.Subscription = subscription;
                 return subscription.Dispose;
             }, Array.Empty<object>());
+        }
+
+        private sealed class FrameTicker
+        {
+            public Action<float>? OnFrame;
+            // Kept whether or not a Subscription exists yet: a host off its panel on its first renders subscribes at
+            // the priority of the last commit.
+            public int Priority;
+            public IFrameSubscription? Subscription;
         }
 
         #endregion
@@ -1468,25 +1468,24 @@ namespace Velvet
             float repeatDelaySec)
         {
             if (steps == null) throw new ArgumentNullException(nameof(steps));
-            var fiber = Resolve("UseAnimationSequence");
+            Resolve("UseAnimationSequence");
             var walker = UseRef(() => new SequenceWalker());
             var (_, bumpRenderVersion) = UseState(0);
             // MUTANT_SURVIVES(equivalent): every bump goes through here, so a decrement moves the version on each
             // call as surely as an increment does, and nothing reads the version itself.
             void Rerender() => bumpRenderVersion.Invoke(v => v + 1);
 
-            // Tracks the LATEST render's steps for controls.Restart() to read (see below) — mirrors UseFrame's
-            // own `latest.Set(onFrame)` pattern: a re-render must not leave an earlier render's Restart closing
-            // over a stale steps array, and the StrictMode throwaway diagnostic pass's steps must never become
-            // "latest" since that render is discarded.
+            // Tracks the last committed render's steps for controls.Restart() to read (see below), written as
+            // UseFrame writes its callback: a re-render must not leave an earlier render's Restart closing over a stale
+            // steps array.
             var latestSteps = UseRef<IReadOnlyList<AnimationSequenceStep>>();
-            if (!IsStrictDiagnosticPass(fiber))
+            HookCommitWrite.Use(walker.Current, (latestSteps, steps, iterations, repeatDelaySec), static (walker, latest) =>
             {
-                latestSteps.Set(steps);
-                // Under the same latest-render rule: the walker reads both on its next Advance or reseed.
-                walker.Current.Iterations = iterations;
-                walker.Current.RepeatDelaySec = repeatDelaySec;
-            }
+                latest.latestSteps.Set(latest.steps);
+                // Under the same rule: the walker reads both on its next Advance or reseed.
+                walker.Iterations = latest.iterations;
+                walker.RepeatDelaySec = latest.repeatDelaySec;
+            });
 
             UseEffect(() =>
             {
@@ -2155,12 +2154,7 @@ namespace Velvet
             var slots = fiber.AsyncSlots;
             var index = fiber.NextAsyncSlotIndex();
             HookCountSentinel.ThrowIfPastCommittedCount(fiber);
-            // Cache on the Fiber to avoid allocating a closure on every render.
-            var onCompleted = fiber.AsyncResourceCompletedCallback ??= () =>
-            {
-                if (fiber.IsDisposed) return;
-                FiberRenderer.NotifyAsyncResourceCompleted(fiber);
-            };
+            var onCompleted = fiber.AsyncResourceCompleted;
 
             FiberAsyncResource<T> resource;
             if (index >= slots.Count)
@@ -2226,6 +2220,7 @@ namespace Velvet
                     throw resource.Error!;
                 default:
                     fiber.Reconciler!.Context.SuspendingReader = fiber;
+                    fiber.Reconciler.Context.SuspendingRead = resource;
                     FiberPendingWork.MarkAncestors(fiber);
                     throw FiberSuspendSignal.Instance;
             }
@@ -3880,7 +3875,7 @@ namespace Velvet
                     // value is the target.
                     var seeded = new HookDeferredValueSlot<T> { Current = initialValue, Pending = value, HasPending = true };
                     fiber.DeferredValueSlots.Add(seeded);
-                    FiberWorkLoop.RequestTransitionRerender(fiber);
+                    RequestDeferredRender(fiber);
                     return initialValue;
                 }
 
@@ -3926,9 +3921,26 @@ namespace Velvet
             // It will be committed on the next Transition flush.
             typed.Pending = value;
             typed.HasPending = true;
-            FiberWorkLoop.RequestTransitionRerender(fiber);
+            RequestDeferredRender(fiber);
             return typed.Current;
         }
+
+        // A render that is given up asks again when it is retried, so its request goes with it.
+        private static void RequestDeferredRender(ComponentFiber fiber)
+        {
+            var pending = fiber.LaneQueue.Contains(FiberUpdatePriority.Transition);
+            var dirty = fiber.IsDirty;
+            FiberWorkLoop.RequestTransitionRerender(fiber);
+            if (!pending) WithdrawIfGivenUp(fiber, dirty);
+        }
+
+        private static void WithdrawIfGivenUp(ComponentFiber fiber, bool dirty)
+            => fiber.Reconciler!.Context.Pass.Journal.RecordBodyWrite(kept: null, givenUp: () =>
+            {
+                if (fiber.Lanes == null) return;
+                fiber.Lanes.Queue.Remove(FiberUpdatePriority.Transition);
+                if (fiber.LaneQueue.Count == 0) fiber.IsDirty = dirty;
+            });
 
         #endregion
 

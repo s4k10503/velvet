@@ -7544,16 +7544,18 @@ namespace Velvet.Tests
             return V.Div(name: "reader");
         }
 
+        // GREEN_ON_BASE(refactor): the base relegates the card once too. The reader suspends only from the render that
+        // closes the modal, since a mount that suspends now places no card to relegate.
         [Test]
         public void Given_AModalWithNothingToAnimateRelegatingTheCard_When_TheRenderClosingItSuspendsAndIsTakenAgain_Then_TheCardIsRelegatedOnce()
         {
             // Arrange — the modal's exit plays nothing, so it waits for the card to land and for its commit.
             UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
             s_modalTransition = StyleTransitionConfig.None;
-            s_closeRead = new VelvetTaskCompletionSource<int>();
             s_modalOpen = false;
             using var mounted = V.Mount(Root, V.Component(CardModalRender, key: "root"));
             Tick();
+            s_closeRead = new VelvetTaskCompletionSource<int>();
             s_modalOpen = true;
             RenderShared(mounted);
             AdvancePast(1f);

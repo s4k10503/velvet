@@ -1,6 +1,5 @@
 #nullable enable
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine.UIElements;
 
@@ -66,68 +65,26 @@ namespace Velvet
         void DropAll();
     }
 
-    // A dictionary keyed by element that tells the ElementSideTables it is enrolled in of each element it takes in or
-    // gives up, so that no write site can leave an entry the sweep does not know of. A table enrolled nowhere is a
-    // dictionary alone.
-    internal sealed class ElementSideTable<TValue> : IElementSideTable, IReadOnlyDictionary<VisualElement, TValue>, IDictionary
+    // A table keyed by element that tells the ElementSideTables it is enrolled in of each element it takes in or
+    // gives up, so that no write site can leave an entry the sweep does not know of. One enrolled nowhere is a
+    // WalkTable alone.
+    internal sealed class ElementSideTable<TValue> : WalkTable<VisualElement, TValue>, IElementSideTable
     {
-        private readonly Dictionary<VisualElement, TValue> _map = new();
         private ElementSideTables? _owner;
         private ulong _bit;
 
-        public int Count => _map.Count;
+        protected override void Added(VisualElement element) => _owner?.Mark(element, _bit);
 
-        public Dictionary<VisualElement, TValue>.KeyCollection Keys => _map.Keys;
+        protected override void Removed(VisualElement element) => _owner?.Unmark(element, _bit);
 
-        public Dictionary<VisualElement, TValue>.ValueCollection Values => _map.Values;
-
-        public TValue this[VisualElement element]
-        {
-            get => _map[element];
-            set
-            {
-                var count = _map.Count;
-                _map[element] = value;
-                if (_map.Count != count) _owner?.Mark(element, _bit);
-            }
-        }
-
-        public void Add(VisualElement element, TValue value)
-        {
-            _map.Add(element, value);
-            _owner?.Mark(element, _bit);
-        }
-
-        public bool TryAdd(VisualElement element, TValue value)
-        {
-            if (!_map.TryAdd(element, value)) return false;
-            _owner?.Mark(element, _bit);
-            return true;
-        }
-
-        public bool Remove(VisualElement element) => Remove(element, out _);
-
-        public bool Remove(VisualElement element, out TValue value)
-        {
-            if (!_map.Remove(element, out value!)) return false;
-            _owner?.Unmark(element, _bit);
-            return true;
-        }
-
-        public void Clear()
+        public override void Clear()
         {
             if (_owner != null)
             {
-                foreach (var element in _map.Keys) _owner.Unmark(element, _bit);
+                foreach (var element in Keys) _owner.Unmark(element, _bit);
             }
-            _map.Clear();
+            base.Clear();
         }
-
-        public bool ContainsKey(VisualElement element) => _map.ContainsKey(element);
-
-        public bool TryGetValue(VisualElement element, out TValue value) => _map.TryGetValue(element, out value!);
-
-        public Dictionary<VisualElement, TValue>.Enumerator GetEnumerator() => _map.GetEnumerator();
 
         void IElementSideTable.Enroll(ElementSideTables owner, ulong bit)
         {
@@ -135,46 +92,8 @@ namespace Velvet
             _bit = bit;
         }
 
-        void IElementSideTable.Drop(VisualElement element) => _map.Remove(element);
+        void IElementSideTable.Drop(VisualElement element) => Drop(element);
 
-        void IElementSideTable.DropAll() => _map.Clear();
-
-        IEnumerable<VisualElement> IReadOnlyDictionary<VisualElement, TValue>.Keys => _map.Keys;
-
-        IEnumerable<TValue> IReadOnlyDictionary<VisualElement, TValue>.Values => _map.Values;
-
-        IEnumerator<KeyValuePair<VisualElement, TValue>> IEnumerable<KeyValuePair<VisualElement, TValue>>.GetEnumerator()
-            => _map.GetEnumerator();
-
-        IEnumerator IEnumerable.GetEnumerator() => _map.GetEnumerator();
-
-        // The non-generic view, for a reader that walks every table without knowing its value type.
-        object? IDictionary.this[object key]
-        {
-            get => ((IDictionary)_map)[key];
-            set => this[(VisualElement)key] = (TValue)value!;
-        }
-
-        bool IDictionary.Contains(object key) => ((IDictionary)_map).Contains(key);
-
-        void IDictionary.Add(object key, object? value) => Add((VisualElement)key, (TValue)value!);
-
-        void IDictionary.Remove(object key) => Remove((VisualElement)key);
-
-        IDictionaryEnumerator IDictionary.GetEnumerator() => ((IDictionary)_map).GetEnumerator();
-
-        ICollection IDictionary.Keys => _map.Keys;
-
-        ICollection IDictionary.Values => _map.Values;
-
-        bool IDictionary.IsFixedSize => false;
-
-        bool IDictionary.IsReadOnly => false;
-
-        void ICollection.CopyTo(Array array, int index) => ((ICollection)_map).CopyTo(array, index);
-
-        bool ICollection.IsSynchronized => false;
-
-        object ICollection.SyncRoot => ((ICollection)_map).SyncRoot;
+        void IElementSideTable.DropAll() => base.Clear();
     }
 }

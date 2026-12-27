@@ -15,7 +15,7 @@ namespace Velvet
     // the pass (FiberWave), and a render that would have opened it completes or drops a segment of it instead.
     internal sealed class ReconcilePass
     {
-        internal enum OpKind : byte { Insert, RemoveAt, RemoveChild, PatchPre, PatchPost, PatchTail, Teardown, FiberBegin, FiberEnd, RefDetach, Swap, Held, Realign, Presence }
+        internal enum OpKind : byte { Insert, RemoveAt, RemoveChild, PatchPre, PatchPost, PatchTail, Teardown, FiberBegin, FiberEnd, RefDetach, Swap, Held, Realign, Presence, Write }
 
         internal static bool IsPatch(OpKind kind) => kind is OpKind.PatchPre or OpKind.PatchPost or OpKind.PatchTail;
 
@@ -39,7 +39,7 @@ namespace Velvet
             internal int Index;
             internal OpKind Kind;
             internal bool ViaHierarchy;
-            // What a Presence runs.
+            // What a Presence or a Write runs.
             internal System.Action? Write;
             // Whether a FiberEnd places its component's rows (ChildListWrites.RecordTurnEnd).
             internal bool Placement;
@@ -47,6 +47,9 @@ namespace Velvet
 
         internal readonly List<Op> Ops = new();
         internal readonly List<PendingPatch> Patches = new();
+        // What runs ahead of every op and held patch: the start and the end of a presence child's exit as its layoutIds
+        // see it, which Framer runs in getSnapshotBeforeUpdate, and the enters an exit cancels.
+        internal readonly List<Action> BeforeOps = new();
         // The held patches HeldPatches.Exchange handed this pass, in the order recorded, with the component whose render
         // they waited for and the one whose output the element is part of. They apply ahead of Ops.
         internal readonly List<(OpKind Kind, PendingPatch Patch, ComponentFiber? Holder, ComponentFiber? Owner)> Released
@@ -57,6 +60,39 @@ namespace Velvet
         // what the pass takes off again where it applies.
         internal readonly Dictionary<VisualElement, int> PendingContainers = new();
         internal readonly HashSet<VisualElement> Created = new();
+
+        // Raised once a render of the pass can park, from when what the walk writes outside the ops is recorded in
+        // Undo so that discarding the pass can take it back.
+        internal bool Discardable;
+        internal readonly List<Action> Undo = new();
+        // The elements a Suspense of the pass has decided to hide (true) or reveal (false), which its walks read ahead of
+        // the write (SuspenseHiddenElements.IsHiddenInTheWalk).
+        internal readonly Dictionary<VisualElement, bool> HidesDecided = new();
+        // What KeepForDiscard has asked for a checkpoint.
+        internal readonly HashSet<object> Kept = new();
+        // The logs the walk has written through (IWalkLog), and whether a discard of the pass is running, whose own
+        // writes no log takes in.
+        internal readonly List<IWalkLog> Logs = new();
+        internal bool Discarding;
+
+        internal void ForgetLogs()
+        {
+            if (Discarding) return;
+            foreach (var log in Logs) log.Forget();
+            Logs.Clear();
+        }
+
+        internal void RestoreLogs()
+        {
+            foreach (var log in Logs) log.Restore();
+            Logs.Clear();
+        }
+        // What came due while the pass was parked and changes an object it holds a checkpoint of; it runs once the pass has
+        // been committed or discarded (ReconcilerContext.WaitsForTheParkedPass).
+        internal readonly List<Action> BehindThePass = new();
+        // The components the pass mounted, and the elements whose children a suspend left unfinished, which no op inserts.
+        internal readonly List<MountedInPass> Mounted = new();
+        internal readonly List<VisualElement> Unfinished = new();
         // The containers a recorded removal threw out of with its row still in place (ChildListWrites.LiveIndex).
         internal readonly HashSet<VisualElement> Shifted = new();
         // The containers an op was applied to ahead of its recorded place (ChildListWrites.WriteOutOfOrder).
@@ -167,6 +203,7 @@ namespace Velvet
 
         internal bool Recording;
         internal bool Applying;
+        internal bool TearingDown;
         // Raised by HostCommitQueue around the writes it makes, which are the ones recorded.
         internal int ViaQueue;
 

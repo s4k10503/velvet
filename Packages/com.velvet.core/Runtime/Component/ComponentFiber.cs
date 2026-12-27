@@ -64,11 +64,13 @@ namespace Velvet
             }
         }
 
+        internal void UnionWith(FiberLaneSet other) => _mask |= other._mask;
+
         internal readonly bool Contains(FiberUpdatePriority priority) => (_mask & (1 << (int)priority)) != 0;
 
         /// <summary>
         /// Enrolls <paramref name="priority"/>. Returns true iff it was not already enrolled — callers key
-        /// first-enrollment-vs-coalesced-re-add decisions (e.g. the transition-starvation clock reset in
+        /// first-enrollment-vs-coalesced-re-add decisions (e.g. where a transition's expiry starts, in
         /// <see cref="FiberWorkLoop.ScheduleRerender"/>) off this return value.
         /// </summary>
         internal bool Add(FiberUpdatePriority priority)
@@ -118,19 +120,14 @@ namespace Velvet
         // The two differ exactly when a request coalesces onto a lane already pending, and that is the case a
         // subsuming render's settle has to keep — see FiberRenderer.SubsumeFiberIntoThisPass.
         public FiberLaneSet LanesRequestedSinceReset;
-        public int TransitionStarvationCounter;
-        // The settle sweep keys off the Transition label's presence, which starvation promotion erases
-        // (relabelling the lane to Normal) while the promoted work may still be queued — e.g. parked
-        // behind a co-pending Urgent drain. Without this marker the sweep would read the erased label
-        // as "settled" and clear isPending before the promoted content commits.
-        public bool HasPromotedTransition;
+        // The Stopwatch timestamp the pending transition's expiry counts from, 0 before one is queued.
+        public long TransitionPendingSince;
 
         public void Clear()
         {
             Queue.Clear();
             LanesRequestedSinceReset.Clear();
-            TransitionStarvationCounter = 0;
-            HasPromotedTransition = false;
+            TransitionPendingSince = 0;
         }
     }
 
@@ -188,23 +185,6 @@ namespace Velvet
         public bool IsErrorBoundary { get; internal set; }
         public bool IsSuspenseBoundary { get; internal set; }
 
-        /// <summary>
-        /// The fiber whose read suspended a pass this fiber started on its own, where no Suspense boundary
-        /// caught it. Cleared where a pass of this fiber next commits its tree, and where a resource of that
-        /// fiber resolves and asks for the retry — see <c>FiberRenderer.NotifyAsyncResourceCompleted</c>.
-        /// </summary>
-        internal ComponentFiber? SuspendedOn
-        {
-            get => _suspendedOn;
-            set
-            {
-                _suspendedOn = value;
-                if (value != null) FiberPendingWork.MarkAncestors(this);
-            }
-        }
-
-        private ComponentFiber? _suspendedOn;
-
         // Set on a fiber a suspended mount abandoned
         // (ComponentRegistry.DiscardSuspendedMountUnder); it waits for its reader's resolve to ask for the retry,
         // where FiberRenderer.NotifyAsyncResourceCompleted disposes it.
@@ -257,49 +237,6 @@ namespace Velvet
         // has children pending, its reconciles patch every node that may hold a Portal, identical to the last render's
         // or not (ChildReconciler.OwesPortalRetarget, which clears it once none has).
         internal bool PortalRetargetOwed { get; set; }
-
-        // Whether the pass SuspendedOn names was a transition's, which the retry then renders on the Transition lane.
-        internal bool SuspendedInTransition
-        {
-            get => _suspendedInTransition;
-            set
-            {
-                Reconciler?.Context.Pass.Journal.RecordBoundary(this);
-                _suspendedInTransition = value;
-            }
-        }
-
-        private bool _suspendedInTransition;
-
-        // Set where a pass outside a transition suspended with no boundary, and kept over a later transition pass's
-        // suspension, which overwrites SuspendedInTransition while that earlier update is still unapplied. Cleared
-        // with SuspendedOn.
-        internal bool SuspendedUrgently
-        {
-            get => _suspendedUrgently;
-            set
-            {
-                Reconciler?.Context.Pass.Journal.RecordBoundary(this);
-                _suspendedUrgently = value;
-            }
-        }
-
-        private bool _suspendedUrgently;
-
-        // Set while a time-sliced pass that suspended with no Suspense above it still has slices to place. Its
-        // scheduled resume does not run: the slices would commit a pass that has not, and the retry's render
-        // places them first (FiberCommitWork.DrainPendingWork), which clears this.
-        internal bool ParkedPassSuspended
-        {
-            get => _parkedPassSuspended;
-            set
-            {
-                Reconciler?.Context.Pass.Journal.RecordBoundary(this);
-                _parkedPassSuspended = value;
-            }
-        }
-
-        private bool _parkedPassSuspended;
 
         /// <summary>
         /// True while this fiber is a primary (hidden) child of a wrapper-less Suspense that is currently
@@ -416,42 +353,91 @@ namespace Velvet
         // different key, and an unmount, dispose it.
         private Dictionary<int, IFiberAsyncResource>? _stashedAsync;
 
-        // Replaces the slot's resource, which presented another key than the one now asked for. Returns the stashed
-        // resource of that key when there is one; otherwise null, and the caller starts a new one.
+        // Resources out of their slot by index: Replaced, where the render that asked for another is yet to be kept or
+        // given up, and otherwise asked for by a render that was given up, whose retry takes its own back.
+        private List<(int Index, IFiberAsyncResource Resource, bool Replaced)>? _setAsideAsync;
+
+        // Replaces the slot's resource, which presented another key than the one now asked for. Returns the resource of
+        // that key where one is kept out of the slot; otherwise null, and the caller starts a new one. What the render
+        // has no more use for is disposed where the render is kept.
         internal FiberAsyncResource<T>? RestoreOrRetireAsync<T>(int index, IFiberAsyncResource? existing, object key)
         {
             var inTransition = FiberWorkLoop.IsRenderingTransitionLane;
-            FiberAsyncResource<T>? restored = null;
+            var setAsideBefore = _setAsideAsync?.ToArray();
             var stashed = TakeStashedAsync(index);
-            if (stashed != null)
+            var stashedBefore = stashed;
+            var restored = TakeSetAsideAsync<T>(index, key);
+            if (restored == null && stashed != null)
             {
                 restored = WhenKeyed<T>(stashed, key);
-                if (restored == null) RetainOrDisposeStashed(index, stashed, inTransition);
+                if (restored != null) stashed = null;
             }
-            if (existing == null) return restored;
-            if (inTransition || !existing.StartedByTransition || existing.Status != FiberAsyncResourceStatus.Pending)
+            if (existing != null && !inTransition && existing.StartedByTransition
+                && existing.Status == FiberAsyncResourceStatus.Pending)
             {
-                existing.Dispose();
-                return restored;
+                Replace(index, stashed);
+                stashed = existing;
             }
-            _stashedAsync ??= new Dictionary<int, IFiberAsyncResource>();
-            TakeStashedAsync(index)?.Dispose();
-            _stashedAsync[index] = existing;
+            else
+            {
+                Replace(index, existing);
+            }
+            if (inTransition) Replace(index, stashed);
+            else StashAsync(index, stashed);
+            var recorded = Reconciler?.Context.Pass.Journal.RecordBodyWrite(
+                kept: () => DisposeSetAside(index, inTransition),
+                givenUp: () => GiveUpReplacement(index, existing, stashedBefore, setAsideBefore));
+            if (recorded != true) DisposeSetAside(index, inTransition);
             return restored;
         }
 
-        private IFiberAsyncResource? TakeStashedAsync(int index)
+        private void Replace(int index, IFiberAsyncResource? resource)
         {
-            if (_stashedAsync == null) return null;
-            if (!_stashedAsync.TryGetValue(index, out var stashed)) return null;
-            _stashedAsync.Remove(index);
-            return stashed;
+            if (resource != null) (_setAsideAsync ??= new()).Add((index, resource, Replaced: true));
         }
 
-        private void RetainOrDisposeStashed(int index, IFiberAsyncResource stashed, bool inTransition)
+        private void DisposeSetAside(int index, bool inTransition)
         {
-            if (inTransition) stashed.Dispose();
-            else _stashedAsync![index] = stashed;
+            _setAsideAsync?.RemoveAll(aside =>
+            {
+                // A transition's resource waits for the transition's own retry.
+                if (aside.Index != index || (!aside.Replaced && !inTransition && aside.Resource.StartedByTransition)) return false;
+                aside.Resource.Dispose();
+                return true;
+            });
+        }
+
+        private void GiveUpReplacement(int index, IFiberAsyncResource? existing, IFiberAsyncResource? stashed,
+            (int Index, IFiberAsyncResource Resource, bool Replaced)[]? setAside)
+        {
+            // An unmount disposed the slots, or CarriedReads took them.
+            if (index >= AsyncSlots.Count) return;
+            var askedFor = AsyncSlots[index];
+            AsyncSlots[index] = existing!;
+            TakeStashedAsync(index);
+            StashAsync(index, stashed);
+            _setAsideAsync = setAside == null ? new() : new(setAside);
+            if (!HoldsAsync(askedFor)) _setAsideAsync.Add((index, askedFor, Replaced: false));
+        }
+
+        private FiberAsyncResource<T>? TakeSetAsideAsync<T>(int index, object key)
+        {
+            if (_setAsideAsync == null) return null;
+            for (var i = 0; i < _setAsideAsync.Count; i++)
+            {
+                if (_setAsideAsync[i].Index != index || WhenKeyed<T>(_setAsideAsync[i].Resource, key) is not { } keyed) continue;
+                _setAsideAsync.RemoveAt(i);
+                return keyed;
+            }
+            return null;
+        }
+
+        private IFiberAsyncResource? TakeStashedAsync(int index)
+            => _stashedAsync != null && _stashedAsync.Remove(index, out var stashed) ? stashed : null;
+
+        private void StashAsync(int index, IFiberAsyncResource? resource)
+        {
+            if (resource != null) (_stashedAsync ??= new Dictionary<int, IFiberAsyncResource>())[index] = resource;
         }
 
         private static FiberAsyncResource<T>? WhenKeyed<T>(IFiberAsyncResource resource, object key)
@@ -461,12 +447,50 @@ namespace Velvet
             return ObjectIs.AreEqualObjects(typed.ResourceKey, key) ? typed : null;
         }
 
+        internal bool HoldsAsync(IFiberAsyncResource resource)
+            => AsyncSlots.Contains(resource) || _stashedAsync?.ContainsValue(resource) == true
+                || _setAsideAsync?.Exists(aside => ReferenceEquals(aside.Resource, resource)) == true;
+
+        internal FiberLaneSet LanesOfScheduledUpdates()
+        {
+            var lanes = default(FiberLaneSet);
+            if (StateSlots == null) return lanes;
+            foreach (var slot in StateSlots) lanes.UnionWith(slot.LanesOfScheduledUpdates());
+            return lanes;
+        }
+
+        // Hands the resources over rather than dispose them, onCompleted taking the place of this fiber's callback.
+        internal AsyncReads TakeAsync(Action onCompleted)
+        {
+            var taken = new AsyncReads(
+                AsyncSlots.Count == 0 ? null : new List<IFiberAsyncResource>(AsyncSlots), _stashedAsync,
+                _setAsideAsync);
+            AsyncSlots.Clear();
+            _stashedAsync = null;
+            _setAsideAsync = null;
+            taken.BindTo(onCompleted);
+            return taken;
+        }
+
+        internal void AdoptAsync(AsyncReads reads)
+        {
+            reads.BindTo(AsyncResourceCompleted);
+            if (reads.Slots != null) AsyncSlots.AddRange(reads.Slots);
+            _stashedAsync = reads.Stashed;
+            _setAsideAsync = reads.SetAside;
+        }
+
         internal void DisposeAsyncSlots()
         {
             if (_stashedAsync != null)
             {
                 foreach (var stashed in _stashedAsync.Values) stashed.Dispose();
                 _stashedAsync.Clear();
+            }
+            if (_setAsideAsync != null)
+            {
+                foreach (var aside in _setAsideAsync) aside.Resource.Dispose();
+                _setAsideAsync.Clear();
             }
             for (var i = 0; i < AsyncSlots.Count; i++)
             {
@@ -507,7 +531,14 @@ namespace Velvet
         /// Cache field for the onCompleted callback of <see cref="Hooks.Use{T}"/> (Suspense) across re-renders,
         /// reducing GC allocations from per-render to once per fiber (zero-allocation design).
         /// </summary>
-        internal Action? AsyncResourceCompletedCallback;
+        private Action? _asyncResourceCompleted;
+
+        internal Action AsyncResourceCompleted => _asyncResourceCompleted ??= OnAsyncResourceCompleted;
+
+        private void OnAsyncResourceCompleted()
+        {
+            if (!IsDisposed) FiberRenderer.NotifyAsyncResourceCompleted(this);
+        }
 
         /// <summary>
         /// Per-call-position transition slots for <see cref="Hooks.UseTransition"/>. Each call gets its own
@@ -678,7 +709,7 @@ namespace Velvet
         /// Releases every transition slot waiting on this fiber's Transition work and clears the pending flag
         /// on those left with nothing outstanding anywhere. Called where that work is established as
         /// committed, and from the two places it will never commit from: unmount, and the scheduler dropping
-        /// a starvation-promoted lane at its update-depth cap.
+        /// its lanes at its update-depth cap.
         /// </summary>
         internal void DischargeTransitionEnrolments(bool requestLocalRender = false)
         {
@@ -686,6 +717,7 @@ namespace Velvet
             {
                 return;
             }
+            UnsettleOnDiscard(EnrolledTransitionSlots);
             foreach (var slot in EnrolledTransitionSlots)
             {
                 slot.EnrolledFibers?.Remove(this);
@@ -737,6 +769,7 @@ namespace Velvet
             FiberWorkLoop.ScheduleRerender(
                 fiber,
                 FiberWorkLoop.IsInDiscreteEvent ? FiberUpdatePriority.Urgent : FiberUpdatePriority.Normal);
+            fiber.Reconciler?.Context.BatchScheduler.NoteSettleRender(fiber);
         }
 
         /// <summary>
@@ -772,9 +805,21 @@ namespace Velvet
             {
                 return;
             }
+            UnsettleOnDiscard(TransitionSlots);
             foreach (var slot in TransitionSlots)
             {
                 SettleIfNothingOutstanding(slot);
+            }
+        }
+
+        // A settle ahead of a wave's commit is part of the render, which a suspend can still give up.
+        private void UnsettleOnDiscard(List<HookTransitionSlot> slots)
+        {
+            var context = Reconciler?.Context;
+            if (context is not { WaveCanBeGivenUp: true }) return;
+            foreach (var slot in slots)
+            {
+                if (slot.IsPending || slot.HasQueuedWork) context.Pass.Undo.Add(slot.Checkpoint());
             }
         }
 
@@ -880,18 +925,6 @@ namespace Velvet
             slot.EnrolledFibers.Clear();
         }
 
-        internal int TransitionStarvationCounter
-        {
-            get => Lanes?.TransitionStarvationCounter ?? 0;
-            set => EnsureLanes().TransitionStarvationCounter = value;
-        }
-
-        internal bool HasPromotedTransition
-        {
-            get => Lanes?.HasPromotedTransition ?? false;
-            set => EnsureLanes().HasPromotedTransition = value;
-        }
-
         // The cursors (and AsyncSlotCursor) as the last render that passed HookCountSentinel.ValidateAndCommit
         // left them, which the sentinel holds the next render to. Unmounting clears HasCommittedHookCounts,
         // so a remount is not compared.
@@ -909,7 +942,7 @@ namespace Velvet
         internal Reconciler? Reconciler { get; set; }
 
         /// <summary>
-        /// Set on the top-level child fiber of a detached mount (a Portal's drained children, or a
+        /// Set on the top-level child fiber of a detached mount (a Portal's children, or a
         /// VirtualList's controller-rendered items). Those subtrees mount outside the normal parent-walked
         /// reconcile, so an isolated re-render's spine parent-walk cannot reach the host's enclosing
         /// Providers. This names the host whose captures hold the context around the detached mount, so
@@ -990,17 +1023,7 @@ namespace Velvet
         /// reached instead through the parent index (ComponentRegistry.DisposeInlineFibersOwnedByPortal owns
         /// which is which).
         /// </summary>
-        internal UnityEngine.UIElements.VisualElement? OwningPortalPlaceholder
-        {
-            get => _owningPortalPlaceholder;
-            set
-            {
-                Reconciler?.Context.Pass.Journal.RecordTrees(this);
-                _owningPortalPlaceholder = value;
-            }
-        }
-
-        private UnityEngine.UIElements.VisualElement? _owningPortalPlaceholder;
+        internal UnityEngine.UIElements.VisualElement? OwningPortalPlaceholder { get; set; }
 
         // The presence and key of the AnimatePresence child this fiber was last expanded inside. A presence this
         // fiber, or a fiber below it, first mounts in a render of its own has no emission of that child around
@@ -1287,8 +1310,28 @@ namespace Velvet
         // Every fiber of one deletion, marked and then given its nearest ancestor outside it.
         internal static void BeginDeletion(List<ComponentFiber> fibers)
         {
+            if (ChildListWrites.Undoable) ForgetDeletionOnDiscard(fibers);
             foreach (var fiber in fibers) fiber.MarkBeingDeleted();
             foreach (var fiber in fibers) fiber.RecordTheNearestAncestorOutsideTheDeletion();
+        }
+
+        // Kept out of BeginDeletion, whose every call would otherwise build the closures.
+        private static void ForgetDeletionOnDiscard(List<ComponentFiber> fibers)
+        {
+            foreach (var fiber in fibers) fiber.RestoreDeletionMarkOnDiscard();
+        }
+
+        private void RestoreDeletionMarkOnDiscard()
+        {
+            var deleted = IsBeingDeleted;
+            var outside = NearestAncestorOutsideTheDeletion;
+            var inside = ParentInTheDeletion;
+            ChildListWrites.OnDiscard(() =>
+            {
+                IsBeingDeleted = deleted;
+                NearestAncestorOutsideTheDeletion = outside;
+                ParentInTheDeletion = inside;
+            });
         }
 
         private ErrorBoundaryReset? _errorBoundaryReset;
@@ -1412,6 +1455,92 @@ namespace Velvet
         {
             _stagedDependencies.Clear();
             _isStagingDependencies = true;
+        }
+
+        private readonly List<ContextDependency> _keptDependencies = new();
+        private RenderKept _kept;
+
+        // The hook slots are counted, since a render given up can have added some.
+        private struct RenderKept
+        {
+            internal int RenderCount;
+            internal bool RenderOwed;
+            internal int HookCallCount;
+            internal Func<Exception, ErrorInfo, VNode>? FallbackFactory;
+            internal int Callbacks;
+            internal int Memos;
+            internal int MemoValues;
+            internal int DeferredValues;
+            internal int Optimistics;
+            internal int Transitions;
+        }
+
+        // Takes what a render of this fiber overwrites as it settles, which RestoreRender puts back.
+        internal void KeepRender()
+        {
+            _kept = new RenderKept
+            {
+                RenderCount = RenderCount,
+                RenderOwed = RenderOwed,
+                HookCallCount = HookCallCount,
+                FallbackFactory = FallbackFactory,
+                Callbacks = CallbackSlots?.Count ?? 0,
+                Memos = MemoSlots?.Count ?? 0,
+                MemoValues = MemoValueSlots?.Count ?? 0,
+                DeferredValues = DeferredValueSlots?.Count ?? 0,
+                Optimistics = OptimisticSlots?.Count ?? 0,
+                Transitions = TransitionSlots?.Count ?? 0,
+            };
+            _keptDependencies.Clear();
+            foreach (var read in Dependencies) _keptDependencies.Add(read);
+            for (var i = 0; i < _kept.Callbacks; i++) CallbackSlots![i].Keep();
+            for (var i = 0; i < _kept.Memos; i++) MemoSlots![i].Keep();
+            for (var i = 0; i < _kept.MemoValues; i++) MemoValueSlots![i].Keep();
+            for (var i = 0; i < _kept.DeferredValues; i++) DeferredValueSlots![i].Keep();
+            for (var i = 0; i < _kept.Optimistics; i++) OptimisticSlots![i].Keep();
+            for (var i = 0; i < _kept.Transitions; i++) TransitionSlots![i].Keep();
+        }
+
+        internal void RestoreRender()
+        {
+            RenderCount = _kept.RenderCount;
+            RenderOwed = _kept.RenderOwed;
+            HookCallCount = _kept.HookCallCount;
+            FallbackFactory = _kept.FallbackFactory;
+            DetachedHost.SettleCapturesOf(this, kept: false);
+            Dependencies.Clear();
+            Dependencies.AddRange(_keptDependencies);
+            for (var i = 0; i < _kept.Callbacks; i++) CallbackSlots![i].Restore();
+            for (var i = 0; i < _kept.Memos; i++) MemoSlots![i].Restore();
+            for (var i = 0; i < _kept.MemoValues; i++) MemoValueSlots![i].Restore();
+            for (var i = 0; i < _kept.DeferredValues; i++) DeferredValueSlots![i].Restore();
+            for (var i = 0; i < _kept.Optimistics; i++) OptimisticSlots![i].Restore();
+            for (var i = 0; i < _kept.Transitions; i++) TransitionSlots![i].Restore();
+        }
+
+        // Whether an update off the Transition lane that a suspend gave up waits here for its read, which a
+        // transition's render leaves out as React's leaves out a suspended lane.
+        internal bool HoldsAnUrgentUpdate => Reconciler?.Context.HeldUpdates.HoldsUrgent(this) == true;
+
+        // What this boundary holds of the errors it caught, put back by the returned call.
+        internal Action CheckpointCatch()
+        {
+            var caught = CaughtError;
+            var (unreported, reportedFromCarry, remounts) = (CatchUnreported, CatchReportedFromCarry, RemountsFallback);
+            var earlier = CarriedEarlierCaptures == null ? null : new List<(Exception, ErrorInfo)>(CarriedEarlierCaptures);
+            var captures = PendingCaptures == null ? null : new List<(Exception, ErrorInfo, long)>(PendingCaptures);
+            var (held, reset, failure) = (HeldFallback, QueuedReset, FallbackReconcileFailure);
+            return () =>
+            {
+                CaughtError = caught;
+                (CatchUnreported, CatchReportedFromCarry, RemountsFallback) = (unreported, reportedFromCarry, remounts);
+                CarriedEarlierCaptures = earlier;
+                PendingCaptures = captures;
+                (HeldFallback, QueuedReset, FallbackReconcileFailure) = (held, reset, failure);
+                var owed = Reconciler!.Context.BoundariesOwedCaptures;
+                if (captures is not { Count: > 0 }) owed.Remove(this);
+                else if (!owed.Contains(this)) owed.Add(this);
+            };
         }
 
         // Promotes the settled attempt's reads to the committed list by swapping the two lists.

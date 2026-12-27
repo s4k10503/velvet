@@ -158,10 +158,17 @@ namespace Velvet
             if (fiber.CapturesAwaitingCommit is not { Count: > 0 } captures) return;
             foreach (var capture in captures)
             {
-                if (!kept) capture.Discarded = true;
+                if (!kept) capture.Host.Discard(capture);
                 else if (ReferenceEquals(capture.Tree, fiber.PreviousTree)) capture.Host.MarkCommitted(capture);
             }
             captures.Clear();
+        }
+
+        // Kept where the host has no other, for Resolve to fall back on.
+        private void Discard(DetachedHostCapture capture)
+        {
+            capture.Discarded = true;
+            if (_captures.Exists(static other => !other.Discarded)) _captures.Remove(capture);
         }
 
         // The latest capture of a render that is the owner's now, else the latest committed one, else the latest taken
@@ -310,6 +317,16 @@ namespace Velvet
                 if (ReferenceEquals(_nodes[i].Under, under)) return _nodes[i].Nodes;
             }
             return _nodes.Count > 0 ? _nodes[_nodes.Count - 1].Nodes : null;
+        }
+
+        internal Action Checkpoint()
+        {
+            var nodes = _nodes.ToArray();
+            return () =>
+            {
+                _nodes.Clear();
+                _nodes.AddRange(nodes);
+            };
         }
 
         private void DropNodesOfDeadCaptures(DetachedHost list)

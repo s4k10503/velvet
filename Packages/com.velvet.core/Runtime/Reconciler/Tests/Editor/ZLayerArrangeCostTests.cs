@@ -101,9 +101,9 @@ namespace Velvet.Tests
             var counter = new CountingComparer();
             // Sized, so that a lookup is hashed before anything has been written to the table; the count checked below
             // fails where it is not.
-            typeof(ReconcilerContext)
-                .GetField("<ZLayerPlaceholders>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(ctx, new Dictionary<VisualElement, VisualElement>(1, counter));
+            typeof(WalkTable<VisualElement, VisualElement>)
+                .GetField("_map", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(ctx.ZLayerPlaceholders, new Dictionary<VisualElement, VisualElement>(1, counter));
             var parent = scope.Root;
             if (shape == Shape.RelativeElementInAnotherParent)
             {

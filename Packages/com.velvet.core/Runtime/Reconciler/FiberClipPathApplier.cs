@@ -67,7 +67,7 @@ namespace Velvet
                 {
                     return false;
                 }
-                MotionLayoutIdDriver.BeforeReseat(element, _ctx);
+                _ctx.HostCommit.WriteAtCommit(element, () => MotionLayoutIdDriver.BeforeReseat(element, _ctx));
                 UnwrapClipPathInPlace(element, binding);
                 wrapped = false;
             }
@@ -76,23 +76,14 @@ namespace Velvet
                 return false;
             }
 
+            if (wantWrap && wrapped)
+            {
+                RefreshClipSpec(element, binding!);
+                return true;
+            }
             // The at-rest shape from the live class list (base clip; a variant-only clip is null here and is
             // applied transiently by ReResolveClipPathLive on its state). A null spec = no mask, wrapper kept.
             StyleClipPathClass.TryExtractLive(element, out var spec);
-
-            if (wantWrap && wrapped)
-            {
-                if ((binding.Spec?.Source) != (spec?.Source))
-                {
-                    binding.Spec = spec;
-                    // Force the next sync to re-evaluate even at the same box size (cached if seen before).
-                    binding.BakedWidth = -1f;
-                    binding.BakedHeight = -1f;
-                    SyncClipPathGeometry(element, binding);
-                }
-                ClipPathLayoutBox.SyncClasses(element);
-                return true;
-            }
             if (wantWrap)
             {
                 // Neither the shadow nor the ring needs tearing down here: both are wrapper-less and both run
@@ -108,6 +99,51 @@ namespace Velvet
             // Wrapped, but no clip token (base or variant) remains: unwrap.
             UnwrapClipPathInPlace(element, binding);
             return false;
+        }
+
+        // The walk's half of a staged patch: the wrapper goes on or comes off with the pass's child-list writes, so the
+        // diff names the slot by its occupant from here on; the mask waits for the classes (RefreshClipMaskOnPatch).
+        internal void ApplyClipWrapperOnPatch(VisualElement element, string[] classNames)
+        {
+            var clipWrapped = ClipBindingOf(element) != null;
+            if (clipWrapped != StyleClipPathClass.WantsClipWrapper(classNames))
+            {
+                ApplyClipPathOnPatch(element, classNames);
+            }
+        }
+
+        // The commit's half, answering as ApplyClipPathOnPatch does. It moves no element: a patch held by a parked pass
+        // can run over a wrapper a later render has put on or taken off.
+        internal bool RefreshClipMaskOnPatch(VisualElement element, string[] classNames)
+        {
+            var wantWrap = StyleClipPathClass.WantsClipWrapper(classNames);
+            var binding = ClipBindingOf(element);
+            if (wantWrap && binding != null)
+            {
+                RefreshClipSpec(element, binding);
+            }
+            return wantWrap;
+        }
+
+        // The element's clip-path wrapper binding, a layoutId correction's not being one.
+        private ClipPathBinding? ClipBindingOf(VisualElement element)
+        {
+            _ctx.ClipPathBindings.TryGetValue(element, out var binding);
+            return binding?.Correction == false ? binding : null;
+        }
+
+        private void RefreshClipSpec(VisualElement element, ClipPathBinding binding)
+        {
+            StyleClipPathClass.TryExtractLive(element, out var spec);
+            if ((binding.Spec?.Source) != (spec?.Source))
+            {
+                binding.Spec = spec;
+                // Force the next sync to re-evaluate even at the same box size (cached if seen before).
+                binding.BakedWidth = -1f;
+                binding.BakedHeight = -1f;
+                SyncClipPathGeometry(element, binding);
+            }
+            ClipPathLayoutBox.SyncClasses(element);
         }
 
         // Re-resolves a clipped element's mask from its LIVE class list — invoked when a variant manipulator
@@ -142,6 +178,8 @@ namespace Velvet
             // (spec null at rest) leaves overflow visible so the unclipped element is not rectangle-clipped;
             // SyncClipPathGeometry toggles overflow as the mask comes and goes.
             wrapper.style.overflow = spec != null ? Overflow.Hidden : Overflow.Visible;
+            // Read ahead of the reparenting below, which gives an element still being built a parent.
+            var live = element.hierarchy.parent != null;
             ChildListWrites.Add(wrapper, element); // reparents element from its current parent (if any) into the wrapper
 
             var binding = new ClipPathBinding(wrapper) { Spec = spec, Inner = element, Correction = correction };
@@ -151,15 +189,28 @@ namespace Velvet
                 element.RegisterCallback(binding.OnGeometry);
             }
 
+            if (live && ChildListWrites.Undoable) UnwrapOnDiscard(element, binding);
             _ctx.ClipPathBindings[element] = binding;
             _ctx.WrapperToInnerMap[wrapper] = element;
-            ClipPathLayoutBox.Adopt(element, binding);
+            if (live) _ctx.HostCommit.WriteAtCommit(element, () => ClipPathLayoutBox.Adopt(element, binding));
+            else ClipPathLayoutBox.Adopt(element, binding);
 
             // Off-panel / pre-layout the size is unknown (NaN) and the sync no-ops; on a patch-time
             // wrap of an already-laid-out element it bakes immediately.
             if (!correction) SyncClipPathGeometry(element, binding);
             return wrapper;
         }
+
+        // The wrapper leaves the map ahead of the release of what the pass created, which reads an element in the map
+        // as holding an inner to release with it.
+        private void UnwrapOnDiscard(VisualElement element, ClipPathBinding binding)
+            => ChildListWrites.OnDiscard(() =>
+            {
+                if (binding.OnGeometry != null) element.UnregisterCallback(binding.OnGeometry);
+                binding.DisposeImage();
+                _ctx.ClipPathBindings.Remove(element);
+                _ctx.WrapperToInnerMap.Remove(binding.Wrapper);
+            });
 
         // Wraps an already-mounted element in place, inserting the wrapper at the element's slot.
         private void WrapClipPathInPlace(VisualElement element, ClipPathSpec? spec, bool correction = false)
@@ -172,6 +223,7 @@ namespace Velvet
                 return;
             }
             var index = ChildListWrites.PhysicalIndexOf(parent, element);
+            using var queued = WrapperInfrastructure.QueueWhereMounted(parent, element);
             var wrapper = BuildClipPathWrapper(element, spec, correction); // removes element from parent
             ChildListWrites.Insert(parent, index, wrapper);
         }
@@ -203,14 +255,17 @@ namespace Velvet
         private void UnwrapClipPathInPlace(VisualElement element, ClipPathBinding binding)
         {
             var wrapper = binding.Wrapper;
-            binding.DisposeImage();
+            // Not through WriteAtCommit, which would drop it for a torn-down element and leave the baked images.
+            if (ChildListWrites.IsRecording && element.hierarchy.parent != null) ChildListWrites.RecordWrite(binding.DisposeImage);
+            else binding.DisposeImage();
             if (binding.OnGeometry != null)
             {
                 element.UnregisterCallback(binding.OnGeometry);
+                if (ChildListWrites.Undoable) ChildListWrites.OnDiscard(() => element.RegisterCallback(binding.OnGeometry));
             }
             _ctx.ClipPathBindings.Remove(element);
             _ctx.WrapperToInnerMap.Remove(wrapper);
-            ClipPathLayoutBox.Release(element, binding);
+            _ctx.HostCommit.WriteAtCommit(element, () => ClipPathLayoutBox.Release(element, binding));
             WrapperInfrastructure.RemoveWrapperRestoreInner(element, wrapper);
         }
 

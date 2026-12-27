@@ -44,7 +44,7 @@ namespace Velvet
         // null indicates no suspension (the normal state).
         internal IndexedReconcileState? PendingIndexedState
         {
-            get => _parkSetAside ? null : _pendingIndexedState;
+            get => _pendingIndexedState;
             private set
             {
                 _pendingIndexedState = value;
@@ -57,7 +57,7 @@ namespace Velvet
         // Pool while suspended).
         internal KeyedReconcileState? PendingKeyedState
         {
-            get => _parkSetAside ? null : _pendingKeyedState;
+            get => _pendingKeyedState;
             private set
             {
                 _pendingKeyedState = value;
@@ -67,9 +67,6 @@ namespace Velvet
 
         private IndexedReconcileState? _pendingIndexedState;
         private KeyedReconcileState? _pendingKeyedState;
-        // True while DrainPendingPortalMounts mounts a Portal over a parked state: the two properties above read
-        // null, and the fields keep the state, its ParkedDiffParents registration and the rows ReplaceParkedRow reaches.
-        private bool _parkSetAside;
 
         // Tells the context which parent this instance's diff is parked over, if any (ReconcilerContext.ParkedDiffParents).
         private void NoteParkedParent()
@@ -326,229 +323,90 @@ namespace Velvet
             }
         }
 
-        // Drains what the pass that just finished deferred: each Portal's and WorldSpace node's children, and
-        // each relocated z-* element's arrival in its parent. A Portal's children reconcile can queue more;
-        // they join the same queue, drained FIFO until empty, so a Portal mounts at the logical slot
-        // (LogicalChildSlots.Count) after every earlier-drained Portal's children in the same target.
-        // Called only from Reconciler.FinishPass, so the single-top-level-loop invariant holds across nested
-        // Portal-patch recursion.
+        // Places what the pass that just applied its writes queued, in the order the walk reached it: the children of each
+        // Portal and WorldSpace it mounted, from their PortalStaging into the target, behind the rows the target holds
+        // (LogicalChildSlots.Count), and each relocated z-* element into its parent. Called only from
+        // Reconciler.FinishPass.
         //
-        // A child of a Portal that suspends does not stop the drain, since the entries behind it are the same pass's
-        // and would be lost to the clear that follows it. The Portal is recorded with its children pending and the
-        // result says one was, for the caller to end the pass with once the rest is done: its walk has committed, so
-        // the render that owns the pass keeps its tree (FiberRenderer.RenderAndReconcile) and the retry mounts what
-        // suspended by patching this Portal.
-        //
-        // In the pass of a wave (wave non-null), what a z-* placement throws is filed for the wave with the component that
-        // rendered the element (PlaceRelocated), and what a Portal's children throw as the mount adds them with the
-        // component that rendered the Portal (FiledForTheWave), each where that component is known; a throw so filed
-        // leaves the rest of the drain to run.
-        internal bool DrainPendingPortalMounts(ReconcilePass? wave = null)
+        // In the pass of a wave (wave non-null), what a placement throws is filed for the wave, with the component that
+        // rendered the element or the Portal where one did; a throw so filed leaves the rest to run.
+        internal void PlacePortalMounts(ReconcilePass? wave)
         {
-            var suspended = false;
             while (_ctx.PendingPortalMounts.Count > 0)
             {
-                var (placeholder, node, target, contextSnapshot, logicalParent) = _ctx.PendingPortalMounts.Dequeue();
-                // A queue entry can outlive its placeholder: a Suspense primary that suspends rolls
-                // its created elements back as ORPHANS before this drain runs (the entry survives
-                // the rollback), and an ErrorBoundary abort mid-drain reaches the later entries
-                // with the pass already dead. Mounting would create — or populate — a host for a
-                // subtree that no longer exists, so skip without touching any host.
-                if (_ctx.IsAborted || ChildListWrites.ParentOf(placeholder) == null)
+                var (placeholder, relocated) = _ctx.PendingPortalMounts.Dequeue();
+                if (relocated != null)
                 {
+                    if (ChildListWrites.ParentOf(placeholder) != null) PlaceRelocated(placeholder, relocated, wave, relocated.Owner);
                     continue;
                 }
-                if (node is ZLayerMountNode zLayerMount)
-                {
-                    // Not a host mount: the real element is already fully built (CreateElement ran its whole
-                    // child reconcile inline, under live context, like any ordinary sibling) — only its arrival
-                    // in the parent was deferred, because placeholder.parent is only knowable now. No target
-                    // resolution, no nested Reconcile, no PortalState entry.
-                    // Ahead of the containment below rather than inside it: that catch answers for a failed
-                    // target resolution and this arm resolves none — it performs the whole placement, and
-                    // the insert that lands the element runs the panel-attach callbacks a V.Custom<T>
-                    // subclass registered on it (PortalLayersTests pins that the insert reaches them).
-                    // Leaving that application throw on the render's own escape path, outside a wave's pass, is the
-                    // decision here.
-                    PlaceRelocated(placeholder, zLayerMount, wave, zLayerMount.Owner);
-                    continue;
-                }
+                // One torn down since has left the set.
                 if (!_ctx.PendingHostPlaceholders.Remove(placeholder)) continue;
-                // Resolve the deferred targets: a same-panel portal (a registered id, or the container
-                // the caller passed) arrived with its target resolved at enqueue; a layer portal
-                // creates (or reuses) the per-layer framework host here, and a world-space node
-                // creates its per-instance host here — the placeholder is attached by now, so the
-                // declaring panel whose settings/theme the host copies is known.
-                VNode?[] children;
+                var staged = _ctx.PortalState[placeholder];
+                if (staged.Target is not PortalStaging staging) continue;
+                VisualElement target;
                 try
                 {
-                    switch (node)
+                    target = staging.Node switch
                     {
-                        case PortalNode { Layer: { } layer } layerPortal:
-                            (target, children) = ResolveLayerPortalTarget(placeholder, layerPortal, layer);
-                            break;
-                        case WorldSpaceNode worldSpaceNode:
-                            (target, children) = ResolveWorldSpacePortalTarget(placeholder, worldSpaceNode);
-                            break;
-                        case PortalNode samePanelPortal:
-                            (target, children) = ResolveSamePanelPortalTarget(target, samePanelPortal);
-                            break;
-                        default:
-                            // The three kinds this queue holds are PortalNode, WorldSpaceNode
-                            // (FiberNodeFactory.EnqueueDeferredHostMount has no third caller) and the
-                            // ZLayerMountNode left above, so a node arriving here is a missing branch for a
-                            // new kind and must fail loudly rather than mount nothing in silence.
-                            FiberLogger.LogWarning("Portal",
-                                $"Unsupported deferred host mount node: {node.GetType().Name}. Entry skipped.");
-                            continue;
-                    }
+                        PortalNode { Layer: { } layer } portal => ResolveLayerTarget(placeholder, portal, layer),
+                        WorldSpaceNode worldSpace => ResolveWorldSpaceTarget(placeholder, worldSpace),
+                        _ => ResolveSamePanelTarget(staging.Target!),
+                    };
                 }
                 catch (Exception ex)
                 {
-                    // Per-entry, for the same reason Reconciler.ReleaseRefCallbacks is. The queue is FIFO
-                    // and shared, so whatever this pass deferred after this entry — another Portal, a
-                    // WorldSpace host, a z-* placement — is still in it, and an escape loses every one of
-                    // them to the caller's own finally clear. Nor is an escape a clean abort of the render
-                    // that queued it: it unwinds the top-level Reconcile of whichever fiber began the pass,
-                    // discarding that fiber's newly rendered tree while the DOM keeps what the pass
-                    // already committed, so every later render diffs against a baseline short by all of
-                    // it and appends the difference again. Scoped to resolution, ahead of the nested
-                    // Reconcile below: that one mounts children through the fiber machinery, which
-                    // already routes a component's throw to its own Error Boundary.
+                    // Per entry, for the same reason Reconciler.ReleaseRefCallbacks is: an escape loses whatever the
+                    // pass queued behind this one to the clear that follows.
                     FiberLogger.LogException("Portal", ex);
+                    _cleaner.ReleasePortalRangeForRetarget(placeholder);
+                    _ctx.PortalState.Remove(placeholder);
                     continue;
                 }
-                var resolvedTarget = target!;
-                // Append after the target's existing rendered children: LogicalChildSlots.Count is the
-                // logical slot the next child takes, and the conversion at each DOM touch is what keeps a
-                // trailing filter bounds-spacer last and skips a leading back-band z-* element. Stored logical,
-                // which is the basis every consumer of PortalState.SlotStart now shares — it no longer has to
-                // be re-derived against the target's live physical structure, so a container appearing or
-                // disappearing between this mount and a later patch cannot move it.
-                var slotStart = LogicalChildSlots.Count(resolvedTarget);
-                SharedRowContainers.NotePlacer(_ctx, resolvedTarget);
-                // Restore the context that enclosed the Portal's tree position (captured at enqueue) so the
-                // children mount under their enclosing Providers / MotionContext rather than an empty cursor.
-                // The children's own reconcile pushes/pops on top of these and balances out, so popping the
-                // snapshot afterwards returns the cursor to empty.
-                PushContextSnapshot(contextSnapshot);
-                // A Portal child registers in ComponentRegistry under whatever fiber is current
-                // while it mounts, and a later patch of the same Portal reaches
-                // NodePatchWalk.ReconcilePortalRange from the reconcile of the tree the declaring
-                // component itself returned — with that component's own fiber current. So the declaring
-                // fiber is the half of the registry key a patch looks the child up by, and the mount has
-                // to agree or the first patch misses its own fiber and builds a second one. This drain
-                // runs from the top-level reconcile finally instead, long after that fiber came off the
-                // stack, so it pushes the one captured at enqueue (LogicalParent) back for the nested
-                // reconcile below. Same push, for the same registry-parent reason, as the VirtualList
-                // detached-item scope (Reconciler.BeginDetachedItemScope). A Portal reconciled outside any
-                // component body has no declaring fiber, and then neither side has one to key on.
-                var declaringFiber = logicalParent is { IsDisposed: false } ? logicalParent : null;
-                // Marks where the anchor's direct children stand, so the fibers added by this Portal's
-                // reconcile can be identified afterwards and stamped with the context needed to reconstruct
-                // their enclosing Providers on an isolated re-render (the spine cannot otherwise reach them).
-                var drainAnchor = declaringFiber ?? _ctx.FiberStack.Current;
-                // The nested Reconcile below re-enters ChildReconciler.Reconcile on THIS SAME instance, whose
-                // entry unconditionally discards PendingIndexedState/PendingKeyedState as stale state left by a
-                // finished pass — correct for a genuine fresh top-level call, but wrong here: this drain runs
-                // from the OUTER pass's own top-level finally (Reconciler.Reconcile / Reconciler.ContinueReconcile),
-                // so when that outer pass just parked (budget exhausted mid-list, with a Portal enqueued right
-                // before parking), the entry-clear below would destroy the park before the caller ever observes
-                // HasPendingWork — the continuation then never resumes and the remaining rows silently never
-                // commit. Set the parked state aside first (_parkSetAside) — never through
-                // DiscardPendingKeyedState, which returns PendingKeyedState's pooled buffers to the shared pool;
-                // a nested keyed Pass 2 below can rent the exact same pool types and would be handed back, and
-                // mutate, the very buffers this parked state still owns — so the nested entry-clear finds nothing to
-                // discard. Moving the state out of the fields instead would also drop the parent from
-                // ParkedDiffParents for the length of the mount, which is what lets Arrange convert a parent's slots
-                // (FiberZLayerCoordinator.ResortLayers). Nothing the nested call does is lost by this: the call
-                // below never carries a frameBudgetMs argument (defaults to 0), and at budget 0
-                // ReconcileIndexedFrom's `budgeted` gate is false while ReconcileKeyed routes to the fully synchronous
-                // ReconcileKeyedSync — neither can ever set new pending state of its own.
-                var setAside = _parkSetAside;
-                _parkSetAside = true;
-                // Same set-and-restore as NodePatchWalk.ReconcilePortalRange, and for the same reason:
-                // this is the mount half of the pair that stamps the fibers a Portal's own children
-                // reconcile creates. A nested Portal enqueued here is drained by a later turn of this loop,
-                // with the field already restored, so its own entry sets its own placeholder.
-                var enclosingPortal = _ctx.CurrentPortalPlaceholder;
-                _ctx.CurrentPortalPlaceholder = placeholder;
-                // Pushing the declaring fiber gives this Portal's children the registry parent that
-                // fiber's own in-tree children already have, so the two would otherwise collide on a
-                // whole key. The scope is the member that separates them —
-                // ReconcilerContext.PortalChildKeyScope owns it. Entered after the push, so the nesting
-                // it records is the one the children below reconcile at.
-                if (declaringFiber != null) _ctx.FiberStack.Push(declaringFiber);
-                var detachedHost = DetachedHost.OfPlaceholder(placeholder, logicalParent);
-                var enclosingFrame = _ctx.ComponentContextStack.EnterFrame(detachedHost);
-                var enclosingChildScope = _ctx.EnterPortalChildKeyScope(placeholder);
-                // A presence in the Portal's children expands with no emission of its enclosing presence child
-                // around it, so the child is read off where the placeholder sits.
-                var enclosingPresenceChild = _ctx.EnclosingPresenceChild;
-                _ctx.EnclosingPresenceChild = _ctx.PresenceChildOf(placeholder);
-                var mountSuspended = false;
-                // Opened last, closed first in the finally below whatever the mount does.
-                var appendedFrom = drainAnchor?.BeginAppendLog() ?? 0;
+                PlaceStaged(placeholder, staging, staged, target, wave);
+            }
+        }
+
+        private void PlaceStaged(VisualElement placeholder, PortalStaging staging, PortalSlotInfo staged,
+            VisualElement target, ReconcilePass? wave)
+        {
+            var declaring = staged.DeclaringFiber is { IsDisposed: false } fiber ? fiber : null;
+            // Logical, the basis every consumer of PortalState.SlotStart shares.
+            var slotStart = LogicalChildSlots.Count(target);
+            SharedRowContainers.NotePlacer(_ctx, target);
+            PointerEventsScope.NoteReconciledInto(_ctx, target);
+            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, target);
+            var rows = new List<VisualElement?>();
+            ChildListWrites.Rows(staging, 0, int.MaxValue, rows);
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo? unfiled = null;
+            for (var i = 0; i < rows.Count; i++)
+            {
                 try
                 {
-                    PointerEventsScope.NoteReconciledInto(_ctx, resolvedTarget);
-                    Reconcile(resolvedTarget, Array.Empty<VNode>(), FiberKeying.UnwrapLoneFragment(children),
-                        slotStart: slotStart);
-                    // The mount half of the structural pass FiberNodePatcher.PatchSelfPost runs for a Portal.
-                    _patcher.ApplyStructuralVariants(resolvedTarget);
-                    StampDrainedChildren(drainAnchor, appendedFrom, detachedHost, children);
+                    ChildListWrites.InsertAtSlot(target, slotStart + i, rows[i]!);
                 }
-                catch (FiberSuspendSignal)
+                catch (Exception exception)
                 {
-                    mountSuspended = true;
-                    RemoveRowsFrom(resolvedTarget, slotStart);
-                    StampDrainedChildren(drainAnchor, appendedFrom, detachedHost, children);
+                    if (wave != null && declaring != null)
+                    {
+                        wave.Fail(declaring, declaring, exception, placeholder, wave.PlaceNow);
+                    }
+                    else unfiled ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                 }
-                catch (Exception exception) when (FiledForTheWave(wave, declaringFiber, exception))
-                {
-                    // The Portal is recorded with the rows its children left in the target, and the drain goes on to
-                    // what was queued behind it.
-                    wave!.Fail(declaringFiber, declaringFiber!, exception, placeholder, wave.PlaceNow);
-                }
-                finally
-                {
-                    drainAnchor?.EndAppendLog();
-                    _ctx.EnclosingPresenceChild = enclosingPresenceChild;
-                    _ctx.ExitPortalChildKeyScope(enclosingChildScope);
-                    _ctx.ComponentContextStack.ExitFrame(enclosingFrame);
-                    if (declaringFiber != null) _ctx.FiberStack.Pop();
-                    _ctx.CurrentPortalPlaceholder = enclosingPortal;
-                    PopContextSnapshot(contextSnapshot);
-                    _parkSetAside = setAside;
-                }
-                // The growth this mount contributed, in logical slots — the same basis as slotStart.
-                var slotLength = LogicalChildSlots.Count(resolvedTarget) - slotStart;
-                _ctx.PortalState[placeholder] = new PortalSlotInfo(
-                    resolvedTarget, slotStart, slotLength, (node as PortalNode)?.TargetId, logicalParent,
-                    ChildrenPending: mountSuspended);
-                _ctx.PortalState.Anchor(placeholder);
-                suspended |= mountSuspended;
-                HideMountUnderHiddenSuspense(placeholder, resolvedTarget, slotStart, slotLength, declaringFiber);
             }
-            return suspended;
+            _ctx.ComponentRegistry.Rehost(staging, target, slotStart);
+            _ctx.FiberMemoCache.Rehost(staging, target);
+            _ctx.RehostBoundaries(staging, target);
+            _ctx.PortalState[placeholder] = staged with
+            {
+                Target = target, SlotStart = slotStart, SlotLength = LogicalChildSlots.Count(target) - slotStart,
+                First = null, Last = null,
+            };
+            _ctx.PortalState.Anchor(placeholder);
+            // The mount half of the structural pass FiberNodePatcher.PatchSelfPost runs for a Portal.
+            _patcher.ApplyStructuralVariants(target);
+            unfiled?.Throw();
         }
-
-        // Whether what a Portal's children threw as the mount added them goes to the wave, filed under the component
-        // that rendered the Portal.
-        private void PushContextSnapshot(List<KeyValuePair<object, object>>? snapshot)
-        {
-            if (snapshot == null) return;
-            for (var s = 0; s < snapshot.Count; s++) _ctx.ComponentContextStack.PushRaw(snapshot[s].Key, snapshot[s].Value);
-        }
-
-        private void PopContextSnapshot(List<KeyValuePair<object, object>>? snapshot)
-        {
-            if (snapshot == null) return;
-            for (var s = snapshot.Count - 1; s >= 0; s--) _ctx.ComponentContextStack.PopRaw(snapshot[s].Key);
-        }
-
-        private static bool FiledForTheWave(ReconcilePass? wave, ComponentFiber? declaringFiber, Exception exception)
-            => wave != null && declaringFiber != null && exception is not BoundaryCaughtSignal;
 
         private void PlaceRelocated(VisualElement placeholder, ZLayerMountNode node, ReconcilePass? wave,
             ComponentFiber? owner)
@@ -568,35 +426,6 @@ namespace Velvet
                     node.Place != ReconcilePass.NoPlace ? node.Place : wave.PlaceNow);
             }
         }
-
-        // A Portal a render created inside children its Suspense hides was hidden with them before this
-        // drain mounted its own, so they are hidden here; the reveal finds them through PortalState. The
-        // boundary's hide pass has already run, so the ref setups it takes back from ordinary elements are
-        // taken back here.
-        private void HideMountUnderHiddenSuspense(
-            VisualElement placeholder, VisualElement target, int slotStart, int slotLength, ComponentFiber? declaringFiber)
-        {
-            if (!SuspenseHiddenElements.IsAtOrUnderHidden(placeholder)) return;
-            // MUTANT_SURVIVES(equivalent, boundary): the slot after this Portal's own holds no child.
-            // The children it mounted are the last of target's, so TryGetPhysical declines that slot.
-            for (var slot = slotStart; slot < slotStart + slotLength; slot++)
-            {
-                var row = ChildListWrites.RowAt(target, slot);
-                if (row != null)
-                {
-                    // A relocated row is hidden as the element it stands for, as
-                    // GeneralPathReconciler.AddWithPortalChildren hides it.
-                    if (_ctx.ZLayerPlaceholders.TryGetValue(row, out var relocated)) row = relocated;
-                    _host.Hide(row);
-                }
-            }
-            _general.HideFibersMountedUnder(placeholder, declaringFiber);
-        }
-
-        // An unkeyed flat run of host children inserts each row as it creates it, so the ones ahead of the child that
-        // suspended are on the target while the Portal is recorded as holding none.
-        private void RemoveRowsFrom(VisualElement target, int slotStart)
-            => RemoveRows(target, slotStart, LogicalChildSlots.Count(target) - slotStart);
 
         // The rows of one range, taken back first to last, as React commits a list's deletions in tree order:
         // the patch of a Portal's pending children reaches the range's rows and no further, since the ranges
@@ -619,24 +448,7 @@ namespace Velvet
             }
         }
 
-        // Stamps the fibers this drain entry just added under anchor with what an isolated re-render needs
-        // to rebuild their enclosing Providers — the same read of what was appended since a mark that
-        // FiberNodePatcher.StampNewTopLevelChildren applies on the patch half of the pair.
-        private void StampDrainedChildren(
-            ComponentFiber? anchor, int appendedFrom, DetachedHost detachedHost, VNode?[] children)
-        {
-            if (anchor == null) return;
-            DetachedMountContext? detachedContext = null;
-            foreach (var f in anchor.AppendedSince(appendedFrom))
-            {
-                detachedContext ??= new DetachedMountContext(
-                    detachedHost, row: null, children, _ctx.ComponentContextStack, anchor);
-                f.DetachedMountContext = detachedContext;
-            }
-        }
-
-        private (VisualElement Target, VNode?[] Children) ResolveLayerPortalTarget(
-            VisualElement placeholder, PortalNode layerPortal, UILayer layer)
+        private VisualElement ResolveLayerTarget(VisualElement placeholder, PortalNode layerPortal, UILayer layer)
         {
             if (!_ctx.LayerHosts.TryGetValue(layer, out var layerHost)
                 || layerHost.Document == null)
@@ -653,40 +465,31 @@ namespace Velvet
             }
             var target = layerHost.Document.rootVisualElement;
             VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, target);
-            var children = layerPortal.Children ?? Array.Empty<VNode>();
             FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, layerHost,
                 layerPortal.FocusOrder, _ctx);
-            return (target, children);
+            return target;
         }
 
-        private (VisualElement Target, VNode?[] Children) ResolveWorldSpacePortalTarget(
-            VisualElement placeholder, WorldSpaceNode worldSpaceNode)
+        private VisualElement ResolveWorldSpaceTarget(VisualElement placeholder, WorldSpaceNode worldSpaceNode)
         {
             var record = PanelHostFactory.CreateWorldSpaceHost(worldSpaceNode, placeholder.panel, _ctx);
             _ctx.WorldSpaceBindings[placeholder] = record;
             var target = record.Document.rootVisualElement;
             VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, target);
-            var children = worldSpaceNode.Children ?? Array.Empty<VNode>();
             FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, record,
                 worldSpaceNode.FocusOrder, _ctx);
-            return (target, children);
+            return target;
         }
 
-        private (VisualElement Target, VNode?[] Children) ResolveSamePanelPortalTarget(
-            VisualElement? target, PortalNode samePanelPortal)
+        // Same-panel synthetic-bubbling bridge: attached here ONCE per resolved target through BindPortalTarget's
+        // guard — unlike a layer/world-space host, a same-panel target is an ordinary, already-existing element with
+        // no one-time "just created it" moment to hook. Never attached from FiberPortalRegistry.Register itself: that
+        // registry is a bare global static with no ReconcilerContext to guard duplicate attaches with or later
+        // dispose the bridge through.
+        private VisualElement ResolveSamePanelTarget(VisualElement target)
         {
-            // The target was resolved (non-null) at enqueue: the create path never queues a registry
-            // portal without one, and an element-valued portal arrives already holding its container.
-            var children = samePanelPortal.Children ?? Array.Empty<VNode>();
-            // Same-panel synthetic-bubbling bridge: attached here, at resolution, ONCE per resolved target
-            // through BindPortalTarget's guard — unlike a layer/world-space host, a same-panel target is an
-            // ordinary, already-existing element with no one-time "just created it" moment to hook. Never
-            // attached from FiberPortalRegistry.Register itself: that registry is a bare global
-            // static with no ReconcilerContext to guard duplicate attaches with or later
-            // dispose the bridge through.
-            var samePanelTarget = target!;
-            _ctx.BindPortalTarget(samePanelTarget);
-            return (samePanelTarget, children);
+            _ctx.BindPortalTarget(target);
+            return target;
         }
 
         // Neither time-sliced strategy finishes its removals in one gated call the way the general path
@@ -707,7 +510,7 @@ namespace Velvet
         {
             if (PendingIndexedState == null && PendingKeyedState == null)
             {
-                _patcher.ApplyStructuralVariants(parent!);
+                _patcher.ApplyStructuralVariantsAtCommit(parent!);
             }
         }
 
@@ -798,6 +601,19 @@ namespace Velvet
             if (PendingIndexedState is not { } state) return;
             PendingIndexedState = null;
             _ctx.BufferPool.ReturnOldSlotOccupants(state.OldOccupants);
+        }
+
+        // A discarded park runs none of the removals it owed, so the next park's settle must not find them.
+        internal void DropBoundaryReproductionsOwedByThisPark() => _boundaryOwedByThisPark.Clear();
+
+        // The elements a parked keyed diff created and has yet to record an insert for.
+        internal void CollectParkedCreations(HashSet<VisualElement> into)
+        {
+            if (PendingKeyedState?.NewElements is not { } rows) return;
+            foreach (var (element, isExisting) in rows)
+            {
+                if (!isExisting && element != null && element.hierarchy.parent == null) into.Add(element);
+            }
         }
 
         // ReconcilerContext.NoteSlotOccupantChanged, for the old rows a parked keyed Pass 2 already took.

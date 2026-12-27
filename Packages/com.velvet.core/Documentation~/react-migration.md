@@ -51,7 +51,7 @@ In C#, methods conventionally use PascalCase, so the names always differ from Re
 > Note that writing heavy work in `UseLayoutEffect` blocks the frame
 
 > **Note — When Transition-lane work renders**  
-> An update `startTransition` marks and a `UseDeferredValue` derivation render with no fixed delay, as in React, and in a later panel scheduler pass than the urgent render that asked for them. What Velvet holds to is a later pass, not a later frame. A request made inside one of these callbacks, run by the scheduler of the panel the requesting tree is mounted on, renders on the next pass: Velvet's own render drains (so an urgent render one of them commits, reaching `UseDeferredValue`, and a Transition-lane render asking for another), the scheduled `UseEffect` drain, a time-sliced render's resume, the notification of a resource that resolved while its reader was rendering, and a `UseFrame` callback. A request made anywhere else renders on the pass after that: a discrete event handler, including the urgent render its synchronous flush commits (a search box's `UseDeferredValue`) and the `UseEffect`s it flushes before it starts; another panel's callbacks; Velvet's other scheduled work; and code outside every panel. Normal- and Urgent-lane work still queued when a transition drains commits first, in that same pass, without the transition's writes (Local State owns that rule), and a component whose own deferred value is queued has it held back from an urgent pass that renders that component. An urgent update to a component whose deferred value is queued for the coming pass moves the deferred value to a later one; after `TransitionStarvationThreshold` (30) such moves it stays where it is and can commit in the same pass as an urgent update, so urgent work every frame cannot hold it back indefinitely.
+> An update `startTransition` marks and a `UseDeferredValue` derivation render with no fixed delay, as in React, and in a later panel scheduler pass than the urgent render that asked for them. What Velvet holds to is a later pass, not a later frame. A request made inside one of these callbacks, run by the scheduler of the panel the requesting tree is mounted on, renders on the next pass: Velvet's own render drains (so an urgent render one of them commits, reaching `UseDeferredValue`, and a Transition-lane render asking for another), the scheduled `UseEffect` drain, a time-sliced render's resume, the notification of a resource that resolved while its reader was rendering, and a `UseFrame` callback. A request made anywhere else renders on the pass after that: a discrete event handler, including the urgent render its synchronous flush commits (a search box's `UseDeferredValue`) and the `UseEffect`s it flushes before it starts; another panel's callbacks; Velvet's other scheduled work; and code outside every panel. Normal- and Urgent-lane work still queued when a transition drains commits first, in that same pass, without the transition's writes (Local State owns that rule), and a component whose own deferred value is queued has it held back from an urgent pass that renders that component. An urgent update to a component whose deferred value is queued for the coming pass moves the deferred value to a later one; once its transition has expired, five seconds after it was queued, it stays where it is and can commit in the same pass as an urgent update, so urgent work every frame cannot hold it back indefinitely. An expired transition also renders without time slicing. While a time-sliced transition render is parked between slices, a Normal-lane update waits for it to complete, as React keeps its render in progress ahead of a default-lane update, and no transition queued meanwhile starts before the waiting update has rendered; an Urgent or sync-lane update does not wait, and takes the queued Normal work with it.
 
 > **Note — `UseContext` live propagation (React parity)**  
 > Like React, Velvet's `UseContext` automatically re-renders consumers when the Provider's value changes.  
@@ -1193,22 +1193,18 @@ releases that pending state when its displayed children are removed.
 
 Where an update's render suspends with no Suspense expansion inside it to catch the signal — the render
 of the component that updated, or of one below it that the render reaches, in any slice of a time-sliced
-render — the nearest boundary above the updated component renders again, and the updated component renders
-again inside it. With no boundary above it, the Editor logs a warning, and each render that suspended is
-retried when a resource of the component whose read suspended it resolves; a resource no suspended render
-waits on renders nothing when it resolves, and the render retried later reads its value. A render that
-suspends with no boundary above commits none of the props it passed to the component that suspended, so a
-later render passes them again and, while the resource is pending, suspends again, as React keeps the
-previous UI. The components that rendered ahead of the suspend, those the pass mounted among them, run no effect and
-create no imperative handle for that render, and one that already existed keeps the props it last committed: the
-render retried later runs an effect whose deps changed and creates the handle, and a render of one of them
-alone before then uses those props. The elements the walk had patched ahead of the suspend stay patched, and
-a component the pass mounted stays mounted. A child of a `V.Portal` the pass mounted suspends after the walk, and
-the render's rows are then in place: the Portal holds none of its children, the Portals mounted behind it in the
-pass mount as they would have, and the retry mounts the children by patching it. A time-sliced render that parked
-before that suspend keeps the rows it placed and places no more until its retry, which resumes it and mounts the children the same way. That holds for a suspend in a render's first slice, which is every
-render that is not time-sliced; a later slice of a time-sliced render finds the components of the earlier
-slices committed. The boundary is the nearest one above the component whose read
+render — nothing of the render commits. The nearest boundary above the updated component renders again, and the
+updated component renders again inside it. With no boundary above it, the Editor logs a warning and, as in React,
+every component it rendered keeps the output, props, state and effects it last committed, the ones it mounted
+are gone, and the updates that asked for it wait, a transition's with `isPending` still true. That covers the other
+components that rendered with it, and every slice of a time-sliced render. The updates render again when the read that
+stopped the render settles, or with the next update made outside a render; a transition's wait apart from the others',
+so an urgent update meanwhile renders without them. A resource read by a component the render mounted is kept for the
+render that mounts it again, and is cancelled once a render commits without that component or its parent unmounts.
+A range a scroll brings into a `V.VirtualList` waits the same way: the rows shown before the scroll stay until the
+read settles.
+
+The boundary is the nearest one above the component whose read
 suspended, so a component that renders its own `V.Suspense` reveals through the boundary above it, and a component in a boundary's fallback
 suspends and reveals through the boundary above that one, as React renders a fallback under the Suspense above
 it. A resource that faults below an error boundary inside a Suspense has the Suspense render again, so the error

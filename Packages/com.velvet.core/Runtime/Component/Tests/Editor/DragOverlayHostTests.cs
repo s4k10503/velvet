@@ -1,5 +1,8 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
@@ -51,6 +54,24 @@ namespace Velvet.Tests
                 : System.Array.Empty<VNode>());
         }
 
+        private static StateUpdater<int> s_setStep;
+
+        [Component(Compiler = false)]
+        private static VNode SteppedOverlayScene()
+        {
+            var (step, setStep) = Hooks.UseState(0);
+            s_setStep = setStep;
+            return V.Fragment(
+                V.DragOverlay(key: "overlay", children: step == 2
+                    ? System.Array.Empty<VNode>()
+                    : new VNode[] { V.Label(text: $"ghost {step}", name: "ghost", key: "ghost") }),
+                step == 1 ? V.Component(NeverRender, key: "never") : null);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode NeverRender()
+            => V.Label(text: $"{Hooks.Use<int>(static _ => new VelvetTaskCompletionSource<int>().Task, 1)}");
+
         [Component]
         private static VNode PortaledOverlayScene() => V.Portal(s_portalTarget, key: "portal", children: new VNode[]
         {
@@ -66,6 +87,24 @@ namespace Velvet.Tests
                 if (fiber.Props is DragOverlayHost.Props) return ((Ref<DragOverlayHandle>)fiber.RefSlots![0].Ref).Current;
             }
             return null;
+        }
+
+        [Test]
+        public void Given_ADropUnderWay_When_ARenderPassingOtherChildrenIsGivenUp_Then_TheDropKeepsTheCommittedOnes()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            _mounted = V.Mount(_mountPoint, V.Component(SteppedOverlayScene, key: "root"));
+            Handle().BeginDrop();
+            s_setStep.Invoke(1);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            s_setStep.Invoke(2);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That((Ghost() as Label)?.text, Is.EqualTo("ghost 0"));
         }
 
         // GREEN_ON_BASE(characterization): the base already shows what is asserted here; no case asserted it before.

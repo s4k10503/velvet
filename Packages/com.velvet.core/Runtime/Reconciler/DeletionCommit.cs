@@ -49,6 +49,8 @@ namespace Velvet
             ComponentFiber? Owner)> _cleanups = new();
         // Where the deletion's teardown runs among the pass's recorded writes: the turn of the fiber or construct that owns it.
         private TurnAnchor? _anchor;
+        // The Portal ReleasePortalRows empties, whose placeholder no row's cleanup reaches.
+        private VisualElement? _releasedPortal;
         private bool _deferred;
         private bool _queued;
         private bool _executed;
@@ -106,21 +108,6 @@ namespace Velvet
             else Execute();
         }
 
-        // Whether the deletion runs where the pass applies its recorded writes (Teardown) rather than where it is decided.
-        // It keeps the immediate path where a Portal under a root has the container itself for its target, whose range
-        // follows the container's own rows (HostCommitQueue.FollowOwnRows), and where a Portal's target is inside a
-        // root, which takes its rows with it.
-        internal bool CanDefer()
-        {
-            foreach (var placeholder in _portalsUnderRoots)
-            {
-                if (!Ctx.PortalState.TryGetValue(placeholder, out var portal)) continue;
-                var target = portal.Target;
-                if (target != null && (ReferenceEquals(target, _container) || IsUnderARoot(target))) return false;
-            }
-            return true;
-        }
-
         // What CleanupPortal does to the model for each mounted Portal under a root, done where the deletion decides so a
         // later row of the walk reads the slots the removal leaves: the entry leaves PortalState, the ranges and tenants
         // behind its range move up, and its rows, which the plan holds for the cleanup of its placeholder, are recorded
@@ -175,7 +162,7 @@ namespace Velvet
         }
 
         // Whether the deletion's cleanups and disposals wait for Teardown, so the walk records the removals of its rows
-        // (AddCleanup) instead of making them.
+        // (AddCleanup) instead of making them. They do wherever a pass records.
         internal bool DefersTeardown => _deferred;
 
         // Registers a removed row of the container for Teardown to clean up, where it is still the container's child, with
@@ -234,6 +221,21 @@ namespace Velvet
                 }
             }
             if (Ctx.ZLayerPlaceholders.TryGetValue(root, out var real)) RemovePortalRowsUnder(real);
+        }
+
+        // The rows of a Portal whose children leave its target while the Portal stays (FiberElementCleaner.
+        // ReleasePortalRangeForRetarget), deleted as a removed row's are: out of the model here, taken down and removed
+        // where the pass applies its recorded writes.
+        internal static void ReleasePortalRows(ReconcilerContext ctx, FiberElementCleaner cleaner, VisualElement placeholder)
+        {
+            var commit = Begin(ctx, cleaner, container: null, slotStart: 0, occupants: null);
+            commit._releasedPortal = placeholder;
+            commit._rowOwners[placeholder] = ctx.FiberStack.Current;
+            commit.PlanLeaving(placeholder);
+            commit.Settle(deferred: true);
+            commit.Queue();
+            commit.RemovePortalRowsUnder(placeholder);
+            commit.Complete();
         }
 
         // Where the deletion's walk is over. One that was never queued is now, so its fibers do not wait for a teardown
@@ -295,6 +297,17 @@ namespace Velvet
                         first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                     }
                 }
+                if (_releasedPortal != null)
+                {
+                    try
+                    {
+                        _cleaner.ReleaseDetachedPortalRows(_releasedPortal, _deletion);
+                    }
+                    catch (System.Exception exception)
+                    {
+                        first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+                    }
+                }
                 foreach (var (_, element, _, _, _) in _cleanups) ChildListWrites.TornDown(element);
                 foreach (var portal in _portalRows.Values)
                 {
@@ -337,7 +350,7 @@ namespace Velvet
             return Order(oldLength);
         }
 
-        // What the walk reaches, which CanDefer reads and the walk itself does not change: the orphans, the roots of the
+        // What the walk reaches: the orphans, the roots of the
         // removed rows and the fibers held under them.
         internal void Collect(List<ComponentFiber> oldFibers, HashSet<ComponentFiber> newFibers)
         {
@@ -390,7 +403,7 @@ namespace Velvet
         }
 
         // An element leaving outside a container reconcile's deletion, or a Portal placeholder whose children leave
-        // its target (FiberElementCleaner.ReleasePortalRangeForRetarget), for which it returns the fibers mounted under
+        // its target where no pass records (FiberElementCleaner.ReleasePortalRangeForRetarget), for which it returns the fibers mounted under
         // the element.
         internal static List<ComponentFiber>? TakeDownLeaving(ReconcilerContext ctx, FiberElementCleaner cleaner,
             VisualElement element)
@@ -398,15 +411,8 @@ namespace Velvet
             var commit = Begin(ctx, cleaner, ChildListWrites.ParentOf(element), slotStart: 0, occupants: null);
             try
             {
-                commit.AddRowAsRoot(element);
-                commit.CollectHeldFibers();
+                commit.PlanLeaving(element);
                 var mounted = commit._deletion.Roots[element].Mounted;
-                // With no fiber held below the element and no ref in the context, the walk has nothing to take down.
-                if (commit._fibers.Count == 0 && ctx.RefCallbacks.Count == 0) return mounted;
-                ComponentFiber.BeginDeletion(commit._fibers);
-                foreach (var fiber in commit._fibers) commit.Place(fiber);
-                commit.VisitRow(element);
-                commit.TakeDownTheRest();
                 commit.RunPlan();
                 return mounted;
             }
@@ -414,6 +420,18 @@ namespace Velvet
             {
                 commit.End();
             }
+        }
+
+        private void PlanLeaving(VisualElement element)
+        {
+            AddRowAsRoot(element);
+            CollectHeldFibers();
+            // With no fiber held below the element and no ref in the context, the walk has nothing to take down.
+            if (_fibers.Count == 0 && Ctx.RefCallbacks.Count == 0) return;
+            ComponentFiber.BeginDeletion(_fibers);
+            foreach (var fiber in _fibers) Place(fiber);
+            VisitRow(element);
+            TakeDownTheRest();
         }
 
         // A z-layer placeholder is followed by the element it stands for, as a visit of their parent takes them.
@@ -601,6 +619,7 @@ namespace Velvet
             // MUTANT_SURVIVES(equivalent): Begin assigns the occupants before any read.
             _occupants = null;
             _anchor = null;
+            _releasedPortal = null;
             OwnOldFibers.Clear();
             NextGroup = null;
             _oldFibers = null;

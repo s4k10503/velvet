@@ -27,9 +27,59 @@ namespace Velvet
             }
 
             var poolable = plan?.PoolableOf(element) ?? PoolableOccupantOf(element);
+            // A walk whose pass can still be discarded takes nothing down: the teardown is recorded ahead of the
+            // removal, and a discard drops both.
+            if (ChildListWrites.Undoable)
+            {
+                RecordTeardownOfRemovedRow(element, poolable, plan);
+                RemoveCleaned(parent, element);
+                return;
+            }
             CleanupElement(element, element.panel, IsDiscardedAfterCleanup(element, poolable) ? element : null, plan);
             RemoveCleaned(parent, element);
             ReturnOccupantToPool(element, poolable);
+        }
+
+        // Kept out of RemoveElement, whose every call would otherwise build this closure.
+        private void RecordTeardownOfRemovedRow(VisualElement element, VisualElement poolable, DeletionPlan? plan)
+        {
+            MarkFibersLeaving(element);
+            ChildListWrites.RecordWrite(() =>
+            {
+                using var tearingDown = ChildListWrites.TearingDown();
+                var discarded = IsDiscardedAfterCleanup(element, poolable) ? element : null;
+                CleanupElement(element, element.panel, discarded, plan);
+                ReturnOccupantToPool(element, poolable);
+            });
+        }
+
+        // The release of a VirtualList's row, whose removal the list makes itself.
+        internal void CleanupListRow(VisualElement row)
+        {
+            if (!ChildListWrites.Undoable || ChildListWrites.IsCreatedByThePass(row))
+            {
+                CleanupElement(row);
+                return;
+            }
+            RecordTeardownOfListRow(row);
+        }
+
+        private void RecordTeardownOfListRow(VisualElement row)
+        {
+            MarkFibersLeaving(row);
+            ChildListWrites.RecordWrite(() =>
+            {
+                using var tearingDown = ChildListWrites.TearingDown();
+                CleanupElement(row);
+            });
+        }
+
+        // Marked where the deletion is decided, so no render queued behind it runs a fiber that is leaving.
+        private void MarkFibersLeaving(VisualElement element)
+        {
+            List<ComponentFiber>? leaving = null;
+            _ctx.ComponentRegistry.CollectFibersIn(element, ref leaving);
+            if (leaving != null) ComponentFiber.BeginDeletion(leaving);
         }
 
         // What a removal that a Teardown runs later reads now: the occupant its pool return hands back and the root a
@@ -37,7 +87,7 @@ namespace Velvet
         internal (VisualElement Poolable, VisualElement? DiscardedRoot) PlanRemoval(VisualElement element, DeletionPlan plan)
         {
             var poolable = plan.PoolableOf(element) ?? PoolableOccupantOf(element);
-            return (poolable, IsDiscardedAfterCleanup(element, poolable) ? element : null);
+            return (poolable, IsDiscardedAfterCleanup(element, poolable) && !plan.EmptiesAPortalBelow(element) ? element : null);
         }
 
         // The cleanup half of RemoveElement, for a row registered for Teardown before its removal is recorded.
@@ -776,8 +826,18 @@ namespace Velvet
         // the deletion's own, and records its rows' removal beside the others.
         private void ReleaseDetachedPortal(VisualElement placeholder, DeletionPlan.DetachedPortal detached, DeletionPlan plan)
         {
-            ReleaseBridgeIfLastPortalOn(detached.Target);
             ForgetPortalPlaceholder(placeholder);
+            ReleaseDetachedRows(detached, plan);
+        }
+
+        internal void ReleaseDetachedPortalRows(VisualElement placeholder, DeletionPlan plan)
+        {
+            if (plan.TakePortal(placeholder) is { } detached) ReleaseDetachedRows(detached, plan);
+        }
+
+        private void ReleaseDetachedRows(DeletionPlan.DetachedPortal detached, DeletionPlan plan)
+        {
+            ReleaseBridgeIfLastPortalOn(detached.Target);
             foreach (var child in detached.Rows)
             {
                 var poolable = plan.PoolableOf(child) ?? PoolableOccupantOf(child);
@@ -789,17 +849,25 @@ namespace Velvet
         // Empties a Portal's slot range on the element it is mounted into and leaves it in exactly the
         // unresolved state a Portal that mounted before its id existed carries, so
         // FiberNodePatcher.ResolvePortalTarget's tail rebases and mounts both the same way. Called before
-        // anything creates the replacements: the departing children's effect cleanups and fiber disposal
-        // must run before the arriving ones mount.
+        // anything creates the replacements, which would otherwise pair with the departing children.
         internal void ReleasePortalRangeForRetarget(VisualElement placeholder)
         {
             if (!_ctx.PortalState.TryGetValue(placeholder, out var info))
             {
                 return;
             }
-            // The departing children are a deletion's, taken down in its order before CleanupPortal releases them.
-            DeletionCommit.TakeDownLeaving(_ctx, this, placeholder);
-            CleanupPortal(placeholder, plan: null);
+            if (info.Target != null && ChildListWrites.IsRecording)
+            {
+                _ctx.PendingHostPlaceholders.Remove(placeholder);
+                DeletionCommit.ReleasePortalRows(_ctx, this, placeholder);
+                ForgetPortalPlaceholder(placeholder);
+            }
+            else
+            {
+                // The departing children are a deletion's, taken down in its order before CleanupPortal releases them.
+                DeletionCommit.TakeDownLeaving(_ctx, this, placeholder);
+                CleanupPortal(placeholder, plan: null);
+            }
             _ctx.PortalState[placeholder] = info with { Target = null, SlotStart = 0, SlotLength = 0, First = null, Last = null };
         }
 

@@ -22,6 +22,9 @@ namespace Velvet
 
         // Set when the render that started the resource was a transition's.
         bool StartedByTransition { get; }
+
+        // Called once the resource settles, unless it was disposed first.
+        Action? OnCompleted { get; set; }
     }
 
     // State machine representing a single async fetch.

@@ -1,4 +1,5 @@
 using System;
+using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -9,27 +10,46 @@ namespace Velvet
     {
         // Seconds from render-commit time at which a Motion's own play starts. One handed an AfterChildren frame of
         // its own starts when the plays below it have ended, and never before the slot it claimed.
-        public static float PlayStartSec(MotionOrchestrationFrame? ownFrame, float claimedDelaySec)
+        public static OrchestrationSec PlayStartSec(MotionOrchestrationFrame? ownFrame, OrchestrationSec claimedDelaySec)
             => ownFrame is { WaitsForChildren: true }
-                ? Math.Max(claimedDelaySec, (float)ownFrame.ChildrenEndSec)
+                ? OrchestrationSec.Later(claimedDelaySec, ownFrame.ChildrenEndSec)
                 : claimedDelaySec;
 
-        // When a play that starts at startSec ends, as BeforeChildren measures it: its delay and its span, and nothing
-        // for a Motion that plays none.
-        public static double PlayEndSec(StyleTransitionConfig? transition, float startSec, string[]? fromClasses,
-            string[]? toClasses, MotionSlotContext? context)
-            => transition == null ? 0.0 : startSec + MotionPlaySpan.HeldBy(transition, fromClasses, toClasses, context);
+        // How long a play on element holds back what waits for it (MotionPlaySpan.HeldBy). On a panel, one whose
+        // poses read a theme no style pass has given element yet is measured ahead of the pass's ops, since a render that
+        // may still be given up runs no style pass: the tree is the last commit's there, as for one measured at once.
+        public static OrchestrationSec HeldSec(StyleTransitionConfig transition, string[]? fromClasses, string[]? toClasses,
+            VisualElement? element, StyleAnimationScheduler? scheduler)
+        {
+            if (element == null || scheduler == null)
+            {
+                return OrchestrationSec.Of(MotionPlaySpan.HeldBy(transition, fromClasses, toClasses));
+            }
+            var context = scheduler.SlotContext(element, fromClasses, toClasses);
+            var heldSec = MotionPlaySpan.HeldBy(transition, fromClasses, toClasses, context);
+            return ChildListWrites.IsRecording && scheduler.AwaitsStyles(element, context)
+                ? MeasuredAheadOfTheOps(heldSec, transition, fromClasses, toClasses, element, scheduler)
+                : OrchestrationSec.Of(heldSec);
+        }
+
+        private static OrchestrationSec MeasuredAheadOfTheOps(double heldSec, StyleTransitionConfig transition,
+            string[]? fromClasses, string[]? toClasses, VisualElement element, StyleAnimationScheduler scheduler)
+        {
+            ChildListWrites.BeforeTheOps(() => heldSec = MotionPlaySpan.HeldBy(transition, fromClasses, toClasses,
+                scheduler.SlotContext(element, fromClasses, toClasses)));
+            return OrchestrationSec.Late(() => heldSec);
+        }
 
         // A variant child's report to the frame it claimed from: the end of its own play or of anything below it,
         // whichever is later. Frames that no AfterChildren Motion sits above take no report.
         public static void ReportEnd(MotionOrchestrationFrame? ambientFrame, MotionOrchestrationFrame? ownFrame,
-            double ownEndSec)
+            OrchestrationSec ownEndSec)
         {
             if (ambientFrame is not { TracksEnds: true })
             {
                 return;
             }
-            ambientFrame.RecordChildEnd(Math.Max(ownEndSec, ownFrame?.ChildrenEndSec ?? 0.0));
+            ambientFrame.RecordChildEnd(OrchestrationSec.Later(ownEndSec, ownFrame?.ChildrenEndSec ?? default));
         }
 
         // The variant children a Motion's declared nodes hold, which a reversed stagger counts back from. A component

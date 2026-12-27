@@ -95,14 +95,11 @@ namespace Velvet
         {
             internal string[] AppliedOld;
             internal string[] AppliedNew;
-            internal string[] SyncOld;
-            internal string[] SyncNew;
             internal string[] OldVariantClasses;
             internal string[] NewVariantClasses;
             internal StyleTransitionConfig? PlayedTransition;
-            internal Action? OnSwap;
-            internal float ExtraDelaySec;
-            internal float ClaimWaitSec;
+            internal OrchestrationSec ExtraDelaySec;
+            internal OrchestrationSec ClaimWaitSec;
             internal MotionPlayback? Playback;
             internal MotionOrchestrationFrame? Ambient;
             internal MotionOrchestrationFrame? ChildOrchestration;
@@ -209,20 +206,22 @@ namespace Velvet
                     var scrollView = (ScrollView)patch.Element;
                     var oldVirtualList = (VirtualListNode)patch.OldNode!;
                     var newVirtualList = (VirtualListNode)patch.NewNode!;
-                    RebindEvents(scrollView, newVirtualList.Events);
-
-                    // The ScrollView persists across patches, so re-sync its class-driven styling the
-                    // same way ElementNode does. DiffClassList (inside the helper) is non-destructive —
-                    // delta only, never ClearClassList — so the ScrollView's built-in USS classes survive.
-                    SyncClassDrivenStyling(scrollView, oldVirtualList.ClassNames, newVirtualList.ClassNames);
+                    var pending = new PendingPatch(this, scrollView, oldVirtualList, newVirtualList, _ctx.CleanupSerial);
+                    if (ChildListWrites.StagesPatch(scrollView))
+                    {
+                        ChildListWrites.RecordPatchPost(pending);
+                        break;
+                    }
+                    _ctx.HeldPatches.Land(scrollView);
+                    CommitVirtualList(scrollView, oldVirtualList, newVirtualList);
                     break;
                 }
                 case SelfPatchKind.Portal:
                     // The target's other children count as siblings too, other portals' among them.
-                    ApplyStructuralVariants(patch.Container!);
+                    ApplyStructuralVariantsAtCommit(patch.Container!);
                     break;
                 case SelfPatchKind.Provider:
-                    ApplyStructuralVariants(patch.Element);
+                    ApplyStructuralVariantsAtCommit(patch.Element);
                     break;
             }
             return ResolveOuter(patch.Element);
@@ -394,7 +393,8 @@ namespace Velvet
                 && _ctx.VariantGateClasses.TryGetValue(element, out var state)
                 && state.Composes;
 
-        private void PatchElementPost(VisualElement element, ElementNode oldNode, ElementNode newNode)
+        // wrapperPlaced where the walk already put the clip wrapper on or took it off (a staged patch).
+        private void PatchElementPost(VisualElement element, ElementNode oldNode, ElementNode newNode, bool wrapperPlaced)
         {
             PatchBaseElementPost(element, oldNode, newNode);
             DiffStyles(element, oldNode.Styles, newNode.Styles);
@@ -402,7 +402,9 @@ namespace Velvet
             // run it — hence its place here rather than inside the shared, re-runnable pass sequence. It runs
             // BEFORE the shadow paint: a clip clips the box-shadow too (CSS), so the shadow reads this verdict
             // (clipActive) and suppresses the paint while a clip is active.
-            var clipActive = _appliers.ApplyClipPathOnPatch(element, newNode.ClassNames);
+            var clipActive = wrapperPlaced
+                ? _appliers.RefreshClipMaskOnPatch(element, newNode.ClassNames)
+                : _appliers.ApplyClipPathOnPatch(element, newNode.ClassNames);
             // The shared post-children passes run after the children are reconciled AND DiffStyles — keeping
             // gap after DiffStyles preserves the ordering invariant that the manipulator's container-margin
             // writes are never clobbered by a later inline-style diff on the same element. (No StyleOverrides
@@ -424,11 +426,7 @@ namespace Velvet
             patch.Kind = SelfPatchKind.Element;
             patch.Slot = _ctx.ZLayerPlaceholders.TryGetValue(element, out var placed) ? placed : element;
             patch.Self = _wrappers.ResolveWrapped(patch.Slot);
-            // An element that is in its own slot and neither is nor is about to be wrapped in a clip wrapper, which is
-            // parent surgery the walk's return value reports, and that the pass records writes for.
-            patch.Staged = ReferenceEquals(patch.Self, element) && ReferenceEquals(patch.Slot, element)
-                && !_ctx.ClipPathBindings.ContainsKey(element) && !StyleClipPathClass.WantsClipWrapper(newNode.ClassNames)
-                && ChildListWrites.StagesPatch(element);
+            patch.Staged = ChildListWrites.StagesPatch(patch.Self);
             LandHeldUnlessStaged(patch);
             PatchBaseElement(ref patch, oldNode, newNode, oldNode.ClassNames, newNode.ClassNames);
         }
@@ -440,10 +438,12 @@ namespace Velvet
             {
                 // The second half and the stacking decision wait for the pass's recorded writes; the diff keeps naming
                 // the occupant the slot held before the patch.
+                _appliers.ApplyClipWrapperOnPatch(classElement, newNode.ClassNames);
+                var occupant = OuterOfPatched(patch.Slot, patch.Element, classElement);
                 ChildListWrites.RecordPatchPost(new PendingPatch(this, classElement, oldNode, newNode, _ctx.CleanupSerial));
-                return classElement;
+                return occupant;
             }
-            PatchElementPost(classElement, oldNode, newNode);
+            PatchElementPost(classElement, oldNode, newNode, wrapperPlaced: false);
             var real = OuterOfPatched(patch.Slot, patch.Element, classElement);
             if (ChildListWrites.IsRecording)
             {
@@ -495,9 +495,12 @@ namespace Velvet
                 // The play-end report stays in the walk, since it reads what the children's patches reported
                 // during theirs; the second half's writes are recorded behind the children's ops.
                 ReportMotionPlayEnd(patch, newNode);
+                _appliers.ApplyClipWrapperOnPatch(motion, patch.Motion.AppliedNew);
+                ReconcileLayoutIdCorrection(motion, newNode, patch.Motion.AppliedNew);
+                var occupant = OuterOfPatched(patch.Slot, patch.Element, motion);
                 ChildListWrites.RecordPatchPost(new PendingPatch(this, motion, oldNode, newNode,
                     _ctx.CleanupSerial, patch.Motion));
-                return motion;
+                return occupant;
             }
             PatchMotionPost(patch, oldNode, newNode);
             var applied = RestingClassSet(motion, newNode.ClassNames).Merged;
@@ -567,7 +570,7 @@ namespace Velvet
         {
             // The has-variant scans and the gap and child-variant manipulators configured below read the live state of the
             // element's descendants, whose patch halves are recorded while the pass records: an element patched at once
-            // (a Motion, a relocated or wrapped element) reaches here then, and its passes are recorded behind theirs.
+            // (a Motion that cannot stage, or a detached element) reaches here then, and its passes are recorded behind theirs.
             if (ChildListWrites.IsRecording)
             {
                 ChildListWrites.RecordPatchTail(new PendingPatch(this, element, oldClassNames, newClassNames, clipActive,
@@ -577,11 +580,28 @@ namespace Velvet
             RunPostChildrenClassPasses(element, oldClassNames, newClassNames, clipActive);
         }
 
+        // ApplyStructuralVariants where a pass records: its payloads are class writes on committed rows, so they wait
+        // behind the ops recorded so far.
+        internal void ApplyStructuralVariantsAtCommit(VisualElement container)
+        {
+            if (ChildListWrites.IsRecording && _ctx.StructuralVariants.Count > 0)
+            {
+                ChildListWrites.RecordPatchTail(new PendingPatch(this, container, _ctx.CleanupSerial));
+                return;
+            }
+            ApplyStructuralVariants(container);
+        }
+
         // The writes a recorded PatchTail makes where the pass applies its ops.
         internal void CommitTail(in PendingPatch patch)
         {
             if (CleanedSince(patch))
             {
+                return;
+            }
+            if (patch.OldClasses == null && patch.LayoutId == null)
+            {
+                ApplyStructuralVariants(patch.Element);
                 return;
             }
             if (patch.LayoutId != null)
@@ -701,6 +721,16 @@ namespace Velvet
             {
                 return;
             }
+            if (patch.NewNode is PortalNode newPortal)
+            {
+                SyncLayerHost(patch.Element, (PortalNode)patch.OldNode!, newPortal, moved: false);
+                return;
+            }
+            if (patch.NewNode is WorldSpaceNode newSpace)
+            {
+                PlaceWorldSpaceHost(patch.Element, (WorldSpaceNode)patch.OldNode!, newSpace);
+                return;
+            }
             if (patch.NewNode is MotionNode newMotion)
             {
                 var oldMotion = (MotionNode)patch.OldNode!;
@@ -710,7 +740,8 @@ namespace Velvet
                     _ctx.StyleAnimationScheduler.LandNamedProperties(patch.Element, motion.NewVariantClasses,
                         motion.PlayedTransition, motion.ExtraDelaySec);
                 }
-                PatchBaseElementWrites(patch.Element, oldMotion, newMotion, motion.SyncOld, motion.SyncNew);
+                var (syncOld, syncNew) = ResolveInlineHold(patch.Element, newMotion.ClassNames, motion);
+                PatchBaseElementWrites(patch.Element, oldMotion, newMotion, syncOld, syncNew);
                 return;
             }
             if (patch.NewNode is ElementNode newElement)
@@ -727,13 +758,27 @@ namespace Velvet
             ApplyFlexMinSizeManipulator(patch.Element, System.Array.Empty<string>());
         }
 
-        // The writes a recorded PatchPost makes where the pass applies its ops: the element node's second half, and the
-        // queueing of its stacking settle, which reads the class tables the halves leave and so goes wherever they do
-        // (HeldPatches).
+        // The writes to a V.VirtualList's ScrollView, which takes its class-driven styling and its bindings as an element
+        // does. DiffClassList (inside the helper) is delta only, never ClearClassList, so the ScrollView's built-in USS
+        // classes survive.
+        private void CommitVirtualList(VisualElement scrollView, VirtualListNode oldNode, VirtualListNode newNode)
+        {
+            RebindEvents(scrollView, newNode.Events);
+            SyncClassDrivenStyling(scrollView, oldNode.ClassNames, newNode.ClassNames);
+        }
+
+        // The writes a recorded PatchPost makes where the pass applies its ops: a VirtualList's ScrollView, or the element
+        // node's second half and the queueing of its stacking settle, which reads the class tables the halves leave and so
+        // goes wherever they do (HeldPatches).
         internal void CommitPost(in PendingPatch patch)
         {
             if (CleanedSince(patch))
             {
+                return;
+            }
+            if (patch.NewNode is VirtualListNode newList)
+            {
+                CommitVirtualList(patch.Element, (VirtualListNode)patch.OldNode!, newList);
                 return;
             }
             var anchored = ((BaseElementNode)patch.NewNode!).Props?.Anchored != null;
@@ -747,15 +792,15 @@ namespace Velvet
                 PatchBaseElementPost(patch.Element, (MotionNode)patch.OldNode!, newMotion);
                 PatchMotionPostWrites(commit, (MotionNode)patch.OldNode!, newMotion,
                     MotionOrchestrationWait.PlayStartSec(patch.Motion.ChildOrchestration,
-                        patch.Motion.ExtraDelaySec));
-                _ctx.PendingSettles.Add(new ReconcilerContext.QueuedSettle(patch.Element, this,
+                        patch.Motion.ExtraDelaySec), wrapperPlaced: true);
+                _ctx.PendingSettles.Add(new ReconcilerContext.QueuedSettle(ResolveOuter(patch.Element), this,
                     RestingClassSet(patch.Element, newMotion.ClassNames).Merged, anchored, patch.Serial, patch.Element));
                 return;
             }
             var newElement = (ElementNode)patch.NewNode!;
-            PatchElementPost(patch.Element, (ElementNode)patch.OldNode!, newElement);
-            _ctx.PendingSettles.Add(new ReconcilerContext.QueuedSettle(patch.Element, this, newElement.ClassNames,
-                anchored, patch.Serial));
+            PatchElementPost(patch.Element, (ElementNode)patch.OldNode!, newElement, wrapperPlaced: true);
+            _ctx.PendingSettles.Add(new ReconcilerContext.QueuedSettle(ResolveOuter(patch.Element), this,
+                newElement.ClassNames, anchored, patch.Serial, patch.Element));
         }
 
         // The stacking of an element whose patch halves were recorded, decided once they have applied: the class source
@@ -804,7 +849,7 @@ namespace Velvet
                 if (wants) ClipPathLayoutBox.SyncClasses(element);
                 return;
             }
-            MotionLayoutIdDriver.BeforeReseat(element, _ctx);
+            _ctx.HostCommit.WriteAtCommit(element, () => MotionLayoutIdDriver.BeforeReseat(element, _ctx));
             if (wants) _appliers.WrapLayoutIdCorrectionInPlace(element);
             else _appliers.UnwrapLayoutIdCorrectionInPlace(element);
         }
@@ -850,14 +895,14 @@ namespace Velvet
             // runtime-swap play's additionalDelaySec further below (delaying the SWAP itself, not a parked CSS
             // transition-delay for utilities this element may not even declare), layered on top of whatever
             // this node's own Transition.DelaySec the play's own config already carries. Declared OUTSIDE the
-            // `if` (0f when this node claims nothing) so it can be folded into a fresh orchestration frame THIS
+            // `if` (zero when this node claims nothing) so it can be folded into a fresh orchestration frame THIS
             // node establishes below for its OWN children (see ResolveChildOrchestration): this node's own swap
             // does not start until extraDelaySec has elapsed, so a child frame it establishes must measure its
             // claims from that same origin, not from render-commit time as if this node's swap were immediate.
             // Claimed before the class-driven sync, since whether an instant spring swap lands at once depends on
             // it (StyleTransitionConfig.SpringLandsAtOnceAfter).
-            var extraDelaySec = 0f;
-            var claimWaitSec = 0f;
+            var extraDelaySec = default(OrchestrationSec);
+            var claimWaitSec = default(OrchestrationSec);
             if (MotionVariantResolver.IsVariantChild(newNode) && ambientOrchestration != null)
             {
                 extraDelaySec = ambientOrchestration.ClaimNextChildDelaySec();
@@ -871,38 +916,14 @@ namespace Velvet
             var old = OldSet(previous, newVariantClasses);
             var appliedOld = old.Merged;
             var oldVariantClasses = old.VariantClasses;
-            // Staged on the element path's terms, read off the applied set this half resolved: the element is its
-            // own slot, no clip wrapper is or will be wanted (that is parent surgery), and neither side carries a
-            // layoutId (its correction is parent surgery too, and its tail already records separately). A staged
-            // half's landing of the running play's named properties waits for its recorded first half, which
-            // CommitPre replays ahead of the class sync it times. Nor is a Motion of a presence child that returns from
-            // an exit staged: the walk cancels that exit once the child is patched, and a swap starting at the commit
-            // would come behind the cancel.
-            patch.Staged = ReferenceEquals(patch.Self, patch.Element) && ReferenceEquals(patch.Slot, patch.Element)
-                && !_ctx.ClipPathBindings.ContainsKey(element) && !StyleClipPathClass.WantsClipWrapper(appliedNew)
-                && oldNode.LayoutId == null && newNode.LayoutId == null
-                && !_ctx.PresenceChildReturns && ChildListWrites.StagesPatch(element);
+            // A staged half's landing of the running play's named properties waits for its recorded first half, which
+            // CommitPre replays ahead of the class sync it times.
+            patch.Staged = ChildListWrites.StagesPatch(element);
             LandHeldUnlessStaged(patch);
             if (playedTransition != null && !patch.Staged)
             {
                 _ctx.StyleAnimationScheduler.LandNamedProperties(element, newVariantClasses, playedTransition,
                     extraDelaySec);
-            }
-            var (syncOld, syncNew, onSwap) = ResolveInlineHold(element, newNode.ClassNames,
-                new MotionAppliedClassSet(appliedOld, oldVariantClasses),
-                new MotionAppliedClassSet(appliedNew, newVariantClasses), playedTransition, extraDelaySec);
-            if (onSwap != null && patch.Staged)
-            {
-                // A patch that creates an inline hold keeps the immediate path. The landing deferred above runs here
-                // instead; it reads the pending-enter state the hold resolution only reads too, and writes values the
-                // hold's class arrays do not depend on, so the swap of their order is inert.
-                patch.Staged = false;
-                _ctx.HeldPatches.Land(element);
-                if (playedTransition != null)
-                {
-                    _ctx.StyleAnimationScheduler.LandNamedProperties(element, newVariantClasses,
-                        playedTransition, extraDelaySec);
-                }
             }
             // Keep an entry only while a variant is applied; drop it when a variant→no-variant transition happens
             // (the diff above still uses the stored old classes to REMOVE the now-stale variant utilities).
@@ -952,20 +973,24 @@ namespace Velvet
                 : null;
             patch.Motion = new MotionSelfPatch
             {
-                AppliedOld = appliedOld, AppliedNew = appliedNew, SyncOld = syncOld, SyncNew = syncNew,
+                AppliedOld = appliedOld, AppliedNew = appliedNew,
                 OldVariantClasses = oldVariantClasses, NewVariantClasses = newVariantClasses,
-                PlayedTransition = playedTransition, OnSwap = onSwap,
+                PlayedTransition = playedTransition,
                 ExtraDelaySec = extraDelaySec, ClaimWaitSec = claimWaitSec, Playback = playback,
                 Ambient = ambientOrchestration, ChildOrchestration = childOrchestration,
                 ChildLabel = childLabel, InitialLabel = initialLabel,
             };
+            // The hold is read and written with the class sync it decides, at the commit where the patch is staged.
+            var (syncOld, syncNew) = patch.Staged
+                ? (appliedOld, appliedNew)
+                : ResolveInlineHold(element, newNode.ClassNames, patch.Motion);
             PatchBaseElement(ref patch, oldNode, newNode, syncOld, syncNew);
         }
 
         // An AfterChildren Motion starts its swap when the plays below it have ended, which the children's
         // patches have reported by now. The report reads those walk-time reports, so it runs in the walk even
         // where the second half's writes are recorded; it returns the delay the recorded play starts with.
-        private float ReportMotionPlayEnd(in SelfPatch patch, MotionNode newNode)
+        private OrchestrationSec ReportMotionPlayEnd(in SelfPatch patch, MotionNode newNode)
         {
             var motion = patch.Motion;
             var playDelaySec = MotionOrchestrationWait.PlayStartSec(motion.ChildOrchestration,
@@ -979,13 +1004,13 @@ namespace Velvet
         {
             PatchBaseElementPost(patch.Self, oldNode, newNode);
             var playDelaySec = ReportMotionPlayEnd(patch, newNode);
-            PatchMotionPostWrites(patch, oldNode, newNode, playDelaySec);
+            PatchMotionPostWrites(patch, oldNode, newNode, playDelaySec, wrapperPlaced: false);
         }
 
         // The second half's writes to the element, run in the walk on the immediate path and where the pass
         // applies its recorded ops on the staged one (CommitPost), in the same order either way.
         private void PatchMotionPostWrites(in SelfPatch patch, MotionNode oldNode, MotionNode newNode,
-            float playDelaySec)
+            float playDelaySec, bool wrapperPlaced)
         {
             var element = patch.Self;
             var motion = patch.Motion;
@@ -994,7 +1019,7 @@ namespace Velvet
             var oldVariantClasses = motion.OldVariantClasses;
             var newVariantClasses = motion.NewVariantClasses;
             var playedTransition = motion.PlayedTransition;
-            var extraDelaySec = motion.ExtraDelaySec;
+            float extraDelaySec = motion.ExtraDelaySec;
 
             // Runtime variant swap: PatchBaseElement already synced the class list to the final resting
             // state (appliedNew) via a plain, instant diff, less the inline-resolved tokens ResolveInlineHold
@@ -1023,8 +1048,10 @@ namespace Velvet
             {
                 if (playedTransition != null)
                 {
+                    // A label change leaves no hold but the one ResolveInlineHold made for this swap.
+                    var onSwap = _ctx.MotionHeldInline.GetValueOrDefault(element)?.Release;
                     _ctx.StyleAnimationScheduler.PlayVariantEnter(element, oldVariantClasses, newVariantClasses,
-                        playedTransition, onComplete: null, additionalDelaySec: playDelaySec, onSwap: motion.OnSwap,
+                        playedTransition, onComplete: null, additionalDelaySec: playDelaySec, onSwap: onSwap,
                         appliedClasses: appliedNew, playback: motion.Playback,
                         waitSec: motion.ClaimWaitSec + playDelaySec - extraDelaySec, fromShown: true);
                 }
@@ -1033,7 +1060,9 @@ namespace Velvet
 
                 // MotionNode has no Styles diff, so the shared passes follow the children's reconcile directly. A
                 // clip wrapper, where the classes call for one, suppresses the paints a clip clips.
-                var clipActive = _appliers.ApplyClipPathOnPatch(element, appliedNew);
+                var clipActive = wrapperPlaced
+                    ? _appliers.RefreshClipMaskOnPatch(element, appliedNew)
+                    : _appliers.ApplyClipPathOnPatch(element, appliedNew);
                 _ctx.ExpectPlayGates(element, newNode);
                 ApplyPostChildrenClassPasses(element, appliedOld, appliedNew, clipActive);
             }
@@ -1045,7 +1074,14 @@ namespace Velvet
             // Shared-element layout animation (layoutId): independent of the variant swap
             // above — runs from the ACTUAL resolved-rect delta, not a class-defined from/to pair — so
             // it fires whether or not this patch also changed Variants/Animate.
-            ReconcileLayoutIdCorrection(element, newNode, appliedNew);
+            if (!wrapperPlaced)
+            {
+                ReconcileLayoutIdCorrection(element, newNode, appliedNew);
+            }
+            else if (_appliers.HasLayoutIdCorrection(element))
+            {
+                ClipPathLayoutBox.SyncClasses(element);
+            }
             if (newNode.LayoutId != null)
             {
                 // Behind the post-children passes where those are recorded, since the class list it observes has their
@@ -1138,7 +1174,8 @@ namespace Velvet
                 ? swapTransition ?? StyleTransitionConfig.None
                 : null;
 
-        // The class sets the class-driven sync diffs this render, and the onSwap that writes what it holds back.
+        // The class sets the class-driven sync diffs this render, leaving the hold whose release writes what the sync holds
+        // back.
         // A tween swap's inline-resolved pose tokens are held until the swap: an inline style write animates on
         // the transition the element carries at the moment of the write (InlineStyleTransitionTimingTests pins
         // that), and the swap's transition is written only by the play after this sync, so a pose written here
@@ -1146,15 +1183,13 @@ namespace Velvet
         // rather than moved behind a transition written ahead of them, so they land at the swap itself: with
         // the pose's USS classes, and in the stagger slot, which delays the swap and not the transition. The
         // enters hold the same way (HoldInlineForEnter) and the exit writes at its swap too (PlanInlineExit).
-        // swapTransition is null when no swap plays this render; extraDelaySec is the stagger the swap is played with.
-        private (string[] syncOld, string[] syncNew, Action? onSwap) ResolveInlineHold(VisualElement element,
-            string[]? baseClasses, MotionAppliedClassSet previous, MotionAppliedClassSet next,
-            StyleTransitionConfig? swapTransition, float extraDelaySec)
+        private (string[] syncOld, string[] syncNew) ResolveInlineHold(VisualElement element, string[]? baseClasses,
+            in MotionSelfPatch motion)
         {
-            var oldVariantClasses = previous.VariantClasses;
-            var newVariantClasses = next.VariantClasses;
-            var appliedNew = next.Merged;
-            var syncOld = previous.Merged;
+            var oldVariantClasses = motion.OldVariantClasses;
+            var newVariantClasses = motion.NewVariantClasses;
+            var appliedNew = motion.AppliedNew;
+            var syncOld = motion.AppliedOld;
             MotionHeldInline? kept = null;
             if (_ctx.MotionHeldInline.Remove(element, out var hold))
             {
@@ -1167,17 +1202,19 @@ namespace Velvet
                 }
             }
 
-            if (swapTransition != null && StyleAnimationScheduler.RunsOnSwap(swapTransition, extraDelaySec))
+            if (motion.PlayedTransition != null
+                && StyleAnimationScheduler.RunsOnSwap(motion.PlayedTransition, motion.ExtraDelaySec))
             {
                 // The pose this swap starts from, not a hold's HeldTokens: where this swap interrupts one that
                 // had not swapped, that pose was never written, and this sync writes it so the new swap starts
                 // there, as the class path's cancel restores the interrupted pose's classes.
-                var created = TryHoldInline(element, baseClasses, oldVariantClasses, next);
-                return (syncOld, created?.Applied ?? appliedNew, created?.Release);
+                var created = TryHoldInline(element, baseClasses, oldVariantClasses,
+                    new MotionAppliedClassSet(appliedNew, newVariantClasses));
+                return (syncOld, created?.Applied ?? appliedNew);
             }
             if (kept == null)
             {
-                return (syncOld, appliedNew, null);
+                return (syncOld, appliedNew);
             }
 
             using var themeScope = StyleThemeTokens.Use(_ctx);
@@ -1185,7 +1222,7 @@ namespace Velvet
                 kept.HeldTokens);
             kept.Target = appliedNew;
             _ctx.MotionHeldInline[element] = kept;
-            return (syncOld, kept.Applied, null);
+            return (syncOld, kept.Applied);
         }
 
         // Registers a hold keeping fromVariantClasses' inline-resolved tokens in place of target's, or returns
@@ -1375,9 +1412,10 @@ namespace Velvet
         // measured; element and scheduler: where it plays, read for the span before the play's swap lands.
         internal static MotionOrchestrationFrame? ResolveChildOrchestration(
             MotionNode newNode, StyleTransitionConfig? swapTransition, bool childLabelChanged,
-            MotionOrchestrationFrame? ambientOrchestration, float extraDelaySec,
+            MotionOrchestrationFrame? ambientOrchestration, OrchestrationSec extraDelaySec,
             string[]? fromClasses = null, string[]? toClasses = null,
-            VisualElement? element = null, StyleAnimationScheduler? scheduler = null, float extraWaitSec = 0f)
+            VisualElement? element = null, StyleAnimationScheduler? scheduler = null,
+            OrchestrationSec extraWaitSec = default)
         {
             var hasOwnOrchestration = swapTransition != null
                 && (swapTransition.StaggerChildrenSec > 0f || swapTransition.DelayChildrenSec > 0f
@@ -1386,9 +1424,8 @@ namespace Velvet
             if (childLabelChanged && hasOwnOrchestration)
             {
                 var extraBeforeChildrenSec = swapTransition.When == TransitionWhen.BeforeChildren
-                    ? (float)MotionPlaySpan.HeldBy(swapTransition, fromClasses, toClasses,
-                        element != null ? scheduler?.SlotContext(element, fromClasses, toClasses) : null)
-                    : 0f;
+                    ? MotionOrchestrationWait.HeldSec(swapTransition, fromClasses, toClasses, element, scheduler)
+                    : default;
                 // Framer starts a BeforeChildren Motion's children once its play has ended, delayed by delayChildren
                 // and the stagger alone: everything before that is the wait.
                 return new MotionOrchestrationFrame(swapTransition.DelayChildrenSec,
@@ -1407,7 +1444,7 @@ namespace Velvet
             }
             // A frame with no stagger over a zero base hands each claim the zero no frame hands it, so the
             // allocation is spared, unless a play above waits on the ends the claims report.
-            return extraDelaySec == 0f && !tracksEnds
+            return extraDelaySec.IsZero && !tracksEnds
                 ? null
                 : new MotionOrchestrationFrame(0f, 0f, extraDelaySec, TransitionWhen.Together, tracksEnds, 0, extraWaitSec);
         }
@@ -1422,9 +1459,9 @@ namespace Velvet
             internal StyleTransitionConfig? Transition { get; init; }
             internal bool Resolved { get; init; }
             // The part of DelaySec a wait above makes up (MotionOrchestrationFrame.WaitSec).
-            internal float WaitSec { get; init; }
+            internal OrchestrationSec WaitSec { get; init; }
             internal MotionOrchestrationFrame? Ambient { get; init; }
-            internal float DelaySec { get; init; }
+            internal OrchestrationSec DelaySec { get; init; }
             internal string[]? From { get; init; }
             internal string[]? To { get; init; }
         }
@@ -1474,16 +1511,17 @@ namespace Velvet
         // the play changes what its span is measured against. A Motion that is no variant child, or whose frame no
         // AfterChildren Motion sits above, reports nothing.
         internal void ReportPlayEnd(VisualElement element, MotionNode node, MotionOrchestrationFrame? ambientFrame,
-            MotionOrchestrationFrame? ownFrame, StyleTransitionConfig? played, float playStartSec,
+            MotionOrchestrationFrame? ownFrame, StyleTransitionConfig? played, OrchestrationSec playStartSec,
             string[]? fromClasses = null, string[]? toClasses = null)
         {
             if (ambientFrame is not { TracksEnds: true } || !MotionVariantResolver.IsVariantChild(node))
             {
                 return;
             }
-            var context = _ctx.StyleAnimationScheduler.SlotContext(element, fromClasses, toClasses);
-            MotionOrchestrationWait.ReportEnd(ambientFrame, ownFrame,
-                MotionOrchestrationWait.PlayEndSec(played, playStartSec, fromClasses, toClasses, context));
+            MotionOrchestrationWait.ReportEnd(ambientFrame, ownFrame, played == null
+                ? default
+                : playStartSec + MotionOrchestrationWait.HeldSec(played, fromClasses, toClasses, element,
+                    _ctx.StyleAnimationScheduler));
         }
 
         // A PortalNode's patch reconciles only this Portal's own slot range
@@ -1499,12 +1537,25 @@ namespace Velvet
         // the rows it placed (FiberCommitWork.OpenOwnRows).
         private void PatchPortalPre(ref SelfPatch patch, PortalNode oldNode, PortalNode newNode)
         {
+            if (PatchStaged(ref patch, newNode, oldNode.Children, newNode.Children)) return;
             var target = ResolvePortalTarget(patch.Element, oldNode, newNode, out var describe);
             if (target == null)
             {
                 return;
             }
             PatchPortalChildrenPre(ref patch, target, oldNode.Children, newNode.Children, describe);
+        }
+
+        // A Portal or a WorldSpace the pass under way mounted is patched where its children are staged.
+        private bool PatchStaged(ref SelfPatch patch, VNode newNode, VNode?[]? oldChildren, VNode?[]? newChildren)
+        {
+            if (!_ctx.PortalState.TryGetValue(patch.Element, out var range) || range.Target is not PortalStaging staging)
+            {
+                return false;
+            }
+            staging.Node = newNode;
+            PatchPortalChildrenPre(ref patch, staging, oldChildren, newChildren, "staged");
+            return true;
         }
 
         // Resolves the target VisualElement a Portal patch reconciles its slot range against, across the
@@ -1514,7 +1565,7 @@ namespace Velvet
         // an id whose element is still the one this Portal mounted into, or an id with no children of
         // this Portal on it yet — either because the mount warned and recorded no target, or because a
         // re-registration just moved this Portal off the element it had. Both of those go through the
-        // same tail, which also attaches the same-panel synthetic-bubbling bridge the mount-time drain
+        // same tail, which also attaches the same-panel synthetic-bubbling bridge the mount
         // never got to run for this target. Returns a null target when
         // resolution fails (already warned); the caller bails without patching.
         private VisualElement? ResolvePortalTarget(
@@ -1581,7 +1632,7 @@ namespace Velvet
             return RebaseOnto(placeholder, resolvedTarget);
         }
 
-        // A layer portal's host is looked up in the table, and replaced as ChildReconciler.ResolveLayerPortalTarget
+        // A layer portal's host is looked up in the table, and replaced as ChildReconciler.ResolveLayerTarget
         // replaces one at mount when a scene unload killed its GameObject. Children that mounted into the dead
         // host unmount and mount again into the replacement, as they do when an id names another element.
         private VisualElement ResolveLayerTarget(
@@ -1590,13 +1641,7 @@ namespace Velvet
             var known = _ctx.LayerHosts.TryGetValue(layer, out var held);
             var alive = known && held!.Document != null;
             var layerHost = alive ? held! : PanelHostFactory.ReplaceLayerHost(layer, placeholder.panel, _ctx);
-            if (alive)
-            {
-                // Recurring re-sync point for late declaring resolution and runtime drift.
-                PanelHostFactory.SyncDeclaring(layerHost, layer, placeholder.panel, _ctx);
-            }
             var target = layerHost.Document.rootVisualElement;
-            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, target);
             // Another portal on the layer may have replaced the host already, which leaves this one's range
             // addressing the dead root.
             var hasRange = _ctx.PortalState.TryGetValue(placeholder, out var recorded);
@@ -1606,28 +1651,55 @@ namespace Velvet
                 _host.ReleasePortalRangeForRetarget(placeholder);
                 RebaseRangeOnto(placeholder, target);
             }
-            if (!alive || leftDeadHost || oldNode.FocusOrder != newNode.FocusOrder)
+            // A host this patch replaced, or a range it moves, is configured at once; a host that stays takes its
+            // writes where the pass applies them.
+            var pending = new PendingPatch(this, placeholder, oldNode, newNode, _ctx.CleanupSerial);
+            if (alive && !leftDeadHost && ChildListWrites.StagesPatch(placeholder))
+            {
+                ChildListWrites.RecordPatchPre(pending);
+                return target;
+            }
+            _ctx.HeldPatches.Land(placeholder);
+            SyncLayerHost(placeholder, oldNode, newNode, !alive || leftDeadHost);
+            return target;
+        }
+
+        // The re-sync for late declaring resolution and runtime drift, and the focus order the node declares.
+        private void SyncLayerHost(VisualElement placeholder, PortalNode oldNode, PortalNode newNode, bool moved)
+        {
+            var layer = newNode.Layer!.Value;
+            if (!_ctx.LayerHosts.TryGetValue(layer, out var layerHost) || layerHost.Document == null)
+            {
+                return;
+            }
+            PanelHostFactory.SyncDeclaring(layerHost, layer, placeholder.panel, _ctx);
+            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, layerHost.Document.rootVisualElement);
+            if (moved || oldNode.FocusOrder != newNode.FocusOrder)
             {
                 FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, layerHost, newNode.FocusOrder, _ctx);
             }
-            return target;
         }
 
         private VisualElement RebaseOnto(VisualElement placeholder, VisualElement resolvedTarget)
         {
             RebaseRangeOnto(placeholder, resolvedTarget);
-            // The mount-time attach (ChildReconciler's same-panel drain branch) never ran for this
-            // target — a mount while the id was unregistered enqueued no drain entry at all, and a
+            // The mount-time attach (ChildReconciler.ResolveSamePanelTarget) never ran for this
+            // target — a mount while the id was unregistered staged no children, and a
             // retarget resolves an element that mount never saw — so this patch is where the same-panel
-            // synthetic-bubbling bridge gets attached.
-            _ctx.BindPortalTarget(resolvedTarget);
+            // synthetic-bubbling bridge gets attached. Where the patch leaves no range on the target, nothing would
+            // release the bridge.
+            if (!ChildListWrites.IsRecording) _ctx.BindPortalTarget(resolvedTarget);
+            else ChildListWrites.RecordWrite(() =>
+            {
+                if (_ctx.PortalState.Stored.HasRangeOn(resolvedTarget)) _ctx.BindPortalTarget(resolvedTarget);
+            });
             return resolvedTarget;
         }
 
         // Each caller hands this a range that addresses nothing on resolvedTarget — the unregistered mount
         // recorded slot 0 against no element at all, a retarget emptied the range it held on a different
         // one — so the range is rebased to the end of whatever resolvedTarget already holds, the slot
-        // ChildReconciler's deferred-mount pass would have taken. Patching from an unrebased slot 0 instead
+        // ChildReconciler.PlaceStaged would have taken. Patching from an unrebased slot 0 instead
         // diffs this Portal's first child against the container's own.
         private void RebaseRangeOnto(VisualElement placeholder, VisualElement resolvedTarget)
         {
@@ -1653,15 +1725,16 @@ namespace Velvet
         }
 
         // Stamps DetachedMountContext on every top-level child of declaringFiber appended since
-        // appendedFrom — the fibers this patch's reconcile of its children just created — with what an
-        // isolated re-render of them needs to rebuild their enclosing Providers, as the drain's
-        // StampDrainedChildren does for a mount. Shared by every patch of a mounted Portal and WorldSpace.
+        // appendedFrom — the fibers a reconcile of the Portal's or WorldSpace's children just created — with what an
+        // isolated re-render of them needs to rebuild their enclosing Providers. One stamped already is a child of a
+        // Portal or a list those children hold, whose own reconcile stamped it.
         private void StampNewTopLevelChildren(
             VisualElement placeholder, ComponentFiber declaringFiber, int appendedFrom, VNode?[]? descendantNodes)
         {
             DetachedMountContext? detached = null;
             foreach (var f in declaringFiber.AppendedSince(appendedFrom))
             {
+                if (f.DetachedMountContext != null) continue;
                 detached ??= new DetachedMountContext(
                     DetachedHost.OfPlaceholder(placeholder, declaringFiber), row: null, descendantNodes,
                     _ctx.ComponentContextStack, declaringFiber);
@@ -1680,29 +1753,16 @@ namespace Velvet
             return fresh;
         }
 
-        // Applies the diff for a WorldSpaceNode: the host transform and virtual panel size follow
-        // the node, and the children reconcile through the same slot bookkeeping every portal
-        // flavor uses (the world-space host root is the recorded target).
-        private void PatchWorldSpacePre(ref SelfPatch patch, WorldSpaceNode oldNode, WorldSpaceNode newNode)
+        // The host panel's placement, size and focus order as the node declares them, and the re-sync for late declaring
+        // resolution and runtime drift (null layer: world-space panels depth-sort in the scene, not by sorting order).
+        private void PlaceWorldSpaceHost(VisualElement placeholder, WorldSpaceNode oldNode, WorldSpaceNode newNode)
         {
-            var placeholder = patch.Element;
-            if (!_ctx.WorldSpaceBindings.TryGetValue(placeholder, out var record))
+            if (!_ctx.WorldSpaceBindings.TryGetValue(placeholder, out var record) || record.Document == null)
             {
-                FiberLogger.LogError("WorldSpace", "Host record missing for a world-space placeholder. Patch skipped.");
                 return;
             }
-            if (record.Document == null)
-            {
-                // A scene unload can kill the host GameObject while the owning fiber tree survives (a
-                // persistent root anchoring per-scene world-space UI). The children that mounted into it unmount
-                // and mount again into a fresh host, as they do when an id names another element.
-                record = ReplaceWorldSpaceHost(placeholder, record, newNode);
-            }
-            // Recurring re-sync point for late declaring resolution and runtime drift (null layer:
-            // world-space panels depth-sort in the scene, not by sorting order).
             PanelHostFactory.SyncDeclaring(record, null, placeholder.panel, _ctx);
             VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, record.Document.rootVisualElement);
-
             if (oldNode.Position != newNode.Position || oldNode.Rotation != newNode.Rotation)
             {
                 record.Document.transform.SetPositionAndRotation(newNode.Position, newNode.Rotation);
@@ -1713,10 +1773,38 @@ namespace Velvet
             }
             if (oldNode.FocusOrder != newNode.FocusOrder)
             {
-                FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, record,
-                    newNode.FocusOrder, _ctx);
+                FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, record, newNode.FocusOrder, _ctx);
             }
+        }
 
+        private void PatchWorldSpacePre(ref SelfPatch patch, WorldSpaceNode oldNode, WorldSpaceNode newNode)
+        {
+            if (PatchStaged(ref patch, newNode, oldNode.Children, newNode.Children)) return;
+            var placeholder = patch.Element;
+            if (!_ctx.WorldSpaceBindings.TryGetValue(placeholder, out var record))
+            {
+                FiberLogger.LogError("WorldSpace", "Host record missing for a world-space placeholder. Patch skipped.");
+                return;
+            }
+            var replaced = record.Document == null;
+            if (replaced)
+            {
+                // A scene unload can kill the host GameObject while the owning fiber tree survives (a
+                // persistent root anchoring per-scene world-space UI). The children that mounted into it unmount
+                // and mount again into a fresh host, as they do when an id names another element.
+                record = ReplaceWorldSpaceHost(placeholder, record, newNode);
+            }
+            // A replaced host is synced at once, as ResolveLayerTarget's is: the walk mounts into it.
+            var pending = new PendingPatch(this, placeholder, oldNode, newNode, _ctx.CleanupSerial);
+            if (!replaced && ChildListWrites.StagesPatch(placeholder))
+            {
+                ChildListWrites.RecordPatchPre(pending);
+            }
+            else
+            {
+                _ctx.HeldPatches.Land(placeholder);
+                CommitPre(pending);
+            }
             var target = record.Document.rootVisualElement;
             if (_ctx.PortalState.TryGetValue(placeholder, out var recorded)
                 && recorded.Target != null && !ReferenceEquals(recorded.Target, target))
@@ -1751,14 +1839,48 @@ namespace Velvet
             patch.Kind = SelfPatchKind.Portal;
             patch.Container = target;
             patch.SlotStart = prevState.SlotStart;
-            // Children the drain of the mount suspended on are in the node the owner committed and nowhere on the
-            // target, so there is nothing to diff them from.
+            // The rows on a replaced host's dead root were released, so there is nothing to diff the children from.
             patch.OldChildren = prevState.ChildrenPending
                 ? Array.Empty<VNode>()
                 : oldChildrenRaw ?? Array.Empty<VNode>();
             patch.NewChildren = newChildrenRaw ?? Array.Empty<VNode>();
             patch.Portal.PrevState = prevState;
             patch.Portal.StampedChildren = newChildrenRaw;
+        }
+
+        // The mount of a Portal's children into their PortalStaging, under the scopes NodePatchWalk.ReconcilePortalRange
+        // sets for a patch of them: the two have to agree, or a patch looks the children up under a key the mount did
+        // not register them by.
+        internal void MountPortalChildren(VisualElement placeholder, VisualElement staging, VNode?[] children)
+        {
+            var enclosingPortal = _ctx.CurrentPortalPlaceholder;
+            _ctx.CurrentPortalPlaceholder = placeholder;
+            var enclosingChildScope = _ctx.EnterPortalChildKeyScope(placeholder);
+            var declaringFiber = CaptureDeclaringChildFibers(out var appendedFrom);
+            var detachedHost = DetachedHost.OfPlaceholder(placeholder, declaringFiber);
+            detachedHost.Capture(_ctx, children);
+            var enclosingFrame = _ctx.ComponentContextStack.EnterFrame(detachedHost);
+            // A layoutId Motion around the Portal is no ancestor of the children on their target.
+            var enclosingLayoutIds = _ctx.LayoutIdMotionDepth;
+            _ctx.LayoutIdMotionDepth = 0;
+            try
+            {
+                _host.ReconcileChildren(staging, Array.Empty<VNode>(), children);
+                if (declaringFiber != null) StampNewTopLevelChildren(placeholder, declaringFiber, appendedFrom, children);
+            }
+            finally
+            {
+                _ctx.LayoutIdMotionDepth = enclosingLayoutIds;
+                declaringFiber?.EndAppendLog();
+                _ctx.ComponentContextStack.ExitFrame(enclosingFrame);
+                _ctx.ExitPortalChildKeyScope(enclosingChildScope);
+                _ctx.CurrentPortalPlaceholder = enclosingPortal;
+                if (_ctx.PortalState.ContainsKey(placeholder))
+                {
+                    _ctx.PortalState[placeholder] = _ctx.PortalState[placeholder] with { SlotLength = LogicalChildSlots.Count(staging) };
+                    _ctx.PortalState.Anchor(placeholder);
+                }
+            }
         }
 
         // Called by the walk rather than by the patch halves, so a mode deferring the halves' writes leaves here the
@@ -1782,7 +1904,7 @@ namespace Velvet
             // which are no part of this range's change.
             _ctx.PortalState.Stored.OpenShiftedBehind(patch.Element);
             // Every patch stamps DetachedMountContext on the top-level children it creates, as
-            // DrainPendingPortalMounts stamps a mount's: a Portal or a world-space panel can drain its first mount
+            // MountPortalChildren stamps a mount's: a Portal or a world-space panel can mount
             // with ZERO top-level children (e.g. `V.Portal(id, children: isOpen ? real : Array.Empty<VNode>())`) and
             // gain its first ones on a LATER patch, and a Portal that heals onto a target registered after it
             // mounted creates them here. FiberStack.Current is the declaring fiber (RenderAndReconcile keeps it
@@ -1823,7 +1945,7 @@ namespace Velvet
 
         // The patch of children nothing had mounted inserted the rows it got to before it unwound, and the
         // next patch diffs from nothing again, so a row left here would be created twice. The range is taken
-        // back to the empty one the drain recorded (ChildReconciler.DrainPendingPortalMounts), through the
+        // back to the empty one, through the
         // same record as any other change in its length so the ranges behind it move back with it.
         private void TakeBackPendingPortalRows(VisualElement placeholder, VisualElement target)
         {

@@ -736,11 +736,8 @@ namespace Velvet.Tests
             return reconciler.HasPendingWork && QueuedRefSetupCount(context) == 1;
         }
 
-        // GREEN_ON_BASE(characterization): the base attaches the ref of a drained component and leaves the setup a
-        // parked pass queued where it is. Each pass that ends attaches the setups of the passes finished by then, and
-        // none of the parked one's.
         [Test]
-        public void Given_APassParkedOnTheSameContext_When_ADrainCommitsAnUnrelatedComponent_Then_TheParkedPassesSetupStaysQueued()
+        public void Given_APassParkedOnTheSameContext_When_ADrainCommitsAnUnrelatedComponent_Then_TheParkedPassCommitsFirst()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(DrainHost, key: "host"));
@@ -752,9 +749,9 @@ namespace Velvet.Tests
             // Act
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
-            // Assert — the park is read beside the log, because a context holding no parked pass attaches the same
-            // ref with nothing about the held setup measured.
-            Assert.That((parked, string.Join(",", s_log)), Is.EqualTo((true, "ref:a:1,effect:a")));
+            // Assert — the park is read beside the log, because a context holding no parked pass has no queued setup
+            // to commit ahead of the drain's.
+            Assert.That((parked, string.Join(",", s_log)), Is.EqualTo((true, "ref:arriving,ref:a:1,effect:a")));
         }
 
         private static Action<string> s_add;

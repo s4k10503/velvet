@@ -225,13 +225,8 @@ namespace Velvet.Tests
             return V.Component(LoggedThrowerOverAThrowingCleanup);
         }
 
-        // The cleanup throws in the commit that swaps the fallback in, which never happens while the fallback is suspended
-        // (React's render is not committed, so the failed child stays mounted and no cleanup has run). A reset made then
-        // shows the children again, and the error the cleanup threw is not shown a fallback.
-        // GREEN_ON_BASE(characterization): the base drops what the swap took when the fallback it swapped in suspends, so
-        // a reset shows the children there too.
         [Test]
-        public void Given_AnErrorBoundaryWhoseFallbackSuspends_When_ItIsResetBeforeTheReadResolves_Then_ItsChildrenMountAgainAndTheCleanupsErrorIsDropped()
+        public void Given_AnErrorBoundaryWhoseFallbackSuspends_When_ItIsResetAndTheReadThenResolves_Then_TheChildrenFailAgainAndGoWithTheCommitOfTheFallback()
         {
             // Arrange
             var log = new EventLog();
@@ -247,9 +242,13 @@ namespace Velvet.Tests
             // Act
             s_reset.Invoke();
             mounted.DrainForTest();
+            log.Add("|");
+            gate.Source?.TrySetResult(5);
+            mounted.DrainForTest();
 
             // Assert
-            Assert.That(log.ToString(), Is.EqualTo("ins-x:C lay-x:C | ins:C lay:C"));
+            Assert.That(log.ToString(), Is.EqualTo(
+                "| | ins-x:C lay-x:C ins:IF ref:IF lay:IF caught:Inner:thrown by X ins-x:IF lay-x:IF ref-x:IF ins:IF ref:IF lay:IF caught:Inner:cleanup threw"));
         }
     }
 }

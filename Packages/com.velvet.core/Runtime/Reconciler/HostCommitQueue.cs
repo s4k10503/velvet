@@ -244,6 +244,23 @@ namespace Velvet
             if (!ChildListWrites.RecordPresence(owner, Apply)) write();
         }
 
+        // A walk's write to an element of the live tree waits for the recorded ops, as a React render leaves the DOM
+        // alone; one to an element not in it yet is made at once. A write whose element was torn down before it
+        // applies is dropped, so it cannot reach a pooled element.
+        internal void WriteAtCommit(VisualElement element, System.Action write)
+        {
+            if (!ChildListWrites.IsRecording || element.hierarchy.parent == null)
+            {
+                write();
+                return;
+            }
+            var serial = _ctx.CleanupSerial;
+            ChildListWrites.RecordWrite(() =>
+            {
+                if (!_ctx.CleanedSince(element, serial)) write();
+            });
+        }
+
         // Ends the pass's recording where FinishPass starts: what the pass recorded goes to the live lists, whether its
         // walk returned or threw. A render that parked holds its patch writes until its diff completes (HeldPatches).
         // finishing is the reconciler whose FinishPass this is.
@@ -251,13 +268,6 @@ namespace Velvet
         {
             if (_ctx.Pass.Recording) _ctx.HeldPatches.Exchange(_ctx.Pass, finishing);
             ChildListWrites.EndRecording(_ctx.Pass);
-        }
-
-        // A Suspense's hide of one of its outermost host elements.
-        internal void Hide(VisualElement element)
-        {
-            SuspenseHiddenElements.Hide(element);
-            _ctx.DetachRefsWhileHidden(element);
         }
 
         internal void ApplyOffscreenChanges(List<(int Row, VisualElement Element, bool Hidden)>? displayChanges,
@@ -305,11 +315,12 @@ namespace Velvet
             => DeletionCommit.Begin(_ctx, _cleaner, container, slotStart, occupants, anchor);
         internal void DisposeOrphans(List<ComponentFiber> oldFibers, HashSet<ComponentFiber> newFibers)
         {
-            if (oldFibers.Count == 0) return;
+            List<ComponentFiber>? orphans = null;
             foreach (var fiber in oldFibers)
             {
-                if (!newFibers.Contains(fiber)) _ctx.ComponentRegistry.DisposeAndRemove(fiber);
+                if (!newFibers.Contains(fiber)) (orphans ??= new List<ComponentFiber>()).Add(fiber);
             }
+            if (orphans != null) _ctx.ComponentRegistry.DisposeTogether(orphans);
         }
     }
 }

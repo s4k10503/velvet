@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -278,20 +279,18 @@ namespace Velvet.Tests
                 });
         }
 
-        // An error below it that it catches on the aborting path: when shown turns false the child's element loses
-        // its ref, whose cleanup fails in the walk.
+        // An error below it that it catches on the aborting path: when shown turns false the element the
+        // child creates raises in the walk.
         [Component(IsErrorBoundary = true)]
         private static VNode AbortingBoundary(bool shown)
         {
             Hooks.UseFallback(_ => V.Label(text: "caught"));
-            return V.Component(RefDropper, shown, key: "thrower");
+            return V.Component(AbortingChild, shown, key: "thrower");
         }
 
-        private static readonly Func<VisualElement, Action> s_abortingRef = AbortingRef.Raising("boom");
-
         [Component]
-        private static VNode RefDropper(bool shown)
-            => V.Label(text: "held", refCallback: shown ? s_abortingRef : null);
+        private static VNode AbortingChild(bool shown)
+            => shown ? V.Label(text: "held") : AbortingElement.Raising("boom");
 
         [Component(IsErrorBoundary = true)]
         private static VNode CatchingBoundary()
@@ -326,7 +325,7 @@ namespace Velvet.Tests
             return V.Div(name: "outer", children: new VNode[] { state.Shown ? inner : null });
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AnAnimatePresenceThatStoppedBeingRendered_When_ThePassCompletes_Then_ItsBoundaryStateIsRetired()
         {
@@ -346,7 +345,7 @@ namespace Velvet.Tests
             Assert.That((recorded, ctx.PresenceStates.Count), Is.EqualTo((1, 0)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AnAnimatePresenceThatStoppedBeingRendered_When_ItIsRenderedAgainUnderANewChildKey_Then_TheDepartedChildIsNotResurrected()
         {
@@ -368,7 +367,7 @@ namespace Velvet.Tests
             Assert.That(NamesOf(host), Is.EqualTo("item-b"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_APresenceLeafsRefCleanupThrows_When_ThePresenceIsRenderedAgain_Then_TheDepartedChildIsNotResurrected()
         {
@@ -405,7 +404,7 @@ namespace Velvet.Tests
             Assert.That((escaped, NamesOf(root)), Is.EqualTo((false, "item-b")));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AnAnimatePresenceInsideAnElementBeingTornDown_When_TheElementIsRemoved_Then_ItsBoundaryStateIsRetired()
         {
@@ -424,7 +423,7 @@ namespace Velvet.Tests
             Assert.That((recorded, ctx.PresenceStates.Count), Is.EqualTo((1, 0)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_APooledPresenceParent_When_ItIsRentedBackForAFreshAnimatePresence_Then_TheDepartedChildIsNotResurrected()
         {
@@ -448,7 +447,7 @@ namespace Velvet.Tests
             Assert.That((ReferenceEquals(pooled, reused), NamesOf(reused)), Is.EqualTo((true, "item-b")));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AnAnimatePresenceWithInitialFalse_When_ItIsRenderedAgainAfterLeavingTheTree_Then_ItsChildMountsWithTheEnterSuppressedAgain()
         {
@@ -473,7 +472,7 @@ namespace Velvet.Tests
             Assert.That((onFirstMount, s_enterCompletions), Is.EqualTo((1, 2)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_APresenceReplacedByPlainLeaves_When_TheNewSideTakesTheFastPath_Then_ItsBoundaryStateIsRetired()
         {
@@ -493,7 +492,7 @@ namespace Velvet.Tests
             Assert.That((recorded, ctx.PresenceStates.Count), Is.EqualTo((1, 0)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AnAnimatePresenceInsideAPortal_When_ThePortalStopsBeingRendered_Then_TheDepartedChildIsNotResurrected()
         {
@@ -515,7 +514,7 @@ namespace Velvet.Tests
             Assert.That(NamesOf(s_overlay), Is.EqualTo("item-b"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AnAnimatePresenceInsideARegistryPortal_When_TheIdIsRegisteredElsewhereAndBack_Then_TheDepartedChildIsNotResurrected()
         {
@@ -543,7 +542,7 @@ namespace Velvet.Tests
             Assert.That(NamesOf(s_overlay), Is.EqualTo("item-b"));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_APresenceBesideAContainerHoldingAnother_When_TheOuterOneStopsBeingRendered_Then_OnlyItsOwnEntryRetires()
         {
@@ -564,7 +563,7 @@ namespace Velvet.Tests
             Assert.That((recorded, ctx.PresenceStates.Count), Is.EqualTo((2, 1)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: neither Portal closing touched the entry the two of them share.
         // The sharing predates the retirement routes; what is pinned is that adding those left it alone.
         [Test]
@@ -589,7 +588,7 @@ namespace Velvet.Tests
             Assert.That((shared, NamesOf(s_overlay)), Is.EqualTo((1, "item-a")));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the merge base retires this entry although the catch aborts the pass.
         // The catch taken in the walk leaves the pass to complete, and the entry retiring there is what this pins.
         [Test]
@@ -611,7 +610,7 @@ namespace Velvet.Tests
             Assert.That((recorded, ctx.PresenceStates.Count), Is.EqualTo((1, 0)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_APresenceOnAFastPathContainer_When_ALeafReplacingItsSiblingCatchesInside_Then_ItsBoundaryStateRetires()
         {
@@ -633,9 +632,9 @@ namespace Velvet.Tests
                 Is.EqualTo((false, 0)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the merge base retires this entry although the catch aborts the pass.
-        // A ref cleanup failing in the walk still aborts it, and this keeps the per-container reading driven.
+        // An error raised in the walk still aborts it, and this keeps the per-container reading driven.
         [Test]
         public void Given_APresenceContainerThatFinalized_When_ALaterBoundaryAbortsTheSamePass_Then_ItsBoundaryStateStillRetires()
         {
@@ -655,7 +654,7 @@ namespace Velvet.Tests
             Assert.That((recorded, ctx.PresenceStates.Count), Is.EqualTo((1, 0)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the merge base stops this diff before its removal phase as well, and keeps
         // the entry. What this keeps driven is the entry outliving a removal phase that did not run.
         [Test]
@@ -680,7 +679,7 @@ namespace Velvet.Tests
                 Is.EqualTo((true, 1)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the base had no retirement route a parked container could reach.
         // Same reading as the abort case above, for the other way the fast path leaves its removals owed.
         [Test]
@@ -705,7 +704,7 @@ namespace Velvet.Tests
                 Is.EqualTo((true, true, 1)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: the base had no retirement route a parked container could reach.
         // The case above parks in the KEYED state, because a presence reproducing children puts their keys
         // on the container's old side; this is the same reading for the other strategy.
@@ -729,7 +728,7 @@ namespace Velvet.Tests
                 Is.EqualTo((true, 1)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_APresenceOnAParkedFastPathContainer_When_TheResumeFinishesTheDiff_Then_ItsBoundaryStateIsRetired()
         {
@@ -752,7 +751,7 @@ namespace Velvet.Tests
                 Is.EqualTo((true, false, 0)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_APresenceOnAParkedFastPathContainer_When_ItIsRenderedAgainAfterTheResume_Then_TheDepartedChildIsNotResurrected()
         {
@@ -774,7 +773,7 @@ namespace Velvet.Tests
             Assert.That((parked, TailNamesOf(root, 2)), Is.EqualTo((true, "row-99,item-b")));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_APresenceOnAParkedFastPathContainer_When_TheResumeParksAgain_Then_ItsBoundaryStateRetiresAtTheSliceThatFinishes()
         {
@@ -796,7 +795,7 @@ namespace Velvet.Tests
             Assert.That((parkedAgain, ctx.PresenceStates.Count), Is.EqualTo((true, 0)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AnEmptyPresenceOnAParkedFastPathContainer_When_TheIndexedResumeFinishesTheDiff_Then_ItsBoundaryStateIsRetired()
         {
@@ -819,7 +818,7 @@ namespace Velvet.Tests
             Assert.That((parkedIndexed, ctx.PresenceStates.Count), Is.EqualTo((true, 0)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AParkedFastPathContainer_When_ItsKeyedResumeUnwinds_Then_ALaterParksResumeLeavesTheStrandedEntryAlone()
         {
@@ -851,7 +850,7 @@ namespace Velvet.Tests
                 Is.EqualTo((true, true, true, "first")));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AnEmptyPresenceOnAParkedFastPathContainer_When_ItsIndexedResumeUnwinds_Then_ALaterParksResumeLeavesTheStrandedEntryAlone()
         {
@@ -882,7 +881,7 @@ namespace Velvet.Tests
                 Is.EqualTo((true, true, true, "first")));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_AParkDiscardedByAFreshPass_When_ALaterParkResumes_Then_OnlyTheLaterParksEntryRetires()
         {
@@ -911,7 +910,26 @@ namespace Velvet.Tests
                 Is.EqualTo((true, true, "first")));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; a throwing ref in its file moved to AbortingRef.
+        [Test]
+        public void Given_AParkedDiffThatRemovedAPresenceFromAnInnerContainer_When_AFreshPassDiscardsIt_Then_ItsEntryStays()
+        {
+            // Arrange — the first slice walks the inner container, whose presence leaves it, and parks on the rows.
+            using var reconciler = new Reconciler();
+            var first = new VisualElement { name = "first" };
+            var committed = Rows("row-").Prepend(V.Div(name: "inner", children: new VNode[] { Presence("a") })).ToArray();
+            reconciler.Reconcile(first, Array.Empty<VNode>(), committed, frameBudgetMs: 0);
+            var removing = Rows("moved-").Prepend(V.Div(name: "inner")).ToArray();
+            reconciler.Reconcile(first, committed, removing, frameBudgetMs: 0.001);
+            var parked = reconciler.HasPendingWork;
+
+            // Act
+            reconciler.Reconcile(new VisualElement(), Array.Empty<VNode>(), new VNode[] { V.Label() });
+
+            // Assert — null where nothing parked, which the expected value cannot equal.
+            Assert.That(parked ? PresenceParentNamesOf(reconciler.Context) : null, Is.EqualTo("inner"));
+        }
+
+        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         // Before that, as characterization: a pass that walks neither side of a presence says nothing of it.
         // This is the live state a retirement route must not reach, held to what the base already did.
         [Test]
