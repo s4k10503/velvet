@@ -20,13 +20,11 @@ namespace Velvet
             if (Scale is { } scale) yield return (scale, StyleLonghand.Scale);
         }
 
-        public static ArbitraryProperty Other(ArbitraryProperty axis) => axis switch
-        {
-            ArbitraryProperty.TranslateX => ArbitraryProperty.TranslateY,
-            ArbitraryProperty.TranslateY => ArbitraryProperty.TranslateX,
-            ArbitraryProperty.ScaleX => ArbitraryProperty.ScaleY,
-            _ => ArbitraryProperty.ScaleX,
-        };
+        public static ArbitraryProperty Other(ArbitraryProperty axis)
+            => axis == ArbitraryProperty.TranslateX ? ArbitraryProperty.TranslateY
+                : axis == ArbitraryProperty.TranslateY ? ArbitraryProperty.TranslateX
+                : axis == ArbitraryProperty.ScaleX ? ArbitraryProperty.ScaleY
+                : ArbitraryProperty.ScaleX;
     }
 
     // Two plays drawing one translate or one scale, an axis each: UI Toolkit keeps both axes in one inline style, so each
@@ -85,13 +83,9 @@ namespace Velvet
         // Where plan takes axis.
         public static (float From, float To, LengthUnit Unit) Way(ArbitraryProperty axis, MotionSpringClassParser.SpringPlan plan)
         {
-            var (way, unit) = axis switch
-            {
-                ArbitraryProperty.TranslateX => (plan.TranslateX, plan.TranslateXUnit),
-                ArbitraryProperty.TranslateY => (plan.TranslateY, plan.TranslateYUnit),
-                ArbitraryProperty.ScaleX => (plan.Scale, LengthUnit.Pixel),
-                _ => (plan.ScaleY ?? plan.Scale, LengthUnit.Pixel),
-            };
+            var (way, unit) = axis == ArbitraryProperty.TranslateX ? (plan.TranslateX, plan.TranslateXUnit)
+                : axis == ArbitraryProperty.TranslateY ? (plan.TranslateY, plan.TranslateYUnit)
+                : (axis == ArbitraryProperty.ScaleX ? plan.Scale : plan.ScaleY ?? plan.Scale, LengthUnit.Pixel);
             return way is { } moves ? (moves.from, moves.to, unit) : default;
         }
 
@@ -101,21 +95,25 @@ namespace Velvet
         {
             static (float, float)? At((float Value, float Velocity)? value) => (value?.Value ?? 0f, value?.Value ?? 0f);
             var moves = (way.From, way.To);
-            return still switch
+            if (still == ArbitraryProperty.TranslateX)
             {
-                ArbitraryProperty.TranslateX => new()
+                return new()
                 {
                     TranslateX = At(shown.TranslateX), TranslateXUnit = shown.TranslateXUnit,
                     TranslateY = moves, TranslateYUnit = way.Unit,
-                },
-                ArbitraryProperty.TranslateY => new()
+                };
+            }
+            if (still == ArbitraryProperty.TranslateY)
+            {
+                return new()
                 {
                     TranslateX = moves, TranslateXUnit = way.Unit,
                     TranslateY = At(shown.TranslateY), TranslateYUnit = shown.TranslateYUnit,
-                },
-                ArbitraryProperty.ScaleX => new() { Scale = At(shown.Scale), ScaleY = moves },
-                _ => new() { Scale = moves, ScaleY = At(shown.YScale) },
-            };
+                };
+            }
+            return still == ArbitraryProperty.ScaleX
+                ? new() { Scale = At(shown.Scale), ScaleY = moves }
+                : new() { Scale = moves, ScaleY = At(shown.YScale) };
         }
 
         // Has state leave to another play the axis of its translate or its scale.

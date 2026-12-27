@@ -147,13 +147,11 @@ namespace Velvet
         public ArbitraryProperty? LeavesScale { get; set; }
 
         bool IGestureMaskableState.MovesAxis(ArbitraryProperty axis)
-            => LeavesTranslate != axis && LeavesScale != axis && axis switch
-            {
-                ArbitraryProperty.TranslateX => TranslateX,
-                ArbitraryProperty.TranslateY => TranslateY,
-                ArbitraryProperty.ScaleX => Scale,
-                _ => ScaleY ?? Scale,
-            } is { } channel && channel.Origin != channel.Target;
+            => LeavesTranslate != axis && LeavesScale != axis
+                && (axis == ArbitraryProperty.TranslateX ? TranslateX
+                    : axis == ArbitraryProperty.TranslateY ? TranslateY
+                    : axis == ArbitraryProperty.ScaleX ? Scale
+                    : ScaleY ?? Scale) is { } channel && channel.Origin != channel.Target;
 
         void IGestureMaskableState.HoldAxis(ArbitraryProperty axis, float value, LengthUnit unit)
         {
