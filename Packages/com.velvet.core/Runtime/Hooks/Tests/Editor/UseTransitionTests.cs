@@ -531,7 +531,7 @@ namespace Velvet.Tests
                 "A flush on a clean fiber must not wipe an awaiting async transition's pending flag");
         }
 
-        // GREEN_ON_BASE(characterization): the base too leaves a write made after a suspended await off the transition.
+        // GREEN_ON_BASE(characterization): the base renders a write made after a suspended await on the immediate tier too.
         // Leaving the slot in FiberWorkLoop.OpenTransitionScopes where RunInTransitionScope<T> returns reddens it.
         [Test]
         public void Given_AnAsyncTransition_When_ItsContinuationSetsStateAfterTheAwait_Then_ThatUpdateIsNotOnTheTransitionLane()
@@ -553,10 +553,9 @@ namespace Velvet.Tests
             gate.TrySetResult();
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
-            // Assert — the immediate tier commits the write only where it took no transition lane. The leading term is
-            // folded in because a case where no transition was awaiting reads the same as one where the scope
-            // correctly closed
-            Assert.That((awaitingBeforeTheAct, s_transitionLastValue), Is.EqualTo((true, 1)),
+            // Assert — the immediate tier commits the write only where it took no transition lane. Where no transition was
+            // awaiting there is no scope to have closed, so that reads as a value the write never makes
+            Assert.That(awaitingBeforeTheAct ? s_transitionLastValue : -1, Is.EqualTo(1),
                 "An update made after an await that suspended is outside the scope the callback opened, so it takes no transition lane");
         }
 
