@@ -1618,8 +1618,8 @@ namespace Velvet.Tests
 
         private const string Slid = "opacity-0 translate-x-[calc(100%+16px)]";
 
-        // GREEN_ON_BASE(characterization): the base moves both axes as one value. Have the scheduler's ReadsEnd answer true
-        // and this reddens: the axis lands with the swap, or stands still where the visible pose rests the other.
+        // GREEN_ON_BASE(characterization): the base moves both axes as one value. Have
+        // MotionSlotContext.TryMeasureTranslate take the percentage of nothing and this reddens: the axis stops short.
         [TestCase("opacity-100")]
         [TestCase("opacity-100 translate-y-0")]
         public void Given_AnEnterPartWayAlongOneAxis_When_AnExitAlongTheOtherEndsAtAnExpression_Then_ItSlidesThere(string visible)
@@ -1634,18 +1634,21 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(116f * 0.4f).Within(4f));
         }
 
-        [Test]
-        public void Given_AnEnterPartWayAlongOneAxis_When_ADrivenExitAlongTheOtherEndsAtAnExpression_Then_ItIsThere(
-            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType exit)
+        [TestCase(TransitionType.Bezier, "opacity-100")]
+        [TestCase(TransitionType.Tween, "opacity-100")]
+        [TestCase(TransitionType.Bezier, "opacity-100 translate-y-0")]
+        [TestCase(TransitionType.Tween, "opacity-100 translate-y-0")]
+        public void Given_AnEnterPartWayAlongOneAxis_When_ADrivenExitAlongTheOtherEndsAtAnExpression_Then_ItSlidesThere(
+            TransitionType exit, string visible)
         {
             // Arrange
-            var element = CutShort("opacity-0 translate-y-[64px]", "opacity-100", Slid, Exit(exit));
+            var element = CutShort("opacity-0 translate-y-[64px]", visible, Slid, Driven(exit));
 
             // Act
-            Frame(100);
+            Frame(400);
 
             // Assert
-            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(116f).Within(0.5f));
+            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(116f * 0.4f).Within(4f));
         }
 
         // GREEN_ON_BASE(characterization): the base ends the skew with the enter. Have EndsSkew answer false and this reddens:
@@ -1962,6 +1965,203 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Blur(element), Is.EqualTo(8f * (1f - 0.308f)).Within(0.3f));
+        }
+
+        private void MountSlidIn(TransitionType type, string own = "")
+        {
+            (s_transition, s_poses) = (Driven(type), Poses($"w-[100px] {own} opacity-0 translate-x-[calc(100%+16px)] translate-y-2",
+                $"w-[100px] {own} opacity-100 translate-y-0", ""));
+            Mount(Standalone);
+            ForcePanelUpdate(Panel);
+        }
+
+        [TestCase(TransitionType.Spring)]
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Tween)]
+        public void Given_ADrivenEnterFromATranslateMeasuredOnTheChild_When_ThePanelFirstLaysItOut_Then_ItStandsThere(
+            TransitionType type)
+        {
+            // Act
+            MountSlidIn(type);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.translate.x, Is.EqualTo(116f).Within(0.5f));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Tween)]
+        public void Given_ADrivenEnterFromATranslateMeasuredOnTheChild_When_ItIsPartWay_Then_ItHasSlidPartOfTheWay(
+            TransitionType type)
+        {
+            // Arrange
+            MountSlidIn(type);
+
+            // Act
+            Frame(400);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.translate.x, Is.EqualTo(116f * 0.6f).Within(4f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base plans the enter in the style pass. Drop the Run that
+        // FirstStylePass.OnStyled schedules and this reddens: the fade never starts.
+        [TestCase(TransitionType.Spring)]
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Tween)]
+        public void Given_AChildThatIsNotLaidOut_When_ADrivenEnterStartsAtATranslateMeasuredOnIt_Then_TheRestOfTheEnterPlays(
+            TransitionType type)
+        {
+            // Arrange
+            MountSlidIn(type, "hidden");
+
+            // Act
+            Frame(2 * FrameMs);
+            Frame(2 * FrameMs);
+            Frame(200);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.opacity, Is.GreaterThan(0.05f).And.LessThan(0.95f));
+        }
+
+        // The child at rest at visible, then part of the way to a label on a driven transition.
+        private void TurnTo(string visible, string third, TransitionType type, long ms)
+        {
+            (s_staggerSec, s_className, s_poses) = (0f, "w-[100px]", Poses("", visible, ""));
+            s_poses["third"] = new MotionVariant(third, Driven(type));
+            MountAtRest(Toggler);
+            SetLabel("third");
+            Frame(ms);
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Tween)]
+        public void Given_AChildAtRest_When_ALabelTakesItToATranslateMeasuredOnIt_Then_ItSlidesThere(TransitionType type)
+        {
+            // Act
+            TurnTo("translate-y-0", "translate-x-[calc(100%+16px)] translate-y-4", type, 400);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.translate.x, Is.EqualTo(116f * 0.4f).Within(4f));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Tween)]
+        public void Given_AChildAtRest_When_ALabelTakesItToATranslateOnBothAxesMeasuredOnIt_Then_EachAxisTakesItsOwnSide(
+            TransitionType type)
+        {
+            // Act
+            TurnTo("h-[20px]", "h-[20px] translate-[calc(100%+16px)]", type, 400);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.translate.y, Is.EqualTo(36f * 0.4f).Within(1.5f));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Tween)]
+        public void Given_AChildHalfItsWidthAlong_When_ALabelTakesItToADistanceInPixels_Then_ItSlidesBetweenTheTwo(
+            TransitionType type)
+        {
+            // Act
+            TurnTo("translate-x-1/2", "translate-x-[20px]", type, 492);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.translate.x, Is.EqualTo(35f).Within(1.5f));
+        }
+
+        private void LeaveBySliding(TransitionType type)
+        {
+            (s_staggerSec, s_className, s_poses) = (0f, "w-[100px]",
+                Poses("", "translate-y-0", "translate-x-[calc(100%+16px)] translate-y-0", Driven(type, 0.5f)));
+            MountAtRest(Toggler);
+            Remove();
+        }
+
+        [TestCase(TransitionType.Spring)]
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Tween)]
+        public void Given_AnExitThatOnlySlidesByAMeasuredTranslate_When_ItsDelayIsUnderWay_Then_TheChildIsStillInPlace(
+            TransitionType type)
+        {
+            // Arrange
+            LeaveBySliding(type);
+
+            // Act
+            Frame(300);
+
+            // Assert — NaN where the child has gone.
+            Assert.That(Second?.resolvedStyle.translate.x ?? float.NaN, Is.EqualTo(0f).Within(0.01f));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Tween)]
+        public void Given_AnExitThatOnlySlidesByAMeasuredTranslate_When_ItsDelayHasPassed_Then_TheChildSlides(
+            TransitionType type)
+        {
+            // Arrange
+            LeaveBySliding(type);
+
+            // Act
+            PassSlot(400);
+
+            // Assert — NaN where the child has gone.
+            Assert.That(Second?.resolvedStyle.translate.x ?? float.NaN, Is.EqualTo(116f * 0.4f).Within(4f));
+        }
+
+        [Test]
+        public void Given_AChildWhoseWidthIsAVariants_When_ItIsReAddedDuringAPopLayoutExit_Then_ItHasThatWidth()
+        {
+            // Arrange
+            using var dark = DarkScope();
+            s_mode = AnimatePresenceMode.PopLayout;
+            (s_staggerSec, s_className, s_poses) = (0f, "dark:w-[120px]", Poses("", "opacity-100", "opacity-0", Exit(TransitionType.Tween)));
+            MountAtRest(Toggler);
+            Remove();
+
+            // Act
+            ReAdd();
+
+            // Assert
+            Assert.That(Second.style.width.value.value, Is.EqualTo(120f));
+        }
+
+        // The panel runs its scheduler ahead of the style pass, as a repaint after a hierarchy change does. The swap is
+        // not held back for a pose the child has yet to be styled at, since it goes on from what it shows.
+        // GREEN_ON_BASE(characterization): the base already swaps at the first update. Have PlayEnterInternal's firstTickMs be
+        // TickMs for a play from what is shown and this reddens: the child still stands at its old pose.
+        [Test]
+        public void Given_FramesShorterThanATick_When_ALabelChangesAheadOfASchedulerUpdate_Then_TheNextFrameShowsAValueInBetween()
+        {
+            // Arrange
+            (s_staggerSec, s_transition, s_poses) = (0f, new StyleTransitionConfig { DurationSec = 0.1f, Easing = EasingMode.Linear },
+                Poses("", "opacity-100", ""));
+            s_poses["third"] = "opacity-0";
+            MountAtRest(Toggler);
+            Commit(() => s_setLabel.Invoke("third"));
+
+            // Act
+            UseFrameFakeClockHost.Ms += 4;
+            EditorPanelTestHelpers.DriveSchedulerOnce(Panel);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.opacity, Is.GreaterThan(0f).And.LessThan(1f));
+        }
+
+        private static IDisposable DarkScope()
+        {
+            var before = VelvetTheme.IsDark;
+            VelvetTheme.IsDark = true;
+            return new Restoring(() => VelvetTheme.IsDark = before);
+        }
+
+        private sealed class Restoring : IDisposable
+        {
+            private readonly Action _restore;
+
+            public Restoring(Action restore) => _restore = restore;
+
+            public void Dispose() => _restore();
         }
     }
 }

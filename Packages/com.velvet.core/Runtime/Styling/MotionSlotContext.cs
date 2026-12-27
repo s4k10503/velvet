@@ -157,6 +157,43 @@ namespace Velvet
         // out (RestsOnUnplanned).
         public bool AwaitsStyles { get; private set; }
 
+        // Whether the plan needs the size of an element no layout has given one: for a translate measured on it, or to
+        // move between a translate in pixels and one in percent. Known ahead of the plan, and left to the next layout as
+        // AwaitsStyles leaves a value to the next style pass.
+        public bool AwaitsLayout { get; private set; }
+
+        // What a translate's expression comes to on the element, in pixels; false where it cannot be measured yet.
+        public bool TryMeasureTranslate(ArbitraryProperty axis, StyleLengthExpression expression, out float pixels)
+        {
+            var layout = Owner(axis).layout;
+            return StyleRelativeLengths.TryMeasure(_element, expression,
+                axis == ArbitraryProperty.TranslateX ? layout.width : layout.height, out pixels);
+        }
+
+        private bool ReadsSize(string[]? fromClasses, string[]? toClasses)
+        {
+            var units = new HashSet<LengthUnit>();
+            var tokens = new List<MotionPoseToken>();
+            foreach (var classes in new[] { fromClasses, toClasses })
+            {
+                foreach (var cls in classes ?? Array.Empty<string>())
+                {
+                    if (!string.IsNullOrEmpty(cls)) AddTokens(cls, 0, 0, tokens);
+                }
+            }
+            foreach (var token in tokens)
+            {
+                if (MotionSpringClassParser.TryParseMeasuredTranslate(token.Reads, out _)) return true;
+                if (StyleArbitraryValueResolver.TryParse(StyleArbitraryValueResolver.StripImportant(token.Reads, out _), out var style)
+                    && style.Value != 0f
+                    && style.Property is ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY or ArbitraryProperty.Translate)
+                {
+                    units.Add(style.Unit);
+                }
+            }
+            return units.Count > 1;
+        }
+
         // Whether a class the element rests with shows a value a plan off the panel would miss: a variable's, beside the
         // axis or the edge a pose writes, or one the pose the play leaves covers and the one it heads for does not.
         private bool RestsOnUnplanned(string[]? fromClasses, string[]? toClasses)
@@ -199,6 +236,8 @@ namespace Velvet
             context.NoteSwapped(toClasses);
             context.AwaitsStyles |= context._unstyled && !context.AwaitsStyles
                 && context.RestsOnUnplanned(fromClasses, toClasses);
+            context.AwaitsLayout = context._landedOver == null && float.IsNaN(context._element.layout.width)
+                && context.ReadsSize(fromClasses, toClasses);
             return context;
         }
 

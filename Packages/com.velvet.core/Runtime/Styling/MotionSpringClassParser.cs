@@ -205,6 +205,12 @@ namespace Velvet
 
         private static bool ReadsAsTranslate(in ArbitraryStyle arbitrary) => arbitrary.Expression == null;
 
+        // A translate only the element can put a number on, as calc(100% + 16px).
+        internal static bool TryParseMeasuredTranslate(string className, out ArbitraryStyle translate)
+            => StyleArbitraryValueResolver.TryParse(StyleArbitraryValueResolver.StripImportant(className, out _), out translate)
+                && translate.Expression != null
+                && translate.Property is ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY or ArbitraryProperty.Translate;
+
         private static bool TryParseBothTranslateAxes(string className, out float value, out LengthUnit unit)
         {
             var core = StyleArbitraryValueResolver.StripImportant(className, out _);
@@ -420,6 +426,10 @@ namespace Velvet
                 if (SharedUnit(fromValue, from.UnitOf(axis), toValue, to.UnitOf(axis), out unit))
                 {
                     return (fromValue.Value, toValue ?? identity);
+                }
+                if (context?.TryInUnit(axis, fromValue.Value, from.UnitOf(axis), to.UnitOf(axis), out var start) == true)
+                {
+                    return (start, toValue!.Value);
                 }
                 if (context is not { FromRest: true })
                 {
@@ -1138,7 +1148,7 @@ namespace Velvet
                 {
                     claims[i].Readable = true;
                     claims[i].Value = read.BothTranslateAxes
-                        ? new ArbitraryStyle(slot, read.BothValue, read.BothUnit)
+                        ? new ArbitraryStyle(slot, slot == ArbitraryProperty.TranslateY ? read.BothY : read.BothX, read.BothUnit)
                         : new ArbitraryStyle(slot, read.AxisValue, read.AxisUnit);
                 }
                 else if (read.HasProperty && i >= AxisSlotCount
@@ -1161,7 +1171,8 @@ namespace Velvet
             public LengthUnit AxisUnit;
             // TryRank leaves a both-axis translate's TranslateAxis unset, so the token writes exactly the two translate slots.
             public bool BothTranslateAxes;
-            public float BothValue;
+            public float BothX;
+            public float BothY;
             public LengthUnit BothUnit;
             public bool HasProperty;
             public ArbitraryStyle Property;
@@ -1172,11 +1183,30 @@ namespace Velvet
         {
             var read = new TokenReading();
             read.HasAxisValue = TryParseAxisReading(className, out read.Axis, out read.AxisValue, out read.AxisUnit);
-            read.BothTranslateAxes = TryParseBothTranslateAxes(className, out read.BothValue, out read.BothUnit);
+            read.BothTranslateAxes = TryParseBothTranslateAxes(className, out read.BothX, out read.BothUnit);
+            read.BothY = read.BothX;
+            if (context != null && TryParseMeasuredTranslate(className, out var measured))
+            {
+                Measure(measured, context, ref read);
+            }
             read.HasProperty = !read.HasAxisValue && (MotionPropertyClassParser.TryParse(className, out read.Property)
                 || (context != null && MotionPropertyClassParser.TryParseThemeColor(className, context, out read.Property)));
             read.AutoLonghands = read.HasAxisValue || read.HasProperty ? StyleLonghandSet.Empty : AutoLonghands(className);
             return read;
+        }
+
+        // A translate measured on the element reads as the pixels it comes to now.
+        private static void Measure(in ArbitraryStyle translate, MotionSlotContext context, ref TokenReading read)
+        {
+            if (translate.Property == ArbitraryProperty.Translate)
+            {
+                read.BothTranslateAxes =
+                    context.TryMeasureTranslate(ArbitraryProperty.TranslateX, translate.Expression!, out read.BothX)
+                    && context.TryMeasureTranslate(ArbitraryProperty.TranslateY, translate.Expression!, out read.BothY);
+                return;
+            }
+            read.Axis = translate.Property == ArbitraryProperty.TranslateX ? SpringAxis.TranslateX : SpringAxis.TranslateY;
+            read.HasAxisValue = context.TryMeasureTranslate(translate.Property, translate.Expression!, out read.AxisValue);
         }
 
         // The longhands a -auto length writes, none for any other class.

@@ -90,9 +90,8 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   driver runs goes on to wait that slot, and what UI Toolkit's transition runs starts from the moment of the exit. That
   holds value by value, so an exit that changes the left padding of a `p-16` leaves the other three sides to go on, one
   that moves a translate or a scale along x leaves it to go on along y, and an application's class counts for what its
-  stylesheet rules write. An exit to a translate the element has to measure, such as `translate-x-[calc(100%+16px)]`, or
-  to a translate, scale or rotation an application's class writes, takes both axes of it from the enter, and ends a skew
-  the enter was still drawing where it is the scale or the rotation.
+  stylesheet rules write. An exit to a translate, scale or rotation an application's class writes takes both axes of it
+  from the enter, and ends a skew the enter was still drawing where it is the scale or the rotation.
   A label change, or the enter replayed for a child re-added mid-exit, holds the opacity, translate, scale,
   rotation, size, color, filter and backdrop it changes the same way, and leaves a value neither of its poses names to run
   on; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled
@@ -531,9 +530,12 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
 - **Percentage translate** (`translate-x-1/2`, `translate-x-full`, `translate-1/2`, `translate-full`, `translate-x-[50%]`)
   is a translate channel in percent of the element's own box, so `-translate-x-full` → `translate-x-0` slides
   an element in by its own width whether or not it has been laid out yet. A zero end takes the unit of the
-  other end. Two nonzero ends in different units (`translate-x-1/2` → `translate-x-[20px]`) share no space to
-  move through, and that axis lands with the swap. A play that interrupts one running in another unit starts
+  other end. Two nonzero ends in different units (`translate-x-1/2` → `translate-x-[20px]`) move in the target's, the
+  start being converted by the element's size as the play starts. A play that interrupts one running in another unit starts
   from its own start rather than from the value drawn.
+- **A translate that depends on the element** (`translate-x-[calc(100%+16px)]`, `translate-y-[2em]`) is a translate channel
+  in the pixels it comes to as the play starts. A child that has no size yet is measured in its first layout, ahead of its
+  first frame.
 - **Per-axis scale.** `scale-x-*` and `scale-y-*` (presets and brackets) are scale channels of their own, the
   scale being read per axis as the element draws it: an axis layer takes its axis over the sheet's `scale-<n>`,
   which the other axis falls back on (`scale-50 scale-x-75` is 0.75 by 0.5), and a `scale-[…]` at or above every

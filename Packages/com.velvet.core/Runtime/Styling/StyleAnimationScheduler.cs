@@ -1817,7 +1817,8 @@ namespace Velvet
                     Replace(element, pending, state, next);
                 };
             }
-            Start(element, pending, startsBehind: delaySec + additionalDelaySec + earliestSec < 0f, ScheduleStart);
+            Start(element, pending, startsBehind: delaySec + additionalDelaySec + earliestSec < 0f, ScheduleStart,
+                slots.AwaitsLayout);
         }
 
         private static bool AwaitsStart(PendingAnimation pending, float delaySec) => pending.Playback == null && delaySec > 0f;
@@ -1839,7 +1840,7 @@ namespace Velvet
         // Whether a play is planned only in its element's next style pass: its plan needs what the element has not been
         // given yet, or it takes its start from a play that waits for that pass itself.
         private static bool Waits(MotionSlotContext slots, PendingAnimation? continued)
-            => slots.AwaitsStyles || continued?.PlanStart != null;
+            => slots.AwaitsStyles || slots.AwaitsLayout || continued?.PlanStart != null;
 
         // The plan of a play on element, off whose inline translate an axis the pair does not name takes the value it rests
         // at, as a base translate-y-8 gives beside a pose pair that only touches translate-x.
@@ -1906,8 +1907,8 @@ namespace Velvet
         // Runs start now, or once the element attaches. A play waiting for its theme is planned in the element's next
         // style pass and starts there; what start may finish at once (a play on a playback, one that starts part-way
         // through) runs a scheduler tick later, since finishing a play may add or remove an element, which that pass is
-        // walking.
-        private void Start(VisualElement element, PendingAnimation pending, bool startsBehind, Action start)
+        // walking. laidOut: it waits for its element's size as well.
+        private void Start(VisualElement element, PendingAnimation pending, bool startsBehind, Action start, bool laidOut)
         {
             if (pending.PlanWaited == null)
             {
@@ -1927,7 +1928,7 @@ namespace Velvet
                     return;
                 }
                 start();
-            });
+            }, laidOut);
             if (pending.StylePass == null)
             {
                 WhenAttached(() =>
@@ -2503,7 +2504,7 @@ namespace Velvet
                     Replace(element, pending, state, next);
                 };
             }
-            Start(element, pending, startsBehind: startDelaySec < 0f, ScheduleStart);
+            Start(element, pending, startsBehind: startDelaySec < 0f, ScheduleStart, slots.AwaitsLayout);
         }
 
         // Starts the recurring spring tick on the panel root — the stable host, mirroring the shadow co-fade
