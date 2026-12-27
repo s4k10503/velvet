@@ -569,6 +569,7 @@ namespace Velvet
             if (owner.panel != null && s_nativePropertyIds[(int)longhand] is { } id)
             {
                 ReadNativeMemberOrNull(s_cancelNative, owner, new[] { id });
+                CancelledTransitionEvents.Forget(owner, id);
             }
         }
 

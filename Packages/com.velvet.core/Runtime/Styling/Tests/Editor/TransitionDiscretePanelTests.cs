@@ -12,9 +12,8 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Pins CSS's transition-behavior on what Velvet renders: a transition UI Toolkit starts for justify-content, which
-    /// it can only switch, lands the new value, in the style pass that starts it where a class, a value or a rule of an
-    /// application's stylesheet gave the element its transition and by the panel's next animation update for an inline
-    /// write, unless transition-discrete outranks transition-normal on the element.
+    /// it can only switch, lands the new value in the style pass or at the inline write that starts it, whatever gave the
+    /// element its transition and whoever created it, unless transition-discrete outranks transition-normal on the element.
     /// </summary>
     internal sealed class TransitionDiscretePanelTests : PanelTestBase
     {
@@ -128,14 +127,10 @@ namespace Velvet.Tests
 
         // The resolved justify-content after the style pass that starts the transitions a change asks for and the
         // panel's animation update after it, with the clock where it was; NoneRan where no transition of it started.
-        // A start is read off the engine: before the style pass for one an inline write started, since an update of the
-        // panel the pass is part of can already have cancelled it, and after the pass for one the pass started. A run
-        // event was rejected as the reading, since a watched element's own handler stops it.
         private static Justify AfterTheNextAnimationUpdate(VisualElement element)
         {
-            var started = Runs(element);
             ForcePanelUpdate(element.panel);
-            started |= Runs(element);
+            var started = Runs(element);
             EditorPanelTestHelpers.DriveAnimationsOnce(element.panel);
             return started ? element.resolvedStyle.justifyContent : NoneRan;
         }
@@ -147,6 +142,15 @@ namespace Velvet.Tests
         {
             ForcePanelUpdate(element.panel);
             return Runs(element, control) ? element.resolvedStyle.justifyContent : NoneRan;
+        }
+
+        // The resolved justify-content as soon as an inline write of it returns, before any style pass; NoneRan where the
+        // same writer's opacity starts no transition, so that a write nothing transitions cannot pass for one landed.
+        private static Justify AfterWritingInline(VisualElement element, StyleEnum<Justify> value)
+        {
+            element.style.opacity = element.resolvedStyle.opacity > 0.5f ? 0f : 1f;
+            element.style.justifyContent = value;
+            return Runs(element, "opacity") ? element.resolvedStyle.justifyContent : NoneRan;
         }
 
         // The transition events of justify-content and of opacity targeting an element that reach a listener on it.
@@ -264,17 +268,52 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AnElementTransitioningAll_When_ItsJustifyContentIsWrittenInline_Then_TheNextAnimationUpdateLandsTheNewValue()
+        public void Given_AnElementTransitioningAll_When_ItsJustifyContentIsWrittenInline_Then_TheWriteLandsTheNewValue()
         {
             // Arrange
             var element = Mounted("transition-all " + OneSecond);
-            element.style.justifyContent = Justify.FlexEnd;
 
             // Act
-            var landed = AfterTheNextAnimationUpdate(element);
+            var landed = AfterWritingInline(element, Justify.FlexEnd);
 
             // Assert
             Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        [Test]
+        public void Given_AnInlineJustifyContentOnAnElementTransitioningAll_When_ItIsCleared_Then_TheClassesValueShowsAtOnce()
+        {
+            // Arrange — written before the element is on a panel, where nothing transitions.
+            var element = new VisualElement();
+            element.style.justifyContent = Justify.FlexEnd;
+            Unmounted(element, "transition-all justify-center " + OneSecond, Mounted("flex"));
+
+            // Act
+            var landed = AfterWritingInline(element, StyleKeyword.Null);
+
+            // Assert
+            Assert.That(landed, Is.EqualTo(Justify.Center));
+        }
+
+        [Test]
+        public void Given_AContainerTimedInline_When_ItsWhiteSpaceIsWrittenInline_Then_ItsChildInheritsTheNewValueInTheNextStylePass()
+        {
+            // Arrange
+            var root = NewRoot();
+            Mount(root, V.Div(name: "container", children: new VNode[] { V.Div(name: "child") }));
+            var container = Attached(root.Q<VisualElement>("container"));
+            container.style.transitionDuration = new List<TimeValue> { new(1f, TimeUnit.Second) };
+            ForcePanelUpdate(container.panel);
+            var child = root.Q<VisualElement>("child");
+            container.style.opacity = 0f;
+            container.style.whiteSpace = WhiteSpace.NoWrap;
+
+            // Act
+            ForcePanelUpdate(container.panel);
+
+            // Assert
+            Assert.That(Runs(container, "opacity") ? child.resolvedStyle.whiteSpace : (WhiteSpace)(-1),
+                Is.EqualTo(WhiteSpace.NoWrap));
         }
 
         [Test]
@@ -345,7 +384,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base cancels no transition in the style pass that starts it.
-        // Calling the cancel in StyleTransitionBehavior.OnRestyled without CancelUnlessAllowed's checks reddens this case.
+        // Calling the cancel in StyleTransitionBehavior.Decide without CancelUnlessAllowed's checks reddens this case.
         [Test]
         public void Given_TransitionAllWithTransitionDiscrete_When_TheJustifyContentClassChanges_Then_AQuarterSecondInItKeepsTheOldValue()
         {
@@ -513,104 +552,40 @@ namespace Velvet.Tests
             Assert.That(landed, Is.EqualTo(Justify.FlexStart));
         }
 
-        // GREEN_ON_BASE(characterization): the base stops no transition event, so the retarget's cancel reaches the element.
-        // Removing the DropStale call from StyleTransitionBehavior.CancelUnlessAllowed reddens this case.
         [Test]
-        public void Given_ARunEventCancelWhoseCancelEventWasSentOffThePanel_When_ATransitionDiscreteRunAfterItIsRetargeted_Then_TheElementHearsItsCancel()
+        public void Given_ATrickleDownRunListenerARefRegistered_When_JustifyContentIsWrittenInline_Then_ItHearsNoRunOfIt()
         {
-            // Arrange — the first write is cancelled at its run event a quarter second in, and the cancel event for it is
-            // sent at the next update, while the element is off its panel; the second runs under transition-discrete.
-            var element = Mounted("transition-all " + OneSecond);
-            var parent = element.hierarchy.parent;
-            element.style.justifyContent = Justify.FlexEnd;
-            RunAQuarterSecond(element);
-            element.RemoveFromHierarchy();
-            _now += 0.25;
-            EditorPanelTestHelpers.DriveAnimationsOnce(parent.panel);
-            parent.Add(element);
-            ForcePanelUpdate(element.panel);
-            element.AddToClassList("transition-discrete");
-            ForcePanelUpdate(element.panel);
-            var heard = On(element);
-            element.style.justifyContent = Justify.Center;
-            RunAQuarterSecond(element);
-            element.style.justifyContent = Justify.FlexStart;
+            // Arrange
+            var (justify, opacity) = (0, 0);
+            var root = NewRoot();
+            Mount(root, V.Div(name: "leaf", refCallback: element =>
+            {
+                element.style.transitionDuration = new List<TimeValue> { new(1f, TimeUnit.Second) };
+                element.RegisterCallback<TransitionRunEvent>(evt =>
+                {
+                    justify += evt.AffectsProperty("justify-content") ? 1 : 0;
+                    opacity += evt.AffectsProperty("opacity") ? 1 : 0;
+                }, TrickleDown.TrickleDown);
+                return null;
+            }));
+            var leaf = Attached(root.Q<VisualElement>("leaf"));
+            AfterWritingInline(leaf, Justify.FlexEnd);
 
-            // Act
-            RunAQuarterSecond(element);
+            // Act — with no style pass between the write and the update.
+            EditorPanelTestHelpers.DriveAnimationsOnce(leaf.panel);
 
-            // Assert
-            Assert.That(heard.JustifyCancels, Is.EqualTo(1));
-        }
-
-        // GREEN_ON_BASE(characterization): the base stops no transition event, so the element hears the later run's.
-        // Removing the `stopped.RemoveAt(at)` from StyleTransitionBehavior.Stopped reddens this case.
-        [Test]
-        public void Given_AWatchedElementWhoseRunEventCancelWasHeardToItsCancelEvent_When_ItRunsATransitionUnderNoMount_Then_ItHearsItsRunAndStart()
-        {
-            // Arrange — the write's run is cancelled at the update a quarter second in, and its cancel event is sent at
-            // the next; the element then moves to an element no tree is mounted on.
-            var element = Mounted("transition-all " + OneSecond);
-            element.style.justifyContent = Justify.FlexEnd;
-            RunAQuarterSecond(element);
-            RunAQuarterSecond(element);
-            NewRoot().Add(element);
-            ForcePanelUpdate(element.panel);
-            var heard = On(element);
-            element.style.justifyContent = Justify.Center;
-
-            // Act
-            RunAQuarterSecond(element);
-
-            // Assert
-            Assert.That(heard.Justify, Is.EqualTo(2));
+            // Assert — -1 where the listener heard no run of the opacity written with it.
+            Assert.That(opacity > 0 ? justify : -1, Is.EqualTo(0));
         }
 
         [Test]
-        public void Given_AnInlineWriteCancelledAtItsRunEvent_When_TheWriteIsClearedBeforeItsCancelEventIsSent_Then_TheElementHearsNoCancelEvent()
-        {
-            // Arrange — the write's run is cancelled at the update a quarter second in, and the next sends its cancel event.
-            var element = Mounted("transition-all " + OneSecond);
-            element.style.justifyContent = Justify.FlexEnd;
-            var started = Runs(element);
-            RunAQuarterSecond(element);
-            var heard = On(element);
-            element.style.justifyContent = StyleKeyword.Null;
-
-            // Act — two updates, so that a cancel event a first one would queue is sent as well.
-            RunAQuarterSecond(element);
-            RunAQuarterSecond(element);
-
-            // Assert — -1 where the write started no transition.
-            Assert.That(started ? heard.JustifyCancels : -1, Is.EqualTo(0));
-        }
-
-        [Test]
-        public void Given_AnElementTransitioningAll_When_ItsJustifyContentIsWrittenInline_Then_ItHearsNoTransitionEventForIt()
-        {
-            // Arrange — two updates, so that a cancel event a first one would queue is sent as well.
-            var element = Mounted("transition-all " + OneSecond);
-            var heard = On(element);
-            element.style.justifyContent = Justify.FlexEnd;
-            var started = Runs(element);
-
-            // Act
-            RunAQuarterSecond(element);
-            RunAQuarterSecond(element);
-
-            // Assert — -1 where the write started no transition.
-            Assert.That(started ? heard.Justify : -1, Is.EqualTo(0));
-        }
-
-        [Test]
-        public void Given_TransitionDiscreteAndTransitionNormalOnOneRank_When_JustifyContentIsWrittenInline_Then_TheNextAnimationUpdateLandsTheNewValue()
+        public void Given_TransitionDiscreteAndTransitionNormalOnOneRank_When_JustifyContentIsWrittenInline_Then_TheWriteLandsTheNewValue()
         {
             // Arrange
             var element = Mounted("transition-all transition-discrete transition-normal " + OneSecond);
-            element.style.justifyContent = Justify.FlexEnd;
 
             // Act
-            var landed = AfterTheNextAnimationUpdate(element);
+            var landed = AfterWritingInline(element, Justify.FlexEnd);
 
             // Assert — the tie is only one where transition-discrete is on the element.
             Assert.That(element.ClassListContains("transition-discrete") ? landed : NoneRan, Is.EqualTo(Justify.FlexEnd));
@@ -635,16 +610,15 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_TransitionDiscreteAndADarkTransitionNormal_When_TheThemeIsDark_Then_TheNextAnimationUpdateLandsAWrite()
+        public void Given_TransitionDiscreteAndADarkTransitionNormal_When_TheThemeIsDark_Then_AWriteLandsAtOnce()
         {
             // Arrange
             var element = Mounted("transition-all transition-discrete dark:transition-normal " + OneSecond);
             VelvetTheme.IsDark = true;
             ForcePanelUpdate(element.panel);
-            element.style.justifyContent = Justify.FlexEnd;
 
             // Act
-            var landed = AfterTheNextAnimationUpdate(element);
+            var landed = AfterWritingInline(element, Justify.FlexEnd);
 
             // Assert
             Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
@@ -672,7 +646,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_TransitionAllUnderADarkTransitionDiscrete_When_APlayShowsTransitionNormal_Then_TheNextAnimationUpdateLandsAWrite()
+        public void Given_TransitionAllUnderADarkTransitionDiscrete_When_APlayShowsTransitionNormal_Then_AWriteLandsAtOnce()
         {
             // Arrange
             var element = Mounted("transition-all dark:transition-discrete " + OneSecond);
@@ -680,10 +654,9 @@ namespace Velvet.Tests
             ForcePanelUpdate(element.panel);
             StyleAnimationClassUtils.AddClasses(element, new[] { "transition-normal" }, StyleLayerPriority.Animation);
             ForcePanelUpdate(element.panel);
-            element.style.justifyContent = Justify.FlexEnd;
 
             // Act
-            var landed = AfterTheNextAnimationUpdate(element);
+            var landed = AfterWritingInline(element, Justify.FlexEnd);
 
             // Assert — the play outranks a transition-discrete only where the dark payload put one on.
             Assert.That(element.ClassListContains("transition-discrete") ? landed : NoneRan, Is.EqualTo(Justify.FlexEnd));
@@ -756,20 +729,515 @@ namespace Velvet.Tests
             Assert.That(control.Opacity > 0 ? heard.Justify : -1, Is.EqualTo(0));
         }
 
+        // An application's receiver of a panel's changes, which PanelSettings.SetPanelChangeReceiver puts in the field.
+        private sealed class AppReceiver : IDebugPanelChangeReceiver
+        {
+            public int Heard;
+
+            public void OnVisualElementChange(VisualElement element, VersionChangeType changeType) => Heard++;
+        }
+
+        // Reached by name, so that the fixture builds on a tree whose EngineMember does not declare it.
+        private static readonly FieldInfo s_receiver = typeof(VisualElement).Assembly
+            .GetType("UnityEngine.UIElements.Panel")!.GetField("m_PanelChangeReceiver", Internal)!;
+
+        // GREEN_ON_BASE(characterization): the base cancels every inline write's transition from its run event.
+        // Leaving out StyleTransitionBehavior.FollowRules' registration of s_onRunHere reddens this case.
         [Test]
-        public void Given_AnElementOnlyAnApplicationRuleTimesWhoseHandlerStopsRunEvents_When_JustifyContentIsFirstWrittenInline_Then_TheNextAnimationUpdateLandsTheNewValue()
+        public void Given_AReceiverAnApplicationPutInVelvetsPlace_When_ItsHandlerStopsTheRunEventOfAnInlineWrite_Then_TheNextAnimationUpdateLandsTheNewValue()
         {
             // Arrange
             AttachSheet(AppTimed);
             var element = Mounted("app-justify justify-start");
             element.RegisterCallback<TransitionRunEvent>(evt => evt.StopImmediatePropagation());
+            s_receiver.SetValue(element.panel, new AppReceiver());
             element.style.justifyContent = Justify.FlexEnd;
+            var started = Runs(element);
 
             // Act
-            var landed = AfterTheNextAnimationUpdate(element);
+            EditorPanelTestHelpers.DriveAnimationsOnce(element.panel);
+
+            // Assert
+            Assert.That(started ? element.resolvedStyle.justifyContent : NoneRan, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        // GREEN_ON_BASE(characterization): the base cancels a marked element's transition in the style pass that starts it.
+        // Having StyleTransitionBehavior.Restyled cancel the font longhands alone reddens this case.
+        [Test]
+        public void Given_AReceiverAnApplicationPutInVelvetsPlace_When_AMarkedElementsJustifyContentClassChanges_Then_TheStylePassThatRestylesItLandsTheNewValue()
+        {
+            // Arrange
+            var element = Mounted("transition-all justify-start opacity-100 " + OneSecond);
+            s_receiver.SetValue(element.panel, new AppReceiver());
+            Swap(element, ("justify-start", "justify-end"), ("opacity-100", "opacity-0"));
+
+            // Act
+            var landed = AfterTheStylePass(element);
 
             // Assert
             Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        // An element nothing of Velvet's marks: only an inline duration of the application's times it.
+        private VisualElement TimedInline()
+        {
+            var element = Mounted("flex");
+            element.style.transitionDuration = new List<TimeValue> { new(1f, TimeUnit.Second) };
+            ForcePanelUpdate(element.panel);
+            return element;
+        }
+
+        private void Tick(VisualElement element)
+        {
+            _now += 0.016;
+            EditorPanelTestHelpers.DriveSchedulerOnce(element.panel);
+        }
+
+        [Test]
+        public void Given_AReceiverAnApplicationPutInVelvetsPlace_When_TheSchedulerTicksAfterAnInlineWrite_Then_TheNewValueShows()
+        {
+            // Arrange
+            var element = TimedInline();
+            s_receiver.SetValue(element.panel, new AppReceiver());
+            element.style.opacity = 0f;
+            element.style.justifyContent = Justify.FlexEnd;
+
+            // Act
+            Tick(element);
+
+            // Assert
+            Assert.That(Runs(element, "opacity") ? element.resolvedStyle.justifyContent : NoneRan, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        [Test]
+        public void Given_AReceiverAnApplicationPutInVelvetsPlace_When_AWriteLandsAfterTheSchedulerTicks_Then_TheReceiverHearsIt()
+        {
+            // Arrange
+            var element = TimedInline();
+            var receiver = new AppReceiver();
+            s_receiver.SetValue(element.panel, receiver);
+            Tick(element);
+            receiver.Heard = 0;
+
+            // Act
+            var landed = AfterWritingInline(element, Justify.FlexEnd);
+
+            // Assert — -1 where Velvet did not hear the write.
+            Assert.That(landed == Justify.FlexEnd ? receiver.Heard : -1, Is.GreaterThan(0));
+        }
+
+        // An application's receiver that passes each change on to the one it replaced. It gives up at a small depth, since
+        // an overflow would end the test run.
+        private sealed class ForwardingReceiver : IDebugPanelChangeReceiver
+        {
+            private readonly IDebugPanelChangeReceiver _replaced;
+            private int _depth;
+            public bool Recursed;
+
+            public ForwardingReceiver(IDebugPanelChangeReceiver replaced) => _replaced = replaced;
+
+            public void OnVisualElementChange(VisualElement element, VersionChangeType changeType)
+            {
+                if (_depth == 8)
+                {
+                    Recursed = true;
+                    return;
+                }
+                _depth++;
+                _replaced?.OnVisualElementChange(element, changeType);
+                _depth--;
+            }
+        }
+
+        [Test]
+        public void Given_AReceiverThatForwardsToVelvets_When_VelvetsHasTakenItsPlaceBack_Then_AWriteLandsWithoutRecursing()
+        {
+            // Arrange
+            var element = TimedInline();
+            var receiver = new ForwardingReceiver((IDebugPanelChangeReceiver)s_receiver.GetValue(element.panel));
+            s_receiver.SetValue(element.panel, receiver);
+            Tick(element);
+
+            // Act
+            var landed = AfterWritingInline(element, Justify.FlexEnd);
+
+            // Assert
+            Assert.That(receiver.Recursed ? NoneRan : landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        // An application's receiver that answers the first change it hears once armed with a write of its own.
+        private sealed class WritingReceiver : IDebugPanelChangeReceiver
+        {
+            public Action Write;
+
+            public void OnVisualElementChange(VisualElement element, VersionChangeType changeType)
+            {
+                var write = Write;
+                Write = null;
+                write?.Invoke();
+            }
+        }
+
+        [Test]
+        public void Given_AReceiverThatWritesAStyleAsItHearsAChange_When_AnotherElementChanges_Then_ItsWriteLands()
+        {
+            // Arrange
+            var element = TimedInline();
+            var written = TimedInline();
+            var receiver = new WritingReceiver();
+            s_receiver.SetValue(element.panel, receiver);
+            Tick(element);
+            var landed = NoneRan;
+            receiver.Write = () => landed = AfterWritingInline(written, Justify.FlexEnd);
+
+            // Act
+            element.style.opacity = 0f;
+
+            // Assert
+            Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        [Test]
+        public void Given_AReceiverAnApplicationSetBeforeTheMount_When_AnElementLandsAWrite_Then_ItStillHearsThePanelsChanges()
+        {
+            // Arrange
+            var receiver = new AppReceiver();
+            s_receiver.SetValue(_window.rootVisualElement.panel, receiver);
+            var element = Mounted("transition-all " + OneSecond);
+            receiver.Heard = 0;
+
+            // Act
+            var landed = AfterWritingInline(element, Justify.FlexEnd);
+
+            // Assert — -1 where Velvet did not hear the write.
+            Assert.That(landed == Justify.FlexEnd ? receiver.Heard : -1, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void Given_AReceiverAnApplicationSetBeforeTheMount_When_TheTreeIsDisposed_Then_ThePanelHasItBack()
+        {
+            // Arrange
+            var receiver = new AppReceiver();
+            var panel = _window.rootVisualElement.panel;
+            s_receiver.SetValue(panel, receiver);
+            var mounted = V.Mount(NewRoot(), V.Div());
+            var replaced = !ReferenceEquals(s_receiver.GetValue(panel), receiver);
+
+            // Act
+            mounted.Dispose();
+
+            // Assert — null where the mount took no receiver's place.
+            Assert.That(replaced ? s_receiver.GetValue(panel) : null, Is.SameAs(receiver));
+        }
+
+        [Test]
+        public void Given_AnElementWithNoTransitionUnderAMount_When_AChangeOfItsStyleIsReported_Then_NothingIsAllocated()
+        {
+            // Arrange
+            var element = Mounted("justify-start");
+            var receiver = (IDebugPanelChangeReceiver)s_receiver.GetValue(element.panel);
+            receiver?.OnVisualElementChange(element, VersionChangeType.Styles | VersionChangeType.Layout);
+            var canary = GCAllocationProbe.MedianBlocksDuring(() => s_sink = new object());
+
+            // Act
+            var blocks = receiver == null ? -1 : GCAllocationProbe.MedianBlocksDuring(
+                () => receiver.OnVisualElementChange(element, VersionChangeType.Styles | VersionChangeType.Layout));
+
+            // Assert — -1 where nothing hears the panel's changes, or where the probe sees no allocation at all.
+            Assert.That(canary > 0 ? blocks : -1, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_AnElementRunningAnOpacityTransition_When_AChangeOfItsStyleIsReported_Then_NothingIsAllocated()
+        {
+            // Arrange
+            var element = Mounted("transition-all " + OneSecond);
+            element.style.opacity = 0f;
+            var receiver = (IDebugPanelChangeReceiver)s_receiver.GetValue(element.panel);
+            receiver?.OnVisualElementChange(element, VersionChangeType.Styles | VersionChangeType.Transform);
+            var canary = GCAllocationProbe.MedianBlocksDuring(() => s_sink = new object());
+
+            // Act
+            var blocks = receiver == null || !Runs(element, "opacity") ? -1 : GCAllocationProbe.MedianBlocksDuring(
+                () => receiver.OnVisualElementChange(element, VersionChangeType.Styles | VersionChangeType.Transform));
+
+            // Assert — -1 where nothing hears the panel's changes, or where the probe sees no allocation at all.
+            Assert.That(canary > 0 ? blocks : -1, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_AMountedTree_When_TheSchedulerTickLooksForVelvetsReceiver_Then_NothingIsAllocated()
+        {
+            // Arrange
+            var element = Mounted("flex");
+            var receiver = s_receiver.GetValue(element.panel);
+            var keep = receiver?.GetType().GetMethod("Keep", Internal) is { } method
+                ? (Action)Delegate.CreateDelegate(typeof(Action), receiver, method)
+                : null;
+            keep?.Invoke();
+            var canary = GCAllocationProbe.MedianBlocksDuring(() => s_sink = new object());
+
+            // Act
+            var blocks = keep == null ? -1 : GCAllocationProbe.MedianBlocksDuring(keep);
+
+            // Assert — -1 where no receiver of Velvet's ticks, or where the probe sees no allocation at all.
+            Assert.That(canary > 0 ? blocks : -1, Is.EqualTo(0));
+        }
+
+        // How many elements' records of transition events the engine holds for the type of value the property is, or -1
+        // where it has transitioned none.
+        private static int EventRecords(IPanel panel, string property)
+        {
+            var system = EngineMember.PanelStyleAnimationSystem.ResolveProperty()!.GetValue(panel);
+            var byProperty = (System.Collections.IDictionary)EngineMember.AnimationSystemValues.ResolveField()!.GetValue(system);
+            var id = EngineMember.StylePropertyNameId.ResolveProperty()!.GetValue(new StylePropertyName(property));
+            var values = byProperty[id!];
+            for (var type = values?.GetType(); type != null; type = type.BaseType)
+            {
+                if (type.GetField("m_NextFrameEventsState", Internal | BindingFlags.DeclaredOnly) is { } next)
+                {
+                    var state = next.GetValue(values);
+                    var records = state.GetType().GetField("elementPropertyStateDelta", Internal)!.GetValue(state);
+                    return ((System.Collections.ICollection)records).Count;
+                }
+            }
+            return -1;
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Given_ATransitionCancelledAsItStarted_When_ItsTreeIsUnmounted_Then_TheEngineKeepsNoRecordOfIt(bool inline)
+        {
+            // Arrange
+            var panel = _window.rootVisualElement.panel;
+            var landed = true;
+
+            // Act
+            for (var i = 0; i < 3; i++)
+            {
+                var element = Mounted("transition-all justify-start opacity-100 " + OneSecond);
+                if (inline)
+                {
+                    landed &= AfterWritingInline(element, Justify.FlexEnd) == Justify.FlexEnd;
+                }
+                else
+                {
+                    Swap(element, ("justify-start", "justify-end"), ("opacity-100", "opacity-0"));
+                    landed &= AfterTheStylePass(element) == Justify.FlexEnd;
+                }
+                _mounts[^1].Dispose();
+                _mounts.RemoveAt(_mounts.Count - 1);
+            }
+
+            // Assert — -1 where a write did not land.
+            Assert.That(landed ? EventRecords(panel, "justify-content") : -1, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_AFilterTransitionAWriteStarted_When_MotionCancelsItBeforeItsRunEvent_Then_TheEngineKeepsNoRecordOfIt()
+        {
+            // Arrange
+            static List<FilterFunction> Blur(float radius)
+            {
+                var blur = new FilterFunction(FilterFunctionType.Blur);
+                blur.AddParameter(new FilterParameter(radius));
+                return new List<FilterFunction> { blur };
+            }
+            var element = Mounted("transition-all " + OneSecond);
+            element.style.filter = Blur(2f);
+            RunFor(element, 2.0);
+            element.style.filter = Blur(8f);
+            var started = Runs(element, "filter");
+
+            // Act
+            MotionSlotContext.CancelNativeTransition(element, StyleLonghand.Filter);
+
+            // Assert — -1 where the write started no transition.
+            Assert.That(started ? EventRecords(element.panel, "filter") : -1, Is.EqualTo(0));
+        }
+
+        // GREEN_ON_BASE(characterization): UI Toolkit cancels the run a retarget replaces, on the base too.
+        // Clearing the engine's record in CancelledTransitionEvents.Forget while an event waits in it reddens this case.
+        [Test]
+        public void Given_ATransitionDiscreteRunItsElementHeardOf_When_ItsEndChangesUnderTransitionNormal_Then_TheElementHearsItsCancel()
+        {
+            // Arrange
+            var element = Mounted("transition-all transition-discrete justify-start " + OneSecond);
+            Swap(element, "justify-start", "justify-end");
+            RunAQuarterSecond(element);
+            var heard = On(element);
+            element.AddToClassList("transition-normal");
+            ForcePanelUpdate(element.panel);
+            Swap(element, "justify-end", "justify-center");
+
+            // Act
+            RunAQuarterSecond(element);
+
+            // Assert — -1 where the change of end left a transition running.
+            Assert.That(Runs(element) ? -1 : heard.JustifyCancels, Is.EqualTo(1));
+        }
+
+        // GREEN_ON_BASE(characterization): the base cancels nothing from inside an animation update.
+        // Dropping the VersionChangeType.Styles test from PanelStyleChanges reddens this case.
+        [Test]
+        public void Given_TransitionsUnderWayBeforeATreeIsMounted_When_AnUpdateSwitchesThem_Then_NothingThrows()
+        {
+            // Arrange — two of them, so that the update has one left to write once the first has switched.
+            var root = NewRoot();
+            var first = Unmounted("transition-all justify-start " + OneSecond, root);
+            var second = Unmounted("transition-all justify-start " + OneSecond, root);
+            Swap(first, "justify-start", "justify-end");
+            Swap(second, "justify-start", "justify-end");
+            RunAQuarterSecond(first);
+            var running = Runs(first) && Runs(second);
+            using var hold = StyleTransitionBehavior.Hold(root);
+            _now += 0.5;
+
+            // Act
+            TestDelegate update = () => EditorPanelTestHelpers.DriveAnimationsOnce(root.panel);
+
+            // Assert
+            Assert.That(running ? update : () => throw new InvalidOperationException("no transition ran"), Throws.Nothing);
+        }
+
+        [Test]
+        public void Given_AnElementUnderAMount_When_AStylesheetAttachedWithAChangeTimesIt_Then_TheStylePassThatRestylesItLandsTheNewValue()
+        {
+            // Arrange
+            var element = Mounted("app-justify justify-start opacity-100");
+            AttachSheet(AppTimed);
+            Swap(element, ("justify-start", "justify-end"), ("opacity-100", "opacity-0"));
+
+            // Act
+            var landed = AfterTheStylePass(element);
+
+            // Assert
+            Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        [Test]
+        public void Given_ATransitionDurationAnApplicationWroteInline_When_TheJustifyContentClassChanges_Then_TheStylePassThatRestylesItLandsTheNewValue()
+        {
+            // Arrange
+            var element = Mounted("justify-start opacity-100");
+            element.style.transitionDuration = new List<TimeValue> { new(1f, TimeUnit.Second) };
+            Swap(element, ("justify-start", "justify-end"), ("opacity-100", "opacity-0"));
+
+            // Act
+            var landed = AfterTheStylePass(element);
+
+            // Assert
+            Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        [Test]
+        public void Given_ADurationUtilityAnApplicationAddedThroughARef_When_TheJustifyContentClassChanges_Then_TheStylePassThatRestylesItLandsTheNewValue()
+        {
+            // Arrange
+            var element = Mounted("justify-start opacity-100");
+            element.AddToClassList("duration-1000");
+            Swap(element, ("justify-start", "justify-end"), ("opacity-100", "opacity-0"));
+
+            // Act
+            var landed = AfterTheStylePass(element);
+
+            // Assert
+            Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        [Test]
+        public void Given_AnElementAnApplicationAddedUnderAMountedOne_When_ItsJustifyContentClassFirstChanges_Then_TheStylePassThatRestylesItLandsTheNewValue()
+        {
+            // Arrange
+            AttachSheet(AppTimed);
+            var element = Unmounted("app-justify justify-start opacity-100", Mounted("flex"));
+            Swap(element, ("justify-start", "justify-end"), ("opacity-100", "opacity-0"));
+
+            // Act
+            var landed = AfterTheStylePass(element);
+
+            // Assert
+            Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        // GREEN_ON_BASE(characterization): the base cancels nothing outside what Velvet renders into.
+        // Dropping the Held test from StyleTransitionBehavior.Decide reddens this case.
+        [Test]
+        public void Given_AnElementBesideAMountOnItsPanel_When_ItsJustifyContentIsWrittenInline_Then_UIToolkitRunsItsTransition()
+        {
+            // Arrange
+            Mounted("flex");
+            var element = Unmounted("transition-all " + OneSecond, NewRoot());
+
+            // Act
+            var shown = AfterWritingInline(element, Justify.FlexEnd);
+
+            // Assert
+            Assert.That(shown, Is.EqualTo(Justify.FlexStart));
+        }
+
+        // A part a control builds: a slider's dragger, and the text input a selection: utility draws over.
+        [TestCase("slider", ".unity-base-slider__dragger")]
+        [TestCase("text", "." + StyleTextInputColors.InputTextClass)]
+        public void Given_APartAControlBuildsThatOnlyAnApplicationRuleTimes_When_ItsJustifyContentFirstChanges_Then_TheStylePassThatRestylesItLandsTheNewValue(string kind, string part)
+        {
+            // Arrange
+            AttachSheet(".app-field " + part + " { justify-content: flex-start; opacity: 1;"
+                + " transition-property: justify-content, opacity; transition-duration: 1s; }"
+                + " .app-field.app-end " + part + " { justify-content: flex-end; opacity: 0; }");
+            var root = NewRoot();
+            Mount(root, kind == "text"
+                ? V.TextField(name: "field", className: "app-field selection:text-red-500")
+                : AppField(kind));
+            var field = root.Q<VisualElement>("field");
+            var built = Attached(field.Q<VisualElement>(className: part.Substring(1)));
+            field.AddToClassList("app-end");
+
+            // Act
+            var landed = AfterTheStylePass(built);
+
+            // Assert
+            Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        // Puts two images in the resolver's cache, since the project registers no address, for the length of a case.
+        private bool ImageRunsAfter(string from, string to)
+        {
+            var cache = (Dictionary<string, Texture2D>)typeof(StyleBackgroundImageResolver)
+                .GetField("_cache", Internal)!.GetValue(null);
+            var (before, after) = (new Texture2D(2, 2), new Texture2D(2, 2));
+            cache["test/before"] = before;
+            cache["test/after"] = after;
+            try
+            {
+                var root = NewRoot();
+                var mounted = Mount(root, V.Div(name: "leaf", className: from));
+                var element = Attached(root.Q<VisualElement>("leaf"));
+                mounted.Render(V.Div(name: "leaf", className: to));
+                return Runs(element, "background-image");
+            }
+            finally
+            {
+                cache.Remove("test/before");
+                cache.Remove("test/after");
+                UnityEngine.Object.DestroyImmediate(before);
+                UnityEngine.Object.DestroyImmediate(after);
+            }
+        }
+
+        // GREEN_ON_BASE(characterization): the base decides an inline write's transition after the render that made it.
+        // Leaving StyleTransitionBehavior.Batch out of FiberNodePatcher.SyncClassDrivenStyling reddens this case.
+        [Test]
+        public void Given_AnElementTransitioningAll_When_ARenderChangesItsImageAheadOfAddingTransitionDiscrete_Then_ItsImageTransitions()
+        {
+            // Arrange
+            const string Timed = " transition-all " + OneSecond;
+
+            // Act
+            var runs = ImageRunsAfter("bg-[addr:test/before]" + Timed, "bg-[addr:test/after] transition-discrete" + Timed);
+
+            // Assert
+            Assert.That(runs, Is.True);
         }
 
         [Test]
@@ -865,7 +1333,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_AnApplicationRuleThatRanATransition_When_TheJustifyContentClassChangesAgain_Then_TheStylePassThatRestylesItLandsTheNewValue()
         {
-            // Arrange — the first change is cancelled at the animation update a quarter second in.
+            // Arrange
             AttachSheet(".app-justify { transition-property: justify-content, opacity; transition-duration: 1s; }");
             var element = Mounted("app-justify justify-start opacity-100");
             Swap(element, ("justify-start", "justify-end"), ("opacity-100", "opacity-0"));
@@ -902,7 +1370,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AnElementALayerPortalRenders_When_ItsJustifyContentIsWrittenInline_Then_TheNextAnimationUpdateLandsTheNewValue()
+        public void Given_AnElementALayerPortalRenders_When_ItsJustifyContentIsWrittenInline_Then_TheWriteLandsTheNewValue()
         {
             // Arrange — a transition given inline, which needs no stylesheet on the layer's panel.
             Mount(NewRoot(), V.Portal(UILayer.Overlay, new VNode[] { V.Div(name: "overlaid") }));
@@ -911,10 +1379,9 @@ namespace Velvet.Tests
                 .First(found => found != null);
             element.style.transitionDuration = new List<TimeValue> { new(1f, TimeUnit.Second) };
             Attached(element);
-            element.style.justifyContent = Justify.FlexEnd;
 
             // Act
-            var landed = AfterTheNextAnimationUpdate(element);
+            var landed = AfterWritingInline(element, Justify.FlexEnd);
 
             // Assert
             Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
@@ -1143,78 +1610,6 @@ namespace Velvet.Tests
                 ? second.resolvedStyle.unityTextAlign : (TextAnchor)(-1), Is.EqualTo(TextAnchor.MiddleRight));
         }
 
-        [Test]
-        public void Given_APooledLabelTornDownBeforeTheCancelEventOfItsRunEventCancelIsSent_When_ItsNextConsumerIsRendered_Then_ThatConsumerHearsNoCancelEvent()
-        {
-            // Arrange — the write's run is cancelled at the update a quarter second in, and the label goes back to the pool
-            // and out again before the next update sends the cancel event.
-            VNodePoolTestAccess.ClearLabelPoolForTest();
-            var root = NewRoot();
-            var mounted = Mount(root, LabelIn("first", "transition-all"));
-            var first = Attached(root.Q<Label>("first"));
-            first.style.justifyContent = Justify.FlexEnd;
-            RunAQuarterSecond(first);
-            mounted.Render(V.Div());
-            mounted.Render(LabelIn("second", "transition-all"));
-            var second = root.Q<Label>("second");
-            var heard = On(second);
-
-            // Act
-            RunAQuarterSecond(second);
-
-            // Assert — -1 where the pool did not hand the label back.
-            Assert.That(ReferenceEquals(first, second) ? heard.JustifyCancels : -1, Is.EqualTo(0));
-        }
-
-        [Test]
-        public void Given_APooledLabelTornDownBeforeTheCancelEventOfItsRunEventCancelIsSent_When_ANextConsumerNothingTimesIsRendered_Then_ThatConsumerHearsNoCancelEvent()
-        {
-            // Arrange — as in the case before, but no class or value of the next consumer's gives it a transition, so
-            // nothing watches it.
-            VNodePoolTestAccess.ClearLabelPoolForTest();
-            var root = NewRoot();
-            var mounted = Mount(root, LabelIn("first", "transition-all"));
-            var first = Attached(root.Q<Label>("first"));
-            first.style.justifyContent = Justify.FlexEnd;
-            RunAQuarterSecond(first);
-            mounted.Render(V.Div());
-            mounted.Render(V.Div(children: new VNode[] { V.Label(name: "second", text: "second") }));
-            var second = root.Q<Label>("second");
-            var heard = On(second);
-
-            // Act
-            RunAQuarterSecond(second);
-
-            // Assert — -1 where the pool did not hand the label back.
-            Assert.That(ReferenceEquals(first, second) ? heard.JustifyCancels : -1, Is.EqualTo(0));
-        }
-
-        private static VNode AppLabel(string name)
-            => V.Div(children: new VNode[] { V.Label(name: name, text: name, className: "app-justify") });
-
-        [Test]
-        public void Given_APooledLabelOnlyAnApplicationRuleTimedTornDownBeforeTheCancelEventOfItsFirstRunIsSent_When_ItsNextConsumerIsRendered_Then_ThatConsumerHearsNoCancelEvent()
-        {
-            // Arrange
-            VNodePoolTestAccess.ClearLabelPoolForTest();
-            AttachSheet(AppTimed);
-            var root = NewRoot();
-            var mounted = Mount(root, AppLabel("first"));
-            var first = Attached(root.Q<Label>("first"));
-            first.style.justifyContent = Justify.FlexEnd;
-            RunAQuarterSecond(first);
-            mounted.Render(V.Div());
-            mounted.Render(AppLabel("second"));
-            var second = root.Q<Label>("second");
-            var heard = On(second);
-
-            // Act
-            RunAQuarterSecond(second);
-
-            // Assert — -1 where the pool did not hand the label back.
-            Assert.That(ReferenceEquals(first, second) ? heard.JustifyCancels : -1, Is.EqualTo(0));
-        }
-
         // Binds a delegate that throws in place of one of RunningStyleAnimations' reads, until TearDown puts the bound
         // one back; false where there is no such read, which RunningStyleAnimations is reached by name to allow.
         private bool Throwing(string field, Delegate throwing)
@@ -1335,29 +1730,6 @@ namespace Velvet.Tests
 
             // Assert — -1 where nothing registered one while the element was rendered.
             Assert.That(watched ? CallbackRegistryProbe.TrickleDownCallbackCount(leaf) : -1, Is.EqualTo(0));
-        }
-
-        [Test]
-        public void Given_AnElementWhoseRunEventCancelHadItsCancelEventStopped_When_ItIsRemoved_Then_ItKeepsNoStyleCallbackOnItsWayDown()
-        {
-            // Arrange — the write's run is cancelled at the update a quarter second in, and its cancel event, sent at the
-            // next, stopped.
-            s_shown = new Shown();
-            var root = NewRoot();
-            var mounted = Mount(root, V.Component(LeafHost, key: "host"));
-            var leaf = Attached(root.Q<VisualElement>("leaf"));
-            leaf.style.justifyContent = Justify.FlexEnd;
-            var started = Runs(leaf);
-            RunAQuarterSecond(leaf);
-            RunAQuarterSecond(leaf);
-            var watched = CallbackRegistryProbe.TrickleDownCallbackCount(leaf) > 0;
-
-            // Act
-            s_shown.Hide();
-            mounted.FlushStateForTest();
-
-            // Assert — -1 where the write started no transition or nothing registered one while the element was rendered.
-            Assert.That(started && watched ? CallbackRegistryProbe.TrickleDownCallbackCount(leaf) : -1, Is.EqualTo(0));
         }
 
         [Component]
