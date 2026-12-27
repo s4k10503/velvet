@@ -10,8 +10,8 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Pins <c>bg-[addr:…]</c> behind a variant: the image shows while the variant matches and what it covered comes
-    /// back after, ranked against the element's other images as Tailwind ranks the rules. Each case reads the image the
-    /// panel resolves, by its texture's name.
+    /// back after, ranked against the element's other images as Tailwind ranks the rules. An image is
+    /// read off the panel's resolved style, by its texture's name.
     /// </summary>
     [TestFixture]
     internal sealed class VariantBackgroundImagePanelTests : PanelTestBase
@@ -324,6 +324,20 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(dark + " " + Shown(Leaf), Is.EqualTo("lit gradient"));
+        }
+
+        [Test]
+        public void Given_AGradientUnderADarkImage_When_ItsOwnShapeMatchesBehindHover_Then_TheGradientShowsMeanwhile()
+        {
+            // Arrange — the payload names the shape the gradient already has, so its rank alone changes.
+            Mount(Gradient + " dark:bg-[addr:variant-lit] hover:bg-gradient-to-r");
+            Gate("dark:", on: true);
+
+            // Act
+            var shown = ShownAround("hover:");
+
+            // Assert
+            Assert.That(shown, Is.EqualTo("lit gradient lit"));
         }
 
         [Test]
