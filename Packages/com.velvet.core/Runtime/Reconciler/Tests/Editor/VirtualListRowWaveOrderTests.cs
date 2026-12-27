@@ -40,7 +40,7 @@ namespace Velvet.Tests
             var (tick, _) = EventLog.UseState("P", 0);
             EventLog.UseRender("P");
             EventLog.UseEffects("P", new object[] { tick });
-            return V.Div(children: new[]
+            return V.Div(children: new VNode[]
             {
                 ListOf(new[] { "Ra", "Rb" }),
                 V.Component(Logged, new Named("Y"), key: "y"),
@@ -111,7 +111,7 @@ namespace Velvet.Tests
         {
             var (tick, _) = EventLog.UseState("P", 0);
             EventLog.UseEffects("P", new object[] { tick });
-            return V.Div(children: new[]
+            return V.Div(children: new VNode[]
             {
                 boundaryPerRow
                     ? V.VirtualList(new[] { "Ra", "Rb" }, item => item, itemHeight: 50f,
@@ -136,7 +136,7 @@ namespace Velvet.Tests
             var (tick, _) = EventLog.UseState("P", 0);
             EventLog.UseRender("P");
             EventLog.UseEffects("P", new object[] { tick });
-            return V.Div(children: new[]
+            return V.Div(children: new VNode[]
             {
                 V.VirtualList(new[] { "M", "N" }, item => item, itemHeight: 50f,
                     renderer: item => V.Component(RowHoldingAList, new Named(item), key: item), overscan: 0, key: "list"),
@@ -161,7 +161,7 @@ namespace Velvet.Tests
             var (tick, _) = EventLog.UseState("P", 0);
             EventLog.UseRender("P");
             EventLog.UseEffects("P", new object[] { tick });
-            return V.Div(children: new[]
+            return V.Div(children: new VNode[]
             {
                 V.VirtualList(new[] { "Ra", "Rb" }, item => item, itemHeight: 50f,
                     renderer: item => V.Component(DoublesItsStateWhileRendering, new Named(item), key: item),
