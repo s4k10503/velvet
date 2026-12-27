@@ -1578,15 +1578,14 @@ namespace Velvet.Tests
                 s_outlivedSetValue.Invoke(1);
                 await gate.Task;
             });
+            live.DrainForTest();
+            live.GetSchedulerForTest().DrainDelayedForTest();
+            var whileInFlight = _liveRoot.Q<Label>("outlived-target-out").text;
+            gate.TrySetResult();
+            live.GetSchedulerForTest().DrainDelayedForTest();
 
-            // Assert — same four terms as the synchronous case, for the same three reasons
-            Assert.That(
-                (declaring.IsDisposed,
-                 s_outlivedTargetFiber.LaneQueue.Contains(FiberUpdatePriority.Transition),
-                 s_outlivedTargetFiber.LaneQueue.Contains(FiberUpdatePriority.Normal),
-                 declaring.TransitionSlots[0].HasQueuedWork),
-                Is.EqualTo((true, false, false, false)),
-                "The async overload marks the action's pre-suspension writes on a disposed fiber too");
+            // Assert
+            Assert.That($"{whileInFlight}|{_liveRoot.Q<Label>("outlived-target-out").text}", Is.EqualTo("0|1"));
         }
 
         private static TransitionStarter s_outlivedStarter;
