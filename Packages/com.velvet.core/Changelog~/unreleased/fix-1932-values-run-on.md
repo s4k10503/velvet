@@ -11,3 +11,5 @@
 - A class of an application's stylesheet in a `V.Motion` pose holds the values its rules write through the play's
   delay. Before, it held every value neither pose's other classes write. One on the element itself that writes a value
   the exit uncovers has that value held.
+- A `Tween` exit to a `skew-*` moves every other value of its pose on UI Toolkit's transition, an application class's
+  color or a letter spacing among them. Before, a value the Bezier driver cannot read landed at once.

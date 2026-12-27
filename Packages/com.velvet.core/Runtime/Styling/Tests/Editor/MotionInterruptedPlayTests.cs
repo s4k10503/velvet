@@ -1402,5 +1402,189 @@ namespace Velvet.Tests
             // Assert
             Assert.That(shown.x, Is.EqualTo(64f).Within(0.01f));
         }
+
+        // The second child, half way through an enter along y as an exit along x to gone replaces it.
+        private VisualElement LeavingAlongX(string gone, StyleTransitionConfig exit)
+        {
+            AttachSheet(".app-gone { opacity: 0; background-color: rgb(255, 0, 0); }");
+            s_poses = Poses("opacity-0 translate-y-[64px]", "opacity-100", gone + " translate-x-[320px]", exit);
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            PassSlot(500);
+            var element = Second;
+            Remove();
+            return element;
+        }
+
+        // GREEN_ON_BASE(characterization): the base leaves the exit whole to UI Toolkit's transition. Drop the Keeping call
+        // from DriveBeside and this reddens: the driver takes the opacity, whose end in the application's class it cannot read.
+        [Test]
+        public void Given_AnEnterPartWayAlongOneAxis_When_AnExitAlongTheOtherFadesItByAnApplicationsClass_Then_ItIsHalfFaded()
+        {
+            // Arrange
+            var element = LeavingAlongX("app-gone", Exit(TransitionType.Tween));
+            var reached = element.resolvedStyle.opacity;
+
+            // Act
+            PassSlot(500);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(PartWay(reached) / 2f).Within(0.02f));
+        }
+
+        public enum Beside { ApplicationsColor, Tracking, EasedFilter }
+
+        // GREEN_ON_BASE(characterization): the base leaves the exit whole to UI Toolkit's transition. Drop DriveBeside's
+        // write to LeavesTransitions and these redden: the value lands with the swap.
+        [TestCase(Beside.ApplicationsColor, 0.5f)]
+        [TestCase(Beside.Tracking, 0.5f)]
+        [TestCase(Beside.EasedFilter, 0.125f)]
+        public void Given_AnEnterPartWayAlongOneAxis_When_AnExitAlongTheOtherIsHalfWay_Then_WhatNoDriverTakesHasItsShareOfTheWay(
+            Beside value, float share)
+        {
+            // Arrange
+            var (gone, easing) = value switch
+            {
+                Beside.ApplicationsColor => ("app-gone", EasingMode.Linear),
+                Beside.Tracking => ("opacity-0 tracking-wide", EasingMode.Linear),
+                _ => ("opacity-0 blur-[8px]", EasingMode.EaseInCubic),
+            };
+            var element = LeavingAlongX(gone, new StyleTransitionConfig { DurationSec = 1f, Easing = easing });
+
+            // Act
+            PassSlot(500);
+
+            // Assert
+            Assert.That(Shown(), Is.EqualTo(share).Within(0.04f));
+
+            float Shown() => value switch
+            {
+                Beside.ApplicationsColor => element.resolvedStyle.backgroundColor.a,
+                Beside.Tracking => element.resolvedStyle.letterSpacing / (element.resolvedStyle.fontSize * 0.025f),
+                _ => Blur(element) / 8f,
+            };
+        }
+
+        // GREEN_ON_BASE(characterization): the base moves both axes as one value. Drop RunExitStartAction's StartBezierTick
+        // call and this reddens: the axis the exit moves stands still.
+        [Test]
+        public void Given_AnEnterPartWayAlongOneAxis_When_AnExitAlongTheOtherIsHalfWay_Then_ItIsHalfWayAlongThat()
+        {
+            // Arrange
+            var element = LeavingAlongX("app-gone", Exit(TransitionType.Tween));
+
+            // Act
+            PassSlot(500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(160f).Within(8f));
+        }
+
+        // GREEN_ON_BASE(characterization): as above. Leave DriveBeside's ElapsedSec at zero and this reddens: the axis starts
+        // its way from the beginning.
+        [Test]
+        public void Given_AnEnterPartWayAlongOneAxis_When_AnExitAlongTheOtherStartsPartIn_Then_ThatAxisDoesToo()
+        {
+            // Arrange — a quarter in, less the half second the child waits.
+            var element = LeavingAlongX("app-gone", Exit(TransitionType.Tween, delaySec: -0.75f));
+
+            // Act
+            Frame(250);
+
+            // Assert
+            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(160f).Within(8f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base turns both axes back as one value. Drop CancelTweenPending's TurnBack call
+        // and this reddens: the axis goes on to the exit's pose.
+        [Test]
+        public void Given_AnExitHalfWayAlongTheOtherAxis_When_TheChildIsReAdded_Then_ItComesHalfWayBackInHalfTheTime()
+        {
+            // Arrange
+            var element = LeavingAlongX("app-gone", Exit(TransitionType.Tween));
+            PassSlot(500);
+
+            // Act
+            ReAdd();
+            Frame(250);
+
+            // Assert
+            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(80f).Within(8f));
+        }
+
+        // GREEN_ON_BASE(characterization): as above. Have TurnBack return where the play it is given runs no more and this
+        // reddens: the axis jumps to rest.
+        [Test]
+        public void Given_AnExitWhoseAxisHasLandedAhead_When_TheChildIsReAdded_Then_TheAxisTakesItsOwnTimeBack()
+        {
+            // Arrange
+            var element = LeavingAlongX("app-gone", new StyleTransitionConfig
+            {
+                DurationSec = 1f, Easing = EasingMode.Linear,
+                PropertyOverrides = new[] { new StylePropertyTransition("translate", durationSec: 0.4f, easing: EasingMode.Linear) },
+            });
+            PassSlot(600);
+
+            // Act
+            ReAdd();
+            Frame(200);
+
+            // Assert
+            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(160f).Within(12f));
+        }
+
+        // GREEN_ON_BASE(characterization): as above. Have TurnBack stop a play whose exit has not started and this reddens:
+        // the axis held jumps to rest.
+        [Test]
+        public void Given_AnExitAlongXWaitingInPlaceOfAnEnter_When_TheChildIsReAdded_Then_ItIsHalfWayToRestInHalfItsDuration()
+        {
+            // Arrange
+            var element = AfterLosingItsPlace("translate-x-16 translate-y-16", Unmoved, "translate-x-32", ms: 100);
+
+            // Act
+            ReAdd();
+            Frame(500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(32f).Within(2f));
+        }
+
+        [Test]
+        public void Given_AChildAtRest_When_ATweenExitThatSkewsItIsHalfWay_Then_AnApplicationsColorIsHalfWayToo()
+        {
+            // Arrange
+            AttachSheet(".app-gone { background-color: rgb(255, 0, 0); }");
+            s_poses = Poses("opacity-0", "opacity-100", "opacity-0 skew-x-6 app-gone", Exit(TransitionType.Tween));
+            MountAtRest(Toggler);
+            var element = Second;
+
+            // Act
+            Remove();
+            PassSlot(500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.backgroundColor.a, Is.EqualTo(0.5f).Within(0.04f));
+        }
+
+        [Test]
+        public void Given_AnEnterPartWayThroughASkew_When_AnExitThatScalesItIsHalfWay_Then_AnApplicationsColorIsHalfWayToo()
+        {
+            // Arrange
+            AttachSheet(".app-gone { background-color: rgb(255, 0, 0); }");
+            s_poses = Poses("opacity-0 skew-x-6", "opacity-100", "opacity-0 scale-50 app-gone", Exit(TransitionType.Tween));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            PassSlot(100);
+            var element = Second;
+
+            // Act
+            Remove();
+            PassSlot(500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.backgroundColor.a, Is.EqualTo(0.5f).Within(0.04f));
+        }
     }
 }

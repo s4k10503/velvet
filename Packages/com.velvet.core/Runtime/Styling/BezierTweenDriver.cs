@@ -165,7 +165,7 @@ namespace Velvet
         // Set for a Tween a mount's clock drives (StyleAnimationScheduler.StartDrivenTween): the easing its transition
         // names, on MotionEasing's curve for it, which takes the control points' place.
         public EasingMode? Easing;
-        // For such a Tween in place of an enter whose transitions run on: it takes out of the element's transitions what it
+        // For such a Tween beside transitions of the element's that run on, an exit's own among them: it takes out of the element's transitions what it
         // writes and no more.
         public bool LeavesTransitions;
         // Retarget's fromWait.

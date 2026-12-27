@@ -323,8 +323,11 @@ namespace Velvet
 
         // `plan` with the channels that write none of `longhands` left out, or whole where that leaves nothing to play.
         internal static SpringPlan Only(SpringPlan plan, StyleLonghandSet longhands)
+            => Keeping(plan, longhands) is { IsEmpty: false } kept ? kept : plan;
+
+        // `plan` with the channels that write none of `longhands` left out; those of its skew and its paint layers stay.
+        internal static SpringPlan Keeping(SpringPlan plan, StyleLonghandSet longhands)
         {
-            var whole = plan;
             if (!longhands.Contains(StyleLonghand.Opacity)) plan.Opacity = null;
             if (!longhands.Contains(StyleLonghand.Translate)) (plan.TranslateX, plan.TranslateY) = (null, null);
             if (!longhands.Contains(StyleLonghand.Scale)) (plan.Scale, plan.ScaleY) = (null, null);
@@ -333,7 +336,7 @@ namespace Velvet
             plan.Lengths = plan.Lengths?.FindAll(length => longhands.Overlaps(StyleArbitraryLonghands.Of(length.Property)));
             if (plan.Colors is { Count: 0 }) plan.Colors = null;
             if (plan.Lengths is { Count: 0 }) plan.Lengths = null;
-            return plan.IsEmpty ? whole : plan;
+            return plan;
         }
 
         // `plan`, each channel `start` also holds starting from `start`'s value rather than its own from-side.
