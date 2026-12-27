@@ -34,8 +34,8 @@ namespace Velvet
             // walk records no begin (ChildListWrites.RecordTeardownAt), one anchor a list.
             internal TurnAnchor? Ahead;
             // The fiber whose turn a FiberBegin begins, null for a construct's or a container's, or a FiberEnd ends; for a
-            // PortalEnd, the component that renders the Portal; for a RefDetach, the component whose walk queued the ref that replaces
-            // Child's; for a RemoveAt or a RemoveChild, the component whose output held Child
+            // PortalEnd, the component that renders the Portal; for a RefDetach, the component whose walk queued the ref
+            // that replaces Child's; for a RemoveAt or a RemoveChild, the component whose output held Child
             // (ChildListWrites.RemovalOwner); for a patch, the component whose output the patched element is part of; for
             // a Presence, the component that renders the presence.
             internal ComponentFiber? Fiber;
@@ -97,9 +97,11 @@ namespace Velvet
         // The components the pass mounted, and the elements whose children a suspend left unfinished, which no op inserts.
         internal readonly List<MountedInPass> Mounted = new();
         internal readonly List<VisualElement> Unfinished = new();
-        // The containers a recorded removal threw out of with its row still in place (ChildListWrites.LiveIndex).
+        // The containers whose live list is not the one the recorded indices counted (ChildListWrites.LiveIndex): a removal
+        // threw out of it with its row still in place, or it is one of PlacedAhead.
         internal readonly HashSet<VisualElement> Shifted = new();
-        // The containers an op was applied to ahead of its recorded place (ChildListWrites.WriteOutOfOrder).
+        // The containers an op was applied to ahead of its recorded place (ChildListWrites.WriteOutOfOrder), or whose ops
+        // WaveOrder.Arrange reordered (ChildListWrites.NoteWriter).
         internal readonly HashSet<VisualElement> PlacedAhead = new();
         // Read off the ops at an apply's first placement (ChildListWrites.EnsurePlanned): each placed component's
         // inserts, and the rows whose inserts have yet to apply.

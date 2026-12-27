@@ -2028,9 +2028,9 @@ namespace Velvet
             PortalChildKeyScopeNesting = enclosing.Nesting;
         }
 
-        // What joins its parent, or its target, once the pass has applied its writes, in the order the walk reached it
-        // (ChildReconciler.PlacePortalMounts): a mounted Portal's or WorldSpace's children, which stand in a
-        // PortalStaging until then, or the element Relocated names (FiberZLayerCoordinator.OnCreated). A Portal is
+        // What joins its parent, or its target, as the pass applies its writes where an effect runs behind it, and once it
+        // has applied them otherwise, in the order the walk reached it (ChildReconciler.PlacePortalMounts): a mounted
+        // Portal's or WorldSpace's children, which stand in a PortalStaging until then, or the element Relocated names (FiberZLayerCoordinator.OnCreated). A Portal is
         // queued ahead of its children's walk, so what they queue finds them on the target.
         public List<(VisualElement Placeholder, ZLayerMountNode? Relocated)> PendingPortalMounts { get; } = new();
 
