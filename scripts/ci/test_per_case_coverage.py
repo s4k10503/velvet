@@ -128,11 +128,11 @@ class Editor:
         return self.status
 
 
-def run_measure(holder, editor, shard=(1, 1), per_launch=100, poll=3600, root=None):
+def run_measure(holder, editor, shard=(1, 1), per_launch=100, poll=3600, root=None, wanted=None):
     output = Path(holder) / "output"
     root = root or project(holder)
     status = per_case_coverage.measure("EditMode", root, output, shard, per_launch,
-                                       per_case_coverage.package_assemblies(root), editor, poll)
+                                       per_case_coverage.package_assemblies(root), editor, poll, wanted=wanted)
     return status, output
 
 
@@ -249,6 +249,16 @@ class ShardingTests(unittest.TestCase):
         # Assert — "aXb" is the one near name a `;` read as any character lets through, and the cost of
         # keeping the term whole.
         self.assertEqual(selected, wanted + ["N.Outer.Given_Y(\"aXb\")"])
+
+    def test_Given_SeveralNames_When_AFilterIsBuilt_Then_TheyShareOneTerm(self):
+        # Arrange
+        names = list(CASES)
+
+        # Act
+        value = per_case_coverage.filter_for(names)
+
+        # Assert
+        self.assertEqual(len(value.split(";")), 1)
 
     def test_Given_AResultsFile_When_ItsRosterIsRead_Then_EachNameIsHeldOnceInOrder(self):
         # Arrange
@@ -386,6 +396,30 @@ class MainTests(unittest.TestCase):
         # Assert
         self.assertEqual(command[command.index("--shard") + 1], "2/6")
 
+    def test_Given_AFilter_When_TheMeasuringCommandIsBuilt_Then_ItCarriesThatFilter(self):
+        # Arrange
+        wanted = "FixtureB"
+
+        # Act
+        command = per_case_coverage.measuring_command("EditMode", Path("out"), Path("project"), (1, 1), 100,
+                                                      wanted=wanted)
+
+        # Assert
+        self.assertIn("--filter=FixtureB", command)
+
+    def test_Given_AFilterThatIsNoPattern_When_Run_Then_NothingStartsAndTheRunIsRefused(self):
+        # Arrange
+        holder, licence = self.holder(), Licence()
+
+        # Act
+        try:
+            status, _ = run_main(holder, licence, "--filter", "Fixture(")
+        except SystemExit:
+            status = "the option is unknown"
+
+        # Assert
+        self.assertEqual(status if not licence.commands else "a run started", 2)
+
     # GREEN_ON_BASE(characterization): the base's main returned the licensed run's status as the run's own; the licensed command is what this branch changed.
     def test_Given_TheLicensedRun_When_ItEnds_Then_ItsStatusIsTheRunsOwn(self):
         # Arrange
@@ -434,6 +468,58 @@ class MeasureTests(unittest.TestCase):
 
         # Assert
         self.assertEqual([case for cases in editor.launched() for case in cases], sorted(CASES)[3:6])
+
+    def test_Given_AFilter_When_Measured_Then_OnlyTheCasesItFindsAreLaunched(self):
+        # Arrange
+        editor = Editor()
+
+        # Act
+        run_measure(self.holder(), editor, wanted=r"\.FixtureB\.")
+
+        # Assert
+        self.assertEqual([case for cases in editor.launched() for case in cases], sorted(CASES)[3:6])
+
+    def test_Given_AFilterThatFindsNoCaseOfTheSuite_When_Measured_Then_TheRunPassesWithoutALaunch(self):
+        # Arrange — the other suite may hold every case it finds.
+        editor = Editor()
+
+        # Act
+        status, _ = run_measure(self.holder(), editor, wanted="NoSuchFixture")
+
+        # Assert
+        self.assertEqual(status if not editor.launched() else "a launch started", 0)
+
+    def test_Given_AFilterThatFindsNoCaseOfTheSuite_When_Measured_Then_TheManifestTheReportExpectsIsWritten(self):
+        # Arrange
+        editor = Editor()
+
+        # Act
+        _, output = run_measure(self.holder(), editor, wanted="NoSuchFixture")
+
+        # Assert
+        manifest = json.loads((output / "per-case" / "shard.json").read_text())
+        self.assertEqual(manifest["cases"], 0)
+
+    def test_Given_AFilter_When_Measured_Then_ItIsLeftBesideTheRecordsForTheReader(self):
+        # Arrange
+        editor = Editor()
+
+        # Act
+        _, output = run_measure(self.holder(), editor, wanted="FixtureB")
+
+        # Assert
+        written = output / "per-case" / per_case_coverage.unique_coverage.SCOPE
+        self.assertEqual(written.read_text() if written.exists() else None, "FixtureB\n")
+
+    def test_Given_NoFilter_When_Measured_Then_NothingBesideTheRecordsCallsThemScoped(self):
+        # Arrange
+        editor = Editor()
+
+        # Act
+        _, output = run_measure(self.holder(), editor)
+
+        # Assert
+        self.assertFalse((output / "per-case" / per_case_coverage.unique_coverage.SCOPE).exists())
 
     def test_Given_APlainRunThatFailed_When_Measured_Then_NoLaunchWithCoverageStarts(self):
         # Arrange — a suite that does not hold on the commit measures nothing worth reading.
@@ -762,6 +848,17 @@ class WorkflowTests(unittest.TestCase):
 
         # Assert
         self.assertIn('--shard "$SHARD"', passed[0].split("--platform", 1)[1])
+
+    def test_Given_TheWorkflow_When_ItsSuiteStepIsRead_Then_TheScriptIsPassedTheDispatchsFilter(self):
+        # Arrange
+        block = "\n".join(job_block(WORKFLOW.read_text(), "suite"))
+
+        # Act
+        given = re.findall(r"^\s+FILTER: (.+)$", block, re.M)
+
+        # Assert — the input's expression only where the command passes the variable on.
+        self.assertEqual(given if '${FILTER:+"--filter=$FILTER"}' in block else "not passed",
+                         ["${{ inputs.filter }}"])
 
     def test_Given_TheWorkflow_When_ItsReportJobDownloadsRecords_Then_ItsPatternTakesWhatEachShardUploads(self):
         # Arrange
