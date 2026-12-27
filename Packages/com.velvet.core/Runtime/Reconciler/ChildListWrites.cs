@@ -1637,6 +1637,7 @@ namespace Velvet
                     }
                     catch (Exception exception)
                     {
+                        if (op.Kind != ReconcilePass.OpKind.Insert) NoteRemovalThrew(op.Child);
                         first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                     }
                     HoldBack(pass, i);

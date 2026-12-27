@@ -46,7 +46,9 @@ namespace Velvet.Tests
             return null;
         };
 
-        private static string Seen() => "[" + string.Concat(s_watched.Children().Select(child => child.name)) + "]";
+        // The insertion effects of the mount run ahead of the ref.
+        private static string Seen()
+            => s_watched == null ? "[none]" : "[" + string.Concat(s_watched.Children().Select(child => child.name)) + "]";
 
         private sealed record Row(string Name, bool Updated, string ClassName = null);
 
