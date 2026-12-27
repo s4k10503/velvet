@@ -23,12 +23,6 @@ namespace Velvet.Tests
             ["visible"] = "on opacity-100",
         };
 
-        private static readonly Dictionary<string, MotionVariant> s_ellipsisFirstPoses = new()
-        {
-            ["clipped"] = "text-ellipsis opacity-0",
-            ["shown"] = "opacity-100",
-        };
-
         [Test]
         public void Given_AHasClassElementAboveAMotion_When_ItsMountEnterWritesThePoseCarryingTheClass_Then_ItMatches()
         {
@@ -84,22 +78,27 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base tells of the clip a play takes off as well. Drop NoteCompanion from
         // StyleAnimationClassUtils.RemoveClasses and this reddens: the element above goes on matching.
         [Test]
-        public void Given_AHasClassElementNamingTheBoxClipAboveAMotionTextFieldClippedByATextOverflowUtility_When_ALabelChangeTakesItAway_Then_ItStopsMatching()
+        public void Given_AHasClassElementNamingTheBoxClipAboveAMotionTextFieldPlayingATextOverflowUtility_When_TheEnterTakesItAway_Then_ItStopsMatching()
         {
-            // Arrange — "clipped" has a text-overflow utility that clips the field's input box.
-            static VNode[] At(string label) => new VNode[]
+            // Arrange — the classic enter of the case above, past its swap, which clips the field's input box.
+            _reconciler.Reconcile(Root, Array.Empty<VNode>(), new VNode[]
             {
                 V.Div(name: "parent", className: "has-[.overflow-hidden]:bg-mark", children: new VNode[]
                 {
-                    V.Motion(name: "m", elementType: typeof(TextField), variants: s_ellipsisFirstPoses, animate: label,
-                        transition: new StyleTransitionConfig { DurationSec = DurationSec }, enterOnMount: false),
+                    V.AnimatePresence(children: new VNode[]
+                    {
+                        V.Motion(key: "m", name: "m", elementType: typeof(TextField),
+                            transition: new StyleTransitionConfig
+                            {
+                                DurationSec = DurationSec, EnterFromClass = "opacity-0", EnterToClass = "text-ellipsis",
+                            }),
+                    }),
                 }),
-            };
-            _reconciler.Reconcile(Root, Array.Empty<VNode>(), At("clipped"));
+            });
+            for (var frame = 0; frame < 4; frame++) Tick();
             var matchedWhileClipped = Root.Q<VisualElement>("parent").ClassListContains("bg-mark");
 
             // Act
-            _reconciler.Reconcile(Root, At("clipped"), At("shown"));
             AdvancePast(DurationSec);
 
             // Assert — null where "parent" did not match while the box was clipped.

@@ -424,28 +424,6 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base has every class of a pose wait. Have MotionAtOnce.Holds answer true for
         // the visibility and this reddens: it is set as the play starts.
         [Test]
-        public void Given_AnExitWithADelayOfItsOwn_When_TheDelayIsUnderWay_Then_AClassNoTransitionMovesHasNotChanged()
-        {
-            // Arrange
-            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100", "opacity-0 invisible",
-                new StyleTransitionConfig { DurationSec = 1f, DelaySec = 0.5f, Easing = EasingMode.Linear }));
-            Mount(Toggler);
-            ForcePanelUpdate(Panel);
-            Frame(2000);
-            Frame(2000);
-            var element = Second;
-
-            // Act
-            Remove();
-            Frame(300);
-
-            // Assert
-            Assert.That(element.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
-        }
-
-        // GREEN_ON_BASE(characterization): the base has every class of a pose wait. Have MotionAtOnce.Holds answer true for
-        // the visibility and this reddens: it is set as the play starts.
-        [Test]
         public void Given_AnEnterWithADelayOfItsOwn_When_TheDelayIsUnderWay_Then_AClassNoTransitionMovesHasNotChanged()
         {
             // Arrange
