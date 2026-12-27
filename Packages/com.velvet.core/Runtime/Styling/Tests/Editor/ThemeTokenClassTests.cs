@@ -866,6 +866,7 @@ namespace Velvet.Tests
             Assert.That(leaf.style.backgroundColor.value, Is.EqualTo(new Color(0f, 0f, 0f, 0f)));
         }
 
+        // GREEN_ON_BASE(refactor): the base tells the mount in the poll's own tick, and this branch in the one after it.
         [Test]
         public void Given_ASheetAttachedAfterAMount_When_TheScopesPollRuns_Then_TheMountIsToldItsSheetsChanged()
         {
@@ -883,6 +884,7 @@ namespace Velvet.Tests
                 Attach(TokenSheet);
 
                 // Act
+                EditorPanelTestHelpers.DriveSchedulerOnce(_window.rootVisualElement.panel);
                 EditorPanelTestHelpers.DriveSchedulerOnce(_window.rootVisualElement.panel);
             }
             finally

@@ -4501,7 +4501,16 @@ namespace Velvet
                 // No pass boundary follows a variant toggle, so the inheritors it queued are settled here.
                 _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor);
             }
-            ApplyResolvedLayoutManipulators(element, resolved);
+            // The children of a V.VirtualList's ScrollView are its spacer and its row container, which no gap, grid or
+            // divider is for.
+            if (_ctx.VirtualListControllers.ContainsKey(element))
+            {
+                ApplyPointerEvents(element, resolved);
+            }
+            else
+            {
+                ApplyResolvedLayoutManipulators(element, resolved);
+            }
             if (reconciled != null)
             {
                 StyleTextEffectResolver.Apply(_ctx, element, resolved);
@@ -4560,17 +4569,6 @@ namespace Velvet
         {
             // Ahead of gap, which reads the direction and wrap this writes onto the inner box.
             ApplyCompositeFlowManipulator(element);
-            // The children of a V.VirtualList's ScrollView are its spacer and its row container, not the rows.
-            if (!_ctx.VirtualListControllers.ContainsKey(element))
-            {
-                ApplyChildLayoutManipulators(element, classNames);
-            }
-            ApplyFlexMinSizeManipulator(element, classNames);
-            ApplyPointerEvents(element, classNames);
-        }
-
-        private void ApplyChildLayoutManipulators(VisualElement element, string[] classNames)
-        {
             if (StyleGridClass.HasGridClass(classNames))
             {
                 ApplyGapManipulator(element, classNames, gridSuppressed: true);
@@ -4582,6 +4580,8 @@ namespace Velvet
                 ApplyGapManipulator(element, classNames, gridSuppressed: false);
             }
             ApplyDivideManipulator(element, classNames);
+            ApplyFlexMinSizeManipulator(element, classNames);
+            ApplyPointerEvents(element, classNames);
         }
 
         // The widget's live classes are what it forwards (StyleCompositeFlowManipulator), so it takes no class array.

@@ -296,27 +296,40 @@ namespace Velvet.Tests
             Assert.That(Shown(leaf, "background"), Is.EqualTo("red"));
         }
 
-        // GREEN_ON_BASE(characterization): the base binds a list's theme classes again and runs none of the passes its mount leaves out.
-        [TestCase("p-4 gap-4", "gap", "--spacing: 3px;")]
-        [TestCase("p-4 shadow-md", "shadow", "--spacing: 3px;")]
-        public void Given_AClassAVirtualListDoesNotDraw_When_ASheetDeclaringAKeyIsAttached_Then_TheListStillDoesNotDrawIt(
-            string className, string property, string declaration)
+        // What a mounted list of className shows of property once --spacing is declared; the padding says it reached the list.
+        private string ShownByAListWithASpacingUnit(string className, string property)
         {
-            // Arrange
             _mounted = V.Mount(_window.rootVisualElement, V.VirtualList(new[] { "a", "b" }, item => item, 10f,
                 item => V.Div(name: item), className: className, name: "leaf"));
             var list = _window.rootVisualElement.Q<ScrollView>();
             Settle();
 
-            // Act
-            Attach(declaration);
+            Attach("--spacing: 3px;");
             Settle();
-
-            // Assert — the padding says the sheet reached the list.
-            Assert.That(list.resolvedStyle.paddingLeft == 12f ? Shown(list, property) : "not reached", Is.EqualTo("none"));
+            return list.resolvedStyle.paddingLeft == 12f ? Shown(list, property) : "not reached";
         }
 
-        // GREEN_ON_BASE(characterization): the base binds a payload again without taking the manipulator holding its state off.
+        [Test]
+        public void Given_AGapOnAVirtualList_When_ASheetDeclaringTheSpacingUnitIsAttached_Then_TheListsOwnChildrenTakeNone()
+        {
+            // Act
+            var shown = ShownByAListWithASpacingUnit("p-4 gap-4", "gap");
+
+            // Assert
+            Assert.That(shown, Is.EqualTo("none"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base binds a list's theme classes again and runs none of the passes its mount leaves out.
+        [Test]
+        public void Given_AShadowOnAVirtualList_When_ASheetDeclaringTheSpacingUnitIsAttached_Then_TheListStillDrawsNone()
+        {
+            // Act
+            var shown = ShownByAListWithASpacingUnit("p-4 shadow-md", "shadow");
+
+            // Assert
+            Assert.That(shown, Is.EqualTo("none"));
+        }
+
         [TestCase("", "focus:p-4", "leaf")]
         [TestCase("has-[:focus]:p-4", "", "parent")]
         [TestCase("[&>*]:focus:p-4", "", "leaf")]
@@ -339,6 +352,7 @@ namespace Velvet.Tests
             Assert.That(lit == "16" ? Shown(shown, "padding") : "before: " + lit, Is.EqualTo("12"));
         }
 
+        // GREEN_ON_BASE(characterization): the base decides a class list in the parse step, before it knows the theme.
         [Test]
         public void Given_ATransitionAThemedMountHasPlayed_When_AMountWithoutTheThemePlaysIt_Then_ItsPoseIsTheDefaultThemes()
         {
