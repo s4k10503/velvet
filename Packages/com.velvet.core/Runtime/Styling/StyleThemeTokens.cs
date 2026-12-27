@@ -32,7 +32,7 @@ namespace Velvet
             // Namespaces a project sheet sets to initial (`--color-*: initial`, as "color-"; `--*: initial` as "all-").
             public readonly HashSet<string> Cleared = new(StringComparer.Ordinal);
             // The classes StyleThemeClass has read against these names.
-            public readonly Dictionary<string, (string? Utility, string? General)> Classes = new(StringComparer.Ordinal);
+            public readonly Dictionary<string, (string? Utility, string? General)> ReadClasses = new(StringComparer.Ordinal);
             public int Signature = int.MinValue;
             // Whether the project declares a variable or clears a namespace that can change what a class means.
             public bool DecidesClasses;
@@ -429,6 +429,12 @@ namespace Velvet
             {
                 return held;
             }
+            return Rebuild(ctx, held, signature);
+        }
+
+        // Apart from Refresh, which every pass asks: the closures below are allocated where a method holding them starts.
+        private static Scope Rebuild(ReconcilerContext ctx, Scope? held, int signature)
+        {
             var weak = new WeakReference<ReconcilerContext>(ctx);
             RadiusWatchSheets.EnsureAbove(ctx.ThemeRoot);
             // A scope is not written again once it is read, so an element's record of the one its classes were written

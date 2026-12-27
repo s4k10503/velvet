@@ -11,9 +11,9 @@
 - `ring-2` draws no ring where the theme declares `--color-2`, and `shadow-md` no shadow where it clears `--shadow-*`.
 - Which class of a list sets an edge is decided with the project's theme values. With `--spacing: 3px`, `p-13 pt-2`
   took the default 8px at the top, and with `--spacing-s-5` declared, `inset-s-5` beside `left-2` lost every edge.
-- A stylesheet class Tailwind emits later wins over a value the theme gives: `text-center text-red-500` is red with
-  `--color-center` declared, and `rounded-pill rounded-b-none` has square bottom corners.
+- A stylesheet class Tailwind emits later wins over a value the theme gives: `rounded-pill rounded-b-none` has square
+  bottom corners with `--radius-pill` declared.
 - A sheet attached, edited or removed after an element is mounted changes `border-2`, `p-4`, `ring-2`, `shadow-md` and
   a `[&>*]:` payload as it changes the other theme classes. They kept their old meaning until the class list changed.
 - `--*: initial` keeps `leading-none`, `shadow-none`, `rounded-none`, `rounded-full` and `p-px`. `p-0-5` follows
-  `--spacing`, and `bg-gradient-to-r` is a gradient and a colour with `--color-gradient-to-r` declared.
+  `--spacing`, and `p-1.3` and the line height of `text-sm/px`, which Tailwind has no rule for, do nothing.

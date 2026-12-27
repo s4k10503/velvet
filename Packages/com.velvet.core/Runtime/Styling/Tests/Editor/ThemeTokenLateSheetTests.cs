@@ -227,7 +227,8 @@ namespace Velvet.Tests
         {
             // Arrange
             _mounted = V.Mount(_window.rootVisualElement, V.Motion(name: "leaf",
-                variants: new Dictionary<string, MotionVariant> { ["shown"] = "p-13 pt-2" }, initial: "shown", animate: "shown"));
+                variants: new Dictionary<string, MotionVariant> { ["shown"] = "p-13 pt-2" }, initial: "shown", animate: "shown",
+                enterOnMount: false));
             var leaf = _window.rootVisualElement.Q<VisualElement>("leaf");
             Settle();
 

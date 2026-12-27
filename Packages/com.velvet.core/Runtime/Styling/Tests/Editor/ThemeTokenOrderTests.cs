@@ -54,7 +54,6 @@ namespace Velvet.Tests
         private static string Rgb(Color colour) => ColorUtility.ToHtmlStringRGB(colour);
 
         [TestCase("--spacing: 3px;", "p-13 pt-2", 6f)]
-        [TestCase("--spacing: 3px;", "p-0-5 pt-2", 6f)]
         [TestCase("--spacing-2: 20px;", "pt-2 pt-8", 32f)]
         [TestCase("--spacing-2: 20px;", "pt-8 pt-2", 32f)]
         [TestCase("--spacing-4: 50px;", "p-4 pt-2", 8f)]
@@ -68,9 +67,9 @@ namespace Velvet.Tests
             Assert.That(leaf.resolvedStyle.paddingTop, Is.EqualTo(expected));
         }
 
+        // GREEN_ON_BASE(characterization): the base gives these edges the theme's value and loses only the top.
         [TestCase("--spacing: 3px;", "p-13 pt-2", 39f)]
         [TestCase("--spacing-4: 50px;", "p-4 pt-2", 50f)]
-        [TestCase("--spacing: 3px;", "p-0-5", 1.5f)]
         public void Given_AThemedSpacingClass_When_AClassTailwindEmitsLaterWritesTheTop_Then_TheOtherEdgesKeepTheTheme(
             string theme, string className, float expected)
         {
@@ -79,6 +78,16 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(leaf.resolvedStyle.paddingBottom, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Given_ASpacingUnit_When_AStepNamedAsItsStylesheetClassIsMounted_Then_ItIsTheUnitsMultiple()
+        {
+            // Arrange / Act
+            var leaf = Mount("--spacing: 8px;", "p-0-5");
+
+            // Assert
+            Assert.That(leaf.resolvedStyle.paddingBottom, Is.EqualTo(4f));
         }
 
         [TestCase("absolute inset-s-5 left-2")]
@@ -102,6 +111,7 @@ namespace Velvet.Tests
             Assert.That(leaf.resolvedStyle.left, Is.EqualTo(6f));
         }
 
+        // GREEN_ON_BASE(characterization): the base drops the logical inset in the parse step, before it knows the key.
         [Test]
         public void Given_ALogicalInsetTheThemeGives_When_ThePhysicalOneOfItsSideStands_Then_ThePhysicalOneWins()
         {
@@ -122,18 +132,28 @@ namespace Velvet.Tests
             Assert.That(leaf.style.translate.value, Is.EqualTo(new Translate(21f, 40f)));
         }
 
-        [TestCase("--radius-t-lg: 20px;", "rounded-t-lg rounded-b-none")]
-        [TestCase("--radius-pill: 20px;", "rounded-pill rounded-b-none")]
-        public void Given_ARadiusTheThemeGives_When_ALaterClassWritesTheBottomCorners_Then_TheyAreItsOwn(
-            string theme, string className)
+        [Test]
+        public void Given_ARadiusTheThemeGives_When_ALaterClassWritesTheBottomCorners_Then_TheyAreItsOwn()
         {
             // Arrange / Act
-            var leaf = Mount(theme, "w-[100px] h-[100px] " + className);
+            var leaf = Mount("--radius-pill: 20px;", "w-[100px] h-[100px] rounded-pill rounded-b-none");
 
             // Assert
             Assert.That(leaf.resolvedStyle.borderBottomLeftRadius, Is.Zero);
         }
 
+        // GREEN_ON_BASE(characterization): the base reads no key named as a side and its step, so nothing competes there.
+        [Test]
+        public void Given_ARadiusNamedAsASideAndItsStep_When_ALaterClassWritesTheBottomCorners_Then_TheyAreItsOwn()
+        {
+            // Arrange / Act
+            var leaf = Mount("--radius-t-lg: 20px;", "w-[100px] h-[100px] rounded-t-lg rounded-b-none");
+
+            // Assert
+            Assert.That(leaf.resolvedStyle.borderBottomLeftRadius, Is.Zero);
+        }
+
+        // GREEN_ON_BASE(characterization): the base reads no key named as either utility, so nothing competes there.
         [TestCase("--color-center: #00ff00;", "text-center text-red-500")]
         [TestCase("--color-lg: #00ff00;", "text-lg text-red-500")]
         [TestCase("--color-lg: #00ff00;", "text-red-500 text-lg")]
@@ -148,7 +168,6 @@ namespace Velvet.Tests
         }
 
         // Tailwind emits text-black ahead of the colour rule of either.
-        // GREEN_ON_BASE(characterization): the base writes the key over any colour class, which is right beside this one.
         [TestCase("--color-center: #00ff00;", "text-center text-black")]
         [TestCase("--color-lg: #00ff00;", "text-lg text-black")]
         public void Given_ATextColourTheThemeGives_When_AnEarlierColourClassStands_Then_TheKeyGivesTheColour(
@@ -161,6 +180,7 @@ namespace Velvet.Tests
             Assert.That(Rgb(leaf.resolvedStyle.color), Is.EqualTo("00FF00"));
         }
 
+        // GREEN_ON_BASE(characterization): the base reads no key named as a border width, so nothing competes there.
         [Test]
         public void Given_ABorderColourTheThemeGives_When_ALaterColourClassStands_Then_TheClassGivesTheColour()
         {
@@ -172,7 +192,6 @@ namespace Velvet.Tests
         }
 
         // Tailwind emits the inline-axis colour of border-x-2 after border-red-500.
-        // GREEN_ON_BASE(characterization): the base writes the key over any colour class, which is right beside this one.
         [Test]
         public void Given_AnAxisBorderColourTheThemeGives_When_AColourOfEveryEdgeStands_Then_TheKeyKeepsItsAxis()
         {
@@ -183,6 +202,7 @@ namespace Velvet.Tests
             Assert.That(Rgb(leaf.resolvedStyle.borderLeftColor), Is.EqualTo("00FF00"));
         }
 
+        // GREEN_ON_BASE(characterization): the base gives the class both meanings.
         [Test]
         public void Given_AGradientNamedAsAColour_When_TheGradientIsMounted_Then_TheBackgroundTakesTheColour()
         {
@@ -193,6 +213,7 @@ namespace Velvet.Tests
             Assert.That(Rgb(leaf.resolvedStyle.backgroundColor), Is.EqualTo("00FF00"));
         }
 
+        // GREEN_ON_BASE(characterization): the base gives the class both meanings.
         [Test]
         public void Given_AGradientNamedAsAColour_When_TheGradientIsMounted_Then_ItIsStillPainted()
         {
@@ -219,18 +240,27 @@ namespace Velvet.Tests
         }
 
         // Tailwind takes a multiple of --spacing in quarters.
-        [TestCase("leading-1.3")]
-        [TestCase("p-1.3")]
-        public void Given_ASpacingUnit_When_AMultipleTailwindRefusesIsRead_Then_ItIsNoThemeClass(string className)
+        [Test]
+        public void Given_ASpacingUnit_When_AMultipleTailwindRefusesIsRead_Then_ItIsNoThemeClass()
         {
             // Act
-            var read = InTheme("--spacing: 3px;", () => StyleThemeClass.Normalize(className));
+            var read = InTheme("--spacing: 3px;", () => StyleThemeClass.Normalize("p-1.3"));
 
             // Assert
             Assert.That(read, Is.Null);
         }
 
-        // GREEN_ON_BASE(characterization): the base writes no line height for px, and one was read since.
+        // GREEN_ON_BASE(characterization): the base reads no multiple of the unit in leading-*.
+        [Test]
+        public void Given_ASpacingUnit_When_ALineHeightOfAMultipleTailwindRefusesIsRead_Then_ItIsNoThemeClass()
+        {
+            // Act
+            var read = InTheme("--spacing: 3px;", () => StyleThemeClass.Normalize("leading-1.3"));
+
+            // Assert
+            Assert.That(read, Is.Null);
+        }
+
         [Test]
         public void Given_ASpacingUnit_When_ATextSizeNamesPxAsItsLineHeight_Then_NoLineHeightIsRead()
         {

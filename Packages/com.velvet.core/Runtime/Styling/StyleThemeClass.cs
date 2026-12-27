@@ -265,12 +265,12 @@ namespace Velvet
             {
                 return (null, null);
             }
-            if (!scope.Classes.TryGetValue(core, out var read))
+            if (!scope.ReadClasses.TryGetValue(core, out var read))
             {
                 read = Resolve(core, scope);
-                if (scope.Classes.Count < MaxCached)
+                if (scope.ReadClasses.Count < MaxCached)
                 {
-                    scope.Classes[core] = read;
+                    scope.ReadClasses[core] = read;
                 }
             }
             return read;

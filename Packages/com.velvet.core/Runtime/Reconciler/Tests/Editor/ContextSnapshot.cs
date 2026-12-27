@@ -23,6 +23,8 @@ namespace Velvet.Tests
             "PresenceChildEmissionCount", "WaveKeepsBatchOrder", "ZLayerCandidates",
             "_stagedDependencies", "_isStagingDependencies", "_nextValue", "_nextBaseState", "_nextBaseQueue",
             "_kept", "_keptDependencies", "_keptError", "_keptSequence", "_keptRenderedPending",
+            // What StyleThemeTokens.Scope has worked out of a class so far, which is the same whichever render asked.
+            "ReadClasses", "Decided", "Routed",
         };
 
         private readonly ConditionalWeakTable<object, string> _ids = new();
