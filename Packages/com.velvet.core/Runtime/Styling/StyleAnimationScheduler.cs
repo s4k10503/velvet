@@ -2118,11 +2118,13 @@ namespace Velvet
 
         // Null off a panel, which the spring and bezier starts read as a play to continue from the values drawn and
         // inherit no native velocity; SlotContext stands ReadImportant's in for it in the plan alone.
-        // The poses of an element on a panel that no style pass has reached yet have the panel's styles applied first.
+        // The poses of an element on a panel that no style pass has reached yet have the panel's styles applied first,
+        // except by a render still under way: that would leave the panel styled where the render is given up.
         private MotionSlotContext? ReadSlotContext(VisualElement element, string[]? fromClasses, string[]? toClasses)
         {
             var context = Read();
-            if (context is not { AwaitsTheme: true } && (context == null || !WaitsForStyles(element)))
+            if (ChildListWrites.IsRecording
+                || (context is not { AwaitsTheme: true } && (context == null || !WaitsForStyles(element))))
             {
                 return context;
             }

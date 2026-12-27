@@ -131,7 +131,7 @@ namespace Velvet.Tests
         private static void DrainTransition(MountedTree mounted)
         {
             mounted.GetSchedulerForTest().DrainDelayedForTest();
-            FiberWorkLoop.CompleteParkedPass(mounted.Root.Reconciler.Context);
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
         }
 
         private string Texts()

@@ -4012,8 +4012,8 @@ namespace Velvet
 
         // What StyleAnimationScheduler is handed, rather than the user's own delegate: a play whose
         // duration is zero — StyleTransitionConfig.None is one — completes inside the Play* call that
-        // starts it (StyleAnimationScheduler.ValidateDuration), and that call is made inside a reconcile: by the
-        // create path as it walks, and by a presence's enter dispatch as the pass applies.
+        // starts it (StyleAnimationScheduler.ValidateDuration), and a presence's enter dispatch makes that call as the
+        // pass applies.
         internal static Action? ContainedEnterComplete(MotionNode motion)
             => motion.OnEnterComplete == null ? null : () => InvokeEnterComplete(motion);
 

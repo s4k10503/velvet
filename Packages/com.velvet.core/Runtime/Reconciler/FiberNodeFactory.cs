@@ -408,7 +408,11 @@ namespace Velvet
                     }
                     else
                     {
-                        var enterComplete = GeneralPathReconciler.ContainedEnterComplete(motionNode);
+                        // A play with nothing to animate completes inside the call, for a render that may be given up.
+                        var owner = _ctx.FiberStack.Current;
+                        Action? enterComplete = motionNode.OnEnterComplete == null
+                            ? null
+                            : () => _ctx.CompleteEnterAfterThePass(motionNode, owner);
                         var onSwap = _patcher.HoldInlineForEnter(element, motionNode.ClassNames,
                             enter.From!, enter.Transition!);
                         _ctx.StyleAnimationScheduler.PlayVariantEnter(element, enter.From, enter.To,

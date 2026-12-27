@@ -70,6 +70,15 @@ namespace Velvet.Tests
             })),
         };
 
+        private static readonly Dictionary<string, (int Before, Func<int, VNode> Render)> s_enterScenes = new()
+        {
+            ["a Motion entering"] = (0, step => step == 0 ? null : Entering(s_transition)),
+            ["a Motion entering on a spring"] = (0, step => step == 0 ? null : Entering(s_spring)),
+            ["a Motion entering with nothing to play"] = (0, step => step == 0 ? null : Entering(StyleTransitionConfig.None)),
+            ["a Motion entering under another"] = (0, step => V.Motion(variants: s_poses, initial: "gone", animate: "low",
+                children: new VNode[] { step == 0 ? null : V.Motion(name: "entering", variants: s_poses) })),
+        };
+
         private static readonly Dictionary<string, (int Before, Func<int, VNode> Render)> s_portalScenes = new()
         {
             ["a Portal's children changed"] = (0, step => V.Portal(s_target, Rows(2 + step * 2))),
@@ -103,6 +112,8 @@ namespace Velvet.Tests
         private static readonly Func<VisualElement, Action> s_secondRef = Logged("second");
         private static readonly StyleTransitionConfig s_transition = new() { DurationSec = 1f };
 
+        private static readonly StyleTransitionConfig s_spring = new() { Type = TransitionType.Spring };
+
         private static readonly Dictionary<string, MotionVariant> s_poses = new()
         {
             ["low"] = new MotionVariant("opacity-50 w-[10px]", s_transition),
@@ -121,7 +132,10 @@ namespace Velvet.Tests
 
         private VisualElement _root;
 
-        private static IEnumerable<string> Scenes() => s_scenes.Keys.Concat(s_portalScenes.Keys);
+        private static IEnumerable<string> Scenes() => AllScenes().Select(static scene => scene.Key);
+
+        private static IEnumerable<KeyValuePair<string, (int Before, Func<int, VNode> Render)>> AllScenes()
+            => s_scenes.Concat(s_enterScenes).Concat(s_portalScenes);
 
         [SetUp]
         public void SetUp()
@@ -191,7 +205,7 @@ namespace Velvet.Tests
             s_log.Clear();
             s_source = new VelvetTaskCompletionSource<int>();
             if (!suspends) s_source.TrySetResult(1);
-            var (before, render) = s_scenes.TryGetValue(scene, out var found) ? found : s_portalScenes[scene];
+            var (before, render) = AllScenes().First(entry => entry.Key == scene).Value;
             s_scene = render;
             s_readsAt = before + 1;
             var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
@@ -255,6 +269,12 @@ namespace Velvet.Tests
 
         private static MotionNode Card(string pose)
             => V.Motion(name: "card", variants: s_poses, animate: pose, className: "p-1");
+
+        private static MotionNode Entering(StyleTransitionConfig transition)
+            => V.Motion(name: "entering", variants: new Dictionary<string, MotionVariant>
+            {
+                ["gone"] = "opacity-0 w-[1px]", ["low"] = "opacity-50 w-[10px]",
+            }, initial: "gone", animate: "low", transition: transition, onEnterComplete: () => s_log.Add("entered"));
 
         private static VNode[] Rows(int count)
         {

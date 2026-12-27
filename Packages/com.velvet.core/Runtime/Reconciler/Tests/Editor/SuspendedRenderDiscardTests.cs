@@ -90,7 +90,7 @@ namespace Velvet.Tests
 
             // Act — a slice that runs out of its budget ahead of the read parks, and the rest of the pass reaches it
             mounted.GetSchedulerForTest().DrainDelayedForTest();
-            FiberWorkLoop.CompleteParkedPass(context);
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
 
             // Assert
             Assert.That(s_starts > 0 ? ContextSnapshot.Difference(before, snapshot.Take(context, _root)) : "no read",
@@ -160,7 +160,7 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, V.Component(HostRender, key: "host"));
             s_start.Invoke(() => s_setTick.Invoke(1));
             mounted.GetSchedulerForTest().DrainDelayedForTest();
-            FiberWorkLoop.CompleteParkedPass(mounted.Root.Reconciler.Context);
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
 
             // Act
             s_setOther.Invoke(1);
