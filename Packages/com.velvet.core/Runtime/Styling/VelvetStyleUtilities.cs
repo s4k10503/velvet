@@ -82,6 +82,8 @@ namespace Velvet
             return -1;
         }
 
+        internal static bool IsSheet(StyleSheet sheet) => sheet == TryResolve();
+
         private static StyleSheet? TryResolve()
         {
             // The `== null` re-check is Unity's overloaded operator, not a reference test: it also catches a

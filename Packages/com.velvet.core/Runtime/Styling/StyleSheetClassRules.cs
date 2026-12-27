@@ -7,7 +7,8 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // What a class writes through the stylesheets attached at or above an element, for one no bundled table lists. A rule
+    // What a class writes through the stylesheets attached at or above an element, for one no bundled table lists, which
+    // leaves the bundled sheet itself out. A rule
     // counts where the class is one of those its last compound selector requires and the element's ancestors, name and
     // type meet the rest; the other classes that compound requires are taken to be there. A rule under a pseudo-class but
     // :root is left out, as a class under a variant prefix is.
@@ -84,7 +85,7 @@ namespace Velvet
         private static Writes Read(StyleSheet sheet, VisualElement element, string cls)
         {
             var writes = default(Writes);
-            if (sheet == null || MarkerSheets.IsMarker(sheet) || RadiusWatchSheets.IsWatch(sheet) || SnappedBorderSheets.IsSnapped(sheet))
+            if (sheet == null || VelvetStyleUtilities.IsSheet(sheet) || MarkerSheets.IsMarker(sheet) || RadiusWatchSheets.IsWatch(sheet) || SnappedBorderSheets.IsSnapped(sheet))
             {
                 return writes;
             }

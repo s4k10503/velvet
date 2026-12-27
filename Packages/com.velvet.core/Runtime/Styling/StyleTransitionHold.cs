@@ -256,6 +256,11 @@ namespace Velvet
 
             private void Add(string cls)
             {
+                // The engine's and Velvet's own marks, which no play swaps.
+                if (cls.StartsWith("unity-", System.StringComparison.Ordinal) || cls.StartsWith("velvet-", System.StringComparison.Ordinal))
+                {
+                    return;
+                }
                 var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
                 var longhands = FiberNodePatcher.LonghandsOf(new[] { cls });
                 _longhands = _longhands.Union(longhands);
