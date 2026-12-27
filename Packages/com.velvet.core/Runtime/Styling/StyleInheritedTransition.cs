@@ -71,7 +71,11 @@ namespace Velvet
 
             public bool Runs(VisualElement element) => RunningStyleAnimations.Of(element, Id()!.Value) == true;
 
-            public void Cancel(VisualElement element) => s_cancel!.Invoke(element, _cancelArguments!);
+            public void Cancel(VisualElement element)
+            {
+                s_cancel!.Invoke(element, _cancelArguments!);
+                CancelledTransitionEvents.Forget(element, _cancelArguments![0]);
+            }
 
             public bool Transitions(VisualElement element)
             {

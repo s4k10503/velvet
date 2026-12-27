@@ -172,6 +172,7 @@ namespace Velvet
                 return;
             }
 
+            using var batch = StyleTransitionBehavior.Batch();
             InlineFontLedger.TakeOff(element);
             StyleFontTransition.Cleared(element);
             element.style.unityFontStyleAndWeight = StyleKeyword.Null;
@@ -224,6 +225,7 @@ namespace Velvet
                 residualItalic = resolved.ResidualItalic;
             }
 
+            using var batch = StyleTransitionBehavior.Batch();
             Remember(element);
             var author = InlineFontLedger.AuthorDefinition(element);
 
