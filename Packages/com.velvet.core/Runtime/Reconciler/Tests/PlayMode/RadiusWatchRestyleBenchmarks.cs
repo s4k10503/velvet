@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Linq;
 using NUnit.Framework;
 using Unity.PerformanceTesting;
 using UnityEngine;
@@ -20,13 +19,13 @@ namespace Velvet.Tests.Performance
     /// names no rule, and in the second it names the rule that declares the radius. In the second every Div matches a rule
     /// that has a derived counterpart with the radius watch property (<c>RadiusWatchSheets</c>), so each gets a style event
     /// in a restyle. A case throws when its Divs do not resolve the property as it says, or when a frame ran none of a
-    /// phase. The sheet is an asset loaded through the editor's asset database, so the cases are editor-only and skip in a
-    /// player.
+    /// phase. The sheet, and the theme below, are assets loaded through the editor's asset database, so the cases are
+    /// editor-only and skip in a player.
     /// </para>
     /// <para>
     /// Two more cases run 1,000 Buttons under the engine's own theme, which the watch sheets cover like any other: in the
     /// first they carry the property, and in the second the watch sheets are taken off after the mount, so the pair is the
-    /// cost of the property on built-in controls. They skip where the panel has no engine theme.
+    /// cost of the property on built-in controls.
     /// </para>
     /// <para>
     /// Two <c>IdleFrames</c> cases run frames in which nothing changes, with the watch over the stylesheets of the panel's
@@ -38,6 +37,7 @@ namespace Velvet.Tests.Performance
     {
         private const string PanelName = "VelvetRadiusWatchRestyleBenchmarkPanel";
         private const string Toggled = "opacity-90";
+        private const string ThemePath = "Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss";
         private const int Divs = 1000;
         private const int SettleFrames = 5;
         private const int FramesPerSecond = 25;
@@ -132,17 +132,17 @@ namespace Velvet.Tests.Performance
 
         private IEnumerator Run(bool watched, bool buttons = false, bool idle = false, bool pauseWatch = false)
         {
+#if UNITY_EDITOR
             if (buttons)
             {
-                var theme = Resources.FindObjectsOfTypeAll<ThemeStyleSheet>().FirstOrDefault(t => t.name.Contains("Default"));
+                var theme = UnityEditor.AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(ThemePath);
                 if (theme == null)
                 {
-                    Assert.Ignore("the panel has no engine theme to read");
+                    throw new InvalidOperationException("the project has no runtime theme at " + ThemePath);
                 }
                 _panelSettings.themeStyleSheet = theme;
                 yield return null;
             }
-#if UNITY_EDITOR
             _root.styleSheets.Add(UnityEditor.AssetDatabase.LoadAssetAtPath<StyleSheet>(
                 "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/LayoutIdTestRules.uss"));
 #else
