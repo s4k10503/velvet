@@ -109,13 +109,16 @@ namespace Velvet
                 return moved;
             }
 
-            // Skips a class under a variant prefix, such as hover:scale-105.
+            // Skips a class under a variant prefix, such as hover:scale-105, and one a play sets as it starts.
             private static List<Token> Read(VisualElement element, IEnumerable<string> classes, bool plain)
             {
                 var tokens = new List<Token>();
                 foreach (var cls in MotionPresetClasses.Expand(new List<string>(classes).ToArray()))
                 {
-                    if (cls.Length > 0 && !StyleVariantClass.IsVariant(cls)) tokens.Add(new Token(element, cls, plain));
+                    if (cls.Length > 0 && !StyleVariantClass.IsVariant(cls) && !MotionAtOnce.Lands(element, cls))
+                    {
+                        tokens.Add(new Token(element, cls, plain));
+                    }
                 }
                 return tokens;
             }

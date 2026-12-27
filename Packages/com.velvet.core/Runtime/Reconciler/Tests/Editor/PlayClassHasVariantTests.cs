@@ -81,22 +81,25 @@ namespace Velvet.Tests
                 : (bool?)null, Is.True);
         }
 
+        // GREEN_ON_BASE(characterization): the base tells of the clip a play takes off as well. Drop NoteCompanion from
+        // StyleAnimationClassUtils.RemoveClasses and this reddens: the element above goes on matching.
         [Test]
-        public void Given_AHasClassElementNamingTheBoxClipAboveAMotionTextFieldEnteringFromATextOverflowUtility_When_TheEnterTakesItAway_Then_ItStopsMatching()
+        public void Given_AHasClassElementNamingTheBoxClipAboveAMotionTextFieldClippedByATextOverflowUtility_When_ALabelChangeTakesItAway_Then_ItStopsMatching()
         {
-            // Arrange — the enter starts from "clipped", whose text-overflow utility clips the field's input box.
-            _reconciler.Reconcile(Root, Array.Empty<VNode>(), new VNode[]
+            // Arrange — "clipped" has a text-overflow utility that clips the field's input box.
+            static VNode[] At(string label) => new VNode[]
             {
                 V.Div(name: "parent", className: "has-[.overflow-hidden]:bg-mark", children: new VNode[]
                 {
-                    V.Motion(name: "m", elementType: typeof(TextField), variants: s_ellipsisFirstPoses,
-                        initial: "clipped", animate: "shown",
-                        transition: new StyleTransitionConfig { DurationSec = DurationSec }),
+                    V.Motion(name: "m", elementType: typeof(TextField), variants: s_ellipsisFirstPoses, animate: label,
+                        transition: new StyleTransitionConfig { DurationSec = DurationSec }, enterOnMount: false),
                 }),
-            });
+            };
+            _reconciler.Reconcile(Root, Array.Empty<VNode>(), At("clipped"));
             var matchedWhileClipped = Root.Q<VisualElement>("parent").ClassListContains("bg-mark");
 
             // Act
+            _reconciler.Reconcile(Root, At("clipped"), At("shown"));
             AdvancePast(DurationSec);
 
             // Assert — null where "parent" did not match while the box was clipped.

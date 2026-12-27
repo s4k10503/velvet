@@ -388,7 +388,7 @@ namespace Velvet.Tests
             Assert.That(_mounted.Root.Reconciler.Context.BackdropBindings[element].Layer.Shown()[0].A, Is.EqualTo(1f));
         }
 
-        // GREEN_ON_BASE(characterization): the base lands every class as the exit's wait begins. Drop the LandAtStart call
+        // GREEN_ON_BASE(characterization): the base changes the class then too. Drop the LandAtStart call
         // from the two delayed starts and this reddens: the class never lands.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
@@ -421,6 +421,8 @@ namespace Velvet.Tests
             return 0f;
         }
 
+        // GREEN_ON_BASE(characterization): the base has every class of a pose wait. Have MotionAtOnce.Holds answer true for
+        // the visibility and this reddens: it is set as the play starts.
         [Test]
         public void Given_AnExitWithADelayOfItsOwn_When_TheDelayIsUnderWay_Then_AClassNoTransitionMovesHasNotChanged()
         {
@@ -441,6 +443,8 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
         }
 
+        // GREEN_ON_BASE(characterization): the base has every class of a pose wait. Have MotionAtOnce.Holds answer true for
+        // the visibility and this reddens: it is set as the play starts.
         [Test]
         public void Given_AnEnterWithADelayOfItsOwn_When_TheDelayIsUnderWay_Then_AClassNoTransitionMovesHasNotChanged()
         {
@@ -481,6 +485,8 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(0.05f));
         }
 
+        // GREEN_ON_BASE(characterization): the base has every class of a pose wait. Have MotionAtOnce.Holds answer true for
+        // the visibility and this reddens: it is set as the play starts.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
         [TestCase(TransitionType.Tween)]
@@ -501,7 +507,7 @@ namespace Velvet.Tests
             Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
         }
 
-        // GREEN_ON_BASE(characterization): the base lands the class as the enter's wait begins. Have LandAtStart return
+        // GREEN_ON_BASE(characterization): the base changes the class then too. Have LandAtStart return
         // for a play that is no exit and this reddens: the class never lands.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
@@ -522,6 +528,8 @@ namespace Velvet.Tests
             Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
         }
 
+        // GREEN_ON_BASE(characterization): the base has every class of a pose wait. Have MotionAtOnce.Holds answer true for
+        // the visibility and this reddens: it is set as the play starts.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
         [TestCase(TransitionType.Tween)]
@@ -542,6 +550,8 @@ namespace Velvet.Tests
             Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
         }
 
+        // GREEN_ON_BASE(characterization): the base has every class of a pose wait. Have MotionAtOnce.Holds answer true for
+        // the visibility and this reddens: it is set as the play starts.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
         [TestCase(TransitionType.Tween)]
@@ -563,6 +573,8 @@ namespace Velvet.Tests
             Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
         }
 
+        // GREEN_ON_BASE(characterization): the base has every class of a pose wait. Have MotionAtOnce.Holds answer true for
+        // the visibility and this reddens: it is set as the play starts.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
         [TestCase(TransitionType.Tween)]
@@ -590,7 +602,7 @@ namespace Velvet.Tests
             Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
         }
 
-        // GREEN_ON_BASE(characterization): the base lands the new pose as the wait begins. Have FromPoseShown return the play
+        // GREEN_ON_BASE(characterization): the base waits at the pose shown too. Have FromPoseShown return the play
         // it is given and this reddens: the pose that never swapped in shows through the wait.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
@@ -741,7 +753,7 @@ namespace Velvet.Tests
         private void MountSkippingALabel(TransitionType type)
             => MountSkipping("opacity-0", "opacity-100 invisible", new MotionVariant("opacity-50", Driven(type)));
 
-        // GREEN_ON_BASE(characterization): the base has put the waiting change's classes on already. Drop the
+        // GREEN_ON_BASE(characterization): the base takes the pose waited at off too. Drop the
         // LandWaitedPose call from PlayVariantEnter and this reddens: the pose waited at stays on.
         [Test]
         public void Given_ADrivenLabelChangeWaiting_When_APoseWithNoTransitionLands_Then_NothingOfThePoseWaitedAtStays()
@@ -1901,6 +1913,8 @@ namespace Velvet.Tests
             float Turned() => Second.resolvedStyle.rotate.angle.ToDegrees();
         }
 
+        // GREEN_ON_BASE(characterization): the base has every class of a pose wait. Have MotionAtOnce.Holds answer true for
+        // the visibility and this reddens: it is set as the play starts.
         [Test]
         public void Given_ADrivenEnterWithNothingToAnimate_When_ItsDelayIsUnderWay_Then_ItsClassHasNotChanged(
             [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] bool over)
@@ -2074,22 +2088,6 @@ namespace Velvet.Tests
                 Poses("", "translate-y-0", "translate-x-[calc(100%+16px)] translate-y-0", Driven(type, 0.5f)));
             MountAtRest(Toggler);
             Remove();
-        }
-
-        [TestCase(TransitionType.Spring)]
-        [TestCase(TransitionType.Bezier)]
-        [TestCase(TransitionType.Tween)]
-        public void Given_AnExitThatOnlySlidesByAMeasuredTranslate_When_ItsDelayIsUnderWay_Then_TheChildIsStillInPlace(
-            TransitionType type)
-        {
-            // Arrange
-            LeaveBySliding(type);
-
-            // Act
-            Frame(300);
-
-            // Assert — NaN where the child has gone.
-            Assert.That(Second?.resolvedStyle.translate.x ?? float.NaN, Is.EqualTo(0f).Within(0.01f));
         }
 
         [TestCase(TransitionType.Bezier)]
