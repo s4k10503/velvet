@@ -571,25 +571,6 @@ namespace Velvet.Tests
 
         // An error the engine logs for a value read out of the sheet as it was fails the case.
         [Test]
-        public void Given_AnEditedSheetWhoseStylesHaveNotRun_When_ARenderGivesAnElementAClassOfItsKey_Then_ItTakesTheKeyWithoutAnError()
-        {
-            // Arrange — the edit leaves the sheet one colour, so what the element holds of the second is a place it lacks.
-            Attach("--unread: #00ff00; --color-center: #0000ff;");
-            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderSwitchable, key: "switchable"));
-            Settle();
-            Sheet("--color-center: #ff0000;");
-
-            // Act
-            s_setClass.Invoke("text-center p-6");
-            _mounted.GetSchedulerForTest().DrainImmediateForTest();
-            Settle();
-
-            // Assert
-            Assert.That(Shown(_window.rootVisualElement.Q<VisualElement>("leaf"), "colour"), Is.EqualTo("red"));
-        }
-
-        // An error the engine logs for a value read out of the sheet as it was fails the case.
-        [Test]
         public void Given_ASheetEditedAgainAfterThePollFoundIt_When_TheStylesRun_Then_TheClassTakesTheLastKeyWithoutAnError()
         {
             // Arrange

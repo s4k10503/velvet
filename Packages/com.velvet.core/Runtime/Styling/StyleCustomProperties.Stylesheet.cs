@@ -116,11 +116,6 @@ namespace Velvet
                 s_seen.Remove(element);
                 s_seen.Add(element, handle);
             }
-            // Its handles are into the sheet as it was before the edit.
-            if (StyleThemeTokens.AwaitsStyles && !s_contexts.TryGetValue(handle, out _))
-            {
-                return false;
-            }
             context = s_contexts.GetValue(handle, s_readContext);
             return true;
         }
