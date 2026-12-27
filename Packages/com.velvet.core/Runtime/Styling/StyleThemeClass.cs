@@ -367,11 +367,40 @@ namespace Velvet
             {
                 return false;
             }
-            var literal = scope.TryGetSinglePx("--spacing", out var unit)
-                ? Px(unit * (float)double.Parse(name, System.Globalization.CultureInfo.InvariantCulture))
-                : "calc(var(--spacing)*" + name + ")";
-            rewritten = sign + family.Prefix + "[" + hint + literal + "]";
+            rewritten = sign + family.Prefix + "[" + hint + Multiple(scope, name) + "]";
             return true;
+        }
+
+        private static string Multiple(StyleThemeTokens.Scope scope, string count)
+            => scope.TryGetSinglePx("--spacing", out var unit)
+                ? Px(unit * (float)double.Parse(count, System.Globalization.CultureInfo.InvariantCulture))
+                : "calc(var(--spacing)*" + count + ")";
+
+        // The leading utility the slash of a text size stands for (text-sm/6), null where the theme gives the suffix
+        // none. It reads a `--leading-*` key and a multiple of `--spacing`; unlike leading-*, no `--spacing-*` key.
+        internal static string? SlashLeading(string suffix, out bool cleared)
+        {
+            cleared = false;
+            if (StyleThemeTokens.Current is not { } scope)
+            {
+                return null;
+            }
+            var leading = "leading-" + suffix;
+            if (scope.Project.Contains("--" + leading))
+            {
+                return Normalize(leading);
+            }
+            if (!IsMultiple(suffix))
+            {
+                cleared = scope.ClearsBundled("leading-", suffix);
+                return null;
+            }
+            if (scope.Project.Contains("--spacing"))
+            {
+                return "leading-[length:" + Multiple(scope, suffix) + "]";
+            }
+            cleared = scope.Cleared.Contains("all-");
+            return null;
         }
 
         private static string Px(float value) => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "px";

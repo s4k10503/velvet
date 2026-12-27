@@ -8,14 +8,15 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Specifies the line height and the text item's minimum width under a project's theme: <c>leading-*</c> and the
-    /// slash of a text size read <c>--leading-*</c>, then <c>--spacing-*</c>, then multiples of <c>--spacing</c>.
+    /// slash of a text size read <c>--leading-*</c>, then multiples of <c>--spacing</c>, and <c>leading-*</c> a
+    /// <c>--spacing-*</c> key ahead of the multiple.
     /// </summary>
     internal sealed class ThemeTokenLeadingTests : PanelTestBase
     {
         // Written from this file, since base_red_check.py carries a test's .cs to the merge base without a sheet beside it.
         private const string SheetPath = "Assets/VelvetThemeTokenLeading.uss";
         private const string RootTheme =
-            ":root {\n    --spacing: 3px;\n    --spacing-gutter: 20px;\n    --spacing-tight: 5px;\n    --leading-9: 50px;\n}\n";
+            ":root {\n    --spacing: 3px;\n    --spacing-gutter: 20px;\n    --spacing-7: 70px;\n    --spacing-tight: 5px;\n    --leading-9: 50px;\n}\n";
         private const string ScopedTheme = ".theme-token-host {\n    --spacing: 5px;\n    --leading-9: 60px;\n}\n";
         private const string ClearedTheme = ":root {\n    --*: initial;\n}\n";
 
@@ -58,7 +59,8 @@ namespace Velvet.Tests
         [TestCase("first:leading-6", "18px")]
         [TestCase("text-sm/6", "18px")]
         [TestCase("text-[14px]/6", "18px")]
-        [TestCase("text-sm/gutter", "20px")]
+        [TestCase("leading-7", "70px")]
+        [TestCase("text-sm/7", "21px")]
         [TestCase("text-sm/9", "50px")]
         [TestCase("first:text-sm/6", "18px")]
         public void Given_AProjectSpacingScale_When_ALineHeightIsMounted_Then_ItIsTheThemesLength(string className, string expected)
@@ -81,6 +83,24 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(RenderedTextProbe.Of(label), Is.EqualTo("<line-height=1.25em>hi</line-height>"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base reads no spacing key either, which a slash must go on not doing.
+        [Test]
+        public void Given_ANamedSpacingKey_When_ATextSizesSlashNamesIt_Then_TheSlashIsNoLineHeight()
+        {
+            // Arrange
+            Mount(RootTheme, "flex", "", "hi");
+
+            // Act
+            bool read;
+            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
+            {
+                read = StyleNamedTextSize.TryParseLineHeight("text-sm/gutter", out _, out _);
+            }
+
+            // Assert
+            Assert.That(read, Is.False);
         }
 
         [TestCase("leading-6", "30px")]
