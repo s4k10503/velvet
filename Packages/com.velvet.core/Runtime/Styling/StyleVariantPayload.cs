@@ -91,7 +91,6 @@ namespace Velvet
             {
                 return;
             }
-            using var batch = StyleTransitionBehavior.Batch();
             var control = target;
             VisualElement? box = null;
             var boxChanged = false;

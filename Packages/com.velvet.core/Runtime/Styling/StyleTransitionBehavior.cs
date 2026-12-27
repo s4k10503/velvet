@@ -20,7 +20,7 @@ namespace Velvet
     /// <remarks>
     /// The cancel is made as the change that started the transition is reported (<see cref="PanelStyleChanges"/>), be it
     /// a style pass or an inline write, on any element of the panel under a hold: the frame that follows shows the new
-    /// value, and UI Toolkit has no transition event left to send. Where that report does not come, because an engine
+    /// value, and UI Toolkit sends no transition event for it. Where that report does not come, because an engine
     /// member does not resolve or an application has put a receiver of its own in its place, the cancel is made from the
     /// run event, at the panel's next animation update. A font run that goes on, and what an element inherits from an
     /// ancestor's, are followed from the style passes of the elements <see cref="Watch"/> marks and
@@ -236,10 +236,11 @@ namespace Velvet
         }
 
         /// <summary>
-        /// Puts off the decision on every transition an inline write starts until the outermost batch ends, for a writer
-        /// whose later writes the decision reads: the class that sets transition-behavior
-        /// (Given_AnElementTransitioningAll_When_ARenderChangesItsImageAheadOfAddingTransitionDiscrete_Then_ItsImageTransitions),
-        /// or the second of the two font longhands and the weight asked for.
+        /// Puts off the decision on the transitions a render's inline writes start until the outermost batch ends, when the
+        /// class that sets transition-behavior is on the element
+        /// (Given_AnElementTransitioningAll_When_ARenderChangesItsImageAheadOfAddingTransitionDiscrete_Then_ItsImageTransitions).
+        /// A font's waits for the style pass after it, since the rule of the class it replaces still styles the element
+        /// (Given_AFamilyOfTwoFaces_When_BoldBecomesNormal_Then_TheBoldFaceStillShowsShortOfTwoThirds).
         /// </summary>
         internal static BatchScope Batch()
         {
@@ -257,7 +258,7 @@ namespace Velvet
                 }
                 for (var i = 0; i < s_batched.Count; i++)
                 {
-                    Decide(s_batched[i]);
+                    Decide(s_batched[i], withFonts: false);
                 }
                 s_batched.Clear();
             }
@@ -271,7 +272,7 @@ namespace Velvet
         {
             if (s_batches == 0)
             {
-                Decide(element);
+                Decide(element, withFonts: true);
             }
             else if (!s_batched.Contains(element))
             {
@@ -280,7 +281,7 @@ namespace Velvet
         }
 
         // A font run that does not land is left to Restyled or the run event, which rewrite it as it goes on.
-        private static void Decide(VisualElement element)
+        private static void Decide(VisualElement element, bool withFonts)
         {
             if (!Held(element))
             {
@@ -289,7 +290,7 @@ namespace Velvet
             foreach (var (name, arguments, id) in s_landedIds)
             {
                 if (Runs(element, arguments, id)
-                    && (!StyleFontTransition.Handles(name) || StyleFontTransition.WouldLand(element, name)))
+                    && (!StyleFontTransition.Handles(name) || (withFonts && StyleFontTransition.WouldLand(element, name))))
                 {
                     CancelUnlessAllowed(element, name);
                 }

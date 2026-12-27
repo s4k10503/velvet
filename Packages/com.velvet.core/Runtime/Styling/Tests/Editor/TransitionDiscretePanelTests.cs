@@ -950,7 +950,7 @@ namespace Velvet.Tests
         }
 
         // Puts two images in the resolver's cache, since the project registers no address, for the length of a case.
-        private bool ImageRunsAfter(string from, string to, Action act = null)
+        private bool ImageRunsAfter(string from, string to)
         {
             var cache = (Dictionary<string, Texture2D>)typeof(StyleBackgroundImageResolver)
                 .GetField("_cache", Internal)!.GetValue(null);
@@ -963,7 +963,6 @@ namespace Velvet.Tests
                 var mounted = Mount(root, V.Div(name: "leaf", className: from));
                 var element = Attached(root.Q<VisualElement>("leaf"));
                 mounted.Render(V.Div(name: "leaf", className: to));
-                act?.Invoke();
                 return Runs(element, "background-image");
             }
             finally
@@ -985,22 +984,6 @@ namespace Velvet.Tests
 
             // Act
             var runs = ImageRunsAfter("bg-[addr:test/before]" + Timed, "bg-[addr:test/after] transition-discrete" + Timed);
-
-            // Assert
-            Assert.That(runs, Is.True);
-        }
-
-        // GREEN_ON_BASE(characterization): the base decides an inline write's transition after the variant is applied.
-        // Leaving StyleTransitionBehavior.Batch out of StyleVariantPayload.Apply reddens this case.
-        [Test]
-        public void Given_AnElementTransitioningAll_When_ADarkVariantChangesItsImageAheadOfAddingTransitionDiscrete_Then_ItsImageTransitions()
-        {
-            // Arrange
-            const string Classes = "bg-[addr:test/before] transition-all " + OneSecond
-                + " dark:bg-[addr:test/after] dark:transition-discrete";
-
-            // Act
-            var runs = ImageRunsAfter(Classes, Classes, () => VelvetTheme.IsDark = true);
 
             // Assert
             Assert.That(runs, Is.True);

@@ -568,9 +568,9 @@ a stylesheet attached while the tree is up, and as the write is made, for an inl
 application added under one Velvet renders, and a part a control builds. The next frame painted shows the new value, a
 child with no transition of its own that inherits the property, as one does `white-space`, takes it in the same style
 pass, and no transition event is sent for it, as CSS sends none under `normal`. Velvet hears of these changes through
-the panel's `IDebugPanelChangeReceiver`. It passes each change on to a receiver set before the first tree on that
-panel; one set later with `PanelSettings.SetPanelChangeReceiver` takes Velvet's place until a transition is next
-cancelled, which then happens at the panel's next animation update.
+the panel's `IDebugPanelChangeReceiver`. It passes each change on to a receiver your code set before the first tree
+on that panel; one set later takes Velvet's place until such a transition next starts, which is then cancelled at the
+panel's next animation update.
 
 UI Toolkit switches `visibility` and `background-position` partway through as well, where CSS transitions both under
 `normal`. On an element Velvet renders, whatever gave it the transition and whether or not `transition-discrete`
