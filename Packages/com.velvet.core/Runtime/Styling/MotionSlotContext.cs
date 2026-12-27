@@ -420,6 +420,10 @@ namespace Velvet
         // Whether the plan read through this is an exit's, which a gesture channel's value does not keep out.
         public bool ForExit { get; set; }
 
+        // Whether the plan starts from the pose the element rests at though a transition still moves it there: an exit in
+        // place of an unfinished enter is given what it shows apart from the plan, and returns to the rest if cancelled.
+        public bool FromRest { get; set; }
+
         // The skew angles the element rests at, which a play's skew channels run toward or away from.
         public (float X, float Y) RestingSkew { get; set; }
 

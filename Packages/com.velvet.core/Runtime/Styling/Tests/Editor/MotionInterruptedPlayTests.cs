@@ -647,6 +647,28 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo((PartWay(reached) + 1f) / 2f).Within(0.02f));
         }
 
+        [Test]
+        public void Given_ABezierExitUnderWayInPlaceOfAnEnter_When_HalfItsDurationFollowsTheReAdd_Then_TheChildIsHalfWayToRest()
+        {
+            // Arrange
+            s_poses = Poses("opacity-0", "opacity-100", "opacity-0", Exit(TransitionType.Bezier));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            PassSlot(500);
+            var element = Second;
+            Remove();
+            PassSlot(200);
+            var reached = element.resolvedStyle.opacity;
+
+            // Act
+            ReAdd();
+            Frame(500);
+
+            // Assert — NaN where the exit was not part way.
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo((PartWay(reached) + 1f) / 2f).Within(0.02f));
+        }
+
         // GREEN_ON_BASE(characterization): the base keeps no timing of the enter past its cancel. Drop the LetKeptRunOut
         // call from CancelPending and this reddens: the enter's 0.3 seconds stay on the element.
         [TestCase(TransitionType.Spring)]

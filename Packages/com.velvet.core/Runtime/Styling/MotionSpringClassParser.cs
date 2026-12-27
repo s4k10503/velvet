@@ -400,16 +400,20 @@ namespace Velvet
             }
             if (fromValue.HasValue && HoldsExplicitStart(context, from.WasSwapped(axis), axis))
             {
-                if (!SharedUnit(fromValue, from.UnitOf(axis), toValue, to.UnitOf(axis), out unit))
+                if (SharedUnit(fromValue, from.UnitOf(axis), toValue, to.UnitOf(axis), out unit))
+                {
+                    return (fromValue.Value, toValue ?? identity);
+                }
+                if (context is not { FromRest: true })
                 {
                     // A translate of 20px and one of 50% share no space to move through without the element's size,
                     // so the axis lands with the swap.
                     return (toValue!.Value, toValue.Value);
                 }
-                return (fromValue.Value, toValue ?? identity);
             }
             unit = toValue.HasValue ? to.UnitOf(axis) : from.UnitOf(axis);
-            if (context != null)
+            if (context != null && !(context.FromRest && !fromValue.HasValue && context.NativeTransitionRunning(axis)
+                && !from.HeldUnread(axis)))
             {
                 return context.TryReadCurrent(axis, unit, out var current)
                     ? (current.Value, toValue ?? identity)
@@ -440,7 +444,8 @@ namespace Velvet
         // class value is where that slot rests, not where it is.
         private static bool HoldsExplicitStart(MotionSlotContext? context, bool swapped, ArbitraryProperty slot)
             => context == null
-                || (swapped && !context.DrivenByLivePlay(slot) && !context.NativeTransitionRunning(slot));
+                || (swapped && (context.FromRest
+                    || (!context.DrivenByLivePlay(slot) && !context.NativeTransitionRunning(slot))));
 
         private readonly struct SideScan
         {

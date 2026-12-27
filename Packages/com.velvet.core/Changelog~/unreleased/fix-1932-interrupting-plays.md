@@ -10,6 +10,8 @@
   transition moves as a stagger does, up to the shortest delay its `PropertyOverrides` name.
 - A `Spring` or `Bezier` exit cancelled during its delay leaves the values of the unfinished enter it replaced to go on
   to rest from where they were. Before, they jumped there.
+- A `Spring` or `Bezier` exit that replaced an unfinished `Tween` enter and is cancelled under way returns to the resting
+  pose. Before, it returned to where the enter had been interrupted and jumped from there.
 - A `backdrop-*`, or a filter with timing of its own, reversed part way by the pose swap of a `Tween` takes the shortened
   time the reversal of other values takes, where it ran its full duration.
 - The layer a `backdrop-*` paints on leaves the tree once a transition to no backdrop has ended.

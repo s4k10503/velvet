@@ -568,14 +568,26 @@ namespace Velvet
 
         // What a driven exit in place of an enter starts from. The plan reads a color or a length off the screen only
         // where a transition of it runs, which an enter ahead of its swap has not started and a PopLayout pin's width
-        // and height end, so those are read here.
+        // and height end, so those are read here. translate: the units the exit moves each axis in.
         private static MotionDrawnValues? ShownByEnter(in VariantPlay play, MotionSlotContext? context,
-            IEnumerable<ArbitraryProperty>? colors, IEnumerable<(ArbitraryProperty Property, LengthUnit Unit)>? lengths)
+            (LengthUnit? X, LengthUnit? Y) translate, IEnumerable<ArbitraryProperty>? colors,
+            IEnumerable<(ArbitraryProperty Property, LengthUnit Unit)>? lengths)
         {
             var shown = play.Shown;
             if (shown == null || context == null)
             {
                 return shown;
+            }
+            if (play.Replaced!.Drawn == null)
+            {
+                if (translate.X is { } unitX && context.TryReadShown(ArbitraryProperty.TranslateX, unitX, out var x))
+                {
+                    (shown.TranslateX, shown.TranslateXUnit) = ((x.Value, 0f), unitX);
+                }
+                if (translate.Y is { } unitY && context.TryReadShown(ArbitraryProperty.TranslateY, unitY, out var y))
+                {
+                    (shown.TranslateY, shown.TranslateYUnit) = ((y.Value, 0f), unitY);
+                }
             }
             // A driven enter's own, where it drew any.
             if (shown.Colors == null)
@@ -1329,6 +1341,7 @@ namespace Velvet
             var context = ReadSlotContext(element, fromClasses, toClasses);
             var slots = context ?? MotionSlotContext.ReadImportant(element, fromClasses, toClasses, Context);
             slots.ForExit = isExit;
+            slots.FromRest = play.ReplacesEnter;
             slots.RestingSkew = RestingSkew(element);
             var continued = map.GetValueOrDefault(element);
             var waits = Waits(slots, continued);
@@ -1497,6 +1510,7 @@ namespace Velvet
             // Read as the wait ends, for the element's own classes to be those it has by then. A play that interrupts this
             // one ahead of the pass has put its pose on, which is none of them.
             var pose = Context?.MotionAppliedClasses.GetValueOrDefault(element).VariantClasses ?? Array.Empty<string>();
+            using var themeScope = slots.UseTheme();
             var resting = Array.FindAll(slots.AllResting(), cls => Array.IndexOf(pose, cls) < 0);
             var styled = MotionSlotContext.ReadLanded(element, fromClasses, toClasses, Context, resting);
             (styled.ForExit, styled.RestingSkew) = (slots.ForExit, slots.RestingSkew);
@@ -1653,7 +1667,8 @@ namespace Velvet
             MotionDrawnValues? running)
         {
             var interrupted = play.ReplacesEnter
-                ? ShownByEnter(in play, context, state.Colors?.ConvertAll(c => c.Property),
+                ? ShownByEnter(in play, context, (state.TranslateX?.Unit, state.TranslateY?.Unit),
+                    state.Colors?.ConvertAll(c => c.Property),
                     state.Lengths?.ConvertAll(l => (l.Property, l.Unit)))
                 : running;
             if (interrupted != null)
@@ -1672,7 +1687,8 @@ namespace Velvet
             MotionDrawnValues? running)
         {
             var interrupted = play.ReplacesEnter
-                ? ShownByEnter(in play, context, state.Colors?.ConvertAll(c => c.Property),
+                ? ShownByEnter(in play, context, (state.TranslateX?.Unit, state.TranslateY?.Unit),
+                    state.Colors?.ConvertAll(c => c.Property),
                     state.Lengths?.ConvertAll(l => (l.Property, l.Unit)))
                 : running;
             if (interrupted != null)
@@ -1866,6 +1882,7 @@ namespace Velvet
             var context = ReadSlotContext(element, planFrom, planTo);
             var slots = context ?? MotionSlotContext.ReadImportant(element, planFrom, planTo, Context);
             slots.ForExit = play.IsExit;
+            slots.FromRest = play.ReplacesEnter;
             slots.RestingSkew = RestingSkew(element);
             var waits = Waits(slots, map.GetValueOrDefault(element));
             var paint = Context?.PaintLeases?.Open(element, planFrom, planTo, play.IsExit);
