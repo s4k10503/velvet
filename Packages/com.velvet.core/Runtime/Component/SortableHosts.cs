@@ -26,7 +26,7 @@ namespace Velvet
             var strategy = props.Strategy ?? DndSortingStrategies.Rect;
             var id = props.Id ?? store.Id;
             // A drag under way reads the store, so it takes only what a commit shows.
-            Hooks.UseCommitWrite(store, (props.Items, strategy, id),
+            HookCommitWrite.Use(store, (props.Items, strategy, id),
                 static (store, shown) => (store.Items, store.Strategy, store.Id) = shown);
             var value = new DndSortableContextValue(store, props.Items, strategy, id);
             return V.Provider(DndSortableContextValue.Context, value, children: props.Children ?? Array.Empty<VNode?>());

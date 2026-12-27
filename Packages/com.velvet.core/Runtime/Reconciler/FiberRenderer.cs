@@ -384,7 +384,13 @@ namespace Velvet
                 }
                 // The other half of the mount's refresh (RenderMountedWork): the element a root was mounted into can sit
                 // under another root's has- element, which no walk of that root re-derives as these rows leave.
-                if (fiber.Parent == null) FiberNodePatcher.RestyleTreeAround(fiber.Reconciler!.Context, fiber.MountPoint);
+                if (fiber.Parent == null)
+                {
+                    var context = fiber.Reconciler!.Context;
+                    FiberNodePatcher.RestyleTreeAround(context, fiber.MountPoint);
+                    // No commit follows the pass that takes a root down.
+                    context.RunPendingCompletions();
+                }
             }
 
             FiberOutletScope.Release(fiber);

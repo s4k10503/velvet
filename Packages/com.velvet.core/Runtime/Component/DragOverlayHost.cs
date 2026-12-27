@@ -49,7 +49,7 @@ namespace Velvet
             var children = props.Children ?? Array.Empty<VNode?>();
             var shown = children.Length == 0 && handle.Dropping && retained.Current != null ? retained.Current : children;
             // The children a drop goes on showing are ones a commit showed.
-            Hooks.UseCommitWrite(retained, shown,
+            HookCommitWrite.Use(retained, shown,
                 static (retained, shown) => retained.Set(shown.Length > 0 ? shown : null));
 
             var positionerProps = new FiberElementProps();

@@ -32,8 +32,8 @@ namespace Velvet.Tests
         private static readonly Dictionary<string, Func<int, Dictionary<string, MotionVariant>, VNode>> s_scenes = new()
         {
             ["children behind a spring"] = static (step, poses) => Behind(step, poses, FadingChild()),
-            ["a child mounted behind a spring"] = static (step, poses) => Behind(step, poses, step == 0 ? null
-                : V.Motion(name: "waiting", variants: s_fade, initial: "from", transition: s_tween)),
+            ["a child mounted behind a spring"] = static (step, poses) => Behind(step, poses,
+                step == 0 ? null : FadingChild(), initial: "from"),
             ["a parent behind its children's springs"] = static (step, poses) => V.Motion(
                 name: "waiting", variants: s_fade, animate: Label(step), enterOnMount: false,
                 transition: new StyleTransitionConfig { DurationSec = 0.05f, When = TransitionWhen.AfterChildren },
@@ -109,8 +109,8 @@ namespace Velvet.Tests
 
         private static VNode FadingChild() => V.Motion(name: "waiting", variants: s_fade, transition: s_tween);
 
-        private static VNode Behind(int step, Dictionary<string, MotionVariant> poses, VNode child)
-            => V.Motion(name: "spring", variants: poses, animate: Label(step), enterOnMount: false,
+        private static VNode Behind(int step, Dictionary<string, MotionVariant> poses, VNode child, string initial = null)
+            => V.Motion(name: "spring", variants: poses, initial: initial, animate: Label(step), enterOnMount: false,
                 transition: Spring(TransitionWhen.BeforeChildren), children: new[] { child });
 
         [Component(Compiler = false)]

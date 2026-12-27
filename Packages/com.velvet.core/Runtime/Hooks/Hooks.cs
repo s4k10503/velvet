@@ -43,7 +43,7 @@ namespace Velvet
         /// produce externally visible side effects suppress those during this pass. Always false in player
         /// builds (the diagnostic exists only in the Editor).
         /// </summary>
-        private static bool IsStrictDiagnosticPass(ComponentFiber? fiber)
+        internal static bool IsStrictDiagnosticPass(ComponentFiber? fiber)
         {
 #if UNITY_EDITOR
             return fiber!.IsStrictDiagnosticPass;
@@ -1252,52 +1252,6 @@ namespace Velvet
             UseInsertionEffect(() => WrapDisposable(factory), deps);
         }
 
-        // Hands value to write where the render commits, in an insertion effect of every render: a render that never
-        // commits writes nothing. Allocates nothing past the first render where write captures nothing.
-        internal static void UseCommitWrite<TTarget, T>(TTarget target, T value, Action<TTarget, T> write)
-            where TTarget : class
-        {
-            var fiber = Resolve("UseCommitWrite");
-            var stages = UseRef(static () => new CommitWrite<TTarget, T>()).Current!;
-            var index = fiber.Indices.InsertionEffectHookIndex;
-            var effects = fiber.InsertionEffects;
-            var committed = index < (effects?.Count ?? 0) ? effects![index].EffectFactory : null;
-            var run = IsStrictDiagnosticPass(fiber)
-                ? stages.Unstaged
-                : stages.Stage(committed, target, value, write);
-            UseInsertionEffect(run);
-        }
-
-        // Two stages, so that a render writes the one the committed effect, which may still be pending, does not read.
-        private sealed class CommitWrite<TTarget, T> where TTarget : class
-        {
-            private readonly Slot _first = new();
-            private readonly Slot _second = new();
-
-            public Func<Action?> Unstaged => _first.Run;
-
-            public Func<Action?> Stage(Func<Action?>? committed, TTarget target, T value, Action<TTarget, T> write)
-            {
-                var slot = ReferenceEquals(committed, _first.Run) ? _second : _first;
-                (slot.Target, slot.Value, slot.Write) = (target, value, write);
-                return slot.Run;
-            }
-
-            private sealed class Slot
-            {
-                public readonly Func<Action?> Run;
-                public TTarget Target = null!;
-                public T Value = default!;
-                public Action<TTarget, T> Write = null!;
-
-                public Slot() => Run = () =>
-                {
-                    Write(Target, Value);
-                    return null;
-                };
-            }
-        }
-
         #endregion
 
         #region UseEffect (async)
@@ -1361,7 +1315,7 @@ namespace Velvet
             // The subscribed callback below reads through the ticker, which is what swaps in a commit's closure without
             // re-subscribing (the effect's empty deps never re-run).
             var ticker = UseRef(static () => new FrameTicker()).Current!;
-            UseCommitWrite(ticker, (onFrame, priority), static (ticker, latest) =>
+            HookCommitWrite.Use(ticker, (onFrame, priority), static (ticker, latest) =>
             {
                 ticker.OnFrame = latest.onFrame;
                 ticker.Priority = latest.priority;
@@ -1525,7 +1479,7 @@ namespace Velvet
             // UseFrame writes its callback: a re-render must not leave an earlier render's Restart closing over a stale
             // steps array.
             var latestSteps = UseRef<IReadOnlyList<AnimationSequenceStep>>();
-            UseCommitWrite(walker.Current, (latestSteps, steps, iterations, repeatDelaySec), static (walker, latest) =>
+            HookCommitWrite.Use(walker.Current, (latestSteps, steps, iterations, repeatDelaySec), static (walker, latest) =>
             {
                 latest.latestSteps.Set(latest.steps);
                 // Under the same rule: the walker reads both on its next Advance or reseed.
