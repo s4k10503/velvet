@@ -917,11 +917,12 @@ namespace Velvet.Tests
             Painted.BlankSkew => ("skew-x-[20deg]", "skew-x-[0deg]"),
             Painted.Shadow => ("shadow-[0px_0px_40px_0px_#000000]", ""),
             Painted.BlankShadow => ("shadow-[0px_0px_40px_0px_#000000]", "shadow-none"),
-            Painted.Gradient => ("bg-gradient-to-r from-[#000000] to-[#0000ff]", ""),
+            Painted.Gradient => ("bg-gradient-to-r from-[#ffffff]", ""),
             _ => ("scale-50", "scale-100"),
         };
 
-        // Half a second into its enter, the second child is removed or left alone, and 308 ms later this reads layer.
+        // Half a second into its enter, the second child is removed or left alone, and 308 ms later this reads layer. Left
+        // alone, a layer that is not drawn or did not move in that time reads as an infinity, which no play draws.
         private float AfterHalfAnEnter(Painted layer, bool removed)
         {
             Mount(Toggler);
@@ -929,6 +930,7 @@ namespace Velvet.Tests
             Frame(FrameMs);
             PassSlot(300);
             var element = Second;
+            var reached = Shows(element, layer);
             if (removed)
             {
                 Remove();
@@ -943,7 +945,7 @@ namespace Velvet.Tests
             _mounted.Dispose();
             MotionClock.ReleaseMount();
             _retained = false;
-            return shown;
+            return !removed && (float.IsNaN(shown) || shown == reached) ? float.NegativeInfinity : shown;
         }
 
         [Test]
@@ -954,7 +956,7 @@ namespace Velvet.Tests
             // Arrange
             s_transition = Driven(enter);
             var (hidden, visible) = Travel(layer);
-            s_className = layer == Painted.Gradient ? "bg-gradient-to-r from-[#ff0000] to-[#0000ff]" : null;
+            s_className = layer == Painted.Gradient ? "bg-gradient-to-r to-[#0000ff]" : null;
             s_poses = Poses("opacity-0 " + hidden, "opacity-100 " + visible, "opacity-0", Exit(exit));
             var undisturbed = AfterHalfAnEnter(layer, removed: false);
 
@@ -962,7 +964,7 @@ namespace Velvet.Tests
             var shown = AfterHalfAnEnter(layer, removed: true);
 
             // Assert
-            Assert.That(shown, Is.EqualTo(undisturbed).Within(Math.Abs(undisturbed) * 0.01f));
+            Assert.That(shown, Is.EqualTo(undisturbed).Within(Math.Abs(shown) * 0.01f));
         }
 
         // GREEN_ON_BASE(characterization): the base ends the enter's drive of the width. Drop the GiveUp call ahead of the
