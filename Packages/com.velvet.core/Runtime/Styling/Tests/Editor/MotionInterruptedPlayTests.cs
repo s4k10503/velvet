@@ -1124,8 +1124,7 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.paddingTop, Is.EqualTo(64f * (1f - 0.308f)).Within(1.5f));
         }
 
-        // GREEN_ON_BASE(characterization): the base holds the class whole. Drop HeldPose.Write's body and this reddens:
-        // the value heads for rest.
+        // GREEN_ON_BASE(characterization): the base holds the class whole, this value with it.
         [TestCase(TransitionType.Tween)]
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
