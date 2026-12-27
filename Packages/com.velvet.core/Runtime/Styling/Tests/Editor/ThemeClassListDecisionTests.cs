@@ -91,6 +91,16 @@ namespace Velvet.Tests
             Assert.That(before - records.Count, Is.EqualTo(1));
         }
 
+        [Test]
+        public void Given_AClassNoKeyCouldReach_When_ItsElementIsMounted_Then_TheMountKeepsNoRecordOfIt()
+        {
+            // Act
+            var leaf = Mount("flex");
+
+            // Assert
+            Assert.That(_mounted.Root.Reconciler.Context.ThemedClasses.ContainsKey(leaf), Is.False);
+        }
+
         // The list Decide gives classNames under the mount's scope.
         private string[] Decided(string classNames)
             => StyleThemeTokens.Decide(_mounted.Root.Reconciler.Context, ((ElementNode)V.Div(className: classNames)).ClassNames);

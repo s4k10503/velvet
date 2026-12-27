@@ -21,21 +21,6 @@ namespace Velvet.Tests
             => (T)Delegate.CreateDelegate(typeof(T),
                 typeof(FiberNodePatcher).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static));
 
-        // Whether TrackThemed, run on a patcher of a mount, leaves the element tracked.
-        private bool TrackedAfterTracking(string className)
-        {
-            var element = new VisualElement();
-            using var mounted = V.Mount(new VisualElement(), V.Div());
-            var context = mounted.Root.Reconciler.Context;
-            var track = (Action<VisualElement, string[]>)Delegate.CreateDelegate(typeof(Action<VisualElement, string[]>),
-                new FiberNodePatcher(context),
-                typeof(FiberNodePatcher).GetMethod("TrackThemed", BindingFlags.NonPublic | BindingFlags.Instance));
-            track(element, new[] { className });
-            var table = typeof(ReconcilerContext).GetProperty("ThemedClasses", BindingFlags.NonPublic | BindingFlags.Instance)
-                .GetValue(context);
-            return (bool)table.GetType().GetMethod("ContainsKey").Invoke(table, new object[] { element });
-        }
-
         // GREEN_ON_BASE(characterization): the base reads a clip followed by a class of another family as wanting the clip.
         [Test]
         public void Given_AClipFollowedByAClassOfAnotherFamily_When_Extracted_Then_TheClipIsWanted()
@@ -138,20 +123,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(may, Is.EqualTo(expected));
-        }
-
-        [TestCase("p-4", true)]
-        [TestCase("bg-brandtest", true)]
-        [TestCase("!bg-brandtest", true)]
-        [TestCase("flex", false)]
-        public void Given_AClassOutsideAnyThemeScope_When_TheElementIsTrackedForThemeClasses_Then_ItIsTrackedAsBelow(
-            string cls, bool expected)
-        {
-            // Act
-            var tracked = TrackedAfterTracking(cls);
-
-            // Assert
-            Assert.That(tracked, Is.EqualTo(expected));
         }
 
         // GREEN_ON_BASE(characterization): the base reads a custom-property reader with no variant layer as a gate payload.
