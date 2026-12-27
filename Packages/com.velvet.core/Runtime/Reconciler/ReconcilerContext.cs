@@ -1745,6 +1745,13 @@ namespace Velvet
         // cleanup / reconciler dispose through that mechanism.
         public ElementSideTable<MotionAppliedClassSet> MotionAppliedClasses { get; } = new();
 
+        // The theme names this mount's sheets declare (StyleThemeTokens), null before the first reading.
+        internal StyleThemeTokens.Scope? ThemeScope { get; set; }
+
+        // The class list last written to each element holding a class a theme variable can reach. A pure side-table,
+        // enrolled in _pureElementSideTables.
+        internal ElementSideTable<StyleThemeTokens.ThemedClassList> ThemedClasses { get; } = new();
+
         // Per-Motion-element hold on a pending tween swap's inline-resolved tokens (see MotionHeldInline). A
         // pure side-table, enrolled in _pureElementSideTables.
         public ElementSideTable<MotionHeldInline> MotionHeldInline { get; } = new();
@@ -4563,6 +4570,7 @@ namespace Velvet
             _pureElementSideTables.Enroll(SupportsVariants);
             _pureElementSideTables.Enroll(CustomPropertyClasses);
             _pureElementSideTables.Enroll(MotionAppliedClasses);
+            _pureElementSideTables.Enroll(ThemedClasses);
             _pureElementSideTables.Enroll(MotionHeldInline);
             _pureElementSideTables.Enroll(MotionInlineExits);
             _pureElementSideTables.Enroll(MotionChildLabel);

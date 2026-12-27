@@ -111,6 +111,11 @@ namespace Velvet
         private static bool TryParseSlashLeading(string suffix, out LeadingValue lineHeight)
         {
             lineHeight = default;
+            // leading-px is a utility of its own rather than a value of the scale the slash reads.
+            if (suffix == "px")
+            {
+                return false;
+            }
             if (StyleThemeClass.SlashLeading(suffix, out var cleared) is not { } themed)
             {
                 return !cleared && StyleTextEffectClass.TryParseLeading("leading-" + suffix, out lineHeight);

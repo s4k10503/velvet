@@ -121,7 +121,7 @@ namespace Velvet
         private static string[]? s_lastTokens;
         private static int[] s_lastOrdinals = Array.Empty<int>();
         private static int[]? s_lastGenerals;
-        private static (StyleThemeTokens.Scope? Scope, int Version) s_lastTheme;
+        private static StyleThemeTokens.Scope? s_lastTheme;
 
         // The place of classNames[index] in Tailwind's order among the tokens of classNames (see OrdinalsOf).
         public static int OrdinalOf(string[] classNames, int index)
@@ -162,7 +162,7 @@ namespace Velvet
 
         private static void Order(string[] classNames)
         {
-            var theme = StyleThemeTokens.Current is { } scope ? (scope, scope.Version) : s_lastTheme;
+            var theme = StyleThemeTokens.Current ?? s_lastTheme;
             if (ReferenceEquals(classNames, s_lastNames) && SameTokens(classNames, s_lastTokens!) && theme == s_lastTheme)
             {
                 return;
@@ -170,7 +170,7 @@ namespace Velvet
             s_lastOrdinals = OrdinalsOf(classNames, out s_lastGenerals);
             s_lastNames = classNames;
             s_lastTokens = (string[])classNames.Clone();
-            s_lastTheme = StyleThemeTokens.Current == null ? default : theme;
+            s_lastTheme = StyleThemeTokens.Current;
         }
 
         private static bool SameTokens(string[] a, string[] z)

@@ -91,6 +91,23 @@ namespace Velvet
             return list.ToArray();
         }
 
+        // Whether a project variable of this name, without the dashes in front, can change what a class means.
+        internal static bool IsClassVariable(string name)
+        {
+            if (name == "spacing" || Array.Exists(s_families, family => name.StartsWith(family.Namespace, StringComparison.Ordinal)))
+            {
+                return true;
+            }
+            foreach (var ns in s_builtIns.Keys)
+            {
+                if (name.StartsWith(ns, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         // The first segment of every family prefix, so a class like `flex` or `hidden` is turned away without a lookup.
         // An array rather than a set: IsHead compares a span of the class against each, where a set would need the
         // segment cut out as a string first.
@@ -146,24 +163,45 @@ namespace Velvet
         // removes, which the custom-property pass owns rather than the class list.
         internal static bool OwnsPlainToken(string core) => Normalize(core) != null || IsClearedBundled(core);
 
-        // Whether the class is one a theme variable makes, or one with the shape of such a class that nothing else
-        // gives a meaning to (so a sheet declaring its variable later would make it one). The utility after the last
-        // variant is cut out only once IsFamilyShaped passes it, so a class it turns away allocates nothing
-        // (ClassReadAllocationTests).
-        internal static bool MayBecomeThemeClass(string core)
+        // The classes of written that stand in next too and mean the same in both scopes; written itself where all do.
+        internal static string[] KeptAcross(string[] written, string[] next, StyleThemeTokens.Scope a, StyleThemeTokens.Scope z)
         {
-            var start = core.LastIndexOf(':') + 1;
-            if (core.IndexOf('[') >= 0 || !IsFamilyShaped(core, start))
+            var kept = Array.FindAll(written, token => Array.IndexOf(next, token) >= 0 && ReadsAlike(token, a, z));
+            return kept.Length == written.Length ? written : kept;
+        }
+
+        private static bool ReadsAlike(string token, StyleThemeTokens.Scope a, StyleThemeTokens.Scope z)
+        {
+            if (!MayBeFamilyShapedAsWritten(token))
             {
-                return false;
+                return true;
             }
-            var utility = start == 0 ? core : core.Substring(start);
-            return IsRead(utility) || !StyleUtilityProperties.TryGet(utility, out _);
+            var core = StyleArbitraryValueResolver.StripImportant(token, out _);
+            core = core.Substring(StyleSpacingPrecedence.VariantsLength(core));
+            return Read(core, a) == Read(core, z) && IsClearedBundled(core, a) == IsClearedBundled(core, z);
         }
 
         // The scale names Tailwind and the bundled sheets give a namespace by default, which its `initial` removes.
         internal static bool IsBuiltInName(string ns, string name)
             => s_builtIns.TryGetValue(ns, out var names) && names.Contains(name);
+
+        // Names whose utilities Tailwind writes with no theme variable, which a namespace's `initial` therefore leaves.
+        // Fixed ones ignore a variable of their name; the others read it first.
+        internal static bool IsStaticName(string ns, string name)
+            => IsFixedName(ns, name) || ns switch
+            {
+                "leading-" or "blur-" or "animate-" => name == "none",
+                "radius-" => name is "none" or "full",
+                "aspect-" => name is "auto" or "square",
+                _ => false,
+            };
+
+        private static bool IsFixedName(string ns, string name) => ns switch
+        {
+            "color-" => name is "transparent" or "current" or "inherit",
+            "shadow-" or "inset-shadow-" or "drop-shadow-" => name == "none",
+            _ => false,
+        };
 
         private static readonly Dictionary<string, HashSet<string>> s_builtIns = new(StringComparer.Ordinal)
         {
@@ -197,11 +235,7 @@ namespace Velvet
         internal static string? General(string core) => Read(core).General;
 
         // Whether a theme variable makes the class write something, in place of its rule or beside it.
-        internal static bool IsRead(string core)
-        {
-            var (utility, general) = Read(core);
-            return utility != null || general != null;
-        }
+        internal static bool IsRead(string core) => Read(core) != (null, null);
 
         // Puts into replaced the gate tokens of classNames whose default meaning the theme replaced or removed. A text
         // size it declares is not one: the line height paired with it is read off the class.
@@ -223,9 +257,11 @@ namespace Velvet
         }
 
         private static (string? Utility, string? General) Read(string core)
+            => StyleThemeTokens.Current is { } scope ? Read(core, scope) : (null, null);
+
+        private static (string? Utility, string? General) Read(string core, StyleThemeTokens.Scope scope)
         {
-            if (core.Length < 3 || core.IndexOf('[') >= 0 || core.IndexOf('(') >= 0
-                || StyleThemeTokens.Current is not { } scope)
+            if (core.Length < 3 || core.IndexOf('[') >= 0 || core.IndexOf('(') >= 0)
             {
                 return (null, null);
             }
@@ -300,7 +336,9 @@ namespace Velvet
             var slash = rest.IndexOf('/');
             var name = slash < 0 ? rest : rest.Substring(0, slash);
             return !scope.ClearsBundled(family.Namespace, name)
-                && (scope.Bundled.Contains("--" + family.Namespace + name) || IsBuiltInName(family.Namespace, name));
+                && (scope.Bundled.Contains("--" + family.Namespace + name) || IsBuiltInName(family.Namespace, name))
+                // leading-none asks --spacing-none before it falls back to 1.
+                && (family.Namespace != "leading-" || name != "none");
         }
 
         // `rounded-t`, whose rule reads the default radius, as the bracketed utility a project's `--radius-t` comes ahead of.
@@ -351,6 +389,7 @@ namespace Velvet
         private static bool HasRule(string core)
         {
             if (StyleUtilityProperties.TryGet(core, out _) || Array.IndexOf(s_painted, core) >= 0
+                || (core.StartsWith("bg-", StringComparison.Ordinal) && StyleGradientClass.IsGradientClass(core))
                 || StyleArbitraryValueResolver.TryParseLayerQuietly(core, out _))
             {
                 return true;
@@ -417,7 +456,7 @@ namespace Velvet
             var name = slash < 0 ? rest : rest.Substring(0, slash);
             // A colour takes an opacity modifier, and a font size a line height (text-lg/7).
             if (name.Length == 0 || !IsName(name) || (slash >= 0 && family.Namespace != "color-" && family.Namespace != "text-")
-                || scope.ClearsBundled(family.Namespace, name))
+                || IsFixedName(family.Namespace, name) || scope.ClearsBundled(family.Namespace, name))
             {
                 return false;
             }
@@ -498,12 +537,13 @@ namespace Velvet
                 rewritten = sign + family.Prefix + "[" + hint + Px(named) + "]";
                 return true;
             }
-            if (keyed || !scope.Project.Contains("--spacing") || scope.Project.Contains(property) || !IsMultiple(name)
+            if (keyed || !scope.Project.Contains("--spacing") || scope.Project.Contains(property)
+                || CountOf(name) is not { } count
                 || (Array.IndexOf(s_containerPrefixes, family.Prefix) >= 0 && scope.Project.Contains("--container-" + name)))
             {
                 return false;
             }
-            rewritten = sign + family.Prefix + "[" + hint + Multiple(scope, name) + "]";
+            rewritten = sign + family.Prefix + "[" + hint + Multiple(scope, count) + "]";
             return true;
         }
 
@@ -526,14 +566,14 @@ namespace Velvet
             {
                 return Normalize(leading);
             }
-            if (!IsMultiple(suffix))
+            if (CountOf(suffix) is not { } count)
             {
                 cleared = scope.ClearsBundled("leading-", suffix);
                 return null;
             }
             if (scope.Project.Contains("--spacing"))
             {
-                return "leading-[length:" + Multiple(scope, suffix) + "]";
+                return "leading-[length:" + Multiple(scope, count) + "]";
             }
             cleared = scope.Cleared.Contains("all-");
             return null;
@@ -545,11 +585,19 @@ namespace Velvet
             => double.TryParse(name, System.Globalization.NumberStyles.AllowDecimalPoint,
                 System.Globalization.CultureInfo.InvariantCulture, out _);
 
+        // The count of --spacing units a spacing name gives, null for one that gives none: a multiple of 0.25, or a step
+        // the bundled sheets spell with a dash (`0-5` for 0.5).
+        private static string? CountOf(string name)
+            => name != "px" && StyleArbitraryValueResolver.TryGetSpacingPx(name, out _) ? name.Replace('-', '.') : null;
+
         // Whether the class is a utility the bundled sheets or Velvet give a name in a namespace a project sheet set to
         // initial and declares no token for, which that namespace's `initial` removes.
         internal static bool IsClearedBundled(string core)
+            => StyleThemeTokens.Current is { } scope && IsClearedBundled(core, scope);
+
+        private static bool IsClearedBundled(string core, StyleThemeTokens.Scope scope)
         {
-            if (StyleThemeTokens.Current is not { } scope || scope.Cleared.Count == 0 || core.Length < 3 || core.IndexOf('[') >= 0)
+            if (scope.Cleared.Count == 0 || core.Length < 3 || core.IndexOf('[') >= 0)
             {
                 return false;
             }
@@ -572,11 +620,11 @@ namespace Velvet
             return false;
         }
 
-        // `--*: initial` removes the multiplier and the bundled numeric scale with it, unless the project declares
+        // `--*: initial` removes the multiplier and the bundled numeric steps with it, unless the project declares
         // --spacing itself.
         private static bool ClearsNumericSpacing(StyleThemeTokens.Scope scope, string name)
             => scope.Cleared.Contains("all-") && !scope.Project.Contains("--spacing") && !scope.Project.Contains("--spacing-" + name)
-                && (IsMultiple(name) || name == "px");
+                && CountOf(name) != null;
 
         private static bool IsName(string name)
         {

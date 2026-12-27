@@ -171,16 +171,17 @@ namespace Velvet
             _patcher.Appliers.ApplyGestureManipulator(element, elementNode.WhileHoverClass, elementNode.WhileTapClass, elementNode.WhileFocusClass);
             _patcher.Appliers.ExpectDragGates(element, elementNode.Props);
             _patcher.ApplyVariantManipulators(element, elementNode.ClassNames);
+            var classNames = _patcher.WrittenClasses(element, elementNode.ClassNames);
             // After ApplyVariantManipulators (which registers the data-/aria- variant rules): seed the
             // attribute store from the props and evaluate, so a data-[..]/aria-[..] variant lights from
             // the element's carried attribute values at mount.
             _patcher.ApplyAttributes(element, elementNode.Props);
-            _patcher.ApplyFontLayerOnCreate(element, elementNode.ClassNames);
+            _patcher.ApplyFontLayerOnCreate(element, classNames);
             // After ReconcileChildren so the gap / divide manipulators see the final child list.
             // [&>*]: runs before gap / divide / grid so those win a shared child edge (see
             // ApplyPostChildrenClassPasses for the same ordering on the patch path).
-            _patcher.ApplyChildVariantManipulator(element, elementNode.ClassNames);
-            _patcher.ApplyLayoutManipulators(element, elementNode.ClassNames);
+            _patcher.ApplyChildVariantManipulator(element, classNames);
+            _patcher.ApplyLayoutManipulators(element, classNames);
             // Same post-children timing: structural variants (first:/last:/odd:/…) need the placed children.
             _patcher.ApplyStructuralVariants(element);
             // has-[.class]: (element as subject) likewise needs the placed children to scan.
@@ -190,7 +191,7 @@ namespace Velvet
             _patcher.ApplyHasVariantManipulators(element);
             // text-transform / -decoration cascade: after children are placed so it can reach descendant
             // text leaves, and after the element's own text is set so it transforms the final value.
-            _patcher.ApplyTextEffectsOnCreate(element, elementNode.ClassNames);
+            _patcher.ApplyTextEffectsOnCreate(element, classNames);
 
             // The paint layers read a class source that also carries what the passes above have already
             // written onto the live class list, so a payload ALREADY LIT at this point paints from the
@@ -200,7 +201,7 @@ namespace Velvet
             // supports- — and not dark: or md:, which are still off while the element is detached and
             // arrive later through attach.
             _ctx.ExpectPlayGates(element, null);
-            var paintClasses = _patcher.ResolveVariantClassesOnCreate(element, elementNode.ClassNames);
+            var paintClasses = _patcher.ResolveVariantClassesOnCreate(element, classNames);
             // Skew is wrapper-less (the element's own inline rotate and scale), so it attaches before — and
             // composes with — any wrap layer below, including a user wrapElement.
             _patcher.Appliers.ApplySkewOnCreate(element, paintClasses);
@@ -231,7 +232,7 @@ namespace Velvet
             // backdrop-*: an immediate-mode sibling placed before this element (BackdropFilterLayer), placed at the
             // drain as the ring band is.
             _patcher.Appliers.ApplyBackdropOnCreate(element, paintClasses);
-            ApplyOptionalCreateBindings(element, elementNode.Props, elementNode.ClassNames);
+            ApplyOptionalCreateBindings(element, elementNode.Props, classNames);
 
             VisualElement outer;
             if (elementNode.WrapElement != null)
@@ -264,7 +265,7 @@ namespace Velvet
                 // masking container. It is the only remaining structural wrapper — the shadow and ring
                 // layers are wrapper-less and attached above, and both self-suppress on an active clip
                 // (CSS clip-path clips a box-shadow and an outline alike).
-                outer = _patcher.Appliers.ApplyClipPathOnCreate(element, elementNode.ClassNames);
+                outer = _patcher.Appliers.ApplyClipPathOnCreate(element, classNames);
             }
 
             // Stacking: the OUTERMOST element is what relocates — a clip-path-*/wrapElement wrapper is what
@@ -348,19 +349,20 @@ namespace Velvet
             _patcher.Appliers.ApplyGestureManipulator(element, motionNode.WhileHoverClass, motionNode.WhileTapClass, motionNode.WhileFocusClass);
             _patcher.Appliers.ExpectDragGates(element, motionNode.Props);
             _patcher.ApplyVariantManipulators(element, writtenClasses);
+            var classNames = _patcher.WrittenClasses(element, writtenClasses);
             _patcher.ApplyAttributes(element, motionNode.Props);
-            ApplyOptionalCreateBindings(element, motionNode.Props, writtenClasses);
-            _patcher.ApplyFontLayerOnCreate(element, writtenClasses);
-            _patcher.ApplyChildVariantManipulator(element, writtenClasses);
-            _patcher.ApplyLayoutManipulators(element, writtenClasses);
+            ApplyOptionalCreateBindings(element, motionNode.Props, classNames);
+            _patcher.ApplyFontLayerOnCreate(element, classNames);
+            _patcher.ApplyChildVariantManipulator(element, classNames);
+            _patcher.ApplyLayoutManipulators(element, classNames);
             _patcher.ApplyStructuralVariants(element);
             _patcher.ApplyHasClassVariants(element);
             _patcher.ApplyHasVariantManipulators(element);
-            _patcher.ApplyTextEffectsOnCreate(element, writtenClasses);
+            _patcher.ApplyTextEffectsOnCreate(element, classNames);
             // The element path's sequence, from the same composed source. The shadow and the ring take their
             // patch-time entries rather than ApplyShadowOnCreate / ApplyRingOnCreate.
             _ctx.ExpectPlayGates(element, motionNode);
-            var motionPaintClasses = _patcher.ResolveVariantClassesOnCreate(element, writtenClasses);
+            var motionPaintClasses = _patcher.ResolveVariantClassesOnCreate(element, classNames);
             _patcher.Appliers.ApplySkewOnCreate(element, motionPaintClasses);
             _patcher.Appliers.ApplyGradientOnCreate(element, motionPaintClasses);
             _patcher.Appliers.ApplyAnimateOnCreate(element, motionPaintClasses);
@@ -369,7 +371,7 @@ namespace Velvet
             _patcher.Appliers.ApplyEaseCurveOnCreate(element, motionPaintClasses);
             // A clip-path-* class wraps the element in the stencil container, as an element's does; the shadow and the
             // ring then stand down for the clip.
-            var motionOuter = _patcher.Appliers.ApplyClipPathOnCreate(element, writtenClasses);
+            var motionOuter = _patcher.Appliers.ApplyClipPathOnCreate(element, classNames);
             var clipActive = !ReferenceEquals(motionOuter, element);
             _patcher.Appliers.ApplyShadowOnPatch(element, motionPaintClasses, clipActive);
             _patcher.Appliers.ApplyBorderStyleOnCreate(element, motionPaintClasses);
@@ -644,7 +646,7 @@ namespace Velvet
             // ScrollView's direct children are the height spacer + absolutely-positioned visible
             // container, not the list items, so gap-* would have nothing meaningful to space.
             _patcher.ApplyVariantManipulators(scrollView, virtualListNode.ClassNames);
-            _patcher.ApplyFontLayerOnCreate(scrollView, virtualListNode.ClassNames);
+            _patcher.ApplyFontLayerOnCreate(scrollView, _patcher.WrittenClasses(scrollView, virtualListNode.ClassNames));
             return scrollView;
         }
 

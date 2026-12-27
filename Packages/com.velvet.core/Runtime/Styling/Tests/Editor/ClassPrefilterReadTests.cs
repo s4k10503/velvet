@@ -17,30 +17,23 @@ namespace Velvet.Tests
     {
         private delegate string[] ExtractVariant(string[] classNames, StyleVariantKind kind, out int[] declarations);
 
-        private Reconciler _reconciler;
-
-        [SetUp]
-        public void SetUp() => _reconciler = new Reconciler();
-
-        [TearDown]
-        public void TearDown() => _reconciler.Dispose();
-
         private static T Patcher<T>(string name) where T : Delegate
             => (T)Delegate.CreateDelegate(typeof(T),
                 typeof(FiberNodePatcher).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static));
 
-        // Whether TrackThemed, run on a patcher of this fixture's reconciler, leaves the element tracked.
+        // Whether TrackThemed, run on a patcher of a mount, leaves the element tracked.
         private bool TrackedAfterTracking(string className)
         {
             var element = new VisualElement();
+            using var mounted = V.Mount(new VisualElement(), V.Div());
+            var context = mounted.Root.Reconciler.Context;
             var track = (Action<VisualElement, string[]>)Delegate.CreateDelegate(typeof(Action<VisualElement, string[]>),
-                new FiberNodePatcher(_reconciler.Context),
+                new FiberNodePatcher(context),
                 typeof(FiberNodePatcher).GetMethod("TrackThemed", BindingFlags.NonPublic | BindingFlags.Instance));
             track(element, new[] { className });
-            var table = typeof(StyleThemeTokens).GetField("s_trackedBy", BindingFlags.NonPublic | BindingFlags.Static)
-                .GetValue(null);
-            var args = new object[] { element, null };
-            return (bool)table.GetType().GetMethod("TryGetValue").Invoke(table, args);
+            var table = typeof(ReconcilerContext).GetProperty("ThemedClasses", BindingFlags.NonPublic | BindingFlags.Instance)
+                .GetValue(context);
+            return (bool)table.GetType().GetMethod("ContainsKey").Invoke(table, new object[] { element });
         }
 
         // GREEN_ON_BASE(characterization): the base reads a clip followed by a class of another family as wanting the clip.
@@ -147,7 +140,7 @@ namespace Velvet.Tests
             Assert.That(may, Is.EqualTo(expected));
         }
 
-        // GREEN_ON_BASE(characterization): the base tracks a class shaped like one a theme variable makes, important or not, and not flex.
+        [TestCase("p-4", true)]
         [TestCase("bg-brandtest", true)]
         [TestCase("!bg-brandtest", true)]
         [TestCase("flex", false)]

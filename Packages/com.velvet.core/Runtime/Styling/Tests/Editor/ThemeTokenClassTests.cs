@@ -32,10 +32,6 @@ namespace Velvet.Tests
             });
         }
 
-        private static object PrivateStatic(string field)
-            => typeof(StyleThemeTokens).GetField(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
-                .GetValue(null);
-
         private void Attach(string path)
             => _window.rootVisualElement.styleSheets.Add(UnityEditor.AssetDatabase.LoadAssetAtPath<StyleSheet>(path));
 
@@ -982,47 +978,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(context.CustomPropertyClasses.ContainsKey(leaf), Is.False);
-        }
-
-        [Test]
-        public void Given_ATrackedElementCleanedUp_When_ItsTrackingIsAsked_Then_NoContextHoldsIt()
-        {
-            // Arrange
-            AttachSheets(false);
-            var leaf = Mount("bg-brandtest");
-            var table = PrivateStatic("s_trackedBy");
-            var args = new object[] { leaf, null };
-
-            // Act
-            StyleArbitraryValueResolver.ClearAll(leaf);
-            var tracked = (bool)table.GetType().GetMethod("TryGetValue").Invoke(table, args);
-
-            // Assert
-            Assert.That(tracked, Is.False);
-        }
-
-        [Test]
-        public void Given_AnElementTrackedAndUntrackedRepeatedly_When_TheTrackedListIsCounted_Then_ItHoldsItOnce()
-        {
-            // Arrange
-            AttachSheets(false);
-            var leaf = Mount("flex");
-            var context = _mounted.Root.Reconciler.Context;
-
-            // Act
-            for (var i = 0; i < 5; i++)
-            {
-                StyleThemeTokens.Track(context, leaf, new[] { "p-13" });
-                StyleThemeTokens.Untrack(leaf);
-            }
-            StyleThemeTokens.Track(context, leaf, new[] { "p-13" });
-            var table = PrivateStatic("s_themed");
-            var args = new object[] { context, null };
-            table.GetType().GetMethod("TryGetValue").Invoke(table, args);
-            var elements = (System.Collections.ICollection)args[1].GetType().GetField("Elements").GetValue(args[1]);
-
-            // Assert
-            Assert.That(elements.Count, Is.EqualTo(1));
         }
 
         [Test]

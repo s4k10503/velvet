@@ -141,7 +141,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(VisualElement),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = WithAttributes(props, data, aria),
                 Styles = styles,
                 Children = children ?? EmptyChildren,
@@ -166,7 +166,7 @@ namespace Velvet
             new ElementNode
             {
                 ElementType = typeof(VisualElement),
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Children = children == null || children.Length == 0 ? EmptyChildren : children,
                 Events = EmptyEvents,
             };
@@ -180,7 +180,7 @@ namespace Velvet
         /// <param name="children">Child VNodes; pass zero or more positionals or expand an existing array.</param>
         /// <returns>The created <see cref="ElementNode"/>.</returns>
         public static ElementNode Div(string className, FiberEventBinding[] events, params VNode?[] children) =>
-            Shorthand(typeof(VisualElement), ParseClassNames(className), children, events);
+            Shorthand(typeof(VisualElement), NodeClassNames(className), children, events);
 
         /// <summary>
         /// Creates an element backed by a custom <see cref="VisualElement"/> subclass <typeparamref name="T"/>,
@@ -318,7 +318,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(ScrollView),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = props,
                 Children = children ?? EmptyChildren,
                 Events = events ?? EmptyEvents,
@@ -343,7 +343,7 @@ namespace Velvet
             new ElementNode
             {
                 ElementType = typeof(ScrollView),
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Children = children == null || children.Length == 0 ? EmptyChildren : children,
                 Events = EmptyEvents,
             };
@@ -357,7 +357,7 @@ namespace Velvet
         /// <param name="children">Child VNodes; pass zero or more positionals or expand an existing array.</param>
         /// <returns>The created <see cref="ElementNode"/>.</returns>
         public static ElementNode ScrollView(string className, FiberEventBinding[] events, params VNode?[] children) =>
-            Shorthand(typeof(ScrollView), ParseClassNames(className), children, events);
+            Shorthand(typeof(ScrollView), NodeClassNames(className), children, events);
 
         /// <summary>
         /// Creates a Button.
@@ -420,7 +420,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(Button),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = props,
                 Styles = styles,
                 Children = children ?? EmptyChildren,
@@ -446,7 +446,7 @@ namespace Velvet
             new ElementNode
             {
                 ElementType = typeof(Button),
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Children = children == null || children.Length == 0 ? EmptyChildren : children,
                 Events = EmptyEvents,
             };
@@ -460,7 +460,7 @@ namespace Velvet
         /// <param name="children">Child VNodes; pass zero or more positionals or expand an existing array.</param>
         /// <returns>The created <see cref="ElementNode"/>.</returns>
         public static ElementNode Button(string className, FiberEventBinding[] events, params VNode?[] children) =>
-            Shorthand(typeof(Button), ParseClassNames(className), children, events);
+            Shorthand(typeof(Button), NodeClassNames(className), children, events);
 
         /// <summary>
         /// Creates a Label.
@@ -504,7 +504,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(Label),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = props,
                 Children = EmptyChildren,
                 Events = events ?? EmptyEvents,
@@ -593,7 +593,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(Slider),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = props,
                 Children = EmptyChildren,
                 Events = bindings,
@@ -680,7 +680,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(SliderInt),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = props,
                 Children = EmptyChildren,
                 Events = bindings,
@@ -752,7 +752,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(Toggle),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = props,
                 Children = EmptyChildren,
                 Events = bindings,
@@ -909,7 +909,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(Image),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = WithAttributes(null, data, aria),
                 Styles = styles,
                 Children = EmptyChildren,
@@ -975,7 +975,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(SceneViewElement),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = WithAttributes(props, data, aria),
                 Styles = styles,
                 Children = EmptyChildren,
@@ -1046,7 +1046,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(ParticlesElement),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = WithAttributes(props, data, aria),
                 Styles = styles,
                 Children = EmptyChildren,
@@ -1215,7 +1215,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(ListView),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = props,
                 Styles = styles,
                 Children = EmptyChildren,
@@ -1279,7 +1279,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(RadioButton),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = props,
                 Children = EmptyChildren,
                 Events = bindings,
@@ -1345,7 +1345,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(RadioButtonGroup),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = props,
                 Children = EmptyChildren,
                 Events = bindings,
@@ -2176,20 +2176,12 @@ namespace Velvet
             VNode.RequireKey(key);
             var anchored = new AnchoredSettings(target, camera, offset ?? Vector2.zero, hideWhenBehindCamera,
                 occlude, occludeLayerMask, distanceFactor);
-            var classNames = ParseClassNames(className);
+            var classNames = NodeClassNames(className);
             var outerClasses = EmptyClassNames;
             var innerClasses = classNames;
             if (StyleZIndexClass.HasZIndexClass(classNames))
             {
-                var stacking = new List<string>();
-                var rest = new List<string>();
-                foreach (var cls in classNames)
-                {
-                    var bucket = StyleZIndexClass.IsZIndexClass(cls) ? stacking : rest;
-                    bucket.Add(cls);
-                }
-                outerClasses = stacking.ToArray();
-                innerClasses = rest.ToArray();
+                (outerClasses, innerClasses) = StyleClassOrigin.SplitStacking(classNames);
             }
             var wrapperProps = new FiberElementProps();
             wrapperProps.Anchored = anchored;
@@ -2350,7 +2342,7 @@ namespace Velvet
             {
                 ElementType = typeof(VisualElement),
                 Name = scope.Name,
-                ClassNames = ParseClassNames(scope.ClassName),
+                ClassNames = NodeClassNames(scope.ClassName),
                 Props = mergedProps,
                 Styles = scope.Styles,
                 Children = scope.Children ?? EmptyChildren,
@@ -2416,7 +2408,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(VisualElement),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = mergedProps,
                 Styles = styles,
                 Children = children ?? EmptyChildren,
@@ -2470,7 +2462,7 @@ namespace Velvet
                 Key = key,
                 ElementType = typeof(VisualElement),
                 Name = name,
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Props = mergedProps,
                 Styles = styles,
                 Children = children ?? EmptyChildren,
@@ -2820,7 +2812,7 @@ namespace Velvet
                 Name = name,
                 ClassNames = elementType != null && StyleInputBoxSurface.IsControlType(elementType)
                     ? ParseFieldClassNames(className)
-                    : ParseClassNames(className),
+                    : NodeClassNames(className),
                 Transition = resolvedTransition,
                 TransitionDefaulted = transition == null && duration == null && easing == null && delay == null,
                 CallSiteTiming = transition == null && (duration != null || easing != null || delay != null)
@@ -2968,7 +2960,7 @@ namespace Velvet
                 renderer: obj => renderer((T)obj!),
                 overscan: overscan)
             {
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Name = name,
                 Key = key,
                 ListRef = listRef,
@@ -3044,7 +3036,7 @@ namespace Velvet
                 renderer: obj => renderer((T)obj!),
                 overscan: overscan)
             {
-                ClassNames = ParseClassNames(className),
+                ClassNames = NodeClassNames(className),
                 Name = name,
                 Key = key,
                 ListRef = listRef,
@@ -3376,18 +3368,24 @@ namespace Velvet
         /// </summary>
         // The field factories' class list: the surface utilities are sent to the input box (StyleInputBoxSurface).
         private static string[] ParseFieldClassNames(string? classNames)
-            => StyleInputBoxSurface.Route(ParseClassNames(classNames));
+            => StyleInputBoxSurface.Route(NodeClassNames(classNames));
 
         private static string[] ParseCustomClassNames<T>(string? classNames)
-            => FieldControl<T>.IsField ? ParseFieldClassNames(classNames) : ParseClassNames(classNames);
+            => FieldControl<T>.IsField ? ParseFieldClassNames(classNames) : NodeClassNames(classNames);
 
         private static class FieldControl<T>
         {
             internal static readonly bool IsField = StyleInputBoxSurface.IsControlType(typeof(T));
         }
 
-        internal static string[] ParseClassNames(string? classNames)
+        // What a factory hands its node: a render's output outlives the theme it ran under, so the reconciler decides
+        // (StyleThemeTokens.Decide).
+        private static string[] NodeClassNames(string? classNames)
             => string.IsNullOrEmpty(classNames) ? EmptyClassNames : s_classNameCache.Parse(classNames);
+
+        /// <summary>The class list of <paramref name="classNames"/> under the theme scope in progress.</summary>
+        internal static string[] ParseClassNames(string? classNames)
+            => StyleThemeTokens.Decide(NodeClassNames(classNames));
 
         /// <summary>
         /// Allocation-free wrapper that adapts an <see cref="IReadOnlyList{T}"/> to a list of nullable

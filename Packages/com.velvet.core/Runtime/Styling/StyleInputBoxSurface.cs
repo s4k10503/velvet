@@ -65,12 +65,41 @@ namespace Velvet
             {
                 return cached;
             }
-            var result = RouteUncached(classNames);
+            // Shared by every mount, so read under none's theme. Disposed by name: `using` dispatches through the
+            // interface, which ClassNameParseCache says why no factory may reach.
+            var theme = StyleThemeTokens.UseNone();
+            string[] result;
+            try
+            {
+                result = RouteUncached(classNames);
+            }
+            finally
+            {
+                theme.Dispose();
+            }
             if (!ReferenceEquals(result, classNames))
             {
                 s_routed.AddOrUpdate(classNames, result);
+                StyleClassOrigin.Record(result, classNames, s_route);
             }
             return result;
+        }
+
+        private static readonly Func<string[], string[]> s_route = RouteUncached;
+
+        // Route under the theme scope in progress, which can make a class a surface utility or a variant.
+        public static string[] RouteThemed(string[] classNames)
+        {
+            if (StyleThemeTokens.Current is not { DecidesClasses: true } scope)
+            {
+                return Route(classNames);
+            }
+            if (!scope.Routed.TryGetValue(classNames, out var routed))
+            {
+                routed = RouteUncached(classNames);
+                scope.Routed.Add(classNames, routed);
+            }
+            return routed;
         }
 
         private static string[] RouteUncached(string[] classNames)

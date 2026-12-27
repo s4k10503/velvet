@@ -34,6 +34,7 @@ namespace Velvet
             ReconcilerContext? ctx = null, bool realiseInline = false)
         {
             using var themeScope = StyleThemeTokens.Use(ctx, element);
+            classes = StyleThemeTokens.Decide(classes);
             var changes = new Changes(element);
             foreach (var cls in classes)
             {
@@ -87,6 +88,8 @@ namespace Velvet
         internal static void Rest(VisualElement element, string[]? classes, ReconcilerContext? ctx = null)
         {
             if (classes == null) return;
+            using var themeScope = StyleThemeTokens.Use(ctx, element);
+            classes = StyleThemeTokens.Decide(classes);
             var changes = new Changes(element);
             foreach (var cls in classes)
             {
@@ -121,6 +124,8 @@ namespace Velvet
         {
             if (classes == null) return;
             using var themeScope = StyleThemeTokens.Use(ctx, element);
+            classes = StyleThemeTokens.Decide(classes);
+            kept = kept == null ? null : StyleThemeTokens.Decide(kept);
             var changes = new Changes(element);
             foreach (var cls in classes)
             {
