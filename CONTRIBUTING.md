@@ -627,8 +627,8 @@ gh workflow run per-case-coverage.yml --ref main -f ref=main \
   -f group='pruned=^Velvet\.Tests\.FooTests::(Given_A|Given_B)_'
 ```
 
-The pattern ends in `\W` because a fixture taking arguments is named `FooTests(argument)`, and a nested one
-`FooTests+Inner`. Each shard still runs its whole suite once without coverage, then records its share of the cases found. The
+The pattern ends in `\W` because an opening parenthesis follows the name of a fixture taking arguments, and
+a plus sign that of one holding a nested fixture. Each shard still runs its whole suite once without coverage, then records its share of the cases found. The
 report says it is scoped. A group whose cases the filter all finds, listed as reaching no line alone,
 reaches none over the whole suite either. A line the report does give a group may be reached by a case the
 filter left out, so on its own it is no evidence for keeping the group.
