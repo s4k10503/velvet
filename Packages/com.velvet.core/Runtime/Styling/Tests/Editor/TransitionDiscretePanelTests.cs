@@ -555,12 +555,12 @@ namespace Velvet.Tests
         [Test]
         public void Given_ATrickleDownRunListenerARefRegistered_When_JustifyContentIsWrittenInline_Then_ItHearsNoRunOfIt()
         {
-            // Arrange — the element is timed by a stylesheet alone, so nothing of Velvet's listens on it before the ref does.
-            AttachSheet(AppTimed);
+            // Arrange
             var (justify, opacity) = (0, 0);
             var root = NewRoot();
-            Mount(root, V.Div(name: "leaf", className: "app-justify", refCallback: element =>
+            Mount(root, V.Div(name: "leaf", refCallback: element =>
             {
+                element.style.transitionDuration = new List<TimeValue> { new(1f, TimeUnit.Second) };
                 element.RegisterCallback<TransitionRunEvent>(evt =>
                 {
                     justify += evt.AffectsProperty("justify-content") ? 1 : 0;
