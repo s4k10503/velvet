@@ -12,7 +12,8 @@ namespace Velvet.Tests
     /// <summary>
     /// Pins that the families written behind a variant whose tokens are not one inline layer each — a clip path, a font
     /// by address, a gradient, the nine-slice utilities and an animation — apply while the variant matches and stop
-    /// after. <see cref="VariantBackgroundImagePanelTests"/> holds the background image to the same.
+    /// after. <see cref="VariantBackgroundImagePanelTests"/> holds the background image to the same. A loop that ends
+    /// while a variant matches leaves its text size and its opacity to the variant.
     /// </summary>
     [TestFixture]
     internal sealed class VariantDeclinedLayerPanelTests : PanelTestBase
@@ -122,6 +123,45 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(running, Is.EqualTo("False True False"));
+        }
+
+        // What reading gives in the dark once a hover's loop has come and gone, and in the light again.
+        private string AfterALoopInTheDark(string className, Func<VisualElement, object> reading)
+        {
+            var leaf = MountAndResolve("w-[100px] h-[100px] hover:animate-pulse " + className);
+            VelvetTheme.IsDark = true;
+            using (var over = PointerOverEvent.GetPooled())
+            {
+                leaf.SimulateEvent(over);
+            }
+            using (var left = PointerOutEvent.GetPooled())
+            {
+                leaf.SimulateEvent(left);
+            }
+            var dark = reading(leaf);
+            VelvetTheme.IsDark = false;
+            return dark + " " + reading(leaf);
+        }
+
+        [Test]
+        public void Given_ATextSizeBehindDark_When_ALoopEndsInTheDark_Then_TheSizeStillGoesInTheLight()
+        {
+            // Act
+            var size = AfterALoopInTheDark("text-[10px] dark:text-lg", leaf => leaf.style.fontSize.value.value);
+
+            // Assert
+            Assert.That(size, Is.EqualTo("18 10"));
+        }
+
+        [Test]
+        public void Given_AnOpacityBehindDark_When_ALoopEndsInTheDark_Then_TheOpacityComesBackUntilTheLight()
+        {
+            // Act
+            var opacity = AfterALoopInTheDark("dark:opacity-[0.5]",
+                leaf => leaf.style.opacity.keyword == StyleKeyword.Null ? "none" : "half");
+
+            // Assert
+            Assert.That(opacity, Is.EqualTo("half none"));
         }
     }
 }

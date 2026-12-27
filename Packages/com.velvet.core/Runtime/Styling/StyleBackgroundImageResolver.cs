@@ -46,6 +46,9 @@ namespace Velvet
             return false;
         }
 
+        // Apart from the key an unprefixed class applies at, so a caller's Clear leaves the class's image.
+        private static readonly long s_callersKey = StyleLayerPriority.AfterEveryRule(StyleLayerPriority.Base);
+
         // Whether core names an image by key, asked without loading it.
         internal static bool IsImageToken(string core)
             => core.Length > Prefix.Length + Suffix.Length
@@ -72,11 +75,12 @@ namespace Velvet
         }
 
         /// <summary>
-        /// Sets the element's inline <c>backgroundImage</c> from the given Texture2D, ranked below a
+        /// Sets the element's inline <c>backgroundImage</c> from the given Texture2D, ranked over the element's own
+        /// unprefixed <c>bg-*</c> image or gradient, and below a variant's or an important one and a
         /// <see cref="StyleOverrides.BackgroundImage"/>.
         /// </summary>
         public static void Apply(VisualElement element, Texture2D? texture)
-            => Apply(element, texture, StyleLayerPriority.Base);
+            => Apply(element, texture, s_callersKey);
 
         // key is the layer's (StyleLayerPriority), which ranks the image against the element's others.
         internal static void Apply(VisualElement element, Texture2D? texture, long key)
@@ -88,7 +92,7 @@ namespace Velvet
         /// image or gradient, else the stylesheet's.
         /// </summary>
         public static void Clear(VisualElement element)
-            => Clear(element, StyleLayerPriority.Base);
+            => Clear(element, s_callersKey);
 
         internal static void Clear(VisualElement element, long key)
             => StyleArbitraryValueResolver.ClearBackgroundImageLayer(element, key);

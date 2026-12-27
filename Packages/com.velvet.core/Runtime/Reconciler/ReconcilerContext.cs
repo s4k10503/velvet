@@ -770,9 +770,9 @@ namespace Velvet
         // the projection. Declaration is that same place, kept per slot to break a tie inside one priority.
         private readonly List<(string Token, long Priority, int Declaration)> _entries = new();
 
-        private readonly List<(string Token, long Priority, int Declaration)> _ranked = new();
-        private List<string> _tokens = new();
-        private List<string> _pending = new();
+        private List<(string Token, long Priority, int Declaration)> _ranked = new();
+        private List<(string Token, long Priority, int Declaration)> _rankedBefore = new();
+        private readonly List<string> _tokens = new();
 
         // Each applied gate token once, weakest first. Empty means the element declares one but has none lit,
         // which is what puts it back on the cheap reconciled-array path.
@@ -806,10 +806,10 @@ namespace Velvet
             return true;
         }
 
-        // Records / drops one applied payload, reporting whether Tokens changed as a sequence — which is
-        // what decides whether the caller re-derives the gated passes. A token another live layer still
-        // asserts at a DIFFERENT priority survives the drop and reports no change; two layers at one
-        // priority share a slot, exactly as they do in the projection, so the second one to leave is what
+        // Records / drops one applied payload, reporting whether Tokens changed as a sequence or one of them in the
+        // priority it stands at (StrongestKey) — which is what decides whether the caller re-derives the gated
+        // passes. A token a STRONGER live layer still asserts survives the drop and reports no change; two layers at
+        // one priority share a slot, exactly as they do in the projection, so the second one to leave is what
         // drops it there and here alike.
         public bool Track(string cls, long priority, int declaration, bool on)
         {
@@ -863,6 +863,7 @@ namespace Velvet
         // Quadratic on a handful of tokens, and only on a toggle; the per-patch composition just reads it.
         private bool Reorder()
         {
+            (_ranked, _rankedBefore) = (_rankedBefore, _ranked);
             BuildRanked();
             for (var i = 1; i < _ranked.Count; i++)
             {
@@ -876,16 +877,15 @@ namespace Velvet
                 _ranked[at] = item;
             }
 
-            _pending.Clear();
-            foreach (var ranked in _ranked)
-            {
-                _pending.Add(ranked.Token);
-            }
-            if (SameSequence(_pending, _tokens))
+            if (SameRanks(_ranked, _rankedBefore))
             {
                 return false;
             }
-            (_tokens, _pending) = (_pending, _tokens);
+            _tokens.Clear();
+            foreach (var ranked in _ranked)
+            {
+                _tokens.Add(ranked.Token);
+            }
             return true;
         }
 
@@ -958,7 +958,8 @@ namespace Velvet
             return -1;
         }
 
-        private static bool SameSequence(List<string> a, List<string> b)
+        private static bool SameRanks(List<(string Token, long Priority, int Declaration)> a,
+            List<(string Token, long Priority, int Declaration)> b)
         {
             if (a.Count != b.Count)
             {
@@ -966,7 +967,7 @@ namespace Velvet
             }
             for (var i = 0; i < a.Count; i++)
             {
-                if (a[i] != b[i])
+                if (a[i].Token != b[i].Token || a[i].Priority != b[i].Priority)
                 {
                     return false;
                 }

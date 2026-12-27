@@ -113,6 +113,8 @@ namespace Velvet
             private ShadowSpec[] _shadowTo = Array.Empty<ShadowSpec>();
             private GradientSpec? _gradientFrom;
             private GradientSpec? _gradientTo;
+            // The rank the element's own gradient has, which a play draws over.
+            private long _gradientRest;
 
             // What the layers show, which a play that takes the hold over starts from.
             private SkewSpec _skewShown;
@@ -175,6 +177,7 @@ namespace Velvet
                 _shadowFrom = _owner._ctx.ShadowBindings.TryGetValue(_element, out var shadow)
                     ? shadow.Layers : Array.Empty<ShadowSpec>();
                 _gradientFrom = LiveGradient();
+                _gradientRest = BoundGradientKey();
                 // MUTANT_SURVIVES(equivalent, line removed): _skewShown is read only by a takeover in Open, which needs _drawn.
                 // Write is what sets _drawn true, and every call of it assigns _skewShown before that.
                 _skewShown = _skewFrom;
@@ -189,6 +192,9 @@ namespace Velvet
             {
                 return _owner._ctx.GradientBackgrounds.TryGetValue(_element, out var gradient) ? gradient.Spec : null;
             }
+
+            private long BoundGradientKey()
+                => _owner._ctx.GradientBackgrounds.TryGetValue(_element, out var bound) ? bound.Key : StyleLayerPriority.Base;
 
             // The poses are fixed by the first draw rather than at open, since the pass that names the pose a play
             // ends on runs after the play starts.
@@ -250,6 +256,7 @@ namespace Velvet
                 if ((Layers & Layer.Gradient) != 0 && !ctx.GradientBackgrounds.ContainsKey(_element) && _gradientTo != null)
                 {
                     _owner._gradient.ApplyGradientOnCreate(_element, classNames);
+                    _gradientRest = BoundGradientKey();
                 }
                 if ((Layers & Layer.Shadow) != 0 && !ctx.ShadowBindings.ContainsKey(_element) && _shadowTo.Length != 0)
                 {
@@ -325,13 +332,18 @@ namespace Velvet
                         ctx.GradientBackgrounds.Remove(_element);
                     }
                 }
-                else if (!bound)
+                else
                 {
-                    ctx.GradientBackgrounds[_element] = GradientBackground.Bind(_element, value);
-                }
-                else if (!current!.Spec.Equals(value))
-                {
-                    GradientBackground.RebindOwned(_element, current, value);
+                    var key = Math.Max(_gradientRest, StyleLayerPriority.PlayOf(_isExit));
+                    if (!bound)
+                    {
+                        ctx.GradientBackgrounds[_element] = GradientBackground.Bind(_element, value, key);
+                    }
+                    else if (!current!.Spec.Equals(value) || current.Key != key)
+                    {
+                        current.Key = key;
+                        GradientBackground.RebindOwned(_element, current, value);
+                    }
                 }
             }
 
@@ -376,6 +388,11 @@ namespace Velvet
                     _owner._gradient.ApplyGradientOnPatch(_element, _target);
                     _owner._skew.ApplySkewOnPatch(_element, _target, classesChanged: true);
                     _owner._shadow.ApplyShadowOnPatch(_element, _target, clipActive: false);
+                }
+                else if ((Layers & Layer.Gradient) != 0 && drawn != null && drawn.Key != _gradientRest)
+                {
+                    drawn.Key = _gradientRest;
+                    GradientBackground.Rebind(_element, drawn, drawn.Spec);
                 }
                 if (_hasZ)
                 {

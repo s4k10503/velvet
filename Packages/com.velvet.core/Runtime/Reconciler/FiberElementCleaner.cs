@@ -400,6 +400,10 @@ namespace Velvet
             {
                 ((StyleChildVariantManipulator)variantOwner).ReleasePayloads(element);
             }
+            if (StyleInputBoxSurface.IsControl(element))
+            {
+                FiberNodePatcher.ReleaseSideTableVariants(_ctx, element);
+            }
             // The pure side-tables (structural / has-[.class]: / data-/aria- rules + their attribute store /
             // supports- / Motion applied-classes) carry no manipulator and no disposable resource — their
             // applied payloads die with the element — so dropping the element's entry is the whole teardown.

@@ -453,6 +453,115 @@ namespace Velvet.Tests
             Assert.That(Shown(Leaf), Is.EqualTo("gradient"));
         }
 
+        [Test]
+        public void Given_ALitVariantsImageOverABaseOne_When_ALoopEndsAndTheVariantStops_Then_TheBaseImageComesBack()
+        {
+            // Arrange
+            Mount(step => V.Div(name: "leaf",
+                className: "bg-[addr:variant-base] dark:bg-[addr:variant-lit]" + (step == 0 ? " animate-pulse" : "")));
+            Gate("dark:", on: true);
+            Step(1);
+            var lit = Shown(Leaf);
+
+            // Act
+            Gate("dark:", on: false);
+
+            // Assert
+            Assert.That(lit + " " + Shown(Leaf), Is.EqualTo("lit base"));
+        }
+
+        [Test]
+        public void Given_ALitVariantsImage_When_AnotherVariantsLoopEndsAndTheVariantStops_Then_NoImageShows()
+        {
+            // Arrange
+            Mount("dark:bg-[addr:variant-lit] hover:animate-pulse");
+            Gate("dark:", on: true);
+            Gate("hover:", on: true);
+            Gate("hover:", on: false);
+            var lit = Shown(Leaf);
+
+            // Act
+            Gate("dark:", on: false);
+
+            // Assert
+            Assert.That(lit + " " + Shown(Leaf), Is.EqualTo("lit none"));
+        }
+
+        [Test]
+        public void Given_AnOverrideOverAGradientLitTwice_When_TheImportantOneMatches_Then_TheGradientShowsMeanwhile()
+        {
+            // Arrange — both payloads name one shape, so the second moves the shape's rank and nothing else.
+            Mount("w-[100px] h-[40px] from-red-500 to-blue-500 hover:bg-linear-to-r dark:!bg-linear-to-r", Override());
+            Hover(Leaf, on: true);
+
+            // Act
+            var shown = ShownAround("dark:");
+
+            // Assert
+            Assert.That(shown, Is.EqualTo("other gradient other"));
+        }
+
+        [TestCase("", TestName = "OverAnImageAlone")]
+        [TestCase(Gradient + " ", TestName = "OverAnImageAndAGradient")]
+        public void Given_AnImage_When_APlayDrawsAGradientAndEnds_Then_TheGradientShowsOnlyMeanwhile(string own)
+        {
+            // Arrange
+            Mount(own + "bg-[addr:variant-base]");
+            var rest = Shown(Leaf);
+            var lease = _mounted.Root.Reconciler.Context.PaintLeases.Open(Leaf,
+                new[] { "bg-gradient-to-r", "from-green-500", "to-blue-500" }, Array.Empty<string>(), isExit: false);
+            var played = Shown(Leaf);
+
+            // Act
+            lease.Apply(1f);
+            lease.Release();
+
+            // Assert
+            Assert.That(rest + " " + played + " " + Shown(Leaf), Is.EqualTo("base gradient base"));
+        }
+
+        [Test]
+        public void Given_AnImageClass_When_ACallerAppliesAnImageAndClearsIt_Then_TheClasssImageComesBack()
+        {
+            // Arrange
+            Mount("bg-[addr:variant-base]");
+            StyleBackgroundImageResolver.Apply(Leaf, AddressCache()["variant-lit"]);
+            var applied = Shown(Leaf);
+
+            // Act
+            StyleBackgroundImageResolver.Clear(Leaf);
+
+            // Assert
+            Assert.That(applied + " " + Shown(Leaf), Is.EqualTo("lit base"));
+        }
+
+        [Test]
+        public void Given_AnImage_When_AnEnterPlaysFromAnother_Then_TheOtherShowsOnlyMeanwhile()
+        {
+            // Arrange
+            UseFrameFakeClockHost.Reset();
+            EditorPanelTestHelpers.SetPanelTimeFunction(_window.rootVisualElement.panel, UseFrameFakeClockHost.ReadFakeClock);
+            Mount(_ => V.AnimatePresence(children: new VNode[]
+            {
+                V.Motion(key: "leaf", name: "leaf", className: "w-[20px] h-[20px] bg-[addr:variant-base]",
+                    transition: new StyleTransitionConfig
+                    {
+                        DurationSec = 0.2f, EnterFromClass = "bg-[addr:variant-lit]", EnterToClass = "opacity-100",
+                    }),
+            }));
+            var entering = Shown(Leaf);
+
+            // Act — the class swap, then the completion.
+            for (var i = 0; i < 2; i++)
+            {
+                UseFrameFakeClockHost.Ms += 1000;
+                EditorPanelTestHelpers.DriveSchedulerOnce(Leaf.panel);
+            }
+
+            // Assert
+            Assert.That(entering + " " + Shown(Leaf), Is.EqualTo("lit base"));
+        }
+
         [TestCase("hover:bg-linear-to-r", "hover:bg-conic")]
         [TestCase("dark:bg-conic", "dark:bg-[addr:a]")]
         public void Given_TwoBackgroundImagesBehindOneVariant_When_Ordered_Then_TheOneTailwindEmitsLastIsLater(

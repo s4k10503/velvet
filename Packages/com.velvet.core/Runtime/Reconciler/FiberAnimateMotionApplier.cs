@@ -65,7 +65,7 @@ namespace Velvet
                     {
                         var detachedMode = binding.Spec.Mode;
                         StyleAnimateDriver.Detach(element, binding);
-                        RestoreSharedInlineSlot(element, detachedMode, classNames);
+                        RestoreSharedInlineSlot(element, detachedMode);
                     }
                     AttachMotion(element, spec);
                 }
@@ -86,7 +86,7 @@ namespace Velvet
             StyleAnimateDriver.Detach(element, binding);
             _ctx.AnimationBindings.Remove(element);
             SyncGradientBoxScale(element, AnimateMode.None, false);
-            RestoreSharedInlineSlot(element, teardownMode, classNames);
+            RestoreSharedInlineSlot(element, teardownMode);
         }
 
         // A gradient under another image is not the image showing, so there is nothing to pan.
@@ -117,14 +117,15 @@ namespace Velvet
         // style.scale / style.translate — that an inline-resolved utility also writes (the arbitrary filter-[..] / opacity-[.x] forms, and the
         // filter presets blur-sm etc.). Detach nulls that slot to return to the no-motion state: a NAMED USS
         // class (opacity-50) then re-resolves on its own, but a surviving inline-resolved value is lost —
-        // DiffClassList does not re-apply a token that did not change across the patch. So after Detach, re-assert
-        // the new class list's inline-resolved values to restore the element's class-driven appearance. Pan modes
+        // DiffClassList does not re-apply a token that did not change across the patch. So after Detach, write the
+        // element's layers again. Not from the class array this pass read: it names a variant's payload without the
+        // rank it applies at, and a payload re-applied as the element's own outlives its variant. Pan modes
         // own no shared inline slot (they drive background-size/position), so they skip this.
-        private void RestoreSharedInlineSlot(VisualElement element, AnimateMode detachedMode, string[] classNames)
+        private static void RestoreSharedInlineSlot(VisualElement element, AnimateMode detachedMode)
         {
             if (!IsPanMode(detachedMode))
             {
-                FiberNodePatcher.ReapplyArbitraryValues(element, classNames);
+                StyleArbitraryValueResolver.ReapplyLayeredValues(element);
             }
         }
 
