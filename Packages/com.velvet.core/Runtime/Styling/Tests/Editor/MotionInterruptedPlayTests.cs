@@ -90,6 +90,20 @@ namespace Velvet.Tests
         {
             var (label, setLabel) = Hooks.UseState("hidden");
             s_setLabel = setLabel;
+            return Parent(label, initial: null);
+        }
+
+        // The same child entering from hidden to visible half a second after it mounts.
+        [Component(Compiler = false)]
+        private static VNode Entering()
+        {
+            var (label, setLabel) = Hooks.UseState("visible");
+            s_setLabel = setLabel;
+            return Parent(label, initial: "hidden");
+        }
+
+        private static VNode Parent(string label, string initial)
+        {
             var orchestration = new StyleTransitionConfig
             {
                 DurationSec = 1f, Easing = EasingMode.Linear, DelayChildrenSec = 0.5f,
@@ -98,17 +112,9 @@ namespace Velvet.Tests
             {
                 ["hidden"] = "", ["visible"] = "", ["third"] = "", ["fourth"] = "",
             };
-            return V.Motion(variants: parent, animate: label, transition: orchestration, enterOnMount: false,
+            return V.Motion(variants: parent, initial: initial, animate: label, transition: orchestration,
+                enterOnMount: initial != null,
                 children: new VNode[] { V.Motion(name: "b", variants: s_poses, transition: s_transition) });
-        }
-
-        // A Motion entering from hidden to visible as it mounts, whose label then changes.
-        [Component(Compiler = false)]
-        private static VNode Entering()
-        {
-            var (label, setLabel) = Hooks.UseState("visible");
-            s_setLabel = setLabel;
-            return V.Motion(name: "b", variants: s_poses, initial: "hidden", animate: label, transition: s_transition);
         }
 
         // A Motion created, and its enter with it, ahead of its insertion into the tree.
@@ -599,12 +605,12 @@ namespace Velvet.Tests
 
         public enum Follower { Spring, Bezier, DrivenTween, Tween }
 
-        private static StyleTransitionConfig Following(Follower follower, float delaySec = 0f) => follower switch
+        private static StyleTransitionConfig Following(Follower follower) => follower switch
         {
-            Follower.Spring => Driven(TransitionType.Spring, delaySec),
-            Follower.Bezier => Driven(TransitionType.Bezier, delaySec),
-            Follower.DrivenTween => Driven(TransitionType.Tween, delaySec),
-            _ => Exit(TransitionType.Tween, delaySec),
+            Follower.Spring => Driven(TransitionType.Spring),
+            Follower.Bezier => Driven(TransitionType.Bezier),
+            Follower.DrivenTween => Driven(TransitionType.Tween),
+            _ => Exit(TransitionType.Tween),
         };
 
         [Test]
@@ -659,13 +665,12 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AMountEnterNotSwappedYet_When_ALabelChangeFollows_Then_ItWaitsAtTheInitialPosesBracketValue(
+        public void Given_AMountEnterNotSwappedYet_When_ALabelChangeFollows_Then_ABracketValueOfTheSkippedPoseDoesNotShow(
             [Values] Follower follower)
         {
             // Arrange
-            s_transition = new StyleTransitionConfig { DurationSec = 1f, DelaySec = 0.5f, Easing = EasingMode.Linear };
-            s_poses = Poses("translate-x-[10px]", "translate-x-[100px]", "");
-            s_poses["third"] = new MotionVariant("translate-x-[50px]", Following(follower, delaySec: 0.5f));
+            s_poses = Poses("opacity-0", "opacity-100 translate-x-[100px]", "");
+            s_poses["third"] = new MotionVariant("opacity-50", Following(follower));
             Mount(Entering);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
@@ -676,7 +681,7 @@ namespace Velvet.Tests
             Frame(300);
 
             // Assert
-            Assert.That(Second.resolvedStyle.translate.x, Is.EqualTo(10f).Within(0.01f));
+            Assert.That(Second.resolvedStyle.translate.x, Is.EqualTo(0f));
         }
 
         [TestCase(TransitionType.Bezier)]
