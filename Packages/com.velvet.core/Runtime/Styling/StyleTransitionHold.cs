@@ -384,19 +384,25 @@ namespace Velvet
             {
                 return;
             }
-            if (_reattached)
-            {
-                _reattached = false;
-                if (_transitions.Restore())
-                {
-                    // The style pass of an element UI Toolkit takes for a new one puts its resting values over them.
-                    StyleAnimationScheduler.MarkStyled(_element);
-                }
-            }
+            RestoreIfReattached();
             _transitions.Hold();
             if (_moved.Filter) StyleFilterTransitionDriver.Hold(_element, _seeded);
             if (_moved.Backdrop) Layer?.Hold(_seeded);
             _seeded = true;
+        }
+
+        private void RestoreIfReattached()
+        {
+            if (!_reattached)
+            {
+                return;
+            }
+            _reattached = false;
+            if (_transitions.Restore())
+            {
+                // The style pass of an element UI Toolkit takes for a new one puts its resting values over them.
+                StyleAnimationScheduler.MarkStyled(_element);
+            }
         }
 
         private BackdropFilterLayer? Layer
@@ -414,16 +420,18 @@ namespace Velvet
 
         // The play's swap has run: what it moves goes on from the value held, and what it left where it was heading runs
         // on to there, once a style pass has told the two apart.
-        internal void EndAtSwap(VisualElement host)
+        internal void EndAtSwap(VisualElement? host)
         {
             Stop();
-            host.schedule.Execute(() => Resume());
+            if (host == null) Resume();
+            else host.schedule.Execute(() => Resume());
         }
 
         // The play was cancelled: everything runs on to where it was heading. Returns the milliseconds that takes.
         internal float End()
         {
             Stop();
+            RestoreIfReattached();
             return Resume() * 1000f;
         }
 

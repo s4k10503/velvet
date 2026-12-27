@@ -3498,12 +3498,13 @@ namespace Velvet
 
             var staggerSec = pass.Presence.StaggerDelaySec(tally.ExitIndex, tally.AnimatedExitCount);
             // A spring or bezier exit reads the element's inline translate as PlayExit starts it and holds an axis
-            // neither pose names there, so a hold lands before it. A tween exit writes its transition in PlayExit,
-            // so a hold landed after moves on it where the exit plays on this element, as the resting USS classes
-            // the enter's cancel put back do. The hold lands whether or not the anchor plays an exit, since the
-            // enter StartPresenceExit cancelled never reaches the swap that would release it, and the descendants'
-            // holds land on the same terms.
-            var landsBeforeExit = exitTransition == null || !StyleAnimationScheduler.TweensOnSwap(exitTransition);
+            // neither pose names there, so PlayExit lands a hold on this element itself. A tween exit writes its
+            // transition in PlayExit, so a hold landed after moves on it where the exit plays on this element, as the
+            // resting USS classes the enter's cancel put back do. The hold lands whether or not the anchor plays an exit,
+            // since the enter StartPresenceExit cancelled never reaches the swap that would release it, and the
+            // descendants' holds land on the same terms.
+            var landsInExit = LandsInExit(exitTransition, anchorPlays, onElement: exitTarget == ghostMotionElement);
+            var landsBeforeExit = LandsBeforeExit(exitTransition, landsInExit);
             var landsAfterExit = landsBeforeExit ? null : ghostMotionElement;
             _ctx.HostCommit.WritePresence(boundaryFiber, exitTarget, () =>
             {
@@ -3524,7 +3525,8 @@ namespace Velvet
                         // variant rather than be left without it (interrupt handling).
                         _ctx.StyleAnimationScheduler.PlayExit(exitTarget, exitTransition, exitWait.CompleteAnchor,
                             restoreFromOnCancel: variantExit != null, additionalDelaySec: staggerSec + anchorStart.Start.Sec,
-                            onSwap: onExitSwap, waitSec: anchorStart.Start.WaitSec);
+                            onSwap: onExitSwap, waitSec: anchorStart.Start.WaitSec,
+                            landInline: _patcher.TakeInlineHold(exitTarget, landsInExit));
                     }
                     if (landsAfterExit != null)
                     {
@@ -3542,6 +3544,12 @@ namespace Velvet
             });
             return true;
         }
+
+        private static bool LandsInExit(StyleTransitionConfig? exit, bool plays, bool onElement)
+            => plays && onElement && exit != null && !StyleAnimationScheduler.TweensOnSwap(exit);
+
+        private static bool LandsBeforeExit(StyleTransitionConfig? exit, bool landsInExit)
+            => !landsInExit && (exit == null || LandsInExit(exit, plays: true, onElement: true));
 
         // A torn-down descendant settles the wait from inside FiberElementCleaner, which unmounting the whole
         // presence reaches as well, and so does an inner presence retired while the wait holds a slot for it
@@ -3576,11 +3584,7 @@ namespace Velvet
             ReconcilerContext.PresenceExitWait wait, float staggerSec)
         {
             var element = exit.Element;
-            var landsBeforeExit = !StyleAnimationScheduler.TweensOnSwap(exit.Config);
-            if (landsBeforeExit)
-            {
-                _patcher.LandInlineHold(element);
-            }
+            var landsInExit = LandsInExit(exit.Config, plays: true, onElement: true);
             var onExitSwap = exit.RestoresResting
                 ? _patcher.PlanInlineExit(element, _ctx.MotionNodes.GetValueOrDefault(element)?.ClassNames,
                     exit.Config.ExitToClasses)
@@ -3588,8 +3592,8 @@ namespace Velvet
             _ctx.StyleAnimationScheduler.PlayExit(element, exit.Config, () => wait.CompleteDescendant(element),
                 restoreFromOnCancel: exit.RestoresResting, additionalDelaySec: staggerSec + exit.Start.Sec,
                 waitSec: exit.Start.WaitSec,
-                onSwap: onExitSwap);
-            if (!landsBeforeExit)
+                onSwap: onExitSwap, landInline: _patcher.TakeInlineHold(element, landsInExit));
+            if (!landsInExit)
             {
                 _patcher.LandInlineHold(element);
             }
@@ -3780,6 +3784,7 @@ namespace Velvet
             _ctx.HostCommit.WritePresence(pass.BoundaryFiber, ghost, () =>
             {
                 if (restore.Abandoned) return;
+                _ctx.StyleAnimationScheduler.CarryRunning(ghost);
                 FiberZLayerCoordinator.UnpinGhost(_ctx, ghost);
                 // The ghost's OWN class list, not motion's: the pin went on this keyed child's top-level element,
                 // which for a Div wrapping a Motion (the z-managed shape) has a different class list.

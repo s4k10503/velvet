@@ -1306,10 +1306,9 @@ namespace Velvet.Tests
             Assert.That(ColorFrom(plan, ArbitraryProperty.BorderRightColor), Is.EqualTo((Color?)Color.black));
         }
 
-        // GREEN_ON_BASE(refactor): only the type of the zero delay handed in changed.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
-        public void Given_AnImportantWidthOfTheElementsOwn_When_ABeforeChildrenWidthSwapOrchestrates_Then_ChildrenDoNotWait(
+        public void Given_AnImportantWidthOfTheElementsOwn_When_ABeforeChildrenWidthSwapOrchestrates_Then_ChildrenWaitItsDelayAlone(
             TransitionType type)
         {
             // Arrange — the important width keeps the swap's only channel out of the play, so nothing animates.
@@ -1328,7 +1327,7 @@ namespace Velvet.Tests
             var delay = frame?.ClaimNextChildDelaySec() ?? float.NaN;
 
             // Assert
-            Assert.That(delay, Is.EqualTo(0f));
+            Assert.That(delay, Is.EqualTo(0.1f));
         }
 
         [TestCase(TransitionType.Spring)]

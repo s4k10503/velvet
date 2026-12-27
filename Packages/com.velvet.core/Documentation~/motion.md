@@ -94,8 +94,9 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   below), such as a `calc()` or an application's class, moves both axes of it, and ends a skew the enter was still
   drawing where it is the scale or the rotation.
   A label change, or the enter replayed for a child re-added mid-exit, holds the opacity, translate, scale,
-  rotation, size and color it changes the same way; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled before it
-  starts leaves the values it held to go on from there to rest. A panel that updates its
+  rotation, size, color, filter and backdrop it changes the same way, and leaves a value neither of its poses names to run
+  on; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled
+  before it starts leaves the values it held to go on from there to rest. A panel that updates its
   scheduler without styling the element has it styled 16 ms of the panel's clock after the stagger, ahead of the swap.
   A play on an element with a transition still running goes on from the value it has reached.
 - Inside `AnimatePresence`, the presence can withhold enters: `V.AnimatePresence(initial: false, …)`
@@ -249,7 +250,7 @@ ghost run on the driver rather than UI Toolkit's transition, so they carry on th
 A positive `StyleTransitionConfig.DelaySec` holds the pose a play starts from: a class the play cannot animate, such as
 `absolute`, changes as the first of its values starts, which is once the delay has passed or, where a `PropertyOverrides`
 entry names a shorter one, once that has. A `Spring` or
-`Bezier` play with no value to animate waits no delay and lands at once.
+`Bezier` play with no value to animate waits the delay as well, and lands then.
 
 A negative `StyleTransitionConfig.DelaySec` starts the animation partway through its run. For
 example, `DurationSec = 1f` and `DelaySec = -0.5f` start a linear tween halfway to its target.
@@ -282,8 +283,7 @@ V.Motion(key: "list", animate: label, className: "flex flex-col gap-2",
   `DurationSec` for a tween or a bezier, the time its slowest channel takes to rest for a spring
   (measured as *Repeating a play* gives), and every repeat of either (see *Repeating a play*). A
   play with no channel to animate, as when an important utility of the element's own keeps the only one
-  out, holds them for nothing, its delay included, as Framer's animation promise for a variant with no
-  value to animate resolves at once. A
+  out, holds them for its delay, after which Framer sets a value it cannot animate. A
   spring's wait is measured from the pose classes at rest, so a spring that interrupts a running
   one, starting where that one stood and with its velocity, can end before or after its children
   start, where Framer's children wait for the animation itself.
