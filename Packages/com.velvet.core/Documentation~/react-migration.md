@@ -1182,8 +1182,7 @@ children runs the insertion and passive effects whose deps differ from those, so
 changed back while the fallback showed does not run. A component first mounted while the fallback shows runs its
 insertion and passive effects once, at the reveal.
 **Velvet deviation:** the attempt renders the children after the one that suspends too, where React's stops there. A
-`V.Portal` among the hidden children, one a render adds included, is hidden with them, its components along
-with its elements: their layout effects are taken down and set up again at the reveal, as React does for a
+`V.Portal` among the hidden children is hidden with them, its components along with its elements: their layout effects are taken down and set up again at the reveal, as React does for a
 tree it hides, and their refs and state updates wait for the reveal too. A `V.Anchored`
 element among the hidden children stays hidden while it tracks its target. A boundary that has not
 shown its children yet discards what the suspended render built: a component whose render suspended keeps

@@ -29,7 +29,8 @@ namespace Velvet.Tests
             return (index != null, index != null && index.Contains(element));
         }
 
-        // GREEN_ON_BASE(characterization): the base finds the record by scanning its tables, which the index must keep finding.
+        // GREEN_ON_BASE(refactor): only the read of the record changed, to the one the reconciler makes.
+        // Having ReconcilerContext.PruneSuspenseContainerState return at once reddens it.
         [Test]
         public void Given_AFallbackShownInAContainer_When_TheContainerIsPruned_Then_TheFallbackIsNoLongerShown()
         {
@@ -46,7 +47,8 @@ namespace Velvet.Tests
             Assert.That(ctx.SuspenseRecordAt(boundary, container, null, 1), Is.Null);
         }
 
-        // GREEN_ON_BASE(characterization): the base finds the record by scanning its tables, which the index must keep finding.
+        // GREEN_ON_BASE(refactor): only the read of the record changed, to the one the reconciler makes.
+        // Having ReconcilerContext.PruneSuspenseContainerState return at once reddens it.
         [Test]
         public void Given_ARootlessFallbackShownInAContainer_When_TheContainerIsPruned_Then_TheFallbackIsNoLongerShown()
         {
@@ -62,7 +64,8 @@ namespace Velvet.Tests
             Assert.That(ctx.SuspenseRecordAt(null, container, null, 1), Is.Null);
         }
 
-        // GREEN_ON_BASE(characterization): the base finds the record by scanning its tables, which the index must keep finding.
+        // GREEN_ON_BASE(refactor): only the read of the record changed, to the one the reconciler makes.
+        // Having RemoveSuspenseContainer compare the container alone, and not the portal scope, reddens it.
         [Test]
         public void Given_AFallbackShownUnderAPortalScope_When_TheScopeIsPruned_Then_TheFallbackIsNoLongerShown()
         {
@@ -80,7 +83,8 @@ namespace Velvet.Tests
             Assert.That(ctx.SuspenseRecordAt(boundary, container, scope, 1), Is.Null);
         }
 
-        // GREEN_ON_BASE(characterization): the base finds the record by scanning its tables, which the index must keep finding.
+        // GREEN_ON_BASE(refactor): only the read of the record changed, to the one the reconciler makes.
+        // Having RemoveSuspenseContainer remove every position reddens it.
         [Test]
         public void Given_AFallbackShownInAContainer_When_AnotherElementIsPruned_Then_TheFallbackIsStillShown()
         {
@@ -112,7 +116,8 @@ namespace Velvet.Tests
             Assert.That(IndexNames(ctx, "_suspenseContainers", container), Is.EqualTo((true, false)));
         }
 
-        // GREEN_ON_BASE(characterization): the base finds the record by scanning its tables, which the index must keep finding.
+        // GREEN_ON_BASE(refactor): only the read of the record changed, to the one the reconciler makes.
+        // Having ReconcilerContext.RestoreRecordsOf put the records back without the container's index reddens it.
         [Test]
         public void Given_RecordsPutBackAfterTheirContainerWasPruned_When_TheContainerIsPrunedAgain_Then_TheFallbackIsNoLongerShown()
         {
