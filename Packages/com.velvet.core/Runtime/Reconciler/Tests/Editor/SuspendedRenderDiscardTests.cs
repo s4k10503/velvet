@@ -29,7 +29,7 @@ namespace Velvet.Tests
             // Counters, and marks and caches the next render of what they are about checks again.
             "CleanupSerial", "ContextPropagationGeneration", "LastForceRenderGeneration", "_nextSeq",
             "_suspenseContainers", "_pendingWorkBelow", "ContextFreeOutput", "ContextFreeOutputAnswer", "_freeAnchors",
-            "_hooksAtSegment",
+            "_freeUnits", "_freePending", "_hooksAtSegment",
             // Made on the first use and empty, or staged for a commit that a later render stages again.
             "Lanes", "_childReconciler", "_factory", "_patcher", "_patchWalk", "_cleaner", "_parentToInlineFibers",
             "_pool", "_skewDriver", "NextDeps", "NextValue", "NextCallback", "NextFactory",

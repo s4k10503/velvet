@@ -79,8 +79,8 @@ namespace Velvet
             // places the rows. RollbackCommitTo leaves the entries of a suspended primary's fibers in place, so
             // those fibers are written the rows they had before the rollback.
             public List<(ComponentFiber Fiber, int FirstRow, int Rows)> Placements = null!;
-            // The units of this walk, for ChildElementPlacement to say which of them it moves. Null where it met none.
-            public List<PlacementUnit>? Units;
+            // The last unit this walk opened, for ChildElementPlacement to say which of them it moves.
+            public PlacementUnit? LastUnit;
             // The fibers of the component nodes this walk met after an abort and did not render.
             public HashSet<ComponentFiber>? SkippedByAbort;
             // Where the fibers and constructs this container's walk reached begin among the pass's recorded writes, which the
@@ -869,7 +869,7 @@ namespace Velvet
                 OldLen = oldNodes.Length,
                 LogicalNewLen = newElements.Count,
             };
-            var reordered = _placement.ComputeAnchorsAndReorder(parent, newElements, in range, commit.Committed, commit.Units);
+            var reordered = _placement.ComputeAnchorsAndReorder(parent, newElements, in range, commit.Committed, commit.LastUnit);
 
             CommitComponentOrder(commit.Placements);
             if (reordered) _ctx.ComponentRegistry.CommitChildOrderToRows(parent, newElements, commit.Placements);
@@ -1740,7 +1740,8 @@ namespace Velvet
             unit.IsConstruct = isConstruct;
             unit.FirstRow = commit.NewElements.Count;
             unit.Behind = unit.FirstRow > 0 ? commit.NewElements[unit.FirstRow - 1].element : null;
-            (commit.Units ??= new List<PlacementUnit>()).Add(unit);
+            unit.Earlier = commit.LastUnit;
+            commit.LastUnit = unit;
             pass.Around = unit;
             return unit;
         }

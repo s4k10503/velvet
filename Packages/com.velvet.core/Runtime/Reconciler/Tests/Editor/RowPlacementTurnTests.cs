@@ -155,6 +155,8 @@ namespace Velvet.Tests
             Assert.That(log, Is.EqualTo("ins:A[Z] ins:B[Z] ins:Z[ABZ] lay-x:Z[ABZ]"));
         }
 
+        // GREEN_ON_BASE(characterization): the base has the row in place as well, having every row placed by then. Having
+        // TurnPlacements.Take place nothing reddens it.
         [TestCase("fragment")]
         [TestCase("provider")]
         [TestCase("suspense")]
@@ -172,6 +174,8 @@ namespace Velvet.Tests
                 "ins:A[ABZ] ins:B[ABZ] lay-x:B[ABZ] ins:Z[ABZ] lay-x:Z[ABZ]"));
         }
 
+        // GREEN_ON_BASE(characterization): the base moves the row at its own turn as well. Having TurnPlacements.Take go on
+        // past its limit reddens it.
         [Test]
         public void Given_AFragmentMovedToTheEndAndLosingAComponent_When_TheTurnsInsideItRun_Then_ItsRowsStandWhereTheyStood()
         {

@@ -10,6 +10,8 @@ namespace Velvet
     internal sealed class PlacementUnit
     {
         internal PlacementUnit? Outer;
+        // The one the same walk opened ahead of this one.
+        internal PlacementUnit? Earlier;
         internal VisualElement? Container;
         // The component, or the one whose output a construct is part of.
         internal ComponentFiber? Fiber;
@@ -30,6 +32,7 @@ namespace Velvet
         internal void Reset()
         {
             Outer = null;
+            Earlier = null;
             Container = null;
             Fiber = null;
             Behind = null;

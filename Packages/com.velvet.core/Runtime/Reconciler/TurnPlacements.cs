@@ -17,17 +17,26 @@ namespace Velvet
             internal readonly List<(int Spot, int Op)> Inserts = new();
             internal bool Ordered;
             internal int Next;
+
+            internal void Reset()
+            {
+                Inserts.Clear();
+                Ordered = false;
+                Next = 0;
+            }
         }
 
         private readonly ReconcilePass _pass;
         private bool _planned;
         private readonly Dictionary<(VisualElement Container, VisualElement? Portal), Pending> _pending = new();
+        private readonly Stack<Pending> _freePending = new();
         private readonly HashSet<VisualElement> _containers = new();
         private readonly Dictionary<VisualElement, int> _lastInsert = new();
         private readonly Dictionary<VisualElement, int> _staged = new();
         // The recorded writes of a row the pass moves ahead of its last insert, latest first through the second table.
         private readonly Dictionary<VisualElement, int> _earlier = new();
         private readonly Dictionary<int, int> _earlierStill = new();
+        private readonly Dictionary<ComponentFiber, PlacementUnit> _walked = new();
 
         internal TurnPlacements(ReconcilePass pass) => _pass = pass;
 
@@ -37,12 +46,18 @@ namespace Velvet
         internal void Clear()
         {
             _planned = false;
+            foreach (var pending in _pending.Values)
+            {
+                pending.Reset();
+                _freePending.Push(pending);
+            }
             _pending.Clear();
             _containers.Clear();
             _lastInsert.Clear();
             _staged.Clear();
             _earlier.Clear();
             _earlierStill.Clear();
+            _walked.Clear();
             Unplaced.Clear();
         }
 
@@ -72,7 +87,10 @@ namespace Velvet
             {
                 if (i < _pass.ApplyingAt) continue;
                 var key = (ops[i].Container, ChildListWrites.PortalOf(row)?.Placeholder);
-                if (!_pending.TryGetValue(key, out var pending)) _pending[key] = pending = new Pending();
+                if (!_pending.TryGetValue(key, out var pending))
+                {
+                    _pending[key] = pending = _freePending.Count > 0 ? _freePending.Pop() : new Pending();
+                }
                 pending.Inserts.Add((0, i));
                 _containers.Add(ops[i].Container);
             }
@@ -83,17 +101,16 @@ namespace Velvet
         // the one of the nearest above it.
         private void JoinRuns()
         {
-            var walked = new Dictionary<ComponentFiber, PlacementUnit>();
             foreach (var unit in _pass.Units)
             {
-                if (unit is { IsRun: false, IsConstruct: false, Fiber: not null }) walked[unit.Fiber] = unit;
+                if (unit is { IsRun: false, IsConstruct: false, Fiber: not null }) _walked[unit.Fiber] = unit;
             }
             foreach (var run in _pass.Units)
             {
                 if (!run.IsRun) continue;
                 for (var fiber = run.Fiber; fiber != null && run.Outer == null; fiber = fiber.Parent)
                 {
-                    if (walked.TryGetValue(fiber, out var unit)) run.Outer = unit;
+                    if (_walked.TryGetValue(fiber, out var unit)) run.Outer = unit;
                 }
             }
         }

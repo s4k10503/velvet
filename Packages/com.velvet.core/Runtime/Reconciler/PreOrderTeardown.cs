@@ -85,28 +85,32 @@ namespace Velvet
         // Whether the walk goes on past what starts at the element it is visiting, into the element and below it.
         protected virtual bool WalksOn() => true;
 
-        protected List<VisualElement> RenderedChildrenOf(VisualElement container) => _rendered.Of(container);
-
         protected void Place(ComponentFiber fiber)
         {
             var mount = fiber.MountPoint;
             if (mount == null) return;
-            var rendered = _rendered.Of(mount);
-            var slot = fiber.MountSlotStart;
             // Behind the last row, which for a Portal's is where the walk leaves its placeholder.
-            if (slot < 0 || slot >= rendered.Count)
+            if (RowAt(mount, fiber.MountSlotStart) is not { } start)
             {
                 AddInTreeOrder(_endingIn, mount is PortalContainer portal ? portal.Placeholder : mount, fiber);
                 return;
             }
             // At the element a placeholder stands for, which is what the walk reaches: as a root, as a Portal's row,
             // or right after the placeholder.
-            var start = rendered[slot];
             PlaceAt(Ctx.ZLayerPlaceholders.TryGetValue(start, out var real) ? real : start, fiber);
         }
 
         // Whether fiber is the first placed at start.
         protected bool PlaceAt(VisualElement start, ComponentFiber fiber) => AddInTreeOrder(_startingAt, start, fiber);
+
+        // By slot for a walk that plans its take-downs, which a removal outside a deletion's plan makes for each element it
+        // takes down (DeletionCommit.TakeDownLeaving).
+        private VisualElement? RowAt(VisualElement container, int slot)
+        {
+            if (PlansTakeDowns) return ChildListWrites.RowAt(container, slot);
+            var rendered = _rendered.Of(container);
+            return slot >= 0 && slot < rendered.Count ? rendered[slot] : null;
+        }
 
         private struct Placed
         {
