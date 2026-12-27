@@ -805,7 +805,7 @@ namespace Velvet
             if (context is not { WaveCanBeGivenUp: true }) return;
             foreach (var slot in slots)
             {
-                if (slot.IsPending || slot.HasQueuedWork) context.Pass.Undo.Add(slot.Checkpoint());
+                if (slot.IsPending || slot.HasQueuedWork) context.Pass.Undo.Add(new UndoStep(slot.Checkpoint()));
             }
         }
 
@@ -1304,28 +1304,36 @@ namespace Velvet
         // Every fiber of one deletion, marked and then given its nearest ancestor outside it.
         internal static void BeginDeletion(List<ComponentFiber> fibers)
         {
-            if (ChildListWrites.Undoable) ForgetDeletionOnDiscard(fibers);
+            if (ChildListWrites.UndoablePass is { } pass)
+            {
+                foreach (var fiber in fibers) pass.UndoDeletionMark(new DeletionMark(fiber));
+            }
             foreach (var fiber in fibers) fiber.MarkBeingDeleted();
             foreach (var fiber in fibers) fiber.RecordTheNearestAncestorOutsideTheDeletion();
         }
 
-        // Kept out of BeginDeletion, whose every call would otherwise build the closures.
-        private static void ForgetDeletionOnDiscard(List<ComponentFiber> fibers)
+        // What a fiber held of an earlier deletion as another marks it.
+        internal readonly struct DeletionMark
         {
-            foreach (var fiber in fibers) fiber.RestoreDeletionMarkOnDiscard();
-        }
+            private readonly ComponentFiber _fiber;
+            private readonly bool _deleted;
+            private readonly ComponentFiber? _outside;
+            private readonly ComponentFiber? _inside;
 
-        private void RestoreDeletionMarkOnDiscard()
-        {
-            var deleted = IsBeingDeleted;
-            var outside = NearestAncestorOutsideTheDeletion;
-            var inside = ParentInTheDeletion;
-            ChildListWrites.OnDiscard(() =>
+            internal DeletionMark(ComponentFiber fiber)
             {
-                IsBeingDeleted = deleted;
-                NearestAncestorOutsideTheDeletion = outside;
-                ParentInTheDeletion = inside;
-            });
+                _fiber = fiber;
+                _deleted = fiber.IsBeingDeleted;
+                _outside = fiber.NearestAncestorOutsideTheDeletion;
+                _inside = fiber.ParentInTheDeletion;
+            }
+
+            internal void Undo()
+            {
+                _fiber.IsBeingDeleted = _deleted;
+                _fiber.NearestAncestorOutsideTheDeletion = _outside;
+                _fiber.ParentInTheDeletion = _inside;
+            }
         }
 
         private ErrorBoundaryReset? _errorBoundaryReset;
@@ -1451,7 +1459,7 @@ namespace Velvet
             _isStagingDependencies = true;
         }
 
-        private readonly List<ContextDependency> _keptDependencies = new();
+        private List<ContextDependency>? _keptDependencies;
         private RenderKept _kept;
 
         // The hook slots are counted, since a render given up can have added some.
@@ -1485,8 +1493,8 @@ namespace Velvet
                 Optimistics = OptimisticSlots?.Count ?? 0,
                 Transitions = TransitionSlots?.Count ?? 0,
             };
-            _keptDependencies.Clear();
-            foreach (var read in Dependencies) _keptDependencies.Add(read);
+            _keptDependencies?.Clear();
+            foreach (var read in Dependencies) (_keptDependencies ??= new()).Add(read);
             for (var i = 0; i < _kept.Callbacks; i++) CallbackSlots![i].Keep();
             for (var i = 0; i < _kept.Memos; i++) MemoSlots![i].Keep();
             for (var i = 0; i < _kept.MemoValues; i++) MemoValueSlots![i].Keep();
@@ -1503,7 +1511,7 @@ namespace Velvet
             FallbackFactory = _kept.FallbackFactory;
             DetachedHost.SettleCapturesOf(this, kept: false);
             Dependencies.Clear();
-            Dependencies.AddRange(_keptDependencies);
+            if (_keptDependencies != null) Dependencies.AddRange(_keptDependencies);
             for (var i = 0; i < _kept.Callbacks; i++) CallbackSlots![i].Restore();
             for (var i = 0; i < _kept.Memos; i++) MemoSlots![i].Restore();
             for (var i = 0; i < _kept.MemoValues; i++) MemoValueSlots![i].Restore();
