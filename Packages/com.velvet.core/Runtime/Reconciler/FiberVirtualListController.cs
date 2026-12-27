@@ -20,11 +20,11 @@ namespace Velvet
         private readonly HashSet<VisualElement> _rowsInRange = new();
         private readonly HashSet<VisualElement> _rowsStaying = new();
         private readonly IReconcilerBridge _reconciler;
+        // The ref holding the handle, which the ref a render names replaces only where its write is made.
+        private Ref<VirtualListHandle>? _attachedRef;
         // The fiber that rendered V.VirtualList, which the rows parent under; null where no component was rendering
         // it. DetachedHost is null only for a controller a unit test builds directly, whose rows render under no
         // context.
-        // The ref holding the handle, which a re-render's ref replaces only where its write is made.
-        private Ref<VirtualListHandle>? _attachedRef;
         private readonly ComponentFiber? _hostFiber;
         // The DetachedRow of each row, keyed by the element the buffers hold for it.
         private readonly Dictionary<VisualElement, DetachedRow> _rows = new();
@@ -120,8 +120,7 @@ namespace Velvet
             _scrollView.contentContainer.RegisterCallback<GeometryChangedEvent>(OnContentGeometryChanged);
 
             _handle = new VirtualListHandle(this, scrollView);
-            node.ListRef?.Set(_handle);
-            _attachedRef = node.ListRef;
+            AttachRefAtCommit();
         }
 
         // What the walks that reach the list capture around it, for the rows' renders.
@@ -136,7 +135,7 @@ namespace Velvet
 
             KeepForDiscard();
             _node = newNode ?? throw new ArgumentNullException(nameof(newNode));
-            _reconciler.WriteForController(_scrollView, AttachRef);
+            AttachRefAtCommit();
             MeasureItems();
             if (_horizontal != newNode.Horizontal) FlipAxis();
             SizeSpacer();
@@ -214,16 +213,24 @@ namespace Velvet
             ClearRenderedItems();
         }
 
+        // Not WriteForController, which writes at once for an element the walk created: the ref is the caller's, and the
+        // list this one replaces may still hold it.
+        private void AttachRefAtCommit()
+        {
+            if (ChildListWrites.IsRecording) ChildListWrites.RecordWrite(AttachRef);
+            else AttachRef();
+        }
+
         // A ref the list no longer names lets go of the handle, as React detaches a replaced ref.
         private void AttachRef()
         {
+            if (_isDisposed) return;
             ReleaseRef(_attachedRef);
             _attachedRef = _node.ListRef;
             _attachedRef?.Set(_handle);
         }
 
-        // A list mounted in this one's place under a new key has set the ref already: the removal of this one
-        // runs after that creation.
+        // A list mounted in this one's place under a new key may have set the ref already.
         private void ReleaseRef(Ref<VirtualListHandle>? listRef)
         {
             if (listRef != null && ReferenceEquals(listRef.Current, _handle)) listRef.Set(null);

@@ -127,7 +127,7 @@ clock gives). Four properties define it:
 
 - **The latest closure always runs.** A re-render swaps the callback without re-subscribing,
   so captured state is never stale. Under the default compiler memoization hooks always run
-  (only the VNode construction is cached), so the closure refreshes every render; only the
+  (only the VNode construction is cached), so the closure refreshes with each render that commits; only the
   opt-in `Memoize` props-bail skips renders entirely, and then the last rendered closure keeps
   running — the same freeze that bail applies to everything else.
 - **No render per frame.** Per-frame data bypasses component state entirely; write to refs,

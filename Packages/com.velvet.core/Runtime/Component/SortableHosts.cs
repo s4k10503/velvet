@@ -23,13 +23,15 @@ namespace Velvet
         public static VNode Render(Props props)
         {
             var store = Hooks.UseRef(() => new DndSortableContextStore { Id = "sortable-" + s_nextId++ }).Current!;
-            store.Items = props.Items;
-            store.Strategy = props.Strategy ?? DndSortingStrategies.Rect;
-            if (props.Id != null)
+            var strategy = props.Strategy ?? DndSortingStrategies.Rect;
+            var id = props.Id ?? store.Id;
+            // A drag under way reads the store, so it takes only what a commit shows.
+            Hooks.UseInsertionEffect(() =>
             {
-                store.Id = props.Id;
-            }
-            var value = new DndSortableContextValue(store, store.Items, store.Strategy, store.Id);
+                (store.Items, store.Strategy, store.Id) = (props.Items, strategy, id);
+                return (Action?)null;
+            });
+            var value = new DndSortableContextValue(store, props.Items, strategy, id);
             return V.Provider(DndSortableContextValue.Context, value, children: props.Children ?? Array.Empty<VNode?>());
         }
     }

@@ -1312,10 +1312,9 @@ namespace Velvet
         {
             if (onFrame == null) throw new ArgumentNullException(nameof(onFrame));
             var fiber = Resolve("UseFrame");
-            // Every render overwrites the ref slot, and the subscribed callback below reads through it —
+            // Every commit overwrites the ref slot, and the subscribed callback below reads through it —
             // that is what swaps in the latest closure without re-subscribing (the effect's empty deps
-            // never re-run). StrictMode's throwaway diagnostic pass must not swap the LIVE closure (its
-            // captures are the discarded pass's state), matching UseImperativeHandle's gate.
+            // never re-run). Not in the body: a render that never commits must not swap the LIVE closure.
             var latest = UseRef<Action<float>>();
             // Kept live independent of whether a Subscription exists yet: a host that has not attached to
             // a panel on its first several renders (an off-tree subtree, a not-yet-revealed Suspense
@@ -1323,19 +1322,19 @@ namespace Velvet
             // below has nothing else to fall back on once no live Subscription exists to mutate directly.
             var latestPriority = UseMutableRef<int>(priority);
             var subscriptionRef = UseRef<IFrameSubscription>();
-            if (!IsStrictDiagnosticPass(fiber))
+            UseInsertionEffect(() =>
             {
                 latest.Set(onFrame);
                 latestPriority.Current = priority;
-                // Applied directly to the live Subscription object (not deferred to the effect, which
-                // never re-runs for a priority-only change) — same "latest render wins" treatment as
-                // onFrame above, so a priority change takes effect next tick without disturbing this
-                // subscription's position among same-priority siblings.
+                // Applied directly to the live Subscription object (not deferred to the effect below, which
+                // never re-runs for a priority-only change), so a priority change takes effect next tick without
+                // disturbing this subscription's position among same-priority siblings.
                 if (subscriptionRef.Current != null)
                 {
                     subscriptionRef.Current.Priority = priority;
                 }
-            }
+                return (Action?)null;
+            });
 
             UseEffect(() =>
             {
@@ -1468,25 +1467,25 @@ namespace Velvet
             float repeatDelaySec)
         {
             if (steps == null) throw new ArgumentNullException(nameof(steps));
-            var fiber = Resolve("UseAnimationSequence");
+            Resolve("UseAnimationSequence");
             var walker = UseRef(() => new SequenceWalker());
             var (_, bumpRenderVersion) = UseState(0);
             // MUTANT_SURVIVES(equivalent): every bump goes through here, so a decrement moves the version on each
             // call as surely as an increment does, and nothing reads the version itself.
             void Rerender() => bumpRenderVersion.Invoke(v => v + 1);
 
-            // Tracks the LATEST render's steps for controls.Restart() to read (see below) — mirrors UseFrame's
-            // own `latest.Set(onFrame)` pattern: a re-render must not leave an earlier render's Restart closing
-            // over a stale steps array, and the StrictMode throwaway diagnostic pass's steps must never become
-            // "latest" since that render is discarded.
+            // Tracks the last committed render's steps for controls.Restart() to read (see below), written as
+            // UseFrame writes `latest`: a re-render must not leave an earlier render's Restart closing over a stale
+            // steps array.
             var latestSteps = UseRef<IReadOnlyList<AnimationSequenceStep>>();
-            if (!IsStrictDiagnosticPass(fiber))
+            UseInsertionEffect(() =>
             {
                 latestSteps.Set(steps);
-                // Under the same latest-render rule: the walker reads both on its next Advance or reseed.
+                // Under the same rule: the walker reads both on its next Advance or reseed.
                 walker.Current.Iterations = iterations;
                 walker.Current.RepeatDelaySec = repeatDelaySec;
-            }
+                return (Action?)null;
+            });
 
             UseEffect(() =>
             {

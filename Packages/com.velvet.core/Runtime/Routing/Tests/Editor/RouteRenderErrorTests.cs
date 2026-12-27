@@ -1,6 +1,7 @@
 // annotations only: incremental nullable hygiene. See the leading comment in Velvet core Hooks.cs for details.
 #nullable enable annotations
 using System;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -35,6 +36,7 @@ namespace Velvet.Tests
             s_throws = false;
             s_router = null;
             s_setHostTick = null;
+            s_source = new VelvetTaskCompletionSource<int>();
         }
 
         [TearDown]
@@ -136,6 +138,28 @@ namespace Velvet.Tests
             Assert.That((errored, HasLabel("a"), HasLabel("a-error:a-boom")), Is.EqualTo((true, true, false)));
         }
 
+        // GREEN_ON_BASE(characterization): the base commits what a render that suspends did, the error let go included.
+        [Test]
+        public void Given_AnErroredRoute_When_TheRouteNavigatedToSuspendsWithNoSuspenseAboveIt_Then_ItRendersOnceItsReadSettles()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            s_throws = true;
+            var router = SiblingRoutes("/a");
+            using var mounted = V.Mount(_root, V.RouterProvider(router), CaughtErrors.Unlogged);
+            mounted.FlushEffectsForTest();
+            router.NavigateSync("/reading");
+            mounted.FlushStateForTest();
+
+            // Act
+            s_source.TrySetResult(1);
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(string.Join("|", _root.Query<Label>().ToList().ConvertAll(static label => label.text)),
+                Is.EqualTo("read:1"));
+        }
+
         [Test]
         public void Given_AnErrorElementHoldingAnOutlet_When_ItShowsAChildRoutesRenderError_Then_TheOutletRendersNothing()
         {
@@ -174,6 +198,7 @@ namespace Velvet.Tests
             Assert.That((HasLabel("host:1"), HasLabel("a-error:a-boom")), Is.EqualTo((true, true)));
         }
 
+        private static VelvetTaskCompletionSource<int> s_source;
         private static Router? s_router;
         private static Action<int>? s_setHostTick;
 
@@ -192,7 +217,8 @@ namespace Velvet.Tests
                     path: "a",
                     element: V.Component(ThrowingRender, key: "a"),
                     errorElement: V.Component(AErrorRender, key: "a-error")),
-                V.Route(path: "b", element: V.Component(BRender, key: "b"))));
+                V.Route(path: "b", element: V.Component(BRender, key: "b")),
+                V.Route(path: "reading", element: V.Component(ReadingRender, key: "reading"))));
             router.NavigateSync(start);
             return router;
         }
@@ -209,6 +235,9 @@ namespace Velvet.Tests
 
         [Component(Compiler = false)]
         private static VNode BRender() => V.Label(text: "b");
+
+        [Component(Compiler = false)]
+        private static VNode ReadingRender() => V.Label(text: $"read:{Hooks.Use<int>(_ => s_source.Task, 1)}");
 
         [Component(Compiler = false)]
         private static VNode ParentLayoutRender()
