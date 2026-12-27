@@ -111,24 +111,18 @@ namespace Velvet
 
         /// <summary>
         /// What a play that waited for its element's first style pass is planned against in that pass, once its swap has
-        /// landed: as ReadImportant, with every class the element rests with to head for. The values the element
-        /// resolves are left out, since a length among them is the last layout's.
+        /// landed: as ReadImportant, with every class of resting, those it began with (AllResting), to head for. The
+        /// values the element resolves are left out, since a length among them is the last layout's.
         /// </summary>
-        /// <param name="resting">The classes to take the element to rest with in place of those it has, for a play another
-        /// has put its pose over; null for those it has.</param>
         public static MotionSlotContext ReadLanded(VisualElement element, string[]? fromClasses, string[]? toClasses,
-            ReconcilerContext? theme, string[]? resting)
-            => Swapping(new MotionSlotContext(element, static _ => false, attached: false, theme)
-                {
-                    ReadsResting = true, _restingInstead = resting,
-                }, fromClasses, toClasses);
+            ReconcilerContext? theme, string[] resting)
+            => Swapping(new MotionSlotContext(element, static _ => false, attached: false, theme) { _landedOver = resting },
+                fromClasses, toClasses);
 
-        private bool ReadsResting { get; init; }
-
-        private string[]? _restingInstead;
+        private string[]? _landedOver;
 
         // Whether the plan takes the slots a pose leaves to the element's own classes from those (ClaimResting).
-        public bool TakesResting => Attached || ReadsResting;
+        public bool TakesResting => Attached || _landedOver != null;
 
         // Adds what cls, a class of a pose or one resting on the element, stands for on the element's own theme. place is
         // its rule place among the pose's classes and general the one of its second utility (StyleRuleOrder). A class
@@ -262,13 +256,12 @@ namespace Velvet
         }
 
         // The resting classes a plan reads, besides what it reads off the element.
-        public IEnumerable<string> PlannedResting() => ReadsResting ? AllResting() : RestingClasses();
+        public IEnumerable<string> PlannedResting() => _landedOver ?? RestingClasses();
 
         // RestingClasses with those the resolver writes inline, which a play on a panel reads off the element instead
         // (HoldsInlineOutsideSwap).
         public string[] AllResting()
         {
-            if (_restingInstead != null) return _restingInstead;
             var resting = new List<string>(RestingClasses());
             foreach (var cls in _context?.MotionAppliedClasses.GetValueOrDefault(_element).Merged ?? Array.Empty<string>())
             {

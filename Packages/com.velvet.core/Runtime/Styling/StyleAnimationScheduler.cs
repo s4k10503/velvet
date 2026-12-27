@@ -1398,11 +1398,11 @@ namespace Velvet
 
             if (waits)
             {
+                // Read now: a play that interrupts this one ahead of the pass has put its pose on the element by then.
                 var resting = slots.AllResting();
-                MotionSpringState? Styled(IMotionPaintLease? lease, string[]? restingAtStart = null)
-                    => Planned(PlanStyled(element, fromClasses, toClasses, slots, lease, restingAtStart), interrupted());
-                // Asked for by the play that interrupts this one, whose pose the element has by then.
-                pending.PlanStart = () => Styled(null, resting) is { } start ? MotionSpringDriver.Drawn(start) : null;
+                MotionSpringState? Styled(IMotionPaintLease? lease)
+                    => Planned(PlanStyled(element, fromClasses, toClasses, slots, lease, resting), interrupted());
+                pending.PlanStart = () => Styled(null) is { } start ? MotionSpringDriver.Drawn(start) : null;
                 pending.PlanWaited = () => Replace(element, pending, state, Styled(paint));
             }
             Start(element, pending, startsBehind: delaySec + additionalDelaySec + earliestSec < 0f, ScheduleStart);
@@ -1427,7 +1427,7 @@ namespace Velvet
         // The plan of a play that waited for its element's style pass, whose values the theme gives only then. slots is
         // what was read when the play started, ahead of the class swap that has landed since.
         private MotionSpringClassParser.SpringPlan PlanStyled(VisualElement element, string[] fromClasses,
-            string[] toClasses, MotionSlotContext slots, IMotionPaintLease? paint, string[]? resting)
+            string[] toClasses, MotionSlotContext slots, IMotionPaintLease? paint, string[] resting)
         {
             StyleCustomProperties.ReresolveInline(element);
             var styled = MotionSlotContext.ReadLanded(element, fromClasses, toClasses, Context, resting);
@@ -1901,11 +1901,11 @@ namespace Velvet
 
             if (waits)
             {
+                // Read now: a play that interrupts this one ahead of the pass has put its pose on the element by then.
                 var resting = slots.AllResting();
-                BezierTweenState? Styled(IMotionPaintLease? lease, string[]? restingAtStart = null)
-                    => Planned(PlanStyled(element, planFrom, planTo, slots, lease, restingAtStart), interrupted());
-                // Asked for by the play that interrupts this one, whose pose the element has by then.
-                pending.PlanStart = () => Styled(null, resting) is { } start ? BezierTweenDriver.Drawn(start, 1f) : null;
+                BezierTweenState? Styled(IMotionPaintLease? lease)
+                    => Planned(PlanStyled(element, planFrom, planTo, slots, lease, resting), interrupted());
+                pending.PlanStart = () => Styled(null) is { } start ? BezierTweenDriver.Drawn(start, 1f) : null;
                 pending.PlanWaited = () => Replace(element, pending, state, Styled(paint));
             }
             Start(element, pending, startsBehind: startDelaySec < 0f, ScheduleStart);
