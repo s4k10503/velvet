@@ -391,10 +391,11 @@ namespace Velvet
             }
             if (inTransition) Replace(index, stashed);
             else StashAsync(index, stashed);
-            var recorded = Reconciler?.Context.Pass.Journal.RecordBodyWrite(
+            var journal = Reconciler?.Context.Pass.Journal;
+            var recorded = journal?.RecordBodyWrite(
                 kept: () =>
                 {
-                    if (IsOffscreen) Reconciler!.Context.Pass.Journal.ReplacedWhileHidden(this);
+                    if (IsOffscreen) journal.ReplacedWhileHidden(this);
                     else DisposeSetAside(index, inTransition);
                 },
                 givenUp: () => GiveUpReplacement(index, existing, stashedBefore, setAsideBefore));
