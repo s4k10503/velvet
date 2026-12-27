@@ -4,7 +4,7 @@
 Prerequisites:
   1. A prior Unity compile so Library/ScriptAssemblies/{Unity.Addressables,
      Unity.ResourceManager}.dll exist (open the project once, or run a batchmode compile).
-  2. DocFX: dotnet tool install -g docfx   (ensure ~/.dotnet/tools is on PATH)
+  2. The .NET SDK. DocFX itself is restored at the version docs/.config/dotnet-tools.json pins.
 
 For a non-default Unity install, point at its managed-assemblies parent:
   macOS:      UnityEditorContents="/Applications/Unity/Hub/Editor/<ver>/Unity.app/Contents"
@@ -59,8 +59,9 @@ def main():
     if not staged:
         raise SystemExit(f"error: no guides staged from {DOCUMENTATION}")
 
-    run(["docfx", "metadata", "docfx.json"])
-    run(["docfx", "build", "docfx.json"])
+    run(["dotnet", "tool", "restore"])
+    run(["dotnet", "docfx", "metadata", "docfx.json"])
+    run(["dotnet", "docfx", "build", "docfx.json"])
 
     print(f"Velvet API site generated at: {site() / 'index.html'}")
     return 0
