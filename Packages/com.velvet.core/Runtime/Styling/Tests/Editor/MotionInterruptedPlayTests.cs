@@ -917,7 +917,7 @@ namespace Velvet.Tests
             Painted.BlankSkew => ("skew-x-[20deg]", "skew-x-[0deg]"),
             Painted.Shadow => ("shadow-[0px_0px_40px_0px_#000000]", ""),
             Painted.BlankShadow => ("shadow-[0px_0px_40px_0px_#000000]", "shadow-none"),
-            Painted.Gradient => ("bg-gradient-to-r from-[#ffffff]", ""),
+            Painted.Gradient => ("bg-gradient-to-l from-[#ffffff]", ""),
             _ => ("scale-50", "scale-100"),
         };
 
