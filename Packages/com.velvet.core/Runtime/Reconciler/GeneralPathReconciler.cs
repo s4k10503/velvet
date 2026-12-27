@@ -3366,7 +3366,7 @@ namespace Velvet
             var serial = _ctx.CleanupSerial;
             ChildListWrites.BeforeTheOps(() =>
             {
-                if (!_ctx.CleanedSince(element, serial)) _ctx.StyleAnimationScheduler.CancelEnter(element);
+                if (!_ctx.CleanedSince(element, serial)) _ctx.StyleAnimationScheduler.CancelEnter(element, runsOn: true);
             });
         }
 
@@ -3376,6 +3376,7 @@ namespace Velvet
             if (!PresencePopLayoutPin.TryMeasure(ghostAnchor, out var pinned)) return;
             _ctx.HostCommit.WritePresence(boundary, ghostAnchor, () =>
             {
+                _ctx.StyleAnimationScheduler.GiveUp(ghostAnchor, PresencePopLayoutPin.Longhands);
                 PresencePopLayoutPin.Pin(ghostAnchor, pinned);
                 if (pinsGhost) FiberZLayerCoordinator.PinGhost(_ctx, ghostAnchor);
             });

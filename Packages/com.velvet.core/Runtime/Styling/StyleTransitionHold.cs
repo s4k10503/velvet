@@ -23,8 +23,9 @@ namespace Velvet
         /// <summary>What a swap of classes changes.</summary>
         internal sealed class Moved
         {
-            // Of a class no bundled table lists, such as one of an application's stylesheet: what it writes is unknown.
+            // Of a class that writes a custom property, or whose rules could not be read: what it changes is unknown.
             private bool _anything;
+            private VisualElement? _element;
             private bool _paint;
             private StyleLonghandSet _longhands;
 
@@ -36,20 +37,28 @@ namespace Velvet
 
             internal bool Backdrop { get; private set; }
 
+            // The one axis of the translate the swap changes; null where it changes both, or neither.
+            internal ArbitraryProperty? LoneTranslate { get; private set; }
+
             // One class of a pose, or of the element's own: what it writes, its value, and whether that is the value
             // the element has with no class writing it.
             private readonly struct Token
             {
-                public Token(string cls, bool plain)
+                public Token(VisualElement element, string cls, bool plain)
                 {
                     Class = cls;
-                    Writes = By(cls);
+                    Writes = By(element, cls);
+                    var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
+                    Axis = StyleArbitraryValueResolver.TryParse(core, out var style)
+                        && style.Property is ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY ? style.Property : null;
                     Value = FiberNodePatcher.ValueKey(cls);
                     IsUnset = Moved.IsUnset(cls, plain);
                 }
 
                 public readonly string Class;
                 public readonly Moved Writes;
+                // The axis of the translate it writes alone.
+                public readonly ArbitraryProperty? Axis;
                 public readonly string Value;
                 public readonly bool IsUnset;
             }
@@ -58,8 +67,8 @@ namespace Velvet
             internal static Moved Between(VisualElement element, string[] from, string[] to, IEnumerable<string> resting)
             {
                 var plain = element.GetType() == typeof(VisualElement) || element is SkewPick.VisualElement;
-                var (before, after) = (Read(from, plain), Read(to, plain));
-                var under = Read(resting, plain).FindAll(own => !before.Exists(cls => cls.Class == own.Class)
+                var (before, after) = (Read(element, from, plain), Read(element, to, plain));
+                var under = Read(element, resting, plain).FindAll(own => !before.Exists(cls => cls.Class == own.Class)
                     && !after.Exists(cls => cls.Class == own.Class));
                 // A class whose writes are unknown may change what no other class of the two poses writes.
                 var unknown = Differ(before, after, under, static cls => cls._anything);
@@ -70,6 +79,7 @@ namespace Velvet
 
                 var moved = new Moved
                 {
+                    _element = element,
                     _paint = Changes(static cls => cls._paint),
                     Filter = Changes(static cls => cls.Filter),
                     Backdrop = Changes(static cls => cls.Backdrop),
@@ -82,16 +92,28 @@ namespace Velvet
                         moved._longhands = moved._longhands.Union(StyleLonghandSet.Of(longhand));
                     }
                 }
+                // Whether the swap changes the translate where what writes its other axis alone is left out.
+                bool Slides(ArbitraryProperty other)
+                {
+                    List<Token> Leaving(List<Token> tokens) => tokens.FindAll(cls => cls.Axis != other);
+                    return Differ(Leaving(before), Leaving(after), Leaving(under),
+                        static cls => cls._longhands.Contains(StyleLonghand.Translate));
+                }
+                if (moved._longhands.Contains(StyleLonghand.Translate))
+                {
+                    var (x, y) = (Slides(ArbitraryProperty.TranslateY), Slides(ArbitraryProperty.TranslateX));
+                    moved.LoneTranslate = x == y ? null : x ? ArbitraryProperty.TranslateX : ArbitraryProperty.TranslateY;
+                }
                 return moved;
             }
 
             // Skips a class under a variant prefix, such as hover:scale-105.
-            private static List<Token> Read(IEnumerable<string> classes, bool plain)
+            private static List<Token> Read(VisualElement element, IEnumerable<string> classes, bool plain)
             {
                 var tokens = new List<Token>();
                 foreach (var cls in MotionPresetClasses.Expand(new List<string>(classes).ToArray()))
                 {
-                    if (cls.Length > 0 && !StyleVariantClass.IsVariant(cls)) tokens.Add(new Token(cls, plain));
+                    if (cls.Length > 0 && !StyleVariantClass.IsVariant(cls)) tokens.Add(new Token(element, cls, plain));
                 }
                 return tokens;
             }
@@ -170,9 +192,9 @@ namespace Velvet
                 [ArbitraryProperty.FilterInvert] = 0f, [ArbitraryProperty.FilterSepia] = 0f,
             };
 
-            private static Moved By(string cls)
+            private static Moved By(VisualElement? element, string cls)
             {
-                var written = new Moved();
+                var written = new Moved { _element = element };
                 foreach (var part in MotionPresetClasses.Expand(new[] { cls })) written.Add(part);
                 return written;
             }
@@ -189,7 +211,7 @@ namespace Velvet
             internal Moved Without(StyleLonghandSet longhands)
                 => new()
                 {
-                    _anything = _anything, _paint = _paint, _longhands = Except(_longhands, longhands),
+                    _element = _element, _anything = _anything, _paint = _paint, _longhands = Except(_longhands, longhands),
                     Filter = Filter, Backdrop = Backdrop,
                 };
 
@@ -212,9 +234,24 @@ namespace Velvet
 
             internal bool Overlaps(string cls)
             {
-                var other = By(cls);
+                var other = By(_element, cls);
                 return other._anything || _longhands.Overlaps(other._longhands) || (_paint && other._paint)
                     || (Filter && other.Filter) || (Backdrop && other.Backdrop);
+            }
+
+            // Whether cls writes values the swap changes beside ones it leaves, and which of those changed; none where it
+            // changes more of it than longhands.
+            internal bool Splits(string cls, out StyleLonghandSet changed)
+            {
+                var other = By(_element, cls);
+                changed = StyleLonghandSet.Empty;
+                if (other._anything || other._paint || other.Filter || other.Backdrop || !other._longhands.Overlaps(_longhands))
+                {
+                    return false;
+                }
+                var left = Except(other._longhands, _longhands);
+                changed = Except(other._longhands, left);
+                return !left.IsEmpty || (LoneTranslate != null && changed.Contains(StyleLonghand.Translate));
             }
 
             private void Add(string cls)
@@ -238,7 +275,14 @@ namespace Velvet
                 }
                 else if (longhands.IsEmpty)
                 {
-                    _anything = true;
+                    if (_element == null || !StyleSheetClassRules.TryRead(_element, cls, out var writes))
+                    {
+                        _anything = true;
+                        return;
+                    }
+                    _longhands = _longhands.Union(writes.Longhands);
+                    Filter |= writes.Filter;
+                    _anything |= writes.Variables;
                 }
             }
 

@@ -37,6 +37,20 @@ namespace Velvet
             return true;
         }
 
+        // What a pin holds of the values a play can move.
+        internal static readonly StyleLonghandSet Longhands = StyleLonghandSet.Of(StyleLonghand.Left)
+            .Union(StyleLonghandSet.Of(StyleLonghand.Top)).Union(StyleLonghandSet.Of(StyleLonghand.Width))
+            .Union(StyleLonghandSet.Of(StyleLonghand.Height));
+
+        // The rect a presence child is pinned at, null where it is not: Pin is what writes an inline position on one.
+        internal static Rect? Of(VisualElement anchor)
+        {
+            var style = anchor.style;
+            return style.position.keyword == StyleKeyword.Undefined && style.position.value == Position.Absolute
+                ? new Rect(style.left.value.value, style.top.value.value, style.width.value.value, style.height.value.value)
+                : null;
+        }
+
         internal static void Pin(VisualElement anchor, Rect pinned)
         {
             anchor.style.position = Position.Absolute;

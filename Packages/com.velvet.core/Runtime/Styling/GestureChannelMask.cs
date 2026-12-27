@@ -25,6 +25,9 @@ namespace Velvet
         // The y factor of a scale with its own, which masks with Scale.
         IGestureMaskable? ScaleY { get; }
 
+        // Whether it has a skew channel, which no gesture state holds.
+        bool DrawsSkew { get; }
+
         (IGestureMaskable? Opacity, IGestureMaskable? TranslateX, IGestureMaskable? TranslateY, IGestureMaskable? Scale,
             IGestureMaskable? Rotate) Scalars { get; }
 
@@ -49,6 +52,10 @@ namespace Velvet
             if (AnyWrites(state.LengthChannels)) slots |= MotionTransitionSlots.Length;
             return slots;
         }
+
+        // DrivenSlots, and those a skew is composed into (AuthoredTransform).
+        public static MotionTransitionSlots WrittenSlots(IGestureMaskableState state)
+            => state.DrawsSkew ? DrivenSlots(state) | MotionTransitionSlots.Scale | MotionTransitionSlots.Rotate : DrivenSlots(state);
 
         private static bool Writes(IGestureMaskable? channel) => channel is { Masked: false };
 
@@ -99,7 +106,7 @@ namespace Velvet
                     if (!channels[i].Channel.Masked) lengths = lengths.Union(StyleArbitraryLonghands.Of(channels[i].Property));
                 }
             }
-            MotionNativeTransitionGuard.SyncNarrowing(element, state, DrivenSlots(state), lengths);
+            MotionNativeTransitionGuard.SyncNarrowing(element, state, WrittenSlots(state), lengths);
         }
 
         private static void MaskProperties(VisualElement element, IReadOnlyList<IPropertyChannel>? channels,

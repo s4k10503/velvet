@@ -69,6 +69,45 @@ namespace Velvet
             return drawn;
         }
 
+        // These values, with what over draws in place of a value both have.
+        public MotionDrawnValues With(MotionDrawnValues? over)
+        {
+            if (over == null)
+            {
+                return this;
+            }
+            var (translate, scale) = (over.TranslateX != null || over.TranslateY != null ? over : this, over.Scale != null ? over : this);
+            var joined = new MotionDrawnValues
+            {
+                Opacity = over.Opacity ?? Opacity,
+                TranslateX = translate.TranslateX, TranslateXUnit = translate.TranslateXUnit,
+                TranslateY = translate.TranslateY, TranslateYUnit = translate.TranslateYUnit,
+                Scale = scale.Scale, ScaleY = scale.ScaleY, Rotate = over.Rotate ?? Rotate,
+                SkewX = over.SkewX ?? SkewX, SkewY = over.SkewY ?? SkewY,
+                Colors = Colors?.FindAll(own => over.ColorOf(own.Property) == null),
+                Lengths = Lengths?.FindAll(own => over.LengthOf(own.Property, own.Unit) == null),
+            };
+            if (over.Colors != null) (joined.Colors ??= new()).AddRange(over.Colors);
+            if (over.Lengths != null) (joined.Lengths ??= new()).AddRange(over.Lengths);
+            return joined;
+        }
+
+        // Those of these values longhands name, a skew angle among none.
+        public MotionDrawnValues Only(StyleLonghandSet longhands)
+        {
+            var (translate, scale) = (longhands.Contains(StyleLonghand.Translate), longhands.Contains(StyleLonghand.Scale));
+            return new MotionDrawnValues
+            {
+                Opacity = longhands.Contains(StyleLonghand.Opacity) ? Opacity : null,
+                TranslateX = translate ? TranslateX : null, TranslateXUnit = TranslateXUnit,
+                TranslateY = translate ? TranslateY : null, TranslateYUnit = TranslateYUnit,
+                Scale = scale ? Scale : null, ScaleY = scale ? ScaleY : null,
+                Rotate = longhands.Contains(StyleLonghand.Rotate) ? Rotate : null,
+                Colors = Colors?.FindAll(color => StyleArbitraryLonghands.Of(color.Property).Overlaps(longhands)),
+                Lengths = Lengths?.FindAll(length => StyleArbitraryLonghands.Of(length.Property).Overlaps(longhands)),
+            };
+        }
+
         // Replaces each channel of channels this draws a color for with continued(channel, color drawn).
         public void ContinueColors<TColor>(List<TColor>? channels, System.Func<TColor, ArbitraryProperty> property,
             System.Func<TColor, Color, TColor> continued)

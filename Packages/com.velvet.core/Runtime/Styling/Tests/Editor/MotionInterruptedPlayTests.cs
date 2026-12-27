@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine.UIElements;
+using Velvet.Editor;
 using Velvet.TestUtilities;
 
 namespace Velvet.Tests
@@ -28,10 +29,12 @@ namespace Velvet.Tests
         private static float s_staggerSec;
         private static StyleTransitionConfig s_transition;
         private static Dictionary<string, MotionVariant> s_poses;
+        private static string s_className;
         private static StateUpdater<bool> s_setShown;
         private static StateUpdater<string> s_setLabel;
 
         private bool _retained;
+        private StyleSheet _applicationSheet;
 
         public override void SetUp()
         {
@@ -41,10 +44,17 @@ namespace Velvet.Tests
             s_staggerSec = 0.5f;
             s_transition = s_linearSecond;
             s_poses = null;
+            s_className = null;
         }
 
         public override void TearDown()
         {
+            if (_applicationSheet != null)
+            {
+                Panel.visualTree.styleSheets.Remove(_applicationSheet);
+                UnityEngine.Object.DestroyImmediate(_applicationSheet);
+                _applicationSheet = null;
+            }
             base.TearDown();
             if (_retained)
             {
@@ -68,7 +78,7 @@ namespace Velvet.Tests
         private static VNode Child(string key)
             => s_poses == null
                 ? V.Motion(key: key, name: key, transition: s_transition)
-                : V.Motion(key: key, name: key, variants: s_poses, initial: "hidden", animate: "visible", exit: "gone",
+                : V.Motion(key: key, name: key, className: s_className, variants: s_poses, initial: "hidden", animate: "visible", exit: "gone",
                     transition: s_transition);
 
         [Component(Compiler = false)]
@@ -883,6 +893,332 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(_mounted.Root.Reconciler.Context.BackdropBindings.ContainsKey(element), Is.False);
+        }
+
+        public enum Painted { Skew, Shadow, Gradient, Scale }
+
+        // What a play draws of layer on element, NaN where it draws none.
+        private float Shows(VisualElement element, Painted layer)
+        {
+            var context = _mounted.Root.Reconciler.Context;
+            return layer switch
+            {
+                Painted.Skew => AuthoredTransform.TryGetSkew(element, out var x, out _) ? x : float.NaN,
+                Painted.Shadow => context.ShadowBindings.TryGetValue(element, out var shadow) ? shadow.Layers[0].Blur : float.NaN,
+                Painted.Gradient => context.GradientBackgrounds.TryGetValue(element, out var gradient)
+                    ? gradient.Spec.Stops[0].Color.r : float.NaN,
+                _ => element.resolvedStyle.scale.value.x,
+            };
+        }
+
+        private static (string Hidden, string Visible) Travel(Painted layer) => layer switch
+        {
+            Painted.Skew => ("skew-x-[20deg]", "skew-x-[5deg]"),
+            Painted.Shadow => ("shadow-[0px_0px_40px_0px_#000000]", "shadow-[0px_0px_4px_0px_#000000]"),
+            Painted.Gradient => ("bg-gradient-to-r from-[#000000] to-[#0000ff]", "bg-gradient-to-r from-[#ff0000] to-[#0000ff]"),
+            _ => ("scale-50", "scale-100"),
+        };
+
+        // Half a second into its enter, the second child is removed or left alone, and 308 ms later this reads layer.
+        private float AfterHalfAnEnter(Painted layer, bool removed)
+        {
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            PassSlot(300);
+            var element = Second;
+            if (removed)
+            {
+                Remove();
+            }
+            else
+            {
+                ForcePanelUpdate(Panel);
+                Frame(FrameMs);
+            }
+            Frame(300);
+            var shown = Shows(element, layer);
+            _mounted.Dispose();
+            MotionClock.ReleaseMount();
+            _retained = false;
+            return shown;
+        }
+
+        [Test]
+        public void Given_ADrivenEnterPartWay_When_AnExitOmitsAValueItMoves_Then_ThatValueGoesOnAsIfNotRemoved(
+            [Values(TransitionType.Spring, TransitionType.Bezier, TransitionType.Tween)] TransitionType enter,
+            [Values(TransitionType.Tween, TransitionType.Spring)] TransitionType exit, [Values] Painted layer)
+        {
+            // Arrange
+            s_transition = Driven(enter);
+            var (hidden, visible) = Travel(layer);
+            s_poses = Poses("opacity-0 " + hidden, "opacity-100 " + visible, "opacity-0", Exit(exit));
+            var undisturbed = AfterHalfAnEnter(layer, removed: false);
+
+            // Act
+            var shown = AfterHalfAnEnter(layer, removed: true);
+
+            // Assert
+            Assert.That(shown, Is.EqualTo(undisturbed).Within(Math.Abs(undisturbed) * 0.01f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base ends the enter's drive of the width. Drop the GiveUp call ahead of the
+        // PopLayout pin and this reddens: the width runs on.
+        [Test]
+        public void Given_ADrivenEnterPartWay_When_APopLayoutExitPinsTheChild_Then_ItsWidthStaysAtThePin()
+        {
+            // Arrange
+            (s_mode, s_transition) = (AnimatePresenceMode.PopLayout, Driven(TransitionType.Bezier));
+            s_poses = Poses("opacity-0 w-[0px]", "opacity-100 w-[100px]", "opacity-0", Exit(TransitionType.Tween));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            PassSlot(500);
+            var element = Second;
+            var reached = element.resolvedStyle.width;
+
+            // Act
+            Remove();
+            Frame(300);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(element.resolvedStyle.width, Is.EqualTo(PartWay(reached / 100f) * 100f).Within(0.01f));
+        }
+
+        private void AttachSheet(string uss)
+        {
+            _applicationSheet = UnityEngine.ScriptableObject.CreateInstance<StyleSheet>();
+            var impl = Activator.CreateInstance(StockStyleSheetImport.Impl!, true)!;
+            try
+            {
+                StockStyleSheetImport.Import!.Invoke(impl, new object[] { _applicationSheet, uss });
+            }
+            catch (System.Reflection.TargetInvocationException)
+            {
+                // The importer reports through its context, which this instance has none of; what it stored is used.
+            }
+            Panel.visualTree.styleSheets.Add(_applicationSheet);
+        }
+
+        [Test]
+        public void Given_ATweenEnterToAPoseWithAnApplicationsClass_When_AnExitDropsThePose_Then_AValueNeitherWritesRunsOn(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType exit)
+        {
+            // Arrange
+            AttachSheet(".app-reversed { flex-direction: row-reverse; }");
+            s_poses = Poses("opacity-0 scale-50", "opacity-100 app-reversed", "opacity-0", Exit(exit));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            PassSlot(500);
+            var element = Second;
+            var reached = (element.resolvedStyle.scale.value.x - 0.5f) / 0.5f;
+
+            // Act
+            Remove();
+            Frame(300);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That((element.resolvedStyle.scale.value.x - 0.5f) / 0.5f,
+                Is.EqualTo(PartWay(reached) + 0.308f).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AnApplicationsClassOnTheChild_When_AnExitUncoversTheValueItWrites_Then_ThatValueIsHeld()
+        {
+            // Arrange
+            AttachSheet(".app-small { scale: 0.25 0.25; }");
+            s_className = "app-small";
+            s_poses = Poses("opacity-0 scale-50", "opacity-100 scale-100", "opacity-0", Exit(TransitionType.Tween));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            PassSlot(500);
+            var element = Second;
+            var reached = (element.resolvedStyle.scale.value.x - 0.5f) / 0.5f;
+
+            // Act
+            Remove();
+            Frame(300);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That((element.resolvedStyle.scale.value.x - 0.5f) / 0.5f, Is.EqualTo(PartWay(reached)).Within(0.001f));
+        }
+
+        // Whether swapping an application's class for none changes the opacity of an element named "card" under ".panel".
+        private bool ChangesOpacity(string uss)
+        {
+            AttachSheet(uss);
+            var (panel, row, card) = (new VisualElement(), new VisualElement(), new VisualElement { name = "card" });
+            panel.AddToClassList("panel");
+            _window.rootVisualElement.Add(panel);
+            panel.Add(row);
+            row.Add(card);
+            return StyleTransitionHold.Moved.Between(card, new[] { "app" }, Array.Empty<string>(), Array.Empty<string>())
+                .Longhands.Contains(StyleLonghand.Opacity);
+        }
+
+        [TestCase(".app { width: 10px; }")]
+        [TestCase(".panel > .app { opacity: 0.5; }")]
+        [TestCase(".other .app { opacity: 0.5; }")]
+        [TestCase("#other.app { opacity: 0.5; }")]
+        [TestCase("Button.app { opacity: 0.5; }")]
+        [TestCase(".app:hover { opacity: 0.5; }")]
+        [TestCase(".app .inner { opacity: 0.5; }")]
+        public void Given_AnApplicationsClass_When_NoRuleOfItWritesAValueOnTheElement_Then_ItsSwapDoesNotChangeTheValue(
+            string uss)
+        {
+            // Act
+            var changes = ChangesOpacity(uss);
+
+            // Assert
+            Assert.That(changes, Is.False);
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes an application's class to write everything. Return an empty reading
+        // from StyleSheetClassRules.Read and these redden.
+        [TestCase(".app { opacity: 0.5; }")]
+        [TestCase(".panel .app { opacity: 0.5; }")]
+        [TestCase(":root .app { opacity: 0.5; }")]
+        [TestCase("VisualElement#card.app { opacity: 0.5; }")]
+        [TestCase(".app { --card-opacity: 0.5; }")]
+        public void Given_AnApplicationsClass_When_ARuleOfItMayWriteAValueOnTheElement_Then_ItsSwapChangesTheValue(string uss)
+        {
+            // Act
+            var changes = ChangesOpacity(uss);
+
+            // Assert
+            Assert.That(changes, Is.True);
+        }
+
+        // The second child, 100 ms into the half second it waits to enter from p-16, on an exit that moves its left padding.
+        private VisualElement WaitingToLoseItsPadding(TransitionType exit)
+        {
+            s_poses = Poses("opacity-0 p-16", "opacity-100 p-0", "opacity-0 pl-[10px]", Exit(exit));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(100);
+            return Second;
+        }
+
+        [TestCase(TransitionType.Tween)]
+        [TestCase(TransitionType.Spring)]
+        [TestCase(TransitionType.Bezier)]
+        public void Given_AnEnterNotSwappedYet_When_AnExitMovesOneValueOfAClass_Then_TheOthersHeadForRest(TransitionType exit)
+        {
+            // Arrange
+            var element = WaitingToLoseItsPadding(exit);
+
+            // Act
+            Remove();
+            Frame(300);
+
+            // Assert
+            Assert.That(element.resolvedStyle.paddingTop, Is.EqualTo(64f * (1f - 0.308f)).Within(1.5f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base holds the class whole. Drop HeldPose.Write's body and this reddens.
+        [TestCase(TransitionType.Tween)]
+        [TestCase(TransitionType.Spring)]
+        [TestCase(TransitionType.Bezier)]
+        public void Given_AnEnterNotSwappedYet_When_AnExitMovesOneValueOfAClass_Then_ThatValueWaits(TransitionType exit)
+        {
+            // Arrange
+            var element = WaitingToLoseItsPadding(exit);
+
+            // Act
+            Remove();
+            Frame(300);
+
+            // Assert
+            Assert.That(element.resolvedStyle.paddingLeft, Is.EqualTo(64f).Within(0.01f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base swaps the class out. Drop LandPose's LetGoOfValues call and this reddens:
+        // the value stays held.
+        [Test]
+        public void Given_AValueOfAClassHeldForAnExit_When_TheExitIsHalfWay_Then_TheValueIsToo()
+        {
+            // Arrange
+            var element = WaitingToLoseItsPadding(TransitionType.Tween);
+
+            // Act
+            Remove();
+            PassSlot(500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.paddingLeft, Is.EqualTo(37f).Within(3f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base puts the resting classes back. Drop CancelPending's LetGoOfValues call and
+        // this reddens: the value stays held.
+        [Test]
+        public void Given_AValueOfAClassHeldForAnExit_When_TheChildIsReAdded_Then_TheValueComesToRest()
+        {
+            // Arrange
+            WaitingToLoseItsPadding(TransitionType.Tween);
+            Remove();
+            Frame(100);
+
+            // Act
+            ReAdd();
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.paddingLeft, Is.EqualTo(0f).Within(0.01f));
+        }
+
+        // The translate the second child shows 308 ms after an exit that moves one axis replaces the enter it waits for.
+        private UnityEngine.Vector3 AfterLosingItsPlace(string hidden, string gone)
+        {
+            s_poses = Poses("opacity-0 " + hidden, "opacity-100 translate-x-0 translate-y-0", "opacity-0 " + gone,
+                Exit(TransitionType.Tween));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(100);
+            var element = Second;
+            Remove();
+            Frame(300);
+            return element.resolvedStyle.translate;
+        }
+
+        [TestCase("translate-16")]
+        [TestCase("translate-x-16 translate-y-16")]
+        [TestCase("translate-x-[64px] translate-y-[64px]")]
+        public void Given_AnEnterNotSwappedYet_When_AnExitMovesItAlongX_Then_ItHeadsForRestAlongY(string hidden)
+        {
+            // Act
+            var shown = AfterLosingItsPlace(hidden, "translate-x-32");
+
+            // Assert
+            Assert.That(shown.y, Is.EqualTo(64f * (1f - 0.308f)).Within(1.5f));
+        }
+
+        [Test]
+        public void Given_AnEnterNotSwappedYet_When_AnExitMovesItAlongY_Then_ItHeadsForRestAlongX()
+        {
+            // Act
+            var shown = AfterLosingItsPlace("translate-16", "translate-y-32");
+
+            // Assert
+            Assert.That(shown.x, Is.EqualTo(64f * (1f - 0.308f)).Within(1.5f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base holds both axes. Have LetOtherAxisGo move the axis it is given and this
+        // reddens.
+        [TestCase("translate-16")]
+        [TestCase("translate-x-16 translate-y-16")]
+        [TestCase("translate-x-[64px] translate-y-[64px]")]
+        public void Given_AnEnterNotSwappedYet_When_AnExitMovesItAlongX_Then_ItWaitsAlongX(string hidden)
+        {
+            // Act
+            var shown = AfterLosingItsPlace(hidden, "translate-x-32");
+
+            // Assert
+            Assert.That(shown.x, Is.EqualTo(64f).Within(0.01f));
         }
     }
 }

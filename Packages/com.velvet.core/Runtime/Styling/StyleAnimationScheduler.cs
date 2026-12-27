@@ -77,7 +77,7 @@ namespace Velvet
         // What an enter CancelEnter stopped leaves to the exit that replaces it.
         private sealed class InterruptedEnter
         {
-            // What a driven one drew, whose inline values the cancel drops.
+            // What a driven one and those that ran on before it drew, whose inline values the cancel, or the exit, drops.
             internal MotionDrawnValues? Drawn { get; init; }
             // The from-classes one stopped ahead of its swap was showing, null after the swap.
             internal string[]? FromClasses { get; init; }
@@ -87,9 +87,13 @@ namespace Velvet
             internal MotionDrawnValues? Shown { get; init; }
             // The timing its transitions run on, null for a driven one.
             internal TweenSpec? Timing { get; init; }
+            // Whether a driven one goes on with what the exit does not move (LetRunOn).
+            internal bool RunsOn { get; init; }
+            // Whether a driver of Velvet's ran it.
+            internal bool Driven { get; init; }
 
             // Whether transitions of it run that go on where the exit does not move what they do.
-            internal bool RunsTransitions => Timing is { AllProperties: true } && FromClasses == null && Drawn == null;
+            internal bool RunsTransitions => !Driven && Timing is { AllProperties: true };
         }
 
         // The timing of an enter whose transitions run on under the driven exit that replaced it (KeepRunning).
@@ -111,6 +115,9 @@ namespace Velvet
         // Elements whose enter CancelEnter stopped unfinished: the PlayExit that replaces it goes on from there. A
         // play's self-cancel goes through CancelPending and leaves no mark.
         private readonly Dictionary<VisualElement, InterruptedEnter> _interruptedEnters = new();
+        // The driven enters an exit replaced, each with the channels no play since has moved: those go on to where they were
+        // heading, beside the element's own play.
+        private readonly Dictionary<VisualElement, List<PendingAnimation>> _runningOn = new();
         // The Spring and Bezier plays CancelPlay stopped at their starting values, kept until ReleaseHeld.
         private readonly Dictionary<VisualElement, PendingAnimation> _held = new();
         // Scoped to this scheduler instance so a leaked or double-returned rent stays contained to it instead
@@ -362,7 +369,8 @@ namespace Velvet
             // or, where that one's swap had not run, the pose it waited at, which this one then waits at in its place.
             var interrupted = play.FromShown ? _pendingEnters.GetValueOrDefault(element) : null;
             var ahead = interrupted is { SwapAhead: true } or { SwapsAtStart: true } ? interrupted.FromClasses : null;
-            var drawn = play.FromShown ? Drawn(interrupted) ?? play.Shown : null;
+            var drawn = play.FromShown ? DrawnByRunning(element, fromClasses, toClasses, Drawn(interrupted) ?? play.Shown) : null;
+            GiveUpNamed(element, fromClasses, toClasses, transitions: true);
             // Cancel any existing enter animation.
             CancelPending(_pendingEnters, element);
 
@@ -382,8 +390,10 @@ namespace Velvet
             StopKeeping(element);
             var (durationList, delayList) = ApplyTransitionsFrom(element, drawn, spec, out var timing);
             var shownClasses = ahead ?? fromClasses;
+            ReassertRunning(element);
             var moved = ShowEnterStart(in play, variantMode, shownClasses, interrupted?.Undoes,
                 waits: staggerDelayMs > 0 || neverStarts);
+            ReassertRunning(element);
 
             // Step 2: swap classes once ScheduleSwapOnceStyled lets it (fires the CSS transition).
             var pending = new PendingAnimation
@@ -579,7 +589,7 @@ namespace Velvet
             {
                 return shown;
             }
-            if (play.Replaced!.Drawn == null)
+            if (!play.Replaced!.Driven)
             {
                 In(ArbitraryProperty.TranslateX, translate.X, ref shown.TranslateX, ref shown.TranslateXUnit);
                 In(ArbitraryProperty.TranslateY, translate.Y, ref shown.TranslateY, ref shown.TranslateYUnit);
@@ -869,10 +879,19 @@ namespace Velvet
                 Repeat = play.Repeat,
             };
             StopKeeping(element);
-            var (durationList, delayList) = ApplyTransitionsFrom(element, play.Replaced?.Drawn, spec, out var timing);
             // What the exit moves is held where the enter left it until the swap, and the rest of the enter runs on.
             var moved = MovedFromEnter(in play);
-            var fromClasses = ShowExitStart(in play, moved, out var withheld);
+            var drawn = play.Replaced?.Drawn;
+            if (moved != null && _runningOn.ContainsKey(element))
+            {
+                drawn = (drawn ?? new MotionDrawnValues()).Only(moved.Longhands);
+                GiveUp(element, moved.Longhands);
+            }
+            var (durationList, delayList) = ApplyTransitionsFrom(element, drawn, spec, out var timing);
+            // The transitions leave what runs on to it before a class writes one of its slots, and it draws over that after.
+            ReassertRunning(element);
+            var fromClasses = ShowExitStart(in play, moved, driven: false, out var withheld);
+            ReassertRunning(element);
 
             // Step 2: swap classes once ScheduleSwapOnceStyled lets it.
             var pending = new PendingAnimation
@@ -885,7 +904,8 @@ namespace Velvet
                 Timing = timing,
                 AnimatingElement = element,
                 OnSwap = play.OnSwap,
-                WithheldClasses = withheld,
+                WithheldClasses = withheld.Classes,
+                HeldValues = withheld.Values,
                 Spec = spec,
                 WaitedDelaySec = waitedDelaySec,
             };
@@ -893,6 +913,7 @@ namespace Velvet
             // caster's fading opacity. Released on completion / cancel.
             RingCoFadeCoordinator.BindRing(element, pending, RingStartOf(in play));
             _pendingExits[element] = pending;
+            HoldValuesAfterThePass(element, pending);
 
             // Schedule the exit's frame callbacks on a STABLE host (the panel root), not on the exiting
             // element itself. An element-bound scheduled item pauses while its element is off the panel and
@@ -920,7 +941,8 @@ namespace Velvet
                 }
                 if (moved != null)
                 {
-                    pending.Hold = StyleTransitionHold.Begin(element, moved, Context);
+                    pending.Hold = StyleTransitionHold.Begin(element, withheld.Values is { Axis: not null } ? moved.Without(s_translate) : moved,
+                        Context);
                 }
                 if (neverStarts)
                 {
@@ -1002,9 +1024,11 @@ namespace Velvet
                 PutBackWithheld(element, pending);
                 StyleAnimationClassUtils.AddClasses(element, pending.ToClasses!, priority, Context,
                     realiseInline: realiseInline);
+                LetGoOfValues(element, pending);
                 pending.Hold?.EndAtSwap(host!);
                 RunOnSwap(pending);
             }
+            ReassertRunning(element);
         }
 
         // What an exit in place of an unfinished enter moves, null for any other exit.
@@ -1020,6 +1044,14 @@ namespace Velvet
                 return StyleTransitionHold.Moved.Between(play.Element, play.FromClasses, play.ToClasses,
                     RestingClassesOf(play.Element));
             }
+        }
+
+        // MovedFromEnter for a driven exit, which takes that from the plays running on ahead of reading the slots.
+        private StyleTransitionHold.Moved? TakeMoved(in VariantPlay play)
+        {
+            var moved = MovedFromEnter(in play);
+            if (moved != null) GiveUp(play.Element, moved.Longhands);
+            return moved;
         }
 
         // A driven play that starts later shows the pose it leaves until it does, a value no channel drives among it; an
@@ -1056,16 +1088,16 @@ namespace Velvet
         // Shows what a driven play starts from, or lands its pose where it does not wait (swapsAtStart). ahead:
         // TakeWaitedPose's. Returns the classes the swap takes off.
         private string[] ShowDrivenStart(in VariantPlay play, StyleTransitionHold.Moved? moved, string[]? ahead,
-            bool swapsAtStart, bool plays, out string[]? withheld)
+            bool swapsAtStart, bool plays, out (string[]? Classes, HeldPose? Values) withheld)
         {
-            withheld = null;
+            withheld = default;
             if (!swapsAtStart)
             {
                 return LandDriven(in play, moved, plays);
             }
             if (play.IsExit)
             {
-                return ShowExitStart(in play, moved, out withheld);
+                return ShowExitStart(in play, moved, driven: true, out withheld);
             }
             var shown = ahead ?? play.FromClasses;
             using (new StyleSwapBatch(play.Element, Context))
@@ -1077,11 +1109,11 @@ namespace Velvet
             return shown;
         }
 
-        // The plan of a driven exit in place of an enter whose transitions run on, without what the exit does not move: a
+        // The plan of a driven exit in place of an enter that runs on, without what the exit does not move: a
         // channel would hold that through the exit's delay.
         private static MotionSpringClassParser.SpringPlan WithoutRunning(in VariantPlay play,
             StyleTransitionHold.Moved? moved, MotionSpringClassParser.SpringPlan plan)
-            => moved != null && play.Replaced!.RunsTransitions
+            => moved != null && play.Replaced! is { RunsTransitions: true } or { RunsOn: true }
                 ? MotionSpringClassParser.Only(plan, moved.Longhands)
                 : plan;
 
@@ -1116,10 +1148,11 @@ namespace Velvet
         // Leaves a driven play's pose to LandAtStart, holding meanwhile what an exit in place of an enter moves and no
         // channel drives.
         private void HoldUntilStart(in VariantPlay play, PendingAnimation pending, StyleTransitionHold.Moved? moved,
-            StyleLonghandSet driven, string[]? withheld)
+            StyleLonghandSet driven, (string[]? Classes, HeldPose? Values) withheld)
         {
             (pending.SwapsAtStart, pending.ShowsFromClasses, pending.Moved) = (true, true, moved);
-            (pending.OnSwap, pending.WithheldClasses) = (play.OnSwap, withheld);
+            (pending.OnSwap, pending.WithheldClasses, pending.HeldValues) = (play.OnSwap, withheld.Classes, withheld.Values);
+            HoldValuesAfterThePass(play.Element, pending);
             if (moved != null)
             {
                 pending.Hold = StyleTransitionHold.Begin(play.Element, moved.Without(driven), Context);
@@ -1230,6 +1263,12 @@ namespace Velvet
         private static void WriteDrawn(VisualElement element, MotionDrawnValues drawn)
         {
             MotionNativeTransitionGuard.SuspendIfIntercepted(element, drawn, MotionTransitionSlots.All);
+            WriteValues(element, drawn);
+            MotionNativeTransitionGuard.Release(element, drawn);
+        }
+
+        private static void WriteValues(VisualElement element, MotionDrawnValues drawn)
+        {
             if (drawn.Opacity is { } opacity)
             {
                 MotionOpacity.Write(element, opacity.Value);
@@ -1252,7 +1291,6 @@ namespace Velvet
                 new ArbitraryStyle(color.Property, color.Color)));
             drawn.Lengths?.ForEach(length => StyleArbitraryValueResolver.ApplyDriven(element,
                 new ArbitraryStyle(length.Property, length.Value, length.Unit)));
-            MotionNativeTransitionGuard.Release(element, drawn);
         }
 
         private void DropDrawn(VisualElement element, MotionDrawnValues drawn)
@@ -1271,13 +1309,15 @@ namespace Velvet
 
         // Shows the pose an exit waits for its swap at, and returns the classes that swap takes off. An enter whose swap
         // had not run goes on showing its from-classes for what the exit moves; withheld: the resting classes those stand
-        // in for, which the exit does not take off itself.
-        private string[] ShowExitStart(in VariantPlay play, StyleTransitionHold.Moved? moved, out string[]? withheld)
+        // in for, which the exit does not take off itself. A class of either that writes a value the exit leaves beside one
+        // it moves gives way to that one's value. driven: a driver holds the translate.
+        private string[] ShowExitStart(in VariantPlay play, StyleTransitionHold.Moved? moved, bool driven,
+            out (string[]? Classes, HeldPose? Values) withheld)
         {
             var element = play.Element;
             var (fromClasses, replaced) = (play.AppliedAhead!, play.Replaced);
             using var themeScope = StyleThemeTokens.Use(Context, element);
-            withheld = null;
+            withheld = default;
             var enterFrom = replaced?.FromClasses;
             if (enterFrom == null || moved == null)
             {
@@ -1286,20 +1326,183 @@ namespace Velvet
                 return fromClasses;
             }
             var enterResting = replaced!.RestingClasses;
-            withheld = Array.FindAll(enterResting ?? Array.Empty<string>(),
-                cls => Array.IndexOf(fromClasses, cls) < 0 && moved.Overlaps(cls));
-            var held = Array.FindAll(enterFrom, moved.Overlaps);
+            var values = HeldPose.Of(this, element, moved, enterFrom, enterResting ?? Array.Empty<string>(), driven);
+            bool Whole(string cls) => moved.Overlaps(cls) && values?.StandsFor(cls) != true;
+            var takenOff = Array.FindAll(enterResting ?? Array.Empty<string>(),
+                cls => Array.IndexOf(fromClasses, cls) < 0 && Whole(cls));
+            var shownWhole = Array.FindAll(enterFrom, Whole);
             StyleAnimationClassUtils.RemoveClasses(element, fromClasses, ctx: Context);
-            StyleAnimationClassUtils.RemoveClasses(element, withheld, ctx: Context);
+            StyleAnimationClassUtils.RemoveClasses(element, takenOff, ctx: Context);
             var toClasses = play.ToClasses;
-            var kept = Array.FindAll(fromClasses, cls => !moved.Overlaps(cls) || Array.IndexOf(toClasses, cls) >= 0);
+            var kept = Array.FindAll(fromClasses, cls => !Whole(cls) || Array.IndexOf(toClasses, cls) >= 0);
             StyleAnimationClassUtils.AddClasses(element, kept,
                 StyleLayerPriority.Exit, Context, realiseInline: enterResting == null);
-            StyleAnimationClassUtils.AddClasses(element, held, StyleLayerPriority.Animation, Context,
+            StyleAnimationClassUtils.AddClasses(element, shownWhole, StyleLayerPriority.Animation, Context,
                 realiseInline: enterResting == null);
+            values?.Write(element);
+            withheld = (takenOff, values);
             var shown = new List<string>(fromClasses);
-            shown.AddRange(held);
+            shown.AddRange(shownWhole);
             return shown.ToArray();
+        }
+
+        // The values an exit holds from its commit to its swap in place of the classes that write them, which write others
+        // too: those head for rest at once.
+        private sealed class HeldPose
+        {
+            private readonly MotionDrawnValues _values;
+            private readonly HashSet<string> _classes;
+
+            private HeldPose(MotionDrawnValues values, HashSet<string> classes, ArbitraryProperty? axis)
+                => (_values, _classes, Axis) = (values, classes, axis);
+
+            // The axis the exit moves where the other heads for rest; null where the translate is held whole.
+            public ArbitraryProperty? Axis { get; }
+
+            // Null where there is no such class.
+            public static HeldPose? Of(StyleAnimationScheduler owner, VisualElement element, StyleTransitionHold.Moved moved,
+                string[] enterFrom, string[] enterResting, bool driven)
+            {
+                if (OnScreen(element) is not { } screen || owner.ReadSlotContext(element, enterFrom, enterResting) is not { } context)
+                {
+                    return null;
+                }
+                var (classes, longhands) = (new HashSet<string>(), StyleLonghandSet.Empty);
+                var values = new MotionDrawnValues();
+                foreach (var cls in enterFrom) Take(cls);
+                foreach (var cls in enterResting) Take(cls);
+                if (classes.Count == 0)
+                {
+                    return null;
+                }
+                var own = screen.Only(longhands);
+                (own.Colors, own.Lengths) = (values.Colors, values.Lengths);
+                var axis = driven || !longhands.Contains(StyleLonghand.Translate) ? null : moved.LoneTranslate;
+                if (axis != null)
+                {
+                    LetOtherAxisGo(own, axis.Value, enterFrom, enterResting, context);
+                }
+                return new HeldPose(own, classes, axis);
+
+                void Take(string cls)
+                {
+                    if (!moved.Splits(cls, out var changed) || (driven && changed.Equals(s_translate)))
+                    {
+                        return;
+                    }
+                    var read = new MotionDrawnValues();
+                    for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
+                    {
+                        if (changed.Contains((StyleLonghand)i) && !Read((StyleLonghand)i, context, UnitOf(cls), read)) return;
+                    }
+                    values = values.With(read);
+                    longhands = longhands.Union(changed);
+                    classes.Add(cls);
+                }
+            }
+
+            private static LengthUnit UnitOf(string cls)
+                => MotionPropertyClassParser.TryParse(StyleArbitraryValueResolver.StripImportant(cls, out _), out var style)
+                    ? style.Unit : LengthUnit.Pixel;
+
+            // Adds what the element shows of longhand, but one OnScreen reads, and says whether it can be held.
+            private static bool Read(StyleLonghand longhand, MotionSlotContext context, LengthUnit unit, MotionDrawnValues values)
+            {
+                if (longhand is StyleLonghand.Opacity or StyleLonghand.Translate or StyleLonghand.Scale or StyleLonghand.Rotate)
+                {
+                    return true;
+                }
+                if (!s_slots.TryGetValue(longhand, out var slot) || !context.TryReadShown(slot, unit, out var shown))
+                {
+                    return false;
+                }
+                if (MotionPropertyClassParser.IsColor(slot))
+                {
+                    (values.Colors ??= new()).Add((slot, shown.Color));
+                }
+                else
+                {
+                    (values.Lengths ??= new()).Add((slot, shown.Unit, shown.Value, 0f));
+                }
+                return true;
+            }
+
+            // The property that writes each longhand alone, the first where several do.
+            private static readonly Dictionary<StyleLonghand, ArbitraryProperty> s_slots = Slots();
+
+            private static Dictionary<StyleLonghand, ArbitraryProperty> Slots()
+            {
+                var slots = new Dictionary<StyleLonghand, ArbitraryProperty>();
+                foreach (ArbitraryProperty property in Enum.GetValues(typeof(ArbitraryProperty)))
+                {
+                    for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
+                    {
+                        if (StyleArbitraryLonghands.Of(property).Equals(StyleLonghandSet.Of((StyleLonghand)i)))
+                        {
+                            slots.TryAdd((StyleLonghand)i, property);
+                        }
+                    }
+                }
+                return slots;
+            }
+
+            // Has the axis the exit leaves show where the enter was taking it.
+            private static void LetOtherAxisGo(MotionDrawnValues values, ArbitraryProperty axis, string[] enterFrom,
+                string[] enterResting, MotionSlotContext context)
+            {
+                var plan = MotionSpringClassParser.Resolve(enterFrom, enterResting, context: context);
+                if (axis == ArbitraryProperty.TranslateX && plan.TranslateY is { } y)
+                {
+                    (values.TranslateY, values.TranslateYUnit) = ((y.to, 0f), plan.TranslateYUnit);
+                }
+                else if (axis == ArbitraryProperty.TranslateY && plan.TranslateX is { } x)
+                {
+                    (values.TranslateX, values.TranslateXUnit) = ((x.to, 0f), plan.TranslateXUnit);
+                }
+            }
+
+            public bool StandsFor(string cls) => _classes.Contains(cls);
+
+            // Under the element's transitions, which take an axis let go of to rest and leave a value written as shown.
+            public void Write(VisualElement element) => WriteValues(element, _values);
+
+            public void Drop(StyleAnimationScheduler owner, VisualElement element) => owner.DropDrawn(element, _values);
+        }
+
+        private static readonly StyleLonghandSet s_translate = StyleLonghandSet.Of(StyleLonghand.Translate);
+
+        // The commit still lands the inline values the enter's swap owed (FiberNodePatcher.LandInlineHold).
+        private void HoldValuesAfterThePass(VisualElement element, PendingAnimation pending)
+        {
+            if (pending.HeldValues == null)
+            {
+                return;
+            }
+            Context?.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(() =>
+            {
+                pending.HeldValues?.Write(element);
+                DrawOver(element, pending);
+            }, null, null));
+        }
+
+        private void LetGoOfValues(VisualElement element, PendingAnimation pending)
+        {
+            var held = pending.HeldValues;
+            pending.HeldValues = null;
+            held?.Drop(this, element);
+        }
+
+        // Puts the values of a driven play back over what else was written to its slots.
+        private static void DrawOver(VisualElement element, PendingAnimation pending)
+        {
+            if (pending.Spring != null)
+            {
+                MotionSpringDriver.ApplyCurrentValues(element, pending.Spring);
+            }
+            else if (pending.Bezier != null)
+            {
+                BezierTweenDriver.ApplyCurrentValues(element, pending.Bezier);
+            }
         }
 
         private void PutBackWithheld(VisualElement element, PendingAnimation pending)
@@ -1354,6 +1557,7 @@ namespace Velvet
             var map = isExit ? _pendingExits : _pendingEnters;
 
             var ahead = TakeWaitedPose(in play);
+            var moved = TakeMoved(in play);
             var context = ReadSlotContext(element, fromClasses, toClasses);
             var slots = context ?? MotionSlotContext.ReadImportant(element, fromClasses, toClasses, Context);
             slots.ForExit = isExit;
@@ -1362,7 +1566,6 @@ namespace Velvet
             var continued = map.GetValueOrDefault(element);
             var waits = Waits(slots, continued);
             var paint = Context?.PaintLeases?.Open(element, fromClasses, toClasses, isExit);
-            var moved = MovedFromEnter(in play);
             var plan = waits ? WaitingPlan(paint)
                 : WithoutRunning(in play, moved, Plan(element, fromClasses, toClasses, slots, paint));
             var (repeat, perValueDefaults) = (play.Repeat, play.PerValueDefaults);
@@ -1395,6 +1598,7 @@ namespace Velvet
                 return next;
             }
             var state = Planned(plan, waits ? null : interrupted());
+            TakeOver(in play, fromClasses, toClasses, plan, waits);
 
             // Cancel any existing animation of this SAME flavor first (mirrors PlayEnterInternal's and PlayExit's
             // self-cancel).
@@ -1410,11 +1614,13 @@ namespace Velvet
             if (state == null)
             {
                 paint?.Release();
+                ReassertRunning(element);
                 onComplete?.Invoke();
                 return;
             }
 
             MotionSpringDriver.ApplyCurrentValues(element, state);
+            ReassertRunning(element);
 
             var pending = new PendingAnimation
             {
@@ -1555,6 +1761,14 @@ namespace Velvet
         private sealed class NoPaint : IMotionPaintLease
         {
             internal static readonly NoPaint Lease = new();
+
+            public bool DrawsAny => false;
+
+            public bool Draws(string[] classNames) => false;
+
+            public void RunOn() { }
+
+            public void Yield(string[] classNames) { }
 
             public void Apply(float progress) { }
 
@@ -1809,7 +2023,8 @@ namespace Velvet
                 || (IsPlayableDuration(durationSec) && (play.Playback != null || play.Repeat.Count > 0f))
                 || StylePropertyTransition.AnyUndefined(play.PropertyOverrides)
                 || (durationSec == 0f && StylePropertyTransition.AnyAnimates(play.PropertyOverrides))
-                || (play.IsExit && InsidePinnedGhost(play.Element));
+                || (play.IsExit && InsidePinnedGhost(play.Element))
+                || (IsPlayableDuration(durationSec) && play.ReplacesEnter && TransitionsFightRunning(in play));
 
         // An exit inside a pinned PopLayout ghost runs on the driver, whose inline values and recurring tick outlive the
         // ghost's detach and reattach when the exit is cancelled and the ghost returns to its slot.
@@ -1822,6 +2037,26 @@ namespace Velvet
             }
             return false;
         }
+
+        // Whether an exit moves a value UI Toolkit's transition cannot take from the enter that runs on: a paint layer no
+        // style slot holds, or the scale or rotate a skew running on is composed into.
+        private bool TransitionsFightRunning(in VariantPlay play)
+        {
+            if (!_runningOn.TryGetValue(play.Element, out var plays))
+            {
+                return false;
+            }
+            var (fromClasses, toClasses) = (play.FromClasses, play.ToClasses);
+            if (plays.Exists(running => Paint(running) is { } paint && (paint.Draws(fromClasses) || paint.Draws(toClasses))))
+            {
+                return true;
+            }
+            return plays.Exists(static running => State(running)!.DrawsSkew)
+                && MovedFromEnter(in play)!.Longhands.Overlaps(s_transform);
+        }
+
+        private static readonly StyleLonghandSet s_transform =
+            StyleLonghandSet.Of(StyleLonghand.Scale).Union(StyleLonghandSet.Of(StyleLonghand.Rotate));
 
         private static bool TweenDrivesSkew(in VariantPlay play, float durationSec)
             => IsPlayableDuration(durationSec)
@@ -1908,6 +2143,7 @@ namespace Velvet
             var map = play.IsExit ? _pendingExits : _pendingEnters;
 
             var ahead = TakeWaitedPose(in play);
+            var moved = TakeMoved(in play);
             var context = ReadSlotContext(element, planFrom, planTo);
             var slots = context ?? MotionSlotContext.ReadImportant(element, planFrom, planTo, Context);
             slots.ForExit = play.IsExit;
@@ -1915,7 +2151,6 @@ namespace Velvet
             slots.RestingSkew = RestingSkew(element);
             var waits = Waits(slots, map.GetValueOrDefault(element));
             var paint = Context?.PaintLeases?.Open(element, planFrom, planTo, play.IsExit);
-            var moved = MovedFromEnter(in play);
             var plan = waits ? WaitingPlan(paint)
                 : WithoutRunning(in play, moved, Plan(element, planFrom, planTo, slots, paint));
             // A bezier's invalid configuration (see ValidateBezierParameters) degrades exactly like its empty plan:
@@ -1935,6 +2170,7 @@ namespace Velvet
                 return next;
             }
             var state = Planned(plan, waits ? null : interrupted());
+            TakeOver(in play, planFrom, planTo, plan, waits);
 
             CancelPending(map, element, animateReversal: play.IsExit);
 
@@ -1945,12 +2181,14 @@ namespace Velvet
             if (state == null)
             {
                 paint?.Release();
+                ReassertRunning(element);
                 onComplete?.Invoke();
                 return;
             }
 
             state.LeavesTransitions = kept;
             BezierTweenDriver.ApplyCurrentValues(element, state);
+            ReassertRunning(element);
 
             var pending = new PendingAnimation
             {
@@ -2127,6 +2365,10 @@ namespace Velvet
                 state.OnSettled?.Invoke();
                 return;
             }
+            if (EndRunning(element, pending))
+            {
+                return;
+            }
             // Removes this entry from whichever of the two bookkeeping maps currently owns it — ordinarily
             // the map this play was started into, but an exit-cancel reversal hand-off (CancelPending) can
             // have MOVED it into _pendingEnters since then, so both are probed rather than assuming the
@@ -2204,6 +2446,10 @@ namespace Velvet
                 // leave, until a cancel releases them as it releases a running play's.
                 RingCoFadeCoordinator.HoldRingCoFade(pending);
                 state.OnSettled?.Invoke();
+                return;
+            }
+            if (EndRunning(element, pending))
+            {
                 return;
             }
             // Probe both maps, not just the one this play started into: an exit-cancel reversal hand-off
@@ -2334,12 +2580,16 @@ namespace Velvet
             ResyncTransitions(_pendingEnters, element);
             ResyncTransitions(_pendingExits, element);
             ResyncTransitions(_held, element);
+            foreach (var running in RunningOn(element))
+            {
+                GestureChannelMask.ResyncNarrowing(element, State(running)!);
+            }
         }
 
         private static void ResyncTransitions(Dictionary<VisualElement, PendingAnimation> map, VisualElement element)
         {
             if (map.TryGetValue(element, out var pending) && pending.Bezier is not { Easing: not null }
-                && ((IGestureMaskableState?)pending.Spring ?? pending.Bezier) is { } state)
+                && State(pending) is { } state)
             {
                 GestureChannelMask.ResyncNarrowing(element, state);
             }
@@ -2512,16 +2762,15 @@ namespace Velvet
 
         // A held play counts, so the slots it holds read as its values rather than as resting inline holders.
         private bool DrivenByRunningPlay(VisualElement element, ArbitraryProperty slot)
-            => Drives(_pendingEnters, element, slot) || Drives(_pendingExits, element, slot)
-                || Drives(_held, element, slot);
+            => DrivenByLivePlay(element, slot) || Drives(_held.GetValueOrDefault(element), slot);
 
         private bool DrivenByLivePlay(VisualElement element, ArbitraryProperty slot)
-            => Drives(_pendingEnters, element, slot) || Drives(_pendingExits, element, slot);
+            => Drives(_pendingEnters.GetValueOrDefault(element), slot) || Drives(_pendingExits.GetValueOrDefault(element), slot)
+                || (_runningOn.TryGetValue(element, out var plays) && plays.Exists(running => Drives(running, slot)));
 
-        private static bool Drives(Dictionary<VisualElement, PendingAnimation> map, VisualElement element,
-            ArbitraryProperty slot)
+        private static bool Drives(PendingAnimation? pending, ArbitraryProperty slot)
         {
-            if (!map.TryGetValue(element, out var pending))
+            if (pending == null)
             {
                 return false;
             }
@@ -2591,7 +2840,7 @@ namespace Velvet
             SilhouetteFaceStash.Retake(element);
         }
 
-        // Writes the element's held play's values back over whatever wrote the same inline slots since: another
+        // Writes the element's held play's values, and those of the plays running on beside its own, back over whatever wrote the same inline slots since: another
         // play's clear and ReapplyMotionOwnedInlineValues as it finishes or is stopped, translate's other axis
         // included, or a hover:, focus: or other variant payload (StyleVariantPayload.Apply), so the element shows
         // what the next play will start from, as it does while a play runs.
@@ -2601,6 +2850,7 @@ namespace Velvet
             {
                 SeekToStart(element, held);
             }
+            ReassertRunning(element);
         }
 
         // Cancels the exit animation on the given element and removes the applied CSS classes; the
@@ -2629,13 +2879,15 @@ namespace Velvet
             // A held play's values would otherwise go to the pool with the element.
             ReleaseHeld(element);
             StopKeeping(element);
+            StopRunning(element);
             _interruptedEnters.Remove(element);
         }
 
         // Cancels the enter animation on the given element and removes the applied CSS classes and inline styles.
         // An enter whose element no style pass has reached is given that pass first, for the exit that replaces it to start
-        // from what it shows or draws there; teardown: no exit follows.
-        public void CancelEnter(VisualElement element, bool teardown = false)
+        // from what it shows or draws there; teardown: no exit follows. runsOn: a driven enter goes on with what no play
+        // since moves (LetRunOn).
+        public void CancelEnter(VisualElement element, bool teardown = false, bool runsOn = false)
         {
             if (!teardown && element.panel != null && (WaitsForStyles(element)
                 || (_pendingEnters.ContainsKey(element) && StyleInitialized(element) == false)))
@@ -2644,17 +2896,29 @@ namespace Velvet
             }
             if (_pendingEnters.TryGetValue(element, out var pending))
             {
-                var drawn = Drawn(pending);
+                runsOn = runsOn && CanRunOn(element, pending);
+                var own = Drawn(pending);
+                var drawn = DrawnByRunning(element, own);
                 _interruptedEnters[element] = new InterruptedEnter
                 {
                     Drawn = drawn,
-                    Shown = drawn ?? OnScreen(element),
+                    Shown = own != null ? drawn : OnScreen(element)?.With(drawn) ?? drawn,
+                    Driven = own != null,
+                    RunsOn = runsOn || _runningOn.ContainsKey(element),
                     FromClasses = pending.ShowsFromClasses ? pending.FromClasses : null,
                     RestingClasses = pending.RestingClasses,
                     Timing = pending.Spec,
                 };
             }
-            CancelPending(_pendingEnters, element);
+            else if (runsOn && DrawnByRunning(element, null) is { } drawn)
+            {
+                _interruptedEnters[element] = new InterruptedEnter
+                {
+                    Drawn = drawn, Shown = OnScreen(element)?.With(drawn) ?? drawn, Driven = true, RunsOn = true,
+                };
+            }
+            CancelPending(_pendingEnters, element, runsOn: runsOn);
+            if (teardown) StopRunning(element);
         }
 
         // Reached only from PlayVariantEnter's tween path when the duration is not playable. It cancels an earlier
@@ -2743,6 +3007,10 @@ namespace Velvet
             }
             YieldToGesture(element, _pendingEnters, named);
             YieldToGesture(element, _held, named);
+            foreach (var running in RunningOn(element))
+            {
+                GestureChannelMask.MaskChannels(element, State(running)!, named);
+            }
         }
 
         private static void YieldToGesture(VisualElement element, Dictionary<VisualElement, PendingAnimation> map,
@@ -2752,7 +3020,7 @@ namespace Velvet
             {
                 return;
             }
-            if (((IGestureMaskableState?)pending.Spring ?? pending.Bezier) is { } state)
+            if (State(pending) is { } state)
             {
                 GestureChannelMask.MaskChannels(element, state, named);
             }
@@ -2769,14 +3037,18 @@ namespace Velvet
                 return;
             }
             var shown = MotionSlotContext.ReadImportant(element, null, null);
-            ReturnFromGesture(element, _pendingEnters, named, shown);
-            ReturnFromGesture(element, _held, named, shown);
+            ReturnFromGesture(element, _pendingEnters.GetValueOrDefault(element), named, shown);
+            ReturnFromGesture(element, _held.GetValueOrDefault(element), named, shown);
+            foreach (var running in RunningOn(element))
+            {
+                ReturnFromGesture(element, running, named, shown);
+            }
         }
 
-        private static void ReturnFromGesture(VisualElement element, Dictionary<VisualElement, PendingAnimation> map,
+        private static void ReturnFromGesture(VisualElement element, PendingAnimation? pending,
             StyleLonghandSet named, MotionSlotContext shown)
         {
-            if (!map.TryGetValue(element, out var pending))
+            if (pending == null)
             {
                 return;
             }
@@ -2803,7 +3075,12 @@ namespace Velvet
         internal void LandNamedProperties(VisualElement element, string[] poseClasses, StyleTransitionConfig config,
             float additionalDelaySec = 0f)
         {
-            if (!LandsAtOnce(config, additionalDelaySec) ||!_pendingEnters.TryGetValue(element, out var pending))
+            if (!LandsAtOnce(config, additionalDelaySec))
+            {
+                return;
+            }
+            GiveUpNamed(element, Array.Empty<string>(), poseClasses, transitions: false);
+            if (!_pendingEnters.TryGetValue(element, out var pending))
             {
                 return;
             }
@@ -2968,6 +3245,10 @@ namespace Velvet
             foreach (var element in new List<VisualElement>(_keptTimings.Keys))
             {
                 StopKeeping(element);
+            }
+            foreach (var element in new List<VisualElement>(_runningOn.Keys))
+            {
+                StopRunning(element);
             }
             CancelAllInMap(_pendingExits);
             CancelAllInMap(_pendingEnters);
@@ -3231,7 +3512,7 @@ namespace Velvet
         // CancelExitForTeardown for why handing off to one would corrupt the element after it is pooled.
         private void CancelPending(Dictionary<VisualElement, PendingAnimation> map, VisualElement element,
             bool animateReversal = false, bool forTeardown = false, string[]? restingOverride = null,
-            string[]? keptClasses = null)
+            string[]? keptClasses = null, bool runsOn = false)
         {
             if (map.Remove(element, out var pending))
             {
@@ -3266,6 +3547,7 @@ namespace Velvet
                 using var batch = new StyleSwapBatch(element, Context);
                 StyleAnimationClassUtils.RemoveClasses(element, pending.FromClasses, keptClasses, Context);
                 StyleAnimationClassUtils.RemoveClasses(element, pending.ToClasses, keptClasses, Context);
+                LetGoOfValues(element, pending);
                 PutBackWithheld(element, pending);
                 // A variant exit's FromClasses ARE the resting state (variants[animate]); cancelling the exit
                 // (key re-added mid-exit) must return the element to that resting variant rather than strip it.
@@ -3278,6 +3560,12 @@ namespace Velvet
                 // Interrupted enter / exit: the target returns to its resting (opaque) state, so stop this
                 // tween's co-fade and release the band's inline opacity back to the cascade.
                 RingCoFadeCoordinator.EndRingCoFade(pending);
+
+                if (runsOn)
+                {
+                    LetRunOn(element, pending);
+                    return;
+                }
 
                 if (pending.Spring != null)
                 {
@@ -3292,6 +3580,208 @@ namespace Velvet
                 }
 
                 CancelTweenPending(element, pending, animateReversal, forTeardown);
+            }
+        }
+
+        // A driven enter past its delay has values of its own to go on with; one a playback drives is that playback's.
+        private static bool CanRunOn(VisualElement element, PendingAnimation pending)
+            => element.panel != null && pending.PlanWaited == null && pending.Playback == null
+                && (pending.Spring?.Tick ?? pending.Bezier?.Tick) != null;
+
+        // Has a cancelled enter's driver go on, as motion.dev leaves alone the values the next animation does not name;
+        // the plays that follow take what they move from it (GiveUp).
+        private void LetRunOn(VisualElement element, PendingAnimation pending)
+        {
+            (pending.FromClasses, pending.ToClasses, pending.RestingClasses, pending.KeptClasses) = (null, null, null, null);
+            (pending.OnSwap, pending.OnComplete, pending.RemovesToClasses) = (null, null, false);
+            if (pending.Spring is { } spring)
+            {
+                spring.OnSettled = null;
+            }
+            else if (pending.Bezier is { } bezier)
+            {
+                bezier.OnSettled = null;
+                bezier.LeavesTransitions = true;
+                BezierTweenDriver.NarrowSuspension(element, bezier);
+            }
+            Paint(pending)?.RunOn();
+            if (!_runningOn.TryGetValue(element, out var plays))
+            {
+                _runningOn[element] = plays = new List<PendingAnimation>(1);
+            }
+            plays.Add(pending);
+            ReapplyMotionOwnedInlineValues(element);
+            ReassertHeld(element);
+            // Over the inline values the commit still lands for the enter (FiberNodePatcher.LandInlineHold).
+            Context?.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(() => ReassertRunning(element), null, null));
+        }
+
+        private static IGestureMaskableState? State(PendingAnimation pending)
+            => (IGestureMaskableState?)pending.Spring ?? pending.Bezier;
+
+        private static IMotionPaintLease? Paint(PendingAnimation pending) => pending.Spring?.Paint ?? pending.Bezier?.Paint;
+
+        private IReadOnlyList<PendingAnimation> RunningOn(VisualElement element)
+            => _runningOn.TryGetValue(element, out var plays) ? plays : Array.Empty<PendingAnimation>();
+
+        private void ReassertRunning(VisualElement element)
+        {
+            foreach (var running in RunningOn(element))
+            {
+                DrawOver(element, running);
+            }
+        }
+
+        // over, and beneath it what the plays running on draw.
+        private MotionDrawnValues? DrawnByRunning(VisualElement element, MotionDrawnValues? over)
+        {
+            MotionDrawnValues? drawn = null;
+            foreach (var running in RunningOn(element))
+            {
+                drawn = drawn?.With(Drawn(running)) ?? Drawn(running);
+            }
+            return drawn?.With(over) ?? over;
+        }
+
+        // DrawnByRunning for a play between two poses, of what those name.
+        private MotionDrawnValues? DrawnByRunning(VisualElement element, string[] fromClasses, string[] toClasses,
+            MotionDrawnValues? over)
+            => _runningOn.ContainsKey(element)
+                ? DrawnByRunning(element, null)!.Only(Named(element, fromClasses, toClasses)).With(over)
+                : over;
+
+        private StyleLonghandSet Named(VisualElement element, string[] fromClasses, string[] toClasses)
+        {
+            using var themeScope = StyleThemeTokens.Use(Context, element);
+            return FiberNodePatcher.LonghandsOf(MotionPresetClasses.Expand(fromClasses))
+                .Union(FiberNodePatcher.LonghandsOf(MotionPresetClasses.Expand(toClasses)));
+        }
+
+        // Has the plays running on give up what a driven play starting on the element drives. An enter takes what its
+        // poses name besides, and one still waiting to be planned takes everything.
+        private void TakeOver(in VariantPlay play, string[] fromClasses, string[] toClasses,
+            MotionSpringClassParser.SpringPlan plan, bool waits)
+        {
+            if (waits)
+            {
+                StopRunning(play.Element);
+                return;
+            }
+            GiveUp(play.Element, MotionSpringClassParser.Longhands(plan), plan.SkewX != null, plan.SkewY != null);
+            if (!play.IsExit) GiveUpNamed(play.Element, fromClasses, toClasses, transitions: false);
+        }
+
+        // Has the plays running on give up what the poses of a play that is not an exit name. transitions: UI Toolkit
+        // moves them, which cannot share the slots a skew is composed into.
+        private void GiveUpNamed(VisualElement element, string[] fromClasses, string[] toClasses, bool transitions)
+        {
+            if (!_runningOn.TryGetValue(element, out var plays))
+            {
+                return;
+            }
+            var named = Named(element, fromClasses, toClasses);
+            var skew = StyleSkewClass.HasSkewClass(fromClasses) || StyleSkewClass.HasSkewClass(toClasses)
+                || (transitions && named.Overlaps(s_transform));
+            foreach (var running in plays)
+            {
+                Paint(running)?.Yield(fromClasses);
+                Paint(running)?.Yield(toClasses);
+            }
+            GiveUp(element, named, skew, skew);
+        }
+
+        // Has the plays running on stop driving longhands and the skew axes given, and ends one left with nothing.
+        internal void GiveUp(VisualElement element, StyleLonghandSet longhands, bool skewX = false, bool skewY = false)
+        {
+            if (!_runningOn.TryGetValue(element, out var plays))
+            {
+                return;
+            }
+            var pin = PresencePopLayoutPin.Of(element);
+            foreach (var running in plays.ToArray())
+            {
+                if (running.Spring is { } spring)
+                {
+                    MotionSpringDriver.ReleaseChannels(element, spring, longhands);
+                    MotionSpringDriver.ReleaseSkewAxes(element, spring, skewX, skewY);
+                }
+                else
+                {
+                    BezierTweenDriver.ReleaseChannels(element, running.Bezier!, longhands);
+                    BezierTweenDriver.ReleaseSkewAxes(element, running.Bezier!, skewX, skewY);
+                }
+                if (!DrivesAnything(running)) StopRunning(element, plays, running, landed: false);
+            }
+            ReapplyBeneath(element, pin);
+            ReassertHeld(element);
+        }
+
+        private static bool DrivesAnything(PendingAnimation running)
+        {
+            var state = State(running)!;
+            var (opacity, translateX, translateY, scale, rotate) = state.Scalars;
+            return opacity != null || translateX != null || translateY != null || scale != null || rotate != null
+                || state.DrawsSkew || state.ColorChannels is { Count: > 0 } || state.LengthChannels is { Count: > 0 }
+                || Paint(running)?.DrawsAny == true;
+        }
+
+        // Ends pending where it runs on beside the element's play, having landed, and says whether it did.
+        private bool EndRunning(VisualElement element, PendingAnimation pending)
+        {
+            if (!_runningOn.TryGetValue(element, out var plays) || !plays.Contains(pending))
+            {
+                return false;
+            }
+            var pin = PresencePopLayoutPin.Of(element);
+            StopRunning(element, plays, pending, landed: true);
+            ReapplyBeneath(element, pin);
+            ReassertPlay(_pendingExits, element);
+            ReassertPlay(_pendingEnters, element);
+            ReassertHeld(element);
+            return true;
+        }
+
+        private static void ReassertPlay(Dictionary<VisualElement, PendingAnimation> map, VisualElement element)
+        {
+            if (map.TryGetValue(element, out var pending)) DrawOver(element, pending);
+        }
+
+        private void StopRunning(VisualElement element)
+        {
+            if (!_runningOn.TryGetValue(element, out var plays))
+            {
+                return;
+            }
+            foreach (var running in plays.ToArray())
+            {
+                StopRunning(element, plays, running, landed: false);
+            }
+            ReapplyMotionOwnedInlineValues(element);
+            ReassertHeld(element);
+        }
+
+        // ReapplyMotionOwnedInlineValues for a play of an exiting child, whose PopLayout pin holds the slots it writes.
+        private static void ReapplyBeneath(VisualElement element, UnityEngine.Rect? pin)
+        {
+            ReapplyMotionOwnedInlineValues(element);
+            if (pin is { } pinned) PresencePopLayoutPin.Pin(element, pinned);
+        }
+
+        private void StopRunning(VisualElement element, List<PendingAnimation> plays, PendingAnimation running, bool landed)
+        {
+            plays.Remove(running);
+            if (plays.Count == 0) _runningOn.Remove(element);
+            if (running.Spring is { } spring)
+            {
+                spring.Tick?.Pause();
+                spring.Tick = null;
+                MotionSpringDriver.ClearInlineOverrides(element, spring, landed);
+            }
+            else if (running.Bezier is { } bezier)
+            {
+                bezier.Tick?.Pause();
+                bezier.Tick = null;
+                BezierTweenDriver.ClearInlineOverrides(element, bezier, landed);
             }
         }
 
@@ -3587,11 +4077,12 @@ namespace Velvet
             // its swap takes its from-classes off.
             public bool ShowsFromClasses;
             // On an exit in place of an unfinished enter: the hold its wait runs under, which its swap or its cancel ends,
-            // the milliseconds a cancelled one's transitions had left, and the enter's resting classes that swap or cancel
-            // puts back.
+            // the milliseconds a cancelled one's transitions had left, and the enter's resting classes and the held values
+            // that swap or cancel puts back and drops.
             public StyleTransitionHold? Hold;
             public float HeldLeftMs;
             public string[]? WithheldClasses;
+            public HeldPose? HeldValues;
             // Whether a driven play's classes land when it starts (LandAtStart), and what an exit then moves off the timing
             // kept for the enter it replaced; null where it replaced none.
             public bool SwapsAtStart;

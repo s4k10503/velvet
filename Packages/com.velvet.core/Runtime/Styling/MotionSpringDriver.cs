@@ -136,6 +136,8 @@ namespace Velvet
 
         IGestureMaskable? IGestureMaskableState.ScaleY => ScaleY;
 
+        bool IGestureMaskableState.DrawsSkew => SkewX != null || SkewY != null;
+
         IReadOnlyList<IPropertyChannel>? IGestureMaskableState.ColorChannels => Colors;
         IReadOnlyList<IPropertyChannel>? IGestureMaskableState.LengthChannels => Lengths;
 
@@ -456,7 +458,7 @@ namespace Velvet
         /// </remarks>
         public static void ApplyCurrentValues(VisualElement element, MotionSpringState state)
         {
-            MotionNativeTransitionGuard.NarrowIfIntercepted(element, state, DrivenSlots(state),
+            MotionNativeTransitionGuard.NarrowIfIntercepted(element, state, GestureChannelMask.WrittenSlots(state),
                 MotionNativeTransitionGuard.LengthLonghands(element, element, state.Lengths, static channel => channel.Property));
             StyleAnimateDriver.HoldAgainstLoop(element, state, DrivenSlots(state));
             WriteChannelValues(element, state);
@@ -497,7 +499,7 @@ namespace Velvet
             state.Paint?.Apply(state.PaintProgress!.Integrator.Value);
             if (state.SkewX != null || state.SkewY != null)
             {
-                state.Skew?.Drive(element, state.SkewX?.Integrator.Value, state.SkewY?.Integrator.Value);
+                state.Skew?.Drive(element, state.SkewX?.Integrator.Value, state.SkewY?.Integrator.Value, state);
             }
             if (state.Colors != null)
             {
@@ -863,7 +865,7 @@ namespace Velvet
             }
             var x = landed ? EndValue(state, state.SkewX) : null;
             var y = landed ? EndValue(state, state.SkewY) : null;
-            state.Skew?.EndDrive(element, x, y);
+            state.Skew?.EndDrive(element, x, y, state);
         }
 
         private static float? EndValue(MotionSpringState state, SpringChannel? channel)
@@ -939,6 +941,21 @@ namespace Velvet
             StyleAnimateDriver.HoldAgainstLoop(element, state, DrivenSlots(state));
             StyleAnimateDriver.ReassertLoop(element, DrivenSlots(state));
             SyncLayoutOwner(element, state);
+            GestureChannelMask.ResyncNarrowing(element, state);
+        }
+
+        /// <summary>
+        /// Stops driving the skew axes given, which the element then shows as its classes or another play give them.
+        /// </summary>
+        public static void ReleaseSkewAxes(VisualElement element, MotionSpringState state, bool x, bool y)
+        {
+            if ((!x || state.SkewX == null) && (!y || state.SkewY == null))
+            {
+                return;
+            }
+            if (x) state.SkewX = null;
+            if (y) state.SkewY = null;
+            if (state.SkewX == null && state.SkewY == null) state.Skew?.EndDrive(element, null, null, state);
             GestureChannelMask.ResyncNarrowing(element, state);
         }
 

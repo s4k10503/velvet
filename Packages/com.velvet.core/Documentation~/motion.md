@@ -85,7 +85,10 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   that has not finished start from the pose the element shows, on a driven clock too; a preset's exit-from classes
   are not applied. An exit replacing an unfinished enter holds the opacity, translate, scale, rotation, size, color,
   filter and backdrop it changes where the enter had brought them until its stagger and delay have passed, and exits
-  from there; what it does not change runs on to where a `Tween` enter was taking it, whichever transition type the exit has.
+  from there; what it does not change runs on to where the enter was taking it, whichever transition type either has: on
+  the enter's own timing, a paint layer and a skew among it, or, where the enter was still waiting for its slot, from
+  the moment of the exit. That holds value by value, so an exit that changes the left padding of a `p-16` leaves the other three
+  sides to go on, and an application's class counts for what its stylesheet rules write.
   A label change, or the enter replayed for a child re-added mid-exit, holds the opacity, translate, scale,
   rotation, size and color it changes the same way; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled before it
   starts leaves the values it held to go on from there to rest. A panel that updates its
@@ -504,8 +507,8 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
 - **`aspect-[…]`, `aspect-square` and `aspect-video`** are length channels carrying the ratio.
 - **Paint layers** (`shadow-*`, `skew-*`, `bg-gradient-*`, `z-*`) are drawn by the play along one progress of its
   own, under the Spring and Bezier drivers alike. The play holds the layers from its start: the class pass that
-  names the pose it ends on records that pose instead of applying it, and the last play to let go applies it, so a
-  layer stays attached afterwards only where the final class list names it. A layer a pose lacks is attached for
+  names the pose it ends on records that pose instead of applying it, and the last play to let go of a layer applies it,
+  so a layer stays attached afterwards only where the final class list names it. A layer a pose lacks is attached for
   the play. A shadow interpolates layer by layer, a layer the other pose lacks being the same layer transparent at
   zero offset, blur and spread; an inset layer against an outer one, or a colour read from the parent or the text
   against a fixed one, steps at one half. A skew interpolates per axis. A gradient interpolates stop by stop when
