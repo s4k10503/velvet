@@ -126,7 +126,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base reports these in this order as well.
-        // Having BoundaryRemounts.GiveUp and ComponentRegistry.UnhideOnDiscard put nothing back reddens it.
+        // Having BoundaryRemounts.GiveUp and HiddenFiber.Undo put nothing back reddens it.
         [Test]
         public void Given_ABoundaryOverChildrenThatThrowAsTheyAreRemoved_When_ItsFallbackSuspendsWithNoSuspenseAbove_Then_TheRetryReportsTheirErrorsInTheSameOrder()
         {
@@ -159,7 +159,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base reports these in this order as well.
-        // Having BoundaryRemounts.GiveUp and ComponentRegistry.UnhideOnDiscard put nothing back reddens it.
+        // Having BoundaryRemounts.GiveUp and HiddenFiber.Undo put nothing back reddens it.
         [Test]
         public void Given_ABoundaryUnderASuspenseOverChildrenThatThrowAsTheyAreHidden_When_ALayoutEffectThrowsAndTheFallbackSuspends_Then_TheRevealReportsThatErrorAheadOfTheHides()
         {

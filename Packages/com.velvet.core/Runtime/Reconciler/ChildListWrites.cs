@@ -1342,13 +1342,13 @@ namespace Velvet
         internal static ReconcilePass? UndoablePass
             => s_current is { Recording: true, Applying: false, Discardable: true, Discarding: false } pass ? pass : null;
 
-        internal static void OnDiscard(Action undo) => s_current!.Undo.Add(undo);
+        internal static void OnDiscard(Action undo) => s_current!.Undo.Add(new UndoStep(undo));
 
         // For an object the walk changes in place: checkpoint reads it and returns what puts it back, and is asked once
         // a pass.
         internal static void KeepForDiscard<T>(T state, Func<T, Action> checkpoint) where T : class
         {
-            if (UndoablePass is { } pass && pass.Kept.Add(state)) pass.Undo.Add(checkpoint(state));
+            if (UndoablePass is { } pass && pass.Kept.Add(state)) pass.Undo.Add(new UndoStep(checkpoint(state)));
         }
 
         // Lets go of what the pass recorded, applied or not.
@@ -1370,7 +1370,7 @@ namespace Velvet
             pass.Owners.Clear();
             pass.Ops.Clear();
             pass.BeforeOps.Clear();
-            pass.Undo.Clear();
+            pass.ForgetUndo();
             pass.Mounted.Clear();
             pass.Unfinished.Clear();
             pass.Kept.Clear();
@@ -1378,6 +1378,7 @@ namespace Velvet
             pass.ForgetLogs();
             pass.Discardable = false;
             pass.Patches.Clear();
+            pass.Teardowns.Clear();
             pass.PendingParent.Clear();
             pass.Shifted.Clear();
             pass.PlacedAhead.Clear();
@@ -1624,11 +1625,16 @@ namespace Velvet
         // Queues a teardown to run at its turn: where the anchor's op applies, after the teardowns attached to it
         // before, and one with no anchor runs behind the writes recorded so far. False where no pass is recording or its
         // recorded writes are applying, which leaves the caller to run it.
-        internal static bool RecordTeardown(ITurnTeardown teardown, TurnAnchor? anchor)
+        internal static bool RecordTeardown(in TurnTeardown teardown, TurnAnchor? anchor)
         {
             if (s_current is not { Recording: true, Applying: false } pass) return false;
-            if (anchor == null) pass.Ops.Add(new ReconcilePass.Op { Teardown = teardown, Kind = ReconcilePass.OpKind.Teardown });
-            else anchor.Teardowns.Add(teardown);
+            if (anchor != null)
+            {
+                anchor.Teardowns.Add(teardown);
+                return true;
+            }
+            pass.Teardowns.Add(teardown);
+            pass.Ops.Add(new ReconcilePass.Op { Index = pass.Teardowns.Count - 1, Kind = ReconcilePass.OpKind.Teardown });
             return true;
         }
 
@@ -1639,7 +1645,7 @@ namespace Velvet
         // Queues a teardown of a row of container to run ahead of the op recorded at place, or behind the ops recorded so
         // far where none is. Only where IsRecording. A walk that began at the same op and ended earlier is one inside
         // container's, whose teardowns follow container's.
-        internal static void RecordTeardownAt(ITurnTeardown teardown, VisualElement container, long place)
+        internal static void RecordTeardownAt(in TurnTeardown teardown, VisualElement container, long place)
         {
             var pass = s_current!;
             var at = place - pass.Applied;
@@ -1696,7 +1702,7 @@ namespace Velvet
             {
                 try
                 {
-                    anchor.Teardowns[i].Teardown();
+                    anchor.Teardowns[i].Run();
                 }
                 catch (Exception exception)
                 {
@@ -1710,7 +1716,7 @@ namespace Velvet
         {
             if (op.Kind == ReconcilePass.OpKind.Teardown)
             {
-                op.Teardown!.Teardown();
+                pass.Teardowns[op.Index].Run();
                 return;
             }
             if (op.Kind == ReconcilePass.OpKind.FiberBegin)

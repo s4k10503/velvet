@@ -1,13 +1,36 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // What a pass takes down at a turn: a deletion (DeletionCommit), or a row a VirtualList lets go.
-    internal interface ITurnTeardown
+    // What a pass takes down at a turn: a deletion (DeletionCommit), a row a flat child list removes, or a row a
+    // VirtualList lets go.
+    internal readonly struct TurnTeardown
     {
-        void Teardown();
+        private readonly DeletionCommit? _deletion;
+        private readonly FiberElementCleaner? _cleaner;
+        private readonly VisualElement? _row;
+        // The occupant the removal of a flat list's row hands to its pool, null for a VirtualList's row, and the plan of
+        // the deletion that took the row down ahead of its removal, where one did.
+        private readonly VisualElement? _poolable;
+        private readonly DeletionPlan? _plan;
+
+        internal TurnTeardown(DeletionCommit deletion) : this() => _deletion = deletion;
+
+        internal TurnTeardown(FiberElementCleaner cleaner, VisualElement row) : this() => (_cleaner, _row) = (cleaner, row);
+
+        internal TurnTeardown(FiberElementCleaner cleaner, VisualElement row, VisualElement poolable, DeletionPlan? plan)
+            : this(cleaner, row)
+            => (_poolable, _plan) = (poolable, plan);
+
+        internal void Run()
+        {
+            if (_deletion != null) _deletion.Teardown();
+            else if (_poolable != null) _cleaner!.TearDownRemovedRow(_row!, _poolable, _plan);
+            else _cleaner!.TearDownListRow(_row!);
+        }
     }
 
     // Where a fiber's turn, a construct's, a VirtualList's, or a container's own begins among a pass's recorded ops: the op that carries
@@ -16,7 +39,7 @@ namespace Velvet
     // them and takes them all back where it ends (ReconcilePass.ReleaseAnchors).
     internal sealed class TurnAnchor
     {
-        internal readonly List<ITurnTeardown> Teardowns = new();
+        internal readonly List<TurnTeardown> Teardowns = new();
 
         // The position of this turn's begin among the pass's recorded ops, which orders the turns of one pass
         // outer before inner (ChildListWrites.RecordTurnBegin stamps it as the begin is recorded).

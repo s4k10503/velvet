@@ -30,6 +30,8 @@ namespace Velvet
     {
         private readonly IWalkLogged<TKey, TValue> _table;
         private List<(TKey Key, bool Had, TValue Value)> _before = new();
+        // An empty list for the next Detach to start again with.
+        private List<(TKey Key, bool Had, TValue Value)>? _spare;
         private ReconcilePass? _pass;
 
         internal WalkLog(IWalkLogged<TKey, TValue> table) => _table = table;
@@ -80,7 +82,7 @@ namespace Velvet
         public object Detach()
         {
             var held = _before;
-            _before = new();
+            (_before, _spare) = (_spare ?? new(), null);
             _pass = null;
             return held;
         }
@@ -89,7 +91,8 @@ namespace Velvet
         {
             var held = (List<(TKey Key, bool Had, TValue Value)>)earlier;
             held.AddRange(_before);
-            _before = held;
+            _before.Clear();
+            (_before, _spare) = (held, _before);
             _pass = pass;
         }
     }
@@ -107,6 +110,8 @@ namespace Velvet
     {
         private readonly ICollection<T> _live;
         private List<T> _before = new();
+        // An empty list for the next Detach to start again with.
+        private List<T>? _spare;
         private ReconcilePass? _pass;
 
         internal WalkCopy(ICollection<T> live) => _live = live;
@@ -135,14 +140,15 @@ namespace Velvet
         public object Detach()
         {
             var held = _before;
-            _before = new();
+            (_before, _spare) = (_spare ?? new(), null);
             _pass = null;
             return held;
         }
 
         public void Attach(object earlier, ReconcilePass pass)
         {
-            _before = (List<T>)earlier;
+            _before.Clear();
+            (_before, _spare) = ((List<T>)earlier, _before);
             _pass = pass;
         }
     }
@@ -152,9 +158,14 @@ namespace Velvet
         where TKey : notnull
     {
         private readonly Dictionary<TKey, TValue> _map = new();
-        private readonly WalkLog<TKey, TValue> _log;
+        // Null until a walk writes the table, so that mounting a root makes no log for a table no walk writes.
+        private WalkLog<TKey, TValue>? _log;
 
-        internal WalkTable() => _log = new WalkLog<TKey, TValue>(this);
+        private void Writing(TKey key)
+        {
+            if (_log == null && ChildListWrites.UndoablePass == null) return;
+            (_log ??= new WalkLog<TKey, TValue>(this)).Writing(key);
+        }
 
         public int Count => _map.Count;
 
@@ -167,9 +178,9 @@ namespace Velvet
             get => _map[key];
             set
             {
-                _log.Writing(key);
+                Writing(key);
                 Put(key, value);
-                _log.Wrote(key);
+                _log?.Wrote(key);
             }
         }
 
@@ -216,19 +227,19 @@ namespace Velvet
                 value = default!;
                 return false;
             }
-            _log.Writing(key);
+            Writing(key);
             _map.Remove(key, out value!);
             Changed(value, default!);
             Removed(key);
-            _log.Wrote(key);
+            _log?.Wrote(key);
             return true;
         }
 
         protected void Drop(TKey key)
         {
-            _log.Writing(key);
+            Writing(key);
             _map.Remove(key);
-            _log.Wrote(key);
+            _log?.Wrote(key);
         }
 
         // For the end of the context, which leaves no pass to go back to.
