@@ -1132,7 +1132,7 @@ namespace Velvet.Tests
 
         #endregion
 
-        #region Waves that mount a Portal or render what a settle owes
+        #region Waves that keep the layout commit's order
 
         [Component]
         private static VNode OpensAPortal()

@@ -542,9 +542,8 @@ namespace Velvet.Tests
                 "A flush on a clean fiber must not wipe an awaiting async transition's pending flag");
         }
 
-        // GREEN_ON_BASE(refactor): the wait this bounds is the same wait, and a run where the code
-        // under test arrives cannot tell the two apart. What the bound changes is the run where it
-        // does not: a hang becomes a failure naming the wait.
+        // GREEN_ON_BASE(characterization): the base too leaves a write made after a suspended await off the transition.
+        // Leaving the slot in FiberWorkLoop.OpenTransitionScopes where RunInTransitionScope<T> returns reddens it.
         [Test]
         public void Given_AnAsyncTransition_When_ItsContinuationSetsStateAfterTheAwait_Then_ThatUpdateIsNotOnTheTransitionLane()
         {
