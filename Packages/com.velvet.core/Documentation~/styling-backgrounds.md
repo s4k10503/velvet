@@ -4,6 +4,18 @@ A background image reaches an element through `StyleOverrides.BackgroundImage` (
 the element factories) or through the `bg-[addr:<key>]` class. Three utility families say how that image
 fills the element: whether it repeats, where it is anchored, and how it is nine-sliced.
 
+## Image: `bg-[addr:<key>]`
+
+`<key>` is an Addressables key naming a `Texture2D`. The class takes variants and the `!` modifier
+(`bg-[addr:panel] dark:bg-[addr:panel-dark]`, `hover:!bg-[addr:lit]`): a variant's image shows while the variant
+matches, and what it covered comes back after. The image utilities and a gradient rank as Tailwind ranks rules
+declaring `background-image`, so an image beside a gradient under the same variants, or under none, is the one that
+shows, and a gradient behind a stronger variant covers an image behind a weaker one. An image that does not load
+leaves the others standing.
+
+An image is loaded the first time a class naming it applies, synchronously, so it shows in the frame its variant
+starts matching. It is kept from then on for every element that names it.
+
 ## Repeat: `bg-repeat-*`
 
 Tailwind's `bg-repeat` family, declared in the bundled stylesheet, so it needs
@@ -135,8 +147,8 @@ a Framer Motion gesture state wins over a `style` value ([styling-variants.md](s
 utility. That holds for every member, a keyword value (`StyleKeyword.Initial`, …) included:
 `BackgroundRepeat` and `UnitySliceType` lose to an important stylesheet utility (`!bg-no-repeat`,
 `!slice-sliced`), and `BackgroundImage` ranks against `bg-[addr:…]` (which `!bg-[addr:…]` makes important),
-the gradient utilities and `StyleBackgroundImageResolver.Apply`. A gradient keeps baking under an image
-override, so removing the override shows the gradient's current bake; while the override shows, the gradient
+the gradient utilities and `StyleBackgroundImageResolver.Apply`. A gradient keeps baking under an override or
+a `bg-[addr:…]` image, so removing that shows the gradient's current bake; while it shows, the gradient
 writes no `background-size` (a Tailwind gradient sets only `background-image`), and an `animate-gradient` or
 `animate-shimmer` beside it does not pan. An inline image a `refCallback` wrote is not re-baked over.
 

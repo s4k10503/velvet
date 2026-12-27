@@ -254,6 +254,12 @@ namespace Velvet
                 return TrackVariantGate(ctx, target, payload, key, declaration, on);
             }
 
+            if (StyleBackgroundImageResolver.IsImageToken(core))
+            {
+                ToggleImage(target, core, on, key);
+                return TrackVariantGate(ctx, target, payload, key, declaration, on);
+            }
+
             var live = StyleClipPathClass.LiveClassName(core, important);
             if (on)
             {
@@ -265,6 +271,19 @@ namespace Velvet
             }
 
             return TrackVariantGate(ctx, target, payload, key, declaration, on);
+        }
+
+        // An image that does not load leaves the element's other images standing, and no bracket token on the class list.
+        private static void ToggleImage(VisualElement target, string core, bool on, long key)
+        {
+            if (!on)
+            {
+                StyleBackgroundImageResolver.Clear(target, key);
+            }
+            else if (StyleBackgroundImageResolver.TryParse(core, out var texture))
+            {
+                StyleBackgroundImageResolver.Apply(target, texture, key);
+            }
         }
 
         // True when any token in classNames is a VARIANT whose payload is a gate token, or reads a custom property
@@ -376,6 +395,8 @@ namespace Velvet
                 || StyleShadowClass.IsShadowClass(core)
                 || StyleShadowClass.IsInsetBoxShadowClass(core)
                 || StyleGradientClass.IsGradientClass(core)
+                // A gradient sizes nothing, and pans nothing, under the image that covers it.
+                || StyleBackgroundImageResolver.IsImageToken(core)
                 || StyleAnimateClass.IsAnimateClass(core)
                 || StyleBorderStyleClass.IsBorderStyleClass(core)
                 || StyleRingClass.IsRingClass(core)

@@ -1994,9 +1994,7 @@ namespace Velvet
                 : StyleLonghandSet.Empty;
         }
 
-        // Re-asserts the class list's inline-resolved (arbitrary / preset) values. Shared with the
-        // wrapper element appliers, which call it after detaching a motion that owned a shared inline
-        // slot. skipFilterFamily exempts composed-filter tokens for callers that know no filter layer
+        // skipFilterFamily exempts composed-filter tokens for callers that know no filter layer
         // was disturbed (the class-diff reapply); full-scrub callers keep the default full pass.
         internal static void ReapplyArbitraryValues(VisualElement element, string[] classes, bool skipFilterFamily = false,
             StyleLonghandSet? affectedLonghands = null)
@@ -3350,6 +3348,60 @@ namespace Velvet
             return payloads?.ToArray() ?? Array.Empty<string>();
         }
 
+        // Turns off what the side-table variants applied. An unmounted field control needs it: its payloads land on
+        // the input box as well (StyleInputBoxSurface), which stays in the control and which the pool reset leaves alone.
+        internal static void ReleaseSideTableVariants(ReconcilerContext ctx, VisualElement element)
+        {
+            ReleaseStructuralVariants(ctx, element);
+            ReleaseHasClassVariants(ctx, element);
+            ReleaseAttributeVariants(ctx, element);
+            ReleaseSupportsVariants(ctx, element);
+        }
+
+        private static void ReleaseHasClassVariants(ReconcilerContext ctx, VisualElement element)
+        {
+            if (!ctx.HasClassVariants.TryGetValue(element, out var rules)) return;
+            foreach (var rule in rules)
+            {
+                StyleVariantPayload.Apply(element, rule.Payloads, false, StyleLayerPriority.Has, ctx,
+                    declarations: rule.Declarations);
+            }
+            ctx.HasClassVariants.Remove(element);
+        }
+
+        private static void ReleaseAttributeVariants(ReconcilerContext ctx, VisualElement element)
+        {
+            if (!ctx.AttributeVariants.TryGetValue(element, out var rules)) return;
+            foreach (var rule in rules)
+            {
+                StyleVariantPayload.Apply(element, rule.Payloads, false, StyleLayerPriority.AttributeOf(rule.Ns), ctx,
+                    declarations: rule.Declarations);
+            }
+            ctx.AttributeVariants.Remove(element);
+        }
+
+        private static void ReleaseSupportsVariants(ReconcilerContext ctx, VisualElement element)
+        {
+            if (!ctx.SupportsVariants.TryGetValue(element, out var rules)) return;
+            foreach (var rule in rules)
+            {
+                StyleVariantPayload.Apply(element, rule.Payloads, false, StyleLayerPriority.Supports, ctx,
+                    declarations: rule.Declarations);
+            }
+            ctx.SupportsVariants.Remove(element);
+        }
+
+        private static void ReleaseStructuralVariants(ReconcilerContext ctx, VisualElement element)
+        {
+            if (!ctx.StructuralVariants.TryGetValue(element, out var rules)) return;
+            foreach (var rule in rules)
+            {
+                StyleVariantPayload.Apply(element, rule.Payloads, false, rule.Priority, ctx,
+                    declarations: rule.Declarations);
+            }
+            ctx.StructuralVariants.Remove(element);
+        }
+
         // Registers (or clears) the element's has-[.class]: rules in the context side-table, re-deriving them
         // from classNames. Clears any previously-applied has-class payloads first (the rule set may have
         // changed). If the element already has children (a patch / child-only re-render) it is evaluated
@@ -3357,15 +3409,7 @@ namespace Velvet
         // the element's post-children pass (ApplyHasClassVariants) applies it once they are.
         private void ApplyHasClassVariantConfig(VisualElement element, string[] classNames)
         {
-            if (_ctx.HasClassVariants.TryGetValue(element, out var oldRules))
-            {
-                foreach (var rule in oldRules)
-                {
-                    StyleVariantPayload.Apply(element, rule.Payloads, false, StyleLayerPriority.Has, _ctx,
-                        declarations: rule.Declarations);
-                }
-                _ctx.HasClassVariants.Remove(element);
-            }
+            ReleaseHasClassVariants(_ctx, element);
 
             List<HasClassRule>? rules = null;
             if (classNames != null)
@@ -3434,7 +3478,7 @@ namespace Velvet
 
         // A has-[.class]: rule and what its payload was last applied as, which RefreshHasClassVariantsOn compares a fresh
         // match against so that a poll finding nothing changed writes nothing. Applied holds only while every write of
-        // a registered rule's payload goes through ApplyHasClassRule: the clear in ApplyHasClassVariantConfig is the one
+        // a registered rule's payload goes through ApplyHasClassRule: the clear in ReleaseHasClassVariants is the one
         // that does not, and it unregisters the rules it clears.
         internal sealed class HasClassRule
         {
@@ -3730,15 +3774,7 @@ namespace Velvet
         // comes from this config pass (a class change) and from ApplyAttributes (an attribute-store change).
         private void ApplyAttributeVariantConfig(VisualElement element, string[] classNames)
         {
-            if (_ctx.AttributeVariants.TryGetValue(element, out var oldRules))
-            {
-                foreach (var rule in oldRules)
-                {
-                    StyleVariantPayload.Apply(element, rule.Payloads, false, StyleLayerPriority.AttributeOf(rule.Ns), _ctx,
-                        declarations: rule.Declarations);
-                }
-                _ctx.AttributeVariants.Remove(element);
-            }
+            ReleaseAttributeVariants(_ctx, element);
 
             List<(StyleAttributeNamespace Ns, string Key, string? ExpectedValue, string[] Payloads,
                 int[] Declarations)>? rules = null;
@@ -3861,15 +3897,7 @@ namespace Velvet
         // always-on layer (StyleVariantPayload.Apply is a no-op when the layer is unchanged).
         private void ApplySupportsVariantConfig(VisualElement element, string[] classNames)
         {
-            if (_ctx.SupportsVariants.TryGetValue(element, out var oldRules))
-            {
-                foreach (var rule in oldRules)
-                {
-                    StyleVariantPayload.Apply(element, rule.Payloads, false, StyleLayerPriority.Supports, _ctx,
-                        declarations: rule.Declarations);
-                }
-                _ctx.SupportsVariants.Remove(element);
-            }
+            ReleaseSupportsVariants(_ctx, element);
 
             List<(string[] Payloads, int[] Declarations)>? rules = null;
             if (classNames != null)
@@ -3915,15 +3943,7 @@ namespace Velvet
         // mount it is not parented yet, so the container's post-children pass applies it once placed.
         private void ApplyStructuralVariantConfig(VisualElement element, string[] classNames)
         {
-            if (_ctx.StructuralVariants.TryGetValue(element, out var oldRules))
-            {
-                foreach (var rule in oldRules)
-                {
-                    StyleVariantPayload.Apply(element, rule.Payloads, false, rule.Priority, _ctx,
-                        declarations: rule.Declarations);
-                }
-                _ctx.StructuralVariants.Remove(element);
-            }
+            ReleaseStructuralVariants(_ctx, element);
 
             List<(StyleStructuralKind Kind, int N, string[] Payloads, int[] Declarations, long Priority)>? rules = null;
             if (classNames != null)
@@ -4356,9 +4376,8 @@ namespace Velvet
         // so the reconciled array alone can never see it. The live list alone cannot stand in for the
         // reconciled array either: it structurally cannot hold a variant token, a bracket or static-scale
         // value (those resolve to inline style), or a class the projection has suppressed, and the passes
-        // read all three (the bounds spacer parses border-[8px], the gradient teardown asks whether a
-        // bg-[addr:…] owns the background-image, the animate teardown re-asserts every inline-resolved
-        // token). Appending rather than substituting keeps both, which is what lets every pass here take one
+        // read all three (the bounds spacer parses border-[8px], the animate teardown re-asserts every
+        // inline-resolved token). Appending rather than substituting keeps both, which is what lets every pass here take one
         // array and lets a pass be added later without auditing which source it needs.
         //
         // Appending the payloads LAST is what ranks them above the base utilities: each of these families
