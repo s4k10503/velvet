@@ -301,12 +301,12 @@ namespace Velvet.Tests
             // Act
             var log = LogOfBothUpdates(
                 updated => updated
-                    ? new[] { Look("A", true), V.Component(DropsOnItsOwn, key: "m") }
-                    : new[] { V.Component(DropsOnItsOwn, key: "m"), Look("A") },
+                    ? new[] { Look("A", true), Plain("p"), Plain("q"), V.Component(DropsOnItsOwn, key: "m") }
+                    : new[] { V.Component(DropsOnItsOwn, key: "m"), Look("A"), Plain("p"), Plain("q") },
                 updated => new[] { updated ? null : Look("D"), Look("K", updated) });
 
             // Assert
-            Assert.That(log, Is.EqualTo("ins:A[DKA] lay-x:A[DKA] lay-x:D[DKA] ins:K[KA] lay-x:K[KA]"));
+            Assert.That(log, Is.EqualTo("ins:A[DKApq] lay-x:A[DKApq] lay-x:D[DKApq] ins:K[KApq] lay-x:K[KApq]"));
         }
 
         [Component(Compiler = false)]
