@@ -1435,8 +1435,8 @@ namespace Velvet.Tests
 
         public enum Beside { ApplicationsColor, Tracking, EasedFilter }
 
-        // GREEN_ON_BASE(characterization): the base leaves the exit whole to UI Toolkit's transition. Drop DriveBeside's
-        // write to LeavesTransitions and these redden: the value lands with the swap.
+        // GREEN_ON_BASE(characterization): the base leaves the exit whole to UI Toolkit's transition. Have RunsDriven answer
+        // for an exit BeyondTransitions finds something in and these redden: the value lands with the swap.
         [TestCase(Beside.ApplicationsColor, 0.5f)]
         [TestCase(Beside.Tracking, 0.5f)]
         [TestCase(Beside.EasedFilter, 0.125f)]
