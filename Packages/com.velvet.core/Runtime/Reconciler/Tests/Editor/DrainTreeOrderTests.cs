@@ -334,7 +334,6 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("render:Modal render:Footer"));
         }
 
-        // H's render re-places its list's rows and renders neither of them.
         [Test]
         public void Given_TwoVirtualListRowsAndTheirHostReorderingThemInOneBatch_When_OneDrainRendersThem_Then_TheRowsRenderInTheHostsNewOrder()
         {

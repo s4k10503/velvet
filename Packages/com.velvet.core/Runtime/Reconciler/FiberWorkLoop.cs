@@ -666,10 +666,7 @@ namespace Velvet
             fiber.PendingReconcileBudgetMs = flushBudget;
             fiber.PendingReconcileDrainsTransitionWork = drainsTransitionWork;
             if (!opensWave) FlushInEnclosingWork(fiber, flushBudget, drainsTransitionWork, renderLane, lanesBefore);
-            else if (FlushAsWave(fiber, context!, flushBudget, drainsTransitionWork, renderLane, lanesBefore))
-            {
-                context!.BatchScheduler.FlushImmediateWork();
-            }
+            else FlushAsWave(fiber, context!, flushBudget, drainsTransitionWork, renderLane, lanesBefore);
             if (!endsEnclosingCommit) FiberEffects.CommitStrandedLayoutWork(context!);
         }
 
@@ -685,14 +682,12 @@ namespace Velvet
             return true;
         }
 
-        // The flush is a wave of its own (FiberWave), ended once it and the renders a settle owes have rendered, and
-        // committed before the indicator flush it returns whether it owes.
-        private static bool FlushAsWave(ComponentFiber fiber, ReconcilerContext context, double flushBudget,
+        // The flush is a wave of its own (FiberWave), ended once it and the renders a settle owes have rendered.
+        private static void FlushAsWave(ComponentFiber fiber, ReconcilerContext context, double flushBudget,
             bool drainsTransitionWork, FiberUpdatePriority renderLane, FiberLanesBefore lanesBefore)
         {
             FiberWave.Open(context);
             context.Pass.Journal.RecordLanes(fiber, lanesBefore);
-            bool owesIndicatorFlush;
             try
             {
                 bool completed;
@@ -702,21 +697,14 @@ namespace Velvet
                 }
                 finally
                 {
-                    // Read ahead of the commit, whose own drain opens a wave of its own.
-                    owesIndicatorFlush = context.WaveOwesIndicatorFlush;
                     FiberWave.End(context);
                 }
-                if (completed)
-                {
-                    CommitFlushedFiber(fiber);
-                    owesIndicatorFlush |= fiber.PendingReconcileDrainsTransitionWork;
-                }
+                if (completed) CommitFlushedFiber(fiber);
             }
             finally
             {
                 FiberWave.Commit(context);
             }
-            return owesIndicatorFlush;
         }
 
         // A drain's flush, or one a settle owes, renders into the wave that encloses it, or, where a resume's settle
@@ -727,7 +715,6 @@ namespace Velvet
             fiber.Reconciler?.Context.Pass.Journal.RecordLanes(fiber, lanesBefore);
             if (!RenderFlushedFiber(fiber, flushBudget, drainsTransitionWork, renderLane)) return;
             CommitFlushedFiber(fiber);
-            FlushCompletedTransitionIndicator(fiber);
         }
 
         // Defer layout / passive effects while a time-sliced reconcile is still paused: a parked commit has only
@@ -776,32 +763,14 @@ namespace Velvet
                 RenderLane = wasRenderLane;
             }
             if (fiber.Reconciler?.HasPendingWork == true) return false;
-            SettleCompletedTransition(fiber);
+            if (fiber.PendingReconcileDrainsTransitionWork) fiber.SettleTransitionPending();
             FlushOwedSettleRenders(s_owedSettleRenders!);
             return true;
-        }
-
-        private static void SettleCompletedTransition(ComponentFiber fiber)
-        {
-            if (fiber.PendingReconcileDrainsTransitionWork)
-            {
-                fiber.SettleTransitionPendingAfterCommit();
-            }
         }
 
         private static bool ShouldSettleBeforeReconcile(ComponentFiber fiber, bool drainsTransitionWork)
             => !drainsTransitionWork
                 && !fiber.LaneQueue.Contains(FiberUpdatePriority.Transition);
-
-        // A flush inside a wave renders ahead of the wave's commit: a door's wave flushes the indicator once it has
-        // committed (FlushAsWave), and a drain renders the tier it would flush in passes of its own.
-        private static void FlushCompletedTransitionIndicator(ComponentFiber fiber)
-        {
-            if (!fiber.PendingReconcileDrainsTransitionWork) return;
-            var context = fiber.Reconciler?.Context;
-            if (context is { WaveOpen: true }) context.WaveOwesIndicatorFlush = true;
-            else context?.BatchScheduler.FlushImmediateWork();
-        }
 
         // True when this inline-mounted fiber's MountPoint no longer shares a VE-root with the tree the root fiber
         // was mounted onto — i.e. the host slot range was removed from the live tree (an AnimatePresence ghost's
@@ -1255,7 +1224,7 @@ namespace Velvet
                 return false;
             }
             fiber.PendingOldTree = null;
-            SettleCompletedTransition(fiber);
+            if (fiber.PendingReconcileDrainsTransitionWork) fiber.SettleTransitionPending();
             // Ahead of the effect commit, so its layout effects read the holders without the entries the settle
             // took down.
             FlushOwedSettleRenders(owed);
@@ -1528,6 +1497,8 @@ namespace Velvet
                     RecordOutcome(fiber, slot, sequence, failure);
                     slot.AsyncOwnerDepth--;
                     slot.OwnerDepth--;
+                    // A render while the action ran showed the flag lit without asking for the one that clears it.
+                    if (slot.LastRenderedPending && !slot.HasActiveOwner && slot.HasQueuedWork) RequestTransitionRerender(fiber);
                     // Same slot-scoped exit as the sync overload.
                     if (!slot.HasActiveOwner && (fiber.IsDisposed || !slot.HasQueuedWork))
                     {

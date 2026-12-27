@@ -275,7 +275,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_MixedNormalAndTransition_When_DelayedDrained_Then_TheClearedPendingStateRendersAfterThePendingRender()
+        public void Given_MixedNormalAndTransition_When_DelayedDrained_Then_OneContentRenderFollowsThePendingRender()
         {
             // Arrange
             using var mounted = MountThree();
@@ -287,8 +287,8 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainDelayedForTest();
 
             // Assert
-            Assert.AreEqual(4, s_renderCountB,
-                "The mount, the immediate drain's pending render, the content commit and the clear");
+            Assert.AreEqual(3, s_renderCountB,
+                "The mount, the immediate drain's pending render and the content commit");
         }
 
         [Test]

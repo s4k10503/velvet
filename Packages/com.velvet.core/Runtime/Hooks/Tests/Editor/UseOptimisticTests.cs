@@ -662,14 +662,10 @@ namespace Velvet.Tests
                 "A completion from before the reset does not count the later action out");
         }
 
-        // GREEN_ON_BASE(characterization): the base never leaves an entry out of a render, so the holder keeps
-        // it there too. What this pins is the branch's half: the commit-time leave-out applies only to the
-        // drain that lands the entry's own transition, never to an unrelated drain.
         [Test]
-        public void Given_ATransitionEnrolledOnAnotherComponent_When_AnUnrelatedDrainRendersTheHolderOfItsEntry_Then_ThatRenderKeepsIt()
+        public void Given_ATransitionWritingASiblingOfItsEntrysHolder_When_TheParentsOtherTransitionRendersTheHolderFirst_Then_ThatRenderLeavesTheEntryOut()
         {
-            // Arrange — the entry's transition ends on the sibling, and the parent drains under another slot.
-            // The parent's write is made first so its drain is the first one the delayed tier runs.
+            // Arrange — the parent's write is made first, so the drain renders the parent ahead of the sibling.
             using var mounted = V.Mount(_root, V.Component(SubsumingParentRender, key: "subsuming-parent"));
             var scheduler = mounted.GetSchedulerForTest();
             s_parentStartOther.Invoke(() => s_parentSetTick.Invoke(1));
@@ -685,8 +681,8 @@ namespace Velvet.Tests
             scheduler.DrainDelayedForTest();
 
             // Assert
-            Assert.That(s_childReadings.Skip(shownBefore).FirstOrDefault(), Is.EqualTo("base+sent"),
-                "A drain that does not land the transition's last work leaves its entry in the render");
+            Assert.That(s_childReadings.Skip(shownBefore).FirstOrDefault(), Is.EqualTo("base"),
+                "The render that shows the parent's flags cleared shows the entry gone");
         }
 
         private static void DrainBothTiers(MountedTree mounted)

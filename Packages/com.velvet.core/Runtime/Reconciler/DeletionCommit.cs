@@ -8,7 +8,7 @@ namespace Velvet
     // (FiberEffects.CleanUpDeleted) and an element's ref detach where it reaches them, and RunPlan runs them in that
     // order. It runs ahead of the removals, which find neither left to run, or, where the pass records its writes, at its
     // owner's turn among them (Teardown).
-    internal sealed class DeletionCommit : PreOrderTeardown
+    internal sealed class DeletionCommit : PreOrderTeardown, ITurnTeardown
     {
         // An instance per walk on the stack, so a cleanup that commits another walk takes an instance of its own.
         private static readonly Stack<DeletionCommit> s_pool = new();
@@ -256,7 +256,7 @@ namespace Velvet
         // apply. A throw out of the take-downs or a row's cleanup leaves what follows to run, and the first exception
         // is rethrown after them. An error a cleanup throws is captured for its boundary (CommitErrors.Capture), as one
         // thrown in the layout commit is, which TeardownDepth selects.
-        internal void Teardown()
+        public void Teardown()
         {
             if (_inPool) return;
             // This call consumes the recorded reference, if it is the recorded one: afterwards no
