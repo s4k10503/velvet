@@ -1252,6 +1252,52 @@ namespace Velvet
             UseInsertionEffect(() => WrapDisposable(factory), deps);
         }
 
+        // Hands value to write where the render commits, in an insertion effect of every render: a render that never
+        // commits writes nothing. Allocates nothing past the first render where write captures nothing.
+        internal static void UseCommitWrite<TTarget, T>(TTarget target, T value, Action<TTarget, T> write)
+            where TTarget : class
+        {
+            var fiber = Resolve("UseCommitWrite");
+            var stages = UseRef(static () => new CommitWrite<TTarget, T>()).Current!;
+            var index = fiber.Indices.InsertionEffectHookIndex;
+            var effects = fiber.InsertionEffects;
+            var committed = index < (effects?.Count ?? 0) ? effects![index].EffectFactory : null;
+            var run = IsStrictDiagnosticPass(fiber)
+                ? stages.Unstaged
+                : stages.Stage(committed, target, value, write);
+            UseInsertionEffect(run);
+        }
+
+        // Two stages, so that a render writes the one the committed effect, which may still be pending, does not read.
+        private sealed class CommitWrite<TTarget, T> where TTarget : class
+        {
+            private readonly Slot _first = new();
+            private readonly Slot _second = new();
+
+            public Func<Action?> Unstaged => _first.Run;
+
+            public Func<Action?> Stage(Func<Action?>? committed, TTarget target, T value, Action<TTarget, T> write)
+            {
+                var slot = ReferenceEquals(committed, _first.Run) ? _second : _first;
+                (slot.Target, slot.Value, slot.Write) = (target, value, write);
+                return slot.Run;
+            }
+
+            private sealed class Slot
+            {
+                public readonly Func<Action?> Run;
+                public TTarget Target = null!;
+                public T Value = default!;
+                public Action<TTarget, T> Write = null!;
+
+                public Slot() => Run = () =>
+                {
+                    Write(Target, Value);
+                    return null;
+                };
+            }
+        }
+
         #endregion
 
         #region UseEffect (async)
@@ -1291,8 +1337,8 @@ namespace Velvet
 
         /// <summary>
         /// Per-frame callback: <paramref name="onFrame"/> runs once per frame with the elapsed time in
-        /// seconds while the component stays mounted, and stops on unmount. The latest render's closure
-        /// is always the one invoked — a re-render swaps the callback without re-subscribing — so
+        /// seconds while the component stays mounted, and stops on unmount. The last committed render's closure
+        /// is always the one invoked — a commit swaps the callback without re-subscribing — so
         /// per-frame data flows without touching component state (the escape hatch for
         /// simulation-driven visuals; setting state per frame would re-render the world every tick).
         /// Frames tick while the component's host is attached to a panel and pause while it is not. The elapsed
@@ -1303,7 +1349,7 @@ namespace Velvet
         /// reorder of the host. A positive priority also takes rendering over, as in react-three-fiber:
         /// while the host is attached, a <see cref="V.SceneView"/> showing its camera in the same panel
         /// holds that camera disabled, and the callback renders it with <c>Camera.Render()</c>. The
-        /// latest render's priority applies live, the same way <paramref name="onFrame"/>
+        /// last committed render's priority applies live, the same way <paramref name="onFrame"/>
         /// does — changing it does not restart the subscription or move it among same-priority siblings.
         /// </summary>
         /// <param name="onFrame">Invoked once per frame with the elapsed time in seconds (always positive).</param>
@@ -1312,28 +1358,20 @@ namespace Velvet
         {
             if (onFrame == null) throw new ArgumentNullException(nameof(onFrame));
             var fiber = Resolve("UseFrame");
-            // Every commit overwrites the ref slot, and the subscribed callback below reads through it —
-            // that is what swaps in the latest closure without re-subscribing (the effect's empty deps
-            // never re-run). Not in the body: a render that never commits must not swap the LIVE closure.
-            var latest = UseRef<Action<float>>();
-            // Kept live independent of whether a Subscription exists yet: a host that has not attached to
-            // a panel on its first several renders (an off-tree subtree, a not-yet-revealed Suspense
-            // branch) would otherwise lose every priority value except the very first one — EnsureSubscribed
-            // below has nothing else to fall back on once no live Subscription exists to mutate directly.
-            var latestPriority = UseMutableRef<int>(priority);
-            var subscriptionRef = UseRef<IFrameSubscription>();
-            UseInsertionEffect(() =>
+            // The subscribed callback below reads through the ticker, which is what swaps in a commit's closure without
+            // re-subscribing (the effect's empty deps never re-run).
+            var ticker = UseRef(static () => new FrameTicker()).Current!;
+            UseCommitWrite(ticker, (onFrame, priority), static (ticker, latest) =>
             {
-                latest.Set(onFrame);
-                latestPriority.Current = priority;
+                ticker.OnFrame = latest.onFrame;
+                ticker.Priority = latest.priority;
                 // Applied directly to the live Subscription object (not deferred to the effect below, which
                 // never re-runs for a priority-only change), so a priority change takes effect next tick without
                 // disturbing this subscription's position among same-priority siblings.
-                if (subscriptionRef.Current != null)
+                if (ticker.Subscription != null)
                 {
-                    subscriptionRef.Current.Priority = priority;
+                    ticker.Subscription.Priority = latest.priority;
                 }
-                return (Action?)null;
             });
 
             UseEffect(() =>
@@ -1348,14 +1386,14 @@ namespace Velvet
 
                 var subscription = (fiber.Reconciler?.Context.FrameClock ?? PanelFrameClock.Instance).Subscribe(
                     host,
-                    latestPriority.Current,
+                    ticker.Priority,
                     dt =>
                     {
                         // A deleted component unsubscribes in its passive cleanup, which runs after the commit.
                         if (!fiber.IsMounted) return;
                         try
                         {
-                            latest.Current?.Invoke(dt);
+                            ticker.OnFrame?.Invoke(dt);
                         }
                         catch (Exception ex)
                         {
@@ -1366,9 +1404,18 @@ namespace Velvet
                         }
                     },
                     fiber.Reconciler?.Context.StyleAnimationScheduler.Clock);
-                subscriptionRef.Set(subscription);
+                ticker.Subscription = subscription;
                 return subscription.Dispose;
             }, Array.Empty<object>());
+        }
+
+        private sealed class FrameTicker
+        {
+            public Action<float>? OnFrame;
+            // Kept whether or not a Subscription exists yet: a host off its panel on its first renders subscribes at
+            // the priority of the last commit.
+            public int Priority;
+            public IFrameSubscription? Subscription;
         }
 
         #endregion
@@ -1475,16 +1522,15 @@ namespace Velvet
             void Rerender() => bumpRenderVersion.Invoke(v => v + 1);
 
             // Tracks the last committed render's steps for controls.Restart() to read (see below), written as
-            // UseFrame writes `latest`: a re-render must not leave an earlier render's Restart closing over a stale
+            // UseFrame writes its callback: a re-render must not leave an earlier render's Restart closing over a stale
             // steps array.
             var latestSteps = UseRef<IReadOnlyList<AnimationSequenceStep>>();
-            UseInsertionEffect(() =>
+            UseCommitWrite(walker.Current, (latestSteps, steps, iterations, repeatDelaySec), static (walker, latest) =>
             {
-                latestSteps.Set(steps);
+                latest.latestSteps.Set(latest.steps);
                 // Under the same rule: the walker reads both on its next Advance or reseed.
-                walker.Current.Iterations = iterations;
-                walker.Current.RepeatDelaySec = repeatDelaySec;
-                return (Action?)null;
+                walker.Iterations = latest.iterations;
+                walker.RepeatDelaySec = latest.repeatDelaySec;
             });
 
             UseEffect(() =>
