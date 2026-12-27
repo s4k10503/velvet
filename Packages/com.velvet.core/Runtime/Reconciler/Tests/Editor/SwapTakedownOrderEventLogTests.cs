@@ -108,6 +108,8 @@ namespace Velvet.Tests
             return log.ToString();
         }
 
+        // GREEN_ON_BASE(characterization): the base reports what a deletion throws in this order as well.
+        // Having CommitErrors.TakeHeld sort by descending place reddens it.
         [Test]
         public void Given_ABoundaryOverChildrenThatThrowAsTheyAreRemoved_When_AChildsRenderThrows_Then_TheirErrorsAreReportedInTheOrderTheDeletionReachesThem()
         {
@@ -123,6 +125,8 @@ namespace Velvet.Tests
                 + "caught:Boundary:ref:3 caught:Boundary:cleanup:4 |"));
         }
 
+        // GREEN_ON_BASE(characterization): the base reports these in this order as well.
+        // Having BoundaryRemounts.GiveUp and ComponentRegistry.UnhideOnDiscard put nothing back reddens it.
         [Test]
         public void Given_ABoundaryOverChildrenThatThrowAsTheyAreRemoved_When_ItsFallbackSuspendsWithNoSuspenseAbove_Then_TheRetryReportsTheirErrorsInTheSameOrder()
         {
@@ -154,6 +158,8 @@ namespace Velvet.Tests
                 "| caught:Boundary:ref:1 caught:Boundary:cleanup:2 caught:Boundary:ref:3 caught:Boundary:cleanup:4"));
         }
 
+        // GREEN_ON_BASE(characterization): the base reports these in this order as well.
+        // Having BoundaryRemounts.GiveUp and ComponentRegistry.UnhideOnDiscard put nothing back reddens it.
         [Test]
         public void Given_ABoundaryUnderASuspenseOverChildrenThatThrowAsTheyAreHidden_When_ALayoutEffectThrowsAndTheFallbackSuspends_Then_TheRevealReportsThatErrorAheadOfTheHides()
         {

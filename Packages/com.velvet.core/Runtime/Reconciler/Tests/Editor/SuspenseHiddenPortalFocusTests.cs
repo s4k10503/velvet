@@ -93,6 +93,8 @@ namespace Velvet.Tests
             Assert.That(Focused, Is.SameAs(s_target.Q<Button>("focusable")));
         }
 
+        // GREEN_ON_BASE(characterization): the base defers a hidden scope as well.
+        // Having FocusScopeDriver.FireAutoFocusOnce focus a hidden scope reddens it.
         [Test]
         public void Given_APortalFocusScopeUnderAHiddenBoundary_When_ItFirstStandsOnAPanel_Then_NothingHoldsFocus()
         {
@@ -103,6 +105,8 @@ namespace Velvet.Tests
             Assert.That(FocusedOrDeferred(), Is.EqualTo("none, 1 deferred"));
         }
 
+        // GREEN_ON_BASE(characterization): the base mounts the scope while it is hidden and focuses it at the reveal.
+        // Having FocusScopeDriver.FireAutoFocusOnce focus nothing reddens it.
         [Test]
         public void Given_APortalFocusScopeRenderedUnderAHiddenBoundary_When_TheRevealMountsIt_Then_ItsButtonHoldsFocus()
         {
@@ -118,8 +122,8 @@ namespace Velvet.Tests
             Assert.That(Focused, Is.SameAs(s_target.Q<Button>("focusable")));
         }
 
-        // GREEN_ON_BASE(characterization): the base never focuses a scope added to a Portal that already holds content.
-        // What this pins is that a scope hidden at its mount and gone before the reveal takes no focus then.
+        // GREEN_ON_BASE(characterization): the base unmounts the scope while it is hidden.
+        // Having BoundaryRemounts.GiveUp and ComponentRegistry.UnhideOnDiscard put nothing back reddens it.
         [Test]
         public void Given_AHiddenPortalFocusScopeThatUnmounts_When_TheBoundaryReveals_Then_NothingHoldsFocus()
         {
@@ -134,6 +138,8 @@ namespace Velvet.Tests
             Assert.That(Focused, Is.Null);
         }
 
+        // GREEN_ON_BASE(characterization): the base leaves a scope still hidden deferred as well.
+        // Having FocusScopeDriver.FireAutoFocusOnce focus a hidden scope reddens it.
         [Test]
         public void Given_AHiddenPortalFocusScope_When_AnotherBoundaryReveals_Then_NothingHoldsFocus()
         {
@@ -148,6 +154,8 @@ namespace Velvet.Tests
             Assert.That(FocusedOrDeferred(), Is.EqualTo("none, 1 deferred"));
         }
 
+        // GREEN_ON_BASE(characterization): the base focuses a deferred scope at its reveal as well.
+        // Having FocusScopeDriver.FireAutoFocusOnce focus nothing reddens it.
         [Test]
         public void Given_AHiddenPortalFocusScopeAfterAStylePass_When_TheBoundaryReveals_Then_ItsButtonHoldsFocusWithNoTickBetween()
         {
@@ -162,6 +170,8 @@ namespace Velvet.Tests
             Assert.That(Focused, Is.SameAs(s_target.Q<Button>("focusable")));
         }
 
+        // GREEN_ON_BASE(characterization): the base focuses a deferred scope at its reveal as well.
+        // Having FocusScopeDriver.FireAutoFocusOnce focus nothing reddens it.
         [Test]
         public void Given_FocusOnAnOutsideButton_When_TheBoundaryRevealsAHiddenPortalFocusScope_Then_TheScopeTakesFocus()
         {
@@ -177,6 +187,8 @@ namespace Velvet.Tests
             Assert.That(Focused, Is.SameAs(s_target.Q<Button>("focusable")));
         }
 
+        // GREEN_ON_BASE(characterization): the base makes its last attempt at the next tick as well.
+        // Having the attempt FocusScopeDriver.TakeAutoFocus schedules repeat reddens it.
         [Test]
         public void Given_AStylesheetHiddenCandidateAtTheReveal_When_AClassChangeShowsItAfterTheTick_Then_NothingHoldsFocus()
         {
