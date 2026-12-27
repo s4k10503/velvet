@@ -1,8 +1,16 @@
 {
- "detail": "EditMode survived; PlayMode: -",
+ "detail": "EditMode: 1 failed: Given_TheSheetAttachedToTheRootsOfPanelsSinceDisposed_When_CollectionRuns_Then_MostOfThoseRootsAreCollected",
  "file": "be45f3eb3965d02cc7d9c9db27541bed9f84aabf4d2f366eb5c04a23fdad15ee",
- "killers": [],
- "measured_by": "51909110173",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ThemeBindingTests.Given_TheSheetAttachedToTheRootsOfPanelsSinceDisposed_When_CollectionRuns_Then_MostOfThoseRootsAreCollected",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/ThemeBindingTests.cs": "e3bf98b2b17886cf452e63dcea884f75f0e44272296f2bdad70baf7faaa284c7",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397"
+   }
+  }
+ ],
+ "measured_by": "51986694012",
  "mutant": {
   "after": ";",
   "before": "rule.Applied = on;",
@@ -13,9 +21,9 @@
   "shadowed": []
  },
  "mutator": 10,
- "platform": "PlayMode",
+ "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "51d0568c4a9901a92448458f90260cd81f0f51153efc00fac7ecdd9c320f20b9",
- "verdict": "survived"
+ "tests": "8efa88026b7f06d49014e73565ab69abe5ce2b1e692eec0673ef36334fe0252f",
+ "verdict": "killed"
 }
