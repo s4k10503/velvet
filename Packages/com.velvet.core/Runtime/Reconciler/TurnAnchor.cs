@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -24,7 +23,7 @@ namespace Velvet
         internal int BeginIndex = int.MaxValue;
 
         // For an op's Ahead: the container whose rows the teardowns take, and what runs behind them ahead of the same op.
-        internal VisualElement? Container;
+        internal UnityEngine.UIElements.VisualElement? Container;
         internal TurnAnchor? Next;
 
         internal void Reset()

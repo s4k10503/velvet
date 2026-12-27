@@ -1620,13 +1620,13 @@ namespace Velvet
             }
         }
 
-        // Makes what write writes into child lists at once where a pass is applying its ops, which would record it behind
+        // Makes what place writes into child lists at once where a pass is applying its ops, which would record it behind
         // them. Each write takes its place from the model, as WriteOutOfOrder's do.
-        internal static void AtOnce(Action write)
+        internal static void AtOnce(Action place)
         {
             if (s_current is not { Applying: true } pass)
             {
-                write();
+                place();
                 return;
             }
             EnsurePlanned(pass);
@@ -1634,7 +1634,7 @@ namespace Velvet
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
             try
             {
-                write();
+                place();
             }
             finally
             {
