@@ -2027,11 +2027,11 @@ Generate the site locally:
 ```bash
 # 1. Compile the project once (so Library/ScriptAssemblies has the referenced DLLs):
 /path/to/Unity -batchmode -nographics -quit -projectPath . -logFile -
-# 2. Install DocFX and build:
-dotnet tool install -g docfx     # once; ensure ~/.dotnet/tools is on PATH
+# 2. Build, which restores the DocFX version docs/.config/dotnet-tools.json pins:
 docs/build.py                     # → docs/_site/index.html
 ```
 
 For a non-default editor install, set `UnityEditorContents` (see `docs/build.py`). The
-**Docs** workflow publishes the site to GitHub Pages on release (it needs the Unity license secret;
+**Docs** workflow publishes the site to GitHub Pages on a push to `main` that touches what the site
+renders (it needs the Unity license secret;
 verify its editor-image tag and managed-assembly path on the first run).

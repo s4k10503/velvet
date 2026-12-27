@@ -109,7 +109,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base reports what a deletion throws in this order as well.
-        // Having CommitErrors.TakeHeld sort by descending place reddens it.
+        // Having CommitErrors.TakeHeld put the later of two captures of one place first reddens it.
         [Test]
         public void Given_ABoundaryOverChildrenThatThrowAsTheyAreRemoved_When_AChildsRenderThrows_Then_TheirErrorsAreReportedInTheOrderTheDeletionReachesThem()
         {

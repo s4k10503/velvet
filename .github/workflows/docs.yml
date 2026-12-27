@@ -123,11 +123,6 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Install DocFX
-        run: |
-          dotnet tool install -g docfx
-          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
-
       - name: Build docs
         id: site
         env:

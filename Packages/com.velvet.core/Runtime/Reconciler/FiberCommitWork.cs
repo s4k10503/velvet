@@ -102,6 +102,23 @@ namespace Velvet
             MoveTenantsBehind(tenancy, target, placeholder, changed, delta);
         }
 
+        // As ShiftTenantsAfterPortalRange for ranges that leave target together, so the fibers on target are read once rather
+        // than once per range. A range's own fibers leave with it, so they are not told apart here.
+        internal static void ShiftTenantsAfterLeavingRanges(
+            ComponentRegistry registry, VisualElement target, LeavingRanges leaving)
+        {
+            var tenancy = registry.TenancyOf(target);
+            if (tenancy == null) return;
+            leaving.Close();
+            tenancy.ShiftedRows -= leaving.Rows;
+            foreach (var tenant in tenancy.Fibers)
+            {
+                var rows = leaving.RowsAhead(tenant.MountSlotStart);
+                // MUTANT_SURVIVES(equivalent, boundary): a move by no rows writes the start it reads.
+                if (rows > 0) MoveTenant(tenant, -rows);
+            }
+        }
+
         private static void MoveTenantsBehind(
             InlineTenancy tenancy, VisualElement target, VisualElement placeholder, PortalSlotInfo changed, int delta)
         {
