@@ -181,6 +181,57 @@ namespace Velvet.Tests
             Assert.That(Face(element.Q<VisualElement>("child")), Is.SameAs(_serif));
         }
 
+        [Test]
+        public void Given_AnElementARefTimes_When_ARenderFirstChangesItsFamily_Then_TheStylePassAfterItShowsTheNewFace()
+        {
+            // Arrange — the ref's duration is no write of Velvet's, so nothing marks the element.
+            VNode Timed(string classNames) => V.Div(name: "leaf", className: classNames, refCallback: element =>
+            {
+                element.style.transitionDuration = new List<TimeValue> { new(1f, TimeUnit.Second) };
+                return null;
+            });
+            _mounted = V.Mount(_window.rootVisualElement, Timed("font-sans"));
+            var element = _window.rootVisualElement.Q<VisualElement>("leaf");
+            ForcePanelUpdate(element.panel);
+            EditorPanelTestHelpers.DriveAnimationsOnce(element.panel);
+            _mounted.Render(Timed("font-serif"));
+
+            // Act
+            ForcePanelUpdate(element.panel);
+
+            // Assert
+            Assert.That(Face(element), Is.SameAs(_serif));
+        }
+
+        [Test]
+        public void Given_AnElementTransitioningAll_When_ItsFamilyIsWrittenInline_Then_TheWriteShowsTheNewFace()
+        {
+            // Arrange
+            var element = Mounted(All + "font-sans");
+
+            // Act
+            element.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(_serif));
+
+            // Assert
+            Assert.That(Face(element), Is.SameAs(_serif));
+        }
+
+        // GREEN_ON_BASE(characterization): the base decides an inline font write at its run event.
+        // Returning true from StyleFontTransition.Plan.Lands reddens this case.
+        [Test]
+        public void Given_AFamilyOfTwoFaces_When_ItsBoldFaceIsWrittenInline_Then_TheRegularFaceShowsShortOfAThird()
+        {
+            // Arrange
+            var element = Mounted(All + "font-sans");
+            element.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromSDFFont(_sansBold));
+
+            // Act
+            RunFor(element, 0.2);
+
+            // Assert
+            Assert.That(Face(element), Is.SameAs(_sans));
+        }
+
         // GREEN_ON_BASE(characterization): transition-discrete leaves the family to switch at half, as before.
         [Test]
         public void Given_TransitionDiscrete_When_TheFamilyChanges_Then_TheOldFaceShowsAQuarterIn()

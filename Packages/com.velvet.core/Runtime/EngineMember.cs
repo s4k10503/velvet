@@ -342,6 +342,16 @@ namespace Velvet
             StylePropertyIdShape, "*", "*", "System.Single", "System.Single",
             "System.Func`2[System.Single,System.Single]", "System.Double");
 
+        // CancelledTransitionEvents' reads of the events a set of transitions has waiting for its next update.
+        internal static readonly EngineMember AnimationValuesNextEvents =
+            Field(UIElements, AnimationSystemType + "+Values`1", "m_NextFrameEventsState", "*");
+
+        internal static readonly EngineMember AnimationEventsStateChanged = Method(UIElements,
+            AnimationSystemType + "+Values`1+TransitionEventsFrameState", "StateChanged", "System.Boolean");
+
+        internal static readonly EngineMember AnimationEventsClear = Method(UIElements,
+            AnimationSystemType + "+Values`1+TransitionEventsFrameState", "Clear", "System.Void");
+
         internal static readonly EngineMember AnimationDataSetTiming =
             Field(UIElements, AnimationSystemType + "+AnimationDataSet`2", "timing", "*");
 
@@ -425,6 +435,10 @@ namespace Velvet
         // Also RelationalTreeWatch's poll: whether the panel changed since the poll last re-derived.
         internal static readonly EngineMember PanelVersion =
             ReadProperty(UIElements, "UnityEngine.UIElements.Panel", "version", "System.UInt32");
+
+        // PanelStyleChanges' hearing of each change of an element's style.
+        internal static readonly EngineMember PanelChangeReceiver = Field(UIElements, "UnityEngine.UIElements.Panel",
+            "m_PanelChangeReceiver", "UnityEngine.UIElements.IDebugPanelChangeReceiver");
 
         internal static readonly EngineMember StyleUpdaterApplying =
             Field(UIElements, "UnityEngine.UIElements.VisualTreeStyleUpdater", "m_IsApplyingStyles", "System.Boolean");
