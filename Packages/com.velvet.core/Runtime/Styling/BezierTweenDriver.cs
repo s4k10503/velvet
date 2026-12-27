@@ -141,6 +141,8 @@ namespace Velvet
         // For such a Tween in place of an enter whose transitions run on: it takes out of the element's transitions what it
         // writes and no more.
         public bool LeavesTransitions;
+        // Retarget's fromWait.
+        public bool ReversesFromWait;
         // How long after the tick starts a channel with no Timing of its own begins its curve.
         public float DelaySec;
         // Added to a channel's delay to give the transition-delay it stands for, which a reversal shortens.
@@ -690,10 +692,12 @@ namespace Velvet
         /// and resets <see cref="BezierTweenState.ElapsedSec"/> to zero — a fresh reversal from wherever the forward
         /// tween currently is, not a time-reversed replay: over the full duration for a bezier, and for a driven Tween
         /// over the shortened timing its native transition's reversal takes. The exit-cancel hand-off. The reversal is
-        /// one pass whatever the play repeated.
+        /// one pass whatever the play repeated. <paramref name="fromWait"/>: the play had not started, so there is no
+        /// travel of its own to shorten by, and a Tween takes its whole duration, at once.
         /// </summary>
-        public static void Retarget(BezierTweenState state)
+        public static void Retarget(BezierTweenState state, bool fromWait = false)
         {
+            state.ReversesFromWait = fromWait;
             var shared = SharedEased(state);
             if (state.Easing.HasValue)
             {
@@ -789,10 +793,10 @@ namespace Velvet
         // FilterTransitionPanelTests' reversal cases pin UI Toolkit shortening a reversed linear transition so.
         private static void Shorten(BezierTweenState state, BezierTweenChannel channel, float eased, EasingMode easing)
         {
-            var factor = Mathf.Clamp01(Mathf.Abs(eased));
+            var factor = state.ReversesFromWait ? 1f : Mathf.Clamp01(Mathf.Abs(eased));
             var own = channel.Timing
                 ?? new TweenChannelTiming(state.DelaySec, state.DurationSec, easing) { Accelerated = Accelerated(state, channel) };
-            var delaySec = own.DelaySec + state.DelayBaseSec;
+            var delaySec = state.ReversesFromWait ? 0f : own.DelaySec + state.DelayBaseSec;
             // MUTANT_SURVIVES(equivalent, boundary): a zero delay shortens to zero either way.
             var shortened = new TweenChannelTiming(delaySec < 0f ? delaySec * factor : delaySec, own.DurationSec * factor, own.Easing)
             {

@@ -111,7 +111,7 @@ namespace Velvet
 
         /// <summary>
         /// What a play that waited for its element's first style pass is planned against in that pass, once its swap has
-        /// landed: as ReadImportant, with every class of resting, those it began with (AllResting), to head for. The
+        /// landed: as ReadImportant, with every class of resting, the element's own (AllResting), to head for. The
         /// values the element resolves are left out, since a length among them is the last layout's.
         /// </summary>
         public static MotionSlotContext ReadLanded(VisualElement element, string[]? fromClasses, string[]? toClasses,

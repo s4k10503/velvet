@@ -5,10 +5,14 @@
   enter with bracket values removed before the panel first styled it.
 - A `Spring` or `Bezier` exit, and any exit under `PopLayout`, leaves a value it does not name running to where the
   `Tween` enter it replaces was taking it. Before, the value jumped there or stopped for the exit's delay.
-- A `Spring` or `Bezier` exit changes `blur-*`, `backdrop-*` and the classes it cannot animate when its delay has passed
-  rather than as the delay begins. The `DelaySec` of a `Tween` holds the classes no transition moves as a stagger does.
-- A `backdrop-*`, or a filter with timing of its own, reversed part way by a pose swap takes the shortened time the
-  reversal of other values takes, where it ran its full duration.
+- A `Spring` or `Bezier` enter, label change or exit changes `blur-*`, `backdrop-*` and the classes it cannot animate as
+  the first of its values starts rather than as its delay begins. The `DelaySec` of a `Tween` holds the classes no
+  transition moves as a stagger does, up to the shortest delay its `PropertyOverrides` name.
+- A `Spring` or `Bezier` exit cancelled during its delay leaves the values of the unfinished enter it replaced to go on
+  to rest from where they were. Before, they jumped there.
+- A `backdrop-*`, or a filter with timing of its own, reversed part way by the pose swap of a `Tween` takes the shortened
+  time the reversal of other values takes, where it ran its full duration.
+- The layer a `backdrop-*` paints on leaves the tree once a transition to no backdrop has ended.
 - A `Spring` or `Bezier` mount enter reads the element's own classes under the theme of the ancestors it mounts in, and
   travels to a class its `animate` pose leaves uncovered. Before, it could end at another value and jump.
 - A `Spring` or `Bezier` mount enter that waits for its element to be styled starts on an editor panel that updates

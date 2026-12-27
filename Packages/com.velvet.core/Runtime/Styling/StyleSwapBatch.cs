@@ -12,20 +12,20 @@ namespace Velvet
     internal readonly ref struct StyleSwapBatch
     {
         private readonly VisualElement _element;
-        private readonly BackdropFilterLayer? _layer;
+        private readonly BackdropBinding? _backdrop;
 
         internal StyleSwapBatch(VisualElement element, ReconcilerContext? context)
         {
             _element = element;
-            _layer = context?.BackdropBindings.GetValueOrDefault(element)?.Layer;
+            _backdrop = context?.BackdropBindings.GetValueOrDefault(element);
             StyleFilterTransitionDriver.BeginSwap(element);
-            _layer?.BeginSwap();
+            _backdrop?.Layer.BeginSwap();
         }
 
         public void Dispose()
         {
             StyleFilterTransitionDriver.EndSwap(_element);
-            _layer?.EndSwap();
+            if (_backdrop != null) BackdropFilterLayer.EndSwap(_backdrop);
         }
     }
 }

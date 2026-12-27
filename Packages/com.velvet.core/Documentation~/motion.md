@@ -86,8 +86,9 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   are not applied. An exit replacing an unfinished enter holds the opacity, translate, scale, rotation, size, color,
   filter and backdrop it changes where the enter had brought them until its stagger and delay have passed, and exits
   from there; what it does not change runs on to where a `Tween` enter was taking it, whichever transition type the exit has.
-  A `Tween` label change, or the enter replayed for a child re-added mid-exit, holds what it changes the same way; a
-  label change made before an earlier one's swap ran waits at the pose that one was leaving. A panel that updates its
+  A label change, or the enter replayed for a child re-added mid-exit, holds the opacity, translate, scale,
+  rotation, size and color it changes the same way; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled before it
+  starts leaves the values it held to go on from there to rest. A panel that updates its
   scheduler without styling the element has it styled 16 ms of the panel's clock after the stagger, ahead of the swap.
   A play on an element with a transition still running goes on from the value it has reached.
 - Inside `AnimatePresence`, the presence can withhold enters: `V.AnimatePresence(initial: false, …)`
@@ -236,8 +237,10 @@ its rect, as a positioned element paints over in-flow ones: it moves into its pa
 the slot if its key comes back. A ghost that carries a `z-*` of its own stays where that puts it. Exits inside a pinned
 ghost run on the driver rather than UI Toolkit's transition, so they carry on through that move.
 
-A positive `StyleTransitionConfig.DelaySec` holds the whole pose of a `Tween`: a class no transition moves, such as
-`absolute`, changes once the delay has passed. A `Spring` or `Bezier` exit does the same.
+A positive `StyleTransitionConfig.DelaySec` holds the pose a play starts from: a class the play cannot animate, such as
+`absolute`, changes as the first of its values starts, which is once the delay has passed or, where a `PropertyOverrides`
+entry names a shorter one, once that has. A `Spring` or
+`Bezier` play with no value to animate waits no delay and lands at once.
 
 A negative `StyleTransitionConfig.DelaySec` starts the animation partway through its run. For
 example, `DurationSec = 1f` and `DelaySec = -0.5f` start a linear tween halfway to its target.

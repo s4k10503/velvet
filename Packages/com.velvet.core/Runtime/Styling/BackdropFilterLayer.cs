@@ -168,14 +168,28 @@ namespace Velvet
         // StyleFilterTransitionDriver.BeginSwap's and EndSwap's counterparts.
         internal void BeginSwap() => (_swapping, _swapped) = (_transition != null, null);
 
-        internal void EndSwap()
+        internal static void EndSwap(BackdropBinding binding)
         {
-            _swapping = false;
-            if (_swapped is { } spec)
+            var layer = binding.Layer;
+            layer._swapping = false;
+            if (layer._swapped is { } spec)
             {
-                _swapped = null;
-                ChangeTo(spec);
+                layer._swapped = null;
+                layer.ChangeTo(spec);
+                // The applier released the element ahead of this change, which nothing may time by now.
+                layer.SettledToNone(binding);
             }
+        }
+
+        // Runs what waited for a transition to none, and says whether it did: the layer is off the tree from there.
+        private bool SettledToNone(BackdropBinding binding)
+        {
+            if (_transition != null || _spec.Ops.Length != 0 || binding.OnSettledToNone is not { } settled)
+            {
+                return false;
+            }
+            settled();
+            return true;
         }
 
         // StyleFilterTransitionDriver.Hold's and Resume's counterparts.
@@ -208,9 +222,9 @@ namespace Velvet
                 if (layer._transition.Progress >= 1f)
                 {
                     layer._transition = null;
-                    if (layer._spec.Ops.Length == 0)
+                    if (layer.SettledToNone(binding))
                     {
-                        binding.OnSettledToNone?.Invoke();
+                        return;
                     }
                 }
             }

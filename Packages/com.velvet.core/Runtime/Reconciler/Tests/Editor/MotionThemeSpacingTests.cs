@@ -49,6 +49,7 @@ namespace Velvet.Tests
         private static bool s_enters;
         private static string s_base;
         private static int s_entered;
+        private static StateUpdater<string> s_setBase;
 
         private MountedTree _mounted;
 
@@ -83,6 +84,19 @@ namespace Velvet.Tests
                         animate: label == "from" ? "to" : label, transition: s_transition, onEnterComplete: () => s_entered++)
                     : V.Motion(name: "m", className: s_base, variants: s_poses, animate: label, transition: s_transition,
                         enterOnMount: false),
+            });
+        }
+
+        // A Motion entering over a class of its own that a state gives it.
+        [Component]
+        private static VNode Rebased()
+        {
+            var (own, setOwn) = Hooks.UseState("p-8");
+            s_setBase = setOwn;
+            return V.Div(className: Host, children: new VNode[]
+            {
+                V.Motion(name: "m", className: own, variants: s_poses, initial: "from", animate: "to",
+                    transition: s_transition),
             });
         }
 
@@ -705,6 +719,48 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Target(box, Property("padding-left"), start: 10f), Is.EqualTo(40f).Within(0.05f));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_AnEnterNoFrameHasStyledYet_When_ItsOwnClassChanges_Then_ItTravelsToTheNewClasssValue(
+            TransitionType type)
+        {
+            // Arrange — from the 10px the unit gives the initial pose.
+            Root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(RootSheet));
+            Root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(ScopedSheet));
+            s_transition = Driven(type);
+            s_poses = new Dictionary<string, MotionVariant> { ["from"] = "opacity-0 p-2", ["to"] = "opacity-100" };
+            _mounted = V.Mount(Root, V.Component(Rebased, key: "root"));
+
+            // Act
+            s_setBase.Invoke("p-4");
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Ticks(10);
+
+            // Assert
+            Assert.That(Target(Root.Q<VisualElement>("m"), Property("padding-left"), start: 10f),
+                Is.EqualTo(20f).Within(0.05f));
+        }
+
+        // The label's p-8 outranks the initial pose's p-2 in the cascade, and is on the element by the pass that plans the enter.
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_AnUnstyledEnterUncoveringItsOwnClass_When_TheLabelChanges_Then_TheNewPlayStartsFromTheEntersFromPose(
+            TransitionType type)
+        {
+            // Arrange
+            s_enters = true;
+            s_base = "p-1";
+            var box = MountUnderRedeclaredUnit("opacity-0 p-2", "opacity-100", Driven(type));
+            s_poses["third"] = "opacity-50 p-8";
+
+            // Act
+            SetLabel("third");
+            Tick();
+
+            // Assert — opacity runs from 0 to 0.5 beside the 30px the padding has to go, so it says how far that has come.
+            Assert.That(box.style.paddingLeft.value.value - box.style.opacity.value * 60f, Is.EqualTo(10f).Within(0.05f));
         }
     }
 }
