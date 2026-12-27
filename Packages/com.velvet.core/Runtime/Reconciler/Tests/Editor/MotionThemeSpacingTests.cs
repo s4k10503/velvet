@@ -656,5 +656,55 @@ namespace Velvet.Tests
             // Assert — NaN where the enter was not part way.
             Assert.That(partWay ? box.resolvedStyle.scale.value.x : float.NaN, Is.EqualTo(1f).Within(0.001f));
         }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_ABaseStepBesideAnEnterThatReadsNoTheme_When_ItEntersUnderAClasssUnit_Then_TheBaseStepKeepsThatUnit(
+            TransitionType type)
+        {
+            // Arrange
+            s_enters = true;
+            s_base = "translate-y-4";
+            var box = MountUnderRedeclaredUnit("opacity-0 translate-x-[0px]", "opacity-100 translate-x-[8px]", Driven(type));
+
+            // Act
+            Ticks(10);
+
+            // Assert — NaN where the enter is not under way.
+            Assert.That(box.style.opacity.value is > 0.05f and < 0.95f ? box.style.translate.value.y.value : float.NaN,
+                Is.EqualTo(20f));
+        }
+
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Spring)]
+        public void Given_AnEnterWhoseAnimatePoseUncoversABaseClass_When_ItRuns_Then_ItTravelsToTheBaseClasssValue(
+            TransitionType type)
+        {
+            // Arrange — from the 10px the unit gives the initial pose to the 40px it gives the base class.
+            s_enters = true;
+            s_base = "p-8";
+            var box = MountUnderRedeclaredUnit("opacity-0 p-2", "opacity-100", Driven(type));
+
+            // Act
+            Ticks(10);
+
+            // Assert
+            Assert.That(Target(box, Property("padding-left"), start: 10f), Is.EqualTo(40f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AnEnterWhoseAnimatePoseUncoversABracketValue_When_ItRuns_Then_ItTravelsToThatValue()
+        {
+            // Arrange
+            s_enters = true;
+            s_base = "p-[40px]";
+            var box = MountUnderRedeclaredUnit("opacity-0 p-[10px]", "opacity-100", s_bezier);
+
+            // Act
+            Ticks(10);
+
+            // Assert
+            Assert.That(Target(box, Property("padding-left"), start: 10f), Is.EqualTo(40f).Within(0.05f));
+        }
     }
 }

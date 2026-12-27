@@ -58,9 +58,12 @@ namespace Velvet
             internal bool FromShown { get; init; }
             // DrawnByExit's reading, for an enter replayed over a cancelled exit, or ReadExitStart's, for an exit.
             internal MotionDrawnValues? Shown { get; init; }
-            // An exit in place of an enter that had not finished: Shown is part way there rather than where the
+            // The enter that had not finished an exit stands in for: Shown is part way there rather than where the
             // element rests.
-            internal bool ReplacesEnter { get; init; }
+            internal InterruptedEnter? Replaced { get; init; }
+            internal bool ReplacesEnter => Replaced != null;
+            // What an exit applies ahead of its swap, ReadExitStart's.
+            internal string[]? AppliedAhead { get; init; }
             // The per-property timings a bezier or spring play gives the channels they name, with the easing and duration an
             // entry that names none takes.
             internal IReadOnlyList<StylePropertyTransition>? PropertyOverrides { get; init; }
@@ -82,8 +85,25 @@ namespace Velvet
             // What the element showed as it was stopped, ahead of the inline values the reconciler lands for it then
             // (FiberNodePatcher.LandInlineHold).
             internal MotionDrawnValues? Shown { get; init; }
+            // The timing its transitions run on, null for a driven one.
+            internal TweenSpec? Timing { get; init; }
+
+            // Whether transitions of it run that go on where the exit does not move what they do.
+            internal bool RunsTransitions => Timing is { AllProperties: true } && FromClasses == null && Drawn == null;
         }
 
+        // The timing of an enter whose transitions run on under the driven exit that replaced it (KeepRunning).
+        private sealed class KeptTiming
+        {
+            internal MotionTweenTiming.Play? Timing { get; init; }
+            internal List<TimeValue>? DurationList { get; init; }
+            internal List<TimeValue>? DelayList { get; init; }
+            internal IVisualElementScheduledItem? Timeout { get; set; }
+            // Every transition it timed has had its time, while the exit still holds some of them.
+            internal bool Due { get; set; }
+        }
+
+        private readonly Dictionary<VisualElement, KeptTiming> _keptTimings = new();
         private readonly Dictionary<VisualElement, PendingAnimation> _pendingExits = new();
         private readonly Dictionary<VisualElement, PendingAnimation> _pendingEnters = new();
         // Elements whose enter CancelEnter stopped unfinished: the PlayExit that replaces it goes on from there. A
@@ -334,34 +354,37 @@ namespace Velvet
             {
                 return;
             }
-            var fromShown = play.FromShown && !SwapStillAhead(element);
+            // What a play that goes on from what the element shows finds there: the values the play it interrupts drew,
+            // or, where that one's swap had not run, the pose it waited at, which this one then waits at in its place.
+            var interrupted = play.FromShown ? _pendingEnters.GetValueOrDefault(element) : null;
+            var ahead = interrupted is { SwapAhead: true } ? interrupted.FromClasses : null;
+            var drawn = play.FromShown ? Drawn(interrupted) ?? play.Shown : null;
             // Cancel any existing enter animation.
             CancelPending(_pendingEnters, element);
 
-            var (staggerDelayMs, delayOffsetSec) = SplitNativeDelay(play.DelaySec, play.AdditionalDelaySec,
+            var (staggerDelayMs, delayOffsetSec, _) = SplitNativeDelay(play.DelaySec, play.AdditionalDelaySec,
                 variantMode ? propertyOverrides : null, play.OrchestrationSec);
             var neverStarts = NeverStarts(play.AdditionalDelaySec);
             StyleFromPoseAfresh(element, play.FromShown, fromClasses.Length > 0 || (variantMode && toClasses.Length > 0));
 
             // Step 1: set duration / easing as inline styles, then show the from-state. In variantMode the
             // element already carries the resting to-classes, so strip them first so they don't fight the from-state.
-            var (durationList, delayList) = ApplyTransitionStyles(element, new TweenSpec
+            var spec = new TweenSpec
             {
                 DurationSec = durationSec, Easing = easing, DelaySec = play.DelaySec, DelayOffsetSec = delayOffsetSec,
                 AllProperties = variantMode, PropertyOverrides = propertyOverrides, OrchestrationSec = play.OrchestrationSec,
                 Repeat = play.Repeat,
-            }, out var timing);
-            if (variantMode)
-            {
-                StyleAnimationClassUtils.RemoveClasses(element, toClasses, ctx: Context);
-            }
-            StyleAnimationClassUtils.AddClasses(element, fromClasses, StyleLayerPriority.Animation, Context,
-                realiseInline: !variantMode);
+            };
+            StopKeeping(element);
+            var (durationList, delayList) = ApplyTransitionsFrom(element, drawn, spec, out var timing);
+            var shownClasses = ahead ?? fromClasses;
+            var moved = ShowEnterStart(in play, variantMode, shownClasses, interrupted?.Undoes,
+                waits: staggerDelayMs > 0 || neverStarts);
 
             // Step 2: swap classes once ScheduleSwapOnceStyled lets it (fires the CSS transition).
             var pending = new PendingAnimation
             {
-                FromClasses = fromClasses,
+                FromClasses = shownClasses,
                 ToClasses = toClasses,
                 // A variant enter's to-classes ARE the persistent resting state the strip above just
                 // removed — a cancel (an exit starting mid-enter, a teardown) must put them back, or the
@@ -376,6 +399,7 @@ namespace Velvet
                 SwapAhead = variantMode,
                 ShowsFromClasses = true,
                 OnComplete = onComplete,
+                Spec = spec,
             };
             // Seed the ring band at the from-value (0 = invisible) NOW (synchronously, before the deferred
             // swap) so there is no first-frame flash; the tick (started at the swap) then ramps it to follow
@@ -391,6 +415,7 @@ namespace Velvet
             // ancestor's orchestration, drop the claimed delay's clear entirely). The element only needs to
             // stay attached for its OWN CSS transition to keep tweening — it does, a reorder moves it, never
             // removes it.
+            var firstTickMs = play.FromShown || staggerDelayMs > 0 ? staggerDelayMs : StyleAnimateDriver.TickMs;
             void ScheduleOnHost()
             {
                 // Superseded before it ever got to schedule (a cancel-before-attach removed this exact pending).
@@ -405,6 +430,10 @@ namespace Velvet
                     return;
                 }
                 var host = panel.visualTree;
+                if (moved != null)
+                {
+                    pending.Hold = StyleTransitionHold.Begin(element, moved, Context);
+                }
 
                 if (neverStarts)
                 {
@@ -414,7 +443,7 @@ namespace Velvet
                     RunEnterStartAction(pending, host, variantMode, onComplete));
 
                 pending.ScheduledItem = ScheduleSwapOnceStyled(element, host, startAction, staggerDelayMs,
-                    fromShown || staggerDelayMs > 0 ? staggerDelayMs : StyleAnimateDriver.TickMs);
+                    firstTickMs);
             }
 
             // A stable host only exists once the element is attached. Off-panel at call time is the COMMON
@@ -429,6 +458,71 @@ namespace Velvet
             {
                 DeferUntilAttached(element, pending, ScheduleOnHost);
             }
+        }
+
+        // Shows the pose an enter waits for its swap at (shownClasses), and returns what one going on from what the element
+        // shows moves, which is held until the swap as under an exit (PlayTransitionExit); null for any other.
+        private StyleTransitionHold.Moved? ShowEnterStart(in VariantPlay play, bool variantMode, string[] shownClasses,
+            (string[] From, string[] To)? undoes, bool waits)
+        {
+            var element = play.Element;
+            using (new StyleSwapBatch(element, Context))
+            {
+                if (variantMode)
+                {
+                    StyleAnimationClassUtils.RemoveClasses(element, play.ToClasses, ctx: Context);
+                }
+                if (!ReferenceEquals(shownClasses, play.FromClasses))
+                {
+                    StyleAnimationClassUtils.RemoveClasses(element, play.FromClasses, ctx: Context);
+                }
+                StyleAnimationClassUtils.AddClasses(element, shownClasses, StyleLayerPriority.Animation, Context,
+                    realiseInline: !variantMode);
+            }
+            if (!play.FromShown || !waits)
+            {
+                return null;
+            }
+            using (StyleThemeTokens.Use(Context, element))
+            {
+                return MovedByEnter(element, play.FromClasses, play.ToClasses, shownClasses, undoes);
+            }
+        }
+
+        // What a play going on from what the element shows moves: between its poses, between the pose it waits at, an
+        // interrupted play's perhaps (shownClasses), and its own, and between those of the exit whose cancel is taking the element
+        // back (undoes).
+        private StyleTransitionHold.Moved MovedByEnter(VisualElement element, string[] fromClasses, string[] toClasses,
+            string[] shownClasses, (string[] From, string[] To)? undoes)
+        {
+            var resting = new List<string>(RestingClassesOf(element));
+            var moved = StyleTransitionHold.Moved.Between(element, fromClasses, toClasses, resting);
+            if (!ReferenceEquals(shownClasses, fromClasses))
+            {
+                moved.Add(StyleTransitionHold.Moved.Between(element, shownClasses, toClasses, resting));
+            }
+            if (undoes is { } undone)
+            {
+                var to = new List<string>(undone.To);
+                to.AddRange(toClasses);
+                moved.Add(StyleTransitionHold.Moved.Between(element, undone.From, to.ToArray(), resting));
+            }
+            return moved;
+        }
+
+        // ApplyTransitionStyles for a play that starts from what a driver drew, whose cancel has dropped it: that is put
+        // back ahead of the timing and dropped again under it, so that the transitions start from there.
+        private (List<TimeValue> durationList, List<TimeValue>? delayList) ApplyTransitionsFrom(VisualElement element,
+            MotionDrawnValues? drawn, TweenSpec spec, out MotionTweenTiming.Play timing)
+        {
+            if (drawn == null)
+            {
+                return ApplyTransitionStyles(element, spec, out timing);
+            }
+            WriteDrawn(element, drawn);
+            var lists = ApplyTransitionStyles(element, spec, out timing);
+            DropDrawn(element, drawn);
+            return lists;
         }
 
         // How an exit starts. fromClasses: what it applies ahead of its swap. A preset's from-class names the pose the
@@ -502,10 +596,6 @@ namespace Velvet
             }
             return shown;
         }
-
-        // A label change before an earlier one's swap ran starts from that one's pose, which the element has not shown.
-        private bool SwapStillAhead(VisualElement element)
-            => _pendingEnters.TryGetValue(element, out var pending) && pending.SwapAhead;
 
         // Not readonly: a delegate that throws is dropped, as RunningStyleAnimations drops one.
         private static Func<VisualElement, bool>? s_styleInitialized =
@@ -613,10 +703,14 @@ namespace Velvet
 
             pending.SwapAhead = false;
             pending.ShowsFromClasses = false;
-            StyleAnimationClassUtils.RemoveClasses(element, pending.FromClasses, ctx: Context);
-            StyleAnimationClassUtils.AddClasses(element, toClasses, StyleLayerPriority.Animation, Context,
-                realiseInline: !variantMode);
-            RunOnSwap(pending);
+            using (new StyleSwapBatch(element, Context))
+            {
+                StyleAnimationClassUtils.RemoveClasses(element, pending.FromClasses, ctx: Context);
+                StyleAnimationClassUtils.AddClasses(element, toClasses, StyleLayerPriority.Animation, Context,
+                    realiseInline: !variantMode);
+                pending.Hold?.EndAtSwap(host);
+                RunOnSwap(pending);
+            }
             // The CSS opacity transition is now firing — start sampling the caster's opacity each frame so its
             // ring band fades in lockstep with it.
             RingCoFadeCoordinator.StartRingCoFadeTick(pending);
@@ -694,7 +788,8 @@ namespace Velvet
                 PerValueDefaults = config.PerValueDefaults,
                 // Read by a driven tween alone: UI Toolkit's transition goes on from what the element shows.
                 Shown = startsFrom,
-                ReplacesEnter = replaced != null,
+                Replaced = replaced,
+                AppliedAhead = fromClasses,
             };
 
             // A spring landing at once takes the zero-duration path below.
@@ -730,11 +825,11 @@ namespace Velvet
             }
             // Cancel any existing exit animation.
             CancelExit(element);
-            PlayTransitionExit(in play, fromClasses, replaced);
+            PlayTransitionExit(in play);
         }
 
-        // An exit UI Toolkit's own transition plays. fromClasses, replaced: ReadExitStart's.
-        private void PlayTransitionExit(in VariantPlay play, string[] fromClasses, InterruptedEnter? replaced)
+        // An exit UI Toolkit's own transition plays.
+        private void PlayTransitionExit(in VariantPlay play)
         {
             var element = play.Element;
             var onComplete = play.OnComplete;
@@ -744,38 +839,21 @@ namespace Velvet
             // swaps variant utility classes, so it needs transition-property: all to tween — the same condition that
             // gates reading PropertyOverrides (a preset exit's own USS-declared transition-property is untouched).
             var neverStarts = NeverStarts(play.AdditionalDelaySec);
-            var (staggerDelayMs, delayOffsetSec) = SplitNativeDelay(play.DelaySec, play.AdditionalDelaySec,
+            var (staggerDelayMs, delayOffsetSec, waitedDelaySec) = SplitNativeDelay(play.DelaySec, play.AdditionalDelaySec,
                 play.PropertyOverrides, play.OrchestrationSec);
-            // The cancel of a driven enter dropped what it drew. That is put back ahead of the exit's transition and
-            // dropped again under it, which then starts from there.
-            if (replaced?.Drawn is { } drawn)
-            {
-                WriteDrawn(element, drawn);
-            }
-            var (durationList, delayList) = ApplyTransitionStyles(element, new TweenSpec
+            var spec = new TweenSpec
             {
                 DurationSec = play.DurationSec, Easing = play.Easing, DelaySec = play.DelaySec,
                 DelayOffsetSec = delayOffsetSec, AllProperties = variant,
                 PropertyOverrides = play.PropertyOverrides,
                 OrchestrationSec = play.OrchestrationSec,
                 Repeat = play.Repeat,
-            }, out var timing);
-            if (replaced?.Drawn != null)
-            {
-                DropDrawn(element, replaced.Drawn);
-            }
+            };
+            StopKeeping(element);
+            var (durationList, delayList) = ApplyTransitionsFrom(element, play.Replaced?.Drawn, spec, out var timing);
             // What the exit moves is held where the enter left it until the swap, and the rest of the enter runs on.
-            StyleTransitionHold.Moved? moved;
-            string[]? withheld;
-            // What a class of the theme's writes is known only in the theme's scope.
-            using (StyleThemeTokens.Use(Context, element))
-            {
-                moved = replaced != null
-                    ? StyleTransitionHold.Moved.Between(element, play.FromClasses, play.ToClasses,
-                        RestingClassesOf(element))
-                    : null;
-                fromClasses = ShowExitStart(in play, fromClasses, replaced, moved, out withheld);
-            }
+            var moved = MovedFromEnter(in play);
+            var fromClasses = ShowExitStart(in play, moved, out var withheld);
 
             // Step 2: swap classes once ScheduleSwapOnceStyled lets it.
             var pending = new PendingAnimation
@@ -789,6 +867,8 @@ namespace Velvet
                 AnimatingElement = element,
                 OnSwap = play.OnSwap,
                 WithheldClasses = withheld,
+                Spec = spec,
+                WaitedDelaySec = waitedDelaySec,
             };
             // Seed the ring band at the from-value; the tick (started at the swap) then ramps it down to follow the
             // caster's fading opacity. Released on completion / cancel.
@@ -864,12 +944,7 @@ namespace Velvet
                 return;
             }
 
-            StyleAnimationClassUtils.RemoveClasses(element, pending.FromClasses, ctx: Context);
-            PutBackWithheld(element, pending);
-            StyleAnimationClassUtils.AddClasses(element, pending.ToClasses!, StyleLayerPriority.Exit, Context,
-                realiseInline: pending.RestingClasses == null);
-            pending.Hold?.EndAtSwap(host);
-            RunOnSwap(pending);
+            LandExitPose(element, pending, host, realiseInline: pending.RestingClasses == null);
             // The CSS opacity fade-out is now firing — sample the caster's opacity each frame on the
             // stable host so its ring band fades out in lockstep (and keeps ticking through any
             // reconcile-reorder detach of the exiting ghost, which is why the host is the panel root).
@@ -897,6 +972,155 @@ namespace Velvet
             });
             timeout.ExecuteLater(durationMs);
             pending.TimeoutItem = timeout;
+        }
+
+        private void LandExitPose(VisualElement element, PendingAnimation pending, VisualElement host, bool realiseInline)
+        {
+            using (new StyleSwapBatch(element, Context))
+            {
+                StyleAnimationClassUtils.RemoveClasses(element, pending.FromClasses, ctx: Context);
+                PutBackWithheld(element, pending);
+                StyleAnimationClassUtils.AddClasses(element, pending.ToClasses!, StyleLayerPriority.Exit, Context,
+                    realiseInline: realiseInline);
+                pending.Hold?.EndAtSwap(host);
+                RunOnSwap(pending);
+            }
+        }
+
+        // What an exit in place of an unfinished enter moves, null for any other exit.
+        private StyleTransitionHold.Moved? MovedFromEnter(in VariantPlay play)
+        {
+            if (play.Replaced == null)
+            {
+                return null;
+            }
+            // What a class of the theme's writes is known only in the theme's scope.
+            using (StyleThemeTokens.Use(Context, play.Element))
+            {
+                return StyleTransitionHold.Moved.Between(play.Element, play.FromClasses, play.ToClasses,
+                    RestingClassesOf(play.Element));
+            }
+        }
+
+        // A driven exit that starts later leaves the element's classes as they are until it does, a value no channel
+        // drives among them; one planned in its element's style pass lands them at once.
+        private static bool SwapsAtStart(in VariantPlay play, float startDelaySec, bool waits)
+            => play.IsExit && startDelaySec > 0f && !waits && play.Element.panel != null;
+
+        // The plan of a driven exit in place of an enter whose transitions run on, without what the exit does not move: a
+        // channel would hold that through the exit's delay.
+        private static MotionSpringClassParser.SpringPlan WithoutRunning(in VariantPlay play,
+            StyleTransitionHold.Moved? moved, MotionSpringClassParser.SpringPlan plan)
+            => moved != null && play.Replaced!.RunsTransitions
+                ? MotionSpringClassParser.Only(plan, moved.Longhands)
+                : plan;
+
+        // Leaves the transitions of the enter a driven exit replaces running, and says whether there are any; plays: the
+        // exit has something to drive.
+        private bool LeaveRunning(in VariantPlay play, StyleTransitionHold.Moved? moved, bool plays)
+        {
+            var element = play.Element;
+            if (moved == null || !plays || element.panel == null || play.Replaced is not { RunsTransitions: true } enter)
+            {
+                StopKeeping(element);
+                return false;
+            }
+            KeepRunning(element, enter.Timing!.Value);
+            StyleTransitionHold.Carry(element, moved, Context);
+            return true;
+        }
+
+        // Lands a driven play's pose as it starts, ahead of any delay. Returns the classes it took off.
+        private string[] LandDriven(in VariantPlay play, StyleTransitionHold.Moved? moved, bool plays)
+        {
+            var element = play.Element;
+            LandUnkept(element, moved);
+            StyleAnimationClassUtils.RemoveClasses(element, play.FromClasses, ctx: Context);
+            StyleAnimationClassUtils.AddClasses(element, play.ToClasses,
+                plays ? StyleLayerPriority.PlayOf(play.IsExit) : StyleLayerPriority.Base, Context);
+            play.OnSwap?.Invoke();
+            return play.FromClasses;
+        }
+
+        // Leaves a driven exit's pose to LandAtStart, holding meanwhile what it moves and no channel drives.
+        private void HoldUntilStart(in VariantPlay play, PendingAnimation pending, StyleTransitionHold.Moved? moved,
+            StyleLonghandSet driven, string[]? withheld)
+        {
+            (pending.SwapsAtStart, pending.Moved) = (true, moved);
+            (pending.OnSwap, pending.WithheldClasses) = (play.OnSwap, withheld);
+            if (moved != null)
+            {
+                pending.Hold = StyleTransitionHold.Begin(play.Element, moved.Without(driven), Context);
+            }
+        }
+
+        // Lands the pose of a driven exit whose start it was left to, under the values its channels hold.
+        private void LandAtStart(VisualElement element, PendingAnimation pending, VisualElement host)
+        {
+            if (!pending.SwapsAtStart)
+            {
+                return;
+            }
+            pending.SwapsAtStart = false;
+            LandUnkept(element, pending.Moved);
+            LandExitPose(element, pending, host, realiseInline: false);
+            if (pending.Spring != null)
+            {
+                MotionSpringDriver.ApplyCurrentValues(element, pending.Spring);
+            }
+            else if (pending.Bezier is { } bezier)
+            {
+                bezier.LeavesTransitions &= _keptTimings.ContainsKey(element);
+                BezierTweenDriver.ApplyCurrentValues(element, bezier);
+            }
+        }
+
+        // Puts back the timing of the enter a driven exit replaced, which that enter's cancel took off, so that what the
+        // exit does not move runs on to where it was heading: a transition whose property the element no longer times is
+        // ended by the next style pass. The exit's driver takes its own properties out of the list
+        // (MotionNativeTransitionGuard.ExcludeFromHeldList).
+        private void KeepRunning(VisualElement element, TweenSpec spec)
+        {
+            StopKeeping(element);
+            var (durationList, delayList) = ApplyTransitionStyles(element, spec, out var timing);
+            var kept = new KeptTiming { Timing = timing, DurationList = durationList, DelayList = delayList };
+            kept.Timeout = element.panel.visualTree.schedule.Execute(() =>
+            {
+                if (_pendingExits.GetValueOrDefault(element) is { SwapsAtStart: true })
+                {
+                    kept.Due = true;
+                    return;
+                }
+                StopKeeping(element);
+            });
+            kept.Timeout.ExecuteLater((long)SlowestPropertyTimeoutMs(durationList, delayList) + AnimationGraceMs);
+            _keptTimings[element] = kept;
+        }
+
+        // Has what the exit moves land with its classes rather than run on the enter's timing.
+        private void LandUnkept(VisualElement element, StyleTransitionHold.Moved? moved)
+        {
+            if (moved == null || !_keptTimings.TryGetValue(element, out var kept))
+            {
+                return;
+            }
+            if (kept.Due)
+            {
+                StopKeeping(element);
+                return;
+            }
+            MotionNativeTransitionGuard.ExcludeFromHeldList(element, moved.Longhands);
+        }
+
+        private void StopKeeping(VisualElement element)
+        {
+            if (_keptTimings.Remove(element, out var kept))
+            {
+                kept.Timeout?.Pause();
+                RestoreTransitionStyles(element, kept.Timing);
+                _listPool.ReturnDurationList(kept.DurationList);
+                _listPool.ReturnDelayList(kept.DelayList);
+            }
         }
 
         // Those on its class list, and a Motion's inline ones, which that does not name.
@@ -953,10 +1177,11 @@ namespace Velvet
         // Shows the pose an exit waits for its swap at, and returns the classes that swap takes off. An enter whose swap
         // had not run goes on showing its from-classes for what the exit moves; withheld: the resting classes those stand
         // in for, which the exit does not take off itself.
-        private string[] ShowExitStart(in VariantPlay play, string[] fromClasses, InterruptedEnter? replaced,
-            StyleTransitionHold.Moved? moved, out string[]? withheld)
+        private string[] ShowExitStart(in VariantPlay play, StyleTransitionHold.Moved? moved, out string[]? withheld)
         {
             var element = play.Element;
+            var (fromClasses, replaced) = (play.AppliedAhead!, play.Replaced);
+            using var themeScope = StyleThemeTokens.Use(Context, element);
             withheld = null;
             var enterFrom = replaced?.FromClasses;
             if (enterFrom == null || moved == null)
@@ -1040,7 +1265,9 @@ namespace Velvet
             var continued = map.GetValueOrDefault(element);
             var waits = Waits(slots, continued);
             var paint = Context?.PaintLeases?.Open(element, fromClasses, toClasses, isExit);
-            var plan = waits ? WaitingPlan(paint) : Plan(element, fromClasses, toClasses, slots, paint);
+            var moved = MovedFromEnter(in play);
+            var plan = waits ? WaitingPlan(paint)
+                : WithoutRunning(in play, moved, Plan(element, fromClasses, toClasses, slots, paint));
             var (repeat, perValueDefaults) = (play.Repeat, play.PerValueDefaults);
             var (overrides, orchestrationSec) = (play.PropertyOverrides, play.OrchestrationSec);
             // An invalid configuration (see ValidateSpringParameters) degrades exactly like an empty plan
@@ -1076,13 +1303,15 @@ namespace Velvet
             // self-cancel).
             CancelPending(map, element, animateReversal: isExit);
 
-            // Land the classes at rest either way — nothing recognized to animate (or invalid spring
-            // parameters) degrades to a plain, instantaneous class swap (the spring equivalent of a
-            // zero-duration tween).
-            StyleAnimationClassUtils.RemoveClasses(element, fromClasses, ctx: Context);
-            StyleAnimationClassUtils.AddClasses(element, toClasses,
-                state == null ? StyleLayerPriority.Base : StyleLayerPriority.PlayOf(isExit), Context);
-            play.OnSwap?.Invoke();
+            // The classes land either way — nothing recognized to animate (or invalid spring parameters) degrades to a
+            // plain, instantaneous class swap (the spring equivalent of a zero-duration tween).
+            var kept = LeaveRunning(in play, moved, state != null);
+            var swapsAtStart = state != null
+                && SwapsAtStart(in play, delaySec + additionalDelaySec + earliestSec, waits);
+            string[]? withheld = null;
+            var shownClasses = swapsAtStart
+                ? ShowExitStart(in play, moved, out withheld)
+                : LandDriven(in play, moved, state != null);
 
             if (state == null)
             {
@@ -1095,13 +1324,17 @@ namespace Velvet
 
             var pending = new PendingAnimation
             {
-                FromClasses = fromClasses,
+                FromClasses = shownClasses,
                 ToClasses = toClasses,
                 RestingClasses = play.RestingClasses,
                 AnimatingElement = element,
                 Spring = state,
                 Playback = play.Playback,
             };
+            if (swapsAtStart)
+            {
+                HoldUntilStart(in play, pending, moved, MotionSpringClassParser.Longhands(plan), withheld);
+            }
             // Seed the ring band with the spring exactly like the tween paths (PlayEnterInternal / PlayExit):
             // at the from-value NOW (synchronously, before the spring ever ticks) so there is no first-frame
             // flash, then the recurring tick — started alongside the spring's own tick in StartSpringTick —
@@ -1156,6 +1389,7 @@ namespace Velvet
                     // closure can still run after a later cancel/supersede replaced this exact pending.
                     if (map.TryGetValue(element, out var stillCurrent) && ReferenceEquals(stillCurrent, pending))
                     {
+                        LandAtStart(element, pending, host);
                         StartSpringTick(element, pending, pastSec);
                     }
                 });
@@ -1171,10 +1405,10 @@ namespace Velvet
             Start(element, pending, startsBehind: delaySec + additionalDelaySec + earliestSec < 0f, ScheduleStart);
         }
 
-        // Whether a play is planned only in its element's next style pass: its poses read a theme the element has not been
+        // Whether a play is planned only in its element's next style pass: its plan needs what the element has not been
         // given yet, or it takes its start from a play that waits for that pass itself.
         private static bool Waits(MotionSlotContext slots, PendingAnimation? continued)
-            => slots.AwaitsTheme || continued?.PlanStart != null;
+            => slots.AwaitsStyles || continued?.PlanStart != null;
 
         // The plan of a play on element, off whose inline translate an axis the pair does not name takes the value it rests
         // at, as a base translate-y-8 gives beside a pose pair that only touches translate-x.
@@ -1193,7 +1427,7 @@ namespace Velvet
             string[] toClasses, MotionSlotContext slots, IMotionPaintLease? paint)
         {
             StyleCustomProperties.ReresolveInline(element);
-            var styled = MotionSlotContext.ReadImportant(element, fromClasses, toClasses, Context);
+            var styled = MotionSlotContext.ReadLanded(element, fromClasses, toClasses, Context);
             (styled.ForExit, styled.RestingSkew) = (slots.ForExit, slots.RestingSkew);
             return Plan(element, fromClasses, toClasses, styled, paint);
         }
@@ -1563,7 +1797,9 @@ namespace Velvet
             slots.RestingSkew = RestingSkew(element);
             var waits = Waits(slots, map.GetValueOrDefault(element));
             var paint = Context?.PaintLeases?.Open(element, planFrom, planTo, play.IsExit);
-            var plan = waits ? WaitingPlan(paint) : Plan(element, planFrom, planTo, slots, paint);
+            var moved = MovedFromEnter(in play);
+            var plan = waits ? WaitingPlan(paint)
+                : WithoutRunning(in play, moved, Plan(element, planFrom, planTo, slots, paint));
             // A bezier's invalid configuration (see ValidateBezierParameters) degrades exactly like its empty plan:
             // no state is built, so the shared "land the classes, complete immediately" branch handles it. A zero
             // duration is one such case — it completes immediately with no warning, exactly like a Tween's None.
@@ -1584,10 +1820,12 @@ namespace Velvet
 
             CancelPending(map, element, animateReversal: play.IsExit);
 
-            StyleAnimationClassUtils.RemoveClasses(element, fromClasses, ctx: Context);
-            StyleAnimationClassUtils.AddClasses(element, toClasses,
-                state == null ? StyleLayerPriority.Base : StyleLayerPriority.PlayOf(play.IsExit), Context);
-            play.OnSwap?.Invoke();
+            var kept = LeaveRunning(in play, moved, state != null);
+            var swapsAtStart = state != null && SwapsAtStart(in play, startDelaySec, waits);
+            string[]? withheld = null;
+            var shownClasses = swapsAtStart
+                ? ShowExitStart(in play, moved, out withheld)
+                : LandDriven(in play, moved, state != null);
 
             if (state == null)
             {
@@ -1596,11 +1834,12 @@ namespace Velvet
                 return;
             }
 
+            state.LeavesTransitions = kept;
             BezierTweenDriver.ApplyCurrentValues(element, state);
 
             var pending = new PendingAnimation
             {
-                FromClasses = fromClasses,
+                FromClasses = shownClasses,
                 ToClasses = toClasses,
                 RestingClasses = play.RestingClasses,
                 AnimatingElement = element,
@@ -1608,6 +1847,10 @@ namespace Velvet
                 Playback = play.Playback,
                 RemovesToClasses = removesToClasses,
             };
+            if (swapsAtStart)
+            {
+                HoldUntilStart(in play, pending, moved, MotionSpringClassParser.Longhands(plan), withheld);
+            }
             RingCoFadeCoordinator.BindRing(element, pending, RingStartOf(in play));
             state.OnSettled = onComplete;
             map[element] = pending;
@@ -1647,6 +1890,7 @@ namespace Velvet
                 {
                     if (map.TryGetValue(element, out var stillCurrent) && ReferenceEquals(stillCurrent, pending))
                     {
+                        LandAtStart(element, pending, host);
                         StartBezierTick(element, pending, pastSec);
                     }
                 });
@@ -2122,7 +2366,7 @@ namespace Velvet
         private MotionSlotContext? ReadSlotContext(VisualElement element, string[]? fromClasses, string[]? toClasses)
         {
             var context = Read();
-            if (context is not { AwaitsTheme: true } && (context == null || !WaitsForStyles(element)))
+            if (context is not { AwaitsStyles: true } && (context == null || !WaitsForStyles(element)))
             {
                 return context;
             }
@@ -2256,15 +2500,17 @@ namespace Velvet
             CancelPending(_pendingExits, element, animateReversal: true, forTeardown: true);
             // A held play's values would otherwise go to the pool with the element.
             ReleaseHeld(element);
+            StopKeeping(element);
             _interruptedEnters.Remove(element);
         }
 
         // Cancels the enter animation on the given element and removes the applied CSS classes and inline styles.
-        // An enter that has drawn nothing yet, waiting for its element's style pass, is given that pass first, for the exit
-        // that replaces it to start from what it draws there; teardown: no exit follows.
+        // An enter whose element no style pass has reached is given that pass first, for the exit that replaces it to start
+        // from what it shows or draws there; teardown: no exit follows.
         public void CancelEnter(VisualElement element, bool teardown = false)
         {
-            if (!teardown && element.panel != null && WaitsForStyles(element))
+            if (!teardown && element.panel != null && (WaitsForStyles(element)
+                || (_pendingEnters.ContainsKey(element) && StyleInitialized(element) == false)))
             {
                 FiberLayoutReflow.TryApplyStyles(element.panel);
             }
@@ -2277,6 +2523,7 @@ namespace Velvet
                     Shown = drawn ?? OnScreen(element),
                     FromClasses = pending.ShowsFromClasses ? pending.FromClasses : null,
                     RestingClasses = pending.RestingClasses,
+                    Timing = pending.Spec,
                 };
             }
             CancelPending(_pendingEnters, element);
@@ -2564,6 +2811,10 @@ namespace Velvet
         // Cancels every animation and removes the applied CSS classes and inline styles.
         public void CancelAll()
         {
+            foreach (var element in new List<VisualElement>(_keptTimings.Keys))
+            {
+                StopKeeping(element);
+            }
             CancelAllInMap(_pendingExits);
             CancelAllInMap(_pendingEnters);
             foreach (var element in new List<VisualElement>(_held.Keys))
@@ -2657,14 +2908,16 @@ namespace Velvet
         // on one. A cancel still finds it.
         private static bool NeverStarts(float delaySec) => float.IsPositiveInfinity(delaySec);
 
-        private static (long swapDelayMs, float transitionOffsetSec) SplitNativeDelay(float delaySec,
+        // How much of a play's wait the swap takes, up to its first value's start, and what that leaves the transition:
+        // a class no transition moves changes with the swap. waitedDelaySec: the part of the config's own delay in it.
+        private static (long swapDelayMs, float transitionOffsetSec, float waitedDelaySec) SplitNativeDelay(float delaySec,
             float additionalDelaySec, IReadOnlyList<StylePropertyTransition>? overrides, float orchestrationSec)
         {
             if (NeverStarts(additionalDelaySec))
             {
-                return (0, 0f);
+                return (0, 0f, 0f);
             }
-            var earliestDelaySec = Math.Min(0f, delaySec);
+            var earliestDelaySec = delaySec;
             if (overrides != null)
             {
                 foreach (var property in overrides)
@@ -2673,7 +2926,7 @@ namespace Velvet
                 }
             }
             var swapDelaySec = Math.Max(0f, additionalDelaySec + earliestDelaySec);
-            return ((long)(swapDelaySec * 1000), additionalDelaySec - swapDelaySec);
+            return ((long)(swapDelaySec * 1000), additionalDelaySec - swapDelaySec, Math.Max(0f, earliestDelaySec));
         }
 
         private readonly struct TweenSpec
@@ -2850,6 +3103,11 @@ namespace Velvet
                 // Remove the off-panel deferred-attach callback if it never fired (cancel-before-attach), else it
                 // and its captured PendingAnimation linger on the element across pool reuse.
                 StopWaiting(element, pending);
+                if (animateReversal && pending is { FromClasses: { } from, ToClasses: { } to })
+                {
+                    pending.Undoes = (to, from);
+                }
+                using var batch = new StyleSwapBatch(element, Context);
                 StyleAnimationClassUtils.RemoveClasses(element, pending.FromClasses, keptClasses, Context);
                 StyleAnimationClassUtils.RemoveClasses(element, pending.ToClasses, keptClasses, Context);
                 PutBackWithheld(element, pending);
@@ -2980,8 +3238,11 @@ namespace Velvet
         private void ScheduleReversalCleanup(VisualElement element, PendingAnimation pending)
         {
             CancelPending(_pendingEnters, element);
+            DelayReversal(element, pending);
             var reversal = new PendingAnimation
             {
+                Undoes = pending.Undoes,
+                Spec = pending.Spec,
                 RestingClasses = pending.RestingClasses,
                 DurationList = pending.DurationList,
                 DelayList = pending.DelayList,
@@ -3001,6 +3262,30 @@ namespace Velvet
             timeout.ExecuteLater((long)timeoutMs);
             reversal.TimeoutItem = timeout;
             _pendingEnters[element] = reversal;
+        }
+
+        // Has the reversal wait the config's delay the exit's swap waited in the transition's place.
+        private static void DelayReversal(VisualElement element, PendingAnimation pending)
+        {
+            if (pending.WaitedDelaySec <= 0f || pending.DelayList == null)
+            {
+                return;
+            }
+            Delay(pending.DelayList);
+            if (element.style.transitionDelay.value is { } written)
+            {
+                var delays = new List<TimeValue>(written);
+                Delay(delays);
+                MotionTweenTiming.Write(element, null, null, delays);
+            }
+
+            void Delay(List<TimeValue> delays)
+            {
+                for (var i = 0; i < delays.Count; i++)
+                {
+                    delays[i] = new TimeValue(delays[i].value + (int)(pending.WaitedDelaySec * 1000), TimeUnit.Millisecond);
+                }
+            }
         }
 
         // How long a tween must stay alive before it is safe to restore the element's transition timing / fire
@@ -3148,6 +3433,16 @@ namespace Velvet
             public StyleTransitionHold? Hold;
             public float HeldLeftMs;
             public string[]? WithheldClasses;
+            // Whether a driven exit's classes land when it starts (LandAtStart), and what it then moves off the timing kept
+            // for the enter it replaced; null where none is kept.
+            public bool SwapsAtStart;
+            public StyleTransitionHold.Moved? Moved;
+            // The timing a transition's play wrote, for an exit that replaces it to keep (KeepRunning), and the part of an
+            // exit's own delay its swap waited, for its reversal (DelayReversal).
+            public TweenSpec? Spec;
+            public float WaitedDelaySec;
+            // The poses a cancelled exit's reversal takes the element from and back to.
+            public (string[] From, string[] To)? Undoes;
             // A driven classic enter's (StartDrivenTween): its settle takes the transient to-classes off.
             public bool RemovesToClasses;
             // A tween enter's completion, which CancelSwapAhead runs when it cancels the entry before its swap.

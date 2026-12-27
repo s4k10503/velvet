@@ -28,6 +28,10 @@ namespace Velvet
             private bool _paint;
             private StyleLonghandSet _longhands;
 
+            // With the filter family's, which StyleArbitraryLonghands leaves out.
+            internal StyleLonghandSet Longhands
+                => Filter ? _longhands.Union(StyleLonghandSet.Of(StyleLonghand.Filter)) : _longhands;
+
             internal bool Filter { get; private set; }
 
             internal bool Backdrop { get; private set; }
@@ -173,6 +177,39 @@ namespace Velvet
                 return written;
             }
 
+            internal void Add(Moved other)
+            {
+                _anything |= other._anything;
+                _paint |= other._paint;
+                _longhands = _longhands.Union(other._longhands);
+                Filter |= other.Filter;
+                Backdrop |= other.Backdrop;
+            }
+
+            internal Moved Without(StyleLonghandSet longhands)
+                => new()
+                {
+                    _anything = _anything, _paint = _paint, _longhands = Except(_longhands, longhands),
+                    Filter = Filter, Backdrop = Backdrop,
+                };
+
+            // Every other longhand; not the filter, whose tween a detach leaves running.
+            internal Moved Rest() => new() { _longhands = Except(null, _longhands) };
+
+            private static StyleLonghandSet Except(StyleLonghandSet? all, StyleLonghandSet longhands)
+            {
+                var left = StyleLonghandSet.Empty;
+                for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
+                {
+                    var longhand = (StyleLonghand)i;
+                    if (all?.Contains(longhand) != false && !longhands.Contains(longhand))
+                    {
+                        left = left.Union(StyleLonghandSet.Of(longhand));
+                    }
+                }
+                return left;
+            }
+
             internal bool Overlaps(string cls)
             {
                 var other = By(cls);
@@ -240,6 +277,30 @@ namespace Velvet
             // A style pass starts one too, which UI Toolkit first moves at the animation update after this.
             hold._tick = element.panel.visualTree.schedule.Execute(hold.Hold).Every(0);
             return hold;
+        }
+
+        // Takes every transition the element runs, but those of moved, across a detach the commit makes, which ends them:
+        // PopLayout moves the exiting element.
+        internal static void Carry(VisualElement element, Moved moved, ReconcilerContext? context)
+        {
+            if (context == null)
+            {
+                return;
+            }
+            var carried = new StyleTransitionInterpolation.Held(element, moved.Rest().Properties());
+            carried.Hold();
+            var reattached = false;
+            void OnAttached(AttachToPanelEvent evt) => reattached = true;
+            element.RegisterCallback<AttachToPanelEvent>(OnAttached);
+            context.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(() =>
+            {
+                element.UnregisterCallback<AttachToPanelEvent>(OnAttached);
+                if (reattached && carried.Restore())
+                {
+                    StyleAnimationScheduler.MarkStyled(element);
+                }
+                carried.Resume();
+            }, null, null));
         }
 
         private void Hold()

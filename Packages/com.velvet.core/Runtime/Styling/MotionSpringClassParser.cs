@@ -307,6 +307,35 @@ namespace Velvet
             return start == end ? null : (start, end);
         }
 
+        // What the channels of `plan` write.
+        internal static StyleLonghandSet Longhands(SpringPlan plan)
+        {
+            var longhands = StyleLonghandSet.Empty;
+            void Add(StyleLonghandSet written) => longhands = longhands.Union(written);
+            if (plan.Opacity != null) Add(StyleLonghandSet.Of(StyleLonghand.Opacity));
+            if (plan.TranslateX != null || plan.TranslateY != null) Add(StyleLonghandSet.Of(StyleLonghand.Translate));
+            if (plan.Scale != null) Add(StyleLonghandSet.Of(StyleLonghand.Scale));
+            if (plan.Rotate != null) Add(StyleLonghandSet.Of(StyleLonghand.Rotate));
+            plan.Colors?.ForEach(color => Add(StyleArbitraryLonghands.Of(color.Property)));
+            plan.Lengths?.ForEach(length => Add(StyleArbitraryLonghands.Of(length.Property)));
+            return longhands;
+        }
+
+        // `plan` with the channels that write none of `longhands` left out, or whole where that leaves nothing to play.
+        internal static SpringPlan Only(SpringPlan plan, StyleLonghandSet longhands)
+        {
+            var whole = plan;
+            if (!longhands.Contains(StyleLonghand.Opacity)) plan.Opacity = null;
+            if (!longhands.Contains(StyleLonghand.Translate)) (plan.TranslateX, plan.TranslateY) = (null, null);
+            if (!longhands.Contains(StyleLonghand.Scale)) (plan.Scale, plan.ScaleY) = (null, null);
+            if (!longhands.Contains(StyleLonghand.Rotate)) plan.Rotate = null;
+            plan.Colors = plan.Colors?.FindAll(color => longhands.Overlaps(StyleArbitraryLonghands.Of(color.Property)));
+            plan.Lengths = plan.Lengths?.FindAll(length => longhands.Overlaps(StyleArbitraryLonghands.Of(length.Property)));
+            if (plan.Colors is { Count: 0 }) plan.Colors = null;
+            if (plan.Lengths is { Count: 0 }) plan.Lengths = null;
+            return plan.IsEmpty ? whole : plan;
+        }
+
         // `plan`, each channel `start` also holds starting from `start`'s value rather than its own from-side.
         internal static SpringPlan StartingFrom(SpringPlan plan, SpringPlan start)
         {
@@ -677,7 +706,7 @@ namespace Velvet
             {
                 foreach (var cls in context.RestingClasses())
                 {
-                    if (context.Attached || cls.StartsWith("!", StringComparison.Ordinal))
+                    if (context.TakesResting || cls.StartsWith("!", StringComparison.Ordinal))
                     {
                         holders.Add(cls, 0, swapped: false);
                     }
@@ -911,7 +940,7 @@ namespace Velvet
             var own = new List<string>(context.RestingClasses()).ToArray();
             foreach (var cls in StyleSpacingPrecedence.WithoutOverriddenBase(own, posed))
             {
-                if (context.Attached || cls.StartsWith("!", StringComparison.Ordinal))
+                if (context.TakesResting || cls.StartsWith("!", StringComparison.Ordinal))
                 {
                     context.AddTokens(cls, 0, 0, resting);
                 }

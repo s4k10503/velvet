@@ -138,6 +138,9 @@ namespace Velvet
         // Set for a Tween a mount's clock drives (StyleAnimationScheduler.StartDrivenTween): the easing its transition
         // names, on MotionEasing's curve for it, which takes the control points' place.
         public EasingMode? Easing;
+        // For such a Tween in place of an enter whose transitions run on: it takes out of the element's transitions what it
+        // writes and no more.
+        public bool LeavesTransitions;
         // How long after the tick starts a channel with no Timing of its own begins its curve.
         public float DelaySec;
         // Added to a channel's delay to give the transition-delay it stands for, which a reversal shortens.
@@ -299,7 +302,7 @@ namespace Velvet
         /// </summary>
         public static void ApplyCurrentValues(VisualElement element, BezierTweenState state)
         {
-            if (state.Easing.HasValue)
+            if (state.Easing.HasValue && !state.LeavesTransitions)
             {
                 // A driven Tween's swap also changes what its channels do not write, which a transition the element's
                 // own classes declare would animate on the panel's time; the suspension lands it with the swap.

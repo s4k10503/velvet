@@ -41,6 +41,9 @@ namespace Velvet
         private readonly VisualElement _element;
         private BackdropSpec _spec = BackdropSpec.None;
         private BackdropTransition? _transition;
+        // While a play's swap changes the element's classes (StyleSwapBatch), and the last value they declare.
+        private bool _swapping;
+        private BackdropSpec? _swapped;
 
         private BackdropFilterLayer(VisualElement element)
         {
@@ -104,6 +107,11 @@ namespace Velvet
         // name UI Toolkit has no property for reads back as none of them (StyleFilterTransitionDriver.TryFindTransition).
         internal void ChangeTo(BackdropSpec spec)
         {
+            if (_swapping)
+            {
+                _swapped = spec;
+                return;
+            }
             var target = BackdropFilterSteps.Resolve(spec, _element);
             var shown = Shown();
             _spec = spec;
@@ -156,6 +164,19 @@ namespace Velvet
         // What the layer paints now.
         internal BackdropStep[] Shown()
             => _transition != null ? _transition.Now : BackdropFilterSteps.Resolve(_spec, _element);
+
+        // StyleFilterTransitionDriver.BeginSwap's and EndSwap's counterparts.
+        internal void BeginSwap() => (_swapping, _swapped) = (_transition != null, null);
+
+        internal void EndSwap()
+        {
+            _swapping = false;
+            if (_swapped is { } spec)
+            {
+                _swapped = null;
+                ChangeTo(spec);
+            }
+        }
 
         // StyleFilterTransitionDriver.Hold's and Resume's counterparts.
         internal void Hold(bool started)

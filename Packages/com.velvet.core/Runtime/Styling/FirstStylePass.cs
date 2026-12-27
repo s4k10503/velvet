@@ -18,6 +18,7 @@ namespace Velvet
         private readonly VisualElement _element;
         private readonly Action _styled;
         private readonly EventCallback<CustomStyleResolvedEvent> _onStyled;
+        private IVisualElementScheduledItem? _unstyled;
 
         private FirstStylePass(VisualElement element, Action styled)
         {
@@ -37,11 +38,15 @@ namespace Velvet
             element.RegisterCallback(pass._onStyled);
             element.styleSheets.Add(sheet);
             element.AddToClassList(MarkerClass);
+            // An editor panel can update its scheduler without styling, as ScheduleSwapOnceStyled allows for.
+            pass._unstyled = element.schedule.Execute(() => FiberLayoutReflow.TryApplyStyles(element.panel));
+            pass._unstyled.ExecuteLater(StyleAnimateDriver.TickMs);
             return pass;
         }
 
         internal void Stop()
         {
+            _unstyled?.Pause();
             _element.UnregisterCallback(_onStyled);
             _element.RemoveFromClassList(MarkerClass);
             _element.styleSheets.Remove(s_sheet);

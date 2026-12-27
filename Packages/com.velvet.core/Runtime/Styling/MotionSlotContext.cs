@@ -109,14 +109,28 @@ namespace Velvet
         // The scope a pose's theme classes are read in (Tokens).
         public StyleThemeTokens.Restore UseTheme() => StyleThemeTokens.Use(_context, _element);
 
+        /// <summary>
+        /// What a play that waited for its element's first style pass is planned against in that pass, once its swap has
+        /// landed: as ReadImportant, with every class the element rests with to head for. The values the element
+        /// resolves are left out, since a length among them is the last layout's.
+        /// </summary>
+        public static MotionSlotContext ReadLanded(VisualElement element, string[]? fromClasses, string[]? toClasses,
+            ReconcilerContext? theme)
+            => Swapping(new MotionSlotContext(element, static _ => false, attached: false, theme) { ReadsResting = true },
+                fromClasses, toClasses);
+
+        private bool ReadsResting { get; init; }
+
+        // Whether the plan takes the slots a pose leaves to the element's own classes from those (ClaimResting).
+        public bool TakesResting => Attached || ReadsResting;
+
         // Adds what cls, a class of a pose or one resting on the element, stands for on the element's own theme. place is
         // its rule place among the pose's classes and general the one of its second utility (StyleRuleOrder). A class
         // the theme gives no other value is itself, and one it cleared is nothing.
         public void AddTokens(string cls, int place, int general, List<MotionPoseToken> into)
         {
             var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
-            AwaitsTheme |= _unstyled && (ReadsVariable(StyleThemeClass.Normalize(core)) || ReadsVariable(StyleThemeClass.General(core))
-                || StyleThemeClass.Redeclared(core) != null);
+            AwaitsStyles |= _unstyled && ReadsTheme(core);
             if (!StyleCustomProperties.TryResolveThemeClass(_context, _element, core, out var second, out var first))
             {
                 into.Add(new MotionPoseToken(cls, ReadsAs(cls, core), place));
@@ -138,9 +152,37 @@ namespace Velvet
             }
         }
 
-        // Whether a class reads a variable the element's cascade has not given it yet: it has had no style pass since it
-        // was attached, or none at all, so the value may be another once it has.
-        public bool AwaitsTheme { get; private set; }
+        // Whether the plan needs what only the element's next style pass gives, it having had none since it was attached,
+        // or none at all: the value of a variable a class reads, or that of a resting class a play off the panel leaves
+        // out (RestsOnUnplanned).
+        public bool AwaitsStyles { get; private set; }
+
+        // Whether a class the element rests with shows a value a plan off the panel would miss: a variable's, beside the
+        // axis or the edge a pose writes, or one the pose the play leaves covers and the one it heads for does not.
+        private bool RestsOnUnplanned(string[]? fromClasses, string[]? toClasses)
+        {
+            var (from, to) = (Written(fromClasses), Written(toClasses));
+            foreach (var cls in RestingClasses(inline: true))
+            {
+                var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
+                if (StyleVariantClass.IsVariant(core)) continue;
+                var writes = Written(new[] { cls });
+                if (writes.Overlaps(from.Union(to)) && ReadsTheme(core)) return true;
+                for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
+                {
+                    var longhand = (StyleLonghand)i;
+                    if (writes.Contains(longhand) && from.Contains(longhand) && !to.Contains(longhand)) return true;
+                }
+            }
+            return false;
+        }
+
+        private static StyleLonghandSet Written(string[]? classes)
+            => classes is { Length: > 0 } ? FiberNodePatcher.LonghandsOf(classes) : StyleLonghandSet.Empty;
+
+        private static bool ReadsTheme(string core)
+            => ReadsVariable(StyleThemeClass.Normalize(core)) || ReadsVariable(StyleThemeClass.General(core))
+                || StyleThemeClass.Redeclared(core) != null;
 
         private static bool ReadsVariable(string? utility) => utility != null && utility.Contains("var(");
 
@@ -155,6 +197,8 @@ namespace Velvet
             using var themeScope = context.UseTheme();
             context.NoteSwapped(fromClasses);
             context.NoteSwapped(toClasses);
+            context.AwaitsStyles |= context._unstyled && !context.AwaitsStyles
+                && context.RestsOnUnplanned(fromClasses, toClasses);
             return context;
         }
 
@@ -187,8 +231,12 @@ namespace Velvet
             }
         }
 
-        // The classes the element rests on outside the swap: those on its class list, and those its theme writes inline.
-        public IEnumerable<string> RestingClasses()
+        // The classes the element rests on outside the swap: those on its class list, and those its theme writes inline;
+        // inline: with those the resolver writes inline, which a play on a panel reads off the element instead
+        // (HoldsInlineOutsideSwap).
+        public IEnumerable<string> RestingClasses() => RestingClasses(ReadsResting);
+
+        private List<string> RestingClasses(bool inline)
         {
             var resting = new List<string>();
             // While a swap holds the pose it leaves (MotionHeldInline), the list recorded has the base classes that pose
@@ -206,6 +254,15 @@ namespace Velvet
                 {
                     resting.Add(StyleArbitraryValueResolver.TryGetProjection(_element)?.HasImportantClass(cls) == true
                         ? "!" + cls : cls);
+                }
+            }
+            if (!inline) return resting;
+            foreach (var cls in _context?.MotionAppliedClasses.GetValueOrDefault(_element).Merged ?? Array.Empty<string>())
+            {
+                var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
+                if (!_swapped.Contains(core) && StyleArbitraryValueResolver.IsInlineResolved(core) && !resting.Contains(cls))
+                {
+                    resting.Add(cls);
                 }
             }
             return resting;
