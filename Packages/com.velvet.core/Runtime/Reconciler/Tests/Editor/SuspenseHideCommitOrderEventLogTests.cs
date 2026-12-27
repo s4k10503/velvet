@@ -706,6 +706,8 @@ namespace Velvet.Tests
                 "lay-x:O ref-x:O lay-x:Kid ref-x:Kid ref-x:a ref-x:b ins:F ref:F lay:F eff:F"));
         }
 
+        // GREEN_ON_BASE(characterization): the base finds the range by its ends in the rows it read ahead of the cleanup too.
+        // PreOrderTeardown.VisitPortalRows starting from the range's SlotStart in every case reddens it.
         [Test]
         public void Given_ALayoutCleanupThatInsertsARowAheadOfAPortalsRange_When_TheHideRunsIt_Then_ThePortalsRowsAreStillTakenDownInOrder()
         {
