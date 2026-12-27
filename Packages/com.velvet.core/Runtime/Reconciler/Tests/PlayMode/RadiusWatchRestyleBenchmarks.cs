@@ -76,32 +76,32 @@ namespace Velvet.Tests.Performance
             yield return null;
         }
 
-        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green.
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; this change loads the theme the Button cases read.
         [UnityTest, Performance]
         public IEnumerator RestyleFrames_1000DivsUnderARadiusRule() => Run(watched: true);
 
-        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green.
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; this change loads the theme the Button cases read.
         [UnityTest, Performance]
         public IEnumerator RestyleFrames_1000DivsUnderNoRadiusRule() => Run(watched: false);
 
         // The buttons are matched by the engine theme's radius rules, which are watched like any other. In the second case
         // the watch sheets are taken off the panel's root and the window's after the mount, which leaves the same elements
         // and the same theme without the property.
-        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green.
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; this change loads the theme the Button cases read.
         [UnityTest, Performance]
         public IEnumerator RestyleFrames_1000ButtonsUnderTheEngineTheme() => Run(watched: true, buttons: true);
 
-        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green.
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; this change loads the theme the Button cases read.
         [UnityTest, Performance]
         public IEnumerator RestyleFrames_1000ButtonsUnderTheEngineThemeWithoutWatchSheets() => Run(watched: false, buttons: true);
 
         // Frames in which nothing changes, over the same Divs, with the panel's watch over the stylesheets of its ancestors
         // running as it does and with its scheduled item paused: the idle cost of the watch the radius fit asks for.
-        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green.
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; this change loads the theme the Button cases read.
         [UnityTest, Performance]
         public IEnumerator IdleFrames_1000DivsWithTheSheetWatch() => Run(watched: false, idle: true);
 
-        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green.
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; this change loads the theme the Button cases read.
         [UnityTest, Performance]
         public IEnumerator IdleFrames_1000DivsWithTheSheetWatchPaused() => Run(watched: false, idle: true, pauseWatch: true);
 
