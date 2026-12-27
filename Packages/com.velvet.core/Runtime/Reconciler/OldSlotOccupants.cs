@@ -31,7 +31,7 @@ namespace Velvet
 
         // Where the walk these are the old side of began among the pass's recorded writes, which what it removes is torn
         // down at. A walk that parks keeps it.
-        internal long TurnPlace { get; private set; } = ReconcilePass.NoPlace;
+        internal long TurnPlace { get; private set; }
 
         // The element at the old leaf's slot: a wrapper, a z-layer placeholder or the element itself.
         internal VisualElement? Occupant(int index) => Entry(_occupants, index, null);
@@ -120,7 +120,7 @@ namespace Velvet
             _count = 0;
             _slotLimit = 0;
             _patcher = null;
-            TurnPlace = ReconcilePass.NoPlace;
+            TurnPlace = default;
             _read = false;
         }
     }

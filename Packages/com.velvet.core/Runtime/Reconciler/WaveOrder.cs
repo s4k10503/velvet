@@ -38,12 +38,10 @@ namespace Velvet
             try
             {
                 SortByTree(runs, tree);
-                // Deepest first, so a run is whole by the time it goes into the one above it.
-                var nested = runs.FindAll(static run => run.Above != null);
-                nested.Sort((a, b) => DepthOf(a.Root) != DepthOf(b.Root)
-                    ? DepthOf(b.Root).CompareTo(DepthOf(a.Root))
-                    : runs.IndexOf(a).CompareTo(runs.IndexOf(b)));
-                foreach (var run in nested) run.Above!.Ops.InsertRange(PlaceIn(pass, tree, run.Above, run), run.Ops);
+                foreach (var run in NestedDeepestFirst(runs))
+                {
+                    run.Above!.Ops.InsertRange(PlaceIn(pass, tree, run.Above, run), run.Ops);
+                }
             }
             finally
             {
@@ -56,6 +54,17 @@ namespace Velvet
             }
             KeepLastTurnEnds(arranged);
             Rewrite(ctx, pass, arranged);
+        }
+
+        // Deepest first, so a run is whole by the time it goes into the one above it. Kept out of Arrange, whose every
+        // call would otherwise build the comparison's closure (FlatListReconcileAllocationTests).
+        private static List<Run> NestedDeepestFirst(List<Run> runs)
+        {
+            var nested = runs.FindAll(static run => run.Above != null);
+            nested.Sort((a, b) => DepthOf(a.Root) != DepthOf(b.Root)
+                ? DepthOf(b.Root).CompareTo(DepthOf(a.Root))
+                : runs.IndexOf(a).CompareTo(runs.IndexOf(b)));
+            return nested;
         }
 
         // Null where a run has no root to be placed by.

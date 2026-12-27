@@ -1043,6 +1043,7 @@ namespace Velvet
             pass.Shifted.Clear();
             pass.PlacedAhead.Clear();
             pass.PlacementRows.Clear();
+            pass.StagedInserts.Clear();
             pass.LastObserver = null;
             pass.Waiting.Clear();
             pass.Anchors.Clear();
@@ -1548,12 +1549,17 @@ namespace Velvet
         // counted the ops in the order recorded.
         private static void WriteOutOfOrder(ReconcilePass pass, int i,
             ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
+            => WriteMeeting(pass, i, 2 * (pass.Applied + i) + 1, ref first);
+
+        // meeting is where the wave meets what the write throws (ReconcilePass.Meets).
+        private static void WriteMeeting(ReconcilePass pass, int i, long meeting,
+            ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
         {
             var op = pass.Ops[i];
             pass.PlacedAhead.Add(op.Container);
             pass.Shifted.Add(op.Container);
             var meets = pass.Meets;
-            pass.Meets = 2 * (pass.Applied + i) + 1;
+            pass.Meets = meeting;
             try
             {
                 WriteLive(pass, op);
@@ -1601,6 +1607,7 @@ namespace Velvet
                 var op = pass.Ops[i];
                 if (op.Kind != ReconcilePass.OpKind.Insert) continue;
                 if (i >= pass.ApplyingAt) pass.Waiting.Add(op.Child);
+                if (op.Container is PortalStaging) pass.StagedInserts[op.Child] = i;
                 if (listRows.TryGetValue(op.Child, out var listRow))
                 {
                     pass.PlacementRows[listRow] = new List<int> { i };
@@ -1643,9 +1650,22 @@ namespace Velvet
                     var op = pass.Ops[i];
                     if (op.Kind == ReconcilePass.OpKind.Insert) AnchorsTakeIn(pass, op.Container, op.Child);
                     else if (op.Kind is not (ReconcilePass.OpKind.RemoveAt or ReconcilePass.OpKind.RemoveChild)) continue;
-                    WriteOutOfOrder(pass, i, ref first);
+                    WriteMeeting(pass, i, pass.Meets, ref first);
                 }
             }
+            first?.Throw();
+        }
+
+        // Puts a row the walk staged into its PortalStaging, where the pass is applying and has yet to, so that the row
+        // can leave it for the target at once.
+        internal static void PutIntoItsStaging(VisualElement row)
+        {
+            if (s_current is not { Applying: true } pass) return;
+            EnsurePlanned(pass);
+            if (!pass.StagedInserts.TryGetValue(row, out var i) || i < pass.ApplyingAt
+                || pass.Ops[i].Kind != ReconcilePass.OpKind.Insert) return;
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
+            WriteOutOfOrder(pass, i, ref first);
             first?.Throw();
         }
 

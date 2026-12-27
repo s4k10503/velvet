@@ -108,6 +108,8 @@ namespace Velvet
         internal readonly Dictionary<ComponentFiber, List<int>> PlacementRows = new();
         internal readonly HashSet<VisualElement> Waiting = new();
         internal bool PlacementsPlanned;
+        // The index of the insert of each row that goes into a PortalStaging.
+        internal readonly Dictionary<VisualElement, int> StagedInserts = new();
         // Read off the ops at an apply's first placement turn (ChildListWrites.LastObserver).
         internal int? LastObserver;
         internal readonly Dictionary<VisualElement, PlacementAnchors> Anchors = new();

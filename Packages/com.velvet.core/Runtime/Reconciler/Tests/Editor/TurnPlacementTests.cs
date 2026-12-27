@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
@@ -296,6 +297,30 @@ namespace Velvet.Tests
         }
 
         [Component]
+        private static VNode NewElementAheadOfADeletion()
+        {
+            var (shown, _) = EventLog.UseState("Shown", false);
+            var after = V.Div(key: "after", children: new VNode[] { shown ? null : V.Component(Logged, new Dep("D", 0), key: "d") });
+            return V.Div(children: shown
+                ? new VNode[] { V.Div(key: "new", children: new VNode[] { V.Component(Logged, new Dep("N", 0), key: "n") }), after }
+                : new VNode[] { after });
+        }
+
+        [Test]
+        public void Given_AnElementMountedAheadOfTheOneADeletionIsIn_When_OneDrainRendersThem_Then_TheMountedComponentsTurnComesFirst()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(NewElementAheadOfADeletion)));
+
+            // Act
+            Drain(log, () => log.Setter<bool>("Shown").Invoke(true), mounted);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("ins:N ins-x:D lay-x:D lay:N"));
+        }
+
+        [Component]
         private static VNode PortalOfAnElementAheadOfALooker()
         {
             var (shown, _) = EventLog.UseState("Shown", false);
@@ -425,7 +450,11 @@ namespace Velvet.Tests
             using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(ListOfWhatItsStateHolds)));
             foreach (var list in mounted.Root.Reconciler.Context.VirtualListControllers.Values.ToArray())
             {
+                // The height a geometry pass would have left, without which a render keeps to the rows the list holds.
                 list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 100f);
+                typeof(FiberVirtualListController)
+                    .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
+                    .SetValue(list, 100f);
             }
 
             // Act

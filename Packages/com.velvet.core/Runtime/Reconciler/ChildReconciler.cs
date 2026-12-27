@@ -374,7 +374,7 @@ namespace Velvet
                     && ReferenceEquals(ChildListWrites.ParentOf(placeholder), parent))
                 {
                     pending.RemoveAt(i);
-                    ChildListWrites.AtOnce(() => PlaceRelocated(placeholder, relocated, _ctx.Pass, relocated.Owner));
+                    PlaceRelocated(placeholder, relocated, _ctx.Pass, relocated.Owner);
                     continue;
                 }
                 i++;
@@ -449,24 +449,23 @@ namespace Velvet
             var rows = new List<VisualElement?>();
             ChildListWrites.Rows(staging, 0, end == int.MaxValue ? end : end - staging.Placed, rows);
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? unfiled = null;
-            ChildListWrites.AtOnce(() =>
+            foreach (var row in rows)
             {
-                foreach (var row in rows)
+                try
                 {
-                    try
-                    {
-                        ChildListWrites.InsertAtSlot(target, staging.SlotStart.Value + staging.Placed++, row!);
-                    }
-                    catch (Exception exception)
-                    {
-                        if (wave != null && declaring != null)
-                        {
-                            wave.Fail(declaring, declaring, exception, placeholder, wave.PlaceNow);
-                        }
-                        else unfiled ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
-                    }
+                    ChildListWrites.PutIntoItsStaging(row!);
+                    ChildListWrites.AtOnce(() =>
+                        ChildListWrites.InsertAtSlot(target, staging.SlotStart.Value + staging.Placed++, row!));
                 }
-            });
+                catch (Exception exception)
+                {
+                    if (wave != null && declaring != null)
+                    {
+                        wave.Fail(declaring, declaring, exception, placeholder, wave.PlaceNow);
+                    }
+                    else unfiled ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+                }
+            }
             unfiled?.Throw();
         }
 
@@ -511,14 +510,15 @@ namespace Velvet
         private void PlaceRelocated(VisualElement placeholder, ZLayerMountNode node, ReconcilePass? wave,
             ComponentFiber? owner)
         {
+            void Place() => FiberZLayerCoordinator.ResolveQueuedMount(_ctx, placeholder, node);
             if (wave == null || owner == null)
             {
-                FiberZLayerCoordinator.ResolveQueuedMount(_ctx, placeholder, node);
+                ChildListWrites.AtOnce(Place);
                 return;
             }
             try
             {
-                FiberZLayerCoordinator.ResolveQueuedMount(_ctx, placeholder, node);
+                ChildListWrites.AtOnce(Place);
             }
             catch (Exception exception)
             {
@@ -1323,8 +1323,18 @@ namespace Velvet
             var occupants = pass.OldOccupants;
             var oldMidEnd = oldNodes.Length - suffix;
             var newMidEnd = newNodes.Length - suffix;
-            // Patch the matched suffix in place (Pass 1 left the tail untouched). The middle insert/remove
-            // below then shifts these elements to their final positions via UI Toolkit's auto-shift.
+            if (oldMidEnd == linearEnd)
+            {
+                // Old middle empty → pure insert of new[linearEnd, newMidEnd) ahead of the suffix, whose render and turns
+                // come ahead of the suffix's too. The suffix's elements are read before the inserts shift them.
+                occupants.EnsureResolved();
+                for (var i = linearEnd; i < newMidEnd; i++)
+                {
+                    _host.InsertAtSlot(parent, slotStart + i, _factory.CreateElement(newNodes[i]));
+                    if (_ctx.IsAborted) return;
+                }
+            }
+            // Patch the matched suffix in place (Pass 1 left the tail untouched).
             for (var k = 0; k < suffix; k++)
             {
                 var oi = oldMidEnd + k;
@@ -1334,23 +1344,11 @@ namespace Velvet
                 if (_ctx.IsAborted) return;
             }
 
-            if (oldMidEnd == linearEnd)
+            // New middle empty → pure remove of old[linearEnd, oldMidEnd), in tree order.
+            for (var i = linearEnd; i < oldMidEnd; i++)
             {
-                // Old middle empty → pure insert of new[linearEnd, newMidEnd) ahead of the suffix.
-                for (var i = linearEnd; i < newMidEnd; i++)
-                {
-                    _host.InsertAtSlot(parent, slotStart + i, _factory.CreateElement(newNodes[i]));
-                    if (_ctx.IsAborted) return;
-                }
-            }
-            else
-            {
-                // New middle empty → pure remove of old[linearEnd, oldMidEnd), in tree order.
-                for (var i = linearEnd; i < oldMidEnd; i++)
-                {
-                    _host.Remove(parent, occupants.Occupant(i)!, turn: occupants.TurnPlace);
-                    if (_ctx.IsAborted) return;
-                }
+                _host.Remove(parent, occupants.Occupant(i)!, turn: occupants.TurnPlace);
+                if (_ctx.IsAborted) return;
             }
         }
 
