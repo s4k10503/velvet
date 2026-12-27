@@ -17,3 +17,5 @@
   a `[&>*]:` payload as it changes the other theme classes. They kept their old meaning until the class list changed.
 - `--*: initial` keeps `leading-none`, `shadow-none`, `rounded-none`, `rounded-full` and `p-px`. `p-0-5` follows
   `--spacing`, and `p-1.3` and the line height of `text-sm/px`, which Tailwind has no rule for, do nothing.
+- `gap-*`, `grid` and `divide-*` on a `V.VirtualList` stay without effect where a theme key or a variant such as `md:`
+  gives them. They moved the list's spacer and row container, which are the scroll view's only children.
