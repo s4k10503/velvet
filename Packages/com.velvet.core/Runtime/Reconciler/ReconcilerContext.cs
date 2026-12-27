@@ -852,8 +852,34 @@ namespace Velvet
         // the composed source leaves out until the play puts them back.
         public List<string> Withheld { get; } = new();
 
+        // Gate tokens of the reconciled array the project's theme gives another meaning or none
+        // (StyleThemeClass.CollectReplacedGates).
+        private readonly List<string> _replaced = new();
+
+        // Called in the theme scope of the pass that records classNames as the reconciled array.
+        public void ReadReplaced(string[] classNames)
+        {
+            _replaced.Clear();
+            StyleThemeClass.CollectReplacedGates(classNames, _replaced);
+        }
+
+        // What the composed source leaves out of the reconciled array.
+        public List<string> LeftOut
+        {
+            get
+            {
+                if (_replaced.Count == 0 || Withheld.Count == 0)
+                {
+                    return _replaced.Count == 0 ? Withheld : _replaced;
+                }
+                var both = new List<string>(Withheld);
+                both.AddRange(_replaced);
+                return both;
+            }
+        }
+
         // Whether the composed source differs from the reconciled array.
-        public bool Composes => _tokens.Count != 0 || Withheld.Count != 0;
+        public bool Composes => _tokens.Count != 0 || Withheld.Count != 0 || _replaced.Count != 0;
 
         // Withholds or restores one reconciled token, reporting whether that changed anything.
         public bool Withhold(string token, bool on)
@@ -1732,6 +1758,13 @@ namespace Velvet
         // (bare Remove on teardown), so it is enrolled in _pureElementSideTables and cleared on element
         // cleanup / reconciler dispose through that mechanism.
         public ElementSideTable<MotionAppliedClassSet> MotionAppliedClasses { get; } = new();
+
+        // The theme names this mount's sheets declare (StyleThemeTokens), null before the first reading.
+        internal StyleThemeTokens.Scope? ThemeScope { get; set; }
+
+        // The class list last written to each element holding a class a theme variable can reach. A pure side-table,
+        // enrolled in _pureElementSideTables.
+        internal ElementSideTable<StyleThemeTokens.ThemedClassList> ThemedClasses { get; } = new();
 
         // Per-Motion-element hold on a pending tween swap's inline-resolved tokens (see MotionHeldInline). A
         // pure side-table, enrolled in _pureElementSideTables.
@@ -4504,6 +4537,7 @@ namespace Velvet
             _pureElementSideTables.Enroll(SupportsVariants);
             _pureElementSideTables.Enroll(CustomPropertyClasses);
             _pureElementSideTables.Enroll(MotionAppliedClasses);
+            _pureElementSideTables.Enroll(ThemedClasses);
             _pureElementSideTables.Enroll(MotionHeldInline);
             _pureElementSideTables.Enroll(MotionInlineExits);
             _pureElementSideTables.Enroll(MotionChildLabel);
