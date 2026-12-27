@@ -347,11 +347,9 @@ namespace Velvet
         // different admissions, the slot's entry gives way to the fibers', which the next request of either reads.
         internal void NoteEnrolment(ComponentFiber fiber, HookTransitionSlot slot)
         {
-            if (_delayedEntries.TryGetValue(fiber, out var held) && _delayedEntries.TryGetValue(slot, out var known)
-                && held != known)
-            {
-                _delayedEntries.Remove(slot);
-            }
+            if (!_delayedEntries.TryGetValue(fiber, out var held)) return;
+            _delayedEntries.TryGetValue(slot, out var known);
+            if (held != known) _delayedEntries.Remove(slot);
         }
 
         private void TakeEarlier(ComponentFiber fiber, ref DelayedAdmission? earliest)
