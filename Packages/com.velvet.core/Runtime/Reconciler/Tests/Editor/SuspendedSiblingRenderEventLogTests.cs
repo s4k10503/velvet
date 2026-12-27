@@ -158,6 +158,22 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_AMountWaitingForTwoReads_When_AnUpdateRendersItsChildrenAgain_Then_NeitherReadIsStartedAgain()
+        {
+            // Arrange
+            var reads = new Reads();
+            var log = new EventLog();
+            using var mounted = Mount(log, new HostProps(reads, OnMount: true, ThrowsLate: false));
+
+            // Act
+            log.Setter<bool>("Suspends").Invoke(true);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(string.Join(" ", reads.Started), Is.EqualTo("R1 R2"));
+        }
+
+        [Test]
         public void Given_ShownChildren_When_AnUpdateSuspendsTwoOfThem_Then_TheRenderBehindTheFallbackReachesEveryChild()
         {
             // Arrange
