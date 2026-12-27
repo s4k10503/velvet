@@ -22,9 +22,15 @@ namespace Velvet
         // outer before inner (ChildListWrites.RecordTurnBegin stamps it as the begin is recorded).
         internal int BeginIndex = int.MaxValue;
 
+        // For an op's Ahead: the container whose rows the teardowns take, and what runs behind them ahead of the same op.
+        internal UnityEngine.UIElements.VisualElement? Container;
+        internal TurnAnchor? Next;
+
         internal void Reset()
         {
             Teardowns.Clear();
+            Container = null;
+            Next = null;
             BeginIndex = int.MaxValue;
         }
     }

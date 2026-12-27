@@ -20,7 +20,7 @@ namespace Velvet.Tests
         private static readonly HashSet<string> s_skipped = new()
         {
             "BufferPool", "_emptied", "_durationPool", "_stopwatch", "PassiveEffectDrainScheduled", "Applied",
-            "PresenceChildEmissionCount", "WaveKeepsBatchOrder", "ZLayerCandidates",
+            "PresenceChildEmissionCount", "ZLayerCandidates",
             "_stagedDependencies", "_isStagingDependencies", "_nextValue", "_nextBaseState", "_nextBaseQueue",
             "_kept", "_keptDependencies", "_keptError", "_keptSequence", "_keptRenderedPending",
         };
