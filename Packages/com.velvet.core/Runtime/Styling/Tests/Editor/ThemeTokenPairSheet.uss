@@ -1,0 +1,10 @@
+/* Spacing keys that open with the letter of a longer utility prefix, so one class reads as two utilities. */
+:root {
+    --spacing: 3px;
+    --spacing-s-5: 40px;
+    --spacing-e-5: 40px;
+    --spacing-bs-5: 40px;
+    --spacing-be-5: 40px;
+    --spacing-x-5: 40px;
+    --spacing-y-5: 40px;
+}

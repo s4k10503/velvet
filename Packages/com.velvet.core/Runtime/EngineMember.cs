@@ -567,6 +567,9 @@ namespace Velvet
         internal static readonly EngineMember ElementVariableContext =
             Field(UIElements, VisualElementType, "variableContext", VariableContextType);
 
+        internal static readonly EngineMember VariableContextConstruct =
+            ConstructedType(UIElements, VariableContextType, "System.Object");
+
         internal static readonly EngineMember VariableContextVariables = ReadProperty(UIElements, VariableContextType,
             "variables", "System.Collections.Generic.List`1[" + StyleVariableType + "]");
 

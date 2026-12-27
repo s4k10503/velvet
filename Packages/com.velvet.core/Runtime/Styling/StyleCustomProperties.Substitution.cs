@@ -186,7 +186,9 @@ namespace Velvet
                 s_resolving.RemoveAt(s_resolving.Count - 1);
                 return resolved;
             }
-            return false;
+            return s_readsDeclared && StyleThemeTokens.Current is { } theme && theme.TryGetText(name, out var declared)
+                && declared.Trim() != "initial"
+                && TryAppendSubstituted(element, declared.Trim(), 0, declared.Trim().Length, encoded: false, into);
         }
 
         private static bool TryOwn(VisualElement element, string name, out string? value)

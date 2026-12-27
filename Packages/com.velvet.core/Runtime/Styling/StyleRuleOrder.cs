@@ -118,17 +118,36 @@ namespace Velvet
         private static string[]? s_lastNames;
         private static string[]? s_lastTokens;
         private static int[] s_lastOrdinals = Array.Empty<int>();
+        private static int[]? s_lastGenerals;
+        private static (StyleThemeTokens.Scope? Scope, int Version) s_lastTheme;
 
         // The place of classNames[index] in Tailwind's order among the tokens of classNames (see OrdinalsOf).
         public static int OrdinalOf(string[] classNames, int index)
         {
-            if (!ReferenceEquals(classNames, s_lastNames) || !SameTokens(classNames, s_lastTokens!))
-            {
-                s_lastOrdinals = OrdinalsOf(classNames);
-                s_lastNames = classNames;
-                s_lastTokens = (string[])classNames.Clone();
-            }
+            Order(classNames);
             return s_lastOrdinals[index];
+        }
+
+        // The place of the second utility a theme class stands for (StyleThemeClass.General), on the scale OrdinalOf
+        // gives and asked by the class's own place, which is what is returned where no class at that place has one.
+        public static int GeneralOrdinalOf(string[] classNames, int ordinal)
+        {
+            Order(classNames);
+            var index = Array.IndexOf(s_lastOrdinals, ordinal);
+            return index >= 0 && s_lastGenerals != null && s_lastGenerals[index] >= 0 ? s_lastGenerals[index] : ordinal;
+        }
+
+        private static void Order(string[] classNames)
+        {
+            var theme = StyleThemeTokens.Current is { } scope ? (scope, scope.Version) : s_lastTheme;
+            if (ReferenceEquals(classNames, s_lastNames) && SameTokens(classNames, s_lastTokens!) && theme == s_lastTheme)
+            {
+                return;
+            }
+            s_lastOrdinals = OrdinalsOf(classNames, out s_lastGenerals);
+            s_lastNames = classNames;
+            s_lastTokens = (string[])classNames.Clone();
+            s_lastTheme = StyleThemeTokens.Current == null ? default : theme;
         }
 
         private static bool SameTokens(string[] a, string[] z)
@@ -145,21 +164,34 @@ namespace Velvet
 
         // Each className index's place in Tailwind's order among the tokens of classNames, from 0; tokens that
         // compare equal share a place.
-        public static int[] OrdinalsOf(string[] classNames)
+        public static int[] OrdinalsOf(string[] classNames) => OrdinalsOf(classNames, out _);
+
+        // generals holds the place of each class's second utility (StyleThemeClass.General), -1 for a class without
+        // one, and is null where none has.
+        internal static int[] OrdinalsOf(string[] classNames, out int[]? generals)
         {
-            var sorted = new int[classNames.Length];
+            var keys = new List<SortKey>(classNames.Length);
+            foreach (var className in classNames)
+            {
+                keys.Add(SortKey.Of(className ?? string.Empty));
+            }
+            List<int>? owners = null;
+            for (var i = 0; i < classNames.Length; i++)
+            {
+                if (keys[i].General() is { } general)
+                {
+                    keys.Add(general);
+                    (owners ??= new List<int>()).Add(i);
+                }
+            }
+            var sorted = new int[keys.Count];
             for (var i = 0; i < sorted.Length; i++)
             {
                 sorted[i] = i;
             }
-            var keys = new SortKey[classNames.Length];
-            for (var i = 0; i < keys.Length; i++)
-            {
-                keys[i] = SortKey.Of(classNames[i] ?? string.Empty);
-            }
             Array.Sort(sorted, (a, z) => keys[a].CompareTo(keys[z]));
 
-            var ordinals = new int[classNames.Length];
+            var places = new int[sorted.Length];
             var place = 0;
             for (var i = 0; i < sorted.Length; i++)
             {
@@ -167,9 +199,21 @@ namespace Velvet
                 {
                     place = i;
                 }
-                ordinals[sorted[i]] = place;
+                places[sorted[i]] = place;
             }
-            return ordinals;
+            generals = null;
+            if (owners == null)
+            {
+                return places;
+            }
+            generals = new int[classNames.Length];
+            Array.Fill(generals, -1);
+            for (var i = 0; i < owners.Count; i++)
+            {
+                generals[owners[i]] = places[classNames.Length + i];
+            }
+            Array.Resize(ref places, classNames.Length);
+            return places;
         }
 
         private readonly struct SortKey : IComparable<SortKey>
@@ -178,9 +222,14 @@ namespace Velvet
             private readonly List<int> _properties;
             private readonly int _count;
             private readonly string _candidate;
+            private readonly string _leaf;
+            private readonly bool _general;
 
-            private SortKey(List<(long, string)> values, List<int> properties, int count, string candidate)
+            private SortKey(List<(long, string)> values, List<int> properties, int count, string candidate, string leaf,
+                bool general = false)
             {
+                _leaf = leaf;
+                _general = general;
                 _values = values;
                 _properties = properties;
                 _count = count;
@@ -208,7 +257,19 @@ namespace Velvet
                 }
                 var (properties, count) = PropertySortOf(leaf);
                 var candidate = string.Concat(token.Substring(0, token.Length - leaf.Length), TailwindSpellingOf(leaf));
-                return new SortKey(values, properties, count, candidate);
+                return new SortKey(values, properties, count, candidate, leaf);
+            }
+
+            // The key of the class's second utility, which Tailwind emits under the same candidate. It goes ahead of the
+            // first where nothing else tells them apart, as for a gap, whose property this order does not name.
+            public SortKey? General()
+            {
+                if (StyleThemeClass.General(StyleArbitraryValueResolver.StripImportant(_leaf, out _)) is not { } general)
+                {
+                    return null;
+                }
+                var (properties, count) = PropertySortOf(general);
+                return new SortKey(_values, properties, count, _candidate, general, general: true);
             }
 
             public int CompareTo(SortKey other)
@@ -224,7 +285,12 @@ namespace Velvet
                     return byProperty;
                 }
                 var byCount = other._count.CompareTo(_count);
-                return byCount != 0 ? byCount : StyleCandidateOrder.Compare(_candidate, other._candidate);
+                if (byCount != 0)
+                {
+                    return byCount;
+                }
+                var byCandidate = StyleCandidateOrder.Compare(_candidate, other._candidate);
+                return byCandidate != 0 ? byCandidate : other._general.CompareTo(_general);
             }
 
             private static int CompareValues(List<(long Rank, string Value)> a, List<(long Rank, string Value)> z)

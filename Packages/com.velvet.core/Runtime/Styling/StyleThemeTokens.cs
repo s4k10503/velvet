@@ -32,7 +32,7 @@ namespace Velvet
             // Namespaces a project sheet sets to initial (`--color-*: initial`, as "color-"; `--*: initial` as "all-").
             public readonly HashSet<string> Cleared = new(StringComparer.Ordinal);
             // The classes StyleThemeClass has read against these names, dropped with them.
-            public readonly Dictionary<string, string?> Classes = new(StringComparer.Ordinal);
+            public readonly Dictionary<string, (string? Utility, string? General)> Classes = new(StringComparer.Ordinal);
             public int Signature = int.MinValue;
             // Moves whenever a rebuild finds the sheets changed.
             public int Version;
