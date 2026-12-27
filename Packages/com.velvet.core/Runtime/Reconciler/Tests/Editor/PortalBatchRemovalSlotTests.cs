@@ -13,10 +13,15 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class PortalBatchRemovalSlotTests
     {
-        // The rows each Portal's component mounts with.
-        private static readonly int[] Sizes = { 2, 0, 1, 3, 0, 1 };
+        private const int Portals = 6;
 
-        private static readonly StateUpdater<int>[] s_grow = new StateUpdater<int>[Sizes.Length];
+        // The rows each Portal's component mounts with. Portals reversed in the tree each hold one: where two hold none at
+        // the same slot, their order on the target follows the tree instead.
+        private static readonly int[] WithEmpty = { 2, 0, 1, 3, 0, 1 };
+        private static readonly int[] NoneEmpty = { 2, 1, 1, 3, 1, 1 };
+
+        private static readonly StateUpdater<int>[] s_grow = new StateUpdater<int>[Portals];
+        private static int[] s_sizes;
         private static StateUpdater<int> s_setRemoved;
         private static StateUpdater<bool> s_setReversed;
         private static VisualElement s_target;
@@ -37,7 +42,10 @@ namespace Velvet.Tests
             return V.Fragment(children: RowNames(portal, grown).Select(name => (VNode)V.Div(name: name, key: name)).ToArray());
         }
 
-        // removed is a bit for each Portal.
+        [Component(Compiler = false)]
+        private static VNode Beside() => V.Label();
+
+        // removed is a bit for each Portal. The component beside the Portals is what has one deletion take them all out.
         [Component(Compiler = false)]
         private static VNode Host()
         {
@@ -45,16 +53,17 @@ namespace Velvet.Tests
             var (reversed, setReversed) = Hooks.UseState(false);
             s_setRemoved = setRemoved;
             s_setReversed = setReversed;
-            var portals = Enumerable.Range(0, Sizes.Length);
+            var portals = Enumerable.Range(0, Portals);
             return V.Div(children: (reversed ? portals.Reverse() : portals)
                 .Select(i => (removed & (1 << i)) != 0
                     ? null
                     : (VNode)V.Portal(s_target, children: new VNode[] { V.Component(Rows, i, key: "rows") }, key: "p" + i))
+                .Append(V.Component(Beside, key: "beside"))
                 .ToArray());
         }
 
         private static IEnumerable<string> RowNames(int portal, int grown)
-            => Enumerable.Range(0, Sizes[portal] + grown).Select(row => portal + "." + row);
+            => Enumerable.Range(0, s_sizes[portal] + grown).Select(row => portal + "." + row);
 
         // The target's rows once the Portals of removed are gone and the component of each Portal left has grown by one.
         // Portals reversed ahead of the removal stand in the tree the other way round from their rows on the target.
@@ -68,7 +77,7 @@ namespace Velvet.Tests
                 s_setReversed.Invoke(true);
                 mounted.DrainForTest();
             }
-            for (var portal = 0; oneAtATime && portal < Sizes.Length; portal++)
+            for (var portal = 0; oneAtATime && portal < Portals; portal++)
             {
                 s_setRemoved.Invoke(removed & ((1 << portal) - 1));
                 mounted.DrainForTest();
@@ -84,12 +93,13 @@ namespace Velvet.Tests
         }
 
         private static IEnumerable<int> Left(int removed)
-            => Enumerable.Range(0, Sizes.Length).Where(portal => (removed & (1 << portal)) == 0);
+            => Enumerable.Range(0, Portals).Where(portal => (removed & (1 << portal)) == 0);
 
         // Each set of Portals whose removal leaves other rows than the ones the components left hold.
         private static string WrongSets(bool reversedFirst, bool oneAtATime)
         {
-            var wrong = Enumerable.Range(1, (1 << Sizes.Length) - 1)
+            s_sizes = reversedFirst ? NoneEmpty : WithEmpty;
+            var wrong = Enumerable.Range(1, (1 << Portals) - 1)
                 .Select(removed => (Removed: removed, Rows: RowsLeftAfter(removed, reversedFirst, oneAtATime),
                     Expected: string.Join(" ", Left(removed).SelectMany(portal => RowNames(portal, 1)))))
                 .Where(read => read.Rows != read.Expected)

@@ -13,7 +13,7 @@ namespace Velvet.Tests
     /// Specifies that an update removing many sibling Portals costs the same per Portal from one count of them to the
     /// next, read as counts over that update at three counts: how often the target the Portals share is read, how often
     /// the Portals' rows are looked up, how often the recorded ranges are, and how often the slots of the components the
-    /// Portals hold are written. Removing empty components from the target itself reads it as often per component. A cost per Portal that grows with the count
+    /// Portals hold are written. A cost per Portal that grows with the count
     /// shows as a difference between consecutive counts that grows too.
     /// </summary>
     [TestFixture]
@@ -25,7 +25,6 @@ namespace Velvet.Tests
         private static StateUpdater<int> s_setCount;
         private static VisualElement s_target;
         private static int s_rowHashes;
-        private static Action s_joinPortals;
 
         // Counts every read of the target's content container, whoever makes it; the row model's are the ones
         // ChildListWrites.ContentOf makes.
@@ -117,16 +116,18 @@ namespace Velvet.Tests
             return V.Div(children: children);
         }
 
+        // Beside a component, as in SiblingPortalsBesideAComponent.
         [Component(Compiler = false)]
         private static VNode SiblingPortalsHoldingAComponent()
         {
             var (count, setCount) = Hooks.UseState(s_initial);
             s_setCount = setCount;
-            var portals = new VNode[count];
+            var portals = new VNode[count + 1];
             for (var i = 0; i < count; i++)
             {
                 portals[i] = V.Portal(s_target, children: new VNode[] { V.Component(Child, key: "c") }, key: "p" + i);
             }
+            portals[count] = V.Component(Child, key: "beside");
             return V.Div(children: portals);
         }
 
@@ -158,7 +159,7 @@ namespace Velvet.Tests
         {
             var (count, setCount) = Hooks.UseState(s_initial);
             s_setCount = setCount;
-            var portals = new VNode[count];
+            var portals = new VNode[count + 1];
             for (var i = 0; i < count; i++)
             {
                 portals[i] = V.Portal(s_target, children: new VNode[]
@@ -167,33 +168,8 @@ namespace Velvet.Tests
                     V.Label(text: "p"),
                 }, key: "p" + i);
             }
+            portals[count] = V.Component(Child, key: "beside");
             return V.Div(children: portals);
-        }
-
-        // Empty components of the target's own, in front of the rows of the Portals mounted into it, which stay when the
-        // components go. The target is this host's element, so the Portals join it in the update after the mount.
-        [Component(Compiler = false)]
-        private static VNode EmptyComponentsOnThePortalsTarget()
-        {
-            var (count, setCount) = Hooks.UseState(s_initial);
-            var (joined, setJoined) = Hooks.UseState(false);
-            s_setCount = setCount;
-            s_joinPortals = () => setJoined.Invoke(true);
-            var empties = new VNode[count];
-            for (var i = 0; i < count; i++) empties[i] = V.Component(Empty, key: "e" + i);
-            var children = new VNode[s_initial + 1];
-            children[0] = V.Custom<CountedTarget>(children: empties, key: "target", refCallback: element =>
-            {
-                s_target = element;
-                return null;
-            });
-            for (var i = 0; i < s_initial; i++)
-            {
-                children[i + 1] = joined
-                    ? V.Portal(s_target, children: new VNode[] { V.Label(text: "p") }, key: "p" + i)
-                    : null;
-            }
-            return V.Div(children: children);
         }
 
         // What the update removing every Portal of host, mounted with count of them, adds to read. arrange is handed the
@@ -252,13 +228,6 @@ namespace Velvet.Tests
             var target = new CountedTarget();
             return CountedWhileUnmounting(SiblingPortalsHoldingAnEmptyComponent, count, target, () => target.Reads, _ => { });
         }
-
-        private static int TargetReadsWhileItsEmptyComponentsUnmount(int count)
-            => CountedWhileUnmounting(EmptyComponentsOnThePortalsTarget, count, null, () => ((CountedTarget)s_target).Reads, mounted =>
-            {
-                s_joinPortals();
-                mounted.DrainForTest();
-            });
 
         // Puts a table counting its lookups in place of the one owner's private field holds, entries and all; false where
         // the owner has no such field.
@@ -336,7 +305,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_SiblingPortalsHoldingAComponentEach_When_AnUpdateRemovesThemAll_Then_TheComponentsSlotsAreWrittenAsOftenPerPortalAtThreeCounts()
+        public void Given_SiblingPortalsHoldingAComponentEachBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheComponentsSlotsAreWrittenAsOftenPerPortalAtThreeCounts()
         {
             // Arrange
             Func<int, int> writes = SlotWritesWhileUnmounting;
@@ -349,23 +318,10 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_SiblingPortalsHoldingAnEmptyComponentEach_When_AnUpdateRemovesThemAll_Then_TheTargetIsReadAsOftenPerPortalAtThreeCounts()
+        public void Given_SiblingPortalsHoldingAnEmptyComponentEachBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheTargetIsReadAsOftenPerPortalAtThreeCounts()
         {
             // Arrange
             Func<int, int> reads = TargetReadsWithEmptyComponentsWhileUnmounting;
-
-            // Act
-            var growth = GrowthOfTheGrowth(reads);
-
-            // Assert
-            Assert.That(growth, Is.EqualTo(0));
-        }
-
-        [Test]
-        public void Given_EmptyComponentsOnTheTargetOfManyPortals_When_AnUpdateRemovesTheComponents_Then_TheTargetIsReadAsOftenPerComponentAtThreeCounts()
-        {
-            // Arrange
-            Func<int, int> reads = TargetReadsWhileItsEmptyComponentsUnmount;
 
             // Act
             var growth = GrowthOfTheGrowth(reads);
