@@ -962,8 +962,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base runs a time-sliced render's cleanups in tree order once it completes.
-        // Having FiberWave.End apply the pass of a wave that parked reddens it: a row an earlier slice rendered then runs
-        // its layout setup ahead of a later slice's cleanups.
+        // Having FiberEffects.RunFiberCleanups run the layout cleanups ahead of the insertion effects reddens it.
         [Test]
         public void Given_ATimeSlicedTransitionWhoseFirstSlicedRowHasNoEffects_When_ItsSlicesComplete_Then_TheRowsCleanupsRunInTreeOrder()
         {
@@ -1201,8 +1200,8 @@ namespace Velvet.Tests
             => V.Fragment(V.Component(OpensAPortal, key: "p"), V.Component(LaysOutAfter, key: "s"));
 
         // GREEN_ON_BASE(characterization): the base runs both layout cleanups in the layout commit, the first's first.
-        // Having FiberBatchScheduler.OutputStartsAfter answer false reddens it: the later component, written first, then
-        // renders first, and its cleanup runs ahead of the first's.
+        // Having FiberBatchScheduler.AddInTreeOrder keep the order the components were queued in reddens it: the later
+        // component, written first, then renders first, and its cleanup runs ahead of the first's.
         [Test]
         public void Given_AComponentFirstMountingAPortalAheadOfOneWhoseLayoutEffectChanges_When_OneDrainRendersBoth_Then_TheFirstsLayoutCleanupRunsFirst()
         {
