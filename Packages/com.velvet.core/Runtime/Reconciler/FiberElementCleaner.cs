@@ -18,7 +18,8 @@ namespace Velvet
         }
 
         // `plan` is the deletion that took the element down ahead of its removal, where one did.
-        public void RemoveElement(VisualElement parent, int index, DeletionPlan? plan = null)
+        public void RemoveElement(VisualElement parent, int index, DeletionPlan? plan = null,
+            long turn = ReconcilePass.NoPlace)
         {
             var element = ChildListWrites.ElementAtPhysical(parent, index);
             if (element == null)
@@ -31,7 +32,8 @@ namespace Velvet
             // removal, and a discard drops both.
             if (ChildListWrites.Undoable)
             {
-                RecordTeardownOfRemovedRow(element, poolable, plan);
+                MarkFibersLeaving(element);
+                ChildListWrites.RecordTeardownAt(new RemovedRowTeardown(this, element, poolable, plan), parent, turn);
                 RemoveCleaned(parent, element);
                 return;
             }
@@ -40,17 +42,30 @@ namespace Velvet
             ReturnOccupantToPool(element, poolable);
         }
 
-        // Kept out of RemoveElement, whose every call would otherwise build this closure.
-        private void RecordTeardownOfRemovedRow(VisualElement element, VisualElement poolable, DeletionPlan? plan)
+        private sealed class RemovedRowTeardown : ITurnTeardown
         {
-            MarkFibersLeaving(element);
-            ChildListWrites.RecordWrite(() =>
+            private readonly FiberElementCleaner _cleaner;
+            private readonly VisualElement _row;
+            private readonly VisualElement _poolable;
+            private readonly DeletionPlan? _plan;
+
+            internal RemovedRowTeardown(
+                FiberElementCleaner cleaner, VisualElement row, VisualElement poolable, DeletionPlan? plan)
+            {
+                _cleaner = cleaner;
+                _row = row;
+                _poolable = poolable;
+                _plan = plan;
+            }
+
+            public void Teardown()
             {
                 using var tearingDown = ChildListWrites.TearingDown();
-                var discarded = IsDiscardedAfterCleanup(element, poolable) ? element : null;
-                CleanupElement(element, element.panel, discarded, plan);
-                ReturnOccupantToPool(element, poolable);
-            });
+                var discarded = _cleaner.IsDiscardedAfterCleanup(_row, _poolable) ? _row : null;
+                _cleaner.CleanupElement(_row, _row.panel, discarded, _plan);
+                _cleaner.ReturnOccupantToPool(_row, _poolable);
+                ChildListWrites.TornDown(_row);
+            }
         }
 
         // The release of a VirtualList's row, whose removal the list makes itself. turn is where the list's own turn
@@ -81,6 +96,7 @@ namespace Velvet
             {
                 using var tearingDown = ChildListWrites.TearingDown();
                 _cleaner.CleanupElement(_row);
+                ChildListWrites.TornDown(_row);
             }
         }
 

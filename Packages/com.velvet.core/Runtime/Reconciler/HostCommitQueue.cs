@@ -36,14 +36,15 @@ namespace Velvet
         }
 
         // Takes element out of parent with everything it holds released (FiberElementCleaner). Nothing is done
-        // where element is no longer parent's child. owner is the component whose output held element (OwnerOfARemoval).
+        // where element is no longer parent's child. owner is the component whose output held element (OwnerOfARemoval),
+        // and turn where the walk that lets it go began (OldSlotOccupants.TurnPlace).
         internal void Remove(VisualElement parent, VisualElement element, DeletionPlan? plan = null,
-            ComponentFiber? owner = null)
+            ComponentFiber? owner = null, long turn = ReconcilePass.NoPlace)
         {
             var at = ChildListWrites.PhysicalIndexOf(parent, element);
             if (at < 0) return;
             using var removing = new ChildListWrites.RemovalOwnerScope(OwnerOfARemoval(owner));
-            _cleaner.RemoveElement(parent, at, plan);
+            _cleaner.RemoveElement(parent, at, plan, turn);
         }
 
         // The child-list write of a row FiberElementCleaner has taken down. The element's return to its pool waits for
@@ -267,7 +268,11 @@ namespace Velvet
         // finishing is the reconciler whose FinishPass this is.
         internal void EndRecordedPass(Reconciler finishing)
         {
-            if (_ctx.Pass.Recording) _ctx.HeldPatches.Exchange(_ctx.Pass, finishing);
+            if (_ctx.Pass.Recording)
+            {
+                _ctx.HeldPatches.Exchange(_ctx.Pass, finishing);
+                WaveOrder.Arrange(_ctx);
+            }
             ChildListWrites.EndRecording(_ctx.Pass);
         }
 

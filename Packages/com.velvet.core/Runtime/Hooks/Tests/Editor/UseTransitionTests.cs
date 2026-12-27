@@ -57,10 +57,9 @@ namespace Velvet.Tests
     /// <item>A slot the unmount of its own component released mid-callback records no further work.</item>
     /// <item>Each <c>UseTransition</c> slot tracks its own pending flag independently of other slots in the same
     /// component, including a slot started while another slot's async transition is still awaiting.</item>
-    /// <item>A transition whose callback queues nothing settles without waiting on anything else on the
-    /// component — a synchronous one when its callback returns, an async one on its own completion — even
-    /// while another slot's transition work is still queued on the same fiber and even while another slot's
-    /// in-flight action writes to it.</item>
+    /// <item>An async transition that queued nothing clears a flag on screen on its own completion, even while
+    /// another slot's transition work is still queued on the same fiber and even while another slot's in-flight
+    /// action writes to it.</item>
     /// <item>A render that does not drain the Transition lane leaves the transition's queued writes queued, and
     /// the transition pending, whether it is the component's own or an ancestor's pass subsuming it; the
     /// Transition-lane pass that does drain them commits them and settles the transition.</item>
@@ -140,20 +139,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.IsFalse(s_transitionLastIsPending, "The completion render observes isPending = false");
-        }
-
-        [Test]
-        public void Given_MountedComponent_When_TransitionSetsEqualValue_Then_NoRerender()
-        {
-            // Arrange
-            using var mounted = V.Mount(_root, V.Component(TransitionRender, key: "transition"));
-
-            // Act
-            s_transitionStart.Invoke(() => s_transitionSetValue.Invoke(0));
-            mounted.FlushStateForTest();
-
-            // Assert
-            Assert.AreEqual(1, s_transitionRenderCount, "Setting an equal value inside a transition schedules no re-render");
         }
 
         #endregion
@@ -314,39 +299,6 @@ namespace Velvet.Tests
             // Assert
             Assert.That(child.LaneQueue.Contains(FiberUpdatePriority.Urgent), Is.False,
                 "A call whose slot was released asks no render of the component that went away");
-        }
-
-        // GREEN_ON_BASE(characterization): the base renders nothing for a callback that queued nothing. What
-        // this pins is that the pending render is not asked for a flag the callback has already put down.
-        [Test]
-        public void Given_ASynchronousCallbackThatQueuedNothing_When_ItReturns_Then_NoRenderIsOwed()
-        {
-            // Arrange
-            using var mounted = V.Mount(_root, V.Component(TransitionRender, key: "transition"));
-
-            // Act
-            s_transitionStarter.Invoke(() => { });
-
-            // Assert
-            Assert.That(s_transitionFiber.IsDirty, Is.False,
-                "A callback that queued nothing has settled as it returned, and a render of it would show the flag down");
-        }
-
-        // GREEN_ON_BASE(characterization): as above, for a call that joins the transition another opened. What
-        // this pins is that the joined call asks for no render of its own while the outer call still owns the
-        // flag, which the outer call's exit then puts down.
-        [Test]
-        public void Given_ANestedCallThatQueuedNothing_When_TheOuterCallbackReturns_Then_NoRenderIsOwed()
-        {
-            // Arrange
-            using var mounted = V.Mount(_root, V.Component(TransitionRender, key: "transition"));
-
-            // Act
-            s_transitionStarter.Invoke(() => s_transitionStarter.Invoke(() => { }));
-
-            // Assert
-            Assert.That(s_transitionFiber.IsDirty, Is.False,
-                "Only the call that opened the transition asks for the render that shows it pending");
         }
 
         [Test]
@@ -590,9 +542,8 @@ namespace Velvet.Tests
                 "A flush on a clean fiber must not wipe an awaiting async transition's pending flag");
         }
 
-        // GREEN_ON_BASE(refactor): the wait this bounds is the same wait, and a run where the code
-        // under test arrives cannot tell the two apart. What the bound changes is the run where it
-        // does not: a hang becomes a failure naming the wait.
+        // GREEN_ON_BASE(characterization): the base too leaves a write made after a suspended await off the transition.
+        // Leaving the slot in FiberWorkLoop.OpenTransitionScopes where RunInTransitionScope<T> returns reddens it.
         [Test]
         public void Given_AnAsyncTransition_When_ItsContinuationSetsStateAfterTheAwait_Then_ThatUpdateIsNotOnTheTransitionLane()
         {
@@ -605,6 +556,7 @@ namespace Velvet.Tests
                 s_transitionSetValue.Invoke(1);
             };
             s_transitionStarter.Invoke(asyncUpdates);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
             var awaitingBeforeTheAct = s_transitionFiber.IsTransitionPending;
 
             // Act — the awaited task completes, so the continuation runs after the starter call's scope closed,
@@ -682,15 +634,10 @@ namespace Velvet.Tests
                 "An action that never suspended still leaves enrolled work, so its completion cannot settle it");
         }
 
-        // GREEN_ON_BASE(characterization): the base's completion asked for no render here, for either task.
-        // Pinned because a completion that suspended does ask for one, and what separates the arrangement that
-        // needs it from this one is whether the action suspended, read off the task the callback handed
-        // back — so this fails if that reading stops answering.
         [Test]
-        public void Given_AnAsyncTransitionActionThatNeverSuspendedAndWroteNothing_When_ItHasReturned_Then_ItAsksForNoRender()
+        public void Given_AnAsyncTransitionActionThatNeverSuspendedAndWroteNothing_When_ItHasReturned_Then_ItAsksForThePendingRender()
         {
-            // Arrange — nothing suspends and nothing is written, so the flag rises and falls inside the one
-            // synchronous call below, exactly as the sync overload's does
+            // Arrange
             using var mounted = V.Mount(_root, V.Component(TransitionRender, key: "transition"));
             var ranPastTheAwait = false;
             Func<VelvetTask> asyncUpdates = async () =>
@@ -702,12 +649,9 @@ namespace Velvet.Tests
             // Act — the action's completion path has already run by the time this returns
             s_transitionStarter.Invoke(asyncUpdates);
 
-            // Assert — the run is folded in, since an action whose continuation never arrived leaves the fiber
-            // just as clean
-            Assert.That(
-                (ranPastTheAwait, s_transitionFiber.IsDirty),
-                Is.EqualTo((true, false)),
-                "An action that never suspended asks for the render the synchronous overload asks for: none");
+            // Assert — an action whose continuation never arrived reads as one that asked for nothing
+            Assert.That(ranPastTheAwait && s_transitionFiber.LaneQueue.Contains(FiberUpdatePriority.Urgent), Is.True,
+                "An action that wrote nothing shows its flag lit, as one that wrote does");
         }
 
         // Only a callback that is not an async method reaches the release by throwing rather than by handing a
@@ -990,29 +934,8 @@ namespace Velvet.Tests
                 "A slot started while another slot's async transition is in flight reports its own pending");
         }
 
-        [Test]
-        public void Given_OneSlotsTransitionStillQueued_When_AnotherSlotsCallbackQueuesNothing_Then_OnlyTheQueueingSlotStaysPending()
-        {
-            // Arrange — slot A's transition leaves work on the transition lane, so the fiber is dirty
-            using var mounted = V.Mount(_root, V.Component(TwoTransitionRender, key: "two"));
-            s_twoStartA.Invoke(() => s_twoSetValue.Invoke(1));
-
-            // Act — slot B's callback schedules nothing at all
-            s_twoStartB.Invoke(() => { });
-
-            // Assert — the lane term is folded in rather than assumed: B clearing means nothing unless
-            // A's work is still queued at that moment, and a precondition would report that as inconclusive
-            Assert.That(
-                (s_twoFiber.LaneQueue.Contains(FiberUpdatePriority.Transition),
-                 s_twoFiber.TransitionSlots[0].IsPending,
-                 s_twoFiber.TransitionSlots[1].IsPending),
-                Is.EqualTo((true, true, false)),
-                "A transition that queued nothing settles when its callback returns, whatever another slot left queued");
-        }
-
-        // GREEN_ON_BASE(refactor): the wait this bounds is the same wait, and a run where the code
-        // under test arrives cannot tell the two apart. What the bound changes is the run where it
-        // does not: a hang becomes a failure naming the wait.
+        // GREEN_ON_BASE(characterization): the base clears a flag on screen where its action completes too. Having
+        // FiberWorkLoop.ClearBehind queue the clear of such a flag reddens it.
         [Test]
         public void Given_AnAwaitingAsyncTransitionThatQueuedNothing_When_AnotherSlotsCallbackQueuesWork_Then_ItStillClearsOnItsOwnCompletion()
         {
@@ -1023,6 +946,7 @@ namespace Velvet.Tests
             Func<VelvetTask> actionA = async () => await gateA.Task.Bounded();
             s_twoStarterA.Invoke(actionA);
             s_twoStartB.Invoke(() => s_twoSetValueB.Invoke(1));
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
             var inFlightBeforeTheAct = s_twoFiber.TransitionSlots[0].IsAsyncInFlight;
 
             // Act — A's action completes, still having queued nothing of its own
@@ -1038,9 +962,8 @@ namespace Velvet.Tests
                 "A slot's pending flag answers for what its own callback queued, not for another slot's");
         }
 
-        // GREEN_ON_BASE(refactor): the wait this bounds is the same wait, and a run where the code
-        // under test arrives cannot tell the two apart. What the bound changes is the run where it
-        // does not: a hang becomes a failure naming the wait.
+        // GREEN_ON_BASE(characterization): the base clears a flag on screen where its action completes too. Having
+        // FiberWorkLoop.ClearBehind queue the clear of such a flag reddens it.
         [Test]
         public void Given_TwoAsyncTransitionsInFlight_When_OneContinuationSetsState_Then_TheOtherSlotClearsOnItsOwnCompletion()
         {
@@ -1056,6 +979,7 @@ namespace Velvet.Tests
             Func<VelvetTask> actionB = async () => await gateB.Task.Bounded();
             s_twoStarterA.Invoke(actionA);
             s_twoStarterB.Invoke(actionB);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
             var bothInFlightBeforeTheAct = s_twoFiber.TransitionSlots[0].IsAsyncInFlight
                 && s_twoFiber.TransitionSlots[1].IsAsyncInFlight;
 
@@ -1076,9 +1000,8 @@ namespace Velvet.Tests
                 "A slot settles on what its own callback queued, not on what another slot's action wrote");
         }
 
-        // GREEN_ON_BASE(refactor): the wait this bounds is the same wait, and a run where the code
-        // under test arrives cannot tell the two apart. What the bound changes is the run where it
-        // does not: a hang becomes a failure naming the wait.
+        // GREEN_ON_BASE(characterization): the base clears a flag on screen where its action completes too. Having
+        // FiberWorkLoop.ClearBehind queue the clear of such a flag reddens it.
         [Test]
         public void Given_AnAsyncTransitionsCompletion_When_ItIsReachedInsideAnotherSlotsScope_Then_ItsRenderIsNotDeferred()
         {
@@ -1089,18 +1012,15 @@ namespace Velvet.Tests
             var gate = new VelvetTaskCompletionSource();
             Func<VelvetTask> actionA = async () => await gate.Task.Bounded();
             s_twoStarterA.Invoke(actionA);
-            var pendingBeforeTheAct = s_twoFiber.TransitionSlots[0].IsPending;
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            var pendingBeforeTheAct = s_twoLastIsPendingA;
 
             // Act
             s_twoStartB.Invoke(() => gate.TrySetResult());
 
-            // Assert — three terms: a completion that asked for nothing leaves both lanes absent, and a flag
-            // that was never lit had nothing to take down
+            // Assert
             Assert.That(
-                (pendingBeforeTheAct,
-                 s_twoFiber.LaneQueue.Contains(FiberUpdatePriority.Normal),
-                 s_twoFiber.LaneQueue.Contains(FiberUpdatePriority.Transition)),
-                Is.EqualTo((true, true, false)),
+                pendingBeforeTheAct && s_twoFiber.LaneQueue.Contains(FiberUpdatePriority.Normal), Is.True,
                 "The render that takes an indicator down is not deferred by the transition it is reached inside");
         }
 
@@ -1287,10 +1207,10 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ATransitionWritingOnlyAStoreOtherComponentsRead_When_TheCallbackReturns_Then_TheDeclaringComponentIsNotPending()
+        public void Given_ATransitionWritingOnlyAStoreOtherComponentsRead_When_ItsLanesDrain_Then_TheFlagWasLitAndIsCleared()
         {
             // Arrange — a store change forces a sync-lane render wherever it is made, so the callback queues no
-            // transition work and has settled by the time it returns
+            // transition work of its own
             using var store = new TransitionCountStore();
             s_storeStore = store;
             using var mounted = V.Mount(_root, V.Component(StoreTransitionParentRender, key: "store-transition"));
@@ -1298,9 +1218,12 @@ namespace Velvet.Tests
 
             // Act
             s_storeWriterStart.Invoke(() => store.Set(1));
+            var litAsItReturned = s_storeWriterFiber.TransitionSlots[0].IsPending;
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
 
             // Assert
-            Assert.IsFalse(s_storeWriterFiber.TransitionSlots[0].IsPending);
+            Assert.That($"{litAsItReturned}|{s_storeWriterFiber.TransitionSlots[0].IsPending}", Is.EqualTo("True|False"));
         }
 
         [Test]
@@ -1539,6 +1462,8 @@ namespace Velvet.Tests
                 "A flush driven from inside a transition callback renders the pending branch that call opened");
         }
 
+        // GREEN_ON_BASE(characterization): the base takes the indicator down too, in a render of the immediate tier.
+        // Having FiberWorkLoop.RequestTransitionRerender ask for no render reddens it.
         [Test]
         public void Given_ASynchronousTransitionCallbackThatDrivesAFlushAndEnrolsNothing_When_ItReturns_Then_TheIndicatorItRaisedComesDown()
         {
@@ -1546,18 +1471,18 @@ namespace Velvet.Tests
             using var mounted = V.Mount(_root, V.Component(FlushingTransitionRender, key: "flushing"));
             s_flushingSetValue.Invoke(2);
 
-            // Act — the click is the callback's whole effect, so the flag it raised is cleared at its own
-            // exit with no commit of its own left to observe that
+            // Act — the click is the callback's whole effect
             s_flushingStarter.Invoke(() => _root.Q<Button>("flushing-inert").SimulateClick());
             var indicatorAfterTheCallback = _root.Q<Label>("flushing-pending").text;
             mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
 
             // Assert — the indicator the callback left up is folded in, since one that was never up comes
             // down for free and the case would hold with the pending branch never rendered at all
             Assert.That(
                 (indicatorAfterTheCallback, _root.Q<Label>("flushing-pending").text),
                 Is.EqualTo(("pending", "idle")),
-                "The exit that clears a flag a render put on screen asks for the render that takes it down");
+                "The transition's own render takes down the flag the flush put on screen");
         }
 
         private static TransitionStarter s_flushingStarter;

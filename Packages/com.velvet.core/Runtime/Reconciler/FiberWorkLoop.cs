@@ -532,7 +532,7 @@ namespace Velvet
                     var rejoinsTransition = false;
                     if (owed[i].Reconciler?.Context is { } context)
                     {
-                        FiberWave.KeepBatchOrder(context);
+                        context.Pass.SegmentsOutOfOrder = true;
                         rejoinsTransition = context.Pass.Journal.HoldsTransitionRender(owed[i]);
                     }
                     FlushStateWork(owed[i], FiberLane.TimeSlicedBudgetMs, opensWave: false, rejoinsTransition);
@@ -1086,7 +1086,6 @@ namespace Velvet
             pass.Failures.Clear();
             pass.HeldCaptures.Clear();
             pass.HoldsCaptures = false;
-            context.WaveKeepsBatchOrder = false;
             foreach (var fiber in interrupted)
             {
                 if (fiber.PendingOldTree != null) fiber.PreviousTree = fiber.PendingOldTree;
@@ -1294,26 +1293,8 @@ namespace Velvet
                 {
                     RecordOutcome(fiber, slot, Dispatch(slot), failure);
                     slot.OwnerDepth--;
-                    // A callback that enrolled nothing has settled the moment it returns, whatever else the
-                    // fiber is busy with — the previous fiber-wide dirty test held isPending up for the
-                    // duration of another slot's work. Once it did enrol, what settles it is the drain of
-                    // each fiber it enrolled — see ComponentFiber.DischargeTransitionEnrolments.
-                    if (!slot.HasActiveOwner && !slot.HasQueuedWork)
-                    {
-                        var showedPending = slot.IsPending && slot.LastRenderedPending;
-                        slot.IsPending = false;
-                        // A callback can render the declaring component without enrolling anything on it —
-                        // driving a flush of work queued before the call, say — and that render read the
-                        // flag this clear invalidates.
-                        if (showedPending)
-                        {
-                            ComponentFiber.RequestRenderForClearedPending(slot);
-                        }
-                    }
-                    if (opensTransition && slot.IsPending)
-                    {
-                        RequestPendingRender(fiber);
-                    }
+                    if (!slot.HasActiveOwner && !slot.HasQueuedWork) QueueTheClear(fiber, slot);
+                    if (opensTransition) RequestPendingRender(fiber);
                 }
             }
         }
@@ -1321,11 +1302,31 @@ namespace Velvet
         // React renders isPending = true on the sync lane before the transition's own render, through the
         // optimistic update startTransition dispatches ahead of the callback (ReactFiberHooks.js:
         // startTransition, dispatchOptimisticSetState). Asked as the call that opened the transition hands control
-        // back, and only for a flag still lit there: a callback that queued nothing and left no joined call open
-        // has settled by then, and a render of it would only show the flag false. Both callers have checked that
-        // the call still owns the slot, which an unmount takes away, so the fiber is mounted here.
+        // back. Both callers have checked that the call still owns the slot, which an unmount takes away, so the fiber
+        // is mounted here.
         private static void RequestPendingRender(ComponentFiber fiber)
             => ScheduleRerender(fiber, FiberUpdatePriority.Urgent);
+
+        // React queues the update that clears isPending in the transition's lane whatever the callback did. Beside writes
+        // the render of that lane clears the flag with them (HookTransitionSlot.ReadPending); with none, the clear is
+        // the transition's work, enrolled as a write of the declaring component is.
+        private static void QueueTheClear(ComponentFiber fiber, HookTransitionSlot slot)
+        {
+            fiber.EnrolTransitionSlot(slot);
+            RequestTransitionRerender(fiber);
+        }
+
+        private static void ClearBehind(ComponentFiber fiber, HookTransitionSlot slot, bool suspended)
+        {
+            if (!fiber.IsDisposed && !(suspended && slot.LastRenderedPending))
+            {
+                QueueTheClear(fiber, slot);
+                return;
+            }
+            var wasPending = slot.IsPending;
+            slot.IsPending = false;
+            if (wasPending) ComponentFiber.RequestRenderForClearedPending(slot);
+        }
 
         // React's startTransition catches the callback's error and dispatches it as the isPending update, so the
         // declaring component throws it from its Transition-lane render to the boundary above it, and the caller
@@ -1473,11 +1474,7 @@ namespace Velvet
                 finally
                 {
                     sequence = Dispatch(slot);
-                    if (opensTransition && slot.OwnerGeneration == ownerGeneration
-                        && (suspended || slot.HasQueuedWork || slot.OwnerDepth > 1))
-                    {
-                        RequestPendingRender(fiber);
-                    }
+                    if (opensTransition && slot.OwnerGeneration == ownerGeneration) RequestPendingRender(fiber);
                 }
                 await action;
             }
@@ -1499,19 +1496,9 @@ namespace Velvet
                     slot.OwnerDepth--;
                     // A render while the action ran showed the flag lit without asking for the one that clears it.
                     if (slot.LastRenderedPending && !slot.HasActiveOwner && slot.HasQueuedWork) RequestTransitionRerender(fiber);
-                    // Same slot-scoped exit as the sync overload.
                     if (!slot.HasActiveOwner && (fiber.IsDisposed || !slot.HasQueuedWork))
                     {
-                        var wasPending = slot.IsPending;
-                        slot.IsPending = false;
-                        // A task continuation renders nothing on its own, so a flag lit across a suspension
-                        // needs this unconditionally. An action that never suspended is held to what the
-                        // synchronous overload's exit does — ask only where the component's last render
-                        // read the flag lit.
-                        if (wasPending && (suspended || slot.LastRenderedPending))
-                        {
-                            ComponentFiber.RequestRenderForClearedPending(slot);
-                        }
+                        ClearBehind(fiber, slot, suspended);
                     }
                 }
             }

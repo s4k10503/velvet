@@ -1698,7 +1698,7 @@ namespace Velvet
         // Each caller hands this a range that addresses nothing on resolvedTarget — the unregistered mount
         // recorded slot 0 against no element at all, a retarget emptied the range it held on a different
         // one — so the range is rebased to the end of whatever resolvedTarget already holds, the slot
-        // ChildReconciler.PlaceStaged would have taken. Patching from an unrebased slot 0 instead
+        // ChildReconciler.MoveStaged would have taken. Patching from an unrebased slot 0 instead
         // diffs this Portal's first child against the container's own.
         private void RebaseRangeOnto(VisualElement placeholder, VisualElement resolvedTarget)
         {

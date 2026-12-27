@@ -62,7 +62,7 @@ namespace Velvet
                 var op = pass.Ops[i];
                 if (!ReconcilePass.IsPatch(op.Kind)) continue;
                 // Emptied rather than removed: segments and places count ops from the head of the list.
-                pass.Ops[i] = new ReconcilePass.Op { Kind = ReconcilePass.OpKind.Held };
+                pass.Ops[i] = new ReconcilePass.Op { Kind = ReconcilePass.OpKind.Held, Ahead = op.Ahead };
                 var patch = pass.Patches[op.Index];
                 if (patch.Patcher.CleanedSince(patch)) continue;
                 _liveFrom.TryAdd(patch.Element, _entries.Count);

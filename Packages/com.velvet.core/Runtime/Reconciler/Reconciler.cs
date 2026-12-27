@@ -174,7 +174,6 @@ namespace Velvet
 
         private void MarkOwnerParked()
         {
-            FiberWave.KeepBatchOrder(_ctx);
             if (Owner != null) FiberPendingWork.MarkAncestors(Owner);
         }
 
@@ -387,7 +386,6 @@ namespace Velvet
         // Ends the pass a wave's renders recorded into (FiberWave.End).
         internal void FinishWavePass()
         {
-            _ctx.Pass.RunsTurnEnds = !_ctx.WaveKeepsBatchOrder;
             var parked = WaveParkedAWalk();
             FinishPass(reconciledInto: null);
             ChildListWrites.VerifyPass(_ctx, parked);
@@ -635,7 +633,6 @@ namespace Velvet
         internal void ContinueReconcileWork(double frameBudgetMs)
         {
             if (_ctx.IsDisposed || !HasPendingWork) { return; }
-            FiberWave.KeepBatchOrder(_ctx);
             using var _ = s_continueReconcileMarker.Auto();
 
             // A resume continues the same pass an earlier time-slice suspended, so while genuinely
@@ -664,6 +661,7 @@ namespace Velvet
             {
                 UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A resumed pass ran with no entry on the stack.");
                 BeginOrJoinPass();
+                _ctx.Pass.SegmentsOutOfOrder = true;
                 if (frameBudgetMs > 0) _ctx.Pass.Discardable = true;
             }
 
@@ -686,6 +684,7 @@ namespace Velvet
                     ChildPass.ContinueKeyed(frameBudgetMs);
                 }
                 resumed = true;
+                if (isTopLevel && Owner != null && !HasPendingWork) ChildListWrites.RecordTurnEnd(Owner);
             }
             finally
             {
@@ -808,6 +807,13 @@ namespace Velvet
             _ctx.HostCommit.WriteAtCommit(container, () => NodePatcher.ApplyStructuralVariants(container));
         }
 
+        // ChildReconciler.PlaceAtTheTurnOf, for the pass that is applying (ChildListWrites).
+        internal void PlaceAtTheTurnOf(ComponentFiber fiber) => ChildPass.PlaceAtTheTurnOf(fiber);
+
+        internal void PlaceAtTheEndOf(VisualElement placeholder) => ChildPass.PlaceAtTheEndOf(placeholder);
+
+        internal void PlaceRelocatedAheadOf(long place) => ChildPass.PlaceRelocatedAheadOf(place);
+
         // The structural half of FiberNodePatcher.RestyleTreeAround, which holds no patcher of its own.
         internal void ApplyStructuralVariantsOf(VisualElement element) => NodePatcher.ApplyStructuralVariants(element);
 
@@ -823,8 +829,6 @@ namespace Velvet
             FiberWave.Open(_ctx);
             ChildListWrites.BeginRecording(_ctx.Pass);
             _ctx.Pass.BeginSegment(host);
-            // The rows' own turns are recorded ahead of the writes that place them.
-            FiberWave.KeepBatchOrder(_ctx);
             _ctx.SharedReconcileDepth++;
             _ctx.RangeBracketDepth = _ctx.SharedReconcileDepth;
             return true;

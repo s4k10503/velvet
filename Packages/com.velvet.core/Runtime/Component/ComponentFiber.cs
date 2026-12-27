@@ -842,12 +842,22 @@ namespace Velvet
         internal void OpenSubsumedRenderWindow()
         {
             Lanes?.LanesRequestedSinceReset.Clear();
-            // The render skips the state updates queued here beyond its lane, and a transition's write is one of
-            // them, so the enrolments are kept for the render that applies it.
-            if (!HoldsStateUpdateBeyond(FiberWorkLoop.RenderLane))
+            // The render skips the state updates queued here beyond its lane, and a transition's write and the clear of
+            // its flag are among them, so the enrolments are kept for the render that applies them.
+            if (!HoldsStateUpdateBeyond(FiberWorkLoop.RenderLane) && !HoldsAClearBeyond(FiberWorkLoop.RenderLane))
             {
                 DischargeTransitionEnrolments();
             }
+        }
+
+        private bool HoldsAClearBeyond(FiberUpdatePriority lane)
+        {
+            if (lane == FiberUpdatePriority.Transition || EnrolledTransitionSlots == null) return false;
+            foreach (var slot in EnrolledTransitionSlots)
+            {
+                if (ReferenceEquals(slot.DeclaringFiber, this)) return true;
+            }
+            return false;
         }
 
         private bool HoldsStateUpdateBeyond(FiberUpdatePriority lane)

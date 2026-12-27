@@ -172,9 +172,9 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ATransitionThatRetiredAnEntry_When_ItsStarterRunsAgainAddingNothing_Then_TheOptimisticComponentIsNotRenderedAgain()
+        public void Given_ATransitionThatRetiredAnEntry_When_ItsStarterRunsAgainAddingNothing_Then_OnlyItsFlagIsRendered()
         {
-            // Arrange — a callback that queues nothing settles as it returns
+            // Arrange
             using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
             s_hostStartFirst.Invoke(() => s_hostAdd.Invoke("a"));
             DrainBothTiers(mounted);
@@ -185,9 +185,8 @@ namespace Velvet.Tests
             s_hostStartFirst.Invoke(() => { });
             DrainBothTiers(mounted);
 
-            // Assert — the retired reading is folded in, since without it a hook that retires nothing renders
-            // nothing either
-            Assert.That($"{afterFirst}|{s_hostRenderCount - rendersBefore}", Is.EqualTo("base|0"),
+            // Assert — the flag lit and then cleared, and no third render
+            Assert.That($"{afterFirst}|{s_hostRenderCount - rendersBefore}", Is.EqualTo("base|2"),
                 "A settled transition keeps no claim on the optimistic slot whose entries it already retired");
         }
 

@@ -361,7 +361,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base removes the replaced element before the layout commit runs the
-        // insertion effect. Making ChildListWrites.PlanPlacements apply no removal reddens it.
+        // insertion effect. Making ChildListWrites.RemoveTornDown apply no removal reddens it.
         [Test]
         public void Given_AComponentReplacingAnElement_When_ItsInsertionEffectRuns_Then_TheElementIsGone()
         {
@@ -380,7 +380,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base runs this effect at the layout commit, behind the z-* mount.
-        // Dropping the KeepBatchOrder call in ChildListWrites.RecordTurnEnd reddens it.
+        // Dropping the PlaceRelocatedDue call in ChildListWrites.EndTurn reddens it.
         [Test]
         public void Given_AStackedComponentMountedIntoAMountedElement_When_ItsInsertionEffectRuns_Then_ItFindsItsElement()
         {
@@ -398,8 +398,8 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("ins:Z:attached"));
         }
 
-        // GREEN_ON_BASE(characterization): the base runs this cleanup at its turn, ahead of the mount. Dropping the
-        // insertion-effect term from the z-* test in ChildListWrites.RecordTurnEnd reddens it.
+        // GREEN_ON_BASE(characterization): the base runs this cleanup at its turn, ahead of the mount. Having the
+        // FiberEnd arm of ChildListWrites.ApplyOp run nothing reddens it.
         [Test]
         public void Given_AMountWithAStackedChildBesideAnUpdate_When_TheUpdatedCleanupRuns_Then_TheMountIsNotYetPlaced()
         {

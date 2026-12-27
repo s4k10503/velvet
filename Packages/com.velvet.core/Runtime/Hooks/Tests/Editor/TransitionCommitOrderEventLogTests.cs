@@ -107,6 +107,74 @@ namespace Velvet.Tests
             return V.Div();
         }
 
+        // A tick of the parent's renders the declaring component with it.
+        [Component(Compiler = false)]
+        private static VNode ParentOfTheDeclarer()
+        {
+            EventLog.UseState("P", 0);
+            return V.Component(Declares, key: "d");
+        }
+
+        [TestCase("empty")]
+        [TestCase("nested")]
+        [TestCase("equal value")]
+        public void Given_AComponentWithATransition_When_ItsCallbackQueuesNothing_Then_TheFlagCommitsLitAndThenCleared(string callback)
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(DeclaresAndWrites)));
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Transition("D").Invoke(() =>
+            {
+                if (callback == "nested") log.Transition("D").Invoke(() => { });
+                if (callback == "equal value") log.Setter<int>("W").Invoke(0);
+            });
+            mounted.DrainTransitionsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=True,0 commit:D=False,0"));
+        }
+
+        [Test]
+        public void Given_AnActionThatCompletesBeforeItsFlagRenders_When_ItWroteNothing_Then_TheFlagCommitsLitAndThenCleared()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(DeclaresAndWrites)));
+            mounted.DrainForTest();
+            log.Clear();
+            var gate = new VelvetTaskCompletionSource();
+
+            // Act
+            log.Transition("D").Invoke(async () => await gate.Task.Bounded());
+            gate.TrySetResult();
+            mounted.DrainTransitionsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=True,0 commit:D=False,0"));
+        }
+
+        [Test]
+        public void Given_ACallbackThatQueuedNothing_When_ItsComponentsParentIsUpdatedBeforeTheFlagRenders_Then_TheFlagStillCommitsLit()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(ParentOfTheDeclarer)));
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Transition("D").Invoke(() => { });
+            log.Setter<int>("P").Invoke(1);
+            mounted.DrainTransitionsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=True commit:D=False"));
+        }
+
         private static VelvetTaskCompletionSource<int> s_read = new();
 
         [Component]
