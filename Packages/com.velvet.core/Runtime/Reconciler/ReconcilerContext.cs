@@ -4423,11 +4423,9 @@ namespace Velvet
         internal readonly List<ComponentFiber> PendingDrainLayoutEffects = new();
 
         // FiberWave's state: whether a wave is open, whether a top-level render records into the wave's pass rather
-        // than ending a pass of its own, whether a flush the wave rendered owes the door that opened it the flush of a
-        // transition's indicator, and the has- regions of the flushes the wave rendered.
+        // than ending a pass of its own, and the has- regions of the flushes the wave rendered.
         internal bool WaveOpen;
         internal bool WaveRecords;
-        internal bool WaveOwesIndicatorFlush;
         internal readonly List<VisualElement?> WaveHasVariantRegions = new();
 
         // Whether the wave leaves its turn ends and ref detaches to the layout commit rather than running them as its

@@ -1287,14 +1287,14 @@ namespace Velvet
             pass.Ops.Add(new ReconcilePass.Op { Child = element, Fiber = owner, Kind = ReconcilePass.OpKind.RefDetach });
         }
 
-        // Queues a deletion's teardown to run at its turn: where the anchor's op applies, after the teardowns attached to it
+        // Queues a teardown to run at its turn: where the anchor's op applies, after the teardowns attached to it
         // before, and one with no anchor runs behind the writes recorded so far. False where no pass is recording or its
         // recorded writes are applying, which leaves the caller to run it.
-        internal static bool RecordTeardown(DeletionCommit deletion, TurnAnchor? anchor)
+        internal static bool RecordTeardown(ITurnTeardown teardown, TurnAnchor? anchor)
         {
             if (s_current is not { Recording: true, Applying: false } pass) return false;
-            if (anchor == null) pass.Ops.Add(new ReconcilePass.Op { Deletion = deletion, Kind = ReconcilePass.OpKind.Teardown });
-            else anchor.Teardowns.Add(deletion);
+            if (anchor == null) pass.Ops.Add(new ReconcilePass.Op { Teardown = teardown, Kind = ReconcilePass.OpKind.Teardown });
+            else anchor.Teardowns.Add(teardown);
             return true;
         }
 
@@ -1320,7 +1320,7 @@ namespace Velvet
         {
             if (op.Kind == ReconcilePass.OpKind.Teardown)
             {
-                op.Deletion!.Teardown();
+                op.Teardown!.Teardown();
                 return;
             }
             if (op.Kind == ReconcilePass.OpKind.FiberBegin)

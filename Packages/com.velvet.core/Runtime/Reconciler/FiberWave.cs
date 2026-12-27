@@ -27,7 +27,6 @@ namespace Velvet
                 "A wave opened inside a pass or ahead of another wave's commit.");
             ctx.WaveOpen = true;
             ctx.WaveRecords = true;
-            ctx.WaveOwesIndicatorFlush = false;
             ctx.WaveKeepsBatchOrder = false;
             ctx.DeferDrainLayoutEffects = true;
             ctx.Pass.HoldsCaptures = true;
@@ -42,10 +41,7 @@ namespace Velvet
         // - mounted a Portal or a WorldSpace, whose children join their target behind those writes;
         // - parked a render, whose cleanups wait for the commit that completes it;
         // - resumed one, whose earlier slices left their turns to passes that have applied;
-        // - rendered a component a settle owes a render, after the renders that settle followed, wherever it sits;
-        // - rendered a component row after the host it sits in, whose walk has recorded the turns and ref detaches of
-        //   what follows the row in the tree ahead of the row's own, since a row renders by its own entry rather than in
-        //   its host's walk (Reconciler.RendersBelowAnEarlierRoot).
+        // - rendered a component a settle owes a render, after the renders that settle followed, wherever it sits.
         internal static void KeepBatchOrder(ReconcilerContext ctx)
         {
             if (ctx.WaveOpen) ctx.WaveKeepsBatchOrder = true;

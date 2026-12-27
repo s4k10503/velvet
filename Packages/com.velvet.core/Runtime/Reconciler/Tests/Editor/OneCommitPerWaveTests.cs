@@ -505,8 +505,7 @@ namespace Velvet.Tests
             => V.Fragment(V.Component(Bystander, key: "bystander"), V.Component(DeletedChild, key: "other"));
 
         // GREEN_ON_BASE(characterization): the base leaves the immediate tier to its drain after a flush of one fiber.
-        // Making FiberWave.Open set WaveOwesIndicatorFlush reddens it, through the flush of that tier the door then
-        // runs.
+        // Making FiberWorkLoop.FlushAsWave end by flushing the immediate tier reddens it.
         [Test]
         public void Given_TwoComponentsWithQueuedUpdates_When_OneIsFlushedOnItsOwn_Then_TheOtherIsLeftQueued()
         {

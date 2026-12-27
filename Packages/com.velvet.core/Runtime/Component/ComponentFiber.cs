@@ -703,6 +703,7 @@ namespace Velvet
             }
             slot.EnrolledFibers.Add(this);
             (EnrolledTransitionSlots ??= new List<HookTransitionSlot>()).Add(slot);
+            Reconciler?.Context.BatchScheduler.NoteEnrolment(this, slot);
         }
 
         /// <summary>
@@ -711,7 +712,7 @@ namespace Velvet
         /// committed, and from the two places it will never commit from: unmount, and the scheduler dropping
         /// its lanes at its update-depth cap.
         /// </summary>
-        internal void DischargeTransitionEnrolments(bool requestLocalRender = false)
+        internal void DischargeTransitionEnrolments()
         {
             if (EnrolledTransitionSlots == null)
             {
@@ -725,19 +726,14 @@ namespace Velvet
                 {
                     continue;
                 }
-                // A pre-render settle needs no separate local render because this fiber's imminent render reads
-                // the clear. A post-commit settle does: its completed render read the flag while it was still lit.
-                if (ReferenceEquals(slot.DeclaringFiber, this))
+                // This fiber's own render reads the clear, or has shown it. So has the declaring component's where it came
+                // ahead of this one, and where the render it asked for is still to come (HookTransitionSlot.ReadPending)
+                // that one shows it.
+                if (ReferenceEquals(slot.DeclaringFiber, this) || !slot.LastRenderedPending
+                    || slot.DeclaringFiber.LaneQueue.Contains(FiberUpdatePriority.Transition))
                 {
-                    if (requestLocalRender)
-                    {
-                        RequestRenderForClearedPending(slot);
-                    }
                     continue;
                 }
-                // Anywhere else nothing is left to take the indicator off the screen. Where this drain does
-                // reach the declaring fiber, its render subsumes the lane requested here and it retires
-                // unrendered — see FiberRenderer.SettleSubsumedFiber.
                 RequestRenderForClearedPending(slot);
             }
             EnrolledTransitionSlots.Clear();
@@ -784,16 +780,6 @@ namespace Velvet
         }
 
         /// <summary>
-        /// Settles transition work after its terminal reconcile slice committed, then requests the render that
-        /// takes down any indicator whose last render observed it as pending.
-        /// </summary>
-        internal void SettleTransitionPendingAfterCommit()
-        {
-            DischargeTransitionEnrolments(requestLocalRender: true);
-            ClearSettledTransitionPending();
-        }
-
-        /// <summary>
         /// Clears the pending flag on this fiber's own transition slots with nothing outstanding, leaving the
         /// rest lit. Used where the pending Transition lane is not evidence either way: see
         /// <c>FiberRenderer.SubsumeFiberIntoThisPass</c>, whose surviving lane may have been requested by a
@@ -808,7 +794,7 @@ namespace Velvet
             UnsettleOnDiscard(TransitionSlots);
             foreach (var slot in TransitionSlots)
             {
-                SettleIfNothingOutstanding(slot);
+                if (!SettleIfNothingOutstanding(slot)) slot.RetireEntriesShownCleared();
             }
         }
 

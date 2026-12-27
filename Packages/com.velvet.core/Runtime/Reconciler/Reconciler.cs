@@ -381,23 +381,7 @@ namespace Velvet
         private void BeginOrJoinPass()
         {
             if (!_ctx.ResumePass() && !JoinsTheWavesPass()) ChildListWrites.BeginRecording(_ctx.Pass);
-            if (RendersBelowAnEarlierRoot()) FiberWave.KeepBatchOrder(_ctx);
             if (_ctx.WaveRecords) _ctx.Pass.BeginSegment(Owner);
-        }
-
-        // Whether a root the wave's pass already recorded sits above this render's: a component row a VirtualList
-        // mounts, which renders by its own entry after the walk of the host above it has ended.
-        private bool RendersBelowAnEarlierRoot()
-        {
-            var segments = _ctx.Pass.Segments;
-            for (var i = 0; i < segments.Count; i++)
-            {
-                for (var above = Owner?.Parent; above != null; above = above.Parent)
-                {
-                    if (ReferenceEquals(above, segments[i].Root)) return true;
-                }
-            }
-            return false;
         }
 
         // Ends the pass a wave's renders recorded into (FiberWave.End).
@@ -758,8 +742,8 @@ namespace Velvet
             return _ctx.ZLayerPlaceholders.TryGetValue(created, out var row) ? row : created;
         }
 
-        void IReconcilerBridge.CleanupElementForController(VisualElement row)
-            => ElementCleaner.CleanupListRow(SlotOccupantOf(row));
+        void IReconcilerBridge.CleanupElementForController(VisualElement row, TurnAnchor? turn)
+            => ElementCleaner.CleanupListRow(SlotOccupantOf(row), turn);
 
         // What holds the row's slot now: its placeholder while FiberZLayerCoordinator relocates it, which the settle of
         // a patch at the end of its pass, the arrangement at the end of a range or pass, and a variant toggled outside

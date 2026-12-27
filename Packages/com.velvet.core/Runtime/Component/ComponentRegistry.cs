@@ -226,44 +226,37 @@ namespace Velvet
             // DisposeInlineFibersOwnedByPortal already reaches through the parent index, and FiberCommitWork reads
             // the nearest stamp up its chain.
             RestampOwningPortal(existingFiber, _ctx.CurrentPortalPlaceholder);
-            if (site.IsInline)
+            // Synchronously re-render when props changed or the fiber is dirty
+            // (setState / async resolve / context invalidation) so the caller's parent walk
+            // observes the fresh PreviousTree. The shared ReconcilerContext keeps the registry /
+            // FiberStack consistent across the root and descendant Reconcilers, so a synchronous
+            // render here does not collide with a subsequent FlushState pass: clearing IsDirty
+            // makes the later traversal short-circuit while the rendered output is already committed.
+            // MountSlotStart is deliberately not written here; ComponentFiber.MountSlotStart owns where it
+            // is written instead.
+            if (reusedAsIs) return existingFiber;
+            _ctx.Remounts.RecordTreeBefore(existingFiber);
+            // Subsumes the child into the parent's single batch pass: the re-render runs with the
+            // child's latest state, satisfying the lanes pending before it at once (lane
+            // coalescing), and the settle un-enrols those and drops the fiber from the batch
+            // scheduler so a later drain does not redundantly re-render it or silently drop a
+            // stranded higher-priority lane — merely clearing IsDirty would leave both behind.
+            try
             {
-                // Synchronously re-render when props changed or the fiber is dirty
-                // (setState / async resolve / context invalidation) so the caller's parent walk
-                // observes the fresh PreviousTree. The shared ReconcilerContext keeps the registry /
-                // FiberStack consistent across the root and descendant Reconcilers, so a synchronous
-                // render here does not collide with a subsequent FlushState pass: clearing IsDirty
-                // makes the later traversal short-circuit while the rendered output is already committed.
-                // MountSlotStart is deliberately not written here; ComponentFiber.MountSlotStart owns where it
-                // is written instead.
-                if (!reusedAsIs)
-                {
-                    _ctx.Remounts.RecordTreeBefore(existingFiber);
-                    // Subsumes the child into the parent's single batch pass: the re-render runs with the
-                    // child's latest state, satisfying the lanes pending before it at once (lane
-                    // coalescing), and the settle un-enrols those and drops the fiber from the batch
-                    // scheduler so a later drain does not redundantly re-render it or silently drop a
-                    // stranded higher-priority lane — merely clearing IsDirty would leave both behind.
-                    try
-                    {
-                        FiberRenderer.SubsumeFiberIntoThisPass(existingFiber);
-                    }
-                    catch (FiberSuspendSignal) when (_ctx.SuspensePrimaryDepth == 0)
-                    {
-                        // No Suspense on the walk catches this, so the pass is abandoned, and React discards its work
-                        // in progress: the fiber keeps what its last committed render was given, and the next pass
-                        // reaching it renders it again. A Suspense that catches it commits its fallback with the
-                        // pass, whose output gave the fiber these inputs.
-                        committed.WriteTo(existingFiber);
-                        throw;
-                    }
-                }
+                FiberRenderer.SubsumeFiberIntoThisPass(existingFiber);
             }
-            else if (propsChanged || refChanged || existingFiber.RenderOwed)
+            catch (FiberSuspendSignal) when (_ctx.SuspensePrimaryDepth == 0)
             {
-                // Wrapper-mounted path keeps the legacy async scheduling. A render owed (ComponentFiber.RenderOwed) is
-                // given only by a walk that reaches the fiber, which this is.
-                FiberWorkLoop.RequestRenderFromHook(existingFiber);
+                // No Suspense on the walk catches this, so the pass is abandoned, and React discards its work
+                // in progress: the fiber keeps what its last committed render was given, and the next pass
+                // reaching it renders it again. A Suspense that catches it commits its fallback with the
+                // pass, whose output gave the fiber these inputs.
+                committed.WriteTo(existingFiber);
+                throw;
+            }
+            // As CreateAndMountFiber's: the row stays with the output it last committed.
+            catch (FiberSuspendSignal) when (!site.IsInline && _ctx.HoldSuspendInPrimary())
+            {
             }
             return existingFiber;
         }

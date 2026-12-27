@@ -9,9 +9,8 @@ namespace Velvet.Tests
     /// Pins the order a transition's writes commit in, as one <see cref="EventLog"/> string per case, each what
     /// react-reconciler 19.1 commits for the same tree: they land on a transition lane, which an urgent update
     /// outranks and which every transition started in one event shares (<c>requestTransitionLane</c>), and a
-    /// concurrent render commits nothing until it completes. The probes record the committed state and not
-    /// <c>isPending</c>, whose clearing commits a render later here than in React (react-migration.md's
-    /// <c>useTransition</c> row).
+    /// concurrent render commits nothing until it completes. The commit that shows them shows <c>isPending</c> cleared,
+    /// in the component that declared the transition too where another one holds the state.
     /// </summary>
     [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.All))]
     internal sealed class TransitionCommitOrderEventLogTests
@@ -19,6 +18,12 @@ namespace Velvet.Tests
         private readonly EventLogRenderer _renderer;
 
         public TransitionCommitOrderEventLogTests(EventLogRenderer renderer) => _renderer = renderer;
+
+        [SetUp]
+        public void SetUp() => AsyncActionsInFlightTestAccess.ResetForTest();
+
+        [TearDown]
+        public void TearDown() => AsyncActionsInFlightTestAccess.ResetForTest();
 
         [Component]
         private static VNode Pending()
@@ -75,6 +80,214 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("commit:T=2,0"));
+        }
+
+        [Component]
+        private static VNode Declares()
+        {
+            var pending = EventLog.UseTransition("D");
+            EventLog.UseCommit("D", pending);
+            return V.Div();
+        }
+
+        [Component]
+        private static VNode Writes()
+        {
+            var (value, _) = EventLog.UseState("W", 0);
+            EventLog.UseCommit("W", value);
+            return V.Div();
+        }
+
+        [Component]
+        private static VNode DeclaresAndWrites()
+        {
+            var pending = EventLog.UseTransition("D");
+            var (value, _) = EventLog.UseState("W", 0);
+            EventLog.UseCommit("D", pending + "," + value);
+            return V.Div();
+        }
+
+        private static VelvetTaskCompletionSource<int> s_read = new();
+
+        [Component]
+        private static VNode ReadsWhenTold(bool reads)
+        {
+            Hooks.Use(_ => reads ? s_read.Task : VelvetTask.FromResult(0), reads);
+            return V.Div();
+        }
+
+        [Component]
+        private static VNode DeclaresBesideAnUrgentState()
+        {
+            var pending = EventLog.UseTransition("D");
+            var (urgent, _) = EventLog.UseState("U", 0);
+            EventLog.UseCommit("D", pending + "," + urgent);
+            return V.Div();
+        }
+
+        private static Action<int> s_addOptimistic = _ => { };
+
+        [Component]
+        private static VNode DeclaresBesideAnOptimisticValue()
+        {
+            var pending = EventLog.UseTransition("D");
+            var (optimistic, add) = Hooks.UseOptimistic<int, int>(0, static (_, next) => next);
+            s_addOptimistic = add;
+            var (urgent, _) = EventLog.UseState("U", 0);
+            EventLog.UseCommit("D", pending + "," + optimistic + "," + urgent);
+            return V.Div();
+        }
+
+        [Component]
+        private static VNode HoldsAnOptimisticValue()
+        {
+            var (optimistic, add) = Hooks.UseOptimistic<int, int>(0, static (_, next) => next);
+            s_addOptimistic = add;
+            EventLog.UseCommit("O", optimistic);
+            return V.Div();
+        }
+
+        [Component]
+        private static VNode HidesTheWriter()
+        {
+            var (hides, _) = EventLog.UseState("Hides", false);
+            return V.Suspense(fallback: V.Div(), children: new VNode[]
+            {
+                V.Component(Writes, key: "writes"),
+                V.Component(ReadsWhenTold, hides, key: "reads"),
+            });
+        }
+
+        [Test]
+        public void Given_AComponentWithATransition_When_ItWritesItsOwnState_Then_OneCommitShowsTheWriteAndTheFlagCleared()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Component(DeclaresAndWrites)));
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Transition("D").Invoke(() => log.Setter<int>("W").Invoke(1));
+            mounted.DrainTransitionsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=True,0 commit:D=False,1"));
+        }
+
+        [Test]
+        public void Given_ATransitionWritingALaterSiblingsState_When_ItCommits_Then_TheFlagClearsInThatCommit()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Fragment(
+                V.Component(Declares, key: "d"), V.Component(Writes, key: "w"))));
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            log.Transition("D").Invoke(() => log.Setter<int>("W").Invoke(1));
+            mounted.DrainTransitionsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=True commit:D=False commit:W=1"));
+        }
+
+        [Test]
+        public void Given_AnAsyncActionThatEndsWithItsWriteStillQueued_When_TheWriteCommits_Then_TheFlagClearsInThatCommit()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = _renderer.Mount(log.Provide(V.Fragment(
+                V.Component(Declares, key: "d"), V.Component(Writes, key: "w"))));
+            mounted.DrainForTest();
+            log.Clear();
+            var gate = new VelvetTaskCompletionSource();
+            log.Transition("D").Invoke(async () =>
+            {
+                log.Setter<int>("W").Invoke(1);
+                await gate.Task.Bounded();
+            });
+            mounted.DrainForTest();
+
+            // Act
+            gate.TrySetResult();
+            mounted.DrainTransitionsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=True commit:D=False commit:W=1"));
+        }
+
+        [Test]
+        public void Given_ATransitionWritingStateASuspenseHides_When_AnUrgentUpdateFollowsItsCommit_Then_TheFlagStaysCleared()
+        {
+            // Arrange — the declaring component is apart from the Suspense, so none of its renders reaches the write
+            var log = new EventLog();
+            using var mounted = MountBesideAHiddenWriter(log, V.Component(DeclaresBesideAnUrgentState, key: "d"));
+
+            // Act
+            log.Transition("D").Invoke(() => log.Setter<int>("W").Invoke(1));
+            mounted.DrainTransitionsForTest();
+            log.Setter<int>("U").Invoke(1);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=True,0 commit:D=False,0 commit:D=False,1"));
+        }
+
+        private MountedEventLogTree MountBesideAHiddenWriter(EventLog log, params VNode[] ahead)
+        {
+            s_read = new VelvetTaskCompletionSource<int>();
+            var children = new VNode[ahead.Length + 1];
+            ahead.CopyTo(children, 0);
+            children[ahead.Length] = V.Component(HidesTheWriter, key: "h");
+            var mounted = _renderer.Mount(log.Provide(V.Fragment(children)));
+            mounted.DrainForTest();
+            log.Setter<bool>("Hides").Invoke(true);
+            mounted.DrainForTest();
+            log.Clear();
+            return mounted;
+        }
+
+        [Test]
+        public void Given_ATransitionWritingStateASuspenseHides_When_ItsComponentAddedAnOptimisticValue_Then_TheValueGoesWithTheFlagAndStaysGone()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = MountBesideAHiddenWriter(log, V.Component(DeclaresBesideAnOptimisticValue, key: "d"));
+
+            // Act
+            log.Transition("D").Invoke(() =>
+            {
+                s_addOptimistic(5);
+                log.Setter<int>("W").Invoke(1);
+            });
+            mounted.DrainTransitionsForTest();
+            log.Setter<int>("U").Invoke(1);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:D=True,5,0 commit:D=False,0,0 commit:D=False,0,1"));
+        }
+
+        [Test]
+        public void Given_ATransitionWritingStateASuspenseHides_When_AnotherComponentHoldsItsOptimisticValue_Then_TheValueGoesInTheCommitThatClearsTheFlag()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = MountBesideAHiddenWriter(
+                log, V.Component(HoldsAnOptimisticValue, key: "o"), V.Component(Declares, key: "d"));
+
+            // Act
+            log.Transition("D").Invoke(() =>
+            {
+                s_addOptimistic(5);
+                log.Setter<int>("W").Invoke(1);
+            });
+            mounted.DrainTransitionsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:O=5 commit:D=True commit:O=0 commit:D=False"));
         }
 
         private sealed class Slicing

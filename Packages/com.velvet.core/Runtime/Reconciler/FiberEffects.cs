@@ -246,7 +246,7 @@ namespace Velvet
             if (ctx.HasAttachableRefs()) return true;
             foreach (var entry in ctx.DeferredInlineLayoutEffectFibers)
             {
-                if (!IsHeld(entry.Pass)) return true;
+                if (!IsHeld(ctx, entry.Pass)) return true;
             }
             var reports = ctx.PendingCaughtErrorReports;
             for (var i = 0; i < reports.Count; i++)
@@ -265,7 +265,7 @@ namespace Velvet
             while (stack.Count > 0)
             {
                 var entry = stack.Pop();
-                if (IsHeld(entry.Pass)) held.Add(entry);
+                if (IsHeld(ctx, entry.Pass)) held.Add(entry);
             }
             for (var i = held.Count - 1; i >= 0; i--) stack.Push(held[i]);
             ctx.PendingCaughtErrorReports.RemoveAll(report => IsDue(ctx, report, null));
@@ -273,8 +273,10 @@ namespace Velvet
         }
 
         // A parked pass holds back what it pushed, as DrainRefAttaches holds back the ref setups it queued: its
-        // elements are not all in place, and the ref setups it queued have not run.
-        private static bool IsHeld(Reconciler? pass) => pass is { HasPendingWork: true };
+        // elements are not all in place, and the ref setups it queued have not run. While it is suspended it holds the
+        // whole wave's, a completed render's beside the parked one and those a VirtualList row's own reconcile pushed.
+        private static bool IsHeld(ReconcilerContext ctx, Reconciler? pass)
+            => ctx.PassSuspended || pass is { HasPendingWork: true };
 
         // A boundary an ancestor boundary replaced before its report was delivered is gone before its fallback
         // commits, and its report is dropped with it.
@@ -343,12 +345,13 @@ namespace Velvet
                 {
                     ScheduleRunEffects(roots[i]);
                 }
+                // Ahead of the ordering, which places what a parked pass held back among the rest, and of the test for
+                // pending passive work below, which that is part of.
+                StageReleasedPassiveEffects(ctx);
                 StageInCommitOrder(ctx, ordered);
 #if UNITY_EDITOR
                 ctx.StrictMounts.Gather(ctx, strictMark,
                     ctx.DeferredInlineLayoutEffectFibers.Count == 0 && !ctx.HasAttachableRefs());
-                // Ahead of the test for pending passive work, which what a parked pass held back is part of.
-                StageReleasedPassiveEffects(ctx);
                 if (!HasPassiveWork(ctx)) ctx.StrictMounts.Run(ctx);
 #endif
             }
@@ -501,8 +504,8 @@ namespace Velvet
                 if (entry.Fiber.LayoutEffectsHidden) continue;
                 // A fiber this commit takes as a root has its own render committed here, so an entry a parked pass left
                 // for it no longer holds its passive work back.
-                if (IsHeld(entry.Pass) && HoldsFiber(roots, entry.Fiber)) continue;
-                if (!IsHeld(entry.Pass) && IsInScope(entry.Fiber, scope))
+                if (IsHeld(ctx, entry.Pass) && HoldsFiber(roots, entry.Fiber)) continue;
+                if (!IsHeld(ctx, entry.Pass) && IsInScope(entry.Fiber, scope))
                 {
                     taken.Add(entry.Fiber);
                     continue;
@@ -961,7 +964,7 @@ namespace Velvet
         {
             foreach (var entry in context.DeferredInlineLayoutEffectFibers)
             {
-                if (!ReferenceEquals(entry.Fiber, fiber) || !IsHeld(entry.Pass)) continue;
+                if (!ReferenceEquals(entry.Fiber, fiber) || !IsHeld(context, entry.Pass)) continue;
                 context.PassiveEffectFibersHeldByParkedPass.Add(fiber);
                 NoteHeldPassiveWork(context);
                 return true;

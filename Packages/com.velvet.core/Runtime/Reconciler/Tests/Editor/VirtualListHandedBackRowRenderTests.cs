@@ -128,7 +128,7 @@ namespace Velvet.Tests
             => V.VirtualList(s_items, item => item, itemHeight: 50f, renderer: renderer, overscan: 0);
 
         // Renders the range a geometry pass would have rendered, then leaves the viewport height that pass would have
-        // left, without which an update of the list renders no range (FiberVirtualListController.ForceRefresh).
+        // left.
         private void RenderRangeAndLayOut(MountedTree mounted)
         {
             var controller = mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()];
