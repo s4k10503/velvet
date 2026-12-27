@@ -711,8 +711,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base runs a row's layout cleanup before its host's, in the layout commit.
-        // Deleting the FiberWave.KeepBatchOrder call in Reconciler.BeginOrJoinPass reddens it: the host's turn then ends
-        // as its pass applies, ahead of the row's, which renders after it.
+        // Asking for the row's own render in ComponentRegistry.ReconcileExistingFiber (FiberWorkLoop.RequestRenderFromHook)
+        // in place of subsuming it reddens it: the host's turn then ends ahead of the row's, which renders after it.
         [Test]
         public void Given_AVirtualListRowAndItsHostBothSet_When_OneDrainRendersBoth_Then_TheRowsLayoutCleanupRunsBeforeTheHosts()
         {
@@ -773,8 +773,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base detaches the element's ref after the row inside it is cleaned up.
-        // Deleting the FiberWave.KeepBatchOrder call in Reconciler.BeginOrJoinPass reddens it: the host's walk then
-        // detaches the ref as its pass applies, ahead of the row's cleanup, which renders after it.
+        // The perturbation of the case above reddens it: the host's walk then detaches the ref ahead of the row's cleanup,
+        // which renders after it.
         [Test]
         public void Given_AVirtualListRowInAnElementWhoseRefItsHostReplaces_When_OneDrainRendersBoth_Then_TheRowsLayoutCleanupRunsBeforeTheRefDetaches()
         {

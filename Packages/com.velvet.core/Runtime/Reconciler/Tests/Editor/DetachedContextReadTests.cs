@@ -1031,8 +1031,6 @@ namespace Velvet.Tests
             => mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()]
                 .UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
 
-        // The viewport height a geometry pass would have left, without which the host's update renders no range
-        // (FiberVirtualListController.ForceRefresh), so the rows are never handed the renderer's new node.
         private const int NoNewCapture = -1;
         private const int Unread = -2;
         private static readonly object s_noRecordType = new();

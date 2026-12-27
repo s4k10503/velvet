@@ -159,11 +159,6 @@ namespace Velvet
         private readonly HashSet<ComponentFiber> _unreached = new();
         private readonly List<ComponentFiber> _walk = new();
 
-        // Each fiber above a component row the last walk passed through, with its render count then
-        // (AFiberAboveARowRendered), and OrderRestInTree's copy of what the drain has yet to render.
-        private readonly List<(ComponentFiber Fiber, int Renders)> _aboveRows = new();
-        private readonly List<ComponentFiber> _rest = new();
-
         private readonly Action _runImmediateCallback;
         private readonly Action _flushHeld;
         private readonly Action _flushHeldPassiveEffects;
@@ -833,14 +828,8 @@ namespace Velvet
                     }
                     _settleRenders.Remove(fiber);
                     FiberWorkLoop.FlushStateWork(fiber);
-                    // Unlike a fiber an ancestor's render subsumes, a component row that render moves still renders
-                    // by its own entry, so once a fiber above one the last walk passed through has rendered, what
-                    // the drain has yet to render takes its order from the tree again.
-                    if (AFiberAboveARowRendered()) OrderRestInTree(i);
                 }
                 _drainBuffer.Clear();
-                // MUTANT_SURVIVES(equivalent, line removed): the next walk clears the list before reading it, so the entries only keep their fibers reachable until then.
-                _aboveRows.Clear();
             }
             catch
             {
@@ -893,8 +882,6 @@ namespace Velvet
         // ones it does.
         private void AddInTreeOrder(List<ComponentFiber> queued, List<ComponentFiber> into)
         {
-            // MUTANT_SURVIVES(equivalent, line removed): an entry an earlier walk left can only add a re-sort, and only the render of a fiber the last walk noted moves a fiber the drain has yet to render, so a re-sort it adds finds the rest in tree order already.
-            _aboveRows.Clear();
             var root = queued.Count < 2 ? null : ContextRootAbove(queued);
             if (root == null)
             {
@@ -925,16 +912,6 @@ namespace Velvet
                 var fiber = _walk[_walk.Count - 1];
                 _walk.RemoveAt(_walk.Count - 1);
                 if (_unreached.Remove(fiber)) into.Add(fiber);
-                // A component row, the component a VirtualList's renderer returns as a row, is the one child a
-                // mount places in an element of its own rather than inline in its parent's
-                // (FiberNodeFactory.CreateForComponentNode).
-                if (!fiber.IsInlineMounted)
-                {
-                    for (var above = fiber.Parent; above != null; above = above.Parent)
-                    {
-                        _aboveRows.Add((above, above.RenderCount));
-                    }
-                }
                 // Inserted at one index, the children stand in reverse; OrderLatestFirst puts the latest output
                 // lowest and leaves a tie in that reverse, so the walk takes the earliest output first and, of a
                 // tie, the first in the Child chain.
@@ -945,21 +922,6 @@ namespace Velvet
                 }
                 OrderLatestFirst(_walk, pushed, root.Reconciler!.Context, ref tree);
             }
-        }
-
-        private bool AFiberAboveARowRendered()
-        {
-            var a = 0;
-            while (a < _aboveRows.Count && _aboveRows[a].Fiber.RenderCount == _aboveRows[a].Renders) a++;
-            return a != _aboveRows.Count;
-        }
-
-        private void OrderRestInTree(int done)
-        {
-            for (var i = done + 1; i < _drainBuffer.Count; i++) _rest.Add(_drainBuffer[i]);
-            _drainBuffer.RemoveRange(done + 1, _rest.Count);
-            AddInTreeOrder(_rest, _drainBuffer);
-            _rest.Clear();
         }
 
         private static ComponentFiber? ContextRootAbove(List<ComponentFiber> queued)

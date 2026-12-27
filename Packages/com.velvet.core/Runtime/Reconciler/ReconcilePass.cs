@@ -26,8 +26,8 @@ namespace Velvet
             internal VisualElement Child;
             // The element a Swap exchanges Child with, in the same container.
             internal VisualElement Partner;
-            // The deletion a Teardown runs.
-            internal DeletionCommit? Deletion;
+            // What a Teardown runs.
+            internal ITurnTeardown? Teardown;
             // The turn a FiberBegin marks, where the teardowns of the deletions that run at it are attached.
             internal TurnAnchor? Anchor;
             // The fiber whose turn a FiberEnd ends; for a RefDetach, the component whose walk queued the ref that replaces
