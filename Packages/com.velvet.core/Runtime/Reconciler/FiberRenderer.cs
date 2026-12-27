@@ -649,7 +649,7 @@ namespace Velvet
 #endif
                 }
                 fiber.RenderCount++;
-                if (!deferReconcile) ChildListWrites.RecordTurnEnd(fiber);
+                if (!deferReconcile) RecordOwnTurnEnd(fiber);
             }
             catch (Exception ex)
             {
@@ -761,6 +761,13 @@ namespace Velvet
 
             SettleHooks(fiber, insertionBefore, passiveBefore, deferReconcile, ownsJournal);
             return FiberBeginWork.NormalizeToArray(rendered);
+        }
+
+        // One whose diff parked ends its turn with the slice that completes it (Reconciler.ContinueReconcileWork).
+        private static void RecordOwnTurnEnd(ComponentFiber fiber)
+        {
+            if (fiber.Reconciler is { HasPendingWork: true }) return;
+            ChildListWrites.RecordTurnEnd(fiber, placed: !fiber.IsInlineMounted && fiber.Parent != null);
         }
 
         // Commits the hook state a settled render staged, except where the render may be one nothing shows. Under a

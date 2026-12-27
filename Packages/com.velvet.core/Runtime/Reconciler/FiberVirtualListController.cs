@@ -433,7 +433,7 @@ namespace Velvet
             var newCount = newLast - newFirst + 1;
 
             // React deletes the children a parent lets go ahead of the work of those it keeps.
-            var turn = ChildListWrites.RecordTurnBegin();
+            var turn = ChildListWrites.RecordTurnBegin(container: _visibleContainer);
             IndexOldRenderedItems();
 
             AllocateRenderBuffers(newCount, out var newNodes, out var newKeys, out var newElements);

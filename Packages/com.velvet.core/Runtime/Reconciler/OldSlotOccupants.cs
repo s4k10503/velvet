@@ -29,6 +29,10 @@ namespace Velvet
         private FiberNodePatcher? _patcher;
         private bool _read;
 
+        // Where the walk these are the old side of began among the pass's recorded writes, which what it removes is torn
+        // down at. A walk that parks keeps it.
+        internal long TurnPlace { get; private set; }
+
         // The element at the old leaf's slot: a wrapper, a z-layer placeholder or the element itself.
         internal VisualElement? Occupant(int index) => Entry(_occupants, index, null);
 
@@ -55,6 +59,7 @@ namespace Velvet
             _count = count;
             _slotLimit = slotLimit;
             _patcher = patcher;
+            TurnPlace = ChildListWrites.PlaceOfTheNextOp;
         }
 
         internal void EnsureResolved()
@@ -86,7 +91,10 @@ namespace Velvet
         // (FiberCommitWork.DrainPendingWork finishing a parked fiber the walk renders) takes them from here.
         internal void ResolveAgain()
         {
-            if (_parent != null) Resolve(_parent, _slotStart, _count, _slotLimit, _patcher!);
+            if (_parent == null) return;
+            var turn = TurnPlace;
+            Resolve(_parent, _slotStart, _count, _slotLimit, _patcher!);
+            TurnPlace = turn;
         }
 
         // ReconcilerContext.NoteSlotOccupantChanged: the slot `from` held now holds `to`. No parent is compared. `from`
@@ -112,6 +120,7 @@ namespace Velvet
             _count = 0;
             _slotLimit = 0;
             _patcher = null;
+            TurnPlace = default;
             _read = false;
         }
     }

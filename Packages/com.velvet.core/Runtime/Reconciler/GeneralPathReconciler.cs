@@ -197,7 +197,7 @@ namespace Velvet
             try
             {
                 commit.RecordsTurns = oldNodes.Length > 0 || oldFibers.Count > 0;
-                commit.ContainerAnchor = RecordTurn(commit, owner, 0);
+                commit.ContainerAnchor = RecordTurn(commit, owner, 0, parent);
                 if (parent != null) commit.OldOccupants.Resolve(parent, slotStart, oldNodes.Length, int.MaxValue, _patcher);
                 _ctx.OpenOldInstances.Add(commit.OldOccupants);
                 if (commit.OldKeys.Count == 0)
@@ -820,10 +820,12 @@ namespace Velvet
         }
 
         // Records where the turn of fiber, or of the construct of its tree at turn, begins among the pass's recorded writes.
-        private static TurnAnchor? RecordTurn(GeneralCommitState commit, ComponentFiber? fiber, long turn)
+        // container is the walk's own, whose children the turn is, null for a turn inside the walk.
+        private static TurnAnchor? RecordTurn(
+            GeneralCommitState commit, ComponentFiber? fiber, long turn, VisualElement? container = null)
         {
             if (!commit.RecordsTurns) return null;
-            var anchor = ChildListWrites.RecordTurnBegin();
+            var anchor = ChildListWrites.RecordTurnBegin(turn == 0 && container == null ? fiber : null, container);
             if (anchor != null) commit.Anchors[new TurnKey(fiber, turn)] = anchor;
             return anchor;
         }

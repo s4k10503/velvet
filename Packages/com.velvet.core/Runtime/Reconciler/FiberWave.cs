@@ -27,24 +27,10 @@ namespace Velvet
                 "A wave opened inside a pass or ahead of another wave's commit.");
             ctx.WaveOpen = true;
             ctx.WaveRecords = true;
-            ctx.WaveKeepsBatchOrder = false;
             ctx.DeferDrainLayoutEffects = true;
             ctx.Pass.HoldsCaptures = true;
             ctx.Pass.Journal.Hold(ctx.NextCaughtErrorSequence);
             ctx.ResumePass();
-        }
-
-        // A wave runs each fiber's insertion effects and layout cleanups, and each replaced ref's detach, as its pass
-        // applies, at the fiber's or the element's turn (ChildListWrites.RecordTurnEnd, RecordRefDetach); the layout
-        // commit runs what is left in tree order. The two agree only where the pass holds a turn for exactly what the
-        // commit would run, each where the tree puts it, so the wave leaves all of it to the layout commit where it
-        // - mounted a Portal or a WorldSpace, whose children join their target behind those writes;
-        // - parked a render, whose cleanups wait for the commit that completes it;
-        // - resumed one, whose earlier slices left their turns to passes that have applied;
-        // - rendered a component a settle owes a render, after the renders that settle followed, wherever it sits.
-        internal static void KeepBatchOrder(ReconcilerContext ctx)
-        {
-            if (ctx.WaveOpen) ctx.WaveKeepsBatchOrder = true;
         }
 
         // Applies the pass the wave's renders recorded into, commits the hook state they staged, routes what the
