@@ -618,6 +618,21 @@ gh workflow run per-case-coverage.yml --ref main -f ref=main \
   -f group='pruned=^Velvet\.Tests\.FooTests::(Given_A|Given_B)_'
 ```
 
+To ask about a few fixtures without recording both suites, add `filter`, a pattern over the cases' full
+names that finds the cases to be deleted and the ones expected to cover for them:
+
+```bash
+gh workflow run per-case-coverage.yml --ref main -f ref=main \
+  -f filter='^Velvet\.Tests\.(FooTests|BarTests)\W' \
+  -f group='pruned=^Velvet\.Tests\.FooTests::(Given_A|Given_B)_'
+```
+
+The pattern ends in `\W` because a fixture taking arguments is named `FooTests(argument)`, and a nested one
+`FooTests+Inner`. Each shard still runs its whole suite once without coverage, then records its share of the cases found. The
+report says it is scoped. A group whose cases the filter all finds, listed as reaching no line alone,
+reaches none over the whole suite either. A line the report does give a group may be reached by a case the
+filter left out, so on its own it is no evidence for keeping the group.
+
 A group listed among those reaching no line alone reaches nothing, in the assemblies the report's
 second line names, that a case outside it does not. A group with lines of its own leaves them
 unreached unless the head adds a case that reaches them. Say in the pull request body the run's link, the `group` pattern and the report's line for it,
