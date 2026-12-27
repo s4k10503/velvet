@@ -442,7 +442,7 @@ namespace Velvet
                 {
                     if (weak.TryGetTarget(out var live))
                     {
-                        Refresh(live);
+                        RefreshAfterStyles(live);
                     }
                 }).Every(PollMs),
             };
@@ -474,6 +474,23 @@ namespace Velvet
                 Reread(ctx);
             }
             return scope;
+        }
+
+        // Refreshes a tick after the sheets are found changed, once their style pass has run: until then an element still
+        // holds the values they gave it before.
+        private static void RefreshAfterStyles(ReconcilerContext ctx)
+        {
+            if (ctx.ThemeScope == null || SignatureAbove(ctx.ThemeRoot!) == ctx.ThemeScope.Signature)
+            {
+                return;
+            }
+            ctx.ThemeRoot!.schedule.Execute(() =>
+            {
+                if (ctx.ThemeScope != null)
+                {
+                    Refresh(ctx);
+                }
+            });
         }
 
         private static int SignatureAbove(VisualElement root)

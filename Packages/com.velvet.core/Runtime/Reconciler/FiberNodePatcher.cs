@@ -3295,8 +3295,11 @@ namespace Velvet
         internal void FollowTheme(VisualElement element)
         {
             // An earlier element's passes can have dropped this one's record.
-            if (!_ctx.ThemedClasses.TryGetValue(element, out var before) || _ctx.ThemeScope is not { } now
-                || ReferenceEquals(before.Scope, now))
+            if (!_ctx.ThemedClasses.TryGetValue(element, out var before) || _ctx.ThemeScope is not { } now)
+            {
+                return;
+            }
+            if (ReferenceEquals(before.Scope, now))
             {
                 return;
             }
@@ -4557,6 +4560,17 @@ namespace Velvet
         {
             // Ahead of gap, which reads the direction and wrap this writes onto the inner box.
             ApplyCompositeFlowManipulator(element);
+            // The children of a V.VirtualList's ScrollView are its spacer and its row container, not the rows.
+            if (!_ctx.VirtualListControllers.ContainsKey(element))
+            {
+                ApplyChildLayoutManipulators(element, classNames);
+            }
+            ApplyFlexMinSizeManipulator(element, classNames);
+            ApplyPointerEvents(element, classNames);
+        }
+
+        private void ApplyChildLayoutManipulators(VisualElement element, string[] classNames)
+        {
             if (StyleGridClass.HasGridClass(classNames))
             {
                 ApplyGapManipulator(element, classNames, gridSuppressed: true);
@@ -4568,8 +4582,6 @@ namespace Velvet
                 ApplyGapManipulator(element, classNames, gridSuppressed: false);
             }
             ApplyDivideManipulator(element, classNames);
-            ApplyFlexMinSizeManipulator(element, classNames);
-            ApplyPointerEvents(element, classNames);
         }
 
         // The widget's live classes are what it forwards (StyleCompositeFlowManipulator), so it takes no class array.
