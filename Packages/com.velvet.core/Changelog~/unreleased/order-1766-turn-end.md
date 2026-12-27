@@ -8,3 +8,5 @@
   cleanup.
 - The insertion effect of a new `V.VirtualList` row, or of a new child of a `V.Portal`, runs as that row or child is
   placed, ahead of the ones behind it. Before, it ran once all of them were in.
+- A `startTransition` callback that queues no update, and an `async` action that ends before its flag has rendered,
+  render `isPending` true and then false, as React does. Before, neither rendered anything.
