@@ -46,14 +46,14 @@ namespace Velvet
             List<(VisualElement? element, bool isExisting)> newElements,
             in PlacementRange range,
             List<GeneralPathReconciler.CommittedLeaf>? rows = null,
-            List<PlacementUnit>? units = null)
+            PlacementUnit? lastUnit = null)
         {
             var pool = _pool;
             var lisIndices = pool.RentIntSet();
             try
             {
                 ComputeLisAnchors(parent, newElements, in range, lisIndices);
-                if (units != null) NoteMovedUnits(newElements, lisIndices, units);
+                NoteMovedUnits(newElements, lisIndices, lastUnit);
                 return ReorderToNewElementOrder(parent, newElements, lisIndices, range.ScanStart, rows);
             }
             finally
@@ -66,11 +66,11 @@ namespace Velvet
         // is inside it: whatever else stays lies wholly ahead of the unit's rows or behind them on both sides, so a longest
         // subsequence that takes one of its rows can take every one still in order.
         private static void NoteMovedUnits(
-            List<(VisualElement? element, bool isExisting)> newElements, HashSet<int> stays, List<PlacementUnit> units)
+            List<(VisualElement? element, bool isExisting)> newElements, HashSet<int> stays, PlacementUnit? lastUnit)
         {
             // Every row stays, as in ReorderToNewElementOrder.
             if (stays.Count == newElements.Count) return;
-            foreach (var unit in units)
+            for (var unit = lastUnit; unit != null; unit = unit.Earlier)
             {
                 if (unit.IsNew) continue;
                 var end = Math.Min(unit.FirstRow + unit.Rows, newElements.Count);
