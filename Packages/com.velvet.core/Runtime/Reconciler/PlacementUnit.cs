@@ -1,0 +1,45 @@
+#nullable enable
+using UnityEngine.UIElements;
+
+namespace Velvet
+{
+    // What React's commit puts into a container with one placement, as the walk that expanded it stood: a component, or a
+    // Fragment, a Provider or a Suspense with what it holds. One the pass mounts or moves goes in whole, behind the turns of
+    // everything inside it. With Portal set, not a placement but where a Portal's children begin. A pass rents them as it
+    // records and takes them all back where it ends (ReconcilePass.ReleaseAnchors).
+    internal sealed class PlacementUnit
+    {
+        internal PlacementUnit? Outer;
+        internal VisualElement? Container;
+        // The component, or the one whose output a construct is part of.
+        internal ComponentFiber? Fiber;
+        // The row the walk reached last ahead of the unit; null where it had reached none.
+        internal VisualElement? Behind;
+        internal bool IsNew;
+        // Written where the walk places its rows (ChildElementPlacement).
+        internal bool IsMoved;
+        internal VisualElement? Portal;
+        // Whether Fiber rendered on its own, in no walk of its container, which leaves what stands around it to be found
+        // once every walk of the wave has run (TurnPlacements.Plan). No unit of its own.
+        internal bool IsRun;
+        internal bool IsConstruct;
+        // Among the rows the walk emitted.
+        internal int FirstRow;
+        internal int Rows;
+
+        internal void Reset()
+        {
+            Outer = null;
+            Container = null;
+            Fiber = null;
+            Behind = null;
+            IsNew = false;
+            IsMoved = false;
+            Portal = null;
+            IsRun = false;
+            IsConstruct = false;
+            FirstRow = 0;
+            Rows = 0;
+        }
+    }
+}

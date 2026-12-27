@@ -767,7 +767,7 @@ namespace Velvet
         private static void RecordOwnTurnEnd(ComponentFiber fiber)
         {
             if (fiber.Reconciler is { HasPendingWork: true }) return;
-            ChildListWrites.RecordTurnEnd(fiber, placed: !fiber.IsInlineMounted && fiber.Parent != null);
+            ChildListWrites.RecordTurnEnd(fiber);
         }
 
         // Commits the hook state a settled render staged, except where the render may be one nothing shows. Under a

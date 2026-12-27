@@ -45,8 +45,8 @@ namespace Velvet
             internal bool ViaHierarchy;
             // What a Presence or a Write runs.
             internal System.Action? Write;
-            // Whether a FiberEnd places its component's rows (ChildListWrites.RecordTurnEnd).
-            internal bool Placement;
+            // Where a FiberBegin, a FiberEnd or a RefDetach stands among what the commit places (TurnPlacements).
+            internal PlacementUnit? Unit;
         }
 
         internal readonly List<Op> Ops = new();
@@ -105,19 +105,15 @@ namespace Velvet
         // The containers an op was applied to ahead of its recorded place (ChildListWrites.WriteOutOfOrder), or whose ops
         // WaveOrder.Arrange reordered (ChildListWrites.NoteWriter).
         internal readonly HashSet<VisualElement> PlacedAhead = new();
-        // Read off the ops at an apply's first placement (ChildListWrites.EnsurePlanned): each placed component's
-        // inserts, and the rows whose inserts have yet to apply.
-        internal readonly Dictionary<ComponentFiber, List<int>> PlacementRows = new();
-        internal readonly HashSet<VisualElement> Waiting = new();
-        internal bool PlacementsPlanned;
-        // The index of the insert of each row that goes into a PortalStaging.
-        internal readonly Dictionary<VisualElement, int> StagedInserts = new();
+        internal TurnPlacements Turns { get; }
+
+        internal ReconcilePass() => Turns = new TurnPlacements(this);
+
         // Read off the ops at an apply's first placement turn (ChildListWrites.LastObserver).
         internal int? LastObserver;
         internal readonly Dictionary<VisualElement, PlacementAnchors> Anchors = new();
-        // The rows the teardown that is running has cleaned up, whose recorded removals follow it
-        // (ChildListWrites.RemoveTornDown), and the index of each row's removal, read off the ops where the first follows.
-        internal readonly List<VisualElement> TornDown = new();
+        // The index of each removed row's removal, read off the ops where the first follows its teardown
+        // (ChildListWrites.RemoveTornDown).
         internal Dictionary<VisualElement, int>? Removals;
         // The containers a Realign is recorded for.
         internal readonly HashSet<VisualElement> Realigned = new();
@@ -210,6 +206,42 @@ namespace Velvet
             return anchor;
         }
 
+        private readonly Stack<PlacementUnit> _freeUnits = new();
+        private readonly List<PlacementUnit> _unitsInUse = new();
+
+        // The unit the walk is in, null where it is in none the pass has met.
+        internal PlacementUnit? Around;
+
+        internal PlacementUnit RentUnit()
+        {
+            var unit = _freeUnits.Count > 0 ? _freeUnits.Pop() : new PlacementUnit();
+            _unitsInUse.Add(unit);
+            return unit;
+        }
+
+        internal List<PlacementUnit> Units => _unitsInUse;
+
+        // Marks a component rendered on its own, for its ops to find what stands around it.
+        internal void EnterRun(ComponentFiber fiber)
+        {
+            Around = null;
+            if (!Recording) return;
+            Around = RentUnit();
+            Around.Fiber = fiber;
+            Around.IsRun = true;
+        }
+
+        // Marks where a Portal's children begin, and returns the unit to put back where they end.
+        internal PlacementUnit? EnterPortal(VisualElement placeholder)
+        {
+            var around = Around;
+            if (!Recording) return around;
+            Around = RentUnit();
+            Around.Outer = around;
+            Around.Portal = placeholder;
+            return around;
+        }
+
         internal int AnchorsRented => _anchorsInUse.Count;
 
         internal HashSet<TurnAnchor> AnchorsRentedSince(int from) => new(_anchorsInUse.GetRange(from, _anchorsInUse.Count - from));
@@ -223,6 +255,13 @@ namespace Velvet
                 _freeAnchors.Push(anchor);
             }
             _anchorsInUse.Clear();
+            foreach (var unit in _unitsInUse)
+            {
+                unit.Reset();
+                _freeUnits.Push(unit);
+            }
+            _unitsInUse.Clear();
+            Around = null;
         }
 
         internal bool Recording;
@@ -253,6 +292,7 @@ namespace Velvet
         private readonly Dictionary<VisualElement, int> _at;
         // A Fenwick tree over the model positions, counting the rows in place.
         private readonly int[] _tree;
+        private readonly bool[] _marked;
         private int _inPlace;
         // How far the last search landed from its count.
         private int _skew;
@@ -266,11 +306,12 @@ namespace Velvet
             rows.CopyTo(_rows);
             _at = new Dictionary<VisualElement, int>(_rows.Length);
             _tree = new int[_rows.Length + 1];
+            _marked = new bool[_rows.Length];
             for (var i = 0; i < _rows.Length; i++)
             {
                 var row = _rows[i];
                 _at[row] = i;
-                if (ReferenceEquals(row.hierarchy.parent, container) && !waiting.Contains(row)) Mark(i);
+                if (ReferenceEquals(row.hierarchy.parent, container) && !waiting.Contains(row)) Mark(i, true);
             }
         }
 
@@ -281,7 +322,7 @@ namespace Velvet
             if (!_at.TryGetValue(child, out var position)) return end;
             var ahead = 0;
             for (var i = position + 1; i > 0; i -= i & -i) ahead += _tree[i];
-            if (ahead < _inPlace) return LiveIndexOf(_rows[PositionOf(ahead + 1)], ahead);
+            if (ahead < _inPlace) return LiveIndexOf(_rows[PlaceOfRank(ahead + 1)], ahead);
             return _tail.Count == 0 ? end : _container.hierarchy.IndexOf(_tail[0]);
         }
 
@@ -289,17 +330,27 @@ namespace Velvet
 
         internal void Placed(VisualElement child)
         {
-            if (_at.TryGetValue(child, out var position)) Mark(position);
+            if (_at.TryGetValue(child, out var position)) Mark(position, true);
         }
 
-        private void Mark(int position)
+        internal void Left(VisualElement child)
         {
-            _inPlace++;
-            for (var i = position + 1; i < _tree.Length; i += i & -i) _tree[i]++;
+            if (_at.TryGetValue(child, out var position)) Mark(position, false);
+        }
+
+        internal int PositionOf(VisualElement child) => _at.TryGetValue(child, out var position) ? position : -1;
+
+        private void Mark(int position, bool inPlace)
+        {
+            if (_marked[position] == inPlace) return;
+            _marked[position] = inPlace;
+            var by = inPlace ? 1 : -1;
+            _inPlace += by;
+            for (var i = position + 1; i < _tree.Length; i += i & -i) _tree[i] += by;
         }
 
         // The model position of the rank-th row in place.
-        private int PositionOf(int rank)
+        private int PlaceOfRank(int rank)
         {
             var at = 0;
             var step = 1;

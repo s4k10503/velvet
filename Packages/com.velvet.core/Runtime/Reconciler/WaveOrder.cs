@@ -103,7 +103,7 @@ namespace Velvet
             {
                 var begin = new ReconcilePass.Op
                 {
-                    Container = ahead.Container!, Anchor = ahead, Kind = ReconcilePass.OpKind.FiberBegin,
+                    Container = ahead.Container!, Anchor = ahead, Unit = ahead.Unit, Kind = ReconcilePass.OpKind.FiberBegin,
                 };
                 run.Ops.Add(new Placed { Op = begin, Recorded = i, Root = run.Root });
             }
@@ -215,22 +215,12 @@ namespace Velvet
         // A component rendered more than once in the wave ends its turn where the last of its renders does.
         private static void KeepLastTurnEnds(List<Placed> arranged)
         {
-            var ended = new Dictionary<ComponentFiber, int>();
+            var ended = new HashSet<ComponentFiber>();
             for (var i = arranged.Count - 1; i >= 0; i--)
             {
                 var placed = arranged[i];
                 if (placed.Op.Kind != ReconcilePass.OpKind.FiberEnd) continue;
-                if (!ended.TryGetValue(placed.Op.Fiber!, out var last))
-                {
-                    ended[placed.Op.Fiber!] = i;
-                    continue;
-                }
-                if (placed.Op.Placement)
-                {
-                    var kept = arranged[last];
-                    kept.Op.Placement = true;
-                    arranged[last] = kept;
-                }
+                if (ended.Add(placed.Op.Fiber!)) continue;
                 placed.Op = new ReconcilePass.Op { Kind = ReconcilePass.OpKind.Held };
                 arranged[i] = placed;
             }

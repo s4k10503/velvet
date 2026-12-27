@@ -149,6 +149,7 @@ namespace Velvet
             // within this call, and what the outer one mounts after that returns is still the outer one's.
             var enclosingPortal = _ctx.CurrentPortalPlaceholder;
             _ctx.CurrentPortalPlaceholder = placeholder;
+            var around = _ctx.Pass.EnterPortal(placeholder);
             var enclosingChildScope = _ctx.EnterPortalChildKeyScope(placeholder);
             _patcher.OpenPortalRange(ref patch);
             var detachedHost = DetachedHost.OfPlaceholder(placeholder, _ctx.FiberStack.Current);
@@ -166,6 +167,7 @@ namespace Velvet
                 _ctx.ComponentContextStack.ExitFrame(enclosingFrame);
                 _ctx.ExitPortalChildKeyScope(enclosingChildScope);
                 _ctx.CurrentPortalPlaceholder = enclosingPortal;
+                _ctx.Pass.Around = around;
                 _patcher.ClosePortalRange(ref patch, mounted);
             }
         }

@@ -531,17 +531,22 @@ namespace Velvet
         {
             private readonly ReconcilerContext _context;
             private readonly VisualElement? _enclosing;
+            private readonly PlacementUnit? _around;
 
             internal PortalScope(ReconcilerContext context, ComponentFiber fiber)
             {
                 _context = context;
                 _enclosing = context.CurrentPortalPlaceholder;
                 context.CurrentPortalPlaceholder = EnclosingPortalOf(fiber);
+                // A row its list renders in the list's own walk stays in what that walk is in.
+                _around = context.Pass.Around;
+                if (fiber.IsInlineMounted || _around == null) context.Pass.EnterRun(fiber);
             }
 
             public void Dispose()
             {
                 _context.CurrentPortalPlaceholder = _enclosing;
+                _context.Pass.Around = _around;
             }
         }
 
@@ -566,7 +571,7 @@ namespace Velvet
         }
 
         // The Portal whose children the fiber's rows are among: the fiber's stamp, or the nearest one up its chain.
-        private static VisualElement? EnclosingPortalOf(ComponentFiber fiber)
+        internal static VisualElement? EnclosingPortalOf(ComponentFiber? fiber)
         {
             for (var holder = fiber; holder != null; holder = holder.Parent)
             {

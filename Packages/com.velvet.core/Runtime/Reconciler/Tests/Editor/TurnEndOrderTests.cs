@@ -314,7 +314,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base runs a mount's insertion effects once the wave's writes have applied.
-        // Making ChildListWrites.PlaceRowsOf return at once reddens it: the effect then runs at the component's
+        // Making TurnPlacements.Take return at once reddens it: the effect then runs at the component's
         // turn, ahead of the insert that places its element, which React makes first where the component itself is what
         // its commit places: new under one that commit has taken, in an element the commit does not create.
         [Test]

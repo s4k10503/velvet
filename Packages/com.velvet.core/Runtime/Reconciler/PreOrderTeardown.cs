@@ -30,6 +30,9 @@ namespace Velvet
         {
             public ComponentFiber? Fiber;
             public VisualElement? Element;
+            // Set for the end of a deleted row, where the walk leaves it: the row, with its Portal's placeholder as Element
+            // where it is a Portal's.
+            public VisualElement? Left;
         }
 
         protected abstract void TakeDown(ComponentFiber fiber);
@@ -52,10 +55,13 @@ namespace Velvet
         protected void RunPlan()
         {
             var steps = Steps;
+            var last = steps.Count - 1;
+            while (last >= 0 && steps[last].Left != null) last--;
             for (var i = 0; i < steps.Count; i++)
             {
                 var step = steps[i];
-                if (step.Fiber != null) TakeDown(step.Fiber);
+                if (step.Left != null) Leave(step.Left, step.Element, observed: i < last);
+                else if (step.Fiber != null) TakeDown(step.Fiber);
                 else TakeDown(step.Element!);
             }
             ClearAndTrim(steps);
@@ -71,6 +77,12 @@ namespace Velvet
         {
             if (PlansTakeDowns) Steps.Add(new Step { Element = element });
             else TakeDown(element);
+        }
+
+        // What becomes of a deleted row once everything in it is taken down. portal is the placeholder of the Portal it is
+        // a row of, if it is one's, and observed says whether anything is left to take down behind it.
+        protected virtual void Leave(VisualElement row, VisualElement? portal, bool observed)
+        {
         }
 
         // Whether the walk goes on past what starts at the element it is visiting, into the element and below it.
@@ -225,7 +237,7 @@ namespace Velvet
             if (!Ctx.PortalState.TryGetValue(placeholder, out var portal)) return;
             if (portal.Target != null && PlansTakeDowns)
             {
-                VisitRowsBySlot(portal.Target, portal.SlotStart, portal.SlotLength);
+                VisitRowsBySlot(placeholder, portal.Target, portal.SlotStart, portal.SlotLength);
             }
             else if (portal.Target != null)
             {
@@ -248,11 +260,15 @@ namespace Velvet
         // A walk that plans its take-downs writes no child list while it walks, so it can read a Portal's rows by slot
         // where the target's whole list would cost every row of every Portal sharing the target, in a walk made for each
         // of them (DeletionCommit.TakeDownLeaving).
-        private void VisitRowsBySlot(VisualElement target, int start, int length)
+        private void VisitRowsBySlot(VisualElement placeholder, VisualElement target, int start, int length)
         {
             var rows = _spareRows.Count > 0 ? _spareRows.Pop() : new List<VisualElement?>();
             ChildListWrites.Rows(target, start, start + length, rows);
-            foreach (var row in rows) Visit(Ctx.ZLayerPlaceholders.TryGetValue(row!, out var real) ? real : row!);
+            foreach (var row in rows)
+            {
+                Visit(Ctx.ZLayerPlaceholders.TryGetValue(row!, out var real) ? real : row!);
+                Steps.Add(new Step { Left = row, Element = placeholder });
+            }
             rows.Clear();
             _spareRows.Push(rows);
         }

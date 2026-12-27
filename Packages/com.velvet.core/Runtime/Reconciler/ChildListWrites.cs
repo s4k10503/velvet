@@ -47,7 +47,7 @@ namespace Velvet
         private static ContainerRows? Peek(VisualElement container)
             => s_rows.TryGetValue(container, out var rows) ? rows : null;
 
-        private static ContainerRows Synced(VisualElement container, int readAt)
+        internal static ContainerRows Synced(VisualElement container, int readAt)
         {
             if (!s_rows.TryGetValue(container, out var rows))
             {
@@ -1035,7 +1035,7 @@ namespace Velvet
                     var op = pass.Ops[i];
                     try
                     {
-                        if (op.Kind != ReconcilePass.OpKind.FiberEnd && Observes(op)) PlaceRelocatedDue(pass, i);
+                        PlaceWhatIsAheadOf(pass, op, i, ref first);
                         ApplyOp(pass, op, i);
                     }
                     catch (Exception exception)
@@ -1099,15 +1099,11 @@ namespace Velvet
             pass.PendingParent.Clear();
             pass.Shifted.Clear();
             pass.PlacedAhead.Clear();
-            pass.PlacementRows.Clear();
-            pass.StagedInserts.Clear();
+            pass.Turns.Clear();
             pass.LastObserver = null;
-            pass.Waiting.Clear();
             pass.Anchors.Clear();
-            pass.TornDown.Clear();
             pass.Removals = null;
             pass.Realigned.Clear();
-            pass.PlacementsPlanned = false;
             foreach (var (container, marked) in pass.PendingContainers)
             {
                 if (s_rows.TryGetValue(container, out var rows)) rows.Pending = Math.Max(0, rows.Pending - marked);
@@ -1306,33 +1302,18 @@ namespace Velvet
             anchor.BeginIndex = pass.Ops.Count;
             pass.Ops.Add(new ReconcilePass.Op
             {
-                Container = container!, Anchor = anchor, Fiber = fiber, Kind = ReconcilePass.OpKind.FiberBegin,
+                Container = container!, Anchor = anchor, Fiber = fiber, Unit = pass.Around, Kind = ReconcilePass.OpKind.FiberBegin,
             });
             return anchor;
         }
 
-        private static bool IsNewWithItsParent(ComponentFiber fiber)
-            => fiber.Parent is { IsMountRoot: false } && !fiber.Parent.HasCommitted;
-
-        // React places the children of a new Portal, and the rows of a list that has them, each by itself; what else a
-        // new element or a new component holds goes in with it.
-        private static bool IsPlacedByItself(ComponentFiber fiber)
-        {
-            if (fiber.MountPoint is PortalStaging staging) return !ReferenceEquals(fiber.Parent?.MountPoint, staging);
-            return !IsNewWithItsParent(fiber) && (!fiber.IsInlineMounted || !IsCreatedByThePass(fiber.MountPoint));
-        }
-
         // Records where a fiber's turn ends among the ops, behind everything its walk recorded, for a pass whose wave runs
-        // turn ends to run its insertion effects and layout cleanups at (FiberEffects.RunTurnEnd). placed is where React's
-        // commit would place this component's output itself rather than inside a new ancestor's: its rows go in at this
-        // op, ahead of those effects (PlaceRowsOf).
-        internal static void RecordTurnEnd(ComponentFiber fiber, bool placed = false)
+        // turn ends to run its insertion effects and layout cleanups at (FiberEffects.RunTurnEnd).
+        internal static void RecordTurnEnd(ComponentFiber fiber)
         {
             if (s_current is not { Recording: true, Applying: false } pass) return;
-            placed = placed && !fiber.HasCommitted && IsPlacedByItself(fiber);
-            // A placement is recorded with nothing to run too: a later component's insertion effect runs with it in place.
-            if (!placed && !FiberEffects.HasTurnEndWork(fiber)) return;
-            pass.Ops.Add(new ReconcilePass.Op { Fiber = fiber, Kind = ReconcilePass.OpKind.FiberEnd, Placement = placed });
+            if (!FiberEffects.HasTurnEndWork(fiber)) return;
+            pass.Ops.Add(new ReconcilePass.Op { Fiber = fiber, Unit = pass.Around, Kind = ReconcilePass.OpKind.FiberEnd });
         }
 
         // Where a span of the walk whose turn ends HoldTurnEndsSince may take back starts.
@@ -1355,7 +1336,7 @@ namespace Velvet
         internal static void RecordRefDetach(VisualElement element, ComponentFiber owner)
         {
             if (s_current is not { Recording: true, Applying: false } pass) return;
-            pass.Ops.Add(new ReconcilePass.Op { Child = element, Fiber = owner, Kind = ReconcilePass.OpKind.RefDetach });
+            pass.Ops.Add(new ReconcilePass.Op { Child = element, Fiber = owner, Unit = pass.Around, Kind = ReconcilePass.OpKind.RefDetach });
         }
 
         // Queues a teardown to run at its turn: where the anchor's op applies, after the teardowns attached to it
@@ -1392,6 +1373,7 @@ namespace Velvet
             {
                 ahead = pass.RentAnchor();
                 ahead.Container = container;
+                ahead.Unit = pass.Around;
                 ahead.Next = op.Ahead;
                 op.Ahead = ahead;
                 pass.Ops[(int)at] = op;
@@ -1411,7 +1393,9 @@ namespace Velvet
         {
             try
             {
-                ApplyAnchor(pass, ahead, at);
+                if (pass.RunsTurnEnds) pass.Turns.PlaceAheadOf(ahead.Container!, ahead.Unit, ref first);
+                PlaceRelocatedDue(pass, at);
+                ApplyAnchor(ahead);
             }
             catch (Exception exception)
             {
@@ -1423,7 +1407,7 @@ namespace Velvet
         }
 
         // Runs what was attached to the anchor, each of them whether the one before it threw.
-        private static void ApplyAnchor(ReconcilePass pass, TurnAnchor anchor, int at)
+        private static void ApplyAnchor(TurnAnchor anchor)
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
             for (var i = 0; i < anchor.Teardowns.Count; i++)
@@ -1436,7 +1420,6 @@ namespace Velvet
                 {
                     first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                 }
-                RemoveTornDown(pass, at, ref first);
             }
             first?.Throw();
         }
@@ -1445,26 +1428,17 @@ namespace Velvet
         {
             if (op.Kind == ReconcilePass.OpKind.Teardown)
             {
-                System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
-                try
-                {
-                    op.Teardown!.Teardown();
-                }
-                finally
-                {
-                    RemoveTornDown(pass, at, ref first);
-                }
-                first?.Throw();
+                op.Teardown!.Teardown();
                 return;
             }
             if (op.Kind == ReconcilePass.OpKind.FiberBegin)
             {
-                ApplyAnchor(pass, op.Anchor!, at);
+                ApplyAnchor(op.Anchor!);
                 return;
             }
             if (op.Kind == ReconcilePass.OpKind.FiberEnd)
             {
-                if (pass.RunsTurnEnds) EndTurn(pass, op, at);
+                if (pass.RunsTurnEnds) FiberEffects.RunTurnEnd(op.Fiber!);
                 return;
             }
             if (op.Kind == ReconcilePass.OpKind.PortalEnd)
@@ -1510,14 +1484,8 @@ namespace Velvet
                 ChildLayoutOrder.RebuildInLiveOrder(op.Container);
             }
             var insert = op.Kind == ReconcilePass.OpKind.Insert;
-            PlacementAnchors? anchors = null;
             var index = op.Index;
-            if (insert && pass.PlacedAhead.Contains(op.Container))
-            {
-                EnsurePlanned(pass);
-                anchors = AnchorsFor(pass, op.Container);
-                index = anchors.IndexFor(op.Child);
-            }
+            if (insert && pass.PlacedAhead.Contains(op.Container)) index = AnchorsFor(pass, op.Container).IndexFor(op.Child);
             s_open++;
             s_flight.Add(op.Container);
             s_writing.Add(new(op.Child, op.Child.hierarchy.parent, insert ? op.Container : null));
@@ -1534,34 +1502,34 @@ namespace Velvet
                 s_flight.RemoveAt(s_flight.Count - 1);
                 s_open--;
             }
-            if (!insert) return;
-            pass.Waiting.Remove(op.Child);
+            pass.Anchors.TryGetValue(op.Container, out var anchors);
+            if (!insert)
+            {
+                if (op.Child != null) anchors?.Left(op.Child);
+                return;
+            }
+            pass.Turns.Unplaced.Remove(op.Child);
             anchors?.Placed(op.Child);
             ForgetRemovalThrew(op.Child);
         }
 
-        private static PlacementAnchors AnchorsFor(ReconcilePass pass, VisualElement container)
+        internal static PlacementAnchors AnchorsFor(ReconcilePass pass, VisualElement container)
         {
             if (!pass.Anchors.TryGetValue(container, out var anchors))
             {
-                anchors = new PlacementAnchors(container, Synced(container, -1), pass.Waiting);
+                pass.Turns.Plan();
+                anchors = new PlacementAnchors(container, Synced(container, -1), pass.Turns.Unplaced);
                 pass.Anchors[container] = anchors;
             }
             return anchors;
         }
 
-        private static void EndTurn(ReconcilePass pass, ReconcilePass.Op end, int at)
+        private static void PlaceWhatIsAheadOf(ReconcilePass pass, in ReconcilePass.Op op, int at,
+            ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
         {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
-            // A boundary's catch earlier in this apply can have unmounted the component, leaving it no mount point.
-            if (end.Placement && end.Fiber!.IsMounted && at <= LastObserver(pass))
-            {
-                PlaceRowsOf(pass, end.Fiber!, ref first);
-                if (end.Fiber.MountPoint is PortalStaging) end.Fiber.Reconciler!.Context.Root!.PlaceAtTheTurnOf(end.Fiber);
-            }
-            if (Observes(end)) PlaceRelocatedDue(pass, at);
-            FiberEffects.RunTurnEnd(end.Fiber!);
-            first?.Throw();
+            if (!Observes(op)) return;
+            if (pass.RunsTurnEnds) pass.Turns.PlaceAheadOf(op, ref first);
+            PlaceRelocatedDue(pass, at);
         }
 
         // Puts the z-* elements the ops ahead of this one placed the placeholders of into their parents.
@@ -1588,23 +1556,10 @@ namespace Velvet
                 || (op.Kind == ReconcilePass.OpKind.FiberBegin && op.Anchor!.Teardowns.Count > 0)
                 || op.Ahead != null;
 
-        // Applies, ahead of their places among the ops, the inserts of the rows the component's output put into its mount
-        // point, which the walk records where the container's walk ends.
-        private static void PlaceRowsOf(ReconcilePass pass, ComponentFiber placed,
-            ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
-        {
-            EnsurePlanned(pass);
-            if (!pass.PlacementRows.TryGetValue(placed, out var inserts)) return;
-            foreach (var i in inserts)
-            {
-                WriteOutOfOrder(pass, i, ref first);
-            }
-        }
-
         // Applies an op ahead of its place. Every later insert into the container then takes its place from the model
         // (PlacementAnchors) and every later removal by index from its element (LiveIndex), since the recorded indices
         // counted the ops in the order recorded.
-        private static void WriteOutOfOrder(ReconcilePass pass, int i,
+        internal static void WriteOutOfOrder(ReconcilePass pass, int i,
             ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
         {
             var meets = pass.Meets;
@@ -1635,7 +1590,7 @@ namespace Velvet
             WriteLive(pass, op);
         }
 
-        private static void HoldBack(ReconcilePass pass, int i)
+        internal static void HoldBack(ReconcilePass pass, int i)
         {
             var op = pass.Ops[i];
             op.Kind = ReconcilePass.OpKind.Held;
@@ -1652,44 +1607,6 @@ namespace Velvet
             pass.Shifted.Add(container);
         }
 
-        // Reads the ops once for every placement of the apply, so that a list of many placed rows stays linear.
-        private static void EnsurePlanned(ReconcilePass pass)
-        {
-            if (pass.PlacementsPlanned) return;
-            pass.PlacementsPlanned = true;
-            var placed = new HashSet<ComponentFiber>();
-            var listRows = new Dictionary<VisualElement, ComponentFiber>();
-            foreach (var op in pass.Ops)
-            {
-                if (op.Kind != ReconcilePass.OpKind.FiberEnd || !op.Placement) continue;
-                if (op.Fiber!.IsInlineMounted) placed.Add(op.Fiber);
-                else if (op.Fiber.MountPoint != null) listRows[op.Fiber.MountPoint] = op.Fiber;
-            }
-            for (var i = 0; i < pass.Ops.Count; i++)
-            {
-                var op = pass.Ops[i];
-                if (op.Kind != ReconcilePass.OpKind.Insert) continue;
-                if (i >= pass.ApplyingAt) pass.Waiting.Add(op.Child);
-                if (op.Container is PortalStaging) pass.StagedInserts[op.Child] = i;
-                if (listRows.TryGetValue(op.Child, out var listRow))
-                {
-                    pass.PlacementRows[listRow] = new List<int> { i };
-                    continue;
-                }
-                if (!pass.Owners.TryGetValue(op.Child, out var rendered)) continue;
-                for (ComponentFiber? f = rendered.Owner; f != null; f = f.Parent)
-                {
-                    if (!placed.Contains(f)) continue;
-                    if (f.IsMounted && ReferenceEquals(op.Container, ContentOf(f.MountPoint!)))
-                    {
-                        if (!pass.PlacementRows.TryGetValue(f, out var rows)) pass.PlacementRows[f] = rows = new List<int>();
-                        rows.Add(i);
-                    }
-                    break;
-                }
-            }
-        }
-
         // Makes what place writes into child lists at once where a pass is applying its ops, which would record it behind
         // them. Each write takes its place from the model, as WriteOutOfOrder's do. What one throws, the caller files where
         // the row belongs.
@@ -1700,7 +1617,7 @@ namespace Velvet
                 place();
                 return;
             }
-            EnsurePlanned(pass);
+            pass.Turns.Plan();
             var from = pass.Ops.Count;
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
             try
@@ -1733,9 +1650,7 @@ namespace Velvet
         internal static void PutIntoItsStaging(VisualElement row)
         {
             if (s_current is not { Applying: true } pass) return;
-            EnsurePlanned(pass);
-            if (!pass.StagedInserts.TryGetValue(row, out var i) || i < pass.ApplyingAt
-                || pass.Ops[i].Kind != ReconcilePass.OpKind.Insert) return;
+            if (pass.Turns.StagedInsertOf(row) is not { } i) return;
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
             WriteOutOfOrder(pass, i, ref first);
             first?.Throw();
@@ -1744,35 +1659,31 @@ namespace Velvet
         // A row put at the end of the model, as a Portal's and a relocated element are, keeps what the anchors read.
         private static void AnchorsTakeIn(ReconcilePass pass, VisualElement container, VisualElement child)
         {
-            pass.Waiting.Add(child);
+            pass.Turns.Unplaced.Add(child);
             if (!pass.Anchors.TryGetValue(container, out var anchors)) return;
             var rows = Synced(container, -1);
             if (ReferenceEquals(rows.ElementAt(rows.TotalCount - 1), child)) anchors.Appended(child);
-            else pass.Anchors.Remove(container);
+            else
+            {
+                pass.Anchors.Remove(container);
+                pass.Turns.NoteRenumbered(container);
+            }
         }
 
-        // The row a recorded teardown has just cleaned up.
-        internal static void TornDown(VisualElement row) => s_current?.TornDown.Add(row);
-
-        // React takes a deleted child out where it runs its cleanups, ahead of the turns behind them. Applies the recorded
-        // removals of the rows the teardown has cleaned up, in the order recorded, where one of those turns observes the
-        // tree; elsewhere they keep their places, at the indices recorded.
-        private static void RemoveTornDown(ReconcilePass pass, int at,
+        // React takes a deleted child out where it has run the child's cleanups, ahead of what runs behind them. Applies the
+        // recorded removal of a row a recorded teardown has cleaned up, where something the teardown has left to run, or a
+        // turn behind it, observes the tree, or where the caller asks for it; elsewhere the removal keeps its place, at the
+        // index recorded. Returns whether it did.
+        internal static bool RemoveTornDown(VisualElement row, bool atOnce,
             ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
         {
-            if (pass.TornDown.Count == 0) return;
-            if (at < LastObserver(pass))
-            {
-                pass.Removals ??= ReadRemovals(pass);
-                var due = new List<int>(pass.TornDown.Count);
-                foreach (var row in pass.TornDown)
-                {
-                    if (pass.Removals.TryGetValue(row, out var i) && i > at && pass.Ops[i].Kind != ReconcilePass.OpKind.Held) due.Add(i);
-                }
-                due.Sort();
-                foreach (var i in due) WriteOutOfOrder(pass, i, ref first);
-            }
-            pass.TornDown.Clear();
+            if (s_current is not { Applying: true } pass) return false;
+            if (!atOnce && pass.ApplyingAt >= LastObserver(pass)) return false;
+            pass.Removals ??= ReadRemovals(pass);
+            if (!pass.Removals.TryGetValue(row, out var i) || i <= pass.ApplyingAt
+                || pass.Ops[i].Kind == ReconcilePass.OpKind.Held) return false;
+            WriteOutOfOrder(pass, i, ref first);
+            return true;
         }
 
         private static Dictionary<VisualElement, int> ReadRemovals(ReconcilePass pass)

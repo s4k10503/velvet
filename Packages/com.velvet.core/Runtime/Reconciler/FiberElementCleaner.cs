@@ -64,7 +64,7 @@ namespace Velvet
                 var discarded = _cleaner.IsDiscardedAfterCleanup(_row, _poolable) ? _row : null;
                 _cleaner.CleanupElement(_row, _row.panel, discarded, _plan);
                 _cleaner.ReturnOccupantToPool(_row, _poolable);
-                ChildListWrites.TornDown(_row);
+                _cleaner.TakeOutTornDown(_row, observedWithin: false);
             }
         }
 
@@ -96,8 +96,23 @@ namespace Velvet
             {
                 using var tearingDown = ChildListWrites.TearingDown();
                 _cleaner.CleanupElement(_row);
-                ChildListWrites.TornDown(_row);
+                _cleaner.TakeOutTornDown(_row, observedWithin: false);
             }
+        }
+
+        // Takes a row a recorded teardown has cleaned up out ahead of the pass's other writes where React's commit would
+        // (ChildListWrites.RemoveTornDown), and with it the relocated elements its cleanup retired, which hold no row of
+        // their own. Where any element is relocated that is each row at its turn: the relocated ones leave here, and a row
+        // whose removal kept its place would leave behind them.
+        internal void TakeOutTornDown(VisualElement row, bool observedWithin)
+        {
+            ExceptionDispatchInfo? first = null;
+            var ordered = observedWithin || _ctx.PendingZLayerDeadReals.Count > 0 || _ctx.ZLayerPlaceholders.Count > 0;
+            if (ChildListWrites.RemoveTornDown(row, ordered, ref first))
+            {
+                ReleaseRetiredZLayerReals(static (cleaner, real, poolable) => cleaner.ReturnOccupantToPool(real, poolable), ref first);
+            }
+            first?.Throw();
         }
 
         // Marked where the deletion is decided, so no render queued behind it runs a fiber that is leaving.
@@ -866,6 +881,7 @@ namespace Velvet
             ReleaseBridgeIfLastPortalOn(detached.Target);
             foreach (var child in detached.Rows)
             {
+                if (plan.CleanedRows.Contains(child)) continue;
                 var poolable = plan.PoolableOf(child) ?? PoolableOccupantOf(child);
                 CleanupElement(child, child.panel, discardedRoot: null, plan);
                 ReturnOccupantToPool(child, poolable);
@@ -976,12 +992,21 @@ namespace Velvet
             ReturnOccupantToPool(real, poolable);
         }
 
-        // Removes and pools the relocated elements CleanupZLayerPlaceholder left standing. Runs from Reconciler.FinishPass,
-        // where no diff holds a physical index into their parents. A removal that throws does not stop the ones behind
+        // Removes and pools the relocated elements CleanupZLayerPlaceholder left standing. Runs where the row that held them
+        // is taken out ahead of its place (TakeOutTornDown), and for the others from Reconciler.FinishPass, where no diff
+        // holds a physical index into their parents. A removal that throws does not stop the ones behind
         // it; its failure is filed under the component whose output held the row that retired the element
         // (ChildListWrites.FileUnderTheOwner), or under the run that retired it where no reconcile named one
         // (ChildListWrites.FileUnderTheRun), and the first one nothing files is rethrown once every removal has run.
         internal void ReleaseRetiredZLayerReals()
+        {
+            ExceptionDispatchInfo? first = null;
+            ReleaseRetiredZLayerReals(static (cleaner, real, poolable) => cleaner.ReturnOccupantNow(real, poolable), ref first);
+            first?.Throw();
+        }
+
+        private void ReleaseRetiredZLayerReals(
+            Action<FiberElementCleaner, VisualElement, VisualElement> release, ref ExceptionDispatchInfo? first)
         {
             if (_ctx.PendingZLayerDeadReals.Count == 0)
             {
@@ -989,7 +1014,6 @@ namespace Velvet
             }
             var retired = _ctx.PendingZLayerDeadReals.ToArray();
             _ctx.PendingZLayerDeadReals.Clear();
-            ExceptionDispatchInfo? first = null;
             foreach (var (real, poolable, root, owner) in retired)
             {
                 FiberZLayerCoordinator.ForgetRetired(real);
@@ -999,7 +1023,7 @@ namespace Velvet
                 if (ChildListWrites.RemovalThrewAbove(real) && DetachBegan(real)) continue;
                 try
                 {
-                    ChildListWrites.RemoveFromHierarchy(real);
+                    ChildListWrites.AtOnce(() => ChildListWrites.RemoveFromHierarchy(real));
                 }
                 catch (Exception exception)
                 {
@@ -1008,9 +1032,8 @@ namespace Velvet
                         : ChildListWrites.FileUnderTheRun(_ctx.Pass, root, null, exception);
                     if (!filed) first ??= ExceptionDispatchInfo.Capture(exception);
                 }
-                ReturnOccupantNow(real, poolable);
+                release(this, real, poolable);
             }
-            first?.Throw();
         }
 
         // Read off the flag UI Toolkit sets on an element before it sends the element's DetachFromPanelEvent and clears
