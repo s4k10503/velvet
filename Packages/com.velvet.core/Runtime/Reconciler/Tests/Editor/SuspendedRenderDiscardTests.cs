@@ -32,7 +32,7 @@ namespace Velvet.Tests
             "_hooksAtSegment",
             // Made on the first use and empty, or staged for a commit that a later render stages again.
             "Lanes", "_childReconciler", "_factory", "_patcher", "_patchWalk", "_cleaner", "_parentToInlineFibers",
-            "_pool", "NextDeps", "NextValue", "NextCallback", "NextFactory",
+            "_pool", "_skewDriver", "NextDeps", "NextValue", "NextCallback", "NextFactory",
         };
 
         private static VelvetTaskCompletionSource<int> s_source;

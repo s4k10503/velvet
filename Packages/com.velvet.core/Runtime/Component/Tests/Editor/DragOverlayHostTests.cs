@@ -64,7 +64,7 @@ namespace Velvet.Tests
             return V.Fragment(
                 V.DragOverlay(key: "overlay", children: step == 2
                     ? System.Array.Empty<VNode>()
-                    : new VNode[] { V.Label($"ghost {step}", name: "ghost", key: "ghost") }),
+                    : new VNode[] { V.Label(text: $"ghost {step}", name: "ghost", key: "ghost") }),
                 step == 1 ? V.Component(NeverRender, key: "never") : null);
         }
 

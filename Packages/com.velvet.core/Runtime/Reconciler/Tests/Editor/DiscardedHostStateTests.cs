@@ -153,8 +153,8 @@ namespace Velvet.Tests
         public void Given_APortalWhoseIdNamesAnotherElementNow_When_TheRenderThatMovesItIsGivenUp_Then_ThatElementCarriesNoBridge()
         {
             // Arrange
-            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             LogAssert.Expect(LogType.Warning, new Regex("already registered"));
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
             FiberPortalRegistry.Register("moving", s_target);
             s_scene = static _ => V.Portal("moving", Rows(1));
             s_readsAt = 1;
