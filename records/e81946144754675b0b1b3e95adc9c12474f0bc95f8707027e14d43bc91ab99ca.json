@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "0439634d6c7ead9a48b45da3da14481e239d66b32cd05db3abe8bdd0c0febecc",
+ "killers": [],
+ "measured_by": "52065841283",
+ "mutant": {
+  "after": ";",
+  "before": "_inner = null;",
+  "column": 12,
+  "line": 84,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/PanelStyleChanges.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
+ "verdict": "survived"
+}

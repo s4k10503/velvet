@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "beeb1d30db5109ea13422e267ef5c3714f93c3c1a4b62687d5378e7f99354800",
+ "killers": [],
+ "measured_by": "52065841283",
+ "mutant": {
+  "after": ";",
+  "before": "b.Clock = held.Running;",
+  "column": 12,
+  "line": 139,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleFilterTransitionDriver.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
+ "verdict": "survived"
+}

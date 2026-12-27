@@ -1,0 +1,25 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "26cb30bdf4a75393ce7177186090c74d9fe9b271ff8ebb1cf97eccb2347fa4d6",
+ "killers": [],
+ "measured_by": "52065841283",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 32,
+  "line": 942,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleAnimationScheduler.cs",
+  "shadowed": [
+   "clause removed",
+   "equality",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
+ "verdict": "survived"
+}

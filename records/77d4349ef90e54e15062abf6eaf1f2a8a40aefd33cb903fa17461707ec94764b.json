@@ -1,11 +1,11 @@
 {
- "detail": "EditMode: 1 failed among the 72 case(s) that ran the site: Given_AClassicAnchorFadedOutWhileItsRemovalIsStillHeld_When_ItsKeyIsReAdded_Then_ItComesBack",
+ "detail": "EditMode: 1 failed among the 75 case(s) that ran the site: Given_AClassicAnchorFadedOutWhileItsRemovalIsStillHeld_When_ItsKeyIsReAdded_Then_ItComesBack",
  "file": "2852c0d44f78943112b3b48bf160bfa21c1e7f9fee85da7f7c7e832e0448221e",
  "killers": [
   {
    "case": "Velvet.Tests.MotionEnterStartFrameTests.Given_AClassicAnchorFadedOutWhileItsRemovalIsStillHeld_When_ItsKeyIsReAdded_Then_ItComesBack",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionEnterStartFrameTests.cs": "2d80240af3588cb73e524e597b0fb2f26a91f4ea031af0586eedf06ee9214056",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionEnterStartFrameTests.cs": "498602a6336c38d3dc5cce2d98a58cbc169ed5f7580f3d2406b3bce1d1aac27f",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -16,7 +16,7 @@
    }
   }
  ],
- "measured_by": "51986694012",
+ "measured_by": "52065841283",
  "mutant": {
   "after": ";",
   "before": "if (completed) RestoreAfterCompletedPresenceExit(anchor, motionElement, motion);",
@@ -30,6 +30,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "8efa88026b7f06d49014e73565ab69abe5ce2b1e692eec0673ef36334fe0252f",
+ "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
  "verdict": "killed"
 }

@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "33a828ce7a66bdf4580a65658b5bc95a63d77a4cb0d3b1f4b00d256faa8a4691",
+ "killers": [],
+ "measured_by": "52065841283",
+ "mutant": {
+  "after": ";",
+  "before": "set.ReversingStart.SetValue(style, set.End.GetValue(style));",
+  "column": 16,
+  "line": 201,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleTransitionInterpolation.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
+ "verdict": "survived"
+}

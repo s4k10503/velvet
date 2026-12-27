@@ -1,0 +1,43 @@
+{
+ "detail": "EditMode: 2 failed among the 706 case(s) that ran the site: Given_ABaseTranslateOfTheUnitAClassDeclares_When_AMotionEntersAlongTheOtherAxis_Then_TheBaseAxisStaysAtThatClasssValue, Given_ALabelThatRestedUnderAnotherUnit_When_ItIsRentedAgainAndEntersUnderAClasssUnit_Then_ItTravelsToThatClasssValue",
+ "file": "9b8f91c56219b47cff1272282e68b918d5643b5b362caf8e3e3624fdef91b953",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MotionThemeSpacingTests.Given_ABaseTranslateOfTheUnitAClassDeclares_When_AMotionEntersAlongTheOtherAxis_Then_TheBaseAxisStaysAtThatClasssValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionThemeSpacingTests.cs": "fbbd94a9487ad4adbc65de0b34803f34491ae7cfb259d8f4d84f07f5923e75f9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MotionThemeSpacingTests.Given_ALabelThatRestedUnderAnotherUnit_When_ItIsRentedAgainAndEntersUnderAClasssUnit_Then_ItTravelsToThatClasssValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionThemeSpacingTests.cs": "fbbd94a9487ad4adbc65de0b34803f34491ae7cfb259d8f4d84f07f5923e75f9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52065841283",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 73,
+  "line": 46,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/MotionSlotContext.cs",
+  "shadowed": [
+   "line removed",
+   "literal"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
+ "verdict": "killed"
+}

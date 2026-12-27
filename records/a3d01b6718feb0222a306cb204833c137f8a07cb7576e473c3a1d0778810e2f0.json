@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "99b9180ace98661054e287a9ad1e3666e9ba45bc50b2b0e7252d76fddbef8d9e",
+ "killers": [],
+ "measured_by": "52065841283",
+ "mutant": {
+  "after": ";",
+  "before": "patch.HostsChildVariant = StyleChildVariantClass.HasChildVariantClass(newNode.ClassNames);",
+  "column": 16,
+  "line": 249,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
+ "verdict": "survived"
+}

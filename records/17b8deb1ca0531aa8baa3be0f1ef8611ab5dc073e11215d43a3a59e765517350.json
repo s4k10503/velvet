@@ -1,11 +1,11 @@
 {
- "detail": "EditMode: 24 failed among the 24 case(s) that ran the site: Given_ABlackeningMostOfTheWay_When_TheClassIsRemoved_Then_TheReversalIsShortened, Given_ABoldingFourFifthsIn_When_ItIsReversed_Then_ItIsNormalOnceTheWeightReachedFallsUnderSixHundred, Given_ABoldingHalfWay_When_SemiboldReplacesBold_Then_PastTheFirstEndItIsStillNotEmboldened",
+ "detail": "EditMode: 11 failed among the 38 case(s) that ran the site: Given_AChildQuickerThanItsParent_When_HalfItsDurationHasPassed_Then_ItIsHalfWay(font-size), Given_AChildQuickerThanItsParent_When_HalfItsDurationHasPassed_Then_ItIsHalfWay(letter-spacing), Given_AChildQuickerThanItsParent_When_HalfItsDurationHasPassed_Then_ItIsHalfWay(word-spacing)",
  "file": "7c3c81f34d740c91d7b132fc202dcf06f7f8002ee2e4b6bf48face4ae5317a7f",
  "killers": [
   {
-   "case": "Velvet.Tests.TransitionFontPanelTests.Given_ABlackeningMostOfTheWay_When_TheClassIsRemoved_Then_TheReversalIsShortened",
+   "case": "Velvet.Tests.InheritedTransitionPanelTests.Given_AChildQuickerThanItsParent_When_HalfItsDurationHasPassed_Then_ItIsHalfWay(-unity-paragraph-spacing)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionFontPanelTests.cs": "8fea968f6979f5147a3a2580bb4f624a9d5c3e68a784ecb2f2952d7f18ab2600",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedTransitionPanelTests.cs": "6de871f5595d36ba0d82e902bbd87387a477efb5c44899439df1000a20a71552",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
     "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
@@ -13,9 +13,9 @@
    }
   },
   {
-   "case": "Velvet.Tests.TransitionFontPanelTests.Given_ABoldToMediumRun_When_TheClassGoesAsTheDurationShortens_Then_TheNewDurationTimesIt",
+   "case": "Velvet.Tests.InheritedTransitionPanelTests.Given_AChildQuickerThanItsParent_When_HalfItsDurationHasPassed_Then_ItIsHalfWay(-unity-text-outline-color)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionFontPanelTests.cs": "8fea968f6979f5147a3a2580bb4f624a9d5c3e68a784ecb2f2952d7f18ab2600",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedTransitionPanelTests.cs": "6de871f5595d36ba0d82e902bbd87387a477efb5c44899439df1000a20a71552",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
     "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
@@ -23,9 +23,9 @@
    }
   },
   {
-   "case": "Velvet.Tests.TransitionFontPanelTests.Given_ABoldToMediumRun_When_TheClassIsRemoved_Then_ItHeadsForNormalFromTheWeightReached",
+   "case": "Velvet.Tests.InheritedTransitionPanelTests.Given_AChildQuickerThanItsParent_When_HalfItsDurationHasPassed_Then_ItIsHalfWay(-unity-text-outline-width)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionFontPanelTests.cs": "8fea968f6979f5147a3a2580bb4f624a9d5c3e68a784ecb2f2952d7f18ab2600",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedTransitionPanelTests.cs": "6de871f5595d36ba0d82e902bbd87387a477efb5c44899439df1000a20a71552",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
     "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
@@ -33,9 +33,9 @@
    }
   },
   {
-   "case": "Velvet.Tests.TransitionFontPanelTests.Given_ABoldingFourFifthsIn_When_ItIsReversed_Then_ItIsNormalOnceTheWeightReachedFallsUnderSixHundred",
+   "case": "Velvet.Tests.InheritedTransitionPanelTests.Given_AChildQuickerThanItsParent_When_HalfItsDurationHasPassed_Then_ItIsHalfWay(font-size)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionFontPanelTests.cs": "8fea968f6979f5147a3a2580bb4f624a9d5c3e68a784ecb2f2952d7f18ab2600",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedTransitionPanelTests.cs": "6de871f5595d36ba0d82e902bbd87387a477efb5c44899439df1000a20a71552",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
     "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
@@ -43,9 +43,9 @@
    }
   },
   {
-   "case": "Velvet.Tests.TransitionFontPanelTests.Given_ABoldingHalfWay_When_SemiboldReplacesBold_Then_PastTheFirstEndItIsStillNotEmboldened",
+   "case": "Velvet.Tests.InheritedTransitionPanelTests.Given_AChildQuickerThanItsParent_When_HalfItsDurationHasPassed_Then_ItIsHalfWay(letter-spacing)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionFontPanelTests.cs": "8fea968f6979f5147a3a2580bb4f624a9d5c3e68a784ecb2f2952d7f18ab2600",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedTransitionPanelTests.cs": "6de871f5595d36ba0d82e902bbd87387a477efb5c44899439df1000a20a71552",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
     "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
@@ -53,9 +53,9 @@
    }
   },
   {
-   "case": "Velvet.Tests.TransitionFontPanelTests.Given_AChildsOwnBoldingOfAnInheritedFont_When_SemiboldReplacesBold_Then_TheChildFollows",
+   "case": "Velvet.Tests.InheritedTransitionPanelTests.Given_AChildQuickerThanItsParent_When_HalfItsDurationHasPassed_Then_ItIsHalfWay(word-spacing)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionFontPanelTests.cs": "8fea968f6979f5147a3a2580bb4f624a9d5c3e68a784ecb2f2952d7f18ab2600",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedTransitionPanelTests.cs": "6de871f5595d36ba0d82e902bbd87387a477efb5c44899439df1000a20a71552",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
     "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
@@ -63,9 +63,9 @@
    }
   },
   {
-   "case": "Velvet.Tests.TransitionFontPanelTests.Given_AContainerTransitioningAll_When_ItsFamilyChanges_Then_ItsChildShowsTheNewFaceInTheFirstFrame",
+   "case": "Velvet.Tests.InheritedTransitionPanelTests.Given_AChildQuickerThanItsParent_When_HalfItsDurationHasPassed_Then_ItsTextShadowIsHalfWay",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionFontPanelTests.cs": "8fea968f6979f5147a3a2580bb4f624a9d5c3e68a784ecb2f2952d7f18ab2600",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedTransitionPanelTests.cs": "6de871f5595d36ba0d82e902bbd87387a477efb5c44899439df1000a20a71552",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
     "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
@@ -73,9 +73,9 @@
    }
   },
   {
-   "case": "Velvet.Tests.TransitionFontPanelTests.Given_ADiscreteFamilyChangeWaiting_When_OnlyTheWeightIsReplaced_Then_TheFamilyFlipsWhenItWouldHave",
+   "case": "Velvet.Tests.InheritedTransitionPanelTests.Given_AChildQuickerThanItsParent_When_TheParentTurnsBold_Then_TheChildIsBoldBeforeItsParent",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionFontPanelTests.cs": "8fea968f6979f5147a3a2580bb4f624a9d5c3e68a784ecb2f2952d7f18ab2600",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedTransitionPanelTests.cs": "6de871f5595d36ba0d82e902bbd87387a477efb5c44899439df1000a20a71552",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
     "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
@@ -83,9 +83,9 @@
    }
   },
   {
-   "case": "Velvet.Tests.TransitionFontPanelTests.Given_ADiscreteFamilyRunAndALaterItalic_When_TransitionDiscreteIsTakenOff_Then_TheFamilyRunGoesOn",
+   "case": "Velvet.Tests.InheritedTransitionPanelTests.Given_AChildSlowerThanAParentGoingBackToTheInitialSpacing_When_TheParentsRunIsOver_Then_ItRunsOn",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionFontPanelTests.cs": "8fea968f6979f5147a3a2580bb4f624a9d5c3e68a784ecb2f2952d7f18ab2600",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedTransitionPanelTests.cs": "6de871f5595d36ba0d82e902bbd87387a477efb5c44899439df1000a20a71552",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
     "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
@@ -93,9 +93,9 @@
    }
   },
   {
-   "case": "Velvet.Tests.TransitionFontPanelTests.Given_AFamilyOfOneFace_When_NormalBecomesBold_Then_ItIsNotEmboldenedShortOfSixHundred",
+   "case": "Velvet.Tests.InheritedTransitionPanelTests.Given_AFontClassWritingTheWeightTheRunHolds_When_TheRunIsOver_Then_TheClasssBoldStays",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionFontPanelTests.cs": "8fea968f6979f5147a3a2580bb4f624a9d5c3e68a784ecb2f2952d7f18ab2600",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedTransitionPanelTests.cs": "6de871f5595d36ba0d82e902bbd87387a477efb5c44899439df1000a20a71552",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
     "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
@@ -103,7 +103,7 @@
    }
   }
  ],
- "measured_by": "51412878998",
+ "measured_by": "52065841283",
  "mutant": {
   "after": "==",
   "before": "!=",
@@ -119,6 +119,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "badde36aa696c9a9d770257711fbf4711674534810f8d1fcf4ad329e8c5d6fe8",
+ "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
  "verdict": "killed"
 }

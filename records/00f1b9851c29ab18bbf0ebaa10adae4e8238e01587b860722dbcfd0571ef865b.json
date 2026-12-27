@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed in Velvet.Tests.Styling.Editor: Given_ARingedControllerEnterWhoseNegativeDelayFinishesIt_When_Started_Then_TheBandIsReleased(Bezier)",
+ "file": "26cb30bdf4a75393ce7177186090c74d9fe9b271ff8ebb1cf97eccb2347fa4d6",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MotionNegativeDelayTests.Given_ARingedControllerEnterWhoseNegativeDelayFinishesIt_When_Started_Then_TheBandIsReleased(Bezier)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionNegativeDelayTests.cs": "988a989210ff757309bd5f76e0dc9ca8a9a50b7bdccb76342bc9b19879e190c6",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "52065841283",
+ "mutant": {
+  "after": ";",
+  "before": "RingCoFadeCoordinator.BindRing(element, pending, RingStartOf(in play));",
+  "column": 12,
+  "line": 1611,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleAnimationScheduler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
+ "verdict": "killed"
+}

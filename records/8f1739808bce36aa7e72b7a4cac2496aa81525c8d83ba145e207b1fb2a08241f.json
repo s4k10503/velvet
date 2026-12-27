@@ -1,11 +1,11 @@
 {
- "detail": "EditMode: 1 failed among the 112 case(s) that ran the site: Given_AClippedElementOnlyAnApplicationRuleTimes_When_ItsAlignSelfClassFirstChanges_Then_TheStylePassThatRestylesItsWrapperLandsTheNewValue",
+ "detail": "EditMode: 1 failed among the 114 case(s) that ran the site: Given_AReceiverAnApplicationPutInVelvetsPlace_When_ItsHandlerStopsTheRunEventOfAnInlineWrite_Then_TheNextAnimationUpdateLandsTheNewValue",
  "file": "9d7e6f472f19c2059d9590a7b0f9e1f044b322315130d0f51ac4ef9a28ed3ac4",
  "killers": [
   {
-   "case": "Velvet.Tests.TransitionDiscretePanelTests.Given_AClippedElementOnlyAnApplicationRuleTimes_When_ItsAlignSelfClassFirstChanges_Then_TheStylePassThatRestylesItsWrapperLandsTheNewValue",
+   "case": "Velvet.Tests.TransitionDiscretePanelTests.Given_AReceiverAnApplicationPutInVelvetsPlace_When_ItsHandlerStopsTheRunEventOfAnInlineWrite_Then_TheNextAnimationUpdateLandsTheNewValue",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionDiscretePanelTests.cs": "193c59bfc86d79bb53cdf562cf5360202b3dd81d8a8ab3377e5d8074509953cf",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionDiscretePanelTests.cs": "91d47cbb8067354d4b0dad21a8f87dd89c2b6c2bdab4a4ee1bee6f197d7bfada",
     "Packages/com.velvet.core/TestUtilities/CallbackRegistryProbe.cs": "4ac8fc3f649426af994aed9c0e339fad2aeaee821bb887625c427dbc49a63792",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
@@ -18,7 +18,7 @@
    }
   }
  ],
- "measured_by": "51986694012",
+ "measured_by": "52065841283",
  "mutant": {
   "after": ";",
   "before": "Declare(builder, StyleTransitionBehavior.WatchProperty);",
@@ -32,6 +32,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "8efa88026b7f06d49014e73565ab69abe5ce2b1e692eec0673ef36334fe0252f",
+ "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
  "verdict": "killed"
 }

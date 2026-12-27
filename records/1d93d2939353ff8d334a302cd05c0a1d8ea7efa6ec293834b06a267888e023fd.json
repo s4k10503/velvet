@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 1 failed: Given_ASpacingKeyAndNoUnit_When_TheInsetIsMounted_Then_TheLongerPrefixReadsTheDefaultScale",
+ "file": "6cd887750a0d54f93e6056b40e077e5ee50f994bdbf3c964ead3042ecc1a7e5c",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ThemeTokenPairTests.Given_ASpacingKeyAndNoUnit_When_TheInsetIsMounted_Then_TheLongerPrefixReadsTheDefaultScale",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/ThemeTokenPairTests.cs": "2182be53acf27cd53382dbf483f7d88b3f24e56f020fafcbe5f4d01abe024e15",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "52065841283",
+ "mutant": {
+  "after": ";",
+  "before": "longest ??= family.Prefix;",
+  "column": 16,
+  "line": 230,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleThemeClass.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
+ "verdict": "killed"
+}

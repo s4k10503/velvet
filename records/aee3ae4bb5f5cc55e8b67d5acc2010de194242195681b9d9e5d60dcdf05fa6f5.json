@@ -1,0 +1,25 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "e728c2ab787c989d72445b2869f1166d253008c320bc2f32eb0b267f478d100f",
+ "killers": [],
+ "measured_by": "52065841283",
+ "mutant": {
+  "after": "<=",
+  "before": "<",
+  "column": 46,
+  "line": 442,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleFontTransition.cs",
+  "shadowed": [
+   "clause removed",
+   "line removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
+ "verdict": "survived"
+}

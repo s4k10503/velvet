@@ -1,11 +1,11 @@
 {
- "detail": "EditMode: 2 failed among the 78 case(s) that ran the site: Given_APresetExitOnADrivenClock_When_ItStartsOnAHalfOpaqueElement_Then_ItDrawsWhatItShows, Given_APresetExitStaggeredOnAHalfOpaqueElement_When_HalfASecondPasses_Then_ItStillShowsHalfOpacity",
+ "detail": "EditMode: 2 failed among the 87 case(s) that ran the site: Given_APresetExitOnADrivenClock_When_ItStartsOnAHalfOpaqueElement_Then_ItDrawsWhatItShows, Given_APresetExitStaggeredOnAHalfOpaqueElement_When_HalfASecondPasses_Then_ItStillShowsHalfOpacity",
  "file": "3e24d0e0250935957d63e0c7b3a980ad34bf6936f8a2603c90afd882ed566973",
  "killers": [
   {
    "case": "Velvet.Tests.MotionEnterStartFrameTests.Given_APresetExitOnADrivenClock_When_ItStartsOnAHalfOpaqueElement_Then_ItDrawsWhatItShows",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionEnterStartFrameTests.cs": "2d80240af3588cb73e524e597b0fb2f26a91f4ea031af0586eedf06ee9214056",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionEnterStartFrameTests.cs": "498602a6336c38d3dc5cce2d98a58cbc169ed5f7580f3d2406b3bce1d1aac27f",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -18,7 +18,7 @@
   {
    "case": "Velvet.Tests.MotionEnterStartFrameTests.Given_APresetExitStaggeredOnAHalfOpaqueElement_When_HalfASecondPasses_Then_ItStillShowsHalfOpacity",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionEnterStartFrameTests.cs": "2d80240af3588cb73e524e597b0fb2f26a91f4ea031af0586eedf06ee9214056",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionEnterStartFrameTests.cs": "498602a6336c38d3dc5cce2d98a58cbc169ed5f7580f3d2406b3bce1d1aac27f",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -29,7 +29,7 @@
    }
   }
  ],
- "measured_by": "51986694012",
+ "measured_by": "52065841283",
  "mutant": {
   "after": "==",
   "before": "!=",
@@ -46,6 +46,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "8efa88026b7f06d49014e73565ab69abe5ce2b1e692eec0673ef36334fe0252f",
+ "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
  "verdict": "killed"
 }

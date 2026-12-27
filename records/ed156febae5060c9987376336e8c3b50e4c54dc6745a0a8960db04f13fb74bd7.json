@@ -1,8 +1,8 @@
 {
- "detail": "EditMode: the editor was killed at 1761s, 1.5 times the baseline's 1170s plus 5s, with no readable result",
+ "detail": "EditMode: the editor was killed at 1529s, 1.5 times the baseline's 1016s plus 5s, with no readable result",
  "file": "1fa38ff11f82a3be498148cbcdf8bd35366382df23885069b13f32a67f0bafde",
  "killers": [],
- "measured_by": "51986694012",
+ "measured_by": "52065841283",
  "mutant": {
   "after": ";",
   "before": "RunImperativeHandleSlot(fiber, slots[next++]);",
@@ -16,6 +16,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "8efa88026b7f06d49014e73565ab69abe5ce2b1e692eec0673ef36334fe0252f",
+ "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
  "verdict": "killed (timed out)"
 }
