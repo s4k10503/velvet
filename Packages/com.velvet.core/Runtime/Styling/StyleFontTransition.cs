@@ -351,13 +351,7 @@ namespace Velvet
             }
             var definition = IsDefinition(property);
             var slots = s_plans.GetValue(element, static _ => new Slots());
-            var own = definition ? slots.Definition : slots.Style;
-            var others = definition ? slots.Style : slots.Definition;
-            if (Of(own, running, definition))
-            {
-                return own;
-            }
-            var plan = Of(others, running, definition) ? others! : Make(element, slots, own, others, running, definition);
+            var plan = Planned(element, slots, running, definition);
             if (definition)
             {
                 slots.Definition = plan;
@@ -367,6 +361,28 @@ namespace Velvet
                 slots.Style = plan;
             }
             return plan;
+        }
+
+        // Whether the element's running transition of property is one PlanOf's plan lands, recording none.
+        internal static bool WouldLand(VisualElement element, StylePropertyName property)
+        {
+            if (StyleTransitionInterpolation.Running(element, property) is not { } running)
+            {
+                return false;
+            }
+            var definition = IsDefinition(property);
+            var slots = s_plans.TryGetValue(element, out var kept) ? kept : new Slots();
+            return Planned(element, slots, running, definition).Lands;
+        }
+
+        private static Plan Planned(VisualElement element, Slots slots,
+            (double Start, object? From, object? End, double Since) running, bool definition)
+        {
+            var own = definition ? slots.Definition : slots.Style;
+            var others = definition ? slots.Style : slots.Definition;
+            return Of(own, running, definition) ? own!
+                : Of(others, running, definition) ? others!
+                : Make(element, slots, own, others, running, definition);
         }
 
         private static bool Of(Plan? plan, (double Start, object? From, object? End, double Since) running,

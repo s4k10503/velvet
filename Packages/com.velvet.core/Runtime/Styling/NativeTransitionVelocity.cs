@@ -99,7 +99,7 @@ namespace Velvet
             return (to - from) * (easing(after) - easing(before)) / (after - before) / duration;
         }
 
-        private static Type ClosedValues(object values)
+        internal static Type ClosedValues(object values)
         {
             for (var type = values.GetType(); type != null; type = type.BaseType)
             {

@@ -356,6 +356,7 @@ namespace Velvet
         // .ResolveApplied always concatenates a fresh array) hits this path on every patch.
         internal void SyncClassDrivenStyling(VisualElement element, string[] oldClasses, string[] newClasses)
         {
+            using var batch = StyleTransitionBehavior.Batch();
             // A swap's onSwap gets here outside any pass, and only a scope tells a theme class from a plain one.
             using var themeScope = StyleThemeTokens.Use(_ctx);
             (oldClasses, newClasses) = (AsWritten(element, oldClasses), AsWritten(element, newClasses));
