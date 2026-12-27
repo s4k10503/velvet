@@ -162,6 +162,37 @@ namespace Velvet
             boundary.SuspenseRetry = rendersBody ? SuspenseRetry.WithRender : SuspenseRetry.WalkOnly;
         }
 
+        // An update below a Suspense showing its fallback has it render its children again in the update's own lane. A
+        // component no commit has shown is left to the render that mounts it.
+        private static void RetryTheSuspenseHiding(ComponentFiber fiber, FiberUpdatePriority priority)
+        {
+            if (!fiber.HasCommitted || SuspenseHiding(fiber) is not { IsDisposed: false, IsMounted: true } boundary) return;
+            var rendersBody = boundary.IsDirty && boundary.SuspenseRetry != SuspenseRetry.WalkOnly;
+            ScheduleRerender(boundary, priority);
+            boundary.SuspenseRetry = rendersBody ? SuspenseRetry.WithRender : SuspenseRetry.WalkOnly;
+        }
+
+        // The component whose Suspense shows its fallback in place of fiber, null where fiber is on screen or in a fallback.
+        //
+        // Every enclosing boundary, not the nearest: a Suspense is marked a boundary whenever it is
+        // expanded, whether or not it suspended, so a resolved one between the fiber and the
+        // boundary that did suspend is what a nearest-only reading stops at — and the mark it
+        // stops short of is the one an outer expansion wrote.
+        //
+        // No IsSuspenseBoundary test beside the lookup: only a fiber ExpandSuspenseInline marked
+        // as one is ever recorded as showing a fallback, in the same branch that marks it.
+        internal static ComponentFiber? SuspenseHiding(ComponentFiber fiber)
+        {
+            if (fiber.Reconciler?.Context is not { AnyBoundaryShowingFallback: true } context) return null;
+            var offscreen = fiber.IsOffscreen;
+            for (var f = fiber.Parent; f != null; f = f.Parent)
+            {
+                if (offscreen && context.IsBoundaryShowingFallback(f)) return f;
+                if (f.IsOffscreen) offscreen = true;
+            }
+            return null;
+        }
+
         // addOptimistic's own render is never a transition's: on the Transition lane it would wait out the
         // delayed tier, and enrol the optimistic component on the transition whose pending lifetime the value
         // exists to cover.
@@ -355,7 +386,11 @@ namespace Velvet
         internal static void ScheduleRerender(ComponentFiber fiber, FiberUpdatePriority priority)
         {
             // React's markRootUpdated: an update no render made has every suspended lane render again.
-            if (fiber.Reconciler?.Context is { WaveOpen: false } context) context.HeldUpdates.Release();
+            if (fiber.Reconciler?.Context is { WaveOpen: false } context)
+            {
+                context.HeldUpdates.Release();
+                RetryTheSuspenseHiding(fiber, priority);
+            }
             Enrol(fiber, priority);
         }
 
@@ -559,33 +594,12 @@ namespace Velvet
             }
 
             // Offscreen guard: a fiber inside a wrapper-less Suspense boundary that is currently showing its
-            // fallback must not flush independently where its host slot is occupied by the fallback, and a primary
-            // the boundary keeps hidden waits for the reveal with it. The boundary's
-            // own re-render (scheduled when the resource resolved) re-attempts the primary subtree and commits
-            // the reveal in one pass: a resolved resource schedules the boundary itself, not the
-            // suspended child. Leave IsDirty set so that re-render picks this fiber up via the expansion.
+            // fallback must not flush independently: a discarded primary's host slot is occupied by the fallback, and a
+            // primary the boundary keeps hidden is shown by the render of the boundary alone. That one, asked for by the
+            // update (RetryTheSuspenseHiding) or by the read that resolved, renders this fiber through its expansion,
+            // since IsDirty stays set. A visible fallback-subtree fiber carries no offscreen mark and flushes normally.
+            if (SuspenseHiding(fiber) != null) return;
             var context = fiber.Reconciler?.Context;
-            if (context is { AnyBoundaryShowingFallback: true })
-            {
-                // Defer only PRIMARY (offscreen) descendants — a discarded primary's slot is occupied by the
-                // fallback, so an independent flush would write into the fallback's range. A visible fallback-subtree
-                // fiber carries no offscreen mark and may flush normally (the fallback renders while the
-                // primary is offscreen).
-                //
-                // Every enclosing boundary, not the nearest: a Suspense is marked a boundary whenever it is
-                // expanded, whether or not it suspended, so a resolved one between the fiber and the
-                // boundary that did suspend is what a nearest-only reading stops at — and the mark it
-                // stops short of is the one an outer expansion wrote.
-                //
-                // No IsSuspenseBoundary test beside the lookup: only a fiber ExpandSuspenseInline marked
-                // as one is ever recorded as showing a fallback, in the same branch that marks it.
-                var offscreen = fiber.IsOffscreen;
-                for (var f = fiber.Parent; f != null; f = f.Parent)
-                {
-                    if (offscreen && context.IsBoundaryShowingFallback(f)) return;
-                    if (f.IsOffscreen) offscreen = true;
-                }
-            }
 
             // Detached-host guard: an inline-mounted fiber commits its body into a slot RANGE of a MountPoint it
             // shares with sibling fibers (the parent expansion owns the range; PreviousTree is the patch baseline

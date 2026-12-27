@@ -74,7 +74,25 @@ namespace Velvet
                 journal?.RecordLanes(fiber);
                 fiber.RequestRenderForContextHandler?.Invoke(fiber);
                 if (!pending) journal?.RecordContextMark(fiber);
+                RetryTheSuspenseHiding(fiber, root);
             });
+        }
+
+        // One the provider's own component renders, or one above it, is being rendered by the walk that reached the
+        // provider.
+        private static void RetryTheSuspenseHiding(ComponentFiber consumer, ComponentFiber provider)
+        {
+            if (consumer.Reconciler?.Context is not { } context || !consumer.HasCommitted) return;
+            if (FiberWorkLoop.SuspenseHiding(consumer) is not { } boundary) return;
+            for (var f = provider; f != null; f = f.Parent)
+            {
+                if (ReferenceEquals(f, boundary)) return;
+            }
+            var journal = context.Pass.Journal;
+            var pending = boundary.IsDirty && !journal.IsContextMarked(boundary);
+            journal.RecordLanes(boundary);
+            FiberWorkLoop.RequestSuspenseRetry(boundary);
+            if (!pending) journal.RecordContextMark(boundary);
         }
     }
 }
