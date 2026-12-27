@@ -574,6 +574,7 @@ namespace Velvet.Tests
         private const string UnderAShadow = "--shadow-*: initial; --text-lg--line-height: 60px; "
             + "--animate-latetest: kf-latetest 2s linear infinite;";
 
+        // GREEN_ON_BASE(characterization): the base leaves a gesture's shadow as it was and runs no pass for it.
         [TestCase(false)]
         [TestCase(true)]
         public void Given_ALitShadow_When_ASheetClearsItAndGivesTheElementsSizeALineHeight_Then_TheTextTakesTheLineHeight(bool blurs)
@@ -599,43 +600,54 @@ namespace Velvet.Tests
             Assert.That(lit == "drawn" ? RenderedTextProbe.Of(leaf) : "before: " + lit, Does.Contain("line-height=60px"));
         }
 
-        [TestCase("focus")]
-        [TestCase("dragging")]
-        [TestCase("over")]
-        [TestCase("active")]
-        public void Given_AShadowAGestureOrADragShows_When_ASheetClearsItAndDeclaresTheElementsAnimation_Then_TheElementPlaysIt(string channel)
+        // Whether what light returns plays its animate-latetest once a sheet that clears the shadow it shows declares it;
+        // null where it showed none.
+        private bool? PlaysUnderAShadow(Func<VisualElement> light)
         {
-            // Arrange
             VelvetKeyframes.Register("kf-latetest", new[] { new KeyframeStop(0.5f) { RotateDeg = 10f } });
             try
             {
-                VisualElement shown;
-                if (channel == "focus")
-                {
-                    _mounted = V.Mount(_window.rootVisualElement, V.Button(name: "leaf", className: "animate-latetest",
-                        whileFocusClass: "shadow-lg"));
-                    shown = _window.rootVisualElement.Q<Button>("leaf");
-                    shown.Focus();
-                    Settle();
-                }
-                else
-                {
-                    shown = DragOverTheSlot(channel, "shadow-lg", "animate-latetest");
-                }
+                var shown = light();
                 var lit = Shown(shown, "shadow");
-
-                // Act
                 Attach(UnderAShadow);
                 Settle();
-
-                // Assert
-                Assert.That(lit == "drawn" ? _mounted.Root.Reconciler.Context.AnimationBindings.ContainsKey(shown) : (bool?)null,
-                    Is.EqualTo((bool?)true));
+                return lit == "drawn" ? _mounted.Root.Reconciler.Context.AnimationBindings.ContainsKey(shown) : null;
             }
             finally
             {
                 VelvetKeyframes.Unregister("kf-latetest");
             }
+        }
+
+        [Test]
+        public void Given_AShadowAFocusShows_When_ASheetClearsItAndDeclaresTheElementsAnimation_Then_TheElementPlaysIt()
+        {
+            // Act
+            var plays = PlaysUnderAShadow(() =>
+            {
+                _mounted = V.Mount(_window.rootVisualElement, V.Button(name: "leaf", className: "animate-latetest",
+                    whileFocusClass: "shadow-lg"));
+                var leaf = _window.rootVisualElement.Q<Button>("leaf");
+                leaf.Focus();
+                Settle();
+                return leaf;
+            });
+
+            // Assert
+            Assert.That(plays, Is.EqualTo((bool?)true));
+        }
+
+        // GREEN_ON_BASE(characterization): the base leaves a drag's shadow as it was and runs no pass for it.
+        [TestCase("dragging")]
+        [TestCase("over")]
+        [TestCase("active")]
+        public void Given_AShadowADragShows_When_ASheetClearsItAndDeclaresTheElementsAnimation_Then_TheElementPlaysIt(string channel)
+        {
+            // Act
+            var plays = PlaysUnderAShadow(() => DragOverTheSlot(channel, "shadow-lg", "animate-latetest"));
+
+            // Assert
+            Assert.That(plays, Is.EqualTo((bool?)true));
         }
 
         private static StateUpdater<bool> s_setShown;
@@ -651,6 +663,7 @@ namespace Velvet.Tests
             });
         }
 
+        // GREEN_ON_BASE(characterization): the base's teardown takes a lit gesture's classes off too.
         [Test]
         public void Given_AGestureLitWhileItsMeaningMoved_When_TheElementUnmountsAndOneIsMountedAgain_Then_NothingOfItIsLeft()
         {
