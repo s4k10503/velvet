@@ -785,8 +785,7 @@ namespace Velvet
             ChildListWrites.MarkCreated(staging);
             _ctx.PortalState[placeholder] = new PortalSlotInfo(staging, 0, 0, targetId, _ctx.FiberStack.Current);
             _ctx.PendingHostPlaceholders.Add(placeholder);
-            _ctx.PendingPortalMounts.Enqueue((placeholder, null));
-            FiberWave.KeepBatchOrder(_ctx);
+            _ctx.PendingPortalMounts.Add((placeholder, null));
             using var host = _ctx.OpenChildVariantHost(_ctx.HostsChildVariant(target));
             try
             {
@@ -802,6 +801,7 @@ namespace Velvet
                 _cleaner.CleanupElement(placeholder);
                 throw;
             }
+            ChildListWrites.RecordPortalEnd(placeholder, _ctx.FiberStack.Current);
             return placeholder;
         }
 

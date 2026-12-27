@@ -145,7 +145,7 @@ namespace Velvet
 
             if (slotExists)
             {
-                _host.Remove(parent, occupants.Occupant(slot.Index)!);
+                _host.Remove(parent, occupants.Occupant(slot.Index)!, turn: occupants.TurnPlace);
             }
             var newElement = _factory.CreateElement(newNode);
             // ToPhysical clamps by construction — a slot past the last rendered child resolves to the
@@ -332,58 +332,130 @@ namespace Velvet
         // rendered the element or the Portal where one did; a throw so filed leaves the rest to run.
         internal void PlacePortalMounts(ReconcilePass? wave)
         {
-            while (_ctx.PendingPortalMounts.Count > 0)
+            var pending = _ctx.PendingPortalMounts;
+            // An index, since a placement can queue behind this one.
+            for (var i = 0; i < pending.Count; i++)
             {
-                var (placeholder, relocated) = _ctx.PendingPortalMounts.Dequeue();
-                if (relocated != null)
+                var (placeholder, relocated) = pending[i];
+                if (relocated == null)
                 {
-                    if (ChildListWrites.ParentOf(placeholder) != null) PlaceRelocated(placeholder, relocated, wave, relocated.Owner);
+                    if (StagingOf(placeholder) is { } staging) FinishStaged(placeholder, staging, wave);
+                }
+                else if (ChildListWrites.ParentOf(placeholder) != null) PlaceRelocated(placeholder, relocated, wave, relocated.Owner);
+            }
+            pending.Clear();
+        }
+
+        // React places each child of a Portal at its own turn. Moves the staged rows up to the end of the component's,
+        // for the effects that run from its turn on (ChildListWrites.EndTurn). What a target's host throws is left to
+        // PlacePortalMounts, which reports it.
+        internal void PlaceAtTheTurnOf(ComponentFiber fiber)
+        {
+            if (fiber.MountPoint is not PortalStaging staging || fiber.MountSlotCount < 0) return;
+            if (!ReadyToPlace(staging)) return;
+            MoveStaged(staging, fiber.MountSlotStart + fiber.MountSlotCount, _ctx.Pass);
+        }
+
+        // As PlaceAtTheTurnOf, for the rest of the Portal's children, where its walk ended.
+        internal void PlaceAtTheEndOf(VisualElement placeholder)
+        {
+            if (StagingOf(placeholder) is { } staging && ReadyToPlace(staging)) FinishStaged(placeholder, staging, _ctx.Pass);
+        }
+
+        // Places the relocated elements whose walk ended ahead of place and whose placeholder stands in its parent. One in a
+        // PortalStaging waits for its row to leave it.
+        internal void PlaceRelocatedAheadOf(long place)
+        {
+            var pending = _ctx.PendingPortalMounts;
+            for (var i = 0; i < pending.Count;)
+            {
+                var (placeholder, relocated) = pending[i];
+                if (relocated != null && relocated.Place <= place && placeholder.hierarchy.parent is { } parent and not PortalStaging
+                    && ReferenceEquals(ChildListWrites.ParentOf(placeholder), parent))
+                {
+                    pending.RemoveAt(i);
+                    PlaceRelocated(placeholder, relocated, _ctx.Pass, relocated.Owner);
                     continue;
                 }
-                // One torn down since has left the set.
-                if (!_ctx.PendingHostPlaceholders.Remove(placeholder)) continue;
-                var staged = _ctx.PortalState[placeholder];
-                if (staged.Target is not PortalStaging staging) continue;
-                VisualElement target;
-                try
-                {
-                    target = staging.Node switch
-                    {
-                        PortalNode { Layer: { } layer } portal => ResolveLayerTarget(placeholder, portal, layer),
-                        WorldSpaceNode worldSpace => ResolveWorldSpaceTarget(placeholder, worldSpace),
-                        _ => ResolveSamePanelTarget(staging.Target!),
-                    };
-                }
-                catch (Exception ex)
-                {
-                    // Per entry, for the same reason Reconciler.ReleaseRefCallbacks is: an escape loses whatever the
-                    // pass queued behind this one to the clear that follows.
-                    FiberLogger.LogException("Portal", ex);
-                    _cleaner.ReleasePortalRangeForRetarget(placeholder);
-                    _ctx.PortalState.Remove(placeholder);
-                    continue;
-                }
-                PlaceStaged(placeholder, staging, staged, target, wave);
+                i++;
             }
         }
 
-        private void PlaceStaged(VisualElement placeholder, PortalStaging staging, PortalSlotInfo staged,
-            VisualElement target, ReconcilePass? wave)
+        private PortalStaging? StagingOf(VisualElement placeholder)
+            => _ctx.PendingHostPlaceholders.Contains(placeholder) ? _ctx.PortalState[placeholder].Target as PortalStaging : null;
+
+        // Two Portals on one target hold ranges that do not cross, so one queued ahead, whose children this one is among,
+        // is placed whole first, as PlacePortalMounts orders them.
+        private bool ReadyToPlace(PortalStaging staging)
         {
-            var declaring = staged.DeclaringFiber is { IsDisposed: false } fiber ? fiber : null;
-            // Logical, the basis every consumer of PortalState.SlotStart shares.
-            var slotStart = LogicalChildSlots.Count(target);
-            SharedRowContainers.NotePlacer(_ctx, target);
-            PointerEventsScope.NoteReconciledInto(_ctx, target);
-            FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, target);
+            if (staging.SlotStart != null) return true;
+            VisualElement target;
+            try
+            {
+                target = DestinationOf(staging);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+            var pending = _ctx.PendingPortalMounts;
+            for (var i = 0; i < pending.Count && !ReferenceEquals(pending[i].Placeholder, staging.Placeholder); i++)
+            {
+                if (pending[i].Relocated != null || StagingOf(pending[i].Placeholder) is not { } ahead) continue;
+                if (ReferenceEquals(ahead.Destination ?? ahead.Target, target)) FinishStaged(ahead.Placeholder, ahead, _ctx.Pass);
+            }
+            return true;
+        }
+
+        private VisualElement DestinationOf(PortalStaging staging)
+        {
+            if (staging.Destination is { } known) return known;
+            var placeholder = staging.Placeholder;
+            var target = staging.Node switch
+            {
+                PortalNode { Layer: { } layer } portal => ResolveLayerTarget(placeholder, PanelOf(placeholder), portal, layer),
+                WorldSpaceNode worldSpace => ResolveWorldSpaceTarget(placeholder, PanelOf(placeholder), worldSpace),
+                _ => ResolveSamePanelTarget(staging.Target!),
+            };
+            staging.Destination = target;
+            return target;
+        }
+
+        // The panel the placeholder is on, or joins where the pass's writes put what it stands in.
+        private IPanel? PanelOf(VisualElement placeholder)
+        {
+            for (VisualElement? at = placeholder; at != null; at = ChildListWrites.ParentOf(at))
+            {
+                if (at.panel != null) return at.panel;
+                if (at is PortalStaging enclosing) return DestinationOf(enclosing).panel;
+            }
+            return null;
+        }
+
+        // Moves the rows from the first still staged up to the staged slot end.
+        private void MoveStaged(PortalStaging staging, int end, ReconcilePass? wave)
+        {
+            var target = staging.Destination!;
+            var placeholder = staging.Placeholder;
+            if (staging.SlotStart == null)
+            {
+                // Logical, the basis every consumer of PortalState.SlotStart shares.
+                staging.SlotStart = LogicalChildSlots.Count(target);
+                SharedRowContainers.NotePlacer(_ctx, target);
+                PointerEventsScope.NoteReconciledInto(_ctx, target);
+                FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, target);
+            }
+            var declaring = _ctx.PortalState[placeholder].DeclaringFiber is { IsDisposed: false } fiber ? fiber : null;
             var rows = new List<VisualElement?>();
-            ChildListWrites.Rows(staging, 0, int.MaxValue, rows);
+            ChildListWrites.Rows(staging, 0, end == int.MaxValue ? end : end - staging.Placed, rows);
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? unfiled = null;
-            for (var i = 0; i < rows.Count; i++)
+            foreach (var row in rows)
             {
                 try
                 {
-                    ChildListWrites.InsertAtSlot(target, slotStart + i, rows[i]!);
+                    ChildListWrites.PutIntoItsStaging(row!);
+                    ChildListWrites.AtOnce(() =>
+                        ChildListWrites.InsertAtSlot(target, staging.SlotStart.Value + staging.Placed++, row!));
                 }
                 catch (Exception exception)
                 {
@@ -394,31 +466,59 @@ namespace Velvet
                     else unfiled ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                 }
             }
-            _ctx.ComponentRegistry.Rehost(staging, target, slotStart);
-            _ctx.FiberMemoCache.Rehost(staging, target);
-            _ctx.RehostBoundaries(staging, target);
-            _ctx.PortalState[placeholder] = staged with
-            {
-                Target = target, SlotStart = slotStart, SlotLength = LogicalChildSlots.Count(target) - slotStart,
-                First = null, Last = null,
-            };
-            _ctx.PortalState.Anchor(placeholder);
-            // The mount half of the structural pass FiberNodePatcher.PatchSelfPost runs for a Portal.
-            _patcher.ApplyStructuralVariants(target);
             unfiled?.Throw();
+        }
+
+        private void FinishStaged(VisualElement placeholder, PortalStaging staging, ReconcilePass? wave)
+        {
+            _ctx.PendingHostPlaceholders.Remove(placeholder);
+            try
+            {
+                DestinationOf(staging);
+            }
+            catch (Exception ex)
+            {
+                // Per entry, for the same reason Reconciler.ReleaseRefCallbacks is: an escape loses whatever the
+                // pass queued behind this one to the clear that follows.
+                FiberLogger.LogException("Portal", ex);
+                _cleaner.ReleasePortalRangeForRetarget(placeholder);
+                _ctx.PortalState.Remove(placeholder);
+                return;
+            }
+            var target = staging.Destination!;
+            try
+            {
+                MoveStaged(staging, int.MaxValue, wave);
+            }
+            finally
+            {
+                var slotStart = staging.SlotStart!.Value;
+                _ctx.ComponentRegistry.Rehost(staging, target, slotStart);
+                _ctx.FiberMemoCache.Rehost(staging, target);
+                _ctx.RehostBoundaries(staging, target);
+                _ctx.PortalState[placeholder] = _ctx.PortalState[placeholder] with
+                {
+                    Target = target, SlotStart = slotStart, SlotLength = LogicalChildSlots.Count(target) - slotStart,
+                    First = null, Last = null,
+                };
+                _ctx.PortalState.Anchor(placeholder);
+                // The mount half of the structural pass FiberNodePatcher.PatchSelfPost runs for a Portal.
+                _patcher.ApplyStructuralVariants(target);
+            }
         }
 
         private void PlaceRelocated(VisualElement placeholder, ZLayerMountNode node, ReconcilePass? wave,
             ComponentFiber? owner)
         {
+            void Place() => FiberZLayerCoordinator.ResolveQueuedMount(_ctx, placeholder, node);
             if (wave == null || owner == null)
             {
-                FiberZLayerCoordinator.ResolveQueuedMount(_ctx, placeholder, node);
+                ChildListWrites.AtOnce(Place);
                 return;
             }
             try
             {
-                FiberZLayerCoordinator.ResolveQueuedMount(_ctx, placeholder, node);
+                ChildListWrites.AtOnce(Place);
             }
             catch (Exception exception)
             {
@@ -439,7 +539,7 @@ namespace Velvet
                 for (var i = 0; i < count; i++)
                 {
                     var row = rows.Occupant(i);
-                    if (row != null) _host.Remove(target, row);
+                    if (row != null) _host.Remove(target, row, turn: rows.TurnPlace);
                 }
             }
             finally
@@ -448,20 +548,20 @@ namespace Velvet
             }
         }
 
-        private VisualElement ResolveLayerTarget(VisualElement placeholder, PortalNode layerPortal, UILayer layer)
+        private VisualElement ResolveLayerTarget(VisualElement placeholder, IPanel? panel, PortalNode layerPortal, UILayer layer)
         {
             if (!_ctx.LayerHosts.TryGetValue(layer, out var layerHost)
                 || layerHost.Document == null)
             {
                 // Also lands here when a scene unload killed a previously created host:
                 // the dead record is replaced so new portals mount into a live panel.
-                layerHost = PanelHostFactory.ReplaceLayerHost(layer, placeholder.panel, _ctx);
+                layerHost = PanelHostFactory.ReplaceLayerHost(layer, panel, _ctx);
             }
             else
             {
                 // Recurring re-sync point for late declaring resolution and runtime
                 // drift (see SyncDeclaring).
-                PanelHostFactory.SyncDeclaring(layerHost, layer, placeholder.panel, _ctx);
+                PanelHostFactory.SyncDeclaring(layerHost, layer, panel, _ctx);
             }
             var target = layerHost.Document.rootVisualElement;
             VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, target);
@@ -470,9 +570,9 @@ namespace Velvet
             return target;
         }
 
-        private VisualElement ResolveWorldSpaceTarget(VisualElement placeholder, WorldSpaceNode worldSpaceNode)
+        private VisualElement ResolveWorldSpaceTarget(VisualElement placeholder, IPanel? panel, WorldSpaceNode worldSpaceNode)
         {
-            var record = PanelHostFactory.CreateWorldSpaceHost(worldSpaceNode, placeholder.panel, _ctx);
+            var record = PanelHostFactory.CreateWorldSpaceHost(worldSpaceNode, panel, _ctx);
             _ctx.WorldSpaceBindings[placeholder] = record;
             var target = record.Document.rootVisualElement;
             VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, target);
@@ -685,7 +785,7 @@ namespace Velvet
                 for (var i = 0; i < available; i++)
                 {
                     var row = rows.Occupant(i);
-                    if (row != null) _host.Remove(parent, row);
+                    if (row != null) _host.Remove(parent, row, turn: rows.TurnPlace);
                     if (_ctx.IsAborted) return true;
                 }
             }
@@ -936,7 +1036,7 @@ namespace Velvet
                 {
                     continue;
                 }
-                _host.Remove(parent, old);
+                _host.Remove(parent, old, turn: inputs.OldOccupants.TurnPlace);
 
                 if (budgeted && _stopwatch!.Elapsed.TotalMilliseconds > frameBudgetMs)
                 {
@@ -1144,7 +1244,7 @@ namespace Velvet
             if (linearEnd == newNodes.Length)
             {
                 for (var i = linearEnd; i < oldNodes.Length; i++)
-                    _host.Remove(parent, occupants.Occupant(i)!);
+                    _host.Remove(parent, occupants.Occupant(i)!, turn: occupants.TurnPlace);
                 return false;
             }
 
@@ -1223,8 +1323,18 @@ namespace Velvet
             var occupants = pass.OldOccupants;
             var oldMidEnd = oldNodes.Length - suffix;
             var newMidEnd = newNodes.Length - suffix;
-            // Patch the matched suffix in place (Pass 1 left the tail untouched). The middle insert/remove
-            // below then shifts these elements to their final positions via UI Toolkit's auto-shift.
+            if (oldMidEnd == linearEnd)
+            {
+                // Old middle empty → pure insert of new[linearEnd, newMidEnd) ahead of the suffix, whose render and turns
+                // come ahead of the suffix's too. The suffix's elements are read before the inserts shift them.
+                occupants.EnsureResolved();
+                for (var i = linearEnd; i < newMidEnd; i++)
+                {
+                    _host.InsertAtSlot(parent, slotStart + i, _factory.CreateElement(newNodes[i]));
+                    if (_ctx.IsAborted) return;
+                }
+            }
+            // Patch the matched suffix in place (Pass 1 left the tail untouched).
             for (var k = 0; k < suffix; k++)
             {
                 var oi = oldMidEnd + k;
@@ -1234,23 +1344,11 @@ namespace Velvet
                 if (_ctx.IsAborted) return;
             }
 
-            if (oldMidEnd == linearEnd)
+            // New middle empty → pure remove of old[linearEnd, oldMidEnd), in tree order.
+            for (var i = linearEnd; i < oldMidEnd; i++)
             {
-                // Old middle empty → pure insert of new[linearEnd, newMidEnd) ahead of the suffix.
-                for (var i = linearEnd; i < newMidEnd; i++)
-                {
-                    _host.InsertAtSlot(parent, slotStart + i, _factory.CreateElement(newNodes[i]));
-                    if (_ctx.IsAborted) return;
-                }
-            }
-            else
-            {
-                // New middle empty → pure remove of old[linearEnd, oldMidEnd), in tree order.
-                for (var i = linearEnd; i < oldMidEnd; i++)
-                {
-                    _host.Remove(parent, occupants.Occupant(i)!);
-                    if (_ctx.IsAborted) return;
-                }
+                _host.Remove(parent, occupants.Occupant(i)!, turn: occupants.TurnPlace);
+                if (_ctx.IsAborted) return;
             }
         }
 
@@ -1303,7 +1401,7 @@ namespace Velvet
                 {
                     if (ShouldRemoveOldKeyedEntry(OldKey(oldKeys, oldNodes, i), i, usedKeys, replacedKeys, orphanedOldIndices))
                     {
-                        _host.Remove(parent, pass.OldOccupants.Occupant(i)!);
+                        _host.Remove(parent, pass.OldOccupants.Occupant(i)!, turn: pass.OldOccupants.TurnPlace);
                     }
                 }
 
@@ -1548,7 +1646,7 @@ namespace Velvet
             {
                 if (AbortIfCanceled(state)) return true;
 
-                _host.Remove(parent, state.OldOccupants!.Occupant(i)!);
+                _host.Remove(parent, state.OldOccupants!.Occupant(i)!, turn: state.OldOccupants.TurnPlace);
 
                 var next = i + 1;
                 if (next < oldLength && TryYield(state, next, frameBudgetMs)) return false;
@@ -1641,7 +1739,7 @@ namespace Velvet
 
                 if (ShouldRemoveOldKeyedEntry(OldKey(state.OldKeys, oldNodes, i), i, usedKeys, replacedKeys, orphanedOldIndices))
                 {
-                    _host.Remove(parent, state.OldOccupants!.Occupant(i)!);
+                    _host.Remove(parent, state.OldOccupants!.Occupant(i)!, turn: state.OldOccupants.TurnPlace);
                 }
 
                 var next = i + 1;

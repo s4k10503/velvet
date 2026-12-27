@@ -6,8 +6,8 @@ using UnityEngine.UIElements;
 namespace Velvet
 {
     // Internal-only carrier that shuttles a fully-built relocated element through the EXISTING
-    // ReconcilerContext.PendingPortalMounts queue, so it joins its parent from the same post-pass point a Portal
-    // mount resolves from (ChildReconciler.PlacePortalMounts). Never appears in an actual VNode tree:
+    // ReconcilerContext.PendingPortalMounts queue, so it joins its parent where a Portal mount
+    // resolves (ChildReconciler.PlacePortalMounts). Never appears in an actual VNode tree:
     // FiberNodeFactory synthesizes and enqueues it, so RequiresInlineExpansion / CanPatch / ExpandInlineRecursive
     // never see it.
     internal sealed class ZLayerMountNode : VNode
@@ -348,7 +348,7 @@ namespace Velvet
             Hold(placeholder, Role.Slot, outer);
             Hold(outer, RoleFor(facts!.Value.Z), null, placeholder);
             ctx.ZLayerPlaceholders[placeholder] = outer;
-            ctx.PendingPortalMounts.Enqueue(
+            ctx.PendingPortalMounts.Add(
                 (placeholder, new ZLayerMountNode
                 {
                     Real = outer,

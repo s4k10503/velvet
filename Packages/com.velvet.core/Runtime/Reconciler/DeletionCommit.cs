@@ -183,15 +183,7 @@ namespace Velvet
             if (!_deferred || _queued) return;
             _queued = true;
             Ctx.ComponentRegistry.HideFibers(_fibers);
-            if (ChildListWrites.RecordTeardown(this, _anchor))
-            {
-                _recorded = true;
-                foreach (var (_, element, _, _, _) in _cleanups) ChildListWrites.AwaitTeardown(element);
-                foreach (var portal in _portalRows.Values)
-                {
-                    foreach (var row in portal.Rows) ChildListWrites.AwaitTeardown(row);
-                }
-            }
+            if (ChildListWrites.RecordTeardown(this, _anchor)) _recorded = true;
             else Teardown();
             // MUTANT_SURVIVES(equivalent, boundary): with no Portal detached RemovePortalRowsUnder removes nothing.
             var detachedPortals = _portalRows.Count > 0;

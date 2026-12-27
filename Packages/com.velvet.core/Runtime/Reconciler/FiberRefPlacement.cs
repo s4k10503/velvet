@@ -296,6 +296,13 @@ namespace Velvet
             return SiblingPrecedes(chainB[ib - 1], chainA[ia - 1]);
         }
 
+        // PlaceComesAfter, null where one of the two is in no tree the other is in: one a write of the pass took out.
+        internal bool? PlaceComesAfterWhereJoined(VisualElement element, bool atEnd, VisualElement other, bool otherAtEnd)
+        {
+            if (!ReferenceEquals(ChainOf(element, _chainA)[^1], ChainOf(other, _chainB)[^1])) return null;
+            return PlaceComesAfter(element, atEnd, other, otherAtEnd);
+        }
+
         // Whether the walk completes a before b: a is inside b, or comes earlier in the tree.
         internal bool Precedes(VisualElement a, VisualElement b)
         {

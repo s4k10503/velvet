@@ -135,7 +135,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base files what placing a Portal's child throws for the wave to route.
-        // Drop the wave.Fail call of ChildReconciler.PlaceStaged and `caught:Outer:attach:F` is missing.
+        // Drop the wave.Fail call of ChildReconciler.MoveStaged and `caught:Outer:attach:F` is missing.
         [Test]
         public void Given_ABoundaryMountingInAPortalWhoseFallbackThrowsAsItAttaches_When_ItCatchesItsChildsRenderError_Then_ItReportsThatAndTheBoundaryAboveThePortalTheAttachError()
         {
