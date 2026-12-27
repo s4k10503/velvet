@@ -116,9 +116,14 @@ namespace Velvet
         where TKey : notnull
     {
         private readonly Dictionary<TKey, TValue> _map = new();
-        private readonly WalkLog<TKey, TValue> _log;
+        // Null until a walk writes the table, so that mounting a root makes no log for a table no walk writes.
+        private WalkLog<TKey, TValue>? _log;
 
-        internal WalkTable() => _log = new WalkLog<TKey, TValue>(this);
+        private void Writing(TKey key)
+        {
+            if (_log == null && ChildListWrites.UndoablePass == null) return;
+            (_log ??= new WalkLog<TKey, TValue>(this)).Writing(key);
+        }
 
         public int Count => _map.Count;
 
@@ -131,9 +136,9 @@ namespace Velvet
             get => _map[key];
             set
             {
-                _log.Writing(key);
+                Writing(key);
                 Put(key, value);
-                _log.Wrote(key);
+                _log?.Wrote(key);
             }
         }
 
@@ -174,18 +179,18 @@ namespace Velvet
                 value = default!;
                 return false;
             }
-            _log.Writing(key);
+            Writing(key);
             _map.Remove(key, out value!);
             Removed(key);
-            _log.Wrote(key);
+            _log?.Wrote(key);
             return true;
         }
 
         protected void Drop(TKey key)
         {
-            _log.Writing(key);
+            Writing(key);
             _map.Remove(key);
-            _log.Wrote(key);
+            _log?.Wrote(key);
         }
 
         // For the end of the context, which leaves no pass to go back to.

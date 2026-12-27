@@ -119,8 +119,16 @@ namespace Velvet
 
         internal void Forget(ComponentFiber fiber)
         {
-            _urgent.Updates.RemoveAll(update => ReferenceEquals(update.Fiber, fiber));
-            _transition.Updates.RemoveAll(update => ReferenceEquals(update.Fiber, fiber));
+            Forget(_urgent.Updates, fiber);
+            Forget(_transition.Updates, fiber);
+        }
+
+        private static void Forget(List<(ComponentFiber Fiber, FiberUpdatePriority Lane)> updates, ComponentFiber fiber)
+        {
+            for (var i = updates.Count - 1; i >= 0; i--)
+            {
+                if (ReferenceEquals(updates[i].Fiber, fiber)) updates.RemoveAt(i);
+            }
         }
     }
 }

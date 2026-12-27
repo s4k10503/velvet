@@ -8,7 +8,7 @@ namespace Velvet
     // (FiberEffects.CleanUpDeleted) and an element's ref detach where it reaches them, and RunPlan runs them in that
     // order. It runs ahead of the removals, which find neither left to run, or, where the pass records its writes, at its
     // owner's turn among them (Teardown).
-    internal sealed class DeletionCommit : PreOrderTeardown, ITurnTeardown
+    internal sealed class DeletionCommit : PreOrderTeardown
     {
         // An instance per walk on the stack, so a cleanup that commits another walk takes an instance of its own.
         private static readonly Stack<DeletionCommit> s_pool = new();
@@ -40,6 +40,8 @@ namespace Velvet
         // for a row kept, so that finding a Portal's owner costs the elements above its placeholder rather than every row
         // named before it.
         private readonly Dictionary<VisualElement, ComponentFiber?> _rowOwners = new();
+        // The ranges DetachPortals takes out, under their target.
+        private readonly Dictionary<VisualElement, LeavingRanges> _leavingRanges = new();
         private readonly HashSet<ComponentFiber> _orphans = new();
         private readonly HashSet<ComponentFiber> _collected = new();
         private readonly List<ComponentFiber> _fibers = new();
@@ -119,11 +121,14 @@ namespace Velvet
                 if (!Ctx.PortalState.TryGetValue(placeholder, out var portal)) continue;
                 var target = portal.Target;
                 if (target == null) continue;
-                var rendered = RenderedChildrenOf(target);
                 var rows = new List<VisualElement>(portal.SlotLength);
-                for (var slot = portal.SlotStart; slot < portal.SlotStart + portal.SlotLength; slot++)
+                ChildListWrites.Rows(target, portal.SlotStart, portal.SlotStart + portal.SlotLength, rows!);
+                var recorded = Ctx.PortalState.Stored[placeholder];
+                // MUTANT_SURVIVES(equivalent, boundary): a range of no rows moves nothing.
+                if (recorded.SlotLength > 0)
                 {
-                    if (slot < rendered.Count) rows.Add(rendered[slot]);
+                    if (!_leavingRanges.TryGetValue(target, out var leaving)) _leavingRanges[target] = leaving = new();
+                    leaving.Record(recorded.SlotStart + recorded.SlotLength, recorded.SlotLength);
                 }
                 _deletion.Portals[placeholder] = new DeletionPlan.DetachedPortal(target, rows);
             }
@@ -138,13 +143,21 @@ namespace Velvet
                 // this one are still in the model, and the shifts for them have moved the ranges behind.
                 var portal = Ctx.PortalState.Stored[placeholder];
                 Ctx.PortalState.Remove(placeholder);
+                if (_leavingRanges.TryGetValue(detached.Target, out var ranges))
+                {
+                    ranges.Remove(portal.SlotStart + portal.SlotLength, portal.SlotLength);
+                }
                 // MUTANT_SURVIVES(equivalent, boundary): a range of no rows leaves its target as it was, and
                 // re-deriving a tree no write changed leaves every match in it as it was.
                 if (portal.SlotLength > 0) FiberNodePatcher.RestyleTreeAround(Ctx, detached.Target);
-                Ctx.HostCommit.ShiftBehindPortalRange(detached.Target, placeholder, portal, -portal.SlotLength);
+                PortalSlotTracker.ShiftRangesBehind(Ctx.PortalState.Stored, detached.Target, placeholder, portal, -portal.SlotLength);
                 var owner = OwnerOfTheRemovedRowHolding(placeholder);
                 _portalRows[placeholder] = (detached.Target, detached.Rows, owner);
                 foreach (var row in detached.Rows) _rowOwners.TryAdd(row, owner);
+            }
+            foreach (var (target, leaving) in _leavingRanges)
+            {
+                FiberCommitWork.ShiftTenantsAfterLeavingRanges(Ctx.ComponentRegistry, target, leaving);
             }
         }
 
@@ -183,7 +196,7 @@ namespace Velvet
             if (!_deferred || _queued) return;
             _queued = true;
             Ctx.ComponentRegistry.HideFibers(_fibers);
-            if (ChildListWrites.RecordTeardown(this, _anchor)) _recorded = true;
+            if (ChildListWrites.RecordTeardown(new TurnTeardown(this), _anchor)) _recorded = true;
             else Teardown();
             // MUTANT_SURVIVES(equivalent, boundary): with no Portal detached RemovePortalRowsUnder removes nothing.
             var detachedPortals = _portalRows.Count > 0;
@@ -248,7 +261,7 @@ namespace Velvet
         // apply. A throw out of the take-downs or a row's cleanup leaves what follows to run, and the first exception
         // is rethrown after them. An error a cleanup throws is captured for its boundary (CommitErrors.Capture), as one
         // thrown in the layout commit is, which TeardownDepth selects.
-        public void Teardown()
+        internal void Teardown()
         {
             if (_inPool) return;
             // This call consumes the recorded reference, if it is the recorded one: afterwards no
@@ -478,7 +491,7 @@ namespace Velvet
                         var placeholder = _metPortals[read];
                         Ctx.ComponentRegistry.CollectInlineFibersOwnedByPortal(placeholder, ref owned);
                         if (!Ctx.PortalState.TryGetValue(placeholder, out var portal) || portal.Target == null) continue;
-                        // By slot rather than through RenderedChildrenOf: a removal outside a deletion's plan makes a walk
+                        // By slot rather than through a list of every row: a removal outside a deletion's plan makes a walk
                         // for each element it takes down (TakeDownLeaving), and building the target's whole list for each
                         // costs every row of every Portal sharing the target.
                         _portalRowsRead.Clear();
@@ -628,6 +641,7 @@ namespace Velvet
             ClearAndTrim(_portalRowsRead);
             ClearAndTrim(_portalRows);
             ClearAndTrim(_rowOwners);
+            ClearAndTrim(_leavingRanges);
             ClearAndTrim(_orphans);
             ClearAndTrim(_collected);
             _fibers.Clear();

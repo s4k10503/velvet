@@ -68,7 +68,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base releases a row's Portal with the row.
-        // Drop the CleanupElement call of FiberElementCleaner.ListRowTeardown and "a" and "b" stay in the target.
+        // Drop the CleanupElement call of FiberElementCleaner.TearDownListRow and "a" and "b" stay in the target.
         [Test]
         public void Given_ComponentRowsHoldingPortals_When_TheListRendersNewRowsInTheirPlace_Then_TheTargetHoldsTheNewRowsContentAlone()
         {
@@ -84,7 +84,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base releases a row's Portal with the row.
-        // Drop the CleanupElement call of FiberElementCleaner.ListRowTeardown and "a" stays in the target.
+        // Drop the CleanupElement call of FiberElementCleaner.TearDownListRow and "a" stays in the target.
         [Test]
         public void Given_ComponentRowsHoldingPortals_When_OneRowLeavesTheList_Then_TheTargetHoldsTheOtherRowsContentAlone()
         {
