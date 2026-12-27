@@ -42,7 +42,6 @@ namespace Velvet.Tests
             Assert.That(s_readOnComplete, Is.EqualTo("set"));
         }
 
-        // GREEN_ON_BASE(characterization): the base held the completion back only where a ref waited for the commit.
         [Test]
         public void Given_AMotionWithNothingToAnimateBesideARef_When_ItMounts_Then_ItsCompletionReadsWhatTheLayoutEffectSet()
         {
