@@ -368,6 +368,9 @@ namespace Velvet
         // The scope the reading in progress asks, null outside a pass of a mount and outside Use.
         internal static Scope? Current => s_current;
 
+        // The element the reading in progress holds, null where it holds none.
+        internal static VisualElement? Element => s_element;
+
         // Makes ctx's scope the one asked until the returned handle is disposed. A reader that runs outside a render
         // pass (a variant turning on, a custom property resolving again) sets it for itself, with the names the last
         // pass read.

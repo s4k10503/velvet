@@ -80,8 +80,9 @@ namespace Velvet
 
         // The line height a text-<size>, text-<size>/<leading> or text-[<length>]/<leading> token sets, and its
         // rank among the size tokens of one element (the highest rank is the one whose font size shows). The
-        // slash form's leading reads as the leading-* utility of the same suffix (text-sm/6 == leading-6), and
-        // a suffix that is no leading-* value leaves the token unrecognised. A bracket size alone pairs nothing.
+        // slash form's leading reads as the leading-* utility of the same suffix (text-sm/6 == leading-6) on the
+        // project's theme, and a suffix that is no leading-* value leaves the token unrecognised. A bracket size alone
+        // pairs nothing.
         public static bool TryParseLineHeight(string core, out LeadingValue lineHeight, out int rank)
         {
             lineHeight = default;
@@ -102,8 +103,34 @@ namespace Velvet
                 return true;
             }
             rank = SlashRank;
-            return StyleTextEffectClass.TryParseLeading("leading-" + core.Substring(suffixAt), out lineHeight);
+            return TryParseSlashLeading(core.Substring(suffixAt), out lineHeight);
         }
+
+        private const string LeadingPrefix = "leading-";
+
+        // A theme variable is read on the element in hand. A caller asking only whether the token is a text size holds
+        // none, and gets true with no line height; one that resolves to nothing there is the property's unset value.
+        private static bool TryParseSlashLeading(string suffix, out LeadingValue lineHeight)
+        {
+            lineHeight = default;
+            var leading = LeadingPrefix + suffix;
+            if (StyleThemeClass.Normalize(leading) is not { } themed)
+            {
+                return !StyleThemeClass.IsClearedBundled(leading) && StyleTextEffectClass.TryParseLeading(leading, out lineHeight);
+            }
+            if (!ReadsVariable(themed))
+            {
+                return StyleTextEffectClass.TryParseLeading(themed, out lineHeight);
+            }
+            if (StyleThemeTokens.Element is not { } element)
+            {
+                return true;
+            }
+            var resolved = StyleCustomProperties.ResolveUtility(StyleThemeTokens.ContextOf(element), element, themed);
+            return StyleTextEffectClass.TryParseLeading(resolved.Length == 1 ? resolved[0] : "leading-[unset]", out lineHeight);
+        }
+
+        private static bool ReadsVariable(string utility) => utility.IndexOf("var(", StringComparison.Ordinal) >= 0;
 
         // The line height a sheet's `--text-<name>--line-height` gives text-<name>: for a size it declares as
         // `--text-<name>`, and for a built-in whose pairing it redeclares.
@@ -139,12 +166,19 @@ namespace Velvet
             return true;
         }
 
-        // Whether core is a text size a sheet declares a line height for, so what the line height reads from the cascade
-        // is worth following once the element's variables are known.
+        // Whether core is a text size whose line height a sheet declares, or whose slash reads a theme variable, so what
+        // the line height reads from the cascade is worth following once the element's variables are known.
         internal static bool HasThemedLineHeight(string core)
-            => core != null && core.StartsWith(Prefix, StringComparison.Ordinal) && core.IndexOf('/') < 0
-                && StyleThemeTokens.Current is { } scope
-                && scope.LineHeightClasses.Contains(core);
+        {
+            if (core == null || !core.StartsWith(Prefix, StringComparison.Ordinal) || StyleThemeTokens.Current is not { } scope)
+            {
+                return false;
+            }
+            return core.IndexOf('/') < 0
+                ? scope.LineHeightClasses.Contains(core)
+                : TryRead(core, out _, out _, out _, out var suffixAt)
+                    && StyleThemeClass.Normalize(LeadingPrefix + core.Substring(suffixAt)) is { } themed && ReadsVariable(themed);
+        }
 
         private const string LineHeightVariable = "--" + Prefix;
         private const string LineHeightSuffix = "--line-height";
@@ -181,7 +215,7 @@ namespace Velvet
             {
                 return false;
             }
-            if (!StyleTextEffectClass.TryParseLeading("leading-" + core.Substring(suffixAt), out _))
+            if (!TryParseSlashLeading(core.Substring(suffixAt), out _))
             {
                 return false;
             }

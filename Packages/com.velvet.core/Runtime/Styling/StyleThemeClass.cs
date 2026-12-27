@@ -59,6 +59,7 @@ namespace Velvet
             list.Add(new Family("font-", "font-", "family-name"));
             list.Add(new Family("tracking-", "tracking-", null));
             list.Add(new Family("leading-", "leading-", null));
+            list.Add(new Family("leading-", "spacing-", "length"));
             list.Add(new Family("shadow-", "shadow-", null));
             list.Add(new Family("blur-", "blur-", null));
             list.Add(new Family("inset-shadow-", "inset-shadow-", null));
