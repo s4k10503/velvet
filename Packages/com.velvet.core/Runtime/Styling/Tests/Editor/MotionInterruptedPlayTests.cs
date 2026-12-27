@@ -895,7 +895,7 @@ namespace Velvet.Tests
             Assert.That(_mounted.Root.Reconciler.Context.BackdropBindings.ContainsKey(element), Is.False);
         }
 
-        public enum Painted { Skew, Shadow, Gradient, Scale }
+        public enum Painted { Skew, BlankSkew, Shadow, BlankShadow, Gradient, Scale }
 
         // What a play draws of layer on element, NaN where it draws none.
         private float Shows(VisualElement element, Painted layer)
@@ -903,8 +903,8 @@ namespace Velvet.Tests
             var context = _mounted.Root.Reconciler.Context;
             return layer switch
             {
-                Painted.Skew => AuthoredTransform.TryGetSkew(element, out var x, out _) ? x : float.NaN,
-                Painted.Shadow => context.ShadowBindings.TryGetValue(element, out var shadow) ? shadow.Layers[0].Blur : float.NaN,
+                Painted.Skew or Painted.BlankSkew => AuthoredTransform.TryGetSkew(element, out var x, out _) ? x : float.NaN,
+                Painted.Shadow or Painted.BlankShadow => context.ShadowBindings.TryGetValue(element, out var shadow) ? shadow.Layers[0].Blur : float.NaN,
                 Painted.Gradient => context.GradientBackgrounds.TryGetValue(element, out var gradient)
                     ? gradient.Spec.Stops[0].Color.r : float.NaN,
                 _ => element.resolvedStyle.scale.value.x,
@@ -913,9 +913,11 @@ namespace Velvet.Tests
 
         private static (string Hidden, string Visible) Travel(Painted layer) => layer switch
         {
-            Painted.Skew => ("skew-x-[20deg]", "skew-x-[5deg]"),
-            Painted.Shadow => ("shadow-[0px_0px_40px_0px_#000000]", "shadow-[0px_0px_4px_0px_#000000]"),
-            Painted.Gradient => ("bg-gradient-to-r from-[#000000] to-[#0000ff]", "bg-gradient-to-r from-[#ff0000] to-[#0000ff]"),
+            Painted.Skew => ("skew-x-[20deg]", ""),
+            Painted.BlankSkew => ("skew-x-[20deg]", "skew-x-[0deg]"),
+            Painted.Shadow => ("shadow-[0px_0px_40px_0px_#000000]", ""),
+            Painted.BlankShadow => ("shadow-[0px_0px_40px_0px_#000000]", "shadow-none"),
+            Painted.Gradient => ("bg-gradient-to-r from-[#000000] to-[#0000ff]", ""),
             _ => ("scale-50", "scale-100"),
         };
 
@@ -952,6 +954,7 @@ namespace Velvet.Tests
             // Arrange
             s_transition = Driven(enter);
             var (hidden, visible) = Travel(layer);
+            s_className = layer == Painted.Gradient ? "bg-gradient-to-r from-[#ff0000] to-[#0000ff]" : null;
             s_poses = Poses("opacity-0 " + hidden, "opacity-100 " + visible, "opacity-0", Exit(exit));
             var undisturbed = AfterHalfAnEnter(layer, removed: false);
 
@@ -1118,7 +1121,8 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.paddingTop, Is.EqualTo(64f * (1f - 0.308f)).Within(1.5f));
         }
 
-        // GREEN_ON_BASE(characterization): the base holds the class whole. Drop HeldPose.Write's body and this reddens.
+        // GREEN_ON_BASE(characterization): the base holds the class whole. Have HeldPose.Read hold 5 in place of the
+        // length shown and this reddens.
         [TestCase(TransitionType.Tween)]
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]

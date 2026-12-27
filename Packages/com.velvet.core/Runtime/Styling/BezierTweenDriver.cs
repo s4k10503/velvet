@@ -99,6 +99,8 @@ namespace Velvet
         IGestureMaskable? IGestureMaskableState.ScaleY => ScaleY;
 
         bool IGestureMaskableState.DrawsSkew => SkewX != null || SkewY != null;
+        FiberSkewApplier IGestureMaskableState.SkewApplier => Skew;
+        void IGestureMaskableState.DropSkew(bool x, bool y) => (SkewX, SkewY) = (x ? null : SkewX, y ? null : SkewY);
 
         IReadOnlyList<IPropertyChannel>? IGestureMaskableState.ColorChannels => Colors;
         IReadOnlyList<IPropertyChannel>? IGestureMaskableState.LengthChannels => Lengths;
@@ -476,21 +478,6 @@ namespace Velvet
             StyleAnimateDriver.ReassertLoop(element, DrivenSlots(state));
             SyncLayoutOwner(element, state);
             if (!state.Easing.HasValue || state.LeavesTransitions) GestureChannelMask.ResyncNarrowing(element, state);
-        }
-
-        /// <summary>
-        /// Stops driving the skew axes given, which the element then shows as its classes or another play give them.
-        /// </summary>
-        public static void ReleaseSkewAxes(VisualElement element, BezierTweenState state, bool x, bool y)
-        {
-            if ((!x || state.SkewX == null) && (!y || state.SkewY == null))
-            {
-                return;
-            }
-            if (x) state.SkewX = null;
-            if (y) state.SkewY = null;
-            if (state.SkewX == null && state.SkewY == null) state.Skew?.EndDrive(element, null, null, state);
-            GestureChannelMask.ResyncNarrowing(element, state);
         }
 
         /// <summary>

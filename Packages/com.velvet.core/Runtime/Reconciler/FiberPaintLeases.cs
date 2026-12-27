@@ -52,6 +52,16 @@ namespace Velvet
             return named;
         }
 
+        // classNames without the skew and shadow classes that give none, unless after names the same layer.
+        internal static string[] WithoutBlank(string[] classNames, string[] after)
+        {
+            var blank = Layer.None;
+            if (!StyleSkewClass.TryExtract(classNames, out _)) blank |= Layer.Skew;
+            if (!StyleShadowClass.TryExtract(classNames, out _)) blank |= Layer.Shadow;
+            blank &= Named(classNames) & ~Named(after);
+            return blank == Layer.None ? classNames : Array.FindAll(classNames, cls => (Named(new[] { cls }) & blank) == Layer.None);
+        }
+
         // Null when neither pose of the play names a paint layer, which leaves the class pass in charge.
         internal IMotionPaintLease? Open(VisualElement element, string[] fromClasses, string[] toClasses, bool isExit)
         {

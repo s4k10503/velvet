@@ -27,6 +27,8 @@ namespace Velvet
 
         // Whether it has a skew channel, which no gesture state holds.
         bool DrawsSkew { get; }
+        FiberSkewApplier? SkewApplier { get; }
+        void DropSkew(bool x, bool y);
 
         (IGestureMaskable? Opacity, IGestureMaskable? TranslateX, IGestureMaskable? TranslateY, IGestureMaskable? Scale,
             IGestureMaskable? Rotate) Scalars { get; }
@@ -56,6 +58,18 @@ namespace Velvet
         // DrivenSlots, and those a skew is composed into (AuthoredTransform).
         public static MotionTransitionSlots WrittenSlots(IGestureMaskableState state)
             => state.DrawsSkew ? DrivenSlots(state) | MotionTransitionSlots.Scale | MotionTransitionSlots.Rotate : DrivenSlots(state);
+
+        // Stops driving the skew axes given, which the element then shows as its classes or another play give them.
+        public static void ReleaseSkewAxes(VisualElement element, IGestureMaskableState state, bool x, bool y)
+        {
+            if ((!x && !y) || !state.DrawsSkew)
+            {
+                return;
+            }
+            state.DropSkew(x, y);
+            if (!state.DrawsSkew) state.SkewApplier?.EndDrive(element, null, null, state);
+            ResyncNarrowing(element, state);
+        }
 
         private static bool Writes(IGestureMaskable? channel) => channel is { Masked: false };
 

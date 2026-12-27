@@ -87,7 +87,7 @@ Packages/com.velvet.core/Runtime/Styling/SilhouetteFace.cs	2
 Packages/com.velvet.core/Runtime/Styling/StyleAnimateClass.cs	6
 Packages/com.velvet.core/Runtime/Styling/StyleAnimateDriver.cs	1
 Packages/com.velvet.core/Runtime/Styling/StyleAnimationClassUtils.cs	3
-Packages/com.velvet.core/Runtime/Styling/StyleAnimationScheduler.cs	10
+Packages/com.velvet.core/Runtime/Styling/StyleAnimationScheduler.cs	19
 Packages/com.velvet.core/Runtime/Styling/StyleArbitraryValueResolver.cs	70
 Packages/com.velvet.core/Runtime/Styling/StyleBackdropClass.cs	4
 Packages/com.velvet.core/Runtime/Styling/StyleBackgroundPositionValueParser.cs	1
@@ -134,6 +134,7 @@ Packages/com.velvet.core/Runtime/Styling/StyleThemeClass.cs	7
 Packages/com.velvet.core/Runtime/Styling/StyleThemeTokens.cs	7
 Packages/com.velvet.core/Runtime/Styling/StyleTransformValueParser.cs	6
 Packages/com.velvet.core/Runtime/Styling/StyleTransitionBehavior.cs	5
+Packages/com.velvet.core/Runtime/Styling/StyleTransitionHold.cs	2
 Packages/com.velvet.core/Runtime/Styling/StyleTransitionInterpolation.cs	9
 Packages/com.velvet.core/Runtime/Styling/StyleUserClassProperties.cs	1
 Packages/com.velvet.core/Runtime/Styling/StyleUtilityProperties.g.cs	3

@@ -1565,9 +1565,10 @@ namespace Velvet
             slots.RestingSkew = RestingSkew(element);
             var continued = map.GetValueOrDefault(element);
             var waits = Waits(slots, continued);
-            var paint = Context?.PaintLeases?.Open(element, fromClasses, toClasses, isExit);
+            var drawnFrom = DrawnFrom(in play, fromClasses);
+            var paint = Context?.PaintLeases?.Open(element, drawnFrom, toClasses, isExit);
             var plan = waits ? WaitingPlan(paint)
-                : WithoutRunning(in play, moved, Plan(element, fromClasses, toClasses, slots, paint));
+                : WithoutRunning(in play, moved, Plan(element, drawnFrom, toClasses, slots, paint));
             var (repeat, perValueDefaults) = (play.Repeat, play.PerValueDefaults);
             var (overrides, orchestrationSec) = (play.PropertyOverrides, play.OrchestrationSec);
             // An invalid configuration (see ValidateSpringParameters) degrades exactly like an empty plan
@@ -2038,6 +2039,20 @@ namespace Velvet
             return false;
         }
 
+        // fromClasses, for an exit in place of an enter, without those that give no skew or no shadow where the swap leaves
+        // it at none: the enter's play of it runs on, as that of a scale-100 the exit drops does.
+        private string[] DrawnFrom(in VariantPlay play, string[] fromClasses)
+        {
+            if (!play.ReplacesEnter)
+            {
+                return fromClasses;
+            }
+            var after = new List<string>(RestingClassesOf(play.Element));
+            after.RemoveAll(cls => Array.IndexOf(fromClasses, cls) >= 0);
+            after.AddRange(play.ToClasses);
+            return FiberPaintLeases.WithoutBlank(fromClasses, after.ToArray());
+        }
+
         // Whether an exit moves a value UI Toolkit's transition cannot take from the enter that runs on: a paint layer no
         // style slot holds, or the scale or rotate a skew running on is composed into.
         private bool TransitionsFightRunning(in VariantPlay play)
@@ -2046,7 +2061,7 @@ namespace Velvet
             {
                 return false;
             }
-            var (fromClasses, toClasses) = (play.FromClasses, play.ToClasses);
+            var (fromClasses, toClasses) = (DrawnFrom(in play, play.FromClasses), play.ToClasses);
             if (plays.Exists(running => Paint(running) is { } paint && (paint.Draws(fromClasses) || paint.Draws(toClasses))))
             {
                 return true;
@@ -2150,9 +2165,10 @@ namespace Velvet
             slots.FromRest = play.ReplacesEnter;
             slots.RestingSkew = RestingSkew(element);
             var waits = Waits(slots, map.GetValueOrDefault(element));
-            var paint = Context?.PaintLeases?.Open(element, planFrom, planTo, play.IsExit);
+            var drawnFrom = DrawnFrom(in play, planFrom);
+            var paint = Context?.PaintLeases?.Open(element, drawnFrom, planTo, play.IsExit);
             var plan = waits ? WaitingPlan(paint)
-                : WithoutRunning(in play, moved, Plan(element, planFrom, planTo, slots, paint));
+                : WithoutRunning(in play, moved, Plan(element, drawnFrom, planTo, slots, paint));
             // A bezier's invalid configuration (see ValidateBezierParameters) degrades exactly like its empty plan:
             // no state is built, so the shared "land the classes, complete immediately" branch handles it. A zero
             // duration is one such case — it completes immediately with no warning, exactly like a Tween's None.
@@ -2840,7 +2856,8 @@ namespace Velvet
             SilhouetteFaceStash.Retake(element);
         }
 
-        // Writes the element's held play's values, and those of the plays running on beside its own, back over whatever wrote the same inline slots since: another
+        // Writes the element's held play's values, and those of the plays running on beside its own, back over whatever wrote
+        // the same inline slots since: another
         // play's clear and ReapplyMotionOwnedInlineValues as it finishes or is stopped, translate's other axis
         // included, or a hover:, focus: or other variant payload (StyleVariantPayload.Apply), so the element shows
         // what the next play will start from, as it does while a play runs.
@@ -3703,13 +3720,12 @@ namespace Velvet
                 if (running.Spring is { } spring)
                 {
                     MotionSpringDriver.ReleaseChannels(element, spring, longhands);
-                    MotionSpringDriver.ReleaseSkewAxes(element, spring, skewX, skewY);
                 }
                 else
                 {
                     BezierTweenDriver.ReleaseChannels(element, running.Bezier!, longhands);
-                    BezierTweenDriver.ReleaseSkewAxes(element, running.Bezier!, skewX, skewY);
                 }
+                GestureChannelMask.ReleaseSkewAxes(element, State(running)!, skewX, skewY);
                 if (!DrivesAnything(running)) StopRunning(element, plays, running, landed: false);
             }
             ReapplyBeneath(element, pin);
