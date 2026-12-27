@@ -1993,9 +1993,7 @@ namespace Velvet
                 : StyleLonghandSet.Empty;
         }
 
-        // Re-asserts the class list's inline-resolved (arbitrary / preset) values. Shared with the
-        // wrapper element appliers, which call it after detaching a motion that owned a shared inline
-        // slot. skipFilterFamily exempts composed-filter tokens for callers that know no filter layer
+        // skipFilterFamily exempts composed-filter tokens for callers that know no filter layer
         // was disturbed (the class-diff reapply); full-scrub callers keep the default full pass.
         internal static void ReapplyArbitraryValues(VisualElement element, string[] classes, bool skipFilterFamily = false,
             StyleLonghandSet? affectedLonghands = null)
