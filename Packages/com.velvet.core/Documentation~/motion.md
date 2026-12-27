@@ -85,7 +85,7 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   that has not finished start from the pose the element shows, on a driven clock too; a preset's exit-from classes
   are not applied. An exit replacing an unfinished enter holds the opacity, translate, scale, rotation, size, color,
   filter and backdrop it changes where the enter had brought them until its stagger and delay have passed, and exits
-  from there; what it does not change runs on to where the enter was taking it, whichever transition type the exit has.
+  from there; what it does not change runs on to where a `Tween` enter was taking it, whichever transition type the exit has.
   A `Tween` label change, or the enter replayed for a child re-added mid-exit, holds what it changes the same way; a
   label change made before an earlier one's swap ran waits at the pose that one was leaving. A panel that updates its
   scheduler without styling the element has it styled 16 ms of the panel's clock after the stagger, ahead of the swap.
