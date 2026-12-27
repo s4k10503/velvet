@@ -158,10 +158,7 @@ namespace Velvet
                     PlaceAbove(op.Child, through: true, op.Unit, ref first);
                     break;
                 case ReconcilePass.OpKind.FiberBegin when op.Container != null:
-                    PlaceAheadOf(op.Container, op.Unit, ref first);
-                    break;
-                case ReconcilePass.OpKind.FiberBegin when op.Unit is { IsRun: true, Fiber: { MountPoint: { } mount } fiber } run:
-                    PlaceAheadOfTheRun(fiber, mount, run, ref first);
+                    PlaceAheadOfAWalkOf(op.Container, op.Unit, ref first);
                     break;
                 case ReconcilePass.OpKind.FiberBegin when op.Unit is { Container: not null } unit:
                     Plan();
@@ -170,21 +167,20 @@ namespace Velvet
             }
         }
 
-        private void PlaceAheadOfTheRun(ComponentFiber fiber, VisualElement mount, PlacementUnit run, ref ExceptionDispatchInfo? first)
+        // For what runs where the walk of a container's children begins. The walk of a component that rendered on its own is
+        // of its rows alone, which the container's other rows come ahead of; any other comes ahead of every row.
+        internal void PlaceAheadOfAWalkOf(VisualElement container, PlacementUnit? unit, ref ExceptionDispatchInfo? first)
         {
-            if (!fiber.IsInlineMounted)
+            var rows = ChildListWrites.ContentOf(container);
+            if (unit is not { IsRun: true, Fiber: { IsInlineMounted: true, MountPoint: { } mount } fiber }
+                || !ReferenceEquals(ChildListWrites.ContentOf(mount), rows))
             {
-                PlaceAbove(mount, through: false, run, ref first);
+                PlaceAbove(container, through: false, unit, ref first);
                 return;
             }
             Plan();
-            var container = ChildListWrites.ContentOf(mount);
-            Place(container, SpotOfSlot(mount, fiber.MountSlotStart), PortalAround(run), run, self: null, ref first);
+            Place(rows, SpotOfSlot(mount, fiber.MountSlotStart), PortalAround(unit), unit, self: null, ref first);
         }
-
-        // For what a container's own turn runs, which comes ahead of its children's.
-        internal void PlaceAheadOf(VisualElement container, PlacementUnit? unit, ref ExceptionDispatchInfo? first)
-            => PlaceAbove(container, through: false, unit, ref first);
 
         private ReconcilerContext? Context => _pass.ApplyingRoot?.Reconciler?.Context;
 

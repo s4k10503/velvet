@@ -10,3 +10,5 @@
   one run. Before, the cleanups of all of them ran first.
 - A deleted row with a `z-*` or `order-*` class leaves the panel in tree order with its deleted siblings, as React removes
   them. Before, it left behind them.
+- An element whose `z-*` or `order-*` class reads a custom property restacks where the property is declared by another
+  root around its own and changes in that root's render. Before, it kept its old place until its own root next rendered.

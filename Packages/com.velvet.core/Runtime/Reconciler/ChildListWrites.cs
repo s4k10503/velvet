@@ -1382,6 +1382,7 @@ namespace Velvet
             pass.Teardowns.Clear();
             pass.PendingParent.Clear();
             pass.Shifted.Clear();
+            pass.RemovalSkew = 0;
             pass.PlacedAhead.Clear();
             pass.Turns.Clear();
             pass.LastObserver = null;
@@ -1682,7 +1683,7 @@ namespace Velvet
         {
             try
             {
-                if (pass.RunsTurnEnds) pass.Turns.PlaceAheadOf(ahead.Container!, ahead.Unit, ref first);
+                if (pass.RunsTurnEnds) pass.Turns.PlaceAheadOfAWalkOf(ahead.Container!, ahead.Unit, ref first);
                 PlaceRelocatedDue(pass, at);
                 ApplyAnchor(ahead);
             }
@@ -2000,14 +2001,14 @@ namespace Velvet
         }
 
         // Searches for the row only in a container whose live list is not the one the index was recorded against
-        // (ReconcilePass.Shifted), and there only where the recorded index does not hold it.
+        // (ReconcilePass.Shifted).
         private static int LiveIndex(ReconcilePass pass, ReconcilePass.Op op)
         {
             if (op.Child == null || !pass.Shifted.Contains(op.Container)) return op.Index;
-            var rows = op.Container.hierarchy;
-            if (op.Index < rows.childCount && ReferenceEquals(rows[op.Index], op.Child)) return op.Index;
-            var live = rows.IndexOf(op.Child);
-            return live >= 0 ? live : op.Index;
+            var live = PlacementAnchors.IndexNear(op.Container.hierarchy, op.Index + pass.RemovalSkew, op.Child);
+            if (live < 0) return op.Index;
+            pass.RemovalSkew = live - op.Index;
+            return live;
         }
 
         private static readonly Dictionary<VisualElement, int> s_swapRank = new();

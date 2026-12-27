@@ -469,11 +469,7 @@ namespace Velvet
             facts = facts with { Z = resolvedZ };
             Track(ctx, real, facts);
             Settle(ctx, real, facts);
-            if (ArrangesAtOnce(ctx))
-            {
-                DrainTeardowns(ctx);
-                ResortLayers(ctx);
-            }
+            ArrangeUnlessAPassWill(ctx);
         }
 
         // A flex order a custom property supplies classElement changed with no patch of it.
@@ -487,11 +483,7 @@ namespace Velvet
             facts = facts with { Order = order };
             Track(ctx, real, facts);
             Settle(ctx, real, facts);
-            if (ArrangesAtOnce(ctx))
-            {
-                DrainTeardowns(ctx);
-                ResortLayers(ctx);
-            }
+            ArrangeUnlessAPassWill(ctx);
         }
 
         // A variant re-derived real's class source, which outside a pass nothing follows: the parent is arranged at
@@ -501,11 +493,7 @@ namespace Velvet
         {
             var facts = Record(ctx, real, classElement, declared, resolved, anchored);
             Settle(ctx, real, facts);
-            if (ArrangesAtOnce(ctx))
-            {
-                DrainTeardowns(ctx);
-                ResortLayers(ctx);
-            }
+            ArrangeUnlessAPassWill(ctx);
         }
 
         // A variant moved slot's position utility (`md:absolute`) on or off: its parent's arrangement may change.
@@ -518,37 +506,49 @@ namespace Velvet
                 return;
             }
             MarkPending(ctx, parent);
-            if (ArrangesAtOnce(ctx))
-            {
-                DrainTeardowns(ctx);
-                ResortLayers(ctx);
-            }
+            ArrangeUnlessAPassWill(ctx);
         }
 
         // A variant moved control's flex or grid utility on or off: whether its children take a flex order changed.
         internal static void OnContainerToggled(ReconcilerContext ctx, VisualElement control)
         {
             MarkPending(ctx, control);
-            if (ArrangesAtOnce(ctx))
-            {
-                DrainTeardowns(ctx);
-                ResortLayers(ctx);
-            }
+            ArrangeUnlessAPassWill(ctx);
         }
 
         // Outside any pass nothing drains after a toggle, so the parent is arranged at once. A toggle a recorded patch op
         // makes as the pass applies its writes is inside one: the arrangement sorts the live list and rebuilds its model,
-        // which would drop the ops still recorded behind, so FinishPass arranges it after the apply.
-        private static bool ArrangesAtOnce(ReconcilerContext ctx)
-            => ctx.SharedReconcileDepth == 0 && !ChildListWrites.IsApplying;
+        // which would drop the ops still recorded behind, so FinishPass arranges it after the apply. Another root's pass
+        // arranges nothing of ctx, whose own arrangement then waits for the entry that runs it to end.
+        private static void ArrangeUnlessAPassWill(ReconcilerContext ctx)
+        {
+            if (ctx.SharedReconcileDepth != 0 || ctx.Pass.Recording || ctx.Pass.Applying) return;
+            if (!ChildListWrites.PassIsOpen)
+            {
+                Arrange(ctx);
+                return;
+            }
+            FiberExecutionContext.Hold(FiberExecutionContext.Request.Arrange, ctx, ctx.BatchScheduler, ctx, static held =>
+            {
+                SettlePatched(held);
+                Arrange(held);
+            });
+        }
+
+        private static void Arrange(ReconcilerContext ctx)
+        {
+            DrainTeardowns(ctx);
+            ResortLayers(ctx);
+        }
 
         private static void Settle(ReconcilerContext ctx, VisualElement real, StackingFacts? facts)
         {
             // Returning an element to its slot exchanges it with its placeholder by a sort of the live list, which writes
-            // recorded behind it, or ops still to apply, would find changed. A settle asked for while this context's pass
-            // records or applies is made where the pass has applied what it recorded (SettlePatched), from the facts held
-            // then, and from the queue of the context that asked for it.
-            if (ctx.Pass.Recording || ctx.Pass.Applying)
+            // recorded behind it, or ops still to apply, would find changed. A settle asked for while a pass records or
+            // applies is made where the pass has applied what it recorded (SettlePatched), or once the entry of another
+            // context's pass has ended (ArrangeUnlessAPassWill), from the facts held then, and from the queue of the
+            // context that asked for it.
+            if (ChildListWrites.PassIsOpen)
             {
                 // MUTANT_SURVIVES(equivalent, literal): an entry with no patcher is settled from the facts held for its
                 // real element, so the anchored flag it carries is never read.
@@ -681,7 +681,7 @@ namespace Velvet
         // Cleanup entry (FiberElementCleaner.CleanupZLayerPlaceholder): forgets the real element a departing
         // placeholder stood for and returns it, with stillPlaced true when it still stands in the parent. Such an
         // element is retired rather than removed — removing it would shift the index of every child after it, which
-        // the caller is about to remove by — and FiberElementCleaner releases it at the end of the pass.
+        // the caller is about to remove by — and FiberElementCleaner.ReleaseRetiredZLayerReals removes it.
         internal static VisualElement? TakeReal(ReconcilerContext ctx, VisualElement placeholder, out bool stillPlaced)
         {
             stillPlaced = false;

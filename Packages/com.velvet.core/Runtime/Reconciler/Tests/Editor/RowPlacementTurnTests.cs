@@ -35,6 +35,7 @@ namespace Velvet.Tests
         public void TearDown()
         {
             s_rows = null;
+            s_ownRows = null;
             s_target = null;
             s_watched = null;
             FiberStrictMode.Enabled = false;
@@ -221,6 +222,91 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("ins:O[xO] lay-x:O[xO]"));
+        }
+
+        // Rows of its own, given whether the update of its own has been made.
+        private static Func<bool, VNode[]> s_ownRows;
+
+        [Component(Compiler = false, Memoize = true)]
+        private static VNode DropsOnItsOwn()
+        {
+            var (updated, _) = EventLog.UseState("Own", false);
+            return V.Fragment(s_ownRows(updated));
+        }
+
+        private static string LogOfBothUpdates(Func<bool, VNode[]> rows, Func<bool, VNode[]> ownRows)
+        {
+            s_rows = rows;
+            s_ownRows = ownRows;
+            var log = new EventLog();
+            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(Holder)));
+            mounted.DrainForTest();
+            log.Clear();
+            log.Setter<bool>("Updated").Invoke(true);
+            log.Setter<bool>("Own").Invoke(true);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            return log.ToString();
+        }
+
+        private static VNode[] BehindAnElementMounted(bool updated)
+            => new[] { updated ? Plain("x") : null, V.Component(DropsOnItsOwn, key: "m"), updated ? Plain("y") : null };
+
+        [Test]
+        public void Given_AnElementMountedAheadOfAComponentThatDropsItsOnlyRowOnItsOwn_When_TheRowsCleanupRuns_Then_ItFindsTheElement()
+        {
+            // Act
+            var log = LogOfBothUpdates(
+                updated => new[] { updated ? Plain("x") : null, V.Component(DropsOnItsOwn, key: "m") },
+                updated => new[] { updated ? null : Look("D") });
+
+            // Assert
+            Assert.That(log, Is.EqualTo("lay-x:D[Dx]"));
+        }
+
+        [Test]
+        public void Given_ElementsMountedOnBothSidesOfAComponentThatDropsARowOnItsOwn_When_ItsTurnsRun_Then_EachFindsTheElementAheadAlone()
+        {
+            // Act
+            var log = LogOfBothUpdates(BehindAnElementMounted,
+                updated => new[] { updated ? null : Look("D"), Look("K", updated) });
+
+            // Assert
+            Assert.That(log, Is.EqualTo("lay-x:D[DxK] ins:K[xK] lay-x:K[xK]"));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode Refs(string name)
+        {
+            var log = EventLog.UseLog();
+            return V.Div(name: name, refCallback: Hooks.UseCallback<Func<VisualElement, Action>>(
+                _ => () => log.Add("ref-x:" + name + Seen()), name));
+        }
+
+        [Test]
+        public void Given_AnElementMountedAheadOfAComponentThatDropsARefOnItsOwn_When_TheRefsCleanupRuns_Then_ItFindsTheElement()
+        {
+            // Act
+            var log = LogOfBothUpdates(BehindAnElementMounted,
+                updated => new[] { updated ? null : V.Component(Refs, "D", key: "D") });
+
+            // Assert
+            Assert.That(log, Is.EqualTo("ref-x:D[Dx]"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base runs the turn of a component that rendered on its own ahead of every row.
+        // Having TurnPlacements.Place pass over the units that are new or moved reddens it.
+        [Test]
+        public void Given_AComponentThatMovesToTheEndAndDropsARowOnItsOwn_When_ItsTurnsRun_Then_ItsRowsStandWhereTheyStood()
+        {
+            // Act
+            var log = LogOfBothUpdates(
+                updated => updated
+                    ? new[] { Look("A", true), V.Component(DropsOnItsOwn, key: "m") }
+                    : new[] { V.Component(DropsOnItsOwn, key: "m"), Look("A") },
+                updated => new[] { updated ? null : Look("D"), Look("K", updated) });
+
+            // Assert
+            Assert.That(log, Is.EqualTo("ins:A[DKA] lay-x:A[DKA] lay-x:D[DKA] ins:K[KA] lay-x:K[KA]"));
         }
 
         [Component(Compiler = false)]

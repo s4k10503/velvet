@@ -913,9 +913,8 @@ namespace Velvet
         // Tears down the real element owned by a departing z-layer placeholder — mirrors CleanupPortal: the real
         // element is not a DOM descendant of the placeholder (it is relocated elsewhere among the same parent's
         // children), so the ordinary CleanupDescendants walk below would never reach it on its own. A no-op when
-        // element is not (or no longer) a z-layer placeholder. One still standing in the parent is left there until
-        // the pass ends (FiberZLayerCoordinator.TakeReal says why) and released by ReleaseRetiredZLayerReals, since
-        // a pooled element can be handed out again within the pass.
+        // element is not (or no longer) a z-layer placeholder. One still standing in the parent is left there
+        // (FiberZLayerCoordinator.TakeReal says why) for ReleaseRetiredZLayerReals to remove and pool.
         private void CleanupZLayerPlaceholder(VisualElement element, DeletionPlan? plan)
         {
             var real = FiberZLayerCoordinator.TakeReal(_ctx, element, out var stillPlaced);
