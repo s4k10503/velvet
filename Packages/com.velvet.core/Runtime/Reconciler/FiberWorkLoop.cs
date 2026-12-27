@@ -1167,6 +1167,7 @@ namespace Velvet
                 var updated = fiber.LanesOfScheduledUpdates();
                 if (fiber.Lanes is { WaitsForActions: true }) updated.Remove(FiberUpdatePriority.Transition);
                 pending.UnionWith(updated);
+                var holdsOnlyUpdates = before.TransitionHoldsOnlyUpdates && (contextMarked || FiberLanesBefore.HoldsOnlyUpdates(fiber));
                 fiber.Lanes?.Queue.Clear();
                 var dirty = before.IsDirty || (fiber.IsDirty && !contextMarked);
                 fiber.IsDirty = false;
@@ -1182,6 +1183,7 @@ namespace Velvet
                         continue;
                     }
                     Enrol(fiber, lane);
+                    if (lane == FiberUpdatePriority.Transition) fiber.Lanes!.TransitionHoldsOnlyUpdates = holdsOnlyUpdates;
                     // The transition has been pending since it was first queued.
                     if (lane == FiberUpdatePriority.Transition && before.TransitionPendingSince != 0)
                     {

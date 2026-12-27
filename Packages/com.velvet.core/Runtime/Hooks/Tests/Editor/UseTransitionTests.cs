@@ -1560,11 +1560,8 @@ namespace Velvet.Tests
                 "A starter outliving the component that declared it still marks what its callback writes");
         }
 
-        // GREEN_ON_BASE(refactor): the wait this bounds is the same wait, and a run where the code
-        // under test arrives cannot tell the two apart. What the bound changes is the run where it
-        // does not: a hang becomes a failure naming the wait.
         [Test]
-        public void Given_AnAsyncStarterWhoseComponentIsDisposed_When_ItsActionWritesLiveStateBeforeSuspending_Then_ThatWriteTakesTheTransitionLane()
+        public void Given_AnAsyncStarterWhoseComponentIsDisposed_When_ItsActionWritesLiveStateBeforeSuspending_Then_ThatWriteWaitsForTheAction()
         {
             // Arrange — the shape the guide asks callers to write: an action that outlives its own component
             // wraps its post-await write in the starter again, and reaches this overload disposed
@@ -1588,7 +1585,7 @@ namespace Velvet.Tests
                  s_outlivedTargetFiber.LaneQueue.Contains(FiberUpdatePriority.Transition),
                  s_outlivedTargetFiber.LaneQueue.Contains(FiberUpdatePriority.Normal),
                  declaring.TransitionSlots[0].HasQueuedWork),
-                Is.EqualTo((true, true, false, false)),
+                Is.EqualTo((true, false, false, false)),
                 "The async overload marks the action's pre-suspension writes on a disposed fiber too");
         }
 
