@@ -47,7 +47,9 @@ namespace Velvet
         private readonly List<ComponentFiber> _immediateOrder = new();
         private readonly HashSet<ComponentFiber> _immediateSet = new();
         private readonly List<ComponentFiber> _delayedOrder = new();
-        private readonly Dictionary<ComponentFiber, DelayedAdmission> _delayedEntries = new();
+        // The admission each queued fiber waits for and, keyed by its slot, the one the work of a transition does. A
+        // slot's stands until that admission is spent, and is read off the queued fibers again after that.
+        private readonly Dictionary<object, DelayedAdmission> _delayedEntries = new();
         private readonly List<ComponentFiber> _delayedDue = new();
         private bool _immediateScheduled;
 
@@ -66,6 +68,7 @@ namespace Velvet
         {
             internal readonly int RegisteredIn;
             private readonly int _order;
+            internal bool Spent;
 
             internal DelayedAdmission(int registeredIn, int order) => (RegisteredIn, _order) = (registeredIn, order);
 
@@ -323,10 +326,22 @@ namespace Velvet
             foreach (var slot in slots)
             {
                 if (!slot.HasQueuedWork) continue;
+                if (HeldBy(slot) is { } held)
+                {
+                    if (held.RunsAheadOf(earliest)) earliest = held;
+                    continue;
+                }
                 TakeEarlier(slot.DeclaringFiber, ref earliest);
                 foreach (var writer in slot.EnrolledFibers!) TakeEarlier(writer, ref earliest);
             }
         }
+
+        // Null where the queued fibers have to be asked. A transition with one writer is not the one its slot's entry was
+        // made for where an urgent render took the writes of that one.
+        private DelayedAdmission? HeldBy(HookTransitionSlot slot)
+            => slot.EnrolledFibers!.Count > 1 && _delayedEntries.TryGetValue(slot, out var held) && !held.Spent
+                ? held
+                : null;
 
         private void TakeEarlier(ComponentFiber fiber, ref DelayedAdmission? earliest)
         {
@@ -347,7 +362,8 @@ namespace Velvet
             if (slots == null) return;
             foreach (var slot in slots)
             {
-                if (!slot.HasQueuedWork) continue;
+                if (!slot.HasQueuedWork || HeldBy(slot) == admission) continue;
+                _delayedEntries[slot] = admission;
                 BringForward(slot.DeclaringFiber, admission);
                 foreach (var writer in slot.EnrolledFibers!) BringForward(writer, admission);
             }
@@ -500,6 +516,7 @@ namespace Velvet
             var outer = Host.Enter(_anchor);
             try
             {
+                admission.Spent = true;
                 if (_unadmitted == admission) _unadmitted = null;
                 for (var i = 0; i < _delayedOrder.Count; i++)
                 {
@@ -521,6 +538,7 @@ namespace Velvet
             var outer = Host.Enter(_anchor);
             try
             {
+                admission.Spent = true;
                 DrainDelayedTier(admission);
             }
             finally
@@ -780,6 +798,7 @@ namespace Velvet
                 }
             }
             _delayedOrder.RemoveRange(kept, _delayedOrder.Count - kept);
+            if (kept == 0) _delayedEntries.Clear();
             // Only work this drain's commits spawn is owed the setState-in-commit guarantee, so the boundary
             // pass below is gated on the monotonic intake marker (never on a net count, which the drain's
             // own removals or a dedup onto an already-queued fiber would mask).
@@ -1100,6 +1119,7 @@ namespace Velvet
             _settleRenders.Remove(fiber);
             _parked.Remove(fiber);
             if (_delayedEntries.Remove(fiber)) _delayedOrder.Remove(fiber);
+            if (_delayedOrder.Count == 0) _delayedEntries.Clear();
             if (_immediateOrder.Count == 0) _externalStoreRenderQueued = false;
         }
 
