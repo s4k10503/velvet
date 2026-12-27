@@ -1606,7 +1606,7 @@ namespace Velvet.Tests
         private const string Slid = "opacity-0 translate-x-[calc(100%+16px)]";
 
         // GREEN_ON_BASE(characterization): the base moves both axes as one value. Have the scheduler's ReadsEnd answer true
-        // and this reddens: the axis stands still.
+        // and this reddens: the axis lands with the swap, or stands still where the visible pose rests the other.
         [TestCase("opacity-100")]
         [TestCase("opacity-100 translate-y-0")]
         public void Given_AnEnterPartWayAlongOneAxis_When_AnExitAlongTheOtherEndsAtAnExpression_Then_ItSlidesThere(string visible)
