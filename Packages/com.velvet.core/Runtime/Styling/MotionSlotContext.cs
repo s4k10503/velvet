@@ -114,12 +114,18 @@ namespace Velvet
         /// landed: as ReadImportant, with every class the element rests with to head for. The values the element
         /// resolves are left out, since a length among them is the last layout's.
         /// </summary>
+        /// <param name="resting">The classes to take the element to rest with in place of those it has, for a play another
+        /// has put its pose over; null for those it has.</param>
         public static MotionSlotContext ReadLanded(VisualElement element, string[]? fromClasses, string[]? toClasses,
-            ReconcilerContext? theme)
-            => Swapping(new MotionSlotContext(element, static _ => false, attached: false, theme) { ReadsResting = true },
-                fromClasses, toClasses);
+            ReconcilerContext? theme, string[]? resting)
+            => Swapping(new MotionSlotContext(element, static _ => false, attached: false, theme)
+                {
+                    ReadsResting = true, _restingInstead = resting,
+                }, fromClasses, toClasses);
 
         private bool ReadsResting { get; init; }
+
+        private string[]? _restingInstead;
 
         // Whether the plan takes the slots a pose leaves to the element's own classes from those (ClaimResting).
         public bool TakesResting => Attached || ReadsResting;
@@ -162,7 +168,7 @@ namespace Velvet
         private bool RestsOnUnplanned(string[]? fromClasses, string[]? toClasses)
         {
             var (from, to) = (Written(fromClasses), Written(toClasses));
-            foreach (var cls in RestingClasses(inline: true))
+            foreach (var cls in AllResting())
             {
                 var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
                 if (StyleVariantClass.IsVariant(core)) continue;
@@ -231,12 +237,8 @@ namespace Velvet
             }
         }
 
-        // The classes the element rests on outside the swap: those on its class list, and those its theme writes inline;
-        // inline: with those the resolver writes inline, which a play on a panel reads off the element instead
-        // (HoldsInlineOutsideSwap).
-        public IEnumerable<string> RestingClasses() => RestingClasses(ReadsResting);
-
-        private List<string> RestingClasses(bool inline)
+        // The classes the element rests on outside the swap: those on its class list, and those its theme writes inline.
+        public IEnumerable<string> RestingClasses()
         {
             var resting = new List<string>();
             // While a swap holds the pose it leaves (MotionHeldInline), the list recorded has the base classes that pose
@@ -256,7 +258,18 @@ namespace Velvet
                         ? "!" + cls : cls);
                 }
             }
-            if (!inline) return resting;
+            return resting;
+        }
+
+        // The resting classes a plan reads, besides what it reads off the element.
+        public IEnumerable<string> PlannedResting() => ReadsResting ? AllResting() : RestingClasses();
+
+        // RestingClasses with those the resolver writes inline, which a play on a panel reads off the element instead
+        // (HoldsInlineOutsideSwap).
+        public string[] AllResting()
+        {
+            if (_restingInstead != null) return _restingInstead;
+            var resting = new List<string>(RestingClasses());
             foreach (var cls in _context?.MotionAppliedClasses.GetValueOrDefault(_element).Merged ?? Array.Empty<string>())
             {
                 var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
@@ -265,7 +278,7 @@ namespace Velvet
                     resting.Add(cls);
                 }
             }
-            return resting;
+            return resting.ToArray();
         }
 
         // Running-play frames are current-value samples instead of resting holders.

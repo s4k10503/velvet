@@ -704,7 +704,7 @@ namespace Velvet
             var holders = new ScaleHolders(CollectImportantClasses(swapTokens, context));
             if (context != null)
             {
-                foreach (var cls in context.RestingClasses())
+                foreach (var cls in context.PlannedResting())
                 {
                     if (context.TakesResting || cls.StartsWith("!", StringComparison.Ordinal))
                     {
@@ -937,7 +937,7 @@ namespace Velvet
         {
             var resting = new List<MotionPoseToken>();
             var posed = pose.ConvertAll(token => token.Class).ToArray();
-            var own = new List<string>(context.RestingClasses()).ToArray();
+            var own = new List<string>(context.PlannedResting()).ToArray();
             foreach (var cls in StyleSpacingPrecedence.WithoutOverriddenBase(own, posed))
             {
                 if (context.TakesResting || cls.StartsWith("!", StringComparison.Ordinal))
@@ -1072,7 +1072,7 @@ namespace Velvet
             }
             if (context != null)
             {
-                foreach (var cls in context.RestingClasses())
+                foreach (var cls in context.PlannedResting())
                 {
                     if (TryRank(cls, 0, out var token) && token.Important && !token.Inline)
                     {

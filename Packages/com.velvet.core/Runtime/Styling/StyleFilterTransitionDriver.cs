@@ -36,7 +36,7 @@ namespace Velvet
         public List<FilterFunction>? Target;
         // While a play's swap changes the element's classes (StyleSwapBatch), and the last value they compose to.
         public bool Swapping;
-        public (List<FilterFunction>? To, bool Changed) Swapped;
+        public (List<FilterFunction>? To, bool Deferred) Swapped;
     }
 
     // Drives filter-* transitions (blur / brightness / contrast / …) via the scheduler tween Velvet already
@@ -159,7 +159,7 @@ namespace Velvet
                 return;
             }
             b.Swapping = false;
-            if (b.Swapped.Changed && !TryStartOrRedirect(element, b.Swapped.To))
+            if (b.Swapped.Deferred && !TryStartOrRedirect(element, b.Swapped.To))
             {
                 StyleFilterEngineWrite.Write(element, b.Swapped.To);
             }
@@ -230,7 +230,7 @@ namespace Velvet
             // Transitions' reversing shortening, whose factor is the running tween's eased output weighted by that
             // tween's own factor, and which shortens the duration and a negative delay.
             var factor = 1f;
-            var adjustedStart = element.style.filter.value;
+            var adjustedStart = Copy(element.style.filter.value);
             if (bound?.Scheduled != null && SameList(bound.AdjustedStart, to))
             {
                 var eased = Eased(bound, Progress(bound));
@@ -593,6 +593,10 @@ namespace Velvet
             }
             return neutral;
         }
+
+        // For a start to keep, since a frame is written into the list the inline value reads back as.
+        private static List<FilterFunction>? Copy(List<FilterFunction>? list)
+            => list != null ? new List<FilterFunction>(list) : null;
 
         private static bool SameList(List<FilterFunction>? a, List<FilterFunction>? b)
         {

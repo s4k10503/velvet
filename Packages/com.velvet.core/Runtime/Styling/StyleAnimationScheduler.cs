@@ -187,6 +187,7 @@ namespace Velvet
                 DelaySec = config.DelaySec,
                 AdditionalDelaySec = additionalDelaySec,
                 IsExit = false,
+                FromShown = fromShown,
                 Shown = shown,
             };
 
@@ -479,7 +480,7 @@ namespace Velvet
                 StyleAnimationClassUtils.AddClasses(element, shownClasses, StyleLayerPriority.Animation, Context,
                     realiseInline: !variantMode);
             }
-            if (!play.FromShown || !waits)
+            if (!play.FromShown || (!waits && ReferenceEquals(shownClasses, play.FromClasses)))
             {
                 return null;
             }
@@ -1397,9 +1398,11 @@ namespace Velvet
 
             if (waits)
             {
-                MotionSpringState? Styled(IMotionPaintLease? lease)
-                    => Planned(PlanStyled(element, fromClasses, toClasses, slots, lease), interrupted());
-                pending.PlanStart = () => Styled(null) is { } start ? MotionSpringDriver.Drawn(start) : null;
+                var resting = slots.AllResting();
+                MotionSpringState? Styled(IMotionPaintLease? lease, string[]? restingAtStart = null)
+                    => Planned(PlanStyled(element, fromClasses, toClasses, slots, lease, restingAtStart), interrupted());
+                // Asked for by the play that interrupts this one, whose pose the element has by then.
+                pending.PlanStart = () => Styled(null, resting) is { } start ? MotionSpringDriver.Drawn(start) : null;
                 pending.PlanWaited = () => Replace(element, pending, state, Styled(paint));
             }
             Start(element, pending, startsBehind: delaySec + additionalDelaySec + earliestSec < 0f, ScheduleStart);
@@ -1424,10 +1427,10 @@ namespace Velvet
         // The plan of a play that waited for its element's style pass, whose values the theme gives only then. slots is
         // what was read when the play started, ahead of the class swap that has landed since.
         private MotionSpringClassParser.SpringPlan PlanStyled(VisualElement element, string[] fromClasses,
-            string[] toClasses, MotionSlotContext slots, IMotionPaintLease? paint)
+            string[] toClasses, MotionSlotContext slots, IMotionPaintLease? paint, string[]? resting)
         {
             StyleCustomProperties.ReresolveInline(element);
-            var styled = MotionSlotContext.ReadLanded(element, fromClasses, toClasses, Context);
+            var styled = MotionSlotContext.ReadLanded(element, fromClasses, toClasses, Context, resting);
             (styled.ForExit, styled.RestingSkew) = (slots.ForExit, slots.RestingSkew);
             return Plan(element, fromClasses, toClasses, styled, paint);
         }
@@ -1898,9 +1901,11 @@ namespace Velvet
 
             if (waits)
             {
-                BezierTweenState? Styled(IMotionPaintLease? lease)
-                    => Planned(PlanStyled(element, planFrom, planTo, slots, lease), interrupted());
-                pending.PlanStart = () => Styled(null) is { } start ? BezierTweenDriver.Drawn(start, 1f) : null;
+                var resting = slots.AllResting();
+                BezierTweenState? Styled(IMotionPaintLease? lease, string[]? restingAtStart = null)
+                    => Planned(PlanStyled(element, planFrom, planTo, slots, lease, restingAtStart), interrupted());
+                // Asked for by the play that interrupts this one, whose pose the element has by then.
+                pending.PlanStart = () => Styled(null, resting) is { } start ? BezierTweenDriver.Drawn(start, 1f) : null;
                 pending.PlanWaited = () => Replace(element, pending, state, Styled(paint));
             }
             Start(element, pending, startsBehind: startDelaySec < 0f, ScheduleStart);
