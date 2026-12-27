@@ -39,8 +39,14 @@ namespace Velvet
         private static bool MayBeThemed(string token)
             => token.IndexOf('[') < 0 && StyleThemeClass.MayBeFamilyShapedAsWritten(token);
 
+        // An empty list may be the one array every empty list shares, and has no class to decide.
         internal static void Record(string[] derived, string[] source, Func<string[], string[]> step)
-            => s_origins.Add(derived, new Origin(ReferenceEquals(derived, source) ? null : source, step));
+        {
+            if (derived.Length > 0)
+            {
+                s_origins.Add(derived, new Origin(ReferenceEquals(derived, source) ? null : source, step));
+            }
+        }
 
         private sealed class StackingSplit
         {
