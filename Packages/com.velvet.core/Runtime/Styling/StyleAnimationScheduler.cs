@@ -1222,7 +1222,9 @@ namespace Velvet
             if (play.FromShown && _pendingEnters.GetValueOrDefault(element) is { SwapsAtStart: false, AwaitsStart: false } pending
                 && State(pending) != null && CanRunOn(element, pending))
             {
-                CancelPending(_pendingEnters, element, restingOverride: Array.Empty<string>(), keptClasses: play.ToClasses,
+                var kept = new List<string>(play.ToClasses);
+                kept.AddRange(pending.KeptClasses ?? Array.Empty<string>());
+                CancelPending(_pendingEnters, element, restingOverride: Array.Empty<string>(), keptClasses: kept.ToArray(),
                     runsOn: true);
             }
         }

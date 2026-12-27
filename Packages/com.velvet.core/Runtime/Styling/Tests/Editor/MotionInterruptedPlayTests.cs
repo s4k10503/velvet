@@ -1894,7 +1894,9 @@ namespace Velvet.Tests
             [Values] Follower first, [Values] Follower follower)
         {
             // Arrange
-            s_transition = Following(first);
+            s_transition = first == Follower.Spring
+                ? new StyleTransitionConfig { Type = TransitionType.Spring, Stiffness = 20f, Damping = 9f }
+                : Following(first);
             MountTurning("opacity-0 rotate-90", "opacity-100", "opacity-50", Following(follower));
             var before = Turned();
 
