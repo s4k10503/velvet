@@ -18,6 +18,7 @@ namespace Velvet
             // The pass that carried it (FiberPassJournal.PassesEnded).
             internal int CarriedIn;
             internal AsyncReads Reads;
+            internal ComponentFiber? Retries;
             internal List<Mount>? Below;
 
             internal bool IsEmpty => Reads.IsEmpty && Below is not { Count: > 0 };
@@ -41,23 +42,25 @@ namespace Velvet
         }
 
         // Called before the discard disposes the mounts, which would dispose what they read. retries is the component
-        // rendering the Suspense that hides the primary they were mounted in, where the rest of the pass goes on.
+        // rendering the Suspense that hides the primary they were mounted in, where the rest of the pass goes on. Where all
+        // of it is discarded, what an earlier pass carried for such a component is carried for it again.
         internal void Carry(List<MountedInPass> mounted, bool inTransition, ComponentFiber? retries = null)
         {
             if (mounted.Count == 0) return;
-            Action onSettled = retries == null ? _onSettled : () => OnSettled(retries);
             var mounts = new Dictionary<ComponentFiber, Mount>();
             foreach (var (fiber, positionKey, identity) in mounted)
             {
                 if (fiber.IsDisposed || mounts.ContainsKey(fiber)) continue;
                 _below.Remove(fiber, out var unclaimed);
+                var retriedBy = retries ?? fiber.RetriedByItsReads;
                 mounts.Add(fiber, new Mount
                 {
                     PositionKey = positionKey,
                     Identity = identity,
                     InTransition = inTransition,
                     CarriedIn = _ctx.Pass.Journal.PassesEnded,
-                    Reads = fiber.TakeAsync(onSettled),
+                    Reads = fiber.TakeAsync(retriedBy == null ? _onSettled : () => OnSettled(retriedBy)),
+                    Retries = retriedBy,
                     Below = unclaimed,
                 });
             }
@@ -99,6 +102,7 @@ namespace Velvet
                 mounts.RemoveAt(i);
                 if (mounts.Count == 0) _below.Remove(parent);
                 fiber.AdoptAsync(mount.Reads);
+                fiber.RetriedByItsReads = mount.Retries;
                 if (mount.Reads.SetAside is { Count: > 0 }) _ctx.Pass.Journal.LetReplacedReadsGoOnceShown(fiber);
                 if (mount.Below is { Count: > 0 }) _below[fiber] = mount.Below;
                 return;

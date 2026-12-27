@@ -565,7 +565,7 @@ namespace Velvet
             var retainedOutput = false;
             var retry = TakeSuspenseRetry(fiber);
             var walksCommittedOutput = WalksCommittedOutput(fiber, retry);
-            fiber.WalkedCommittedOutput = walksCommittedOutput;
+            fiber.WalkedCommittedOutput = walksCommittedOutput && deferReconcile;
 #if UNITY_EDITOR
             // Body output committed by this render, captured for the post-commit double-invoke diagnostic pass.
             // Set only on the success path where the reconciler retained the tree, so the diagnostic never

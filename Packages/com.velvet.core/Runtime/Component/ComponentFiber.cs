@@ -682,8 +682,12 @@ namespace Velvet
         // How the render a retry asks for takes a suspend.
         internal SuspendedPrimary RetriedPrimary { get; set; }
 
-        // Whether the last render walked the committed output in place of the body, so its nodes are the committed ones.
+        // Whether the render an enclosing walk has just made walked the committed output in place of the body, so its nodes
+        // are the committed ones.
         internal bool WalkedCommittedOutput { get; set; }
+
+        // The component whose Suspense renders its children again once a read this fiber took up settles (CarriedReads).
+        internal ComponentFiber? RetriedByItsReads { get; set; }
 
         // Work of the fiber's own, or new inputs: a retry that was to walk the committed output renders the body.
         internal void RenderBodyBesideRetry() => RetryBodyLanes = RetryLanes;
