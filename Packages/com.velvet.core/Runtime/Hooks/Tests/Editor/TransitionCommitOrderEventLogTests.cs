@@ -10,7 +10,7 @@ namespace Velvet.Tests
     /// react-reconciler 19.1 commits for the same tree: they land on a transition lane, which an urgent update
     /// outranks and which every transition started in one event shares (<c>requestTransitionLane</c>), and a
     /// concurrent render commits nothing until it completes. The commit that shows them shows <c>isPending</c> cleared,
-    /// whichever component declared the transition, and no commit before it does.
+    /// in the component that declared the transition too where another one holds the state.
     /// </summary>
     [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.All))]
     internal sealed class TransitionCommitOrderEventLogTests
@@ -106,7 +106,7 @@ namespace Velvet.Tests
         [Component]
         private static VNode ReadsWhenTold(bool reads)
         {
-            if (reads) Hooks.Use<int>(_ => s_read.Task, "read");
+            Hooks.Use(_ => reads ? s_read.Task : VelvetTask.FromResult(0), reads);
             return V.Div();
         }
 

@@ -981,6 +981,8 @@ namespace Velvet.Tests
             // Act
             s_resumeListFiber.DrainTimeSlicedReconcileForTest();
             _mounted.GetSchedulerForTest().DrainDelayedForTest();
+            // The slow row parks that drain's render too.
+            s_resumeListFiber.DrainTimeSlicedReconcileForTest();
 
             // Assert — what follows the effect; null where the list never rendered.
             Assert.That(s_log.Count > 1 && s_log.Contains("render:late") ? s_log[1] : null,

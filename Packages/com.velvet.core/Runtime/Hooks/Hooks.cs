@@ -2385,8 +2385,8 @@ namespace Velvet
         /// <returns>
         /// 2-tuple in the order (<c>isPending</c>, <c>startTransition</c>):
         /// - <c>isPending</c>: true while an update this starter's callback scheduled is queued, and across an
-        ///   async transition's awaits. The render that commits those updates returns it false, wherever the
-        ///   state they wrote lives. The component renders it true on the Urgent lane as soon as the
+        ///   async transition's awaits. Once no action is awaiting, the render that commits those updates
+        ///   returns it false, also where another component of the root holds the state they wrote. The component renders it true on the Urgent lane as soon as the
         ///   call returns with it lit, ahead of the transition's own render.
         /// - <c>startTransition</c>: a <see cref="TransitionStarter"/>, reference-stable across renders. Call
         ///   <c>startTransition.Invoke(() =&gt; ...)</c>

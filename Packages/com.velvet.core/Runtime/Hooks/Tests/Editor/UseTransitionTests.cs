@@ -446,8 +446,8 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainDelayedForTest();
 
             // Assert
-            Assert.That(s_transitionRenderCount, Is.EqualTo(4),
-                "The mount, the pending render, the content commit and the clear are all a nested call adds up to");
+            Assert.That(s_transitionRenderCount, Is.EqualTo(3),
+                "The mount, the pending render and the content commit are all a nested call adds up to");
         }
 
         // GREEN_ON_BASE(refactor): the wait this bounds is the same wait, and a run where the code
