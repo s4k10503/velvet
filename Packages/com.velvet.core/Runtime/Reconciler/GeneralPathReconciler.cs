@@ -2174,8 +2174,8 @@ namespace Velvet
                 {
                     SetOffscreen(commit, fiber, false, hiddenUnder: null, offscreenUnder: null);
                     AddOffscreenChange(commit, fiber, hidden: false);
-                    // FlushState deferred this fiber's update while it was hidden and left nothing scheduled, and a
-                    // VirtualList row, the one HoldSuspendInPrimary held among them, is rendered by no walk.
+                    // FlushState deferred this fiber's update while it was hidden and left nothing scheduled, and the walk
+                    // revealing it renders no update of a transition it is not itself rendering.
                     if (fiber.IsDirty)
                     {
                         fiber.IsDirty = false;
@@ -2255,8 +2255,8 @@ namespace Velvet
             }
         }
 
-        // A VirtualList row is rendered by no walk of the boundary, and HoldSuspendInPrimary leaves the one it held
-        // with no output, so a row under the primary's elements still waiting on a read is found here.
+        // A VirtualList row is among no walk's fibers, and HoldSuspendInPrimary leaves the one it held with the output
+        // it last committed, so a row under the primary's elements still waiting on a read is found here.
         private bool AnyRowStillPending(InlineWalk walk, GeneralCommitState commit, int from, int to)
         {
             // MUTANT_SURVIVES(equivalent, guard removed): with no wrapper-mounted fiber the collection finds none.

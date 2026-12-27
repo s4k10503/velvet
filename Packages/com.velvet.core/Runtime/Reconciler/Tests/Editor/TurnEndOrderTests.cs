@@ -711,8 +711,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base runs a row's layout cleanup before its host's, in the layout commit.
-        // Deleting the FiberWave.KeepBatchOrder call in Reconciler.BeginOrJoinPass reddens it: the host's turn then ends
-        // as its pass applies, ahead of the row's, which renders after it.
+        // Asking for the row's own render in ComponentRegistry.ReconcileExistingFiber (FiberWorkLoop.RequestRenderFromHook)
+        // in place of subsuming it reddens it: the host's turn then ends ahead of the row's, which renders after it.
         [Test]
         public void Given_AVirtualListRowAndItsHostBothSet_When_OneDrainRendersBoth_Then_TheRowsLayoutCleanupRunsBeforeTheHosts()
         {
@@ -773,8 +773,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base detaches the element's ref after the row inside it is cleaned up.
-        // Deleting the FiberWave.KeepBatchOrder call in Reconciler.BeginOrJoinPass reddens it: the host's walk then
-        // detaches the ref as its pass applies, ahead of the row's cleanup, which renders after it.
+        // The perturbation of the case above reddens it: the host's walk then detaches the ref ahead of the row's cleanup,
+        // which renders after it.
         [Test]
         public void Given_AVirtualListRowInAnElementWhoseRefItsHostReplaces_When_OneDrainRendersBoth_Then_TheRowsLayoutCleanupRunsBeforeTheRefDetaches()
         {
@@ -980,6 +980,95 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("parked ins-x:R1 ins:R1 lay-x:R1 ins-x:R2 ins:R2 lay-x:R2 lay:R1 lay:R2"));
+        }
+
+        [Component]
+        private static VNode PassiveSlicedRow(SlicedDep props)
+        {
+            var log = EventLog.UseLog();
+            Hooks.UseEffect(() =>
+            {
+                log.Add("eff:" + props.Name);
+                return () => log.Add("eff-x:" + props.Name);
+            }, new object[] { props.Version });
+            return V.Fragment(Array.Empty<VNode>());
+        }
+
+        [Component]
+        private static VNode ListRowAroundAProbe(SlicedDep props)
+            => V.Div(children: new VNode[] { V.Component(PassiveSlicedRow, props, key: "probe") });
+
+        [Component(Compiler = false)]
+        private static VNode SlicedPassiveRows(Slicing slicing)
+        {
+            slicing.Fiber = FiberAmbientStack.Current;
+            var version = slicing.Version;
+            var rows = new VNode[3];
+            for (var i = 0; i < rows.Length; i++)
+            {
+                rows[i] = V.Div(key: "row" + i, children: new VNode[]
+                {
+                    V.Component(PassiveSlicedRow, new SlicedDep("R" + i, version), key: "row"),
+                });
+            }
+            return V.Fragment(rows);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode SlicedListAheadOfRows(Slicing slicing)
+        {
+            slicing.Fiber = FiberAmbientStack.Current;
+            var version = slicing.Version;
+            return V.Fragment(
+                V.VirtualList(new[] { "K" }, item => item, itemHeight: 50f,
+                    renderer: item => V.Component(ListRowAroundAProbe, new SlicedDep(item, version), key: item),
+                    overscan: 0, key: "list"),
+                V.Div(key: "row1"),
+                V.Div(key: "row2"));
+        }
+
+        [Test]
+        public void Given_ATimeSlicedTransitionOfRowsWithPassiveEffects_When_ItsSlicesComplete_Then_TheyRunInTreeOrder()
+        {
+            // Arrange
+            var log = new EventLog();
+            var slicing = new Slicing();
+            using var mounted = V.Mount(_root, log.Provide(V.Component(SlicedPassiveRows, slicing)));
+            mounted.DrainForTest();
+            log.Clear();
+
+            // Act
+            SliceAndDrain(log, mounted, slicing);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("parked eff-x:R0 eff-x:R1 eff-x:R2 eff:R0 eff:R1 eff:R2"));
+        }
+
+        [Test]
+        public void Given_AParkedTransitionThatRenderedAListRow_When_PassiveEffectsAreFlushed_Then_TheRowsWaitForTheCommit()
+        {
+            // Arrange
+            var log = new EventLog();
+            var slicing = new Slicing();
+            using var mounted = V.Mount(_root, log.Provide(V.Component(SlicedListAheadOfRows, slicing)));
+            foreach (var list in mounted.Root.Reconciler.Context.VirtualListControllers.Values)
+            {
+                list.UpdateVisibleRange(scrollY: 0f, viewportHeight: 100f);
+            }
+            mounted.DrainForTest();
+            log.Clear();
+            slicing.Version = 1;
+            slicing.Fiber!.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
+            slicing.Fiber.FlushStateWithTinyBudgetForTest();
+
+            // Act
+            mounted.FlushEffectsForTest();
+            log.Add(slicing.Fiber.HasPendingReconcileWorkForTest() ? "parked" : "never-parked");
+            slicing.Fiber.DrainTimeSlicedReconcileForTest();
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("parked eff-x:K eff:K"));
         }
 
         #endregion

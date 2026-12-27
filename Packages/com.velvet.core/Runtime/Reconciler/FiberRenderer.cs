@@ -161,11 +161,12 @@ namespace Velvet
             FiberEffects.ScheduleRunEffects(fiber);
         }
 
-        // Synchronously re-renders an already-mounted inline fiber into the caller's batch pass and settles
+        // Synchronously re-renders an already-mounted fiber into the caller's batch pass and settles
         // it there — the caller (parent expansion) sees the fresh ComponentFiber.PreviousTree, and the lanes
-        // that render satisfied are un-enrolled. One entry point rather than two, because the render opens
-        // the window the settle reads and a settle reached without one retains against whatever was
-        // requested since the last window closed.
+        // that render satisfied are un-enrolled. An inline fiber leaves its output to the caller's expansion; a
+        // VirtualList's component row reconciles its own into the element the list mounted it in. One entry point
+        // rather than two, because the render opens the window the settle reads and a settle reached without one
+        // retains against whatever was requested since the last window closed.
         //
         // Like MountInline it skips nothing but SetupMount (already initialized) on the render side; unlike
         // MountInline it settles, since a fiber that was already mounted can have lanes pending that this
@@ -182,7 +183,7 @@ namespace Velvet
             }
             fiber.Reconciler?.Context.Pass.Journal.RecordLanes(fiber);
             fiber.OpenSubsumedRenderWindow();
-            RenderAndReconcile(fiber, deferReconcile: true);
+            RenderAndReconcile(fiber, deferReconcile: fiber.IsInlineMounted);
             // The render above can dispose this fiber, which nulls Reconciler — RenderAndReconcile's own
             // post-render arm reads the field for that same reason and names the cascade that does it.
             // There is then no pass left to subsume into: the two effect queues below would stage a layout

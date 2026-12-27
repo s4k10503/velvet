@@ -53,25 +53,35 @@ namespace Velvet
             });
         }
 
-        // The release of a VirtualList's row, whose removal the list makes itself.
-        internal void CleanupListRow(VisualElement row)
+        // The release of a VirtualList's row, whose removal the list makes itself. turn is where the list's own turn
+        // begins, for a row its range lets go.
+        internal void CleanupListRow(VisualElement row, TurnAnchor? turn)
         {
             if (!ChildListWrites.Undoable || ChildListWrites.IsCreatedByThePass(row))
             {
                 CleanupElement(row);
                 return;
             }
-            RecordTeardownOfListRow(row);
+            MarkFibersLeaving(row);
+            ChildListWrites.RecordTeardown(new ListRowTeardown(this, row), turn);
         }
 
-        private void RecordTeardownOfListRow(VisualElement row)
+        private sealed class ListRowTeardown : ITurnTeardown
         {
-            MarkFibersLeaving(row);
-            ChildListWrites.RecordWrite(() =>
+            private readonly FiberElementCleaner _cleaner;
+            private readonly VisualElement _row;
+
+            internal ListRowTeardown(FiberElementCleaner cleaner, VisualElement row)
+            {
+                _cleaner = cleaner;
+                _row = row;
+            }
+
+            public void Teardown()
             {
                 using var tearingDown = ChildListWrites.TearingDown();
-                CleanupElement(row);
-            });
+                _cleaner.CleanupElement(_row);
+            }
         }
 
         // Marked where the deletion is decided, so no render queued behind it runs a fiber that is leaving.

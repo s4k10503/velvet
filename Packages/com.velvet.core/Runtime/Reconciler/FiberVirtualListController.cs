@@ -432,6 +432,8 @@ namespace Velvet
         {
             var newCount = newLast - newFirst + 1;
 
+            // React deletes the children a parent lets go ahead of the work of those it keeps.
+            var turn = ChildListWrites.RecordTurnBegin();
             IndexOldRenderedItems();
 
             AllocateRenderBuffers(newCount, out var newNodes, out var newKeys, out var newElements);
@@ -444,16 +446,16 @@ namespace Velvet
             // what its pass took and rethrows.
             try
             {
-                PatchOrReplaceVisibleItems(newFirst, newCount, newNodes, newKeys, newElements, outsidePass);
+                PatchOrReplaceVisibleItems(newFirst, newNodes, newKeys, newElements, outsidePass, turn);
             }
             // A range of its own that suspends is discarded with its wave.
             catch (Exception exception) when (!outsidePass || exception is not FiberSuspendSignal)
             {
-                DiscardFailedPass(newElements);
+                DiscardFailedPass(newElements, turn);
                 throw;
             }
 
-            DisposeUntakenRows();
+            DisposeUntakenRows(turn);
 
             RebuildVisibleContainer(newFirst, newCount, newElements);
 
@@ -540,8 +542,8 @@ namespace Velvet
         // Renders each visible-range item and either patches its reused element or creates a replacement,
         // filling newNodes/newKeys/newElements in place.
         private void PatchOrReplaceVisibleItems(
-            int newFirst, int newCount, VNode[] newNodes, string?[] newKeys, VisualElement[] newElements,
-            bool outsidePass)
+            int newFirst, VNode[] newNodes, string?[] newKeys, VisualElement[] newElements,
+            bool outsidePass, TurnAnchor? turn)
         {
             // Render the items under the context that encloses the V.VirtualList: the scope parents new item
             // fibers under the host (so they share its context) and, outside a pass, puts the Providers that
@@ -552,7 +554,7 @@ namespace Velvet
             var under = DetachedHost?.Resolve();
             try
             {
-                for (var i = 0; i < newCount; i++)
+                for (var i = 0; i < newNodes.Length; i++)
                 {
                     // Rows rendered for a list that is disposed, or that the pass has deleted, would be released
                     // unseen, their bodies run for nothing.
@@ -628,7 +630,7 @@ namespace Velvet
                         var replacement = _reconciler.CreateElementForController(vnode);
                         if (hasExisting)
                         {
-                            ReleaseRow(existing.element);
+                            ReleaseRow(existing.element, turn);
                         }
                         newElements[i] = replacement;
                     }
@@ -695,27 +697,27 @@ namespace Velvet
             => itemIndex < _node.Items.Count
                && string.Equals(_node.KeySelector(_node.Items[itemIndex]), key, StringComparison.Ordinal);
 
-        private void ReleaseRow(VisualElement element)
+        private void ReleaseRow(VisualElement element, TurnAnchor? turn = null)
         {
             _rows.Remove(element);
-            _reconciler.CleanupElementForController(element);
+            _reconciler.CleanupElementForController(element, turn);
         }
 
-        private void DisposeUntakenRows()
+        private void DisposeUntakenRows(TurnAnchor? turn)
         {
             foreach (var kvp in _oldNodesByKey)
             {
-                ReleaseRow(kvp.Value.element);
+                ReleaseRow(kvp.Value.element, turn);
             }
 
             foreach (var kvp in _oldRepeatedKeyRows)
             {
-                ReleaseRow(kvp.Value.element);
+                ReleaseRow(kvp.Value.element, turn);
             }
 
             foreach (var kvp in _oldNodesByItemIndex)
             {
-                ReleaseRow(kvp.Value.element);
+                ReleaseRow(kvp.Value.element, turn);
             }
         }
 
@@ -724,7 +726,7 @@ namespace Velvet
         // from nothing. Putting the previous range back was rejected: a same-key type flip the pass
         // completed has already disposed the element that range showed, so what came back would not
         // always be that range.
-        private void DiscardFailedPass(VisualElement[] newElements)
+        private void DiscardFailedPass(VisualElement[] newElements, TurnAnchor? turn)
         {
             for (var i = 0; i < newElements.Length; i++)
             {
@@ -734,7 +736,7 @@ namespace Velvet
                 }
             }
 
-            DisposeUntakenRows();
+            DisposeUntakenRows(turn);
 
             using (new ChildListWrites.RemovalOwnerScope(_hostFiber)) _reconciler.ClearRowsForController(_visibleContainer);
             _renderedNodes = Array.Empty<VNode>();
@@ -1011,12 +1013,20 @@ namespace Velvet
 
         private void ForceRefresh()
         {
+            var (first, last) = (_firstRenderedIndex, _lastRenderedIndex);
             _firstRenderedIndex = -1;
             _lastRenderedIndex = -1;
 
-            if (_viewportHeight > 0)
+            if (_viewportHeight > 0 || _node.Items.Count == 0)
             {
                 UpdateVisibleRangeWork(AxisScroller.value, _viewportHeight);
+            }
+            else if (last >= 0)
+            {
+                // With no extent to work a range out from, the list keeps the rows it holds, which this pass still renders:
+                // one left with work would render behind the components after the list.
+                var newLast = Math.Min(last, _node.Items.Count - 1);
+                RenderRange(Math.Max(0, newLast - (last - first)), newLast);
             }
         }
     }

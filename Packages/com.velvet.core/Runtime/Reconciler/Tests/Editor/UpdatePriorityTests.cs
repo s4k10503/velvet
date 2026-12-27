@@ -324,7 +324,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_TransitionUpdate_When_Flushed_Then_RendersThePendingStateTheContentAndTheClear()
+        public void Given_TransitionUpdate_When_Flushed_Then_RendersThePendingStateAndTheContent()
         {
             // Arrange
             s_simpleInitial = "initial";
@@ -336,8 +336,8 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.AreEqual(4, s_simpleRenderCount,
-                "The transition content render follows the pending render and is followed by the render that observes isPending cleared");
+            Assert.AreEqual(3, s_simpleRenderCount,
+                "The transition content render follows the pending render and is the last");
         }
 
         // GREEN_ON_BASE(refactor): the second flush finds the fiber clean on the base, where the first drained
@@ -373,8 +373,8 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert
-            Assert.AreEqual(4, s_simpleRenderCount,
-                "Multiple Transition updates share one content render between the pending render and the pending-clear render");
+            Assert.AreEqual(3, s_simpleRenderCount,
+                "Multiple Transition updates share one content render, which follows the pending render");
         }
 
         [Test]

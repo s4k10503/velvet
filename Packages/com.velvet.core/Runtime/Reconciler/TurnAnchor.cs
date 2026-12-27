@@ -4,13 +4,19 @@ using System.Collections.Generic;
 
 namespace Velvet
 {
-    // Where a fiber's turn, a construct's, or a container's own begins among a pass's recorded ops: the op that carries
+    // What a pass takes down at a turn: a deletion (DeletionCommit), or a row a VirtualList lets go.
+    internal interface ITurnTeardown
+    {
+        void Teardown();
+    }
+
+    // Where a fiber's turn, a construct's, a VirtualList's, or a container's own begins among a pass's recorded ops: the op that carries
     // it applies the teardowns attached to it, in the order they were attached (ChildListWrites.RecordTeardown), so a
     // deletion runs at its owner's turn without any index into the ops being held. A pass rents them as it records
     // them and takes them all back where it ends (ReconcilePass.ReleaseAnchors).
     internal sealed class TurnAnchor
     {
-        internal readonly List<DeletionCommit> Teardowns = new();
+        internal readonly List<ITurnTeardown> Teardowns = new();
 
         // The position of this turn's begin among the pass's recorded ops, which orders the turns of one pass
         // outer before inner (ChildListWrites.RecordTurnBegin stamps it as the begin is recorded).

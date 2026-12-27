@@ -969,8 +969,8 @@ namespace Velvet.Tests
                 V.Component(StarterRender, key: "starter"),
             });
 
-        // GREEN_ON_BASE(characterization): the base rendered the starter's pending state ahead of the slice too. Making
-        // FiberBatchScheduler.FlushUpdatesQueuedAheadOfAResume do nothing reddens it.
+        // GREEN_ON_BASE(characterization): the base renders the starter's pending state ahead of the list's late row too.
+        // Making FiberBatchScheduler.FlushUpdatesQueuedAheadOfAResume do nothing reddens it.
         [Test]
         public void Given_AnEffectPendingAsAParkedPassResumes_When_ItStartsATransition_Then_ItsPendingRenderRunsBeforeTheListRenders()
         {
@@ -981,6 +981,8 @@ namespace Velvet.Tests
             // Act
             s_resumeListFiber.DrainTimeSlicedReconcileForTest();
             _mounted.GetSchedulerForTest().DrainDelayedForTest();
+            // The slow row parks that drain's render too.
+            s_resumeListFiber.DrainTimeSlicedReconcileForTest();
 
             // Assert — what follows the effect; null where the list never rendered.
             Assert.That(s_log.Count > 1 && s_log.Contains("render:late") ? s_log[1] : null,

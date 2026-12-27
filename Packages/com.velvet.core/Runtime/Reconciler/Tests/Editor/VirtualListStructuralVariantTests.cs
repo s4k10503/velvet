@@ -201,11 +201,10 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ATargetChildCarryingLastBehindWhichAPortalRowMountsAChild_When_AResizeTakesTheRowsOfEmptiedItemsAway_Then_ItMatchesAgain()
+        public void Given_ATargetChildCarryingLastBehindWhichAPortalRowMountsAChild_When_ItsItemsAreEmptiedWhileItsViewportHasNoExtent_Then_ItMatchesAgain()
         {
             // Arrange — the row for "c" is a Portal appending a child into "target" behind "own", and a render of the
-            // host places "a" to "c" inside its pass. A viewport collapsed to nothing then keeps the render that
-            // empties the items from taking the rows away.
+            // host places "a" to "c" inside its pass.
             using var mounted = V.Mount(_root, V.Component(ListHost, key: "host"));
             s_target = _root.Q<VisualElement>("target");
             s_row = item => item == "c" ? V.Portal(s_target, new VNode[] { V.Div(name: "portalled") }) : V.Div(name: item);
@@ -214,15 +213,14 @@ namespace Velvet.Tests
             Render(mounted);
             SetViewport(controller, 0f);
             s_items = Array.Empty<string>();
-            Render(mounted);
             var own = _root.Q<VisualElement>("own");
-            var notLastBeforeTheResize = !own.ClassListContains("bg-mark");
+            var notLastBeforeTheUpdate = !own.ClassListContains("bg-mark");
 
-            // Act — the viewport comes back, and the range it asks for, outside any pass, holds no item.
-            controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
+            // Act
+            Render(mounted);
 
             // Assert — null where "own" matched last: while the Portal's child stood behind it.
-            Assert.That(notLastBeforeTheResize ? own.ClassListContains("bg-mark") : (bool?)null, Is.True);
+            Assert.That(notLastBeforeTheUpdate ? own.ClassListContains("bg-mark") : (bool?)null, Is.True);
         }
     }
 }
