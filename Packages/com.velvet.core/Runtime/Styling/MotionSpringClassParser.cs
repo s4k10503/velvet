@@ -254,6 +254,21 @@ namespace Velvet
             return plan;
         }
 
+        // Whether the plan of a swap has a number for where slot, a translate axis, the scale or the rotation, ends.
+        internal static bool ReadsEnd(string[] fromClasses, string[] toClasses, ArbitraryProperty slot, MotionSlotContext context)
+        {
+            using var themeScope = context.UseTheme();
+            var toTokens = Tokens(toClasses, context);
+            var to = Scan(toTokens, context, WrittenBy(Tokens(fromClasses, context)).Union(WrittenBy(toTokens)));
+            if (slot == ArbitraryProperty.Scale)
+            {
+                TryReadScale(toTokens, context, out var scale);
+                if (scale.PerAxis) return !scale.Rejected;
+            }
+            var rejected = slot != ArbitraryProperty.Rotate && slot != ArbitraryProperty.Scale && to.RejectedTranslate;
+            return !rejected && !to.HeldUnread(slot);
+        }
+
         // The classes of one side as the element's theme reads them. The place each carries is the one in Tailwind's
         // order, not the position written: two inline tokens of one property settle as the mounted element settles them
         // (StyleInlineSheetOrder).

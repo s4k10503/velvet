@@ -883,7 +883,7 @@ namespace Velvet
             // What the exit moves is held where the enter left it until the swap, and the rest of the enter runs on.
             var moved = MovedFromEnter(in play);
             var runsOn = _runningOn.ContainsKey(element);
-            var beside = DriveBeside(in play, moved, delayOffsetSec, out var driven);
+            var beside = DriveBeside(in play, moved, delayOffsetSec, waitedDelaySec, out var driven);
             var drawn = play.Replaced?.Drawn;
             if (beside != null || (moved != null && runsOn))
             {
@@ -1012,6 +1012,7 @@ namespace Velvet
                     RestoreTransitionStyles(element, completed.Timing);
                     _listPool.ReturnDurationList(completed.DurationList);
                     _listPool.ReturnDelayList(completed.DelayList);
+                    if (completed.Beside is { } landed) EndRunning(element, landed);
                     onComplete?.Invoke();
                 }
             });
@@ -1042,13 +1043,44 @@ namespace Velvet
             {
                 return null;
             }
+            StyleTransitionHold.Moved moved;
             // What a class of the theme's writes is known only in the theme's scope.
             using (StyleThemeTokens.Use(Context, play.Element))
             {
-                return StyleTransitionHold.Moved.Between(play.Element, play.FromClasses, play.ToClasses,
+                moved = StyleTransitionHold.Moved.Between(play.Element, play.FromClasses, play.ToClasses,
                     RestingClassesOf(play.Element));
             }
+            // An axis whose end no driver reads goes with the whole value, on whatever moves that.
+            var (translate, scale) = (moved.Axes.Translate, moved.Axes.Scale);
+            moved.Axes = new MotionLoneAxes(
+                translate != null && ReadsEnd(in play, StyleLonghand.Translate, translate.Value) ? translate : null,
+                scale != null && ReadsEnd(in play, StyleLonghand.Scale, ArbitraryProperty.Scale) ? scale : null);
+            return moved;
         }
+
+        // Whether a driver can take longhand to where the exit leaves it: a class no parser reads a number from is on UI
+        // Toolkit's transition, or lands.
+        private bool ReadsEnd(in VariantPlay play, StyleLonghand longhand, ArbitraryProperty slot)
+        {
+            var (element, fromClasses) = (play.Element, play.FromClasses);
+            var after = new List<string>(RestingClassesOf(element));
+            after.RemoveAll(cls => Array.IndexOf(fromClasses, cls) >= 0);
+            after.AddRange(play.ToClasses);
+            if (StyleTransitionHold.Moved.AnyRuleWrites(element, after, StyleLonghandSet.Of(longhand)))
+            {
+                return false;
+            }
+            var (planFrom, planTo) = (MotionPresetClasses.Expand(fromClasses), MotionPresetClasses.Expand(play.ToClasses));
+            return MotionSpringClassParser.ReadsEnd(planFrom, planTo, slot, ReadPlanContext(in play, planFrom, planTo).Slots);
+        }
+
+        // Whether the skew an enter running on draws ends with an exit in its place, which moves the scale or the rotation
+        // composed with it where ReadsEnd cannot follow.
+        private bool EndsSkew(in VariantPlay play, StyleTransitionHold.Moved moved)
+            => RunningOn(play.Element).Any(static on => State(on)!.DrawsSkew)
+                && !StyleSkewClass.HasSkewClass(play.FromClasses) && !StyleSkewClass.HasSkewClass(play.ToClasses)
+                && ((moved.Longhands.Contains(StyleLonghand.Scale) && !ReadsEnd(in play, StyleLonghand.Scale, ArbitraryProperty.Scale))
+                    || (moved.Longhands.Contains(StyleLonghand.Rotate) && !ReadsEnd(in play, StyleLonghand.Rotate, ArbitraryProperty.Rotate)));
 
         // MovedFromEnter for a driven exit, which takes that from the plays running on ahead of reading the slots.
         private StyleTransitionHold.Moved? TakeMoved(in VariantPlay play)
@@ -1056,8 +1088,9 @@ namespace Velvet
             var moved = MovedFromEnter(in play);
             if (moved != null)
             {
+                var endsSkew = EndsSkew(in play, moved);
                 RunOtherAxesOn(in play, moved.Axes);
-                GiveUp(play.Element, moved.Longhands, axes: moved.Axes);
+                GiveUp(play.Element, moved.Longhands, endsSkew, endsSkew, moved.Axes);
             }
             return moved;
         }
@@ -2079,10 +2112,12 @@ namespace Velvet
         // the rest: its tick starts with the exit's swap (RunExitStartAction) and keeps that transition's time. Has the plays
         // running on give up what the exit moves. driven: what the transition is to leave to it.
         private PendingAnimation? DriveBeside(in VariantPlay play, StyleTransitionHold.Moved? moved,
-            float transitionOffsetSec, out StyleLonghandSet driven)
+            float transitionOffsetSec, float waitedDelaySec, out StyleLonghandSet driven)
         {
             var element = play.Element;
             driven = StyleLonghandSet.Empty;
+            var endsSkew = moved != null && EndsSkew(in play, moved);
+            if (endsSkew) GiveUp(element, StyleLonghandSet.Empty, skewX: true, skewY: true);
             var (longhands, axes, paints) = BeyondTransitions(in play, moved);
             if (moved != null)
             {
@@ -2111,6 +2146,8 @@ namespace Velvet
                 play.OrchestrationSec);
             var state = Skewing(BezierTweenDriver.CreateTween(plan, timing))!;
             (state.ElapsedSec, state.SeekedToStart) = (-(timing.StartDelaySec + transitionOffsetSec), true);
+            // What the transition's own list says, and DelayReversal gives back to it.
+            state.DelayBaseSec += transitionOffsetSec + waitedDelaySec;
             state.LeavesTransitions = true;
             GestureChannelMask.MarkExit(state, true);
             ContinueBezier(in play, state, context, play.Shown);
@@ -2519,7 +2556,9 @@ namespace Velvet
                     return;
                 }
 
-                if (BezierTweenDriver.Step(element, state, dt))
+                // What runs beside an exit's transition stays until that exit completes, which its cancel can still turn back.
+                if (BezierTweenDriver.Step(element, state, dt)
+                    && !ReferenceEquals(_pendingExits.GetValueOrDefault(element)?.Beside, pending))
                 {
                     FinishBezier(element, pending, state);
                 }

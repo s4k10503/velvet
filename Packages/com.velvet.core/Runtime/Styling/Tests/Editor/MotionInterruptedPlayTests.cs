@@ -1587,5 +1587,148 @@ namespace Velvet.Tests
             // Assert
             Assert.That(element.resolvedStyle.backgroundColor.a, Is.EqualTo(0.5f).Within(0.04f));
         }
+
+        // The second child, half a second into an enter from hidden to visible, as an exit to gone that waits for nothing
+        // takes its place.
+        private VisualElement CutShort(string hidden, string visible, string gone, StyleTransitionConfig exit)
+        {
+            AttachSheet(".app-small { scale: 0.5 0.5; }");
+            (s_staggerSec, s_className, s_poses) = (0f, "w-[100px]", Poses(hidden, visible, gone, exit));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(500);
+            var element = Second;
+            Remove();
+            return element;
+        }
+
+        private const string Slid = "opacity-0 translate-x-[calc(100%+16px)]";
+
+        // GREEN_ON_BASE(characterization): the base moves both axes as one value. Have the scheduler's ReadsEnd answer true
+        // and this reddens: the axis stands still.
+        [TestCase("opacity-100")]
+        [TestCase("opacity-100 translate-y-0")]
+        public void Given_AnEnterPartWayAlongOneAxis_When_AnExitAlongTheOtherEndsAtAnExpression_Then_ItSlidesThere(string visible)
+        {
+            // Arrange
+            var element = CutShort("opacity-0 translate-y-[64px]", visible, Slid, Exit(TransitionType.Tween));
+
+            // Act
+            Frame(400);
+
+            // Assert
+            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(116f * 0.4f).Within(4f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base ends the enter whole. Reddens under the cut above: what moves the other
+        // axis draws over the one that landed.
+        [Test]
+        public void Given_AnEnterPartWayAlongOneAxis_When_ADrivenExitAlongTheOtherEndsAtAnExpression_Then_ItIsThere(
+            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType exit)
+        {
+            // Arrange
+            var element = CutShort("opacity-0 translate-y-[64px]", "opacity-100", Slid, Exit(exit));
+
+            // Act
+            Frame(100);
+
+            // Assert
+            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(116f).Within(0.5f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base ends the skew with the enter. Have EndsSkew answer false and this reddens:
+        // the skew draws the scale at rest.
+        [TestCase(TransitionType.Tween, 0.8f)]
+        [TestCase(TransitionType.Spring, 0.5f)]
+        [TestCase(TransitionType.Bezier, 0.5f)]
+        public void Given_AnEnterPartWayThroughASkew_When_AnExitScalesItByAnApplicationsClass_Then_TheScaleIsNotHeldBack(
+            TransitionType exit, float expected)
+        {
+            // Arrange
+            var element = CutShort("opacity-0 skew-x-6", "opacity-100", "opacity-0 app-small", Exit(exit));
+
+            // Act
+            Frame(400);
+
+            // Assert
+            Assert.That(element.resolvedStyle.scale.value.x, Is.EqualTo(expected).Within(0.03f));
+        }
+
+        // The second child at rest, ms into a Tween exit that skews it.
+        private VisualElement Skewing(long ms)
+        {
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100", "opacity-0 skew-x-[20deg]", Exit(TransitionType.Tween)));
+            MountAtRest(Toggler);
+            var element = Second;
+            Remove();
+            Frame(ms);
+            return element;
+        }
+
+        // GREEN_ON_BASE(characterization): the base turns the exit back whole on the driver. Drop CancelTweenPending's
+        // TurnBack call and this reddens: the skew goes on to the exit's angle.
+        [Test]
+        public void Given_ATweenExitHalfWayThroughASkew_When_TheChildIsReAdded_Then_TheSkewIsHalfWayBackInHalfTheTime()
+        {
+            // Arrange
+            var element = Skewing(500);
+
+            // Act
+            ReAdd();
+            Frame(250);
+
+            // Assert
+            Assert.That(Shows(element, Painted.Skew), Is.EqualTo(5f).Within(0.5f));
+        }
+
+        [Test]
+        public void Given_ATweenExitWhoseSkewHasLanded_When_TheChildIsReAddedAheadOfItsEnd_Then_TheSkewTakesItsTimeBack()
+        {
+            // Arrange
+            var element = Skewing(1010);
+
+            // Act
+            ReAdd();
+            Frame(500);
+
+            // Assert
+            Assert.That(Shows(element, Painted.Skew), Is.EqualTo(10f).Within(0.5f));
+        }
+
+        [Test]
+        public void Given_ATweenExitHalfWayThroughAShadowAnEnterDrew_When_TheChildIsReAdded_Then_TheShadowHeadsForRest()
+        {
+            // Arrange
+            const string shadow = "opacity-0 shadow-[0px_0px_40px_0px_#000000]";
+            s_transition = Driven(TransitionType.Bezier);
+            var element = CutShort(shadow, "opacity-100", shadow, Exit(TransitionType.Tween));
+            Frame(500);
+            var reached = Shows(element, Painted.Shadow);
+
+            // Act
+            ReAdd();
+            Frame(100);
+
+            // Assert
+            Assert.That(Shows(element, Painted.Shadow), Is.LessThan(reached - 1f).And.GreaterThan(0f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base turns both axes back as one value. Drop DriveBeside's write to
+        // DelayBaseSec and this reddens: the axis starts its way back further in.
+        [Test]
+        public void Given_AStaggeredExitAlongTheOtherAxisThatStartedPartIn_When_TheChildIsReAdded_Then_ItsWayBackStartsAsFarInAsTheRest()
+        {
+            // Arrange
+            var element = LeavingAlongX("app-gone", Exit(TransitionType.Tween, delaySec: -0.75f));
+            Frame(250);
+
+            // Act
+            ReAdd();
+            Frame(100);
+
+            // Assert — from half way, a quarter of the way in to begin with.
+            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(88f).Within(10f));
+        }
     }
 }

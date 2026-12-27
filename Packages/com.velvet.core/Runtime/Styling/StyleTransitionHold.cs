@@ -38,7 +38,7 @@ namespace Velvet
             internal bool Backdrop { get; private set; }
 
             // The axes the swap keeps its translate and its scale to; of one class, those it writes alone.
-            internal MotionLoneAxes Axes { get; private set; }
+            internal MotionLoneAxes Axes { get; set; }
 
             // One class of a pose, or of the element's own: what it writes, its value, and whether that is the value
             // the element has with no class writing it.
@@ -192,6 +192,19 @@ namespace Velvet
                 [ArbitraryProperty.FilterGrayscale] = 0f, [ArbitraryProperty.FilterHueRotate] = 0f,
                 [ArbitraryProperty.FilterInvert] = 0f, [ArbitraryProperty.FilterSepia] = 0f,
             };
+
+            // Whether one of classes writes one of longhands through its stylesheet rules alone.
+            internal static bool AnyRuleWrites(VisualElement element, IEnumerable<string> classes, StyleLonghandSet longhands)
+            {
+                foreach (var cls in classes)
+                {
+                    if (FiberNodePatcher.LonghandsOf(new[] { cls }).IsEmpty && By(element, cls)._longhands.Overlaps(longhands))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
 
             private static Moved By(VisualElement? element, string cls)
             {
