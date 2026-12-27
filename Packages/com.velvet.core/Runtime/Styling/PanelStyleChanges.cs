@@ -17,6 +17,7 @@ namespace Velvet
         private readonly Action _keep;
         private IDebugPanelChangeReceiver? _inner;
         private IVisualElementScheduledItem? _tick;
+        private bool _forwarding;
 
         internal PanelStyleChanges(IPanel panel)
         {
@@ -49,8 +50,7 @@ namespace Velvet
             return true;
         }
 
-        // On each scheduler tick, which UI Toolkit runs ahead of its animation update, so that a transition started while
-        // an application's receiver had the place is still cancelled before an event of it is sent
+        // Run by each scheduler tick, for the transitions started while another receiver had the place
         // (Given_AReceiverAnApplicationPutInVelvetsPlace_When_TheSchedulerTicksAfterAnInlineWrite_Then_TheNewValueShows).
         private void Keep()
         {
@@ -84,12 +84,31 @@ namespace Velvet
             _inner = null;
         }
 
+        // Not from within the inner receiver's own call: one that forwards to the receiver it replaced calls back here
+        // (Given_AReceiverThatForwardsToVelvets_When_VelvetsHasTakenItsPlaceBack_Then_AWriteLandsWithoutRecursing).
+        private void Forward(VisualElement element, VersionChangeType changeType)
+        {
+            if (_inner == null || _forwarding)
+            {
+                return;
+            }
+            _forwarding = true;
+            try
+            {
+                _inner.OnVisualElementChange(element, changeType);
+            }
+            finally
+            {
+                _forwarding = false;
+            }
+        }
+
         // Styles alone: UI Toolkit reports the values an animation update writes without it, and a cancel made while that
         // update walks its running transitions throws in it
         // (Given_TransitionsUnderWayBeforeATreeIsMounted_When_AnUpdateSwitchesThem_Then_NothingThrows).
         void IDebugPanelChangeReceiver.OnVisualElementChange(VisualElement element, VersionChangeType changeType)
         {
-            _inner?.OnVisualElementChange(element, changeType);
+            Forward(element, changeType);
             if ((changeType & VersionChangeType.Styles) != 0 && RunningStyleAnimations.Any(element) == true)
             {
                 StyleTransitionBehavior.Styled(element);

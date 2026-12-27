@@ -826,6 +826,77 @@ namespace Velvet.Tests
             Assert.That(landed == Justify.FlexEnd ? receiver.Heard : -1, Is.GreaterThan(0));
         }
 
+        // An application's receiver that passes each change on to the one it replaced. It gives up at a small depth, since
+        // an overflow would end the test run.
+        private sealed class ForwardingReceiver : IDebugPanelChangeReceiver
+        {
+            private readonly IDebugPanelChangeReceiver _replaced;
+            private int _depth;
+            public bool Recursed;
+
+            public ForwardingReceiver(IDebugPanelChangeReceiver replaced) => _replaced = replaced;
+
+            public void OnVisualElementChange(VisualElement element, VersionChangeType changeType)
+            {
+                if (_depth == 8)
+                {
+                    Recursed = true;
+                    return;
+                }
+                _depth++;
+                _replaced?.OnVisualElementChange(element, changeType);
+                _depth--;
+            }
+        }
+
+        [Test]
+        public void Given_AReceiverThatForwardsToVelvets_When_VelvetsHasTakenItsPlaceBack_Then_AWriteLandsWithoutRecursing()
+        {
+            // Arrange
+            var element = TimedInline();
+            var receiver = new ForwardingReceiver((IDebugPanelChangeReceiver)s_receiver.GetValue(element.panel));
+            s_receiver.SetValue(element.panel, receiver);
+            Tick(element);
+
+            // Act
+            var landed = AfterWritingInline(element, Justify.FlexEnd);
+
+            // Assert
+            Assert.That(receiver.Recursed ? NoneRan : landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        // An application's receiver that answers the first change it hears once armed with a write of its own.
+        private sealed class WritingReceiver : IDebugPanelChangeReceiver
+        {
+            public Action Write;
+
+            public void OnVisualElementChange(VisualElement element, VersionChangeType changeType)
+            {
+                var write = Write;
+                Write = null;
+                write?.Invoke();
+            }
+        }
+
+        [Test]
+        public void Given_AReceiverThatWritesAStyleAsItHearsAChange_When_AnotherElementChanges_Then_ItsWriteLands()
+        {
+            // Arrange
+            var element = TimedInline();
+            var written = TimedInline();
+            var receiver = new WritingReceiver();
+            s_receiver.SetValue(element.panel, receiver);
+            Tick(element);
+            var landed = NoneRan;
+            receiver.Write = () => landed = AfterWritingInline(written, Justify.FlexEnd);
+
+            // Act
+            element.style.opacity = 0f;
+
+            // Assert
+            Assert.That(landed, Is.EqualTo(Justify.FlexEnd));
+        }
+
         [Test]
         public void Given_AReceiverAnApplicationSetBeforeTheMount_When_AnElementLandsAWrite_Then_ItStillHearsThePanelsChanges()
         {
@@ -913,13 +984,13 @@ namespace Velvet.Tests
             Assert.That(canary > 0 ? blocks : -1, Is.EqualTo(0));
         }
 
-        // How many elements' records of transition events the engine holds for the type of value justify-content is, or
-        // -1 where it has transitioned none.
-        private static int JustifyEventRecords(IPanel panel)
+        // How many elements' records of transition events the engine holds for the type of value the property is, or -1
+        // where it has transitioned none.
+        private static int EventRecords(IPanel panel, string property)
         {
             var system = EngineMember.PanelStyleAnimationSystem.ResolveProperty()!.GetValue(panel);
             var byProperty = (System.Collections.IDictionary)EngineMember.AnimationSystemValues.ResolveField()!.GetValue(system);
-            var id = EngineMember.StylePropertyNameId.ResolveProperty()!.GetValue(new StylePropertyName("justify-content"));
+            var id = EngineMember.StylePropertyNameId.ResolveProperty()!.GetValue(new StylePropertyName(property));
             var values = byProperty[id!];
             for (var type = values?.GetType(); type != null; type = type.BaseType)
             {
@@ -959,7 +1030,30 @@ namespace Velvet.Tests
             }
 
             // Assert — -1 where a write did not land.
-            Assert.That(landed ? JustifyEventRecords(panel) : -1, Is.EqualTo(0));
+            Assert.That(landed ? EventRecords(panel, "justify-content") : -1, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Given_AFilterTransitionAWriteStarted_When_MotionCancelsItBeforeItsRunEvent_Then_TheEngineKeepsNoRecordOfIt()
+        {
+            // Arrange
+            static List<FilterFunction> Blur(float radius)
+            {
+                var blur = new FilterFunction(FilterFunctionType.Blur);
+                blur.AddParameter(new FilterParameter(radius));
+                return new List<FilterFunction> { blur };
+            }
+            var element = Mounted("transition-all " + OneSecond);
+            element.style.filter = Blur(2f);
+            RunFor(element, 2.0);
+            element.style.filter = Blur(8f);
+            var started = Runs(element, "filter");
+
+            // Act
+            MotionSlotContext.CancelNativeTransition(element, StyleLonghand.Filter);
+
+            // Assert — -1 where the write started no transition.
+            Assert.That(started ? EventRecords(element.panel, "filter") : -1, Is.EqualTo(0));
         }
 
         // GREEN_ON_BASE(characterization): UI Toolkit cancels the run a retarget replaces, on the base too.
