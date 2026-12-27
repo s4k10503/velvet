@@ -1413,7 +1413,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): an explicitly wrapped update kept transition priority on the base.
-        // Having FiberWorkLoop.RequestRenderFromHook take its transition branch only outside a discrete event reddens it.
+        // Having both FiberWorkLoop.HookUpdateLane and RequestRenderFromHook take their transition branch only outside a
+        // discrete event reddens it.
         [Test]
         public void Given_AnAwaitingAsyncTransition_When_AClickReusesTheSameStarter_Then_ItsUpdateStaysOnTheTransitionLane()
         {
