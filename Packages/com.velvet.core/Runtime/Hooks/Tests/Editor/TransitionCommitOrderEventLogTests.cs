@@ -19,6 +19,12 @@ namespace Velvet.Tests
 
         public TransitionCommitOrderEventLogTests(EventLogRenderer renderer) => _renderer = renderer;
 
+        [SetUp]
+        public void SetUp() => AsyncActionsInFlightTestAccess.ResetForTest();
+
+        [TearDown]
+        public void TearDown() => AsyncActionsInFlightTestAccess.ResetForTest();
+
         [Component]
         private static VNode Pending()
         {

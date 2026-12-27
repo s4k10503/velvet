@@ -28,6 +28,7 @@ namespace Velvet.Tests
             "_nestedPasses", "_immediateIntake", "_immediateWorkArrivedMidDrain", "ScheduledCallbackCount",
             // Counters, and marks and caches the next render of what they are about checks again.
             "CleanupSerial", "ContextPropagationGeneration", "LastForceRenderGeneration", "_nextSeq",
+            "_admissionsMade",
             "_suspenseContainers", "_pendingWorkBelow", "ContextFreeOutput", "ContextFreeOutputAnswer", "_freeAnchors",
             "_hooksAtSegment",
             // Made on the first use and empty, or staged for a commit that a later render stages again.
