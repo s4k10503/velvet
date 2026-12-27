@@ -90,14 +90,8 @@ namespace Velvet
         // touches these five properties) running untouched while the geometry itself snaps.
         internal static void Restore(VisualElement anchor, string[]? classNames)
         {
-            var savedProperty = anchor.style.transitionProperty;
-            var savedDuration = anchor.style.transitionDuration;
-            var savedTimingFunction = anchor.style.transitionTimingFunction;
-            var savedDelay = anchor.style.transitionDelay;
-            anchor.style.transitionProperty = StyleKeyword.Null;
-            anchor.style.transitionDuration = StyleKeyword.Null;
-            anchor.style.transitionTimingFunction = StyleKeyword.Null;
-            anchor.style.transitionDelay = StyleKeyword.Null;
+            var inner = ClipPathLayoutBox.InnerOf(anchor);
+            var hold = new StyleRelativeLengths.TransitionHold(inner);
 
             anchor.style.position = StyleKeyword.Null;
             anchor.style.left = StyleKeyword.Null;
@@ -108,13 +102,10 @@ namespace Velvet
             // size it land back on the wrapper and the rest stay on the inner.
             if (classNames != null)
             {
-                FiberNodePatcher.ReapplyArbitraryValues(ClipPathLayoutBox.InnerOf(anchor), classNames);
+                FiberNodePatcher.ReapplyArbitraryValues(inner, classNames);
             }
 
-            anchor.style.transitionProperty = savedProperty;
-            anchor.style.transitionDuration = savedDuration;
-            anchor.style.transitionTimingFunction = savedTimingFunction;
-            anchor.style.transitionDelay = savedDelay;
+            hold.Release();
         }
     }
 }

@@ -376,7 +376,8 @@ namespace Velvet
             var left = Drawn(_pendingEnters.GetValueOrDefault(element));
             var drawn = play.FromShown ? DrawnByRunning(element, fromClasses, toClasses, left ?? play.Shown) : null;
             GiveUpNamed(element, fromClasses, toClasses, transitions: true);
-            // Cancel any existing enter animation.
+            // The old pose comes off with the cancel and the pose this play starts from goes on below.
+            using var shows = new StyleSwapBatch(element, Context, play.FromShown);
             CancelPending(_pendingEnters, element);
 
             var (staggerDelayMs, delayOffsetSec, _) = SplitNativeDelay(play.DelaySec, play.AdditionalDelaySec,
@@ -398,6 +399,7 @@ namespace Velvet
             ReassertRunning(element);
             var moved = ShowEnterStart(in play, variantMode, shownClasses, interrupted?.Undoes,
                 waits: staggerDelayMs > 0 || neverStarts);
+            shows.Dispose();
             ReassertRunning(element);
 
             // Step 2: swap classes once ScheduleSwapOnceStyled lets it (fires the CSS transition).
@@ -1700,8 +1702,8 @@ namespace Velvet
             var timing = TimingReplaced(in play);
             moved = MovedOver(in play, moved, timing);
 
-            // Cancel any existing animation of this SAME flavor first (mirrors PlayEnterInternal's and PlayExit's
-            // self-cancel).
+            // The old pose comes off with the cancel and the pose this play starts from goes on below.
+            using var shows = new StyleSwapBatch(element, Context, play.FromShown);
             CancelPending(map, element, animateReversal: isExit);
 
             // The classes land either way — nothing recognized to animate (or invalid spring parameters) degrades to a
@@ -1711,6 +1713,7 @@ namespace Velvet
             var swapsAtStart = state != null
                 && SwapsAtStart(in play, delaySec + additionalDelaySec + earliestSec, waits);
             var shownClasses = ShowDrivenStart(in play, moved, ahead, swapsAtStart, state != null, out var withheld);
+            shows.Dispose();
 
             if (state == null)
             {
@@ -2395,12 +2398,15 @@ namespace Velvet
             var timing = TimingReplaced(in play);
             moved = MovedOver(in play, moved, timing);
 
+            // The old pose comes off with the cancel and the pose this play starts from goes on below.
+            using var shows = new StyleSwapBatch(element, Context, play.FromShown);
             CancelPending(map, element, animateReversal: play.IsExit);
 
             var kept = LeaveRunning(in play, moved, timing, state != null);
             LandInline(in play, true);
             var swapsAtStart = state != null && SwapsAtStart(in play, startDelaySec, waits);
             var shownClasses = ShowDrivenStart(in play, moved, ahead, swapsAtStart, state != null, out var withheld);
+            shows.Dispose();
 
             if (state == null)
             {

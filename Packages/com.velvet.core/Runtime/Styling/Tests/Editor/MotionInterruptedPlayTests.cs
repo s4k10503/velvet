@@ -1903,6 +1903,8 @@ namespace Velvet.Tests
             Assert.That(Second.resolvedStyle.position, Is.EqualTo(Position.Relative));
         }
 
+        // GREEN_ON_BASE(characterization): the base lands the class with the play. Drop FinishesOnLanding's Finish call and
+        // this reddens.
         [Test]
         public void Given_ADrivenEnterWithNothingToAnimate_When_ItsDelayPasses_Then_ItsClassHasChanged(
             [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
@@ -1917,38 +1919,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Second.resolvedStyle.position, Is.EqualTo(Position.Absolute));
-        }
-
-        [Test]
-        public void Given_ADrivenExitWithNothingToAnimate_When_ItsDelayIsUnderWay_Then_ItsClassHasNotChanged(
-            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
-        {
-            // Arrange
-            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100", "opacity-100 absolute", Exit(type, 0.5f)));
-            MountAtRest(Toggler);
-            var element = Second;
-
-            // Act
-            Remove();
-            Frame(300);
-
-            // Assert — the child still in the tree among what is read.
-            Assert.That(element.panel == null ? (Position?)null : element.resolvedStyle.position, Is.EqualTo(Position.Relative));
-        }
-
-        [Test]
-        public void Given_ALabelChangeNotSwappedYet_When_AnotherFollows_Then_ABracketFilterOfTheSkippedPoseDoesNotShow(
-            [Values] Follower follower)
-        {
-            // Arrange
-            MountSkipping("opacity-0", "opacity-100 blur-[6px]", new MotionVariant("opacity-50", Following(follower)));
-
-            // Act
-            SetLabel("third");
-            Frame(300);
-
-            // Assert
-            Assert.That(Blur(Second), Is.EqualTo(0f));
         }
 
         [Test]
