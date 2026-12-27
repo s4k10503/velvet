@@ -89,9 +89,9 @@ namespace Velvet
             RestoreSharedInlineSlot(element, teardownMode, classNames);
         }
 
-        // A gradient under a StyleOverrides.BackgroundImage is not the image showing, so there is nothing to pan.
+        // A gradient under another image is not the image showing, so there is nothing to pan.
         private bool HasGradientShowing(VisualElement element)
-            => _ctx.GradientBackgrounds.ContainsKey(element) && !StyleArbitraryValueResolver.OverrideBackgroundWins(element);
+            => _ctx.GradientBackgrounds.ContainsKey(element) && StyleArbitraryValueResolver.ShowsGradient(element);
 
         private void AttachMotion(VisualElement element, AnimateSpec spec)
         {

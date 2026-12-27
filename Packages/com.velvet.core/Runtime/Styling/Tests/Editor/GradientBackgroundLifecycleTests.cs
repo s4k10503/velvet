@@ -33,7 +33,7 @@ namespace Velvet.Tests
             GradientBackground.Clear(_element);
         }
 
-        // GREEN_ON_BASE(characterization): the base writes the binding's texture back when a play's own texture ends.
+        // GREEN_ON_BASE(characterization): the base writes the binding's texture back inline when a play's own texture ends.
         [Test]
         public void Given_AGradientShownThroughAPlaysOwnTexture_When_ThePlayEnds_Then_TheElementShowsTheBindingsTexture()
         {
@@ -44,11 +44,11 @@ namespace Velvet.Tests
             GradientBackground.EndOwned(_element, _binding);
 
             // Assert
-            Assert.That(StyleArbitraryValueResolver.UtilityBackgroundImage(_element).value.texture,
+            Assert.That(_element.style.backgroundImage.value.texture,
                 Is.SameAs(_binding.Texture));
         }
 
-        // GREEN_ON_BASE(characterization): the base shows a play's own texture as soon as the play draws it.
+        // GREEN_ON_BASE(characterization): the base writes a play's own texture inline as soon as the play draws it.
         [Test]
         public void Given_AGradientShownThroughTheCache_When_APlayDrawsItsOwnTexture_Then_TheElementShowsThatTexture()
         {
@@ -56,7 +56,7 @@ namespace Velvet.Tests
             GradientBackground.RebindOwned(_element, _binding, s_spec);
 
             // Assert
-            Assert.That(StyleArbitraryValueResolver.UtilityBackgroundImage(_element).value.texture,
+            Assert.That(_element.style.backgroundImage.value.texture,
                 Is.SameAs(_binding.Owned));
         }
 

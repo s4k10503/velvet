@@ -1921,7 +1921,7 @@ namespace Velvet
             // ReresolveColorReferences.
             public ColorReferenceWatch? ColorWatch;
 
-            // What each writer of the background image last asked for — see WriteBackgroundImage. Lazily
+            // What each writer of the background image last asked for — see BackgroundImageSources. Lazily
             // allocated: only an element something writes a background image to gets one.
             public BackgroundImageSources? BackgroundImage;
 
@@ -3635,17 +3635,41 @@ namespace Velvet
             return winner.Auto;
         }
 
-        // The element's own writers of the background image: a StyleOverrides member and the utilities
-        // (bg-[addr:…] and the gradients, which coordinate between themselves). Neither is an ArbitraryProperty
-        // layer, since a StyleBackground is no ArbitraryStyle payload, so they are ranked here instead, as
-        // InlineStyle ranks the layers: the override wins unless the utility is important.
+        // The element's own writers of the background image: a StyleOverrides member, the bg-[addr:…] utilities and a
+        // gradient. None is an ArbitraryProperty layer, since a StyleBackground is no ArbitraryStyle payload, so they
+        // are ranked here by the same keys (StyleLayerPriority).
         internal sealed class BackgroundImageSources
         {
             public StyleBackground? Override;
-            public StyleBackground? Utility;
-            public bool UtilityImportant;
+            // By layer key, the strongest last.
+            public readonly SortedList<long, StyleBackground> Images = new();
+            public StyleBackground? Gradient;
+            public long GradientKey;
             // What ResolveBackgroundImage last wrote, to tell an inline image a refCallback wrote since.
             public StyleBackground? Written;
+
+            // An image wins a tie with a gradient: Tailwind emits a rule declaring background-image alone after one
+            // that declares gradient variables beside it.
+            private bool GradientOverImages
+                => Gradient != null && (Images.Count == 0 || GradientKey > Images.Keys[Images.Count - 1]);
+
+            public bool ShowsGradient => GradientOverImages && !OverrideOver(GradientKey);
+
+            public StyleBackground Winner()
+            {
+                if (ShowsGradient)
+                {
+                    return Gradient!.Value;
+                }
+                var top = Images.Count - 1;
+                if (!GradientOverImages && top >= 0 && !OverrideOver(Images.Keys[top]))
+                {
+                    return Images.Values[top];
+                }
+                return Override ?? new StyleBackground(StyleKeyword.Null);
+            }
+
+            private bool OverrideOver(long key) => Override != null && StyleLayerPriority.InlineStyle > key;
         }
 
         // Whether the inline background image is still the one these writers last put there.
@@ -3653,46 +3677,52 @@ namespace Velvet
             => s_layers.TryGetValue(element, out var map) && map.BackgroundImage?.Written is { } written
                 && element.style.backgroundImage.Equals(written);
 
-        // Whether a StyleOverrides.BackgroundImage is the image showing, over the utilities'.
-        internal static bool OverrideBackgroundWins(VisualElement element)
-            => s_layers.TryGetValue(element, out var map) && OverrideWins(map.BackgroundImage);
-
-        private static bool OverrideWins(BackgroundImageSources? sources)
-            => sources is { Override: not null, UtilityImportant: false };
+        // Whether the element's gradient is the image showing, over an override's and the image utilities'.
+        internal static bool ShowsGradient(VisualElement element)
+            => s_layers.TryGetValue(element, out var map) && map.BackgroundImage is { ShowsGradient: true };
 
         // A StyleOverrides.BackgroundImage, or null when the node declares none.
         internal static void WriteBackgroundImageOverride(VisualElement element, StyleBackground? value)
         {
-            var map = s_layers.GetValue(element, static _ => new LayerMap());
-            var sources = map.BackgroundImage ??= new BackgroundImageSources();
+            var sources = BackgroundImageSourcesOf(element, out var map);
             sources.Override = value is { keyword: not StyleKeyword.Null } ? value : null;
             ResolveBackgroundImage(element, map, sources);
         }
 
-        // A utility's background image, or null when the utilities let go of it.
-        internal static void WriteBackgroundImageUtility(VisualElement element, StyleBackground? value, bool important)
+        internal static void WriteBackgroundImageLayer(VisualElement element, StyleBackground value, long key)
         {
-            var map = s_layers.GetValue(element, static _ => new LayerMap());
-            var sources = map.BackgroundImage ??= new BackgroundImageSources();
-            sources.Utility = value;
-            sources.UtilityImportant = important;
+            var sources = BackgroundImageSourcesOf(element, out var map);
+            sources.Images[key] = value;
             ResolveBackgroundImage(element, map, sources);
         }
 
-        internal static void ClearBackgroundImageUtility(VisualElement element)
-            => WriteBackgroundImageUtility(element, null, important: default);
+        internal static void ClearBackgroundImageLayer(VisualElement element, long key)
+        {
+            if (s_layers.TryGetValue(element, out var map) && map.BackgroundImage is { } sources
+                && sources.Images.Remove(key))
+            {
+                ResolveBackgroundImage(element, map, sources);
+            }
+        }
 
-        // The image the utilities last wrote, whether or not it is the one showing.
-        internal static StyleBackground UtilityBackgroundImage(VisualElement element)
-            => s_layers.TryGetValue(element, out var map) && map.BackgroundImage?.Utility is { } utility
-                ? utility
-                : new StyleBackground(StyleKeyword.Null);
+        // A gradient's bake, or null when the gradient lets go of the image.
+        internal static void WriteGradientImage(VisualElement element, StyleBackground? value, long key)
+        {
+            var sources = BackgroundImageSourcesOf(element, out var map);
+            sources.Gradient = value;
+            sources.GradientKey = key;
+            ResolveBackgroundImage(element, map, sources);
+        }
+
+        private static BackgroundImageSources BackgroundImageSourcesOf(VisualElement element, out LayerMap map)
+        {
+            map = s_layers.GetValue(element, static _ => new LayerMap());
+            return map.BackgroundImage ??= new BackgroundImageSources();
+        }
 
         private static void ResolveBackgroundImage(VisualElement element, LayerMap map, BackgroundImageSources sources)
         {
-            var winner = sources.Override is { } own && !sources.UtilityImportant
-                ? own
-                : sources.Utility ?? new StyleBackground(StyleKeyword.Null);
+            var winner = sources.Winner();
             element.style.backgroundImage = winner;
             sources.Written = winner;
             // Resolved now rather than after the next style pass: NineSlicePercentPanelTests pins that an element
@@ -3895,7 +3925,7 @@ namespace Velvet
             }
             else if (StyleBackgroundImageResolver.TryParse(core, out var texture))
             {
-                StyleBackgroundImageResolver.Apply(element, texture, (priority & StyleLayerPriority.Important) != 0);
+                StyleBackgroundImageResolver.Apply(element, texture, priority);
             }
             else if (addToClassListFallback)
             {
@@ -3913,7 +3943,7 @@ namespace Velvet
             }
             else if (StyleBackgroundImageResolver.TryParse(core, out _))
             {
-                StyleBackgroundImageResolver.Clear(element);
+                StyleBackgroundImageResolver.Clear(element, priority);
             }
             else
             {

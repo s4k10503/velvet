@@ -15,8 +15,10 @@ namespace Velvet
         public BoxKey Box;
         public Vector2 BoxScale = Vector2.one;
         public Vector2 BoxSize;
-        // Whether a StyleOverrides.BackgroundImage showed over the bake when the sizing was last written.
-        public bool UnderOverride;
+        // The layer key of the shape utility the gradient came from (StyleLayerPriority).
+        public long Key;
+        // Whether another image showed over the bake when the sizing was last written.
+        public bool Covered;
         public Texture2D? Texture;
         public (GradientSpec, BoxKey)? Held;
         // The texture of a spec a play draws (GradientBackground.RebindOwned), which no cache entry holds.
@@ -240,9 +242,9 @@ namespace Velvet
         private static float AspectOf(int aspectKey) => Mathf.Pow(2f, aspectKey / (float)AspectStepsPerOctave);
 
         // Applies the gradient and starts watching the element's geometry when the gradient needs it.
-        public static GradientBinding Bind(VisualElement element, GradientSpec spec)
+        public static GradientBinding Bind(VisualElement element, GradientSpec spec, long key = StyleLayerPriority.Base)
         {
-            var binding = new GradientBinding();
+            var binding = new GradientBinding { Key = key };
             Rebind(element, binding, spec);
             return binding;
         }
@@ -253,28 +255,27 @@ namespace Velvet
             binding.Spec = spec;
             binding.Box = KeysFor(spec, SizeOf(element, binding), binding.BoxScale);
             binding.Texture = Hold(binding);
-            // As a utility's image, ranked below a StyleOverrides.BackgroundImage.
             WriteImage(element, binding);
             WriteSize(element, binding);
             SyncGeometryWatch(element, binding);
         }
 
-        // Writes the sizing again once a StyleOverrides.BackgroundImage starts or stops showing over the bake.
+        // Writes the sizing again once another image starts or stops showing over the bake.
         public static void SyncSize(VisualElement element, GradientBinding binding)
         {
-            if (binding.UnderOverride != StyleArbitraryValueResolver.OverrideBackgroundWins(element))
+            if (binding.Covered == StyleArbitraryValueResolver.ShowsGradient(element))
             {
                 WriteSize(element, binding);
             }
         }
 
         // Stretches the baked texture to the full element box (no 9-slice; border-radius clips it) while the bake
-        // is the image showing. Under an image override the gradient sizes nothing, as a Tailwind gradient sets
-        // only background-image, so the override's image keeps the element's own sizing.
+        // is the image showing. Under another image the gradient sizes nothing, as a Tailwind gradient sets
+        // only background-image, so that image keeps the element's own sizing.
         private static void WriteSize(VisualElement element, GradientBinding binding)
         {
-            binding.UnderOverride = StyleArbitraryValueResolver.OverrideBackgroundWins(element);
-            TransformOriginSparing.SetBackgroundSize(element, binding.UnderOverride
+            binding.Covered = !StyleArbitraryValueResolver.ShowsGradient(element);
+            TransformOriginSparing.SetBackgroundSize(element, binding.Covered
                 ? new StyleBackgroundSize(StyleKeyword.Null)
                 : new StyleBackgroundSize(new BackgroundSize(Length.Percent(100f), Length.Percent(100f))));
         }
@@ -306,12 +307,9 @@ namespace Velvet
                 return;
             }
             binding.Box = box;
-            // Only while the utilities' image is still the one this binding wrote: a className-driven image
-            // written since (bg-[addr:…]) owns it, and the patch that wrote it did not touch this binding — and
-            // only while the inline image is one Velvet wrote: one a refCallback wrote since stands. A
-            // StyleOverrides.BackgroundImage showing over it does not stop the re-bake.
-            if (StyleArbitraryValueResolver.UtilityBackgroundImage(element).value.texture != binding.Texture
-                || !StyleArbitraryValueResolver.ShowsOwnBackground(element))
+            // Only while the inline image is one Velvet wrote: one a refCallback wrote since stands. Another of
+            // Velvet's showing over the bake does not stop the re-bake.
+            if (!StyleArbitraryValueResolver.ShowsOwnBackground(element))
             {
                 return;
             }
@@ -320,10 +318,8 @@ namespace Velvet
             WriteImage(element, binding);
         }
 
-        // The bake, as the utilities' background image. A gradient has no important form.
         private static void WriteImage(VisualElement element, GradientBinding binding)
-            => StyleArbitraryValueResolver.WriteBackgroundImageUtility(
-                element, new StyleBackground(binding.Texture), important: false);
+            => StyleArbitraryValueResolver.WriteGradientImage(element, new StyleBackground(binding.Texture), binding.Key);
 
         // Makes the binding hold the cache entry for its spec and box, baking it if absent, and lets go of
         // the entry it held before.
@@ -501,17 +497,10 @@ namespace Velvet
             element.RegisterCallback(binding.OnGeometryChanged);
         }
 
-        // Full reset: clears the gradient's background-image AND the backgroundSize it set.
+        // Withdraws the gradient's background-image, leaving the element's others, and the backgroundSize it set.
         public static void Clear(VisualElement element)
         {
-            StyleArbitraryValueResolver.ClearBackgroundImageUtility(element);
-            ClearSizeOnly(element);
-        }
-
-        // Resets only the backgroundSize the gradient set, leaving background-image untouched — used when
-        // a className-driven background image (bg-[addr:…]) owns the image and must not be wiped.
-        public static void ClearSizeOnly(VisualElement element)
-        {
+            StyleArbitraryValueResolver.WriteGradientImage(element, null, StyleLayerPriority.Base);
             element.style.backgroundSize = new StyleBackgroundSize(StyleKeyword.Null);
         }
 

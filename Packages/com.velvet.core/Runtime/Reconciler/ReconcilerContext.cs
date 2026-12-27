@@ -889,6 +889,19 @@ namespace Velvet
             return true;
         }
 
+        // The key of the strongest applied token claims accepts, or the base one where it accepts none.
+        public long StrongestKey(System.Func<string, bool> claims)
+        {
+            for (var i = _ranked.Count - 1; i >= 0; i--)
+            {
+                if (claims(_ranked[i].Token))
+                {
+                    return _ranked[i].Priority;
+                }
+            }
+            return StyleLayerPriority.Base;
+        }
+
         private static bool Outranks((string Token, long Priority, int Declaration) a,
             (string Token, long Priority, int Declaration) b)
             => a.Priority > b.Priority || (a.Priority == b.Priority && a.Declaration > b.Declaration);

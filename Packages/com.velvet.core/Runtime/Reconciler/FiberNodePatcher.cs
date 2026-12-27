@@ -4355,9 +4355,8 @@ namespace Velvet
         // so the reconciled array alone can never see it. The live list alone cannot stand in for the
         // reconciled array either: it structurally cannot hold a variant token, a bracket or static-scale
         // value (those resolve to inline style), or a class the projection has suppressed, and the passes
-        // read all three (the bounds spacer parses border-[8px], the gradient teardown asks whether a
-        // bg-[addr:…] owns the background-image, the animate teardown re-asserts every inline-resolved
-        // token). Appending rather than substituting keeps both, which is what lets every pass here take one
+        // read all three (the bounds spacer parses border-[8px], the animate teardown re-asserts every
+        // inline-resolved token). Appending rather than substituting keeps both, which is what lets every pass here take one
         // array and lets a pass be added later without auditing which source it needs.
         //
         // Appending the payloads LAST is what ranks them above the base utilities: each of these families

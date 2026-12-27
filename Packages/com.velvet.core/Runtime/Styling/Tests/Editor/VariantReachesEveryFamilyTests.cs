@@ -48,6 +48,7 @@ namespace Velvet.Tests
         private static readonly Dictionary<string, string> Representatives = new(StringComparer.Ordinal)
         {
             ["StyleArbitraryValueResolver.IsInlineResolved"] = "w-[200px]",
+            ["StyleBackgroundImageResolver.IsImageToken"] = "bg-[addr:" + ImageKey + "]",
             ["StyleClipPathClass.IsClipPathClass"] = "clip-path-[circle(40%)]",
             ["StyleFontClass.IsArbitraryFontClass"] = "font-[550]",
             ["StyleTextEffectClass.IsArbitraryLeadingClass"] = "leading-[3px]",
@@ -69,10 +70,18 @@ namespace Velvet.Tests
             ["StyleOrderClass.IsOrderToken"] = "order-2",
         };
 
+        // Seeded into the resolver's cache, EditMode having no Addressables group to load an image from.
+        private const string ImageKey = "every-family";
+
+        private static readonly Dictionary<string, Texture2D> s_imageCache =
+            (Dictionary<string, Texture2D>)typeof(StyleBackgroundImageResolver)
+                .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+                .GetValue(null);
+
         // A ratchet on the declaration, because the two-directional check alone is satisfied by deleting a
         // family from the dispatcher AND its representative here — one plausible cleanup edit that removes a
         // family's coverage with both tests green.
-        private const int FamilyFloor = 19;
+        private const int FamilyFloor = 20;
 
         // What a family's representative acts on, written bare in every render of that family's cells. Velvet
         // draws no inset ring, so what the inset representative changes is the box-shadow its rejected width discards.
@@ -146,6 +155,7 @@ namespace Velvet.Tests
             EditorPanelTestHelpers.SetPanelTimeFunction(_window.rootVisualElement.panel, () => _clock);
             _darkBefore = VelvetTheme.IsDark;
             VelvetTheme.IsDark = false;
+            s_imageCache[ImageKey] = new Texture2D(4, 4) { name = ImageKey };
         }
 
         [TearDown]
@@ -153,6 +163,10 @@ namespace Velvet.Tests
         {
             VelvetTheme.IsDark = _darkBefore;
             base.TearDown();
+            if (s_imageCache.Remove(ImageKey, out var image))
+            {
+                UnityEngine.Object.DestroyImmediate(image);
+            }
         }
 
         private static IReadOnlyList<string> Families() =>
@@ -166,7 +180,7 @@ namespace Velvet.Tests
                 .OrderBy(name => name, StringComparer.Ordinal)
                 .ToList();
 
-        // GREEN_ON_BASE(characterization): the gate strings below are literals fed to the family reader, which the shown-string change leaves as it was.
+        // GREEN_ON_BASE(characterization): the gate strings below are literals fed to the family reader, none of them the image family added to the table.
         [TestCase("StyleGapClass.IsGapToken(core)", "StyleGapClass.IsGapToken")]
         [TestCase("StyleGapClass.IsGapToken(core) && !StyleGapClass.IsSpaceToken(core)",
             "StyleGapClass.IsGapToken")]

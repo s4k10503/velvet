@@ -28,8 +28,7 @@ namespace Velvet
 
         /// <summary>
         /// True when any class is a <c>bg-[addr:&lt;key&gt;]</c> background-image utility (a cheap prefix
-        /// check, no Addressable load). Lets another owner of the inline background-image (the gradient
-        /// background) avoid clearing it when this resolver owns the image.
+        /// check, no Addressable load).
         /// </summary>
         public static bool HasBackgroundImageClass(string[] classNames)
         {
@@ -46,6 +45,12 @@ namespace Velvet
             }
             return false;
         }
+
+        // Whether core names an image by key, asked without loading it.
+        internal static bool IsImageToken(string core)
+            => core.Length > Prefix.Length + Suffix.Length
+                && core.StartsWith(Prefix, System.StringComparison.Ordinal)
+                && core.EndsWith(Suffix, System.StringComparison.Ordinal);
 
         /// <summary>
         /// Returns true when <paramref name="className"/> matches <c>bg-[addr:&lt;key&gt;]</c> and
@@ -71,18 +76,21 @@ namespace Velvet
         /// <see cref="StyleOverrides.BackgroundImage"/>.
         /// </summary>
         public static void Apply(VisualElement element, Texture2D? texture)
-            => Apply(element, texture, important: false);
+            => Apply(element, texture, StyleLayerPriority.Base);
 
-        // An important utility (!bg-[addr:…]) wins over a StyleOverrides.BackgroundImage.
-        internal static void Apply(VisualElement element, Texture2D? texture, bool important)
-            => StyleArbitraryValueResolver.WriteBackgroundImageUtility(element, new StyleBackground(texture), important);
+        // key is the layer's (StyleLayerPriority), which ranks the image against the element's others.
+        internal static void Apply(VisualElement element, Texture2D? texture, long key)
+            => StyleArbitraryValueResolver.WriteBackgroundImageLayer(element, new StyleBackground(texture), key);
 
         /// <summary>
-        /// Withdraws the utilities' background image — the one <see cref="Apply(VisualElement, Texture2D?)"/>
-        /// sets, which a gradient utility's bake shares (same gate as Apply): a
-        /// <see cref="StyleOverrides.BackgroundImage"/> shows if the element declares one, else the stylesheet's.
+        /// Withdraws the image <see cref="Apply(VisualElement, Texture2D?)"/> set: a
+        /// <see cref="StyleOverrides.BackgroundImage"/> shows if the element declares one, else another utility's
+        /// image or gradient, else the stylesheet's.
         /// </summary>
         public static void Clear(VisualElement element)
-            => StyleArbitraryValueResolver.ClearBackgroundImageUtility(element);
+            => Clear(element, StyleLayerPriority.Base);
+
+        internal static void Clear(VisualElement element, long key)
+            => StyleArbitraryValueResolver.ClearBackgroundImageLayer(element, key);
     }
 }

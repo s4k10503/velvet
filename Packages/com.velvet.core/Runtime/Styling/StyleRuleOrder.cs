@@ -14,7 +14,8 @@ namespace Velvet
     {
         // Tailwind v4's property-order.ts (tailwindcss@fa81d697), kept to the properties a UI Toolkit longhand
         // maps to, the shorthand and logical properties s_shorthandIndexes, StyleLogicalUtilities and
-        // StyleBorderSideColor place tokens by, line-height (see s_lineHeightIndex), and the transform variables
+        // StyleBorderSideColor place tokens by, line-height (see s_lineHeightIndex), a gradient's position variable
+        // (see s_gradientDeclarations), and the transform variables
         // and transform itself (see TransformVariablesOf), in that file's order. Tailwind leaves a property it does
         // not list out of the sort, and so does PropertySortOf.
         private static readonly string[] s_tailwindPropertyOrder =
@@ -36,7 +37,8 @@ namespace Velvet
             "border-right-width", "border-bottom-width", "border-left-width", "border-color", "border-inline-color",
             "border-block-color", "border-inline-start-color", "border-inline-end-color", "border-block-start-color",
             "border-block-end-color", "border-top-color",
-            "border-right-color", "border-bottom-color", "border-left-color", "background-color", "background-image", "background-size",
+            "border-right-color", "border-bottom-color", "border-left-color", "background-color", "background-image",
+            "--tw-gradient-position", "background-size",
             "background-position", "background-repeat", "padding", "padding-inline", "padding-block", "padding-inline-start", "padding-inline-end",
             "padding-block-start", "padding-block-end", "padding-top", "padding-right", "padding-bottom",
             "padding-left", "text-align", "font-family", "font-size", "line-height", "letter-spacing", "text-overflow",
@@ -460,6 +462,7 @@ namespace Velvet
         private static readonly int[] s_scaleVariables = IndexesOf("--tw-scale-x", "--tw-scale-y", "--tw-scale-z");
         private static readonly int[] s_scaleXVariable = IndexesOf("--tw-scale-x");
         private static readonly int[] s_scaleYVariable = IndexesOf("--tw-scale-y");
+        private static readonly int[] s_gradientDeclarations = IndexesOf("background-image", "--tw-gradient-position");
         private static readonly int[] s_skewDeclarations = IndexesOf("--tw-skew-x", "--tw-skew-y", "transform");
         private static readonly int[] s_skewXDeclarations = IndexesOf("--tw-skew-x", "transform");
         private static readonly int[] s_skewYDeclarations = IndexesOf("--tw-skew-y", "transform");
@@ -517,6 +520,10 @@ namespace Velvet
             var core = StyleArbitraryValueResolver.StripImportant(utility, out _);
             // A custom-property reader sorts as the utility it resolves to, whose property is known before its value.
             core = StyleCustomProperties.SortableOf(core) ?? core;
+            if (StyleGradientClass.IsActivatorToken(core))
+            {
+                return (new List<int>(s_gradientDeclarations), StyleFamilyOrder.GradientDeclarationCount(core));
+            }
             var inline = false;
             var property = default(ArbitraryProperty);
             StyleLonghandSet set;
@@ -530,6 +537,10 @@ namespace Velvet
             else
             {
                 set = StyleUtilityProperties.TryGet(core, out var rule) ? rule.Properties : StyleLonghandSet.Empty;
+            }
+            if (StyleBackgroundImageResolver.IsImageToken(core))
+            {
+                set = StyleLonghandSet.Of(StyleLonghand.BackgroundImage);
             }
             if (core == GridUtility)
             {
