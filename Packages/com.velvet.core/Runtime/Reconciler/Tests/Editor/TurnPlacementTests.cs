@@ -351,6 +351,7 @@ namespace Velvet.Tests
         private static VNode NestedPortals()
         {
             var (shown, _) = EventLog.UseState("Shown", false);
+            var (emptied, _) = EventLog.UseState("Emptied", false);
             return V.Div(children: new VNode[]
             {
                 shown
@@ -359,7 +360,10 @@ namespace Velvet.Tests
                         V.Component(LooksAround, new Dep("A", 0), key: "a"),
                         V.Div(name: "B", key: "b", children: new VNode[]
                         {
-                            V.Portal(s_target, children: new VNode[] { V.Component(LooksAround, new Dep("C", 0), key: "c") }),
+                            V.Portal(s_target, children: new VNode[]
+                            {
+                                emptied ? null : V.Component(LooksAround, new Dep("C", 0), key: "c"),
+                            }),
                         }),
                     }, key: "portal")
                     : null,
@@ -367,19 +371,21 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base places the outer Portal's rows ahead of the inner's. Having
-        // ChildReconciler.ReadyToPlace finish no Portal queued ahead reddens it: the inner's row goes in between them.
+        // ChildReconciler.ReadyToPlace finish no Portal queued ahead reddens it: the inner then keeps a range that starts
+        // ahead of the outer's last row, which goes in its row's place.
         [Test]
-        public void Given_APortalInsideAnotherOnOneTarget_When_BothMountWithEffects_Then_TheOutersRowsStandAheadOfTheInners()
+        public void Given_APortalInsideAnotherOnOneTarget_When_TheInnersRowIsRemoved_Then_TheOutersRowsStay()
         {
             // Arrange
             var log = new EventLog();
             using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(NestedPortals)));
-
-            // Act
             Drain(log, () => log.Setter<bool>("Shown").Invoke(true), mounted);
 
+            // Act
+            Drain(log, () => log.Setter<bool>("Emptied").Invoke(true), mounted);
+
             // Assert
-            Assert.That(ChildrenOf(s_target), Is.EqualTo("A,B,C"));
+            Assert.That(ChildrenOf(s_target), Is.EqualTo("A,B"));
         }
 
         [Component]
