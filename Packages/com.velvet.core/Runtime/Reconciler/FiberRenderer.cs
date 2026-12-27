@@ -221,8 +221,14 @@ namespace Velvet
             // value instead of the backing queue.
             if (fiber.Lanes != null)
             {
-                fiber.Lanes.Queue.RetainAll(fiber.Lanes.LanesRequestedSinceReset);
+                // A retry asked for in a lane this render does not include is still to be made.
+                var kept = fiber.RetryLanes;
+                kept.ExceptWith(FiberLane.RenderedBy(FiberWorkLoop.RenderLane));
+                kept.UnionWith(fiber.Lanes.LanesRequestedSinceReset);
+                fiber.Lanes.Queue.RetainAll(kept);
                 fiber.Lanes.LanesRequestedSinceReset.Clear();
+                fiber.RetryLanes.RetainAll(fiber.LaneQueue);
+                fiber.RetryBodyLanes.RetainAll(fiber.LaneQueue);
             }
 
             if (fiber.LaneQueue.Count > 0)
@@ -234,7 +240,8 @@ namespace Velvet
                 // term of ScheduleRerender's escalation check, so it scheduled nothing, and RetainAll has
                 // just dropped the Normal that was holding the only enrolment it had.
                 // ScheduleFlush dedups, so asking unconditionally costs nothing when the lane has a tier.
-                fiber.IsDirty = true;
+                // Set only where it is not: the setter has a retry kept above render the body.
+                if (!fiber.IsDirty) fiber.IsDirty = true;
                 FiberWorkLoop.ScheduleFlush(fiber, fiber.LaneQueue.Min);
                 // A surviving Transition lane keeps isPending lit only for the slot that queued it. The
                 // lane is what the render asked for again, so it may equally be a UseDeferredValue's, and
@@ -558,6 +565,7 @@ namespace Velvet
             var retainedOutput = false;
             var retry = TakeSuspenseRetry(fiber);
             var walksCommittedOutput = WalksCommittedOutput(fiber, retry);
+            fiber.WalkedCommittedOutput = walksCommittedOutput;
 #if UNITY_EDITOR
             // Body output committed by this render, captured for the post-commit double-invoke diagnostic pass.
             // Set only on the success path where the reconciler retained the tree, so the diagnostic never
@@ -722,10 +730,15 @@ namespace Velvet
 
         private static SuspenseRetry TakeSuspenseRetry(ComponentFiber fiber)
         {
-            var retry = fiber.SuspenseRetry;
-            // One asked for in another lane as well is still to be made.
-            if (retry != SuspenseRetry.WalkOnly || fiber.LaneQueue.Count == 0) fiber.SuspenseRetry = SuspenseRetry.None;
-            return retry;
+            var rendered = FiberLane.RenderedBy(FiberWorkLoop.RenderLane);
+            if (!fiber.RetryLanes.Overlaps(rendered)) return SuspenseRetry.None;
+            var updates = fiber.LaneQueue;
+            updates.ExceptWith(fiber.RetryLanes);
+            var rendersBody = fiber.RetryBodyLanes.Overlaps(rendered) || updates.Overlaps(rendered);
+            // One whose lane is still queued is still to be made, unless this render is an ancestor's (SettleSubsumedFiber).
+            fiber.RetryLanes.RetainAll(fiber.LaneQueue);
+            fiber.RetryBodyLanes.RetainAll(fiber.LaneQueue);
+            return rendersBody ? SuspenseRetry.WithRender : SuspenseRetry.WalkOnly;
         }
 
         // Takes the context rather than the fiber, whose own a render can clear by disposing it.

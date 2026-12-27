@@ -88,12 +88,12 @@ namespace Velvet
 
     // The work a fiber had waiting before a pass took it.
     internal readonly record struct FiberLanesBefore(
-        FiberLaneSet Queue, bool IsDirty, long TransitionPendingSince, SuspenseRetry SuspenseRetry,
-        SuspendedPrimary RetriedPrimary)
+        FiberLaneSet Queue, bool IsDirty, long TransitionPendingSince, FiberLaneSet RetryLanes,
+        FiberLaneSet RetryBodyLanes, SuspendedPrimary RetriedPrimary)
     {
         internal static FiberLanesBefore Of(ComponentFiber fiber) => new(
-            fiber.LaneQueue, fiber.IsDirty, fiber.Lanes?.TransitionPendingSince ?? 0, fiber.SuspenseRetry,
-            fiber.RetriedPrimary);
+            fiber.LaneQueue, fiber.IsDirty, fiber.Lanes?.TransitionPendingSince ?? 0, fiber.RetryLanes,
+            fiber.RetryBodyLanes, fiber.RetriedPrimary);
     }
 
     // An inline fiber a pass rendered in place, with what it held before the render.
@@ -176,8 +176,8 @@ namespace Velvet
 
         // Those since the innermost open span began (OpenSpan), or since the pass did.
         private Writes _writes = new();
-        // The fibers whose resources a hidden render replaced, which wait for the pass that shows the fiber.
-        private readonly HashSet<ComponentFiber> _replacedWhileHidden = new();
+        // The fibers holding resources a render replaced, which wait for the pass that shows the fiber.
+        private readonly HashSet<ComponentFiber> _holdingReplacedReads = new();
         // The first report of a catch a held journal can take back (ReconcilerContext.PendingCaughtErrorReports).
         private long _firstCatch;
         private ComponentFiber? _owner;
@@ -303,7 +303,7 @@ namespace Velvet
             return true;
         }
 
-        internal void ReplacedWhileHidden(ComponentFiber fiber) => _replacedWhileHidden.Add(fiber);
+        internal void LetReplacedReadsGoOnceShown(ComponentFiber fiber) => _holdingReplacedReads.Add(fiber);
 
         // Taken before a wave's render takes the lanes, which is ahead of the segment that render opens.
         internal void RecordLanes(ComponentFiber fiber) => RecordLanes(fiber, FiberLanesBefore.Of(fiber));
@@ -337,8 +337,8 @@ namespace Velvet
         {
             var lanes = default(FiberLaneSet);
             lanes.Add(FiberUpdatePriority.Normal);
-            _writes.Lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, TransitionPendingSince: 0, SuspenseRetry.None,
-                SuspendedPrimary.StopsThenRendersOn);
+            _writes.Lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, TransitionPendingSince: 0, RetryLanes: default,
+                RetryBodyLanes: default, SuspendedPrimary.StopsThenRendersOn);
         }
 
         // Taken ahead of what a render or a catch of a boundary writes of what it caught.
@@ -406,7 +406,7 @@ namespace Velvet
                     fiber.Reconciler?.Context.HeldUpdates.Settle(fiber, transition);
                 }
                 foreach (var (kept, _) in _writes.Body) kept?.Invoke();
-                _replacedWhileHidden.RemoveWhere(static fiber =>
+                _holdingReplacedReads.RemoveWhere(static fiber =>
                 {
                     if (!fiber.IsDisposed && fiber.IsOffscreen) return false;
                     fiber.DisposeReplacedAsync();

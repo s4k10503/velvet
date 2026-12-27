@@ -80,6 +80,13 @@ namespace Velvet
             }
         }
 
+        internal static FiberLaneSet Of(FiberUpdatePriority priority)
+        {
+            var lanes = default(FiberLaneSet);
+            lanes.Add(priority);
+            return lanes;
+        }
+
         internal void UnionWith(FiberLaneSet other) => _mask |= other._mask;
 
         internal readonly bool Contains(FiberUpdatePriority priority) => (_mask & (1 << (int)priority)) != 0;
@@ -120,6 +127,10 @@ namespace Velvet
         /// <c>FiberRenderer.SubsumeFiberIntoThisPass</c>.
         /// </summary>
         internal void RetainAll(FiberLaneSet lanes) => _mask &= lanes._mask;
+
+        internal void ExceptWith(FiberLaneSet other) => _mask &= (byte)~other._mask;
+
+        internal readonly bool Overlaps(FiberLaneSet other) => (_mask & other._mask) != 0;
 
         internal void Clear() => _mask = 0;
     }
@@ -404,7 +415,7 @@ namespace Velvet
             var recorded = journal?.RecordBodyWrite(
                 kept: () =>
                 {
-                    if (IsOffscreen) journal.ReplacedWhileHidden(this);
+                    if (IsOffscreen) journal.LetReplacedReadsGoOnceShown(this);
                     else DisposeSetAside(index, inTransition);
                 },
                 givenUp: () => GiveUpReplacement(index, existing, stashedBefore, setAsideBefore));
@@ -663,16 +674,24 @@ namespace Velvet
 
         private bool _isDirty;
 
-        // What a Suspense's retry has asked of this fiber since its last render (FiberWorkLoop.RequestSuspenseRetry).
-        internal SuspenseRetry SuspenseRetry { get; set; }
+        // The lanes a Suspense's retry asked this fiber for (FiberWorkLoop.RequestSuspenseRetry), and those of them that
+        // render its body for work beside the retry.
+        internal FiberLaneSet RetryLanes;
+        internal FiberLaneSet RetryBodyLanes;
 
-        // How the render SuspenseRetry asks for takes a suspend.
+        // How the render a retry asks for takes a suspend.
         internal SuspendedPrimary RetriedPrimary { get; set; }
 
+        // Whether the last render walked the committed output in place of the body, so its nodes are the committed ones.
+        internal bool WalkedCommittedOutput { get; set; }
+
         // Work of the fiber's own, or new inputs: a retry that was to walk the committed output renders the body.
-        internal void RenderBodyBesideRetry()
+        internal void RenderBodyBesideRetry() => RetryBodyLanes = RetryLanes;
+
+        internal void RenderBodyBesideRetry(FiberLaneSet lanes)
         {
-            if (SuspenseRetry == SuspenseRetry.WalkOnly) SuspenseRetry = SuspenseRetry.WithRender;
+            lanes.RetainAll(RetryLanes);
+            RetryBodyLanes.UnionWith(lanes);
         }
 
         /// <summary>

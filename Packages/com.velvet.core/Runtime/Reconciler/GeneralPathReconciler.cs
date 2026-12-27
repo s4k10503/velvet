@@ -1483,8 +1483,11 @@ namespace Velvet
         {
             var enclosingReusedOwner = walk.ReusedOwner;
             var enclosingPendingBelow = walk.ReusedOwnerPendingBelow;
-            walk.ReusedOwner = RendersNothingHere(walk, reusedAsIs) ? fiber : null;
-            walk.ReusedOwnerPendingBelow = walk.ReusedOwner != null && FiberPendingWork.Below(fiber);
+            // A walk for a retry looks for the Suspense, which holds no fiber with work pending where it never committed its
+            // children.
+            var walkedAsIs = !reusedAsIs && fiber.WalkedCommittedOutput;
+            walk.ReusedOwner = RendersNothingHere(walk, reusedAsIs || walkedAsIs) ? fiber : null;
+            walk.ReusedOwnerPendingBelow = walk.ReusedOwner != null && (walkedAsIs || FiberPendingWork.Below(fiber));
             try
             {
                 ExpandFiberPreviousTree(walk, fiber, component, position, nodeIndex, brackets: !reusedAsIs);

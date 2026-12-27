@@ -63,7 +63,8 @@ namespace Velvet.Tests
             return V.Label(text: "loading");
         }
 
-        [Component(IsErrorBoundary = true, DisplayName = "O")]
+        // Uncompiled, so that each render hands its children new nodes, as an uncompiled React component does.
+        [Component(Compiler = false, IsErrorBoundary = true, DisplayName = "O")]
         private static VNode Boundary(HostProps props)
         {
             Hooks.UseFallback(static _ => V.Label(text: "failed"));

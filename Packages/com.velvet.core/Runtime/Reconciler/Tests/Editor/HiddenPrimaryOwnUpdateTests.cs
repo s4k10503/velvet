@@ -95,6 +95,7 @@ namespace Velvet.Tests
             mounted.DrainForTest();
             (last ?? update)("ready");
             mounted.DrainForTest();
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
             return string.Join(" ", _root.Query<Label>().Where(static label => label.style.display != DisplayStyle.None)
                 .ToList().ConvertAll(static label => label.text));
         }

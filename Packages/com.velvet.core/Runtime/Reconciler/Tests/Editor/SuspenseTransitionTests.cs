@@ -225,6 +225,27 @@ namespace Velvet.Tests
             Assert.That(shown, Does.Contain("other:5"));
         }
 
+        // GREEN_ON_BASE(characterization): the base renders the host's body for the transition as well.
+        // FiberRenderer.TakeSuspenseRetry and FiberWorkLoop.FlushFiber both taking the retry of another lane for the one
+        // they render redden it.
+        [Test]
+        public void Given_ATransitionGivenUpBesideABoundaryThatHasShownItsContentSince_When_TheTransitionsReadResolves_Then_ItsUpdateIsShown()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(TwoBoundaryHostRender, key: "host"));
+            s_start.Invoke(() => s_setKey.Invoke(1));
+            FlushTwice(mounted);
+            s_otherSource.TrySetResult(5);
+            FlushTwice(mounted);
+
+            // Act
+            s_sources[0].TrySetResult(7);
+            FlushTwice(mounted);
+
+            // Assert
+            Assert.That(Texts(), Is.EqualTo("value:7|other:5"));
+        }
+
         // GREEN_ON_BASE(characterization): the base already keeps the update; leaving the lanes of the given-up render out of HeldUpdates in FiberWorkLoop.RestoreLanes reddens it.
         [Test]
         public void Given_ATransitionWhoseLaterSliceSuspendsARevealedPrimary_When_TheResourceResolves_Then_TheNewContentIsShown()

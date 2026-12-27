@@ -99,6 +99,7 @@ namespace Velvet
                 mounts.RemoveAt(i);
                 if (mounts.Count == 0) _below.Remove(parent);
                 fiber.AdoptAsync(mount.Reads);
+                if (mount.Reads.SetAside is { Count: > 0 }) _ctx.Pass.Journal.LetReplacedReadsGoOnceShown(fiber);
                 if (mount.Below is { Count: > 0 }) _below[fiber] = mount.Below;
                 return;
             }

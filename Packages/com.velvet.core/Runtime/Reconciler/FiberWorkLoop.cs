@@ -163,11 +163,15 @@ namespace Velvet
             ComponentFiber boundary, SuspendedPrimary onSuspend, FiberUpdatePriority priority)
         {
             if (boundary.IsDisposed || !boundary.IsMounted) return;
-            var pending = boundary.IsDirty;
-            var rendersBody = pending && boundary.SuspenseRetry != SuspenseRetry.WalkOnly;
-            if (pending && boundary.RetriedPrimary > onSuspend) onSuspend = boundary.RetriedPrimary;
-            ScheduleRerender(boundary, priority, onSuspend);
-            boundary.SuspenseRetry = rendersBody ? SuspenseRetry.WithRender : SuspenseRetry.WalkOnly;
+            RetryWhatASuspendHolds(boundary, priority, onSuspend);
+            // Dirty with no lane, the boundary has a context change to render for in whichever lane renders it next.
+            var rendersBody = boundary.IsDirty && boundary.LaneQueue.Count == 0
+                || boundary.LaneQueue.Contains(priority) && !boundary.RetryLanes.Contains(priority)
+                || boundary.RetryBodyLanes.Contains(priority);
+            if (boundary.RetryLanes.Count > 0 && boundary.RetriedPrimary > onSuspend) onSuspend = boundary.RetriedPrimary;
+            Enrol(boundary, priority);
+            boundary.RetryLanes.Add(priority);
+            if (rendersBody) boundary.RetryBodyLanes.Add(priority);
             boundary.RetriedPrimary = onSuspend;
         }
 
@@ -177,7 +181,7 @@ namespace Velvet
         {
             if (boundary.IsDisposed || !boundary.IsMounted || boundary.IsDirty) return;
             Enrol(boundary, FiberUpdatePriority.Normal);
-            boundary.SuspenseRetry = SuspenseRetry.WalkOnly;
+            boundary.RetryLanes.Add(FiberUpdatePriority.Normal);
             boundary.RetriedPrimary = SuspendedPrimary.RendersOn;
         }
 
@@ -400,22 +404,25 @@ namespace Velvet
             ScheduleRerender(fiber, FiberUpdatePriority.Transition);
         }
 
-        internal static void ScheduleRerender(ComponentFiber fiber, FiberUpdatePriority priority,
-            SuspendedPrimary onSuspend = SuspendedPrimary.StopsThenRendersOn)
+        internal static void ScheduleRerender(ComponentFiber fiber, FiberUpdatePriority priority)
         {
-            // React's markRootUpdated: an update no render made has every suspended lane render again.
-            if (fiber.Reconciler?.Context is { WaveOpen: false } context)
-            {
-                context.HeldUpdates.Release();
-                RetryTheSuspenseHiding(fiber, priority, onSuspend);
-            }
+            RetryWhatASuspendHolds(fiber, priority, SuspendedPrimary.StopsThenRendersOn);
             Enrol(fiber, priority);
+            fiber.RenderBodyBesideRetry(FiberLaneSet.Of(priority));
         }
 
-        // ScheduleRerender less the release, for a render asked for again rather than for an update.
+        // React's markRootUpdated: an update no render made has every suspended lane render again.
+        private static void RetryWhatASuspendHolds(
+            ComponentFiber fiber, FiberUpdatePriority priority, SuspendedPrimary onSuspend)
+        {
+            if (fiber.Reconciler?.Context is not { WaveOpen: false } context) return;
+            context.HeldUpdates.Release();
+            RetryTheSuspenseHiding(fiber, priority, onSuspend);
+        }
+
+        // For a render asked for again rather than for an update: it keeps what a retry among its lanes was to render.
         internal static void Enrol(ComponentFiber fiber, FiberUpdatePriority priority)
         {
-            fiber.RenderBodyBesideRetry();
             fiber.Reconciler?.Context.Pass.Journal.ForgetContextMark(fiber);
             // Record the current highest priority before adding.
             // If the same Lane already exists, Add returns false (coalesced).
@@ -440,7 +447,9 @@ namespace Velvet
 
             if (!fiber.IsDirty)
             {
+                var retryBodyLanes = fiber.RetryBodyLanes;
                 fiber.IsDirty = true;
+                fiber.RetryBodyLanes = retryBodyLanes;
                 ScheduleFlush(fiber, priority);
             }
             else if (priority < prevHighest && FiberLane.SchedulesOnImmediateTier(priority))
@@ -662,6 +671,8 @@ namespace Velvet
                     : FiberLane.BudgetForLane(flushingLane, timeSlicedBudgetMs);
                 drainsTransitionWork = flushingLane == FiberUpdatePriority.Transition;
                 renderLane = RenderLaneOf(flushingLane, drainsTransitionWork);
+                // An update of the lane renders the body, whatever a retry asked for in one rendered with it.
+                if (!fiber.RetryLanes.Contains(flushingLane)) fiber.RenderBodyBesideRetry(FiberLane.RenderedBy(renderLane));
                 // A non-empty read above means Lanes was already allocated (Queue is only ever populated
                 // through EnsureLanes()), so the backing field is safe to mutate directly here — the
                 // fiber.LaneQueue accessor itself only ever hands back a read-only copy of the mask.
@@ -1159,7 +1170,8 @@ namespace Velvet
                 }
                 // Dirty with no lane, as a context change leaves the consumers its walk reaches.
                 if (dirty && pending.Count == 0) fiber.IsDirty = true;
-                fiber.SuspenseRetry = before.SuspenseRetry;
+                fiber.RetryLanes = before.RetryLanes;
+                fiber.RetryBodyLanes = before.RetryBodyLanes;
                 fiber.RetriedPrimary = before.RetriedPrimary;
             }
         }

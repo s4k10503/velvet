@@ -57,6 +57,16 @@ namespace Velvet
         internal static bool Renders(FiberUpdatePriority renderLane, FiberUpdatePriority updateLane)
             => updateLane != FiberUpdatePriority.Transition || renderLane == FiberUpdatePriority.Transition;
 
+        internal static FiberLaneSet RenderedBy(FiberUpdatePriority renderLane)
+        {
+            var rendered = default(FiberLaneSet);
+            for (var lane = FiberUpdatePriority.Urgent; lane <= FiberUpdatePriority.Transition; lane++)
+            {
+                if (Renders(renderLane, lane)) rendered.Add(lane);
+            }
+            return rendered;
+        }
+
         // Frame budget for a flush of priority. Transition slices against timeSlicedBudgetMs so a
         // large flat-list diff can pause/resume across frames; Urgent and Normal run synchronously
         // (user-input-driven updates are never interrupted). Only the reconciler fast path acts on
