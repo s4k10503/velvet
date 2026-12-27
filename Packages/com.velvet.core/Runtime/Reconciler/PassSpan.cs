@@ -20,7 +20,7 @@ namespace Velvet
         private readonly Dictionary<VisualElement, (bool Had, VisualElement? Parent)> _parents = new();
         private readonly Dictionary<VisualElement, bool> _hidesBefore;
         private readonly HashSet<VisualElement> _realignedBefore;
-        private readonly int _ops, _patches, _beforeOps, _undo, _mounted, _unfinished, _failures, _heldCaptures, _anchors;
+        private readonly int _ops, _patches, _teardowns, _beforeOps, _undo, _mounted, _unfinished, _failures, _heldCaptures, _anchors;
         private readonly int _layoutFibers, _drainFibers, _reports, _regions, _portals, _settles, _poolReturns;
 
         internal PassSpan(ReconcilerContext ctx)
@@ -40,6 +40,7 @@ namespace Velvet
             _journal = _pass.Journal.OpenSpan();
             _ops = _pass.Ops.Count;
             _patches = _pass.Patches.Count;
+            _teardowns = _pass.Teardowns.Count;
             _beforeOps = _pass.BeforeOps.Count;
             _undo = _pass.Undo.Count;
             _mounted = _pass.Mounted.Count;
@@ -90,7 +91,7 @@ namespace Velvet
             try
             {
                 _ctx.CarriedReads.Carry(mounted, inTransition: false, boundary);
-                for (var i = _pass.Undo.Count - 1; i >= _undo; i--) _pass.Undo[i]();
+                _pass.TakeBackDownTo(_undo);
                 ForgetWhatWaited(created);
                 TakeBackTheOps(created);
                 lanes = _pass.Journal.GiveUpSpan(_journal, asked);
@@ -140,8 +141,8 @@ namespace Velvet
             ChildListWrites.CollectCreatedSince(_pass, _ops, created);
             CutTo(_pass.Ops, _ops);
             CutTo(_pass.Patches, _patches);
+            CutTo(_pass.Teardowns, _teardowns);
             CutTo(_pass.BeforeOps, _beforeOps);
-            CutTo(_pass.Undo, _undo);
             CutTo(_pass.Mounted, _mounted);
             CutTo(_pass.Unfinished, _unfinished);
             CutTo(_pass.Failures, _failures);

@@ -8,7 +8,7 @@ namespace Velvet
     // (FiberEffects.CleanUpDeleted) and an element's ref detach where it reaches them, and RunPlan runs them in that
     // order. It runs ahead of the removals, which find neither left to run, or, where the pass records its writes, at its
     // owner's turn among them (Teardown).
-    internal sealed class DeletionCommit : PreOrderTeardown, ITurnTeardown
+    internal sealed class DeletionCommit : PreOrderTeardown
     {
         // An instance per walk on the stack, so a cleanup that commits another walk takes an instance of its own.
         private static readonly Stack<DeletionCommit> s_pool = new();
@@ -183,7 +183,7 @@ namespace Velvet
             if (!_deferred || _queued) return;
             _queued = true;
             Ctx.ComponentRegistry.HideFibers(_fibers);
-            if (ChildListWrites.RecordTeardown(this, _anchor)) _recorded = true;
+            if (ChildListWrites.RecordTeardown(new TurnTeardown(this), _anchor)) _recorded = true;
             else Teardown();
             // MUTANT_SURVIVES(equivalent, boundary): with no Portal detached RemovePortalRowsUnder removes nothing.
             var detachedPortals = _portalRows.Count > 0;
@@ -248,7 +248,7 @@ namespace Velvet
         // apply. A throw out of the take-downs or a row's cleanup leaves what follows to run, and the first exception
         // is rethrown after them. An error a cleanup throws is captured for its boundary (CommitErrors.Capture), as one
         // thrown in the layout commit is, which TeardownDepth selects.
-        public void Teardown()
+        internal void Teardown()
         {
             if (_inPool) return;
             // This call consumes the recorded reference, if it is the recorded one: afterwards no

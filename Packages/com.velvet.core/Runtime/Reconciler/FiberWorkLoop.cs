@@ -1116,8 +1116,7 @@ namespace Velvet
             }
             var mounted = new List<MountedInPass>(pass.Mounted);
             context.CarriedReads.Carry(mounted, !suspended || context.SuspendedInTransition);
-            // Newest first, so a place written twice ends at what it held before the first.
-            for (var i = pass.Undo.Count - 1; i >= 0; i--) pass.Undo[i]();
+            pass.TakeBackDownTo(0);
             foreach (var fiber in interrupted) context.BatchScheduler.ForgetParkedPass(fiber);
             context.DeferredInlineLayoutEffectFibers.Clear();
             context.PendingDrainLayoutEffects.Clear();

@@ -26,8 +26,6 @@ namespace Velvet
             internal VisualElement Child;
             // The element a Swap exchanges Child with, in the same container.
             internal VisualElement Partner;
-            // What a Teardown runs.
-            internal ITurnTeardown? Teardown;
             // The turn a FiberBegin marks, where the teardowns of the deletions that run at it are attached.
             internal TurnAnchor? Anchor;
             // The teardowns that run ahead of the op, whatever its kind: those of what a flat child list lets go, whose
@@ -39,7 +37,7 @@ namespace Velvet
             // (ChildListWrites.RemovalOwner); for a patch, the component whose output the patched element is part of; for
             // a Presence, the component that renders the presence.
             internal ComponentFiber? Fiber;
-            // The index into Patches of a PatchPre, a PatchPost or a PatchTail.
+            // The index into Patches of a PatchPre, a PatchPost or a PatchTail, or into Teardowns of a Teardown.
             internal int Index;
             internal OpKind Kind;
             internal bool ViaHierarchy;
@@ -51,6 +49,7 @@ namespace Velvet
 
         internal readonly List<Op> Ops = new();
         internal readonly List<PendingPatch> Patches = new();
+        internal readonly List<TurnTeardown> Teardowns = new();
         // What runs ahead of every op and held patch: the start and the end of a presence child's exit as its layoutIds
         // see it, which Framer runs in getSnapshotBeforeUpdate, and the enters an exit cancels.
         internal readonly List<Action> BeforeOps = new();
@@ -68,7 +67,51 @@ namespace Velvet
         // Raised once a render of the pass can park, from when what the walk writes outside the ops is recorded in
         // Undo so that discarding the pass can take it back.
         internal bool Discardable;
-        internal readonly List<Action> Undo = new();
+        internal readonly List<UndoStep> Undo = new();
+        // What the walk writes for each component it mounts, hides, puts back, marks as leaving or gives an effect run.
+        private UndoLog<ComponentRegistry.MountedInline>? _mountedInline;
+        private UndoLog<ComponentRegistry.HiddenFiber>? _hiddenFibers;
+        private UndoLog<ComponentRegistry.ReturnedFiber>? _returnedFibers;
+        private UndoLog<ComponentFiber.DeletionMark>? _deletionMarks;
+        private UndoLog<FiberEffects.PassiveEnrolment>? _passiveEnrolments;
+
+        internal void UndoMount(in ComponentRegistry.MountedInline mounted)
+            => (_mountedInline ??= new(static made => made.Undo())).Record(this, mounted);
+
+        internal void UndoHide(in ComponentRegistry.HiddenFiber hidden)
+            => (_hiddenFibers ??= new(static made => made.Undo())).Record(this, hidden);
+
+        internal void UndoReturn(in ComponentRegistry.ReturnedFiber returned)
+            => (_returnedFibers ??= new(static made => made.Undo())).Record(this, returned);
+
+        internal void UndoDeletionMark(in ComponentFiber.DeletionMark before)
+            => (_deletionMarks ??= new(static made => made.Undo())).Record(this, before);
+
+        internal void UndoPassiveEnrolment(in FiberEffects.PassiveEnrolment enrolled)
+            => (_passiveEnrolments ??= new(static made => made.Undo())).Record(this, enrolled);
+
+        // Newest first, so a place written twice ends at what it held before the first. Each step is out of the list as it
+        // runs, since a log's cannot run again: a step that throws leaves the ones ahead of it to a later call.
+        internal void TakeBackDownTo(int count)
+        {
+            while (Undo.Count > count)
+            {
+                var step = Undo[^1];
+                Undo.RemoveAt(Undo.Count - 1);
+                step.Run();
+            }
+        }
+
+        internal void ForgetUndo()
+        {
+            Undo.Clear();
+            _mountedInline?.Forget();
+            _hiddenFibers?.Forget();
+            _returnedFibers?.Forget();
+            _deletionMarks?.Forget();
+            _passiveEnrolments?.Forget();
+        }
+
         // The elements a Suspense of the pass has decided to hide (true) or reveal (false), which its walks read ahead of
         // the write (SuspenseHiddenElements.IsHiddenInTheWalk).
         internal readonly Dictionary<VisualElement, bool> HidesDecided = new();
@@ -106,8 +149,10 @@ namespace Velvet
         // WaveOrder.Arrange reordered (ChildListWrites.NoteWriter).
         internal readonly HashSet<VisualElement> PlacedAhead = new();
         // Read off the ops at an apply's first placement (ChildListWrites.EnsurePlanned): each placed component's
-        // inserts, and the rows whose inserts have yet to apply.
-        internal readonly Dictionary<ComponentFiber, List<int>> PlacementRows = new();
+        // inserts, as the first and the last of them in PlacementInserts, where each names the next, and the rows whose
+        // inserts have yet to apply.
+        internal readonly Dictionary<ComponentFiber, (int First, int Last)> PlacementRows = new();
+        internal readonly List<(int Op, int Next)> PlacementInserts = new();
         internal readonly HashSet<VisualElement> Waiting = new();
         internal bool PlacementsPlanned;
         // The index of the insert of each row that goes into a PortalStaging.

@@ -1060,13 +1060,13 @@ namespace Velvet
         internal static ReconcilePass? UndoablePass
             => s_current is { Recording: true, Applying: false, Discardable: true, Discarding: false } pass ? pass : null;
 
-        internal static void OnDiscard(Action undo) => s_current!.Undo.Add(undo);
+        internal static void OnDiscard(Action undo) => s_current!.Undo.Add(new UndoStep(undo));
 
         // For an object the walk changes in place: checkpoint reads it and returns what puts it back, and is asked once
         // a pass.
         internal static void KeepForDiscard<T>(T state, Func<T, Action> checkpoint) where T : class
         {
-            if (UndoablePass is { } pass && pass.Kept.Add(state)) pass.Undo.Add(checkpoint(state));
+            if (UndoablePass is { } pass && pass.Kept.Add(state)) pass.Undo.Add(new UndoStep(checkpoint(state)));
         }
 
         // Lets go of what the pass recorded, applied or not.
@@ -1088,7 +1088,7 @@ namespace Velvet
             pass.Owners.Clear();
             pass.Ops.Clear();
             pass.BeforeOps.Clear();
-            pass.Undo.Clear();
+            pass.ForgetUndo();
             pass.Mounted.Clear();
             pass.Unfinished.Clear();
             pass.Kept.Clear();
@@ -1096,10 +1096,12 @@ namespace Velvet
             pass.ForgetLogs();
             pass.Discardable = false;
             pass.Patches.Clear();
+            pass.Teardowns.Clear();
             pass.PendingParent.Clear();
             pass.Shifted.Clear();
             pass.PlacedAhead.Clear();
             pass.PlacementRows.Clear();
+            pass.PlacementInserts.Clear();
             pass.StagedInserts.Clear();
             pass.LastObserver = null;
             pass.Waiting.Clear();
@@ -1361,11 +1363,16 @@ namespace Velvet
         // Queues a teardown to run at its turn: where the anchor's op applies, after the teardowns attached to it
         // before, and one with no anchor runs behind the writes recorded so far. False where no pass is recording or its
         // recorded writes are applying, which leaves the caller to run it.
-        internal static bool RecordTeardown(ITurnTeardown teardown, TurnAnchor? anchor)
+        internal static bool RecordTeardown(in TurnTeardown teardown, TurnAnchor? anchor)
         {
             if (s_current is not { Recording: true, Applying: false } pass) return false;
-            if (anchor == null) pass.Ops.Add(new ReconcilePass.Op { Teardown = teardown, Kind = ReconcilePass.OpKind.Teardown });
-            else anchor.Teardowns.Add(teardown);
+            if (anchor != null)
+            {
+                anchor.Teardowns.Add(teardown);
+                return true;
+            }
+            pass.Teardowns.Add(teardown);
+            pass.Ops.Add(new ReconcilePass.Op { Index = pass.Teardowns.Count - 1, Kind = ReconcilePass.OpKind.Teardown });
             return true;
         }
 
@@ -1376,7 +1383,7 @@ namespace Velvet
         // Queues a teardown of a row of container to run ahead of the op recorded at place, or behind the ops recorded so
         // far where none is. Only where IsRecording. A walk that began at the same op and ended earlier is one inside
         // container's, whose teardowns follow container's.
-        internal static void RecordTeardownAt(ITurnTeardown teardown, VisualElement container, long place)
+        internal static void RecordTeardownAt(in TurnTeardown teardown, VisualElement container, long place)
         {
             var pass = s_current!;
             var at = place - pass.Applied;
@@ -1430,7 +1437,7 @@ namespace Velvet
             {
                 try
                 {
-                    anchor.Teardowns[i].Teardown();
+                    anchor.Teardowns[i].Run();
                 }
                 catch (Exception exception)
                 {
@@ -1448,7 +1455,7 @@ namespace Velvet
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
                 try
                 {
-                    op.Teardown!.Teardown();
+                    pass.Teardowns[op.Index].Run();
                 }
                 finally
                 {
@@ -1595,9 +1602,9 @@ namespace Velvet
         {
             EnsurePlanned(pass);
             if (!pass.PlacementRows.TryGetValue(placed, out var inserts)) return;
-            foreach (var i in inserts)
+            for (var at = inserts.First; at >= 0; at = pass.PlacementInserts[at].Next)
             {
-                WriteOutOfOrder(pass, i, ref first);
+                WriteOutOfOrder(pass, pass.PlacementInserts[at].Op, ref first);
             }
         }
 
@@ -1673,7 +1680,8 @@ namespace Velvet
                 if (op.Container is PortalStaging) pass.StagedInserts[op.Child] = i;
                 if (listRows.TryGetValue(op.Child, out var listRow))
                 {
-                    pass.PlacementRows[listRow] = new List<int> { i };
+                    pass.PlacementRows.Remove(listRow);
+                    AddPlacementInsert(pass, listRow, i);
                     continue;
                 }
                 if (!pass.Owners.TryGetValue(op.Child, out var rendered)) continue;
@@ -1682,12 +1690,24 @@ namespace Velvet
                     if (!placed.Contains(f)) continue;
                     if (f.IsMounted && ReferenceEquals(op.Container, ContentOf(f.MountPoint!)))
                     {
-                        if (!pass.PlacementRows.TryGetValue(f, out var rows)) pass.PlacementRows[f] = rows = new List<int>();
-                        rows.Add(i);
+                        AddPlacementInsert(pass, f, i);
                     }
                     break;
                 }
             }
+        }
+
+        private static void AddPlacementInsert(ReconcilePass pass, ComponentFiber placed, int op)
+        {
+            var at = pass.PlacementInserts.Count;
+            pass.PlacementInserts.Add((op, -1));
+            if (!pass.PlacementRows.TryGetValue(placed, out var inserts))
+            {
+                pass.PlacementRows[placed] = (at, at);
+                return;
+            }
+            pass.PlacementInserts[inserts.Last] = (pass.PlacementInserts[inserts.Last].Op, at);
+            pass.PlacementRows[placed] = (inserts.First, at);
         }
 
         // Makes what place writes into child lists at once where a pass is applying its ops, which would record it behind
