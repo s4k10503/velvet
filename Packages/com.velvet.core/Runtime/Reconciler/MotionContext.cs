@@ -88,9 +88,8 @@ namespace Velvet
     // Mutable per-subtree stagger state pushed onto MotionContext.Orchestration (see its doc).
     // A reference type (not a struct) so the child-index counter mutates in place as siblings are visited, in
     // document order, during the same reconcile pass — ComponentContextStack.Get unboxes a COPY of a struct on
-    // every read, which would reset the counter for each sibling instead of advancing it. A snapshot taken
-    // for a deferred portal mount carries it to that pass's drain, and MotionContext.OutlivingPass takes it out
-    // of every snapshot kept longer.
+    // every read, which would reset the counter for each sibling instead of advancing it. MotionContext.OutlivingPass
+    // takes it out of every snapshot kept past the pass.
     internal sealed class MotionOrchestrationFrame
     {
         private readonly float _delayChildrenSec;

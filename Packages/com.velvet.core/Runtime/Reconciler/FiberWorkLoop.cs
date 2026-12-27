@@ -940,8 +940,10 @@ namespace Velvet
             }
         }
 
-        // React's getNextLanes: a sync or Urgent update interrupts the render in progress, as does a transition of
-        // a component that render is rendering, and the render is thrown away; anything else waits for it to commit.
+        // React's getNextLanes: a sync or Urgent update interrupts the render in progress, and the render is thrown
+        // away; anything else waits for it to commit. A transition of the component that owns the render counts as such
+        // an update: in React the isPending update its start dispatches is one, and StartTransition asks for no render
+        // of a slot already pending.
         internal static void InterruptParkedPass(ReconcilerContext? context, ComponentFiber? incoming = null,
             bool urgent = false, Reconciler? superseding = null)
         {

@@ -1630,7 +1630,7 @@ namespace Velvet
             return RebaseOnto(placeholder, resolvedTarget);
         }
 
-        // A layer portal's host is looked up in the table, and replaced as ChildReconciler.ResolveLayerPortalTarget
+        // A layer portal's host is looked up in the table, and replaced as ChildReconciler.ResolveLayerTarget
         // replaces one at mount when a scene unload killed its GameObject. Children that mounted into the dead
         // host unmount and mount again into the replacement, as they do when an id names another element.
         private VisualElement ResolveLayerTarget(
@@ -1682,10 +1682,15 @@ namespace Velvet
         {
             RebaseRangeOnto(placeholder, resolvedTarget);
             // The mount-time attach (ChildReconciler.ResolveSamePanelTarget) never ran for this
-            // target — a mount while the id was unregistered enqueued no drain entry at all, and a
+            // target — a mount while the id was unregistered staged no children, and a
             // retarget resolves an element that mount never saw — so this patch is where the same-panel
-            // synthetic-bubbling bridge gets attached.
-            _ctx.BindPortalTarget(resolvedTarget);
+            // synthetic-bubbling bridge gets attached. Where the patch leaves no range on the target, nothing would
+            // release the bridge.
+            if (!ChildListWrites.IsRecording) _ctx.BindPortalTarget(resolvedTarget);
+            else ChildListWrites.RecordWrite(() =>
+            {
+                if (_ctx.PortalState.Stored.HasRangeOn(resolvedTarget)) _ctx.BindPortalTarget(resolvedTarget);
+            });
             return resolvedTarget;
         }
 
@@ -1746,9 +1751,6 @@ namespace Velvet
             return fresh;
         }
 
-        // Applies the diff for a WorldSpaceNode: the host transform and virtual panel size follow
-        // the node, and the children reconcile through the same slot bookkeeping every portal
-        // flavor uses (the world-space host root is the recorded target).
         // The host panel's placement, size and focus order as the node declares them, and the re-sync for late declaring
         // resolution and runtime drift (null layer: world-space panels depth-sort in the scene, not by sorting order).
         private void PlaceWorldSpaceHost(VisualElement placeholder, WorldSpaceNode oldNode, WorldSpaceNode newNode)

@@ -26,8 +26,8 @@ namespace Velvet
     // a sibling's render put ahead of the range does not leave SlotStart pointing at somebody else's row.
     // SlotStart and SlotLength remain what a range with no rows to read — an empty one, or one whose rows
     // have left the target — is addressed by, which the shifts in PortalSlotTracker keep.
-    // ChildrenPending is set where the drain of a mount suspended: the Portal's node stands in the tree its
-    // owner committed with children that nothing mounted, so the patch that follows diffs them from nothing.
+    // ChildrenPending is set where the host root holding the children was replaced (PanelHostFactory.RenderPortalsInto):
+    // the patch that follows diffs them from nothing.
     internal readonly record struct PortalSlotInfo(
         VisualElement? Target, int SlotStart, int SlotLength,
         string? TargetId = null, ComponentFiber? DeclaringFiber = null,
@@ -2192,7 +2192,7 @@ namespace Velvet
         internal System.Action<System.Exception, ErrorInfo> OnUncaughtError { get; set; } = FiberErrorBoundary.LogUncaughtError;
 
         // Framework-owned layer host panels (V.Portal(layer:)), one per UILayer, created lazily at
-        // the first drain that needs the layer and shared by every portal on it. NOT a pure
+        // the first mount that needs the layer and shared by every portal on it. NOT a pure
         // side-table: each record owns a live GameObject plus runtime-created panel assets, torn
         // down by the reconciler dispose sweep. Hosts persist across child removals — a layer whose
         // last portal left keeps its (empty, cheap) host so toggling portals does not churn panels.
@@ -2228,9 +2228,9 @@ namespace Velvet
         // roots... can outlive this reconciler" teardown rationale.
         public Dictionary<VisualElement, SamePanelBridge> SamePanelPortalBridges { get; } = new();
 
-        // Called from both places a portal starts rendering into an element it does not own: ChildReconciler's
-        // deferred-mount drain and FiberNodePatcher's retarget or heal of a portal mounted before its id was
-        // registered.
+        // Called from both places a portal starts rendering into an element it does not own:
+        // ChildReconciler.PlacePortalMounts and FiberNodePatcher's retarget or heal of a portal mounted before its id
+        // was registered.
         internal void BindPortalTarget(VisualElement target)
         {
             if (SamePanelPortalBridges.ContainsKey(target)) return;

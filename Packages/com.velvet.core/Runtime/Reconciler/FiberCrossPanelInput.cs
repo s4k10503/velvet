@@ -32,7 +32,7 @@ namespace Velvet
     //     on that host's rootVisualElement. A host panel has no physical parent for native bubbling to
     //     continue into (a wholly separate Panel/PanelSettings/UIDocument), so this is the only way
     //     further bubbling can happen at all. The returned Action is invoked by PanelHostFactory.Destroy.
-    //   - ChildReconciler's same-panel drain branch, ONCE per resolved target of a V.Portal(targetId:)
+    //   - ReconcilerContext.BindPortalTarget, ONCE per resolved target of a V.Portal(targetId:)
     //     or V.Portal(target:) (see ReconcilerContext.SamePanelPortalBridges). A same-panel target DOES
     //     have a physical parent chain that keeps bubbling on its own, but that chain reflects the
     //     target's OWN position, not the Portal's LOGICAL one, so this bridge still needs to run to

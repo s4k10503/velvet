@@ -146,6 +146,29 @@ namespace Velvet.Tests
             s_log.Clear();
         }
 
+        [TearDown]
+        public void TearDown() => RuntimeStateProbe.ClearPortalRegistry();
+
+        [Test]
+        public void Given_APortalWhoseIdNamesAnotherElementNow_When_TheRenderThatMovesItIsGivenUp_Then_ThatElementCarriesNoBridge()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            LogAssert.Expect(LogType.Warning, new Regex("already registered"));
+            FiberPortalRegistry.Register("moving", s_target);
+            s_scene = static _ => V.Portal("moving", Rows(1));
+            s_readsAt = 1;
+            using var mounted = V.Mount(_root, V.Component(AppRender, key: "app"));
+            FiberPortalRegistry.Register("moving", s_otherTarget);
+
+            // Act
+            s_setStep.Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(mounted.Root.Reconciler.Context.SamePanelPortalBridges.Keys, Is.EqualTo(new[] { s_target }));
+        }
+
         [Test]
         public void Given_AConstructAheadOfARead_When_TheReadSuspendsTheRender_Then_NothingTheConstructDidRemains(
             [ValueSource(nameof(Scenes))] string scene)
