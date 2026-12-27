@@ -1361,7 +1361,7 @@ namespace Velvet.Tests
         public void Given_AnEnterNotSwappedYet_When_AnExitAlongXWaitsPastItsWayToRest_Then_ItStaysAtRestAlongY()
         {
             // Act
-            var element = AfterLosingItsPlace("translate-16", Unmoved, "translate-x-32", ms: 1300, exitDelaySec: 2f);
+            var element = AfterLosingItsPlace("translate-16", "", "translate-x-32", ms: 1300, exitDelaySec: 2f);
 
             // Assert
             Assert.That(element.resolvedStyle.translate.y, Is.EqualTo(0f).Within(0.01f));
