@@ -246,10 +246,12 @@ its rect, as a positioned element paints over in-flow ones: it moves into its pa
 the slot if its key comes back. A ghost that carries a `z-*` of its own stays where that puts it. Exits inside a pinned
 ghost run on the driver rather than UI Toolkit's transition, so they carry on through that move.
 
-A positive `StyleTransitionConfig.DelaySec` holds the pose a play starts from: a class the play cannot animate, such as
-`absolute`, changes as the first of its values starts, which is once the delay has passed or, where a `PropertyOverrides`
-entry names a shorter one, once that has. A `Spring` or
-`Bezier` play with no value to animate waits the delay as well, and lands then.
+A positive `StyleTransitionConfig.DelaySec` holds the pose a play starts from until the first of its values starts, which
+is once the delay has passed or, where a `PropertyOverrides` entry names a shorter one, once that has. As in Framer
+Motion, a keyword (`absolute`, `justify-end`, `overflow-hidden`, `italic`), a `z-*` and a `bg-[url]` are set as the play
+starts, ahead of the delay, and the play completes after it. A class of your own is set then only where its rules write
+nothing else. `invisible` and `hidden` wait with the values that animate. A class a pose shares with the Motion's own
+`className` stays on the element when that pose is left, unless the next pose writes the same property.
 
 A negative `StyleTransitionConfig.DelaySec` starts the animation partway through its run. For
 example, `DurationSec = 1f` and `DelaySec = -0.5f` start a linear tween halfway to its target.

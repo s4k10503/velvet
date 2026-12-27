@@ -135,12 +135,12 @@ namespace Velvet.Tests
             => V.Motion(name: "b", className: s_className, variants: s_poses, initial: "hidden", animate: "visible",
                 transition: s_transition);
 
-        // An enter that changes its position and nothing a driver moves. over: from the pose's own to one a class of the
+        // An enter that changes its visibility and nothing a driver moves. over: from the pose's own to one a class of the
         // child's writes, which a play reads in the child's first style pass.
-        private void MountRepositioning(TransitionType type, bool over)
+        private void MountHiding(TransitionType type, bool over)
         {
-            (s_transition, s_className, s_poses) = (Exit(type, 0.5f), over ? "relative" : null,
-                over ? Poses("absolute", "", "") : Poses("", "absolute", ""));
+            (s_transition, s_className, s_poses) = (Exit(type, 0.5f), over ? "visible" : null,
+                over ? Poses("invisible", "", "") : Poses("", "invisible", ""));
             Mount(Standalone);
             ForcePanelUpdate(Panel);
         }
@@ -396,7 +396,7 @@ namespace Velvet.Tests
             TransitionType type)
         {
             // Arrange
-            s_poses = Poses("opacity-0", "opacity-100", "opacity-0 absolute", Exit(type));
+            s_poses = Poses("opacity-0", "opacity-100", "opacity-0 invisible", Exit(type));
             Mount(Toggler);
             ForcePanelUpdate(Panel);
             Frame(2000);
@@ -408,7 +408,7 @@ namespace Velvet.Tests
             PassSlot(100);
 
             // Assert
-            Assert.That(element.resolvedStyle.position, Is.EqualTo(Position.Absolute));
+            Assert.That(element.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
         }
 
         // Of the exit's blur the element's filter list shows, 0 with none.
@@ -425,7 +425,7 @@ namespace Velvet.Tests
         public void Given_AnExitWithADelayOfItsOwn_When_TheDelayIsUnderWay_Then_AClassNoTransitionMovesHasNotChanged()
         {
             // Arrange
-            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100", "opacity-0 absolute",
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100", "opacity-0 invisible",
                 new StyleTransitionConfig { DurationSec = 1f, DelaySec = 0.5f, Easing = EasingMode.Linear }));
             Mount(Toggler);
             ForcePanelUpdate(Panel);
@@ -438,7 +438,7 @@ namespace Velvet.Tests
             Frame(300);
 
             // Assert
-            Assert.That(element.resolvedStyle.position, Is.EqualTo(Position.Relative));
+            Assert.That(element.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
         }
 
         [Test]
@@ -447,7 +447,7 @@ namespace Velvet.Tests
             // Arrange
             s_staggerSec = 0f;
             s_transition = new StyleTransitionConfig { DurationSec = 1f, DelaySec = 0.5f, Easing = EasingMode.Linear };
-            s_poses = Poses("opacity-0 absolute", "opacity-100", "opacity-0");
+            s_poses = Poses("opacity-0 invisible", "opacity-100", "opacity-0");
             Mount(Toggler);
             ForcePanelUpdate(Panel);
 
@@ -456,7 +456,7 @@ namespace Velvet.Tests
             Frame(300);
 
             // Assert
-            Assert.That(Second.resolvedStyle.position, Is.EqualTo(Position.Absolute));
+            Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
         }
 
         // GREEN_ON_BASE(characterization): the base hands the whole delay to the transition. Return `delaySec` as part of
@@ -489,7 +489,7 @@ namespace Velvet.Tests
         {
             // Arrange
             s_transition = Driven(type);
-            s_poses = Poses("opacity-0 absolute", "opacity-100", "opacity-0");
+            s_poses = Poses("opacity-0 invisible", "opacity-100", "opacity-0");
             Mount(Toggler);
             ForcePanelUpdate(Panel);
 
@@ -498,7 +498,7 @@ namespace Velvet.Tests
             Frame(300);
 
             // Assert
-            Assert.That(Second.resolvedStyle.position, Is.EqualTo(Position.Absolute));
+            Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
         }
 
         // GREEN_ON_BASE(characterization): the base lands the class as the enter's wait begins. Have LandAtStart return
@@ -510,7 +510,7 @@ namespace Velvet.Tests
         {
             // Arrange
             s_transition = Driven(type);
-            s_poses = Poses("opacity-0 absolute", "opacity-100", "opacity-0");
+            s_poses = Poses("opacity-0 invisible", "opacity-100", "opacity-0");
             Mount(Toggler);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
@@ -519,7 +519,7 @@ namespace Velvet.Tests
             PassSlot(100);
 
             // Assert
-            Assert.That(Second.resolvedStyle.position, Is.EqualTo(Position.Relative));
+            Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
         }
 
         [TestCase(TransitionType.Spring)]
@@ -530,7 +530,7 @@ namespace Velvet.Tests
         {
             // Arrange
             s_transition = Driven(type).With(delaySec: 0.5f);
-            s_poses = Poses("opacity-0 absolute", "opacity-100", "opacity-0");
+            s_poses = Poses("opacity-0 invisible", "opacity-100", "opacity-0");
             Mount(Standalone);
             ForcePanelUpdate(Panel);
 
@@ -539,7 +539,7 @@ namespace Velvet.Tests
             Frame(300);
 
             // Assert
-            Assert.That(Second.resolvedStyle.position, Is.EqualTo(Position.Absolute));
+            Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
         }
 
         [TestCase(TransitionType.Spring)]
@@ -550,7 +550,7 @@ namespace Velvet.Tests
         {
             // Arrange
             s_transition = Driven(type);
-            s_poses = Poses("opacity-0", "opacity-100 absolute", "");
+            s_poses = Poses("opacity-0", "opacity-100 invisible", "");
             Mount(Labelled);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
@@ -560,7 +560,7 @@ namespace Velvet.Tests
             Frame(300);
 
             // Assert
-            Assert.That(Second.resolvedStyle.position, Is.EqualTo(Position.Relative));
+            Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
         }
 
         [TestCase(TransitionType.Spring)]
@@ -573,7 +573,7 @@ namespace Velvet.Tests
             s_transition = Driven(type);
             s_poses = new Dictionary<string, MotionVariant>
             {
-                ["hidden"] = "opacity-0 absolute", ["visible"] = "opacity-100",
+                ["hidden"] = "opacity-0 invisible", ["visible"] = "opacity-100",
                 ["third"] = new MotionVariant("opacity-50", type == TransitionType.Tween ? s_linearSecond : null),
             };
             Mount(Labelled);
@@ -587,7 +587,7 @@ namespace Velvet.Tests
             Frame(300);
 
             // Assert
-            Assert.That(Second.resolvedStyle.position, Is.EqualTo(Position.Absolute));
+            Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
         }
 
         // GREEN_ON_BASE(characterization): the base lands the new pose as the wait begins. Have FromPoseShown return the play
@@ -606,7 +606,7 @@ namespace Velvet.Tests
             Frame(300);
 
             // Assert
-            Assert.That(Second.resolvedStyle.position, Is.EqualTo(Position.Relative));
+            Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
         }
 
         [TestCase(TransitionType.Spring)]
@@ -739,7 +739,7 @@ namespace Velvet.Tests
         }
 
         private void MountSkippingALabel(TransitionType type)
-            => MountSkipping("opacity-0", "opacity-100 absolute", new MotionVariant("opacity-50", Driven(type)));
+            => MountSkipping("opacity-0", "opacity-100 invisible", new MotionVariant("opacity-50", Driven(type)));
 
         // GREEN_ON_BASE(characterization): the base has put the waiting change's classes on already. Drop the
         // LandWaitedPose call from PlayVariantEnter and this reddens: the pose waited at stays on.
@@ -750,7 +750,7 @@ namespace Velvet.Tests
             s_transition = Driven(TransitionType.Bezier);
             s_poses = new Dictionary<string, MotionVariant>
             {
-                ["hidden"] = "opacity-0 absolute", ["visible"] = "opacity-100",
+                ["hidden"] = "opacity-0 invisible", ["visible"] = "opacity-100",
                 ["third"] = new MotionVariant("opacity-50", StyleTransitionConfig.None),
             };
             Mount(Labelled);
@@ -763,7 +763,7 @@ namespace Velvet.Tests
             SetLabel("third");
 
             // Assert
-            Assert.That(Second.resolvedStyle.position, Is.EqualTo(Position.Relative));
+            Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
         }
 
         [TestCase(TransitionType.Spring)]
@@ -1906,13 +1906,13 @@ namespace Velvet.Tests
             [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] bool over)
         {
             // Arrange
-            MountRepositioning(type, over);
+            MountHiding(type, over);
 
             // Act
             Frame(300);
 
             // Assert
-            Assert.That(Second.resolvedStyle.position, Is.EqualTo(over ? Position.Absolute : Position.Relative));
+            Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(over ? Visibility.Hidden : Visibility.Visible));
         }
 
         // GREEN_ON_BASE(characterization): the base lands the class with the play. Drop FinishesOnLanding's Finish call and
@@ -1922,13 +1922,13 @@ namespace Velvet.Tests
             [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] bool over)
         {
             // Arrange
-            MountRepositioning(type, over);
+            MountHiding(type, over);
 
             // Act
             PassSlot(100);
 
             // Assert
-            Assert.That(Second.resolvedStyle.position, Is.EqualTo(over ? Position.Relative : Position.Absolute));
+            Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(over ? Visibility.Visible : Visibility.Hidden));
         }
 
         // The second child, on an exit to gone that replaces the enter it waits for 100 ms in.
@@ -2146,6 +2146,118 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Second.resolvedStyle.opacity, Is.GreaterThan(0f).And.LessThan(1f));
+        }
+
+        public enum Play { Enter, LabelChange, Exit }
+
+        // The child under a play that waits half a second, from a pose naming one class to one naming the other.
+        private VisualElement Waiting(Play play, TransitionType type, string from, string to)
+        {
+            s_transition = Driven(type);
+            (from, to) = ("opacity-0 " + from, "opacity-100 " + to);
+            s_poses = play == Play.Exit ? Poses(from, from, to, Exit(type)) : Poses(from, to, "");
+            Mount(play == Play.LabelChange ? Labelled : Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            var element = Second;
+            if (play == Play.LabelChange)
+            {
+                SetLabel("visible");
+            }
+            else if (play == Play.Exit)
+            {
+                Frame(2000);
+                Frame(2000);
+                Remove();
+            }
+            Frame(100);
+            return element;
+        }
+
+        [Test]
+        public void Given_APoseWithAKeyword_When_ThePlayToItWaits_Then_TheKeywordIsSet([Values] Play play,
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Act
+            var element = Waiting(play, type, "", "absolute");
+
+            // Assert
+            Assert.That(element.resolvedStyle.position, Is.EqualTo(Position.Absolute));
+        }
+
+        [Test]
+        public void Given_APoseWithoutTheKeywordOfTheLast_When_ThePlayToItWaits_Then_TheKeywordIsGone([Values] Play play,
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Act
+            var element = Waiting(play, type, "absolute", "");
+
+            // Assert
+            Assert.That(element.resolvedStyle.position, Is.EqualTo(Position.Relative));
+        }
+
+        [Test]
+        public void Given_APoseWithAStackingOrder_When_ThePlayToItWaits_Then_TheOrderIsSet([Values] Play play,
+            [Values(TransitionType.Tween, TransitionType.Spring)] TransitionType type)
+        {
+            // Act
+            var element = Waiting(play, type, "", "z-10");
+
+            // Assert
+            Assert.That(element.ClassListContains("z-10"), Is.True);
+        }
+
+        private static float Turned(VisualElement element) => element.resolvedStyle.rotate.angle.ToDegrees();
+
+        [Test]
+        public void Given_AClassOfTheHiddenPoseAndOfTheChildsOwn_When_TheEnterHasRun_Then_ItStillApplies(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType enter,
+            [Values(Painted.Skew, Painted.Shadow)] Painted layer)
+        {
+            // Arrange
+            s_transition = Driven(enter);
+            (s_className, _) = Travel(layer);
+            s_poses = Poses("opacity-0 " + s_className, "opacity-100", "");
+
+            // Act
+            MountAtRest(Toggler);
+
+            // Assert
+            Assert.That(Shows(Second, layer), Is.EqualTo(layer == Painted.Skew ? 20f : 40f).Within(0.01f));
+        }
+
+        [Test]
+        public void Given_ARotationOfTheHiddenPoseAndOfTheChildsOwn_When_TheEnterHasRun_Then_TheChildIsStillTurned(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType enter)
+        {
+            // Arrange
+            s_transition = Driven(enter);
+            s_className = "rotate-6";
+            s_poses = Poses("opacity-0 rotate-6", "opacity-100", "");
+
+            // Act
+            MountAtRest(Toggler);
+
+            // Assert
+            Assert.That(Turned(Second), Is.EqualTo(6f).Within(0.01f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes every class of the hidden pose off. Have the scheduler's Writes
+        // answer false and this reddens: the child stays at 12 degrees, whose rule comes later in the sheet.
+        [Test]
+        public void Given_AHiddenClassOfTheChildsOwnThatTheVisiblePoseOverrides_When_TheEnterHasRun_Then_ThePoseWins(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType enter)
+        {
+            // Arrange
+            s_transition = Driven(enter);
+            s_className = "rotate-12";
+            s_poses = Poses("rotate-12", "rotate-6", "");
+
+            // Act
+            MountAtRest(Toggler);
+
+            // Assert
+            Assert.That(Turned(Second), Is.EqualTo(6f).Within(0.01f));
         }
 
         private static IDisposable DarkScope()

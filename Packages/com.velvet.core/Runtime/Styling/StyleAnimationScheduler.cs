@@ -391,7 +391,7 @@ namespace Velvet
             {
                 DurationSec = durationSec, Easing = easing, DelaySec = play.DelaySec, DelayOffsetSec = delayOffsetSec,
                 AllProperties = variantMode, PropertyOverrides = propertyOverrides, OrchestrationSec = play.OrchestrationSec,
-                Repeat = play.Repeat,
+                Repeat = play.Repeat, AtOnce = AtOnceOf(in play),
             };
             StopKeeping(element);
             var (durationList, delayList) = ApplyTransitionsFrom(element, drawn, spec, out var timing);
@@ -491,14 +491,15 @@ namespace Velvet
             {
                 if (variantMode)
                 {
-                    StyleAnimationClassUtils.RemoveClasses(element, play.ToClasses, ctx: Context);
+                    TakeOff(element, play.ToClasses, shownClasses);
                 }
                 if (!ReferenceEquals(shownClasses, play.FromClasses))
                 {
-                    StyleAnimationClassUtils.RemoveClasses(element, play.FromClasses, ctx: Context);
+                    TakeOff(element, play.FromClasses, shownClasses);
                 }
                 StyleAnimationClassUtils.AddClasses(element, shownClasses, StyleLayerPriority.Animation, Context,
                     realiseInline: !variantMode);
+                SetAtOnce(in play, shownClasses);
             }
             if (!play.FromShown || (!waits && ReferenceEquals(shownClasses, play.FromClasses)))
             {
@@ -741,7 +742,7 @@ namespace Velvet
             pending.ShowsFromClasses = false;
             using (new StyleSwapBatch(element, Context))
             {
-                StyleAnimationClassUtils.RemoveClasses(element, pending.FromClasses, ctx: Context);
+                TakeOff(element, pending.FromClasses, toClasses);
                 StyleAnimationClassUtils.AddClasses(element, toClasses, StyleLayerPriority.Animation, Context,
                     realiseInline: !variantMode);
                 pending.Hold?.EndAtSwap(host);
@@ -890,6 +891,7 @@ namespace Velvet
                 PropertyOverrides = play.PropertyOverrides,
                 OrchestrationSec = play.OrchestrationSec,
                 Repeat = play.Repeat,
+                AtOnce = AtOnceOf(in play),
             };
             StopKeeping(element);
             // What the exit moves is held where the enter left it until the swap, and the rest of the enter runs on.
@@ -906,6 +908,7 @@ namespace Velvet
             // The transitions leave what runs on to it before a class writes one of its slots, and it draws over that after.
             ReassertRunning(element);
             var fromClasses = ShowExitStart(in play, moved, out var withheld);
+            SetAtOnce(in play, fromClasses);
             ReassertRunning(element);
 
             // Step 2: swap classes once ScheduleSwapOnceStyled lets it.
@@ -1037,7 +1040,7 @@ namespace Velvet
         {
             using (new StyleSwapBatch(element, Context))
             {
-                StyleAnimationClassUtils.RemoveClasses(element, pending.FromClasses, ctx: Context);
+                TakeOff(element, pending.FromClasses, pending.ToClasses!);
                 PutBackWithheld(element, pending);
                 StyleAnimationClassUtils.AddClasses(element, pending.ToClasses!, priority, Context,
                     realiseInline: realiseInline);
@@ -1134,7 +1137,7 @@ namespace Velvet
                 return null;
             }
             waiting.SwapsAtStart = false;
-            StyleAnimationClassUtils.RemoveClasses(play.Element, waiting.FromClasses, kept: play.ToClasses, ctx: Context);
+            TakeOff(play.Element, waiting.FromClasses, play.ToClasses, kept: play.ToClasses);
             return play.FromShown ? waiting.FromClasses : null;
         }
 
@@ -1150,16 +1153,53 @@ namespace Velvet
             }
             if (play.IsExit)
             {
-                return ShowExitStart(in play, moved, out withheld);
+                var held = ShowExitStart(in play, moved, out withheld);
+                SetAtOnce(in play, held);
+                return held;
             }
             var shown = ahead ?? play.FromClasses;
             using (new StyleSwapBatch(play.Element, Context))
             {
-                StyleAnimationClassUtils.RemoveClasses(play.Element, play.ToClasses, ctx: Context);
-                StyleAnimationClassUtils.RemoveClasses(play.Element, play.FromClasses, ctx: Context);
+                TakeOff(play.Element, play.ToClasses, shown);
+                TakeOff(play.Element, play.FromClasses, shown);
                 StyleAnimationClassUtils.AddClasses(play.Element, shown, StyleLayerPriority.Animation, Context);
+                SetAtOnce(in play, shown);
             }
             return shown;
+        }
+
+        private List<StylePropertyName>? AtOnceOf(in VariantPlay play)
+        {
+            if (play.RestingClasses == null)
+            {
+                return null;
+            }
+            using var themeScope = StyleThemeTokens.Use(Context, play.Element);
+            return MotionAtOnce.Names(play.Element, play.FromClasses, play.ToClasses);
+        }
+
+        // Brings an element shown at a pose to what a variant play sets as it starts (MotionAtOnce).
+        private void SetAtOnce(in VariantPlay play, string[] shown)
+        {
+            if (play.RestingClasses == null)
+            {
+                return;
+            }
+            var (element, toClasses) = (play.Element, play.ToClasses);
+            string[] leaves, lands;
+            using (StyleThemeTokens.Use(Context, element))
+            {
+                leaves = Array.FindAll(shown, cls => Array.IndexOf(toClasses, cls) < 0 && MotionAtOnce.Lands(element, cls));
+                lands = Array.FindAll(toClasses, cls => MotionAtOnce.Lands(element, cls));
+            }
+            if (leaves.Length + lands.Length == 0)
+            {
+                return;
+            }
+            using var batch = new StyleSwapBatch(element, Context);
+            TakeOff(element, leaves, toClasses);
+            StyleAnimationClassUtils.AddClasses(element, lands, StyleLayerPriority.PlayOf(play.IsExit), Context,
+                realiseInline: play.IsExit);
         }
 
         // Whether a play with nothing to drive, state null, still changes the element once its delay has passed. waits: that is
@@ -1187,7 +1227,7 @@ namespace Velvet
                 StopKeeping(element);
                 return false;
             }
-            KeepRunning(element, timing.Value);
+            KeepRunning(element, timing.Value with { AtOnce = AtOnceOf(in play) });
             if (play.IsExit) StyleTransitionHold.Carry(element, moved, Context);
             return true;
         }
@@ -1237,7 +1277,7 @@ namespace Velvet
             var element = play.Element;
             LandUnkept(element, moved);
             using var batch = new StyleSwapBatch(element, Context);
-            StyleAnimationClassUtils.RemoveClasses(element, play.FromClasses, ctx: Context);
+            TakeOff(element, play.FromClasses, play.ToClasses);
             StyleAnimationClassUtils.AddClasses(element, play.ToClasses,
                 plays ? StyleLayerPriority.PlayOf(play.IsExit) : StyleLayerPriority.Base, Context);
             play.OnSwap?.Invoke();
@@ -1601,6 +1641,29 @@ namespace Velvet
             {
                 BezierTweenDriver.ApplyCurrentValues(element, pending.Bezier);
             }
+        }
+
+        // Takes a pose's classes off for those of the one shown next, except those of kept, and those a Motion's own className
+        // names too: such a class goes on applying unless the pose shown writes what it writes.
+        private void TakeOff(VisualElement element, string[]? classes, string[] shown, string[]? kept = null)
+        {
+            var own = Context?.MotionNodes.GetValueOrDefault(element)?.ClassNames;
+            if (own != null && classes != null)
+            {
+                using var themeScope = StyleThemeTokens.Use(Context, element);
+                var stays = Array.FindAll(classes, cls => Array.IndexOf(own, cls) >= 0 && !Writes(element, shown, cls));
+                kept = kept == null ? stays : Array.FindAll(classes,
+                    cls => Array.IndexOf(kept, cls) >= 0 || Array.IndexOf(stays, cls) >= 0);
+            }
+            StyleAnimationClassUtils.RemoveClasses(element, classes, kept, Context);
+        }
+
+        // Whether one of classes writes a value cls writes.
+        private static bool Writes(VisualElement element, string[] classes, string cls)
+        {
+            var longhands = FiberNodePatcher.LonghandsOf(new[] { cls });
+            return FiberNodePatcher.LonghandsOf(classes).Overlaps(longhands)
+                || StyleTransitionHold.Moved.AnyRuleWrites(element, classes, longhands);
         }
 
         private void PutBackWithheld(VisualElement element, PendingAnimation pending)
@@ -3649,6 +3712,9 @@ namespace Velvet
 
             // The from-pose is the one the element already shows, so the swap has no style pass to wait for.
             public bool FromShown { get; init; }
+
+            // MotionAtOnce.Names of the play.
+            public List<StylePropertyName>? AtOnce { get; init; }
         }
 
         private (List<TimeValue> durationList, List<TimeValue>? delayList) ApplyTransitionStyles(
@@ -3663,9 +3729,10 @@ namespace Velvet
             // where a variant swap would otherwise set transition-property: all (allProperties), matching the
             // contract documented on StyleTransitionConfig.PropertyOverrides. Every other combination (no
             // overrides, or a preset transition that never sets allProperties) falls through unchanged below.
-            if (allProperties && propertyOverrides is { Count: > 0 })
+            if (allProperties && (propertyOverrides is { Count: > 0 } || spec.AtOnce != null))
             {
-                return ApplyPropertyOverrideTransitionStyles(element, spec, propertyOverrides);
+                return ApplyPropertyOverrideTransitionStyles(element, spec,
+                    propertyOverrides ?? Array.Empty<StylePropertyTransition>());
             }
 
             var durationMs = (int)(durationSec * 1000);
@@ -3758,6 +3825,17 @@ namespace Velvet
                 delayList.Add(new TimeValue(delayMs, TimeUnit.Millisecond));
             }
 
+            if (spec.AtOnce is { } atOnce)
+            {
+                propertyNames = new List<StylePropertyName>(propertyNames);
+                propertyNames.AddRange(atOnce);
+                foreach (var _ in atOnce)
+                {
+                    easingList.Add(easingList[0]);
+                    durationList.Add(new TimeValue(1, TimeUnit.Millisecond));
+                    delayList.Add(new TimeValue(0, TimeUnit.Millisecond));
+                }
+            }
             element.style.transitionProperty = propertyNames;
             MotionTweenTiming.Write(element, durationList, easingList, null);
 
@@ -3815,8 +3893,9 @@ namespace Velvet
                     pending.Undoes = (to, from);
                 }
                 using var batch = new StyleSwapBatch(element, Context);
-                StyleAnimationClassUtils.RemoveClasses(element, pending.FromClasses, keptClasses, Context);
-                StyleAnimationClassUtils.RemoveClasses(element, pending.ToClasses, keptClasses, Context);
+                var resting = pending.RestingClasses ?? Array.Empty<string>();
+                TakeOff(element, pending.FromClasses, resting, keptClasses);
+                TakeOff(element, pending.ToClasses, resting, keptClasses);
                 LetGoOfValues(element, pending);
                 PutBackWithheld(element, pending);
                 // A variant exit's FromClasses ARE the resting state (variants[animate]); cancelling the exit

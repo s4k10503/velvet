@@ -85,6 +85,7 @@ namespace Velvet
                 for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
                 {
                     var longhand = (StyleLonghand)i;
+                    if (MotionAtOnce.Longhands.Contains(longhand)) continue;
                     if (Changes(cls => cls._longhands.Contains(longhand)))
                     {
                         moved._longhands = moved._longhands.Union(StyleLonghandSet.Of(longhand));
@@ -206,6 +207,11 @@ namespace Velvet
                 return false;
             }
 
+            // The longhands cls writes, null where it writes more than longhands.
+            internal static StyleLonghandSet? LonghandsAlone(VisualElement element, string cls)
+                => By(element, cls) is { _anything: false, _paint: false, Filter: false, Backdrop: false } writes
+                    ? writes._longhands : null;
+
             private static Moved By(VisualElement? element, string cls)
             {
                 var written = new Moved { _element = element };
@@ -288,6 +294,10 @@ namespace Velvet
                     return;
                 }
                 var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
+                if (StyleZIndexClass.IsZIndexClass(core))
+                {
+                    return;
+                }
                 var longhands = FiberNodePatcher.LonghandsOf(new[] { cls });
                 _longhands = _longhands.Union(longhands);
                 if (StyleBackdropClass.IsBackdropClass(core))

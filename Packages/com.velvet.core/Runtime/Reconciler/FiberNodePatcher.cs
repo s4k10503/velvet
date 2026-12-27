@@ -1239,7 +1239,7 @@ namespace Velvet
 
             using var themeScope = StyleThemeTokens.Use(_ctx);
             kept.Applied = ComposeWithHeldTokens(baseClasses ?? Array.Empty<string>(), newVariantClasses,
-                kept.HeldTokens);
+                kept.HeldTokens, setsAtOnce: true);
             kept.Target = appliedNew;
             _ctx.MotionHeldInline[element] = kept;
             return (syncOld, kept.Applied);
@@ -1251,13 +1251,13 @@ namespace Velvet
             string[] fromVariantClasses, MotionAppliedClassSet target)
         {
             using var themeScope = StyleThemeTokens.Use(_ctx);
-            var heldTokens = CollectInlineResolved(fromVariantClasses);
-            if (SameTokens(heldTokens, CollectInlineResolved(target.VariantClasses)))
+            var heldTokens = Array.FindAll(CollectInlineResolved(fromVariantClasses), WaitsForSwap);
+            if (SameTokens(heldTokens, Array.FindAll(CollectInlineResolved(target.VariantClasses), WaitsForSwap)))
             {
                 return null;
             }
             var hold = new MotionHeldInline(heldTokens,
-                ComposeWithHeldTokens(baseClasses ?? Array.Empty<string>(), target.VariantClasses, heldTokens),
+                ComposeWithHeldTokens(baseClasses ?? Array.Empty<string>(), target.VariantClasses, heldTokens, setsAtOnce: true),
                 target.Merged);
             hold.Release = () =>
             {
@@ -1383,6 +1383,8 @@ namespace Velvet
             => TryGetInlineResolvedCore(cls, out var core, out _) || StyleThemeClass.IsRead(core)
                 || StyleThemeClass.IsClearedBundled(core);
 
+        private static bool WaitsForSwap(string cls) => !MotionAtOnce.Holds(LonghandsOf(new[] { cls }));
+
         private static bool SameTokens(string[] a, string[] b)
             => ContainsAll(a, b) && ContainsAll(b, a);
 
@@ -1403,20 +1405,21 @@ namespace Velvet
         }
 
         // The base classes, then the variant's classes other than its inline-resolved ones, then the held
-        // tokens: the variant tail stays last, where MotionVariantResolver.ResolveApplied puts it.
+        // tokens: the variant tail stays last, where MotionVariantResolver.ResolveApplied puts it. setsAtOnce: with the
+        // variant's inline-resolved ones a play sets as it starts (MotionAtOnce).
         //
         // A base spacing token a pose or a held token overrides stays out, as it does in
         // MotionVariantResolver.ResolveApplied, so a hold neither restores it under the held pose nor plays the
         // swap from it. Every hold composes here, which is the one place that has to say so.
         internal static string[] ComposeWithHeldTokens(string[] baseClasses, string[] variantClasses,
-            string[] heldTokens)
+            string[] heldTokens, bool setsAtOnce = false)
         {
             var composed = new List<string>();
             composed.AddRange(StyleSpacingPrecedence.WithoutOverriddenBase(StyleThemeTokens.Decide(baseClasses),
                 variantClasses, heldTokens));
             foreach (var cls in variantClasses)
             {
-                if (!IsWrittenInline(cls))
+                if (!IsWrittenInline(cls) || (setsAtOnce && !WaitsForSwap(cls)))
                 {
                     composed.Add(cls);
                 }
