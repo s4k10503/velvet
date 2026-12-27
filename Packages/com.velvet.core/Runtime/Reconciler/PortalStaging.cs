@@ -24,5 +24,12 @@ namespace Velvet
 
         // Null for a layer portal and a WorldSpace, whose host PlacePortalMounts makes or finds.
         internal VisualElement? Target { get; }
+
+        // The target, once its host is made or found.
+        internal VisualElement? Destination { get; set; }
+
+        // The slot of Destination the first row took, once one has moved, and how many have.
+        internal int? SlotStart { get; set; }
+        internal int Placed { get; set; }
     }
 }

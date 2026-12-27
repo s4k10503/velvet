@@ -532,7 +532,7 @@ namespace Velvet
                     var rejoinsTransition = false;
                     if (owed[i].Reconciler?.Context is { } context)
                     {
-                        FiberWave.KeepBatchOrder(context);
+                        context.Pass.SegmentsOutOfOrder = true;
                         rejoinsTransition = context.Pass.Journal.HoldsTransitionRender(owed[i]);
                     }
                     FlushStateWork(owed[i], FiberLane.TimeSlicedBudgetMs, opensWave: false, rejoinsTransition);
@@ -1086,7 +1086,6 @@ namespace Velvet
             pass.Failures.Clear();
             pass.HeldCaptures.Clear();
             pass.HoldsCaptures = false;
-            context.WaveKeepsBatchOrder = false;
             foreach (var fiber in interrupted)
             {
                 if (fiber.PendingOldTree != null) fiber.PreviousTree = fiber.PendingOldTree;

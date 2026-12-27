@@ -348,7 +348,7 @@ namespace Velvet
             Hold(placeholder, Role.Slot, outer);
             Hold(outer, RoleFor(facts!.Value.Z), null, placeholder);
             ctx.ZLayerPlaceholders[placeholder] = outer;
-            ctx.PendingPortalMounts.Enqueue(
+            ctx.PendingPortalMounts.Add(
                 (placeholder, new ZLayerMountNode
                 {
                     Real = outer,

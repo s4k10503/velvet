@@ -17,9 +17,8 @@ namespace Velvet.Tests
     /// component's layout cleanup's, as a deletion's teardown's is ahead of a new Portal child's, and one a replaced
     /// ref's detach throws reaches the boundary in a follow-up commit; the effect runs with the render's own closure; a
     /// component a walk's boundary removes runs only its teardown, its cleanups ahead of its element's ref detach; a
-    /// render a suspend abandons promotes no deps; and a wave whose work the layout commit has to run keeps that
-    /// commit's order, where it renders a component row after its host, parks or resumes a time-sliced render, mounts a
-    /// Portal, or renders what a settle owes.
+    /// render a suspend abandons promotes no deps; and a wave that parks or resumes a time-sliced render, mounts a
+    /// Portal, or renders what a settle owes keeps the tree's order.
     /// </summary>
     [TestFixture]
     internal sealed class TurnEndOrderTests
@@ -943,8 +942,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base runs none of a parked render's cleanups while it is parked.
-        // Deleting the FiberWave.KeepBatchOrder call in Reconciler.MarkOwnerParked reddens it: the first slice's row then
-        // runs its cleanups as that slice's writes apply, ahead of the park.
+        // Having FiberWave.End apply the pass of a wave that parked reddens it: the first slice's row then runs its
+        // cleanups with that slice's writes, ahead of the park.
         [Test]
         public void Given_ATimeSlicedTransitionOfRowsWithEffects_When_ItsFirstSliceParks_Then_NoCleanupRunsAheadOfThePark()
         {
@@ -963,8 +962,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base runs a time-sliced render's cleanups in tree order once it completes.
-        // Deleting the FiberWave.KeepBatchOrder call in Reconciler.ContinueReconcileWork reddens it: the slice that
-        // completes then runs its own row's cleanups as its writes apply, ahead of the rows earlier slices rendered.
+        // Having FiberWave.End apply the pass of a wave that parked reddens it: a row an earlier slice rendered then runs
+        // its layout setup ahead of a later slice's cleanups.
         [Test]
         public void Given_ATimeSlicedTransitionWhoseFirstSlicedRowHasNoEffects_When_ItsSlicesComplete_Then_TheRowsCleanupsRunInTreeOrder()
         {
@@ -1133,7 +1132,7 @@ namespace Velvet.Tests
 
         #endregion
 
-        #region Waves that keep the layout commit's order
+        #region Waves that mount a Portal or render what a settle owes
 
         [Component]
         private static VNode OpensAPortal()
@@ -1165,8 +1164,8 @@ namespace Velvet.Tests
             => V.Fragment(V.Component(OpensAPortal, key: "p"), V.Component(SwapsARef, key: "s"));
 
         // GREEN_ON_BASE(characterization): the base runs this layout cleanup and this ref detach in the layout commit.
-        // Deleting the RunsTurnEnds check from the RefDetach arm of ChildListWrites.ApplyOp reddens it: the ref then
-        // detaches as the second pass applies, ahead of the first component's cleanup.
+        // Having the FiberEnd arm of ChildListWrites.ApplyOp run nothing reddens it: the ref then detaches as the pass
+        // applies, ahead of the first component's cleanup, which the layout commit is left to run.
         [Test]
         public void Given_AComponentFirstMountingAPortalAheadOfOneReplacingARef_When_OneDrainRendersBoth_Then_TheFirstsLayoutCleanupRunsBeforeTheRefDetaches()
         {
@@ -1202,8 +1201,8 @@ namespace Velvet.Tests
             => V.Fragment(V.Component(OpensAPortal, key: "p"), V.Component(LaysOutAfter, key: "s"));
 
         // GREEN_ON_BASE(characterization): the base runs both layout cleanups in the layout commit, the first's first.
-        // Deleting the RunsTurnEnds check from the FiberEnd arm of ChildListWrites.ApplyOp reddens it: the later
-        // component's cleanup then runs as the second pass applies, ahead of the first's.
+        // Having FiberBatchScheduler.OutputStartsAfter answer false reddens it: the later component, written first, then
+        // renders first, and its cleanup runs ahead of the first's.
         [Test]
         public void Given_AComponentFirstMountingAPortalAheadOfOneWhoseLayoutEffectChanges_When_OneDrainRendersBoth_Then_TheFirstsLayoutCleanupRunsFirst()
         {
@@ -1261,8 +1260,8 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base runs a Portal child's insertion effect at the Portal.
-        // Leaving ReconcilePass.RunsTurnEnds set where ChildListWrites.Apply ends reddens it: the pass the Portal's mount
-        // ends then runs the later component's turn as it applies, after the mount's own pass has run its turns.
+        // Having ChildListWrites.RecordTurnEnd record nothing for a component whose rows a PortalStaging holds reddens it:
+        // the later component's turn then runs as the pass applies, and the Portal child's effect in the layout commit.
         [Test]
         public void Given_AComponentWhoseRenderFirstMountsAPortalAheadOfAnUpdatedChild_When_ADrainRendersIt_Then_ThePortalsChildsInsertionEffectRunsFirst()
         {
@@ -1320,7 +1319,7 @@ namespace Velvet.Tests
             });
 
         // GREEN_ON_BASE(characterization): the base commits a render a flush's settle owes with the flush, in tree order.
-        // Deleting the FiberWave.KeepBatchOrder call FiberWorkLoop.FlushOwedSettleRenders makes reddens it: the flushed
+        // Leaving ReconcilePass.SegmentsOutOfOrder unset in FiberWorkLoop.FlushOwedSettleRenders reddens it: the flushed
         // component's turn then ends ahead of the holder's, which sits before it.
         [Test]
         public void Given_AFlushWhoseSettledTransitionOwesAComponentBeforeItARender_When_BothCommit_Then_TheEarlierComponentsLayoutCleanupRunsFirst()

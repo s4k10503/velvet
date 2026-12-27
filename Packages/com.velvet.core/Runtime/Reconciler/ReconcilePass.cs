@@ -15,7 +15,7 @@ namespace Velvet
     // the pass (FiberWave), and a render that would have opened it completes or drops a segment of it instead.
     internal sealed class ReconcilePass
     {
-        internal enum OpKind : byte { Insert, RemoveAt, RemoveChild, PatchPre, PatchPost, PatchTail, Teardown, FiberBegin, FiberEnd, RefDetach, Swap, Held, Realign, Presence, Write }
+        internal enum OpKind : byte { Insert, RemoveAt, RemoveChild, PatchPre, PatchPost, PatchTail, Teardown, FiberBegin, FiberEnd, RefDetach, Swap, Held, Realign, Presence, Write, PortalEnd }
 
         internal static bool IsPatch(OpKind kind) => kind is OpKind.PatchPre or OpKind.PatchPost or OpKind.PatchTail;
 
@@ -30,7 +30,11 @@ namespace Velvet
             internal ITurnTeardown? Teardown;
             // The turn a FiberBegin marks, where the teardowns of the deletions that run at it are attached.
             internal TurnAnchor? Anchor;
-            // The fiber whose turn a FiberEnd ends; for a RefDetach, the component whose walk queued the ref that replaces
+            // The teardowns that run ahead of the op, whatever its kind: those of what a flat child list lets go, whose
+            // walk records no begin (ChildListWrites.RecordTeardownAt), one anchor a list.
+            internal TurnAnchor? Ahead;
+            // The fiber whose turn a FiberBegin begins, null for a construct's or a container's, or a FiberEnd ends; for a
+            // PortalEnd, the component that renders the Portal; for a RefDetach, the component whose walk queued the ref that replaces
             // Child's; for a RemoveAt or a RemoveChild, the component whose output held Child
             // (ChildListWrites.RemovalOwner); for a patch, the component whose output the patched element is part of; for
             // a Presence, the component that renders the presence.
@@ -97,7 +101,7 @@ namespace Velvet
         internal readonly HashSet<VisualElement> Shifted = new();
         // The containers an op was applied to ahead of its recorded place (ChildListWrites.WriteOutOfOrder).
         internal readonly HashSet<VisualElement> PlacedAhead = new();
-        // Read off the ops at an apply's first placement (ChildListWrites.PlanPlacements): each placed component's
+        // Read off the ops at an apply's first placement (ChildListWrites.EnsurePlanned): each placed component's
         // inserts, and the rows whose inserts have yet to apply.
         internal readonly Dictionary<ComponentFiber, List<int>> PlacementRows = new();
         internal readonly HashSet<VisualElement> Waiting = new();
@@ -105,13 +109,23 @@ namespace Velvet
         // Read off the ops at an apply's first placement turn (ChildListWrites.LastObserver).
         internal int? LastObserver;
         internal readonly Dictionary<VisualElement, PlacementAnchors> Anchors = new();
-        // The rows of the recorded deletions whose teardowns have not run.
-        internal readonly HashSet<VisualElement> AwaitingTeardown = new();
+        // The rows the teardown that is running has cleaned up, whose recorded removals follow it
+        // (ChildListWrites.RemoveTornDown), and the index of each row's removal, read off the ops where the first follows.
+        internal readonly List<VisualElement> TornDown = new();
+        internal Dictionary<VisualElement, int>? Removals;
+        // The containers a Realign is recorded for.
+        internal readonly HashSet<VisualElement> Realigned = new();
+        // The index of the op Apply is applying.
+        internal int ApplyingAt;
 
         // Where a wave records several roots' renders into the pass: the index of the first op each run belongs to, and
         // the fiber whose render recorded it, with whether that render ended with its diff parked. Apply files a failed op
         // under the root of its run where Owners names no component for it, and clears it with the ops.
         internal readonly List<(int FirstOp, ComponentFiber? Root, bool Parked)> Segments = new();
+
+        // Raised where a run is recorded behind one the tree has after it: a resumed render's, and one a settle owes.
+        // WaveOrder.Arrange puts the runs in the tree's order ahead of the apply.
+        internal bool SegmentsOutOfOrder;
 
         // The root of the op Apply is applying, whose run an op recorded behind it belongs to.
         internal ComponentFiber? ApplyingRoot;
@@ -169,9 +183,9 @@ namespace Velvet
             }
         }
 
-        // Whether Apply runs the FiberEnd and RefDetach ops, which only a wave ending its pass sets
-        // (Reconciler.FinishWavePass); Apply clears it as it ends. Where it is clear the layout commit runs that work.
-        internal bool RunsTurnEnds;
+        // Whether Apply runs the FiberEnd and RefDetach ops. Outside a wave, which alone records runs, the layout commit
+        // runs that work.
+        internal bool RunsTurnEnds => Segments.Count > 0;
 
         internal void Fail(ComponentFiber? start, ComponentFiber owner, System.Exception error, VisualElement? element,
             long place)
@@ -232,6 +246,8 @@ namespace Velvet
         private int _inPlace;
         // How far the last search landed from its count.
         private int _skew;
+        // The rows put at the end of the model since it was read.
+        private readonly List<VisualElement> _tail = new();
 
         internal PlacementAnchors(VisualElement container, ContainerRows rows, HashSet<VisualElement> waiting)
         {
@@ -255,8 +271,11 @@ namespace Velvet
             if (!_at.TryGetValue(child, out var position)) return end;
             var ahead = 0;
             for (var i = position + 1; i > 0; i -= i & -i) ahead += _tree[i];
-            return ahead == _inPlace ? end : LiveIndexOf(_rows[PositionOf(ahead + 1)], ahead);
+            if (ahead < _inPlace) return LiveIndexOf(_rows[PositionOf(ahead + 1)], ahead);
+            return _tail.Count == 0 ? end : _container.hierarchy.IndexOf(_tail[0]);
         }
+
+        internal void Appended(VisualElement child) => _tail.Add(child);
 
         internal void Placed(VisualElement child)
         {

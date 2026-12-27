@@ -2032,7 +2032,7 @@ namespace Velvet
         // (ChildReconciler.PlacePortalMounts): a mounted Portal's or WorldSpace's children, which stand in a
         // PortalStaging until then, or the element Relocated names (FiberZLayerCoordinator.OnCreated). A Portal is
         // queued ahead of its children's walk, so what they queue finds them on the target.
-        public Queue<(VisualElement Placeholder, ZLayerMountNode? Relocated)> PendingPortalMounts { get; } = new();
+        public List<(VisualElement Placeholder, ZLayerMountNode? Relocated)> PendingPortalMounts { get; } = new();
 
         // The Portal / WorldSpace placeholders queued in PendingPortalMounts and not torn down since. A
         // placeholder's parent cannot answer that: one built inside an element whose creation then failed or
@@ -4394,10 +4394,6 @@ namespace Velvet
         internal bool WaveOpen;
         internal bool WaveRecords;
         internal readonly List<VisualElement?> WaveHasVariantRegions = new();
-
-        // Whether the wave leaves its turn ends and ref detaches to the layout commit rather than running them as its
-        // pass applies (FiberWave.KeepBatchOrder).
-        internal bool WaveKeepsBatchOrder;
 
         // The Reconciler that owns this context, which ends a wave's pass (FiberWave.End).
         internal Reconciler? Root { get; set; }
