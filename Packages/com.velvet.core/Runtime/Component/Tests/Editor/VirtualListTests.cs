@@ -383,7 +383,7 @@ namespace Velvet.Tests
             Assert.That(Reconciler.Context.ClipPathBindings.Count, Is.EqualTo(visibleContainer.childCount));
         }
 
-        // GREEN_ON_BASE(refactor): the base's replacement is no Label either; the check no longer names the exact type Velvet builds.
+        // GREEN_ON_BASE(refactor): the update runs as an entry here, and the base replaces the row in the range that follows it.
         [Test]
         public void Given_MountedVirtualListItem_When_SameKeyRendersADifferentNodeType_Then_TheNewTypeIsCreatedInstead()
         {
@@ -922,8 +922,8 @@ namespace Velvet.Tests
         [Component]
         private static VNode FourMarkedRowsHostRender() => MarkedByIdList(CreateItems(4));
 
-        // GREEN_ON_BASE(characterization): the base follows a key to whatever index its item moved to. Two
-        // perturbations of `StillReturnsKey` redden it: `<=` for `<` reads item-3's old index past the list
+        // GREEN_ON_BASE(characterization): the base follows a key to whatever index its item moved to, in the range that
+        // follows the update rather than in the update. Two perturbations of `StillReturnsKey` redden it: `<=` for `<` reads item-3's old index past the list
         // the update shrank, and dropping its key comparison leaves item-2's row with item-0, which the
         // update moved onto item-2's old index.
         [Test]
