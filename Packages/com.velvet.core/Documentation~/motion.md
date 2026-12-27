@@ -105,8 +105,8 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
 ```
 
 - An exit's start, and the enter `AnimatePresence` itself starts, are recorded with the render pass's
-  child-list writes and applied with them, not written as the render reaches them. A transition pass
-  that parks applies them with that slice's child-list writes, ahead of the rest of the transition.
+  child-list writes and applied with them, not written as the render reaches them. A transition that parks
+  starts none until the whole of it commits.
 - A removed child leaves on a render after the one that removed it, never in that render, as Framer's
   `AnimatePresence` drops a child only on the render its exit's completion asks for. A child with nothing to
   animate — no `V.Motion`, or a `StyleTransitionConfig.None` or zero-duration exit — stays for the commit that

@@ -8,14 +8,14 @@ namespace Velvet.Tests
     /// <summary>
     /// Pins that a presence's starts wait for the pass to apply its writes rather than run while it renders: a component
     /// rendered after the presence row, in the same pass, reads what the pass has started so far. An exit start is
-    /// read from the leaving child's element, which a started exit puts its exit-from class on; an enter start
-    /// from the entering child's completion callback, which its zero-duration enter fires inside the play. A
-    /// child the pass adds and then takes down again is played no enter.
+    /// read from the leaving child's element, which a started exit puts its exit-from class on; an enter start from
+    /// the entering child's, which a started enter puts its enter-from class on. A child the pass adds and then takes
+    /// down again is played no enter.
     /// </summary>
     [TestFixture]
     internal sealed class AnimatePresenceCommitTimingTests
     {
-        private static readonly StyleTransitionConfig s_exitConfig = new()
+        private static readonly StyleTransitionConfig s_timedConfig = new()
         {
             EnterFromClass = "test-enter-from",
             EnterToClass = "test-enter-to",
@@ -24,7 +24,7 @@ namespace Velvet.Tests
             DurationSec = 0.3f,
         };
 
-        private static readonly StyleTransitionConfig s_enterConfig = new()
+        private static readonly StyleTransitionConfig s_instantConfig = new()
         {
             EnterFromClass = "test-enter-from",
             EnterToClass = "test-enter-to",
@@ -38,7 +38,8 @@ namespace Velvet.Tests
         private static int s_generation;
         private static int s_enterCompletes;
         private static string s_exitReadInRender;
-        private static int s_enterCompletesReadInRender;
+        private static VisualElement s_enteringContent;
+        private static string s_enterReadInRender;
 
         private VisualElement _root;
 
@@ -51,7 +52,8 @@ namespace Velvet.Tests
             s_generation = 0;
             s_enterCompletes = 0;
             s_exitReadInRender = "the probe never rendered the change";
-            s_enterCompletesReadInRender = -1;
+            s_enteringContent = null;
+            s_enterReadInRender = "the probe never rendered the change";
         }
 
         [Test]
@@ -71,6 +73,8 @@ namespace Velvet.Tests
             Assert.That(s_exitReadInRender, Is.EqualTo("not-started"));
         }
 
+        // GREEN_ON_BASE(characterization): the base starts an enter where the pass that adds its child commits.
+        // Have HostCommitQueue.WritePresence call write() at once and the enter reads `started` in the later render.
         [Test]
         public void Given_APresenceChildEntering_When_ALaterComponentRendersInTheSamePass_Then_ItsEnterHasNotStarted()
         {
@@ -84,8 +88,8 @@ namespace Velvet.Tests
             s_hostFiber.ScheduleRerenderForTest(FiberUpdatePriority.Normal);
             mounted.DrainForTest();
 
-            // Assert — a probe that never rendered the change reads -1.
-            Assert.That(s_enterCompletesReadInRender, Is.EqualTo(0));
+            // Assert
+            Assert.That(s_enterReadInRender, Is.EqualTo("not-started"));
         }
 
         [Test]
@@ -120,7 +124,7 @@ namespace Velvet.Tests
                 ? Array.Empty<VNode>()
                 : new VNode[]
                 {
-                    V.Motion(name: "item-c", key: "c", transition: s_enterConfig,
+                    V.Motion(name: "item-c", key: "c", transition: s_instantConfig,
                         onEnterComplete: () => s_enterCompletes++,
                         children: new VNode[] { V.Label(text: "C") }),
                 };
@@ -133,13 +137,18 @@ namespace Velvet.Tests
 
         private sealed record ProbeProps(int Generation);
 
+        // The tree does not hold the entering element until the pass applies, so it is reached through its content.
+        private static string EnterOfTheEnteringChild()
+            => s_enteringContent?.hierarchy.parent is not { } entering ? "never-created"
+                : entering.ClassListContains("test-enter-from") ? "started" : "not-started";
+
         [Component(Compiler = false)]
         private static VNode ProbeRender(ProbeProps props)
         {
             if (props.Generation == 1)
             {
                 s_exitReadInRender = s_leaving.ClassListContains("test-exit-from") ? "started" : "not-started";
-                s_enterCompletesReadInRender = s_enterCompletes;
+                s_enterReadInRender = EnterOfTheEnteringChild();
             }
             return V.Label(text: "probe");
         }
@@ -164,23 +173,22 @@ namespace Velvet.Tests
 
         private static VNode[] PresenceChildren(int generation)
         {
-            var kept = V.Motion(name: "item-a", key: "a", transition: s_exitConfig, enterOnMount: false,
+            var kept = V.Motion(name: "item-a", key: "a", transition: s_timedConfig, enterOnMount: false,
                 children: new VNode[] { V.Label(text: "A") });
             if (generation == 0)
             {
                 return new[]
                 {
                     kept,
-                    V.Motion(name: "item-b", key: "b", transition: s_exitConfig, enterOnMount: false,
+                    V.Motion(name: "item-b", key: "b", transition: s_timedConfig, enterOnMount: false,
                         children: new VNode[] { V.Label(text: "B") }),
                 };
             }
             return new[]
             {
                 kept,
-                V.Motion(name: "item-c", key: "c", transition: s_enterConfig,
-                    onEnterComplete: () => s_enterCompletes++,
-                    children: new VNode[] { V.Label(text: "C") }),
+                V.Motion(name: "item-c", key: "c", transition: s_timedConfig,
+                    children: new VNode[] { V.ScrollView(onCreated: element => s_enteringContent = element) }),
             };
         }
     }
