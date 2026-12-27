@@ -3062,7 +3062,7 @@ namespace Velvet
                 if (StyleVariantClass.TryParseFor(classNames[i], kind, out var k, out _, out var payload) && k == kind)
                 {
                     (payloads ??= new List<string>()).Add(payload ?? string.Empty);
-                    (positions ??= new List<int>()).Add(StyleRuleOrder.OrdinalOf(classNames, i));
+                    (positions ??= new List<int>()).Add(StyleRuleOrder.DeclarationOf(classNames, i));
                 }
             }
 
@@ -3131,7 +3131,7 @@ namespace Velvet
                     bySpelling[spelling] = entry;
                 }
                 entry.Payloads.Add(payload);
-                entry.Positions.Add(StyleRuleOrder.OrdinalOf(classNames, i));
+                entry.Positions.Add(StyleRuleOrder.DeclarationOf(classNames, i));
             }
 
             if (bySpelling == null)
@@ -3209,7 +3209,7 @@ namespace Velvet
                 }
                 var slot = (int)relational.State;
                 (states[slot] ??= new List<string>()).Add(payload ?? string.Empty);
-                (positions![key][slot] ??= new List<int>()).Add(StyleRuleOrder.OrdinalOf(classNames, i));
+                (positions![key][slot] ??= new List<int>()).Add(StyleRuleOrder.DeclarationOf(classNames, i));
             }
 
             if (map == null)
@@ -3462,7 +3462,7 @@ namespace Velvet
                     && !StyleSupportsVariantClass.IsSupports(payload))
                 {
                     (payloads ??= new List<string>()).Add(payload ?? string.Empty);
-                    (positions ??= new List<int>()).Add(StyleRuleOrder.OrdinalOf(classNames, i));
+                    (positions ??= new List<int>()).Add(StyleRuleOrder.DeclarationOf(classNames, i));
                 }
             }
 
@@ -3551,7 +3551,7 @@ namespace Velvet
                         && !StyleSupportsVariantClass.IsSupports(payload))
                     {
                         (rules ??= new List<HasClassRule>())
-                            .Add(new HasClassRule(className!, new[] { payload }, new[] { StyleRuleOrder.OrdinalOf(classNames, i) }));
+                            .Add(new HasClassRule(className!, new[] { payload }, new[] { StyleRuleOrder.DeclarationOf(classNames, i) }));
                     }
                 }
             }
@@ -3919,7 +3919,7 @@ namespace Velvet
                         if (payload == null) continue;
                         (rules ??= new List<(StyleAttributeNamespace, string, string?, string[], int[])>())
                             .Add((ns, key ?? string.Empty, value, new[] { payload },
-                                new[] { StyleRuleOrder.OrdinalOf(classNames, i) }));
+                                new[] { StyleRuleOrder.DeclarationOf(classNames, i) }));
                     }
                 }
             }
@@ -4039,7 +4039,7 @@ namespace Velvet
                         && !StyleSupportsVariantClass.IsSupports(payload))
                     {
                         (rules ??= new List<(string[], int[])>())
-                            .Add((new string[] { payload ?? string.Empty }, new[] { StyleRuleOrder.OrdinalOf(classNames, i) }));
+                            .Add((new string[] { payload ?? string.Empty }, new[] { StyleRuleOrder.DeclarationOf(classNames, i) }));
                     }
                 }
             }
@@ -4086,7 +4086,7 @@ namespace Velvet
                     {
                         (rules ??= new List<(StyleStructuralKind Kind, int N, string[] Payloads,
                                 int[] Declarations, long Priority)>())
-                            .Add((kind, n, new string[] { payload ?? string.Empty }, new[] { StyleRuleOrder.OrdinalOf(classNames, i) },
+                            .Add((kind, n, new string[] { payload ?? string.Empty }, new[] { StyleRuleOrder.DeclarationOf(classNames, i) },
                                 StyleStructuralVariantClass.PriorityOf(cls, kind)));
                     }
                 }

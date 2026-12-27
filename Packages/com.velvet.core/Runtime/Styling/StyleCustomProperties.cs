@@ -202,19 +202,11 @@ namespace Velvet
             var themed = core.IndexOf('[') < 0 && core.IndexOf('(') < 0;
             if (StyleThemeClass.General(core) is { } general)
             {
-                Bind(target, new Consumer(general, priority, GeneralDeclaration(target, declaration, context), order,
+                Bind(target, new Consumer(general, priority, StyleRuleOrder.GeneralPlaceIn(declaration), order,
                     context, themed) { Token = core, General = true, TokenDeclaration = declaration });
             }
             Bind(target, new Consumer(utility, priority, declaration, order, context, themed: themed) { Token = core });
         }
-
-        // The rule place of the second utility of a variant's theme class, read off target's own class list, which a
-        // payload another element's class put here ([&>*]:) is looked up in too.
-        private static int GeneralDeclaration(VisualElement target, int declaration, ReconcilerContext? context)
-            => declaration != StyleVariantPayload.NoDeclaration && context != null
-                && context.VariantGateClasses.TryGetValue(target, out var source) && source.Reconciled is { } classes
-                ? StyleRuleOrder.GeneralOrdinalOf(classes, declaration)
-                : declaration;
 
         // The consumer's place among the element's rules: Order, or for a second utility its own place in the class
         // list Order was read from.

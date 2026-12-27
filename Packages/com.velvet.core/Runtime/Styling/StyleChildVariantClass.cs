@@ -144,7 +144,7 @@ namespace Velvet
                 if (TryParse(classNames[i], out var payload, out var onlyInput))
                 {
                     (collected ??= new List<string>()).Add(payload);
-                    (places ??= new List<int>()).Add(StyleRuleOrder.OrdinalOf(classNames, i));
+                    (places ??= new List<int>()).Add(StyleRuleOrder.DeclarationOf(classNames, i));
                     (scopes ??= new List<bool>()).Add(onlyInput);
                 }
             }
