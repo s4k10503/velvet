@@ -145,6 +145,9 @@ namespace Velvet
         // The containers whose live list is not the one the recorded indices counted (ChildListWrites.LiveIndex): a removal
         // threw out of it with its row still in place, or it is one of PlacedAhead.
         internal readonly HashSet<VisualElement> Shifted = new();
+        // How far the last removal by a recorded index was from it, where the next one's search starts: a list reversed
+        // row by row is off by one more each time.
+        internal int RemovalSkew;
         // The containers an op was applied to ahead of its recorded place (ChildListWrites.WriteOutOfOrder), or whose ops
         // WaveOrder.Arrange reordered (ChildListWrites.NoteWriter).
         internal readonly HashSet<VisualElement> PlacedAhead = new();
@@ -412,16 +415,23 @@ namespace Velvet
         private int LiveIndexOf(VisualElement row, int counted)
         {
             var live = _container.hierarchy;
-            var from = Math.Clamp(counted + _skew, 0, live.childCount - 1);
+            var index = IndexNear(live, counted + _skew, row);
+            if (index < 0) return live.childCount;
+            _skew = index - counted;
+            return index;
+        }
+
+        // Below zero for a row that is not among them.
+        internal static int IndexNear(VisualElement.Hierarchy live, int near, VisualElement row)
+        {
+            var from = Math.Clamp(near, 0, Math.Max(0, live.childCount - 1));
             for (var away = 0; away < live.childCount; away++)
             {
                 var index = from + away;
                 if (index >= live.childCount || !ReferenceEquals(live[index], row)) index = from - away;
-                if (index < 0 || index >= live.childCount || !ReferenceEquals(live[index], row)) continue;
-                _skew = index - counted;
-                return index;
+                if (index >= 0 && index < live.childCount && ReferenceEquals(live[index], row)) return index;
             }
-            return live.childCount;
+            return -1;
         }
     }
 }

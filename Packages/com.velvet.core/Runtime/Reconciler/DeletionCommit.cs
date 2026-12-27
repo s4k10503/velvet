@@ -259,9 +259,9 @@ namespace Velvet
             else if (_executed && !_recorded) End();
         }
 
-        // What the recorded writes up to this one made room for: the plan's take-downs, the cleanup of each registered
-        // row, then the fibers' disposal, which waits for DrainDeferredDisposals where this runs while the writes
-        // apply. A throw out of the take-downs or a row's cleanup leaves what follows to run, and the first exception
+        // What the recorded writes up to this one made room for: the plan's take-downs, with the cleanup of each registered
+        // row as they leave it (Leave), then the disposal of the fibers those cleanups did not reach, which waits for
+        // DrainDeferredDisposals where this runs while the writes apply. A throw out of the take-downs or a row's cleanup leaves what follows to run, and the first exception
         // is rethrown after them. An error a cleanup throws is captured for its boundary (CommitErrors.Capture), as one
         // thrown in the layout commit is, which TeardownDepth selects.
         internal void Teardown()
