@@ -195,7 +195,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AnOuterPortalWhosePatchDroppedAnInnerOneHeldInAnElementOfItsOwn_When_TheOuterUnmounts_Then_TheTargetIsLeftEmpty()
+        public void Given_AnOuterPortalWhosePatchDroppedAnInnerOneHeldInAnElementOfItsOwn_When_TheOuterUnmounts_Then_OnlyTheTargetsOwnRowIsLeft()
         {
             // Arrange
             using var mounted = V.Mount(new VisualElement(), V.Component(HeldInnerHost, key: "host"));
