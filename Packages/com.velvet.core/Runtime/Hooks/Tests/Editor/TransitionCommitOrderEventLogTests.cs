@@ -111,12 +111,18 @@ namespace Velvet.Tests
         }
 
         [Component]
-        private static VNode DeclaresAboveAHiddenWriter()
+        private static VNode DeclaresBesideAnUrgentState()
         {
             var pending = EventLog.UseTransition("D");
-            var (hides, _) = EventLog.UseState("Hides", false);
             var (urgent, _) = EventLog.UseState("U", 0);
             EventLog.UseCommit("D", pending + "," + urgent);
+            return V.Div();
+        }
+
+        [Component]
+        private static VNode HidesTheWriter()
+        {
+            var (hides, _) = EventLog.UseState("Hides", false);
             return V.Suspense(fallback: V.Div(), children: new VNode[]
             {
                 V.Component(Writes, key: "writes"),
@@ -187,10 +193,11 @@ namespace Velvet.Tests
         [Test]
         public void Given_ATransitionWritingStateASuspenseHides_When_AnUrgentUpdateFollowsItsCommit_Then_TheFlagStaysCleared()
         {
-            // Arrange — the write is made where the Suspense reveals its children, which it does not here
+            // Arrange — the declaring component is apart from the Suspense, so none of its renders reaches the write
             s_read = new VelvetTaskCompletionSource<int>();
             var log = new EventLog();
-            using var mounted = _renderer.Mount(log.Provide(V.Component(DeclaresAboveAHiddenWriter)));
+            using var mounted = _renderer.Mount(log.Provide(V.Fragment(
+                V.Component(DeclaresBesideAnUrgentState, key: "d"), V.Component(HidesTheWriter, key: "h"))));
             mounted.DrainForTest();
             log.Setter<bool>("Hides").Invoke(true);
             mounted.DrainForTest();
