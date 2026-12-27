@@ -280,6 +280,26 @@ namespace Velvet.Tests
             Assert.That(InlineTranslateX(box), Is.EqualTo(40f));
         }
 
+        // GREEN_ON_BASE(characterization): the base lands the play's classes as its delay begins. Drop the AddClasses call
+        // from LandWaitedPose and this reddens: the translate falls back to none as the play ends.
+        [TestCase(TransitionType.Spring)]
+        [TestCase(TransitionType.Bezier)]
+        public void Given_ADrivenSwapInItsDelay_When_AZeroDurationPoseNamingOnlyOpacityFollows_Then_TranslateEndsAtThePlaysTarget(
+            TransitionType type)
+        {
+            // Arrange
+            var delayed = new StyleTransitionConfig { Type = type, DurationSec = 0.6f, DelaySec = 0.3f };
+            var (box, before, mounted) = PlayThenLand(new Poses(delayed, "opacity-0 translate-x-[0px]",
+                "opacity-100 translate-x-[40px]", "opacity-50"), InlineTranslateX);
+            using var _ = mounted;
+
+            // Act
+            AdvancePast(2f);
+
+            // Assert — NaN where the play was not waiting.
+            Assert.That(before == 0f ? InlineTranslateX(box) : float.NaN, Is.EqualTo(40f));
+        }
+
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
         public void Given_ADrivenSwapRunning_When_AZeroDurationPoseNamingTranslateFollows_Then_TheTranslateStaysAfterThePlayEnds(

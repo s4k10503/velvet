@@ -315,19 +315,19 @@ namespace Velvet
 
             if (type == TransitionType.Spring)
             {
-                StartSpringVariant(in play, stiffness, damping, mass, springSettleSec, springDescription);
+                StartSpringVariant(FromPoseShown(in play), stiffness, damping, mass, springSettleSec, springDescription);
                 return;
             }
 
             if (type == TransitionType.Bezier && (durationSec != 0f || StylePropertyTransition.AnyAnimates(propertyOverrides)))
             {
-                StartBezierVariant(in play, bezierX1, bezierY1, bezierX2, bezierY2, durationSec);
+                StartBezierVariant(FromPoseShown(in play), bezierX1, bezierY1, bezierX2, bezierY2, durationSec);
                 return;
             }
 
             if (RunsDriven(in play, durationSec))
             {
-                StartDrivenTween(in play, durationSec, easing, propertyOverrides, removesToClasses: false);
+                StartDrivenTween(FromPoseShown(in play), durationSec, easing, propertyOverrides, removesToClasses: false);
                 return;
             }
 
@@ -1026,6 +1026,18 @@ namespace Velvet
         // exit planned in its element's style pass lands its own at once.
         private static bool SwapsAtStart(in VariantPlay play, float startDelaySec, bool waits)
             => startDelaySec > 0f && (!play.IsExit || (!waits && play.Element.panel != null));
+
+        // play, from the pose the element shows where the tween it interrupts has not swapped: the pose that one was heading
+        // for, which its cancel would put on as the resting one, has not been shown.
+        private VariantPlay FromPoseShown(in VariantPlay play)
+        {
+            if (!play.FromShown || _pendingEnters.GetValueOrDefault(play.Element) is not { SwapAhead: true } waiting)
+            {
+                return play;
+            }
+            waiting.RestingClasses = null;
+            return play with { FromClasses = waiting.FromClasses! };
+        }
 
         // Takes off the pose a driven enter still waits at, for the one that interrupts it to be planned over the classes
         // the element rests with and then to wait at that pose in its place; null where there is none to wait at.
@@ -2652,7 +2664,8 @@ namespace Velvet
         }
 
         // A driven enter still waiting its delay as a zero-duration pose lands goes on moving its values, and shows no more
-        // of the pose it was waiting at than the pose landed has.
+        // of the pose it was waiting at than the pose landed has. A bracket value of its own pose that the one landed does
+        // not name goes on the list, for its finish to leave the element there (ReapplyMotionOwnedInlineValues).
         private void LandWaitedPose(VisualElement element, string[] appliedClasses)
         {
             if (_pendingEnters.GetValueOrDefault(element) is not { SwapsAtStart: true } waiting)
@@ -2663,7 +2676,17 @@ namespace Velvet
             using var batch = new StyleSwapBatch(element, Context);
             StyleAnimationClassUtils.RemoveClasses(element, waiting.FromClasses,
                 Array.FindAll(waiting.FromClasses!, cls => Array.IndexOf(appliedClasses, cls) >= 0), Context);
+            StyleAnimationClassUtils.AddClasses(element, UnnamedInline(element, waiting.ToClasses!, appliedClasses),
+                StyleLayerPriority.Animation, Context);
             RunOnSwap(waiting);
+        }
+
+        private string[] UnnamedInline(VisualElement element, string[] classes, string[] by)
+        {
+            using var themeScope = StyleThemeTokens.Use(Context, element);
+            var named = FiberNodePatcher.LonghandsOf(by);
+            return Array.FindAll(classes, cls => FiberNodePatcher.IsInlineResolved(cls)
+                && !FiberNodePatcher.LonghandsOf(new[] { cls }).Overlaps(named));
         }
 
         // The play a zero-duration swap leaves running rests at the new pose from here on: a later cancel of it puts

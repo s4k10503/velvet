@@ -552,6 +552,57 @@ namespace Velvet.Tests
             Assert.That(Second.resolvedStyle.position, Is.EqualTo(Position.Absolute));
         }
 
+        // GREEN_ON_BASE(characterization): the base lands the new pose as the wait begins. Have FromPoseShown return the play
+        // it is given and this reddens: the pose that never swapped in shows through the wait.
+        [TestCase(TransitionType.Spring)]
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Tween)]
+        public void Given_ATweenLabelChangeNotSwappedYet_When_ADrivenOneFollows_Then_TheSkippedPosesClassDoesNotShow(
+            TransitionType type)
+        {
+            // Arrange
+            MountSkippingALabel(type);
+
+            // Act
+            SetLabel("third");
+            Frame(300);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.position, Is.EqualTo(Position.Relative));
+        }
+
+        [TestCase(TransitionType.Spring)]
+        [TestCase(TransitionType.Bezier)]
+        [TestCase(TransitionType.Tween)]
+        public void Given_ATweenLabelChangeNotSwappedYet_When_ADrivenOneFollows_Then_TheChildWaitsAtTheValueItShows(
+            TransitionType type)
+        {
+            // Arrange
+            MountSkippingALabel(type);
+
+            // Act
+            SetLabel("third");
+            Frame(300);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(0f).Within(0.001f));
+        }
+
+        // The child waits to tween to a pose of its own while its parent goes on to a label a driver plays.
+        private void MountSkippingALabel(TransitionType type)
+        {
+            s_poses = new Dictionary<string, MotionVariant>
+            {
+                ["hidden"] = "opacity-0", ["visible"] = "opacity-100 absolute",
+                ["third"] = new MotionVariant("opacity-50", Driven(type)),
+            };
+            Mount(Labelled);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            SetLabel("visible");
+            Frame(100);
+        }
+
         // GREEN_ON_BASE(characterization): the base has put the waiting change's classes on already. Drop the
         // LandWaitedPose call from PlayVariantEnter and this reddens: the pose waited at stays on.
         [Test]

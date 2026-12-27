@@ -3,6 +3,8 @@
 - A `V.Motion` play that interrupts another holds what it changes until its stagger and delay have passed in the cases
   that jumped or drifted: a `Tween` enter replayed over a running exit, a `Tween` label change over a running one, and an
   enter with bracket values removed before the panel first styled it.
+- A `Spring` or `Bezier` label change made before an earlier `Tween` one had swapped starts from the pose on screen. Before,
+  it started from the pose that had not been shown.
 - A `Spring` or `Bezier` exit, and any exit under `PopLayout`, leaves a value it does not name running to where the
   `Tween` enter it replaces was taking it. Before, the value jumped there or stopped for the exit's delay.
 - A `Spring` or `Bezier` enter, label change or exit changes `blur-*`, `backdrop-*` and the classes it cannot animate as
