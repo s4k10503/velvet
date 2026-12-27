@@ -1181,16 +1181,17 @@ last render a commit showed. A component it rendered renders again for the revea
 children runs the insertion and passive effects whose deps differ from those, so one whose deps changed and then
 changed back while the fallback showed does not run. A component first mounted while the fallback shows runs its
 insertion and passive effects once, at the reveal.
-**Velvet deviation:** the attempt renders the children after the one that suspends too, where React's stops there. A
+As in React, the attempt stops at the first child that suspends. Where an update brought it on, the children are rendered
+once more behind the commit that shows the fallback, past every one that suspends, so that the reads of the later ones
+start too; an attempt a settled read or a transition brought on stops at the next child that suspends. A
 `V.Portal` among the hidden children is hidden with them, its components along with its elements: their layout effects are taken down and set up again at the reveal, as React does for a
 tree it hides, and their refs wait for the reveal too. An update of a component among the hidden children, from its
 state, a store or a context, is an attempt as well, in the update's own lane, and shows the children where nothing in
 them suspends any longer. A `V.Anchored` element among the hidden children stays hidden while it tracks its target. A boundary that has not
-shown its children yet discards what the suspended render built: a component whose render suspended keeps
-its state meanwhile only where no host element sits between it and the Suspense — one inside such an element
-is disposed with it — and one first mounted under the fallback runs none of its effects, passive ones
-included, and creates no imperative handle until the reveal, as React mounts it then. Removing the boundary
-releases that pending state when its displayed children are removed.
+shown its children yet discards what each attempt built, as React does: its components mount again in the next one,
+with the state they start from, and run no effect and create no imperative handle until the one that shows them. What
+their `Hooks.Use` calls had started is kept for that next attempt rather than started again, and released with the
+boundary.
 
 Where an update's render suspends with no Suspense expansion inside it to catch the signal — the render
 of the component that updated, or of one below it that the render reaches, in any slice of a time-sliced
