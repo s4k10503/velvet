@@ -1925,13 +1925,11 @@ namespace Velvet
             fibersBefore.UnionWith(newFibers);
             var reportsBefore = _ctx.PendingCaughtErrorReports.Count;
             var opsBefore = ChildListWrites.OpsRecorded;
-            List<SuspenseRender>? renders = null;
             var attempt = retains ? new PrimaryAttempt(_ctx, walk) : null;
             try
             {
-                suspended = ExpandSuspensePrimary(
-                    walk, suspense.Children, retains, primaryPosition, out renders, out var mounts);
-                if (suspended && declines) DeclineRevealedSuspense(commit!, preCount, fibersBefore, newFibers, reportsBefore, renders);
+                suspended = ExpandSuspensePrimary(walk, suspense.Children, retains, primaryPosition);
+                if (suspended && declines) DeclineRevealedSuspense(commit!, preCount, fibersBefore, newFibers, reportsBefore);
                 var primaryEnd = commit != null ? commit.NewElements.Count : result!.Count;
                 if (!suspended)
                 {
@@ -1940,9 +1938,6 @@ namespace Velvet
                 }
                 // Where the walk has been aborted, its end takes everything back, this primary with it.
                 hides = suspended && retains && !_ctx.IsAborted;
-                // A primary that suspends shows none of what its fibers rendered in this walk.
-                _ctx.ResolveSuspenseRenders(renders, discard: suspended);
-                _ctx.ResolveSuspenseMounts(mounts, discard: suspended);
                 if (hides)
                 {
                     var given = attempt!;
@@ -2111,8 +2106,9 @@ namespace Velvet
         }
 
         // Takes the primary as its last commit left it into the walk, rows and fibers, where the attempt to render it again
-        // was given up, and marks its fibers offscreen. One a Suspense hides already keeps its marks, whether that is this
-        // Suspense or one inside the primary, which is the one that reveals it. Returns where its rows end.
+        // was given up, and marks its fibers offscreen. One this Suspense or one inside the primary hides already keeps its
+        // marks; one hidden with an element holding this walk's container is hidden by a Suspense around this one, whose
+        // reveal leaves it to this one. Returns where its rows end.
         private int AdoptCommittedPrimary(
             InlineWalk walk, ReconcilerContext.CommittedPrimary committed, ComponentFiber? boundaryFiber)
         {
@@ -2133,11 +2129,9 @@ namespace Velvet
                 walk.NewFibers.Add(fiber);
                 commit.Placements.Add((
                     fiber, from + fiber.MountSlotStart - commit.SlotStart - committed.Rows.Start.Value, fiber.MountSlotCount));
-                if (!fiber.IsOffscreen)
-                {
-                    SetOffscreen(commit, fiber, true, hiddenUnder: null, boundaryFiber);
-                    AddOffscreenChange(commit, fiber, hidden: true);
-                }
+                var wasOffscreen = fiber.IsOffscreen;
+                if (!wasOffscreen || fiber.HiddenUnder != null) SetOffscreen(commit, fiber, true, hiddenUnder: null, boundaryFiber);
+                if (!wasOffscreen) AddOffscreenChange(commit, fiber, hidden: true);
                 walk.OffscreenPrimaries.Add(fiber);
             }
             _ctx.MarkReRendered(committed);
@@ -2148,9 +2142,8 @@ namespace Velvet
         // the walk instead of expanding the fallback.
         private void DeclineRevealedSuspense(
             GeneralCommitState commit, int preCount, HashSet<ComponentFiber> fibersBefore, HashSet<ComponentFiber> newFibers,
-            int reportsBefore, List<SuspenseRender>? renders)
+            int reportsBefore)
         {
-            _ctx.ResolveSuspenseRenders(renders, discard: true);
             ForgetCatchesOfTheDiscardedPrimary(reportsBefore, fibersBefore, newFibers);
             RollbackCommitTo(commit, preCount, fibersBefore, newFibers);
             _ctx.SuspendDeclinedByRevealedBoundary = true;
@@ -2173,10 +2166,8 @@ namespace Velvet
 
         // Returns whether the primary suspended: at this expansion, or where HoldSuspendInPrimary held it.
         private bool ExpandSuspensePrimary(
-            InlineWalk walk, VNode?[]? children, bool retains, WalkPosition primaryPosition,
-            out List<SuspenseRender>? renders, out List<ComponentFiber>? mounts)
+            InlineWalk walk, VNode?[]? children, bool retains, WalkPosition primaryPosition)
         {
-            renders = null;
             _ctx.OpenSuspensePrimary(retains, _ctx.FiberStack.Current);
             bool suspended;
             try
@@ -2191,7 +2182,7 @@ namespace Velvet
             }
             finally
             {
-                suspended = _ctx.CloseSuspensePrimary(out renders, out mounts);
+                suspended = _ctx.CloseSuspensePrimary();
             }
             return suspended;
         }

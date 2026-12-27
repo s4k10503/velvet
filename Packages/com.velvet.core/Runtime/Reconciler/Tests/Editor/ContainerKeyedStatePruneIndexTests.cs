@@ -43,7 +43,7 @@ namespace Velvet.Tests
             ctx.PruneSuspenseContainerState(container);
 
             // Assert
-            Assert.That(ctx.IsSuspenseFallbackShown(boundary, container, null, 1), Is.False);
+            Assert.That(ctx.SuspenseRecordAt(boundary, container, null, 1), Is.Null);
         }
 
         // GREEN_ON_BASE(characterization): the base finds the record by scanning its tables, which the index must keep finding.
@@ -59,7 +59,7 @@ namespace Velvet.Tests
             ctx.PruneSuspenseContainerState(container);
 
             // Assert
-            Assert.That(ctx.IsSuspenseFallbackShown(null, container, null, 1), Is.False);
+            Assert.That(ctx.SuspenseRecordAt(null, container, null, 1), Is.Null);
         }
 
         // GREEN_ON_BASE(characterization): the base finds the record by scanning its tables, which the index must keep finding.
@@ -77,7 +77,7 @@ namespace Velvet.Tests
             ctx.PruneSuspenseContainerState(scope);
 
             // Assert
-            Assert.That(ctx.IsSuspenseFallbackShown(boundary, container, scope, 1), Is.False);
+            Assert.That(ctx.SuspenseRecordAt(boundary, container, scope, 1), Is.Null);
         }
 
         // GREEN_ON_BASE(characterization): the base finds the record by scanning its tables, which the index must keep finding.
@@ -94,7 +94,7 @@ namespace Velvet.Tests
             ctx.PruneSuspenseContainerState(new VisualElement());
 
             // Assert
-            Assert.That(ctx.IsSuspenseFallbackShown(boundary, container, null, 1), Is.True);
+            Assert.That(ctx.SuspenseRecordAt(boundary, container, null, 1), Is.Not.Null);
         }
 
         [Test]
@@ -129,7 +129,7 @@ namespace Velvet.Tests
             ctx.PruneSuspenseContainerState(container);
 
             // Assert
-            Assert.That(ctx.IsSuspenseFallbackShown(boundary, container, null, 1), Is.False);
+            Assert.That(ctx.SuspenseRecordAt(boundary, container, null, 1), Is.Null);
         }
 
         [Test]

@@ -18,7 +18,6 @@ namespace Velvet.Tests
         private sealed class Page
         {
             internal StateUpdater<int> Set;
-            internal StateUpdater<bool> Show;
         }
 
         private sealed record ReaderProps(int Page, int PendingAt);
@@ -56,24 +55,20 @@ namespace Velvet.Tests
                 });
         }
 
-        private sealed record PortalProps(Page Page, VisualElement Target, bool ShowLater = false);
+        private sealed record PortalProps(Page Page, VisualElement Target);
 
         [Component]
         private static VNode PortalHost(PortalProps props)
         {
             var (current, set) = Hooks.UseState(0);
-            var (show, setShow) = Hooks.UseState(!props.ShowLater);
             props.Page.Set = set;
-            props.Page.Show = setShow;
             return V.Suspense(
                 fallback: V.Label(text: "loading"),
                 children: new VNode[]
                 {
                     V.Div(children: new VNode[]
                     {
-                        show
-                            ? V.Portal(props.Target, new VNode[] { V.Div(name: "relocated", className: "absolute z-10") })
-                            : null,
+                        V.Portal(props.Target, new VNode[] { V.Div(name: "relocated", className: "absolute z-10") }),
                     }),
                     V.Component(Reader, new ReaderProps(current, 1), key: "reader"),
                 });
@@ -194,26 +189,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(relocated.style.display.value, Is.EqualTo(DisplayStyle.None));
-        }
-
-        [Test]
-        public void Given_AHiddenPrimary_When_APortalWhoseElementItsZClassRelocatesMountsInIt_Then_TheElementIsHidden()
-        {
-            // Arrange
-            var target = new VisualElement();
-            var page = new Page();
-            using var mounted = V.Mount(new VisualElement(),
-                V.Component(PortalHost, new PortalProps(page, target, ShowLater: true)));
-            mounted.DrainForTest();
-            GoTo(mounted, page, 1);
-
-            // Act
-            page.Show.Invoke(true);
-            mounted.DrainForTest();
-
-            // Assert — a portal that never mounted its element reads as no display at all
-            var relocated = target.Q(name: "relocated");
-            Assert.That(relocated == null ? (DisplayStyle?)null : relocated.style.display.value, Is.EqualTo(DisplayStyle.None));
         }
 
         // GREEN_ON_BASE(characterization): the base hides each element before the layout cleanups of what it hides.

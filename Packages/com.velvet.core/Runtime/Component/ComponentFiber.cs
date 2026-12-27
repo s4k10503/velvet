@@ -387,9 +387,8 @@ namespace Velvet
             var recorded = Reconciler?.Context.Pass.Journal.RecordBodyWrite(
                 kept: () =>
                 {
-                    // A hidden render shows nothing, so what it replaced waits for the one that reveals the children
-                    // (DisposeReplacedAsync).
-                    if (!IsOffscreen) DisposeSetAside(index, inTransition);
+                    if (IsOffscreen) Reconciler!.Context.Pass.Journal.ReplacedWhileHidden(this);
+                    else DisposeSetAside(index, inTransition);
                 },
                 givenUp: () => GiveUpReplacement(index, existing, stashedBefore, setAsideBefore));
             if (recorded != true) DisposeSetAside(index, inTransition);

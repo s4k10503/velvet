@@ -409,9 +409,8 @@ namespace Velvet.Tests
                 "React reports a catch the boundary above took, whatever the Suspense below it does with its render");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
-        public void Given_ABoundaryHidingItsPrimary_When_ItsHostSwapsTwoChildren_Then_TheirFibersTakeTheNewOrder()
+        public void Given_ABoundaryHidingItsPrimary_When_ItsHostSwapsTwoChildren_Then_TheirFibersKeepTheShownOrder()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(ReorderHostRender, key: "reorder-host"));
@@ -423,8 +422,8 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That(OrderedChildren(), Is.EqualTo("second|first"),
-                "A primary kept hidden keeps its rows, so its components are ordered as their rows are");
+            Assert.That(OrderedChildren(), Is.EqualTo("first|second"),
+                "The swap waits for the reveal, so the components keep the order of their rows");
         }
 
         // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
@@ -696,9 +695,8 @@ namespace Velvet.Tests
                 "A boundary hides its own children, and a Portal written beside it is not among them");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
-        public void Given_ABoundaryHidingItsPrimary_When_ARenderAddsAPortalToItsChildren_Then_ThePortalsChildIsDisplayedNone()
+        public void Given_ABoundaryHidingItsPrimary_When_ARenderAddsAPortalToItsChildren_Then_ThePortalMountsNothing()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(PortalHostRender, key: "portal-host"));
@@ -710,8 +708,7 @@ namespace Velvet.Tests
             mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
-            Assert.That(s_portalTarget.Q<Label>("later")?.style.display.value, Is.EqualTo(DisplayStyle.None),
-                "A Portal created among the children a boundary hides has its children hidden with them");
+            Assert.That(s_portalTarget.Q<Label>("later"), Is.Null);
         }
 
         // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
