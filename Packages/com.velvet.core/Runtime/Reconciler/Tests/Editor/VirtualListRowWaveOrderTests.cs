@@ -269,6 +269,9 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("lay-x:a lay-x:b ins-x:P ins:P lay-x:P lay:P eff-x:P eff:P"));
         }
 
+        // GREEN_ON_BASE(characterization): the base renders the rows behind the list's owner and commits the same order.
+        // Having ChildListWrites.RecordTurnEnd skip a component that has not committed reddens both: the fallback's
+        // insertion effect then runs in the layout commit, behind the turns of the sibling and the owner.
         [TestCase(true, "ins-x:Ra lay-x:Ra ins:FRa ins-x:Rb ins:Rb lay-x:Rb ins-x:Y ins:Y lay-x:Y ins-x:P ins:P lay-x:P "
             + "lay:FRa lay:Rb lay:Y lay:P eff-x:Ra eff-x:Rb eff-x:Y eff-x:P eff:FRa eff:Rb eff:Y eff:P")]
         [TestCase(false, "ins-x:Ra lay-x:Ra ins-x:Rb lay-x:Rb ins:FL ins-x:Y ins:Y lay-x:Y ins-x:P ins:P lay-x:P "

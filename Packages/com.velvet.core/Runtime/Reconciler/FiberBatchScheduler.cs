@@ -72,7 +72,7 @@ namespace Velvet
             internal bool RunsAheadOf(DelayedAdmission? other) => other == null || _order < other._order;
         }
 
-        private int _admissionsMade;
+        private int _nextSeq;
 
         private DelayedAdmission? _unadmitted;
         private DelayedAdmission? _admittedForNextPass;
@@ -403,7 +403,7 @@ namespace Velvet
         {
             var current = _admittedForNextPass;
             if (current != null && current.RegisteredIn == Host.CurrentPass) return current;
-            var admission = new DelayedAdmission(Host.CurrentPass, ++_admissionsMade);
+            var admission = new DelayedAdmission(Host.CurrentPass, ++_nextSeq);
             _admittedForNextPass = admission;
             Register(() => RunDelayedCallback(admission));
             return admission;
@@ -413,7 +413,7 @@ namespace Velvet
         {
             var current = _unadmitted;
             if (current != null) return current;
-            var admission = new DelayedAdmission(0, ++_admissionsMade);
+            var admission = new DelayedAdmission(0, ++_nextSeq);
             _unadmitted = admission;
             Register(() => RunAdmitCallback(admission));
             return admission;
