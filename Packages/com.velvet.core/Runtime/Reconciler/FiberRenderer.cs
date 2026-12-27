@@ -556,8 +556,7 @@ namespace Velvet
             fiber.CapturesAwaitingCommit?.Clear();
             fiber.RenderUndecided = false;
             var retainedOutput = false;
-            var retry = fiber.SuspenseRetry;
-            fiber.SuspenseRetry = SuspenseRetry.None;
+            var retry = TakeSuspenseRetry(fiber);
             var walksCommittedOutput = WalksCommittedOutput(fiber, retry);
 #if UNITY_EDITOR
             // Body output committed by this render, captured for the post-commit double-invoke diagnostic pass.
@@ -583,6 +582,7 @@ namespace Velvet
             var frameStack = fiber.Reconciler?.Context.ComponentContextStack;
             var enclosingFrame = frameStack?.EnterFrame(null) ?? default;
             var ownedPass = OpenPass(fiber);
+            var enclosingPrimary = EnterSuspendedPrimary(fiber, retry, ownedPass != null);
             RecordRenderForDiscard(fiber, frameBudgetMs);
             try
             {
@@ -702,6 +702,7 @@ namespace Velvet
                 fiber.HasRenderPhaseUpdate = false;
                 fiber.RenderPhaseSetStateCounter = 0;
                 FiberAmbientStack.Pop();
+                LeaveSuspendedPrimary(enclosingPrimary);
                 // Last, so a commit that throws leaves the stacks above popped.
                 ownedPass?.Complete();
             }
@@ -717,6 +718,35 @@ namespace Velvet
             }
 #endif
             return retainedOutput;
+        }
+
+        private static SuspenseRetry TakeSuspenseRetry(ComponentFiber fiber)
+        {
+            var retry = fiber.SuspenseRetry;
+            // One asked for in another lane as well is still to be made.
+            if (retry != SuspenseRetry.WalkOnly || fiber.LaneQueue.Count == 0) fiber.SuspenseRetry = SuspenseRetry.None;
+            return retry;
+        }
+
+        // Takes the context rather than the fiber, whose own a render can clear by disposing it.
+        private static void LeaveSuspendedPrimary((ReconcilerContext? Context, SuspendedPrimary Primary) enclosing)
+        {
+            if (enclosing.Context != null) enclosing.Context.SuspendedPrimary = enclosing.Primary;
+        }
+
+        // The outermost render decides how every Suspense its walk reaches takes a suspend. Returns what to put back.
+        private static (ReconcilerContext? Context, SuspendedPrimary Primary) EnterSuspendedPrimary(
+            ComponentFiber fiber, SuspenseRetry retry, bool outermost)
+        {
+            if (fiber.Reconciler?.Context is not { } context) return default;
+            var enclosing = context.SuspendedPrimary;
+            if (outermost)
+            {
+                context.SuspendedPrimary = retry == SuspenseRetry.WalkOnly
+                    ? fiber.RetriedPrimary
+                    : SuspendedPrimary.StopsThenRendersOn;
+            }
+            return (context, enclosing);
         }
 
         // Taken before the body runs, for a pass that can still be discarded, which a time-sliced render marks its
@@ -939,7 +969,8 @@ namespace Velvet
                 return;
             }
             FiberWorkLoop.RequestRenderFromHook(fiber);
-            FiberWorkLoop.RequestSuspenseRetry(boundary);
+            FiberWorkLoop.RequestSuspenseRetry(
+                boundary, transitionPass ? SuspendedPrimary.Stops : SuspendedPrimary.StopsThenRendersOn);
         }
 
         internal static void BeginPass(ComponentFiber fiber)
@@ -1061,8 +1092,8 @@ namespace Velvet
             if ((fiber.IsOffscreen && fiber.Reconciler!.Context.IsBoundaryHidingPrimary(boundary))
                 || HasErrorBoundaryBetween(fiber, boundary))
             {
-                FiberWorkLoop.RequestRenderFromHook(fiber);
-                FiberWorkLoop.RequestSuspenseRetry(boundary);
+                FiberWorkLoop.Enrol(fiber, FiberUpdatePriority.Normal);
+                FiberWorkLoop.RequestSuspenseRetry(boundary, SuspendedPrimary.Stops);
                 DisposeAbandonedMount(fiber);
                 return;
             }
@@ -1096,7 +1127,7 @@ namespace Velvet
             // retry that renders the faulted child again has it caught and reported a second time.
             if (context.NextCaughtErrorSequence == catchesBeforeTheRender)
             {
-                FiberWorkLoop.RequestSuspenseRetry(boundary!);
+                FiberWorkLoop.RequestSuspenseRetry(boundary!, SuspendedPrimary.Stops);
                 // A render whose output was not retained satisfied nothing.
                 if (settles && retainedOutput) SettleSubsumedFiber(fiber);
             }

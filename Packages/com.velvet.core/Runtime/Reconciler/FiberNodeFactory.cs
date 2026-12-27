@@ -817,6 +817,8 @@ namespace Velvet
                 _ctx.ComponentRegistry.DiscardSuspendedMountUnder(childContainer, _ctx.SuspendingReader);
                 return;
             }
+            // The attempt it was created in is taken back whole (PassSpan).
+            if (_ctx.Pass.Span != null && ChildListWrites.Undoable) _ctx.Pass.Unfinished.Add(element);
             if (_ctx.PendingHostPlaceholders.Count == 0) return;
             foreach (var placeholder in new List<VisualElement>(_ctx.PendingHostPlaceholders))
             {

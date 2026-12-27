@@ -104,6 +104,13 @@ namespace Velvet
             }
         }
 
+        // A walk that stopped at a suspend reached none of the places behind it, so none of them is unclaimed by it.
+        internal void KeepUnreached(ComponentFiber boundary)
+        {
+            if (!_below.TryGetValue(boundary, out var mounts)) return;
+            foreach (var mount in mounts) mount.CarriedIn = _ctx.Pass.Journal.PassesEnded;
+        }
+
         // A committed render that did not mount a place again has no use for what was read there, but for a transition's,
         // which a render of another lane does not decide, and one this very pass carried, whose retry is still to come.
         internal void DropUnclaimed(ComponentFiber rendered, bool inTransition)
@@ -140,7 +147,7 @@ namespace Velvet
             {
                 FiberWorkLoop.CompleteParkedPass(settled.Ctx);
                 settled.Ctx.HeldUpdates.ReleaseSettled();
-                if (settled.Retries is { IsDisposed: false, IsMounted: true } boundary) FiberWorkLoop.RequestSuspenseRetry(boundary);
+                if (settled.Retries is { IsDisposed: false, IsMounted: true } boundary) FiberWorkLoop.RequestSuspenseRetry(boundary, SuspendedPrimary.Stops);
             });
         }
     }

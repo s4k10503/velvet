@@ -88,10 +88,12 @@ namespace Velvet
 
     // The work a fiber had waiting before a pass took it.
     internal readonly record struct FiberLanesBefore(
-        FiberLaneSet Queue, bool IsDirty, long TransitionPendingSince, SuspenseRetry SuspenseRetry)
+        FiberLaneSet Queue, bool IsDirty, long TransitionPendingSince, SuspenseRetry SuspenseRetry,
+        SuspendedPrimary RetriedPrimary)
     {
         internal static FiberLanesBefore Of(ComponentFiber fiber) => new(
-            fiber.LaneQueue, fiber.IsDirty, fiber.Lanes?.TransitionPendingSince ?? 0, fiber.SuspenseRetry);
+            fiber.LaneQueue, fiber.IsDirty, fiber.Lanes?.TransitionPendingSince ?? 0, fiber.SuspenseRetry,
+            fiber.RetriedPrimary);
     }
 
     // An inline fiber a pass rendered in place, with what it held before the render.
@@ -335,7 +337,8 @@ namespace Velvet
         {
             var lanes = default(FiberLaneSet);
             lanes.Add(FiberUpdatePriority.Normal);
-            _writes.Lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, TransitionPendingSince: 0, SuspenseRetry.None);
+            _writes.Lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, TransitionPendingSince: 0, SuspenseRetry.None,
+                SuspendedPrimary.StopsThenRendersOn);
         }
 
         // Taken ahead of what a render or a catch of a boundary writes of what it caught.

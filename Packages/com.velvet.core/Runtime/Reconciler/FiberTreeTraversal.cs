@@ -91,7 +91,7 @@ namespace Velvet
             var journal = context.Pass.Journal;
             var pending = boundary.IsDirty && !journal.IsContextMarked(boundary);
             journal.RecordLanes(boundary);
-            FiberWorkLoop.RequestSuspenseRetry(boundary);
+            FiberWorkLoop.RequestSuspenseRetry(boundary, SuspendedPrimary.StopsThenRendersOn);
             if (!pending) journal.RecordContextMark(boundary);
         }
     }

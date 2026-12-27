@@ -11,6 +11,22 @@ namespace Velvet
     }
 
     /// <summary>
+    /// What a render does where the children of a Suspense suspend, in the order one request outranks another waiting on
+    /// the same component.
+    /// </summary>
+    internal enum SuspendedPrimary
+    {
+        /// <summary>Renders the siblings after the component that suspended as well.</summary>
+        RendersOn,
+
+        /// <summary>Stops at the first component that suspends.</summary>
+        Stops,
+
+        /// <summary>Stops, and asks for a <see cref="RendersOn"/> render once the fallback has committed.</summary>
+        StopsThenRendersOn,
+    }
+
+    /// <summary>
     /// Bitmask over the three <see cref="FiberUpdatePriority"/> values, used as the per-fiber pending-lane
     /// set. The priority space is fixed at exactly 3 members (Urgent=0 .. Transition=2), and this type sits
     /// on the scheduler's hottest path (<see cref="FiberWorkLoop.ScheduleRerender"/> /
@@ -649,6 +665,9 @@ namespace Velvet
 
         // What a Suspense's retry has asked of this fiber since its last render (FiberWorkLoop.RequestSuspenseRetry).
         internal SuspenseRetry SuspenseRetry { get; set; }
+
+        // How the render SuspenseRetry asks for takes a suspend.
+        internal SuspendedPrimary RetriedPrimary { get; set; }
 
         // Work of the fiber's own, or new inputs: a retry that was to walk the committed output renders the body.
         internal void RenderBodyBesideRetry()

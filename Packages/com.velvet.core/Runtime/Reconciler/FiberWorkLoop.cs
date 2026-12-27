@@ -155,21 +155,38 @@ namespace Velvet
         // React schedules a Suspense's retry on the Suspense itself, so the component that returned it does not render:
         // what it committed is walked again (FiberRenderer.RenderAndReconcile). An update of the boundary fiber's own,
         // queued before or after this, renders it.
-        internal static void RequestSuspenseRetry(ComponentFiber boundary)
+        internal static void RequestSuspenseRetry(ComponentFiber boundary, SuspendedPrimary onSuspend)
+            => RequestSuspenseRetry(
+                boundary, onSuspend, IsInDiscreteEvent ? FiberUpdatePriority.Urgent : FiberUpdatePriority.Normal);
+
+        private static void RequestSuspenseRetry(
+            ComponentFiber boundary, SuspendedPrimary onSuspend, FiberUpdatePriority priority)
         {
-            var rendersBody = boundary.IsDirty && boundary.SuspenseRetry != SuspenseRetry.WalkOnly;
-            RequestRenderFromHook(boundary);
+            if (boundary.IsDisposed || !boundary.IsMounted) return;
+            var pending = boundary.IsDirty;
+            var rendersBody = pending && boundary.SuspenseRetry != SuspenseRetry.WalkOnly;
+            if (pending && boundary.RetriedPrimary > onSuspend) onSuspend = boundary.RetriedPrimary;
+            ScheduleRerender(boundary, priority, onSuspend);
             boundary.SuspenseRetry = rendersBody ? SuspenseRetry.WithRender : SuspenseRetry.WalkOnly;
+            boundary.RetriedPrimary = onSuspend;
+        }
+
+        // The render of a boundary's children that goes on past the one that suspended, asked for as the commit that shows
+        // the fallback ends. It is no update, so it leaves what waits for a read waiting (ScheduleRerender).
+        internal static void RequestSuspendedSiblings(ComponentFiber boundary)
+        {
+            if (boundary.IsDisposed || !boundary.IsMounted || boundary.IsDirty) return;
+            Enrol(boundary, FiberUpdatePriority.Normal);
+            boundary.SuspenseRetry = SuspenseRetry.WalkOnly;
+            boundary.RetriedPrimary = SuspendedPrimary.RendersOn;
         }
 
         // An update below a Suspense showing its fallback has it render its children again in the update's own lane. A
         // component no commit has shown is left to the render that mounts it.
-        private static void RetryTheSuspenseHiding(ComponentFiber fiber, FiberUpdatePriority priority)
+        private static void RetryTheSuspenseHiding(
+            ComponentFiber fiber, FiberUpdatePriority priority, SuspendedPrimary onSuspend)
         {
-            if (!fiber.HasCommitted || SuspenseHiding(fiber) is not { IsDisposed: false, IsMounted: true } boundary) return;
-            var rendersBody = boundary.IsDirty && boundary.SuspenseRetry != SuspenseRetry.WalkOnly;
-            ScheduleRerender(boundary, priority);
-            boundary.SuspenseRetry = rendersBody ? SuspenseRetry.WithRender : SuspenseRetry.WalkOnly;
+            if (fiber.HasCommitted && SuspenseHiding(fiber) is { } boundary) RequestSuspenseRetry(boundary, onSuspend, priority);
         }
 
         // The component whose Suspense shows its fallback in place of fiber, null where fiber is on screen or in a fallback.
@@ -383,13 +400,14 @@ namespace Velvet
             ScheduleRerender(fiber, FiberUpdatePriority.Transition);
         }
 
-        internal static void ScheduleRerender(ComponentFiber fiber, FiberUpdatePriority priority)
+        internal static void ScheduleRerender(ComponentFiber fiber, FiberUpdatePriority priority,
+            SuspendedPrimary onSuspend = SuspendedPrimary.StopsThenRendersOn)
         {
             // React's markRootUpdated: an update no render made has every suspended lane render again.
             if (fiber.Reconciler?.Context is { WaveOpen: false } context)
             {
                 context.HeldUpdates.Release();
-                RetryTheSuspenseHiding(fiber, priority);
+                RetryTheSuspenseHiding(fiber, priority, onSuspend);
             }
             Enrol(fiber, priority);
         }
@@ -1023,7 +1041,8 @@ namespace Velvet
             if (boundary != null)
             {
                 if (owner.LaneQueue.Count == 0) Enrol(owner, FiberUpdatePriority.Normal);
-                RequestSuspenseRetry(boundary);
+                RequestSuspenseRetry(
+                    boundary, inTransition ? SuspendedPrimary.Stops : SuspendedPrimary.StopsThenRendersOn);
             }
             // The host of a VirtualList whose range suspended had no update of its own.
             else if (!context.HeldUpdates.Holds(owner) && owner.LaneQueue.Count == 0)
@@ -1090,6 +1109,7 @@ namespace Velvet
             context.TreeRestyleSeeds.Clear();
             context.PendingPortalMounts.Clear();
             context.PendingSettles.Clear();
+            context.SiblingsOwed.Clear();
             context.DropBoundaryReproductions();
             context.CleanedElements.Clear();
             // Ahead of the release below, which returns to the pools what the pass created.
@@ -1140,6 +1160,7 @@ namespace Velvet
                 // Dirty with no lane, as a context change leaves the consumers its walk reaches.
                 if (dirty && pending.Count == 0) fiber.IsDirty = true;
                 fiber.SuspenseRetry = before.SuspenseRetry;
+                fiber.RetriedPrimary = before.RetriedPrimary;
             }
         }
 
