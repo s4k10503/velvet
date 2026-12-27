@@ -557,6 +557,7 @@ namespace Velvet.Tests
                 s_transitionSetValue.Invoke(1);
             };
             s_transitionStarter.Invoke(asyncUpdates);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
             var awaitingBeforeTheAct = s_transitionFiber.IsTransitionPending;
 
             // Act — the awaited task completes, so the continuation runs after the starter call's scope closed,

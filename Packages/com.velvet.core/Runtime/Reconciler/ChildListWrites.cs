@@ -1549,24 +1549,16 @@ namespace Velvet
         // counted the ops in the order recorded.
         private static void WriteOutOfOrder(ReconcilePass pass, int i,
             ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
-            => WriteMeeting(pass, i, 2 * (pass.Applied + i) + 1, ref first);
-
-        // meeting is where the wave meets what the write throws (ReconcilePass.Meets).
-        private static void WriteMeeting(ReconcilePass pass, int i, long meeting,
-            ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
         {
-            var op = pass.Ops[i];
-            pass.PlacedAhead.Add(op.Container);
-            pass.Shifted.Add(op.Container);
             var meets = pass.Meets;
-            pass.Meets = meeting;
+            pass.Meets = 2 * (pass.Applied + i) + 1;
             try
             {
-                WriteLive(pass, op);
+                WriteAhead(pass, i);
             }
             catch (Exception exception)
             {
-                if (!FileOpFailure(pass, op, exception))
+                if (!FileOpFailure(pass, pass.Ops[i], exception))
                 {
                     first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                 }
@@ -1575,6 +1567,20 @@ namespace Velvet
             {
                 pass.Meets = meets;
             }
+            HoldBack(pass, i);
+        }
+
+        private static void WriteAhead(ReconcilePass pass, int i)
+        {
+            var op = pass.Ops[i];
+            pass.PlacedAhead.Add(op.Container);
+            pass.Shifted.Add(op.Container);
+            WriteLive(pass, op);
+        }
+
+        private static void HoldBack(ReconcilePass pass, int i)
+        {
+            var op = pass.Ops[i];
             op.Kind = ReconcilePass.OpKind.Held;
             pass.Ops[i] = op;
         }
@@ -1628,7 +1634,8 @@ namespace Velvet
         }
 
         // Makes what place writes into child lists at once where a pass is applying its ops, which would record it behind
-        // them. Each write takes its place from the model, as WriteOutOfOrder's do.
+        // them. Each write takes its place from the model, as WriteOutOfOrder's do. What one throws, the caller files where
+        // the row belongs.
         internal static void AtOnce(Action place)
         {
             if (s_current is not { Applying: true } pass)
@@ -1650,7 +1657,15 @@ namespace Velvet
                     var op = pass.Ops[i];
                     if (op.Kind == ReconcilePass.OpKind.Insert) AnchorsTakeIn(pass, op.Container, op.Child);
                     else if (op.Kind is not (ReconcilePass.OpKind.RemoveAt or ReconcilePass.OpKind.RemoveChild)) continue;
-                    WriteMeeting(pass, i, pass.Meets, ref first);
+                    try
+                    {
+                        WriteAhead(pass, i);
+                    }
+                    catch (Exception exception)
+                    {
+                        first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+                    }
+                    HoldBack(pass, i);
                 }
             }
             first?.Throw();

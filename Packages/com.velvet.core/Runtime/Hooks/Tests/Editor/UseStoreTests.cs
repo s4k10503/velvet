@@ -300,6 +300,8 @@ namespace Velvet.Tests
                 "The delayed drain commits the mutation's follow-up renders in a fresh wave before its own queue");
         }
 
+        // GREEN_ON_BASE(characterization): the base renders a store's change on the immediate tier too.
+        // Having FiberBatchScheduler.DrainDelayedTierWork leave out the immediate drain ahead of its own reddens it.
         [Test]
         public void Given_AncestorImmediateAndDescendantDelayed_When_AStoreMutationInsideATransitionLandsBetweenDrains_Then_TheDelayedDrainCommitsItToBoth()
         {
@@ -312,7 +314,8 @@ namespace Velvet.Tests
             s_ancestorFiber.ScheduleRerenderForTest(FiberUpdatePriority.Normal);
             s_descendantFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             mounted.GetSchedulerForTest().DrainImmediateForTest();
-            FiberWorkLoop.StartTransition(s_ancestorFiber, new HookTransitionSlot(), () => store.SetValue(1));
+            FiberWorkLoop.StartTransition(s_descendantFiber,
+                new HookTransitionSlot { DeclaringFiber = s_descendantFiber }, () => store.SetValue(1));
 
             // Act
             mounted.GetSchedulerForTest().DrainDelayedForTest();

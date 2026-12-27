@@ -605,6 +605,8 @@ namespace Velvet.Tests
             Assert.AreEqual("1/1", $"{s_ancestorValue}/{s_descendantValue}");
         }
 
+        // GREEN_ON_BASE(characterization): the base renders a store's change on the immediate tier too.
+        // Having FiberBatchScheduler.DrainDelayedTierWork leave out the immediate drain ahead of its own reddens it.
         [Test]
         public void Given_AncestorImmediateAndDescendantDelayed_When_AChangeInsideATransitionLandsBetweenDrains_Then_TheDelayedDrainCommitsItToBoth()
         {
@@ -615,7 +617,8 @@ namespace Velvet.Tests
             s_ancestorFiber.ScheduleRerenderForTest(FiberUpdatePriority.Normal);
             s_descendantFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             mounted.GetSchedulerForTest().DrainImmediateForTest();
-            FiberWorkLoop.StartTransition(s_ancestorFiber, new HookTransitionSlot(), () => s_tearSource.Set(1));
+            FiberWorkLoop.StartTransition(s_descendantFiber,
+                new HookTransitionSlot { DeclaringFiber = s_descendantFiber }, () => s_tearSource.Set(1));
 
             // Act
             mounted.GetSchedulerForTest().DrainDelayedForTest();
