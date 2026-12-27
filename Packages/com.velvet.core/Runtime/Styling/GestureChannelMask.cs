@@ -33,6 +33,17 @@ namespace Velvet
         (IGestureMaskable? Opacity, IGestureMaskable? TranslateX, IGestureMaskable? TranslateY, IGestureMaskable? Scale,
             IGestureMaskable? Rotate) Scalars { get; }
 
+        // The axis another play draws beside this one (MotionAxisShare), which this one has a channel for and does not
+        // write.
+        ArbitraryProperty? LeavesTranslate { get; set; }
+        ArbitraryProperty? LeavesScale { get; set; }
+
+        // Whether it takes a translate or scale axis, written by it, from one value to another.
+        bool MovesAxis(ArbitraryProperty axis);
+
+        // Takes back the axis it leaves, standing at value.
+        void HoldAxis(ArbitraryProperty axis, float value, LengthUnit unit);
+
         IReadOnlyList<IPropertyChannel>? ColorChannels { get; }
         IReadOnlyList<IPropertyChannel>? LengthChannels { get; }
     }

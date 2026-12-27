@@ -47,8 +47,11 @@ namespace Velvet
         {
             var style = anchor.style;
             return style.position.keyword == StyleKeyword.Undefined && style.position.value == Position.Absolute
+                && Holds(style.left) && Holds(style.top) && Holds(style.width) && Holds(style.height)
                 ? new Rect(style.left.value.value, style.top.value.value, style.width.value.value, style.height.value.value)
                 : null;
+
+            static bool Holds(StyleLength length) => length.keyword == StyleKeyword.Undefined;
         }
 
         internal static void Pin(VisualElement anchor, Rect pinned)

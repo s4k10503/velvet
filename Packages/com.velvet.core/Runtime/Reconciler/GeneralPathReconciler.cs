@@ -3376,7 +3376,7 @@ namespace Velvet
             if (!PresencePopLayoutPin.TryMeasure(ghostAnchor, out var pinned)) return;
             _ctx.HostCommit.WritePresence(boundary, ghostAnchor, () =>
             {
-                _ctx.StyleAnimationScheduler.GiveUp(ghostAnchor, PresencePopLayoutPin.Longhands);
+                _ctx.StyleAnimationScheduler.GiveUp(ClipPathLayoutBox.InnerOf(ghostAnchor), PresencePopLayoutPin.Longhands);
                 PresencePopLayoutPin.Pin(ghostAnchor, pinned);
                 if (pinsGhost) FiberZLayerCoordinator.PinGhost(_ctx, ghostAnchor);
             });

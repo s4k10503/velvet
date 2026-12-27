@@ -19,13 +19,26 @@ namespace Velvet
         public LengthUnit TranslateXUnit;
         public LengthUnit TranslateYUnit;
         public (float Value, float Velocity)? Scale;
-        // The y factor, where the play draws one of its own; null where Scale is drawn on both axes.
+        // The y factor, where the play draws one of its own; null where Scale is drawn on both axes, or on x alone
+        // (_xScaleAlone).
         public (float Value, float Velocity)? ScaleY;
+        private bool _xScaleAlone;
         public (float Value, float Velocity)? Rotate;
         public (float Value, float Velocity)? SkewX;
         public (float Value, float Velocity)? SkewY;
         public List<(ArbitraryProperty Property, Color Color)>? Colors;
         public List<(ArbitraryProperty Property, LengthUnit Unit, float Value, float Velocity)>? Lengths;
+
+        public (float Value, float Velocity)? YScale => ScaleY ?? (_xScaleAlone ? null : Scale);
+
+        // Takes out the axes the play leaves to another (MotionAxisShare).
+        public void Leave(ArbitraryProperty? translate, ArbitraryProperty? scale)
+        {
+            if (translate == ArbitraryProperty.TranslateX) TranslateX = null;
+            if (translate == ArbitraryProperty.TranslateY) TranslateY = null;
+            if (scale == ArbitraryProperty.ScaleX) (ScaleY, Scale) = (YScale, null);
+            if (scale == ArbitraryProperty.ScaleY) (ScaleY, _xScaleAlone) = (null, Scale != null);
+        }
 
         /// <summary>The value and velocity a driver draws on each of the transform quartet's channels, null where it has none.</summary>
         public readonly struct Channels
@@ -76,13 +89,13 @@ namespace Velvet
             {
                 return this;
             }
-            var (translate, scale) = (over.TranslateX != null || over.TranslateY != null ? over : this, over.Scale != null ? over : this);
+            var (x, y, yScale) = (over.TranslateX != null ? over : this, over.TranslateY != null ? over : this, over.YScale ?? YScale);
             var joined = new MotionDrawnValues
             {
                 Opacity = over.Opacity ?? Opacity,
-                TranslateX = translate.TranslateX, TranslateXUnit = translate.TranslateXUnit,
-                TranslateY = translate.TranslateY, TranslateYUnit = translate.TranslateYUnit,
-                Scale = scale.Scale, ScaleY = scale.ScaleY, Rotate = over.Rotate ?? Rotate,
+                TranslateX = x.TranslateX, TranslateXUnit = x.TranslateXUnit,
+                TranslateY = y.TranslateY, TranslateYUnit = y.TranslateYUnit,
+                Scale = over.Scale ?? Scale, ScaleY = yScale, _xScaleAlone = yScale == null, Rotate = over.Rotate ?? Rotate,
                 SkewX = over.SkewX ?? SkewX, SkewY = over.SkewY ?? SkewY,
                 Colors = Colors?.FindAll(own => over.ColorOf(own.Property) == null),
                 Lengths = Lengths?.FindAll(own => over.LengthOf(own.Property, own.Unit) == null),
@@ -101,7 +114,7 @@ namespace Velvet
                 Opacity = longhands.Contains(StyleLonghand.Opacity) ? Opacity : null,
                 TranslateX = translate ? TranslateX : null, TranslateXUnit = TranslateXUnit,
                 TranslateY = translate ? TranslateY : null, TranslateYUnit = TranslateYUnit,
-                Scale = scale ? Scale : null, ScaleY = scale ? ScaleY : null,
+                Scale = scale ? Scale : null, ScaleY = scale ? ScaleY : null, _xScaleAlone = _xScaleAlone,
                 Rotate = longhands.Contains(StyleLonghand.Rotate) ? Rotate : null,
                 Colors = Colors?.FindAll(color => StyleArbitraryLonghands.Of(color.Property).Overlaps(longhands)),
                 Lengths = Lengths?.FindAll(length => StyleArbitraryLonghands.Of(length.Property).Overlaps(longhands)),

@@ -86,9 +86,11 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   are not applied. An exit replacing an unfinished enter holds the opacity, translate, scale, rotation, size, color,
   filter and backdrop it changes where the enter had brought them until its stagger and delay have passed, and exits
   from there; what it does not change runs on to where the enter was taking it, whichever transition type either has: on
-  the enter's own timing, a paint layer and a skew among it, or, where the enter was still waiting for its slot, from
-  the moment of the exit. That holds value by value, so an exit that changes the left padding of a `p-16` leaves the other three
-  sides to go on, and an application's class counts for what its stylesheet rules write.
+  the enter's own timing, a paint layer and a skew among it. Where the enter was still waiting for its slot, what a
+  driver runs goes on to wait that slot, and what UI Toolkit's transition runs starts from the moment of the exit. That
+  holds value by value, so an exit that changes the left padding of a `p-16` leaves the other three sides to go on, one
+  that moves a translate or a scale along x leaves it to go on along y, and an application's class counts for what its
+  stylesheet rules write.
   A label change, or the enter replayed for a child re-added mid-exit, holds the opacity, translate, scale,
   rotation, size and color it changes the same way; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled before it
   starts leaves the values it held to go on from there to rest. A panel that updates its

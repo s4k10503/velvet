@@ -105,6 +105,31 @@ namespace Velvet
         IReadOnlyList<IPropertyChannel>? IGestureMaskableState.ColorChannels => Colors;
         IReadOnlyList<IPropertyChannel>? IGestureMaskableState.LengthChannels => Lengths;
 
+        public ArbitraryProperty? LeavesTranslate { get; set; }
+        public ArbitraryProperty? LeavesScale { get; set; }
+
+        bool IGestureMaskableState.MovesAxis(ArbitraryProperty axis)
+            => LeavesTranslate != axis && LeavesScale != axis && axis switch
+            {
+                ArbitraryProperty.TranslateX => TranslateX,
+                ArbitraryProperty.TranslateY => TranslateY,
+                ArbitraryProperty.ScaleX => Scale,
+                _ => ScaleY ?? Scale,
+            } is { } channel && channel.From != channel.To;
+
+        void IGestureMaskableState.HoldAxis(ArbitraryProperty axis, float value, LengthUnit unit)
+        {
+            var masked = axis is ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY ? TranslateX : Scale;
+            var held = new BezierTweenChannel(value, value) { Unit = unit, Masked = masked?.Masked == true };
+            switch (axis)
+            {
+                case ArbitraryProperty.TranslateX: (TranslateX, LeavesTranslate) = (held, null); break;
+                case ArbitraryProperty.TranslateY: (TranslateY, LeavesTranslate) = (held, null); break;
+                case ArbitraryProperty.ScaleX: (ScaleY, Scale, LeavesScale) = (ScaleY ?? Scale, held, null); break;
+                default: (ScaleY, LeavesScale) = (held, null); break;
+            }
+        }
+
         // As MotionSpringState.Exit.
         public bool Exit;
         public BezierTweenChannel? Opacity;
@@ -603,6 +628,7 @@ namespace Velvet
                     return (l.Property, l.Unit, value, velocity);
                 });
             drawn.ScaleY = Of(state.ScaleY);
+            drawn.Leave(state.LeavesTranslate, state.LeavesScale);
             drawn.TranslateXUnit = state.TranslateX?.Unit ?? LengthUnit.Pixel;
             drawn.TranslateYUnit = state.TranslateY?.Unit ?? LengthUnit.Pixel;
             drawn.SkewX = Of(state.SkewX);
@@ -644,7 +670,7 @@ namespace Velvet
             Continue(next.TranslateY, interrupted.TranslateYUnit == next.TranslateY?.Unit ? interrupted.TranslateY : null,
                 fromDrawn);
             Continue(next.Scale, interrupted.Scale, fromDrawn);
-            Continue(next.ScaleY, interrupted.ScaleY ?? interrupted.Scale, fromDrawn);
+            Continue(next.ScaleY, interrupted.YScale, fromDrawn);
             Continue(next.Rotate, interrupted.Rotate, fromDrawn);
             Continue(next.SkewX, interrupted.SkewX, fromDrawn);
             Continue(next.SkewY, interrupted.SkewY, fromDrawn);
@@ -934,14 +960,14 @@ namespace Velvet
             {
                 var x = state.TranslateX != null ? Value(state, state.TranslateX, shared) : 0f;
                 var y = state.TranslateY != null ? Value(state, state.TranslateY, shared) : 0f;
-                element.style.translate = new Translate(
+                MotionAxisShare.WriteTranslate(element, state,
                     new Length(x, state.TranslateX?.Unit ?? LengthUnit.Pixel),
                     new Length(y, state.TranslateY?.Unit ?? LengthUnit.Pixel));
             }
             if (state.Scale is { Masked: false })
             {
                 var v = Value(state, state.Scale, shared);
-                AuthoredTransform.SetScale(element, new Scale(new Vector2(v, state.ScaleY != null ? Value(state, state.ScaleY, shared) : v)));
+                MotionAxisShare.WriteScale(element, state, v, state.ScaleY != null ? Value(state, state.ScaleY, shared) : v);
             }
             if (state.Rotate is { Masked: false })
             {

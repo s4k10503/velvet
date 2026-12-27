@@ -967,6 +967,143 @@ namespace Velvet.Tests
             Assert.That(shown, Is.EqualTo(undisturbed).Within(Math.Abs(shown) * 0.01f));
         }
 
+        // What shows reads of the second child, removed enteredMs after it mounts or left alone, laterMs and 8 more after
+        // that. Left alone, a value that did not move in that time reads as an infinity, which no play draws.
+        private float Later(Func<VisualElement, float> shows, long enteredMs, long laterMs, bool removed)
+        {
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            for (var ms = enteredMs; ms > 0; ms -= 50) Frame(Math.Min(ms, 50));
+            var element = Second;
+            var reached = shows(element);
+            if (removed)
+            {
+                Remove();
+            }
+            else
+            {
+                ForcePanelUpdate(Panel);
+                Frame(FrameMs);
+            }
+            for (var ms = laterMs; ms > 0; ms -= 50) Frame(Math.Min(ms, 50));
+            var shown = shows(element);
+            _mounted.Dispose();
+            MotionClock.ReleaseMount();
+            _retained = false;
+            return !removed && shown == reached ? float.NegativeInfinity : shown;
+        }
+
+        [Test]
+        public void Given_ADrivenEnterWaitingForItsSlot_When_AnExitOmitsAValueItMoves_Then_ThatValueGoesOnAsIfNotRemoved(
+            [Values(Follower.Spring, Follower.Bezier, Follower.DrivenTween)] Follower enter,
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType exit,
+            [Values("opacity-100", "opacity-100 scale-100")] string visible)
+        {
+            // Arrange
+            s_transition = Following(enter);
+            s_poses = Poses("opacity-0 scale-50", visible, "opacity-0", Exit(exit));
+            var undisturbed = Later(ScaleX, enteredMs: 100, laterMs: 800, removed: false);
+
+            // Act
+            var shown = Later(ScaleX, enteredMs: 100, laterMs: 800, removed: true);
+
+            // Assert
+            Assert.That(shown, Is.EqualTo(undisturbed).Within(0.01f));
+
+            static float ScaleX(VisualElement element) => element.resolvedStyle.scale.value.x;
+        }
+
+        public enum Crossing { ExitAlongX, ExitAlongY, ExitScalingX, ExitScalingY }
+
+        // Of 1, how far from rest the axis the exit does not move stands.
+        private static float Off(VisualElement element, Crossing crossing)
+        {
+            var (translate, scale) = (element.resolvedStyle.translate, element.resolvedStyle.scale.value);
+            return crossing switch
+            {
+                Crossing.ExitAlongX => translate.y / 64f,
+                Crossing.ExitAlongY => translate.x / 64f,
+                Crossing.ExitScalingX => (1f - scale.y) * 2f,
+                _ => (1f - scale.x) * 2f,
+            };
+        }
+
+        [Test]
+        public void Given_AnEnterPartWayAlongOneAxis_When_AnExitMovesTheOther_Then_TheFirstGoesOnAsIfNotRemoved(
+            [Values] Follower enter,
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType exit,
+            [Values] Crossing crossing)
+        {
+            // Arrange
+            s_transition = Following(enter);
+            var (hidden, gone) = crossing switch
+            {
+                Crossing.ExitAlongX => ("translate-y-[64px]", "translate-x-[32px]"),
+                Crossing.ExitAlongY => ("translate-x-[64px]", "translate-y-[32px]"),
+                Crossing.ExitScalingX => ("scale-y-50", "scale-x-75"),
+                _ => ("scale-x-50", "scale-y-75"),
+            };
+            s_poses = Poses("opacity-0 " + hidden, "opacity-100", "opacity-0 " + gone, Exit(exit));
+            var undisturbed = Later(element => Off(element, crossing), enteredMs: 700, laterMs: 300, removed: false);
+
+            // Act
+            var shown = Later(element => Off(element, crossing), enteredMs: 700, laterMs: 300, removed: true);
+
+            // Assert
+            Assert.That(shown, Is.EqualTo(undisturbed).Within(0.02f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base ends the enter's drive of the width. Have PinExitingGhost name the
+        // anchor in its GiveUp call and this reddens: the width runs on.
+        [Test]
+        public void Given_ADrivenEnterOfAClippedChildPartWay_When_APopLayoutExitPinsIt_Then_ItsWidthStaysAtThePin()
+        {
+            // Arrange
+            (s_mode, s_transition) = (AnimatePresenceMode.PopLayout, Driven(TransitionType.Bezier));
+            s_className = "w-[100px] clip-path-[circle(50%)]";
+            s_poses = Poses("opacity-0 w-[0px]", "opacity-100", "opacity-0", Exit(TransitionType.Tween));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            PassSlot(500);
+            var element = ClipPathLayoutBox.Of(Second);
+            var reached = element.resolvedStyle.width;
+
+            // Act
+            Remove();
+            Frame(300);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(element.resolvedStyle.width, Is.EqualTo(PartWay(reached / 100f) * 100f).Within(0.01f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base has no enter run on under the exit. Drop the Pin call from ReapplyBeneath
+        // and these redden, or have PinOf and it read the element itself and the clipped one does: the child goes to the
+        // place its pose's class gives it.
+        [TestCase("h-[20px] w-[100px]")]
+        [TestCase("h-[20px] w-[100px] clip-path-[circle(50%)]")]
+        public void Given_APopLayoutExitOverADrivenEnter_When_WhatTheEnterRanOnWithLands_Then_TheChildStaysAtThePin(
+            string className)
+        {
+            // Arrange
+            (s_mode, s_transition) = (AnimatePresenceMode.PopLayout, Driven(TransitionType.Bezier));
+            s_className = className;
+            s_poses = Poses("opacity-0 scale-50 top-[10px]", "opacity-100 top-[10px]", "opacity-0 top-[10px]",
+                Exit(TransitionType.Bezier));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            PassSlot(900);
+            var element = ClipPathLayoutBox.Of(Second);
+
+            // Act
+            Remove();
+            Frame(300);
+
+            // Assert — below the first child's 20 px.
+            Assert.That(element.resolvedStyle.top, Is.EqualTo(30f).Within(0.01f));
+        }
+
         // GREEN_ON_BASE(characterization): the base ends the enter's drive of the width. Drop the GiveUp call ahead of the
         // PopLayout pin and this reddens: the width runs on.
         [Test]
@@ -1124,21 +1261,28 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.paddingTop, Is.EqualTo(64f * (1f - 0.308f)).Within(1.5f));
         }
 
-        // GREEN_ON_BASE(characterization): the base holds the class whole, this value with it.
-        [TestCase(TransitionType.Tween)]
-        [TestCase(TransitionType.Spring)]
-        [TestCase(TransitionType.Bezier)]
-        public void Given_AnEnterNotSwappedYet_When_AnExitMovesOneValueOfAClass_Then_ThatValueWaits(TransitionType exit)
+        // GREEN_ON_BASE(characterization): the base holds the class whole. Leave HeldPose.Of's Lengths unset and this
+        // reddens: neither a driver nor a transition holds an application class's padding.
+        [Test]
+        public void Given_ADrivenEnterNotStartedYet_When_AnExitMovesOneValueOfAnApplicationsClass_Then_ThatValueWaits(
+            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType exit)
         {
             // Arrange
-            var element = WaitingToLoseItsPadding(exit);
+            AttachSheet(".app-wide { padding-left: 40px; padding-right: 40px; } .app-lopsided { padding-left: 10px; }");
+            s_transition = Driven(TransitionType.Bezier);
+            s_poses = Poses("opacity-0 app-wide", "opacity-100", "opacity-0 app-lopsided", Exit(exit));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(100);
+            var element = Second;
 
             // Act
             Remove();
             Frame(300);
 
             // Assert
-            Assert.That(element.resolvedStyle.paddingLeft, Is.EqualTo(64f).Within(0.01f));
+            Assert.That(element.resolvedStyle.paddingLeft, Is.EqualTo(40f).Within(0.01f));
         }
 
         // GREEN_ON_BASE(characterization): the base swaps the class out. Drop LandPose's LetGoOfValues call and this reddens:
@@ -1176,19 +1320,51 @@ namespace Velvet.Tests
             Assert.That(Second.resolvedStyle.paddingLeft, Is.EqualTo(0f).Within(0.01f));
         }
 
-        // The translate the second child shows 308 ms after an exit that moves one axis replaces the enter it waits for.
-        private UnityEngine.Vector3 AfterLosingItsPlace(string hidden, string gone)
+        // The second child, ms and 8 more after an exit that moves one axis replaces the enter it waits for.
+        private VisualElement AfterLosingItsPlace(string hidden, string visible, string gone, long ms, float exitDelaySec = 0f)
         {
-            s_poses = Poses("opacity-0 " + hidden, "opacity-100 translate-x-0 translate-y-0", "opacity-0 " + gone,
-                Exit(TransitionType.Tween));
+            s_poses = Poses("opacity-0 " + hidden, "opacity-100 " + visible, "opacity-0 " + gone,
+                Exit(TransitionType.Tween, exitDelaySec));
             Mount(Toggler);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
             Frame(100);
             var element = Second;
             Remove();
-            Frame(300);
-            return element.resolvedStyle.translate;
+            for (; ms > 0; ms -= 100) Frame(Math.Min(ms, 100));
+            return element;
+        }
+
+        private const string Unmoved = "translate-x-0 translate-y-0";
+
+        [Test]
+        public void Given_AnEnterNotSwappedYet_When_AnExitAlongXIsUnderWay_Then_ItHasGoneOnTowardsRestAlongY()
+        {
+            // Act
+            var element = AfterLosingItsPlace("translate-x-16 translate-y-16", Unmoved, "translate-x-32", ms: 800);
+
+            // Assert
+            Assert.That(element.resolvedStyle.translate.y, Is.EqualTo(64f * (1f - 0.808f)).Within(1.5f));
+        }
+
+        [Test]
+        public void Given_AnEnterNotSwappedYet_When_AnExitOfItsScaleAlongXIsUnderWay_Then_ItsHeightHasGoneOnTowardsRest()
+        {
+            // Act
+            var element = AfterLosingItsPlace("scale-x-50 scale-y-50", "scale-x-100 scale-y-100", "scale-x-75", ms: 800);
+
+            // Assert
+            Assert.That(element.resolvedStyle.scale.value.y, Is.EqualTo(0.5f + 0.5f * 0.808f).Within(0.015f));
+        }
+
+        [Test]
+        public void Given_AnEnterNotSwappedYet_When_AnExitAlongXWaitsPastItsWayToRest_Then_ItStaysAtRestAlongY()
+        {
+            // Act
+            var element = AfterLosingItsPlace("translate-16", Unmoved, "translate-x-32", ms: 1300, exitDelaySec: 2f);
+
+            // Assert
+            Assert.That(element.resolvedStyle.translate.y, Is.EqualTo(0f).Within(0.01f));
         }
 
         [TestCase("translate-16")]
@@ -1197,7 +1373,7 @@ namespace Velvet.Tests
         public void Given_AnEnterNotSwappedYet_When_AnExitMovesItAlongX_Then_ItHeadsForRestAlongY(string hidden)
         {
             // Act
-            var shown = AfterLosingItsPlace(hidden, "translate-x-32");
+            var shown = AfterLosingItsPlace(hidden, Unmoved, "translate-x-32", ms: 300).resolvedStyle.translate;
 
             // Assert
             Assert.That(shown.y, Is.EqualTo(64f * (1f - 0.308f)).Within(1.5f));
@@ -1207,21 +1383,21 @@ namespace Velvet.Tests
         public void Given_AnEnterNotSwappedYet_When_AnExitMovesItAlongY_Then_ItHeadsForRestAlongX()
         {
             // Act
-            var shown = AfterLosingItsPlace("translate-16", "translate-y-32");
+            var shown = AfterLosingItsPlace("translate-16", Unmoved, "translate-y-32", ms: 300).resolvedStyle.translate;
 
             // Assert
             Assert.That(shown.x, Is.EqualTo(64f * (1f - 0.308f)).Within(1.5f));
         }
 
-        // GREEN_ON_BASE(characterization): the base holds both axes. Have LetOtherAxisGo move the axis it is given and this
-        // reddens.
+        // GREEN_ON_BASE(characterization): the base holds both axes. Drop the ContinueBezier call from StartDriven and this
+        // reddens: the exit starts from rest.
         [TestCase("translate-16")]
         [TestCase("translate-x-16 translate-y-16")]
         [TestCase("translate-x-[64px] translate-y-[64px]")]
         public void Given_AnEnterNotSwappedYet_When_AnExitMovesItAlongX_Then_ItWaitsAlongX(string hidden)
         {
             // Act
-            var shown = AfterLosingItsPlace(hidden, "translate-x-32");
+            var shown = AfterLosingItsPlace(hidden, Unmoved, "translate-x-32", ms: 300).resolvedStyle.translate;
 
             // Assert
             Assert.That(shown.x, Is.EqualTo(64f).Within(0.01f));

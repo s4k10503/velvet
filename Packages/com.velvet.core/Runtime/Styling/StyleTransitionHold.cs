@@ -37,8 +37,8 @@ namespace Velvet
 
             internal bool Backdrop { get; private set; }
 
-            // The one axis of the translate the swap changes; null where it changes both, or neither.
-            internal ArbitraryProperty? LoneTranslate { get; private set; }
+            // The axes the swap keeps its translate and its scale to; of one class, those it writes alone.
+            internal MotionLoneAxes Axes { get; private set; }
 
             // One class of a pose, or of the element's own: what it writes, its value, and whether that is the value
             // the element has with no class writing it.
@@ -48,16 +48,14 @@ namespace Velvet
                 {
                     Class = cls;
                     Writes = By(element, cls);
-                    var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
-                    Axis = StyleArbitraryValueResolver.TryParse(core, out var style)
-                        && style.Property is ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY ? style.Property : null;
+                    Axis = Writes.Axes.Translate ?? Writes.Axes.Scale;
                     Value = FiberNodePatcher.ValueKey(cls);
                     IsUnset = Moved.IsUnset(cls, plain);
                 }
 
                 public readonly string Class;
                 public readonly Moved Writes;
-                // The axis of the translate it writes alone.
+                // The axis of the translate or the scale it writes alone.
                 public readonly ArbitraryProperty? Axis;
                 public readonly string Value;
                 public readonly bool IsUnset;
@@ -92,18 +90,21 @@ namespace Velvet
                         moved._longhands = moved._longhands.Union(StyleLonghandSet.Of(longhand));
                     }
                 }
-                // Whether the swap changes the translate where what writes its other axis alone is left out.
-                bool Slides(ArbitraryProperty other)
+                // Whether the swap changes the longhand where what writes its other axis alone is left out.
+                bool Slides(StyleLonghand longhand, ArbitraryProperty other)
                 {
                     List<Token> Leaving(List<Token> tokens) => tokens.FindAll(cls => cls.Axis != other);
-                    return Differ(Leaving(before), Leaving(after), Leaving(under),
-                        static cls => cls._longhands.Contains(StyleLonghand.Translate));
+                    return Differ(Leaving(before), Leaving(after), Leaving(under), cls => cls._longhands.Contains(longhand));
                 }
-                if (moved._longhands.Contains(StyleLonghand.Translate))
+                ArbitraryProperty? Lone(StyleLonghand longhand, ArbitraryProperty x, ArbitraryProperty y)
                 {
-                    var (x, y) = (Slides(ArbitraryProperty.TranslateY), Slides(ArbitraryProperty.TranslateX));
-                    moved.LoneTranslate = x == y ? null : x ? ArbitraryProperty.TranslateX : ArbitraryProperty.TranslateY;
+                    if (!moved._longhands.Contains(longhand)) return null;
+                    var (slidesX, slidesY) = (Slides(longhand, y), Slides(longhand, x));
+                    return slidesX == slidesY ? null : slidesX ? x : y;
                 }
+                moved.Axes = new MotionLoneAxes(
+                    Lone(StyleLonghand.Translate, ArbitraryProperty.TranslateX, ArbitraryProperty.TranslateY),
+                    Lone(StyleLonghand.Scale, ArbitraryProperty.ScaleX, ArbitraryProperty.ScaleY));
                 return moved;
             }
 
@@ -196,7 +197,24 @@ namespace Velvet
             {
                 var written = new Moved { _element = element };
                 foreach (var part in MotionPresetClasses.Expand(new[] { cls })) written.Add(part);
+                if (StyleArbitraryValueResolver.TryParse(StyleArbitraryValueResolver.StripImportant(cls, out _), out var style))
+                {
+                    written.Axes = new MotionLoneAxes(
+                        style.Property is ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY ? style.Property : null,
+                        style.Property is ArbitraryProperty.ScaleX or ArbitraryProperty.ScaleY ? style.Property : null);
+                }
                 return written;
+            }
+
+            // The longhands of other the swap changes, less a translate or a scale of which each keeps to another axis.
+            private StyleLonghandSet Shared(Moved other)
+            {
+                static bool Apart(ArbitraryProperty? axis, ArbitraryProperty? written)
+                    => axis != null && written != null && axis != written;
+                var shared = Except(other._longhands, Except(other._longhands, _longhands));
+                if (Apart(Axes.Translate, other.Axes.Translate)) shared = Except(shared, StyleLonghandSet.Of(StyleLonghand.Translate));
+                if (Apart(Axes.Scale, other.Axes.Scale)) shared = Except(shared, StyleLonghandSet.Of(StyleLonghand.Scale));
+                return shared;
             }
 
             internal void Add(Moved other)
@@ -218,7 +236,7 @@ namespace Velvet
             // Every other longhand; not the filter, whose tween a detach leaves running.
             internal Moved Rest() => new() { _longhands = Except(null, _longhands) };
 
-            private static StyleLonghandSet Except(StyleLonghandSet? all, StyleLonghandSet longhands)
+            internal static StyleLonghandSet Except(StyleLonghandSet? all, StyleLonghandSet longhands)
             {
                 var left = StyleLonghandSet.Empty;
                 for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
@@ -235,7 +253,7 @@ namespace Velvet
             internal bool Overlaps(string cls)
             {
                 var other = By(_element, cls);
-                return other._anything || _longhands.Overlaps(other._longhands) || (_paint && other._paint)
+                return other._anything || !Shared(other).IsEmpty || (_paint && other._paint)
                     || (Filter && other.Filter) || (Backdrop && other.Backdrop);
             }
 
@@ -244,14 +262,9 @@ namespace Velvet
             internal bool Splits(string cls, out StyleLonghandSet changed)
             {
                 var other = By(_element, cls);
-                changed = StyleLonghandSet.Empty;
-                if (other._anything || other._paint || other.Filter || other.Backdrop || !other._longhands.Overlaps(_longhands))
-                {
-                    return false;
-                }
-                var left = Except(other._longhands, _longhands);
-                changed = Except(other._longhands, left);
-                return !left.IsEmpty || (LoneTranslate != null && changed.Contains(StyleLonghand.Translate));
+                changed = Shared(other);
+                return !other._anything && !other._paint && !other.Filter && !other.Backdrop && !changed.IsEmpty
+                    && changed != other._longhands;
             }
 
             private void Add(string cls)
