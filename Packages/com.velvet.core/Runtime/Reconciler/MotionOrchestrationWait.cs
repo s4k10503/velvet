@@ -15,9 +15,9 @@ namespace Velvet
                 ? OrchestrationSec.Later(claimedDelaySec, ownFrame.ChildrenEndSec)
                 : claimedDelaySec;
 
-        // How long a play on element holds back what waits for it (MotionPlaySpan.HeldBy). One whose poses read a theme
-        // no style pass has given element yet is measured ahead of the pass's ops, since a render that may still be
-        // given up runs no style pass: the tree is the last commit's there, as it is for one measured at once.
+        // How long a play on element holds back what waits for it (MotionPlaySpan.HeldBy). On a panel, one whose
+        // poses read a theme no style pass has given element yet is measured ahead of the pass's ops, since a render that
+        // may still be given up runs no style pass: the tree is the last commit's there, as for one measured at once.
         public static OrchestrationSec HeldSec(StyleTransitionConfig transition, string[]? fromClasses, string[]? toClasses,
             VisualElement? element, StyleAnimationScheduler? scheduler)
         {
