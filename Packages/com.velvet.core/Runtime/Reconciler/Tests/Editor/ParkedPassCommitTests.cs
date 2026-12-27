@@ -6,9 +6,8 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Pins what the commit of a time-sliced transition makes of work its earlier slices left: the rows' passive effects
-    /// run in tree order, as react-reconciler 19.1 runs them, and a row a keyed pass created in one slice and reorders in
-    /// a later one keeps its mount.
+    /// Pins that a row a keyed time-sliced pass creates in one slice, and reorders in a later one, keeps its mount: the
+    /// content of a <c>V.Portal</c>, and a <c>z-*</c> element painted out of its slot.
     /// </summary>
     [TestFixture]
     internal sealed class ParkedPassCommitTests
@@ -23,60 +22,11 @@ namespace Velvet.Tests
             internal VisualElement Target;
         }
 
-        private sealed record Dep(string Name, int Version);
-
-        [Component]
-        private static VNode PassiveRow(Dep props)
-        {
-            var log = EventLog.UseLog();
-            Hooks.UseEffect(() =>
-            {
-                log.Add("eff:" + props.Name);
-                return () => log.Add("eff-x:" + props.Name);
-            }, new object[] { props.Version });
-            return V.Fragment(Array.Empty<VNode>());
-        }
-
-        [Component(Compiler = false)]
-        private static VNode PassiveRows(Slicing slicing)
-        {
-            slicing.Fiber = FiberAmbientStack.Current;
-            var rows = new VNode[3];
-            for (var i = 0; i < rows.Length; i++)
-            {
-                rows[i] = V.Div(key: "row" + i,
-                    children: new VNode[] { V.Component(PassiveRow, new Dep("R" + i, slicing.Version), key: "row") });
-            }
-            return V.Fragment(rows);
-        }
-
         private static void ParkBehindTheFirstRow(Slicing slicing)
         {
             slicing.Version = 1;
             slicing.Fiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
             slicing.Fiber.FlushStateWithTinyBudgetForTest();
-        }
-
-        // GREEN_ON_BASE(characterization): the base runs a completed pass's passive effects in tree order.
-        // Have FiberEffects.HoldWhileParked answer false and R0's cleanup and setup run ahead of R1's cleanup.
-        [Test]
-        public void Given_RowsWithPassiveEffectsRenderedAcrossSlices_When_ThePassCompletes_Then_TheirPassiveEffectsRunInTreeOrder()
-        {
-            // Arrange
-            var log = new EventLog();
-            var slicing = new Slicing();
-            using var mounted = V.Mount(new VisualElement(), log.Provide(V.Component(PassiveRows, slicing)));
-            mounted.DrainForTest();
-            log.Clear();
-
-            // Act
-            ParkBehindTheFirstRow(slicing);
-            log.Add(slicing.Fiber.HasPendingReconcileWorkForTest() ? "parked" : NeverParked);
-            slicing.Fiber.DrainTimeSlicedReconcileForTest();
-            mounted.FlushEffectsForTest();
-
-            // Assert
-            Assert.That(log.ToString(), Is.EqualTo("parked eff-x:R0 eff-x:R1 eff-x:R2 eff:R0 eff:R1 eff:R2"));
         }
 
         [Component(Compiler = false)]

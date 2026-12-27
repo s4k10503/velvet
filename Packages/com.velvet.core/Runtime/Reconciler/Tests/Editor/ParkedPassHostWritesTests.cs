@@ -15,7 +15,7 @@ namespace Velvet.Tests
     {
         private const string NeverParked = "never-parked";
 
-        private static readonly StyleTransitionConfig s_exitConfig = new()
+        private static readonly StyleTransitionConfig s_config = new()
         {
             EnterFromClass = "test-enter-from",
             EnterToClass = "test-enter-to",
@@ -24,18 +24,9 @@ namespace Velvet.Tests
             DurationSec = 0.3f,
         };
 
-        private static readonly StyleTransitionConfig s_instantEnterConfig = new()
-        {
-            EnterFromClass = "test-enter-from",
-            EnterToClass = "test-enter-to",
-            ExitFromClass = "test-exit-from",
-            ExitToClass = "test-exit-to",
-            DurationSec = 0f,
-        };
-
         private static ComponentFiber s_fiber;
         private static int s_version;
-        private static int s_enterCompletes;
+        private static VisualElement s_enteringContent;
 
         private HeadlessEditorPanelHost _host;
 
@@ -45,7 +36,7 @@ namespace Velvet.Tests
             _host = new HeadlessEditorPanelHost();
             s_fiber = null;
             s_version = 0;
-            s_enterCompletes = 0;
+            s_enteringContent = null;
         }
 
         [TearDown]
@@ -72,7 +63,7 @@ namespace Velvet.Tests
         {
             s_fiber = FiberAmbientStack.Current;
             var children = s_version == 0
-                ? new VNode[] { V.Motion(name: "item", key: "item", transition: s_exitConfig, enterOnMount: false) }
+                ? new VNode[] { V.Motion(name: "item", key: "item", transition: s_config, enterOnMount: false) }
                 : new VNode[0];
             return V.Fragment(FirstAheadOfTwoRows(
                 V.Div(key: "first", children: new VNode[] { V.AnimatePresence(key: "presence", children: children) })));
@@ -107,29 +98,32 @@ namespace Velvet.Tests
                 ? new VNode[0]
                 : new VNode[]
                 {
-                    V.Motion(name: "item", key: "item", transition: s_instantEnterConfig,
-                        onEnterComplete: () => s_enterCompletes++),
+                    V.Motion(name: "item", key: "item", transition: s_config,
+                        children: new VNode[] { V.ScrollView(onCreated: element => s_enteringContent = element) }),
                 };
             return V.Fragment(FirstAheadOfTwoRows(
                 V.Div(key: "first", children: new VNode[] { V.AnimatePresence(key: "presence", children: children) })));
         }
 
-        // The enter takes no time, so its completion callback runs as it starts.
+        // The entering element is reached through its content, since the tree does not hold it while the pass is parked.
         // GREEN_ON_BASE(characterization): the base starts an enter where the pass that adds its child commits.
-        // Have HostCommitQueue.WritePresence call write() at once and the parked count reads 1.
+        // Have HostCommitQueue.WritePresence call write() at once and the enter reads `started` while the pass is parked.
         [Test]
         public void Given_APresenceChildATransitionAdds_When_TheTransitionParksAndCompletes_Then_ItsEnterStartsOnlyWithTheCommit()
         {
             // Arrange
             using var mounted = V.Mount(new VisualElement(), V.Component(EnteringPresenceRows));
             mounted.DrainForTest();
+            string Enter() => s_enteringContent?.hierarchy.parent is not { } entering ? "never-created"
+                : entering.ClassListContains("test-enter-from") ? "started" : "not-started";
 
             // Act
-            var whileParked = ParksOnTheNextVersion() ? s_enterCompletes.ToString() : NeverParked;
+            var whileParked = ParksOnTheNextVersion() ? Enter() : NeverParked;
             s_fiber.DrainTimeSlicedReconcileForTest();
 
             // Assert
-            Assert.That("parked:" + whileParked + " committed:" + s_enterCompletes, Is.EqualTo("parked:0 committed:1"));
+            Assert.That("parked:" + whileParked + " committed:" + Enter(),
+                Is.EqualTo("parked:not-started committed:started"));
         }
 
         [Component(Compiler = false)]

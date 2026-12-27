@@ -92,7 +92,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base commits a hidden primary's update with its reveal.
-        // Have FiberEffects.RemoveHeldWhileHidden return at once and `eff-x:X eff:X` runs ahead of `reveal`.
+        // Drop the IsDirty write of FiberHookCommit.DiscardSuspenseRender and X's effects never take the changed prop.
         [Test]
         public void Given_AHiddenPrimaryWhosePropChanges_When_TheReadResolves_Then_TheUpdatesEffectsCommitBehindTheFallbacksRemoval()
         {
