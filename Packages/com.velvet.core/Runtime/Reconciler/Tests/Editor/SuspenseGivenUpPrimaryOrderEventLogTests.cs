@@ -270,6 +270,8 @@ namespace Velvet.Tests
                 "ins-x:F lay-x:F ref-x:F ins-x:R ins:G ref:G lay:G caught:Boundary:layout eff-x:R"));
         }
 
+        // GREEN_ON_BASE(characterization): the base drops a catch of the primary it discards as well.
+        // Having GeneralPathReconciler.ExpandNewSideSuspense keep the attempt where it gives it up reddens it.
         [Test]
         public void Given_ABoundaryCatchingAheadOfAReaderInAShownPrimary_When_TheReaderSuspends_Then_TheHideDoesNotReportTheCatch()
         {
