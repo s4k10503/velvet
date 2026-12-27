@@ -1047,6 +1047,8 @@ namespace Velvet
                 return walkOrdinal < _inWalkOrder.Count ? _inWalkOrder[walkOrdinal] : null;
             }
 
+            public int Count => _inWalkOrder.Count;
+
             public void Clear()
             {
                 _byPosition.Clear();
@@ -1876,9 +1878,6 @@ namespace Velvet
             WalkPosition position,
             int nodeIndex)
         {
-            var result = walk.Result;
-            var newFibers = walk.NewFibers;
-            var commit = walk.Commit;
             var boundaryFiber = _ctx.FiberStack.Current;
             var suspenseKey = FiberKeying.SuspenseKey(position.Scope, suspense.Key, nodeIndex);
             var suspenseAt = FiberKeying.SuspenseAt(position, suspense.Key, nodeIndex);
@@ -1896,37 +1895,64 @@ namespace Velvet
             }
             else if (walk.IsNewSide)
             {
-                if (boundaryFiber != null) boundaryFiber.IsSuspenseBoundary = true;
-                var portalScope = _ctx.PortalChildKeyScopeHere;
-                var primaryWasHidden = _ctx.IsSuspensePrimaryHidden(boundaryFiber, walk.Parent, portalScope, suspenseAt);
-                // A primary the boundary has committed is kept, hidden; one it has not committed is discarded.
-                var revealed = _ctx.TakeSuspensePrimaryReproduced(boundaryFiber, walk.Parent, portalScope, suspenseAt);
-                var retains = RetainsPrimary(commit, revealed, primaryWasHidden, out var declines);
-                var preCount = commit != null ? commit.NewElements.Count : result!.Count;
-                bool suspended;
-                bool hides;
-                // Snapshot the fiber set so the post-expansion pending check can be scoped to THIS
-                // Suspense's own primary children (the fibers newly added during its expansion).
-                var fibersBefore = _ctx.BufferPool.RentFiberSet();
-                fibersBefore.UnionWith(newFibers);
-                var reportsBefore = _ctx.PendingCaughtErrorReports.Count;
-                var opsBefore = ChildListWrites.OpsRecorded;
-                List<SuspenseRender>? renders = null;
-                try
+                ExpandNewSideSuspense(walk, suspense, boundaryFiber, suspenseAt, primaryPosition, fallbackPosition);
+            }
+            else if (ExpandCommittedSuspenseBranch(walk, suspense, boundaryFiber, suspenseAt, primaryPosition, fallbackPosition))
+            {
+                _ctx.MarkSuspenseReproduced(boundaryFiber, walk.Parent, _ctx.PortalChildKeyScopeHere, suspenseAt);
+            }
+        }
+
+        private void ExpandNewSideSuspense(
+            InlineWalk walk, SuspenseNode suspense, ComponentFiber? boundaryFiber, long suspenseAt,
+            WalkPosition primaryPosition, WalkPosition fallbackPosition)
+        {
+            var result = walk.Result;
+            var newFibers = walk.NewFibers;
+            var commit = walk.Commit;
+            if (boundaryFiber != null) boundaryFiber.IsSuspenseBoundary = true;
+            var portalScope = _ctx.PortalChildKeyScopeHere;
+            // A primary the boundary has committed is kept, hidden; one it has not committed is discarded.
+            var committed = _ctx.TakeSuspensePrimaryReproduced(boundaryFiber, walk.Parent, portalScope, suspenseAt);
+            var retains = RetainsPrimary(commit, committed, out var declines);
+            var primaryWasHidden = committed is { Hidden: true };
+            var preCount = commit != null ? commit.NewElements.Count : result!.Count;
+            bool suspended;
+            bool hides;
+            // Snapshot the fiber set so the post-expansion pending check can be scoped to THIS
+            // Suspense's own primary children (the fibers newly added during its expansion).
+            var fibersBefore = _ctx.BufferPool.RentFiberSet();
+            fibersBefore.UnionWith(newFibers);
+            var reportsBefore = _ctx.PendingCaughtErrorReports.Count;
+            var opsBefore = ChildListWrites.OpsRecorded;
+            List<SuspenseRender>? renders = null;
+            var attempt = retains ? new PrimaryAttempt(_ctx, walk) : null;
+            try
+            {
+                suspended = ExpandSuspensePrimary(
+                    walk, suspense.Children, retains, primaryPosition, out renders, out var mounts);
+                if (suspended && declines) DeclineRevealedSuspense(commit!, preCount, fibersBefore, newFibers, reportsBefore, renders);
+                var primaryEnd = commit != null ? commit.NewElements.Count : result!.Count;
+                if (!suspended)
                 {
-                    suspended = ExpandSuspensePrimary(
-                        walk, suspense.Children, retains, primaryPosition, out renders, out var mounts);
-                    if (suspended && declines) DeclineRevealedSuspense(commit!, preCount, fibersBefore, newFibers, reportsBefore, renders);
-                    var primaryEnd = commit != null ? commit.NewElements.Count : result!.Count;
-                    if (!suspended)
-                    {
-                        suspended = AnyPrimaryChildStillPending(walk, fibersBefore)
-                            || AnyRowStillPending(walk, commit!, preCount, primaryEnd);
-                    }
-                    hides = suspended && retains;
-                    // A primary that suspends shows none of what its fibers rendered in this walk.
-                    _ctx.ResolveSuspenseRenders(renders, discard: suspended);
-                    _ctx.ResolveSuspenseMounts(mounts, discard: suspended);
+                    suspended = AnyPrimaryChildStillPending(walk, fibersBefore)
+                        || AnyRowStillPending(walk, commit!, preCount, primaryEnd);
+                }
+                // Where the walk has been aborted, its end takes everything back, this primary with it.
+                hides = suspended && retains && !_ctx.IsAborted;
+                // A primary that suspends shows none of what its fibers rendered in this walk.
+                _ctx.ResolveSuspenseRenders(renders, discard: suspended);
+                _ctx.ResolveSuspenseMounts(mounts, discard: suspended);
+                if (hides)
+                {
+                    var given = attempt!;
+                    attempt = null;
+                    given.GiveUp(fibersBefore, committed!.Value, boundaryFiber);
+                    primaryEnd = AdoptCommittedPrimary(walk, committed.Value, boundaryFiber);
+                    SetPrimaryHidden(walk, commit!, preCount, primaryEnd, boundaryFiber, hidden: true);
+                }
+                else
+                {
                     // Mark THIS Suspense's primary children (the fibers added during the children
                     // expansion) as offscreen iff suspended. The offscreen guard in FlushState defers
                     // their lane flush while suspended, to the render that reveals them. The
@@ -1937,44 +1963,35 @@ namespace Velvet
                     // A nested Suspense that suspended has already answered for the fibers it created, and
                     // this delta contains them, so its answer stands.
                     MarkPrimaryOffscreen(walk, fibersBefore, suspended, boundaryFiber);
-                    // Rollback and fallback expansion must run while fibersBefore is still live
-                    // (rented from the pool, contents intact). Performing them after the finally
-                    // would observe a Cleared / re-rented set, silently breaking the fibersBefore
-                    // exclusion in RollbackCommitTo.
-                    if (suspended)
-                    {
-                        ChildListWrites.HoldTurnEndsSince(opsBefore);
-                        ForgetCatchesOfTheDiscardedPrimary(reportsBefore, fibersBefore, newFibers,
-                            hides ? ElementsIn(commit!, preCount, primaryEnd) : NoElements);
-                        if (hides) SetPrimaryHidden(walk, commit!, preCount, primaryEnd, boundaryFiber, hidden: true);
-                        else if (commit != null)
-                        {
-                            OweRenderToWhatWasNeverShown(fibersBefore, newFibers);
-                            RollbackCommitTo(commit, preCount, fibersBefore, newFibers);
-                        }
-                        else if (result!.Count > preCount) result.RemoveRange(preCount, result.Count - preCount);
-                        if (suspense.Fallback != null) ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
-                    }
-                    else if (primaryWasHidden)
-                    {
-                        SetPrimaryHidden(walk, commit!, preCount, primaryEnd, boundaryFiber, hidden: false);
-                    }
+                    if (suspended) DiscardPrimary(walk, preCount, opsBefore, reportsBefore, fibersBefore);
+                    else if (primaryWasHidden) SetPrimaryHidden(walk, commit!, preCount, primaryEnd, boundaryFiber, hidden: false);
                 }
-                finally
-                {
-                    _ctx.BufferPool.ReturnFiberSet(fibersBefore);
-                }
-                RecordSuspenseDecision(walk, boundaryFiber, portalScope, suspenseAt,
-                    suspended ? new ReconcilerContext.SuspenseFallbackRecord(suspense, hides) : null);
+                if (suspended && suspense.Fallback != null) ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
             }
-            else if (ExpandCommittedSuspenseBranch(walk, suspense, boundaryFiber, suspenseAt, primaryPosition, fallbackPosition))
+            finally
             {
-                _ctx.MarkSuspenseReproduced(boundaryFiber, walk.Parent, _ctx.PortalChildKeyScopeHere, suspenseAt);
+                attempt?.Keep();
+                _ctx.BufferPool.ReturnFiberSet(fibersBefore);
             }
-            else
+            RecordSuspenseDecision(walk, boundaryFiber, portalScope, suspenseAt,
+                suspended
+                    ? new ReconcilerContext.SuspenseFallbackRecord(suspense, hides) { Primary = hides ? committed!.Value.Children : null }
+                    : null);
+        }
+
+        // fibersBefore is the pool's, so it is read before the caller hands it back.
+        private void DiscardPrimary(
+            InlineWalk walk, int preCount, int opsBefore, int reportsBefore, HashSet<ComponentFiber> fibersBefore)
+        {
+            ChildListWrites.HoldTurnEndsSince(opsBefore);
+            ForgetCatchesOfTheDiscardedPrimary(reportsBefore, fibersBefore, walk.NewFibers);
+            if (walk.Commit is not { } commit)
             {
-                _ctx.MarkSuspensePrimaryReproduced(boundaryFiber, walk.Parent, _ctx.PortalChildKeyScopeHere, suspenseAt);
+                if (walk.Result!.Count > preCount) walk.Result.RemoveRange(preCount, walk.Result.Count - preCount);
+                return;
             }
+            OweRenderToWhatWasNeverShown(fibersBefore, walk.NewFibers);
+            RollbackCommitTo(commit, preCount, fibersBefore, walk.NewFibers);
         }
 
         // What a discarded primary mounted and kept was never committed, so the retry renders it rather than bailing on
@@ -1994,10 +2011,137 @@ namespace Velvet
 
         // A transition render that suspends where the boundary shows its primary gives the pass up whole rather than
         // hide that primary, so it declines to keep the primary and never reaches the fallback.
-        private static bool RetainsPrimary(GeneralCommitState? commit, bool revealed, bool primaryWasHidden, out bool declines)
+        private static bool RetainsPrimary(
+            GeneralCommitState? commit, ReconcilerContext.CommittedPrimary? committed, out bool declines)
         {
-            declines = commit != null && revealed && !primaryWasHidden && FiberWorkLoop.IsRenderingTransitionLane;
-            return !declines && commit != null && (revealed || primaryWasHidden);
+            declines = commit != null && committed is { Hidden: false } && FiberWorkLoop.IsRenderingTransitionLane;
+            return !declines && commit != null && committed != null;
+        }
+
+        // One render of a primary the boundary had committed, with where the walk stood ahead of it. PassSpan owns what the
+        // render wrote outside the walk.
+        private sealed class PrimaryAttempt
+        {
+            private readonly ReconcilerContext _ctx;
+            private readonly InlineWalk _walk;
+            private readonly GeneralCommitState _commit;
+            private readonly PassSpan _span;
+            private readonly Dictionary<(ComponentFiber? parent, long slotPath, string key, object identity), int>? _claims;
+            private readonly BoundaryRemounts.Mark _remounts;
+            private readonly HashSet<ComponentFiber> _offscreenPrimaries;
+            private readonly HashSet<VisualElement> _hiddenElements;
+            private readonly int _rows, _placements, _providers, _offscreen, _records, _offscreenBefore, _putBacks, _drops;
+            private readonly bool _notedOffscreen;
+            private readonly bool _contextValueChanged;
+
+            internal PrimaryAttempt(ReconcilerContext ctx, InlineWalk walk)
+            {
+                _ctx = ctx;
+                _walk = walk;
+                _commit = walk.Commit!;
+                _claims = walk.CopyComponentKeyClaims();
+                _remounts = ctx.Remounts.Here;
+                _offscreenPrimaries = new(walk.OffscreenPrimaries);
+                _hiddenElements = new(walk.HiddenPrimaryElements);
+                _rows = _commit.NewElements.Count;
+                _placements = _commit.Placements.Count;
+                _providers = walk.NewProviderOrdinal;
+                _offscreen = _commit.OffscreenChanges?.Count ?? 0;
+                _records = _commit.RecordsBefore?.Count ?? 0;
+                _offscreenBefore = _commit.OffscreenBefore?.Count ?? 0;
+                _putBacks = _commit.PutBackRemovals?.Count ?? 0;
+                _drops = _commit.BeforeRemovals?.Count ?? 0;
+                _notedOffscreen = _commit.OffscreenAt != null;
+                _contextValueChanged = ctx.ContextValueChanged;
+                _span = new PassSpan(ctx);
+            }
+
+            internal void Keep() => _span.Keep();
+
+            internal void GiveUp(
+                HashSet<ComponentFiber> fibersBefore, ReconcilerContext.CommittedPrimary committed, ComponentFiber? boundaryFiber)
+            {
+                _ctx.Remounts.GiveUpSince(_remounts, keepsReads: true);
+                _ctx.Remounts.End(_remounts);
+                for (var i = (_commit.PutBackRemovals?.Count ?? 0) - 1; i >= _putBacks; i--) _commit.PutBackRemovals![i]();
+                CutTo(_commit.PutBackRemovals, _putBacks);
+                CutTo(_commit.BeforeRemovals, _drops);
+                var anchors = _span.Anchors;
+                foreach (var key in new List<TurnKey>(_commit.Anchors.Keys))
+                {
+                    if (anchors.Contains(_commit.Anchors[key])) _commit.Anchors.Remove(key);
+                }
+                if (!_notedOffscreen) _commit.OffscreenAt = null;
+                _span.GiveUp(TakeBackTheRows(), boundaryFiber);
+                // The rows a patch of the attempt relocated stand at their slots again.
+                foreach (var open in _ctx.OpenOldInstances) open.ResolveAgain();
+                CutTo(_commit.Placements, _placements);
+                CutTo(_commit.OffscreenChanges, _offscreen);
+                CutTo(_commit.RecordsBefore, _records);
+                CutTo(_commit.OffscreenBefore, _offscreenBefore);
+                _commit.DisplayChanges?.RemoveAll(change => change.Row >= _rows);
+                _walk.NewFibers.IntersectWith(fibersBefore);
+                _walk.OffscreenPrimaries.IntersectWith(_offscreenPrimaries);
+                _walk.HiddenPrimaryElements.IntersectWith(_hiddenElements);
+                _walk.RestoreComponentKeyClaims(_claims);
+                // The old side counted the Providers of the committed primary, which is the one that stays.
+                _walk.NewProviderOrdinal = _providers + committed.Providers;
+                _ctx.ContextValueChanged = _contextValueChanged;
+            }
+
+            // Returns the rows the attempt created.
+            private HashSet<VisualElement> TakeBackTheRows()
+            {
+                var created = new HashSet<VisualElement>();
+                for (var i = _rows; i < _commit.NewElements.Count; i++)
+                {
+                    _commit.NewKeys.Remove(_commit.Committed[i].Key);
+                    var (element, isExisting) = _commit.NewElements[i];
+                    if (!isExisting && element != null) created.Add(element);
+                }
+                CutTo(_commit.NewElements, _rows);
+                CutTo(_commit.Committed, _rows);
+                return created;
+            }
+
+            private static void CutTo<T>(List<T>? list, int count)
+            {
+                if (list != null && list.Count > count) list.RemoveRange(count, list.Count - count);
+            }
+        }
+
+        // Takes the primary as its last commit left it into the walk, rows and fibers, where the attempt to render it again
+        // was given up, and marks its fibers offscreen. One a Suspense hides already keeps its marks, whether that is this
+        // Suspense or one inside the primary, which is the one that reveals it. Returns where its rows end.
+        private int AdoptCommittedPrimary(
+            InlineWalk walk, ReconcilerContext.CommittedPrimary committed, ComponentFiber? boundaryFiber)
+        {
+            var commit = walk.Commit!;
+            var from = commit.NewElements.Count;
+            for (var i = committed.Rows.Start.Value; i < committed.Rows.End.Value; i++)
+            {
+                var ordinal = commit.NewElements.Count;
+                var linear = (ordinal == 0 || commit.Committed[ordinal - 1].Linear) && i == ordinal;
+                commit.NewElements.Add((commit.OldOccupants.Occupant(i), true));
+                commit.UsedOldIndices.Add(i);
+                commit.NewKeys.Add(commit.OldKeys[i]);
+                commit.Committed.Add(new CommittedLeaf(i, linear, commit.OldKeys[i]));
+            }
+            for (var i = committed.Fibers.Start.Value; i < committed.Fibers.End.Value; i++)
+            {
+                var fiber = walk.OldFibers[i];
+                walk.NewFibers.Add(fiber);
+                commit.Placements.Add((
+                    fiber, from + fiber.MountSlotStart - commit.SlotStart - committed.Rows.Start.Value, fiber.MountSlotCount));
+                if (!fiber.IsOffscreen)
+                {
+                    SetOffscreen(commit, fiber, true, hiddenUnder: null, boundaryFiber);
+                    AddOffscreenChange(commit, fiber, hidden: true);
+                }
+                walk.OffscreenPrimaries.Add(fiber);
+            }
+            _ctx.MarkReRendered(committed);
+            return commit.NewElements.Count;
         }
 
         // Unwinds the primary this walk expanded as a discarded one is, then raises the suspend to the pass that owns
@@ -2007,7 +2151,7 @@ namespace Velvet
             int reportsBefore, List<SuspenseRender>? renders)
         {
             _ctx.ResolveSuspenseRenders(renders, discard: true);
-            ForgetCatchesOfTheDiscardedPrimary(reportsBefore, fibersBefore, newFibers, NoElements);
+            ForgetCatchesOfTheDiscardedPrimary(reportsBefore, fibersBefore, newFibers);
             RollbackCommitTo(commit, preCount, fibersBefore, newFibers);
             _ctx.SuspendDeclinedByRevealedBoundary = true;
             throw FiberSuspendSignal.Instance;
@@ -2072,23 +2216,15 @@ namespace Velvet
         // primary suspends in, as React discards a capture with the render that suspended: that boundary reports
         // nothing for it and renders its children again rather than the fallback it would otherwise keep
         // (FiberErrorBoundary.OutputOf). A boundary inside a host element of the primary is expanded by that
-        // element's own reconcile, which this walk does not reach; where the primary is kept hidden, that element
-        // and the boundary in it stay, so a boundary mounted inside one of keptElements is reached too. Where it is
-        // discarded, the rollback disposes such a boundary with its element.
-        // Read only, by a discarded primary, which keeps no element.
-        private static readonly HashSet<VisualElement> NoElements = new();
-
+        // element's own reconcile, which this walk does not reach; the rollback disposes it with its element.
         private void ForgetCatchesOfTheDiscardedPrimary(
-            int reportsBefore, HashSet<ComponentFiber> fibersBefore, HashSet<ComponentFiber> newFibers,
-            HashSet<VisualElement> keptElements)
+            int reportsBefore, HashSet<ComponentFiber> fibersBefore, HashSet<ComponentFiber> newFibers)
         {
             var reports = _ctx.PendingCaughtErrorReports;
             for (var i = reports.Count - 1; i >= reportsBefore; i--)
             {
                 var boundary = reports[i].Boundary;
-                var inThisWalk = !fibersBefore.Contains(boundary) && newFibers.Contains(boundary);
-                var inAKeptElement = HolderOf(boundary.MountPoint, keptElements) != null;
-                if (!inThisWalk && !inAKeptElement) continue;
+                if (fibersBefore.Contains(boundary) || !newFibers.Contains(boundary)) continue;
                 var report = reports[i];
                 reports.RemoveAt(i);
                 if (boundary.CatchReportedFromCarry)
@@ -2417,16 +2553,24 @@ namespace Velvet
             WalkPosition fallbackPosition)
         {
             var portalScope = _ctx.PortalChildKeyScopeHere;
-            var wasFallback = _ctx.IsSuspenseFallbackShown(boundaryFiber, walk.Parent, portalScope, suspenseAt);
-            if (wasFallback && _ctx.IsSuspensePrimaryHidden(boundaryFiber, walk.Parent, portalScope, suspenseAt))
+            var record = _ctx.SuspenseRecordAt(boundaryFiber, walk.Parent, portalScope, suspenseAt);
+            var primary = record is { } shown ? shown.Primary : suspense.Children ?? Array.Empty<VNode>();
+            if (primary != null)
             {
-                ExpandInlineRecursive(walk, suspense.Children ?? Array.Empty<VNode>(), primaryPosition);
+                var (row, fiber, reproduced, providers) = (walk.Result?.Count ?? 0, walk.OldFibers.Count,
+                    _ctx.BoundariesReproduced, walk.Providers?.Count ?? 0);
+                ExpandInlineRecursive(walk, primary, primaryPosition);
+                if (!walk.IsNewSide)
+                {
+                    _ctx.MarkSuspensePrimaryReproduced(boundaryFiber, walk.Parent, portalScope, suspenseAt,
+                        new ReconcilerContext.CommittedPrimary(primary, Hidden: record != null, row..walk.Result!.Count,
+                            fiber..walk.OldFibers.Count, reproduced.._ctx.BoundariesReproduced,
+                            (walk.Providers?.Count ?? 0) - providers));
+                }
             }
-            var nodesToExpand = wasFallback
-                ? (suspense.Fallback != null ? new[] { suspense.Fallback } : Array.Empty<VNode>())
-                : (suspense.Children ?? Array.Empty<VNode>());
-            ExpandInlineRecursive(walk, nodesToExpand, wasFallback ? fallbackPosition : primaryPosition);
-            return wasFallback;
+            if (record == null) return false;
+            if (suspense.Fallback != null) ExpandInlineRecursive(walk, new[] { suspense.Fallback }, fallbackPosition);
+            return true;
         }
 
         #endregion

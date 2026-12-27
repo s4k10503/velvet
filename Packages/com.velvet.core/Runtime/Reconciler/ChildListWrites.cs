@@ -680,6 +680,54 @@ namespace Velvet
             return physical < 0 || physical >= CountOf(content) ? null : Synced(content, physical).ElementAt(physical);
         }
 
+        // Ahead of the first write a span of the pass records into the container (PassSpan).
+        private static void KeepRows(ReconcilePass pass, VisualElement container)
+        {
+            if (pass.Span is not { } span || !span.TryKeep(container)) return;
+            var pending = pass.PendingContainers.TryGetValue(container, out var marked);
+            VisualElement[]? rows = null;
+            if (pending && s_rows.TryGetValue(container, out var model))
+            {
+                rows = new VisualElement[model.TotalCount];
+                model.CopyTo(rows);
+            }
+            span.Keep(container, rows, pending ? marked : null);
+        }
+
+        private static void KeepParent(ReconcilePass pass, VisualElement child)
+            => pass.Span?.KeepParent(child, pass.PendingParent.TryGetValue(child, out var parent), parent);
+
+        // Puts back what KeepRows read. A container the pass had recorded nothing into goes back to being read from its
+        // live list.
+        internal static void PutBackRows(ReconcilePass pass, VisualElement container, VisualElement[]? rows, int? marked)
+        {
+            if (marked is not { } count)
+            {
+                pass.PendingContainers.Remove(container);
+                s_rows.Remove(container);
+                return;
+            }
+            pass.PendingContainers[container] = count;
+            if (rows == null || !s_rows.TryGetValue(container, out var model))
+            {
+                s_rows.Remove(container);
+                return;
+            }
+            model.Clear();
+            for (var i = 0; i < rows.Length; i++) model.Insert(i, rows[i], Classify(rows[i]));
+            model.Pending = count;
+        }
+
+        // The elements the pass created since from whose insert applies nowhere, for a span that is taken back.
+        internal static void CollectCreatedSince(ReconcilePass pass, int from, HashSet<VisualElement> into)
+        {
+            for (var i = from; i < pass.Ops.Count; i++)
+            {
+                var op = pass.Ops[i];
+                if (op.Kind == ReconcilePass.OpKind.Insert && op.Child.hierarchy.parent == null) into.Add(op.Child);
+            }
+        }
+
         private static void Mark(ReconcilePass pass, VisualElement container)
         {
             var marked = 0;
@@ -696,6 +744,8 @@ namespace Velvet
             bool viaHierarchy, VisualElement caller)
         {
             var left = ParentOf(child);
+            KeepRows(pass, container);
+            KeepParent(pass, child);
             var rows = Synced(container, -1);
             var held = false;
             if (index >= 0 && index <= rows.TotalCount)
@@ -706,6 +756,7 @@ namespace Velvet
                         : left.hierarchy.childCount > 0 || s_rows.TryGetValue(left, out _) ? Synced(left, -1) : null;
                     if (leftRows != null && leftRows.Contains(child))
                     {
+                        KeepRows(pass, left);
                         leftRows.Remove(child);
                         Mark(pass, left);
                     }
@@ -752,12 +803,14 @@ namespace Velvet
 
         private static void RecordRemoveAt(ReconcilePass pass, VisualElement container, VisualElement caller, int index)
         {
+            KeepRows(pass, container);
             var rows = Synced(container, -1);
             VisualElement? element = null;
             if (index >= 0 && index < rows.TotalCount)
             {
                 element = rows.ElementAt(index);
                 rows.Remove(element);
+                KeepParent(pass, element);
                 pass.PendingParent[element] = null;
             }
             Mark(pass, container);
@@ -788,8 +841,10 @@ namespace Velvet
         {
             var container = ParentOf(child);
             if (container == null) return;
+            KeepParent(pass, child);
             if (s_rows.TryGetValue(container, out var rows) && rows.Contains(child))
             {
+                KeepRows(pass, container);
                 rows.Remove(child);
                 Mark(pass, container);
                 Touch(container);
@@ -814,6 +869,7 @@ namespace Velvet
             var atA = rows.PhysicalIndexOf(a);
             var atB = rows.PhysicalIndexOf(b);
             if (atA < 0 || atB < 0 || atA == atB) return false;
+            KeepRows(pass, parent);
             var earlier = atA < atB ? a : b;
             var later = atA < atB ? b : a;
             var earlierIndex = Math.Min(atA, atB);
@@ -837,6 +893,7 @@ namespace Velvet
         internal static bool RecordRealign(VisualElement parent)
         {
             if (s_current is not { Recording: true, Applying: false } pass) return false;
+            KeepRows(pass, parent);
             Mark(pass, parent);
             pass.Realigned.Add(parent);
             pass.Ops.Add(new ReconcilePass.Op

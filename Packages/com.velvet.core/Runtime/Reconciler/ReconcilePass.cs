@@ -72,8 +72,10 @@ namespace Velvet
         // The elements a Suspense of the pass has decided to hide (true) or reveal (false), which its walks read ahead of
         // the write (SuspenseHiddenElements.IsHiddenInTheWalk).
         internal readonly Dictionary<VisualElement, bool> HidesDecided = new();
-        // What KeepForDiscard has asked for a checkpoint.
-        internal readonly HashSet<object> Kept = new();
+        // What KeepForDiscard has asked for a checkpoint, since the open span began where there is one.
+        internal HashSet<object> Kept = new();
+        // The innermost part of the pass that can be taken back on its own.
+        internal PassSpan? Span;
         // The logs the walk has written through (IWalkLog), and whether a discard of the pass is running, whose own
         // writes no log takes in.
         internal readonly List<IWalkLog> Logs = new();
@@ -207,6 +209,10 @@ namespace Velvet
             _anchorsInUse.Add(anchor);
             return anchor;
         }
+
+        internal int AnchorsRented => _anchorsInUse.Count;
+
+        internal HashSet<TurnAnchor> AnchorsRentedSince(int from) => new(_anchorsInUse.GetRange(from, _anchorsInUse.Count - from));
 
         // Where the pass ends: nothing holds an anchor any longer, since the walks that kept them in a table have returned.
         internal void ReleaseAnchors()

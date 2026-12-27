@@ -15,6 +15,8 @@ namespace Velvet
             internal object? PositionKey;
             internal object Identity = null!;
             internal bool InTransition;
+            // The pass that carried it (FiberPassJournal.Pass).
+            internal int CarriedIn;
             internal AsyncReads Reads;
             internal List<Mount>? Below;
 
@@ -38,9 +40,12 @@ namespace Velvet
             _onSettled = OnSettled;
         }
 
-        // Called before the discard disposes the mounts, which would dispose what they read.
-        internal void Carry(List<MountedInPass> mounted, bool inTransition)
+        // Called before the discard disposes the mounts, which would dispose what they read. retries is the component
+        // rendering the Suspense that hides the primary they were mounted in, where the rest of the pass goes on.
+        internal void Carry(List<MountedInPass> mounted, bool inTransition, ComponentFiber? retries = null)
         {
+            if (mounted.Count == 0) return;
+            Action onSettled = retries == null ? _onSettled : () => OnSettled(retries);
             var mounts = new Dictionary<ComponentFiber, Mount>();
             foreach (var (fiber, positionKey, identity) in mounted)
             {
@@ -51,7 +56,8 @@ namespace Velvet
                     PositionKey = positionKey,
                     Identity = identity,
                     InTransition = inTransition,
-                    Reads = fiber.TakeAsync(_onSettled),
+                    CarriedIn = _ctx.Pass.Journal.Pass,
+                    Reads = fiber.TakeAsync(onSettled),
                     Below = unclaimed,
                 });
             }
@@ -99,13 +105,13 @@ namespace Velvet
         }
 
         // A committed render that did not mount a place again has no use for what was read there, but for a transition's,
-        // which a render of another lane does not decide.
+        // which a render of another lane does not decide, and one this very pass carried, whose retry is still to come.
         internal void DropUnclaimed(ComponentFiber rendered, bool inTransition)
         {
             if (!_below.TryGetValue(rendered, out var mounts)) return;
             for (var i = mounts.Count - 1; i >= 0; i--)
             {
-                if (mounts[i].InTransition && !inTransition) continue;
+                if (mounts[i].InTransition && !inTransition || mounts[i].CarriedIn == _ctx.Pass.Journal.Pass) continue;
                 var mount = mounts[i];
                 mounts.RemoveAt(i);
                 mount.Dispose();
@@ -119,19 +125,22 @@ namespace Velvet
             foreach (var mount in mounts) mount.Dispose();
         }
 
-        private void OnSettled()
+        private void OnSettled() => OnSettled(null);
+
+        private void OnSettled(ComponentFiber? retries)
         {
             if (_ctx.IsDisposed) return;
             if (FiberExecutionContext.IsSet)
             {
-                FiberExecutionContext.Hold(FiberExecutionContext.Request.Resolve, this, _ctx.BatchScheduler, this,
-                    static held => held.OnSettled());
+                FiberExecutionContext.Hold(FiberExecutionContext.Request.Resolve, retries ?? (object)this, _ctx.BatchScheduler,
+                    (Reads: this, Retries: retries), static held => held.Reads.OnSettled(held.Retries));
                 return;
             }
-            FiberExecutionContext.Enter(_ctx.BatchScheduler, _ctx, static ctx =>
+            FiberExecutionContext.Enter(_ctx.BatchScheduler, (Ctx: _ctx, Retries: retries), static settled =>
             {
-                FiberWorkLoop.CompleteParkedPass(ctx);
-                ctx.HeldUpdates.ReleaseSettled();
+                FiberWorkLoop.CompleteParkedPass(settled.Ctx);
+                settled.Ctx.HeldUpdates.ReleaseSettled();
+                if (settled.Retries is { IsDisposed: false, IsMounted: true } boundary) FiberWorkLoop.RequestSuspenseRetry(boundary);
             });
         }
     }

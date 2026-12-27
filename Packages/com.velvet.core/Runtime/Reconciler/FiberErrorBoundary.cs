@@ -372,7 +372,6 @@ namespace Velvet
                 // (ReportCarriedCatch), as React reports it from the commit that shows it.
                 fiber.CaughtError = (exception, InfoFor(fiber, throwingFiber));
                 fiber.CatchUnreported = true;
-                ctx.Pass.Journal.RecordSuspendedCatch(fiber);
                 // MUTANT_SURVIVES(equivalent, line removed): result is true when this catch ends, so the if (result) block below drops the same entries; nothing on the way there reads PendingCompletions, and SuspendPassOwner queues the renders it asks for rather than running them.
                 ctx.DropCompletions(failedCompletions);
                 CaptureWhatTheSwapTookAgain(fiber);
@@ -496,7 +495,6 @@ namespace Velvet
             journal.RecordCatch(boundary);
             boundary.CaughtError = (caught.Error, caught.Info);
             boundary.CatchUnreported = true;
-            journal.RecordSuspendedCatch(boundary);
             CaptureWhatTheSwapTookAgain(boundary);
             CaptureWhatItCarries(caught);
         }

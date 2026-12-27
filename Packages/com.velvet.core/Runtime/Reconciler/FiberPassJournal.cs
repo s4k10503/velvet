@@ -112,26 +112,68 @@ namespace Velvet
         private readonly HashSet<ComponentFiber> _holding = new();
         private int _indexed;
         private readonly List<SubsumedRender> _subsumed = new();
-        // What each fiber and tenancy held before the pass first wrote it. The write sites are the setters of
+        // What each fiber and tenancy held before the pass first wrote it, and what else its renders did that a discard
+        // takes back. The write sites are the setters of
         // ComponentFiber.MountSlotStart, MountSlotCount, PreviousTree, PendingOldTree and
         // the members of FiberBoundaryState, and of InlineTenancy.ShiftedRows, so a new write site of one of those
         // members is journaled with the rest; a new member is not. Rollback reads them, Abandon does not, and Close
         // discards them.
-        private readonly Dictionary<ComponentFiber, (int Start, int Count)> _slots = new();
-        private readonly Dictionary<InlineTenancy, int> _shiftedRows = new();
-        // The two trees of a fiber are kept together: a write to either records both.
-        private readonly Dictionary<ComponentFiber, FiberTrees> _trees = new();
-        private readonly Dictionary<ComponentFiber, FiberBoundaryState> _boundaries = new();
-        private readonly HashSet<ComponentFiber> _renders = new();
-        private readonly HashSet<ComponentFiber> _transitionRenders = new();
-        private readonly Dictionary<ComponentFiber, FiberLanesBefore> _lanes = new();
-        private readonly Dictionary<ComponentFiber, Action> _catches = new();
-        private readonly List<(ComponentFiber Boundary, (Exception Error, ErrorInfo Info) Caught)> _suspendedCatches = new();
-        // The fibers with nothing pending but what a context value the pass rendered asked of them, which goes with it.
-        private readonly HashSet<ComponentFiber> _contextMarks = new();
-        // What a component's body did that is neither hook state nor an op: what to run where the pass is kept, and what
-        // to run where it is given up.
-        private readonly List<(Action? Kept, Action? GivenUp)> _bodyWrites = new();
+        private sealed class Writes
+        {
+            internal readonly Dictionary<ComponentFiber, (int Start, int Count)> Slots = new();
+            internal readonly Dictionary<InlineTenancy, int> ShiftedRows = new();
+            // The two trees of a fiber are kept together: a write to either records both.
+            internal readonly Dictionary<ComponentFiber, FiberTrees> Trees = new();
+            internal readonly Dictionary<ComponentFiber, FiberBoundaryState> Boundaries = new();
+            internal readonly HashSet<ComponentFiber> Renders = new();
+            internal readonly HashSet<ComponentFiber> TransitionRenders = new();
+            internal readonly Dictionary<ComponentFiber, FiberLanesBefore> Lanes = new();
+            internal readonly Dictionary<ComponentFiber, Action> Catches = new();
+            // The fibers with nothing pending but what a context value the pass rendered asked of them, which goes with it.
+            internal readonly HashSet<ComponentFiber> ContextMarks = new();
+            // What a component's body did that is neither hook state nor an op: what to run where the pass is kept, and
+            // what to run where it is given up.
+            internal readonly List<(Action? Kept, Action? GivenUp)> Body = new();
+            internal Writes? Enclosing;
+
+            internal void Clear()
+            {
+                Slots.Clear();
+                ShiftedRows.Clear();
+                Trees.Clear();
+                Boundaries.Clear();
+                Renders.Clear();
+                TransitionRenders.Clear();
+                Lanes.Clear();
+                Catches.Clear();
+                ContextMarks.Clear();
+                Body.Clear();
+            }
+
+            // Takes in what a span inside this one wrote, whose entries for what is already here are the later ones.
+            internal void Join(Writes later)
+            {
+                Join(Slots, later.Slots);
+                Join(ShiftedRows, later.ShiftedRows);
+                Join(Trees, later.Trees);
+                Join(Boundaries, later.Boundaries);
+                Join(Lanes, later.Lanes);
+                Join(Catches, later.Catches);
+                Renders.UnionWith(later.Renders);
+                TransitionRenders.UnionWith(later.TransitionRenders);
+                ContextMarks.UnionWith(later.ContextMarks);
+                Body.AddRange(later.Body);
+            }
+
+            private static void Join<TKey, TValue>(Dictionary<TKey, TValue> into, Dictionary<TKey, TValue> later)
+                where TKey : notnull
+            {
+                foreach (var (key, value) in later) into.TryAdd(key, value);
+            }
+        }
+
+        // Those since the innermost open span began (OpenSpan), or since the pass did.
+        private Writes _writes = new();
         // The first report of a catch a held journal can take back (ReconcilerContext.PendingCaughtErrorReports).
         private long _firstCatch;
         private ComponentFiber? _owner;
@@ -142,6 +184,9 @@ namespace Velvet
         // Where the open segment's renders start in _hooks and _subsumed, which Abandon takes back to.
         private int _hooksAtSegment;
         private int _subsumedAtSegment;
+
+        // Counts the passes the journal has seen end.
+        internal int Pass { get; private set; }
 
         internal bool IsOpen => _owner != null;
 
@@ -210,40 +255,50 @@ namespace Velvet
         internal void RecordSlots(ComponentFiber fiber)
         {
             if (!Records) return;
-            if (!_slots.ContainsKey(fiber)) _slots.Add(fiber, (fiber.MountSlotStart, fiber.MountSlotCount));
+            if (!_writes.Slots.ContainsKey(fiber)) _writes.Slots.Add(fiber, (fiber.MountSlotStart, fiber.MountSlotCount));
         }
 
         internal void RecordTrees(ComponentFiber fiber)
         {
             if (!Records) return;
-            if (!_trees.ContainsKey(fiber)) _trees.Add(fiber, new FiberTrees(fiber.PreviousTree, fiber.PendingOldTree));
+            if (!_writes.Trees.ContainsKey(fiber)) _writes.Trees.Add(fiber, new FiberTrees(fiber.PreviousTree, fiber.PendingOldTree));
         }
 
         internal void RecordBoundary(ComponentFiber fiber)
         {
             if (!Records) return;
-            if (!_boundaries.ContainsKey(fiber)) _boundaries.Add(fiber, FiberBoundaryState.Of(fiber));
+            if (!_writes.Boundaries.ContainsKey(fiber)) _writes.Boundaries.Add(fiber, FiberBoundaryState.Of(fiber));
         }
 
         internal void RecordShiftedRows(InlineTenancy tenancy)
         {
             if (!Records) return;
-            _shiftedRows.TryAdd(tenancy, tenancy.ShiftedRows);
+            _writes.ShiftedRows.TryAdd(tenancy, tenancy.ShiftedRows);
         }
 
         // Taken ahead of a fiber's first render of a pass that can be discarded.
         internal void RecordRender(ComponentFiber fiber)
         {
             if (!Records) return;
-            if (_renders.Add(fiber)) fiber.KeepRender();
-            if (FiberWorkLoop.IsRenderingTransitionLane) _transitionRenders.Add(fiber);
+            if (_writes.Renders.Add(fiber) && !RenderedAheadOfTheSpan(fiber)) fiber.KeepRender();
+            if (FiberWorkLoop.IsRenderingTransitionLane) _writes.TransitionRenders.Add(fiber);
+        }
+
+        // A fiber keeps one render, the last commit's, so a span leaves one the pass had already rendered as it is.
+        private bool RenderedAheadOfTheSpan(ComponentFiber fiber)
+        {
+            for (var writes = _writes.Enclosing; writes != null; writes = writes.Enclosing)
+            {
+                if (writes.Renders.Contains(fiber)) return true;
+            }
+            return false;
         }
 
         // Whether the write is recorded; the caller makes it at once where it is not.
         internal bool RecordBodyWrite(Action? kept, Action? givenUp)
         {
             if (!_held && !_parked) return false;
-            _bodyWrites.Add((kept, givenUp));
+            _writes.Body.Add((kept, givenUp));
             return true;
         }
 
@@ -252,58 +307,59 @@ namespace Velvet
 
         internal void RecordLanes(ComponentFiber fiber, FiberLanesBefore before)
         {
-            if (_held) _lanes.TryAdd(fiber, before);
+            if (_held) _writes.Lanes.TryAdd(fiber, before);
         }
 
         internal void RecordContextMark(ComponentFiber fiber)
         {
-            if (_held) _contextMarks.Add(fiber);
+            if (_held) _writes.ContextMarks.Add(fiber);
         }
 
-        internal void ForgetContextMark(ComponentFiber fiber) => _contextMarks.Remove(fiber);
+        internal void ForgetContextMark(ComponentFiber fiber)
+        {
+            for (var writes = _writes; writes != null; writes = writes.Enclosing) writes.ContextMarks.Remove(fiber);
+        }
 
-        internal bool IsContextMarked(ComponentFiber fiber) => _contextMarks.Contains(fiber);
+        internal bool IsContextMarked(ComponentFiber fiber)
+        {
+            for (var writes = _writes; writes != null; writes = writes.Enclosing)
+            {
+                if (writes.ContextMarks.Contains(fiber)) return true;
+            }
+            return false;
+        }
 
         // A first render has no lane to take, and one a suspend gives up is asked for again as an update is.
         internal void RecordFirstRender(ComponentFiber fiber)
         {
             var lanes = default(FiberLaneSet);
             lanes.Add(FiberUpdatePriority.Normal);
-            _lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, TransitionPendingSince: 0, SuspenseRetry.None);
+            _writes.Lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, TransitionPendingSince: 0, SuspenseRetry.None);
         }
 
         // Taken ahead of what a render or a catch of a boundary writes of what it caught.
         internal void RecordCatch(ComponentFiber boundary)
         {
-            if (!_held || _catches.ContainsKey(boundary)) return;
-            _catches.Add(boundary, boundary.CheckpointCatch());
+            if (!_held || _writes.Catches.ContainsKey(boundary)) return;
+            _writes.Catches.Add(boundary, boundary.CheckpointCatch());
         }
-
-        // A catch whose fallback suspended with no Suspense walk around it to show another fallback.
-        internal void RecordSuspendedCatch(ComponentFiber boundary)
-        {
-            if (_held) _suspendedCatches.Add((boundary, boundary.CaughtError!.Value));
-        }
-
-        internal (ComponentFiber Boundary, (Exception Error, ErrorInfo Info) Caught)[] SuspendedCatches()
-            => _suspendedCatches.ToArray();
 
         // Puts back what the pass wrote on the fiber side.
         private void Rollback()
         {
-            for (var i = _bodyWrites.Count - 1; i >= 0; i--) _bodyWrites[i].GivenUp?.Invoke();
-            _bodyWrites.Clear();
-            foreach (var fiber in _renders)
+            for (var i = _writes.Body.Count - 1; i >= 0; i--) _writes.Body[i].GivenUp?.Invoke();
+            _writes.Body.Clear();
+            foreach (var fiber in _writes.Renders)
             {
-                if (fiber.IsDisposed || !fiber.IsMounted) continue;
+                if (fiber.IsDisposed || !fiber.IsMounted || RenderedAheadOfTheSpan(fiber)) continue;
                 fiber.RestoreRender();
             }
-            _renders.Clear();
-            _transitionRenders.Clear();
-            var slots = new List<KeyValuePair<ComponentFiber, (int Start, int Count)>>(_slots);
-            var shifted = new List<KeyValuePair<InlineTenancy, int>>(_shiftedRows);
-            var trees = new List<KeyValuePair<ComponentFiber, FiberTrees>>(_trees);
-            var boundaries = new List<KeyValuePair<ComponentFiber, FiberBoundaryState>>(_boundaries);
+            _writes.Renders.Clear();
+            _writes.TransitionRenders.Clear();
+            var slots = new List<KeyValuePair<ComponentFiber, (int Start, int Count)>>(_writes.Slots);
+            var shifted = new List<KeyValuePair<InlineTenancy, int>>(_writes.ShiftedRows);
+            var trees = new List<KeyValuePair<ComponentFiber, FiberTrees>>(_writes.Trees);
+            var boundaries = new List<KeyValuePair<ComponentFiber, FiberBoundaryState>>(_writes.Boundaries);
             foreach (var (fiber, before) in slots)
             {
                 fiber.MountSlotStart = before.Start;
@@ -316,16 +372,15 @@ namespace Velvet
                 fiber.PendingOldTree = before.PendingOld;
             }
             foreach (var (fiber, before) in boundaries) before.WriteTo(fiber);
-            _slots.Clear();
-            _shiftedRows.Clear();
-            _trees.Clear();
-            _boundaries.Clear();
-            foreach (var (boundary, restore) in _catches)
+            _writes.Slots.Clear();
+            _writes.ShiftedRows.Clear();
+            _writes.Trees.Clear();
+            _writes.Boundaries.Clear();
+            foreach (var (boundary, restore) in _writes.Catches)
             {
                 if (!boundary.IsDisposed && boundary.IsMounted) restore();
             }
-            _catches.Clear();
-            _suspendedCatches.Clear();
+            _writes.Catches.Clear();
         }
 
         // The reports of the catches made since the journal was first held, for a discard to drop.
@@ -340,30 +395,21 @@ namespace Velvet
                     var fiber = _hooks[i].Fiber;
                     if (!fiber.IsDisposed && fiber.IsMounted) FiberHookCommit.CommitSuspenseRender(_hooks[i]);
                 }
-                foreach (var fiber in _renders)
+                foreach (var fiber in _writes.Renders)
                 {
-                    var transition = _transitionRenders.Contains(fiber);
+                    var transition = _writes.TransitionRenders.Contains(fiber);
                     fiber.Reconciler?.Context.CarriedReads.DropUnclaimed(fiber, transition);
                     fiber.Reconciler?.Context.HeldUpdates.Settle(fiber, transition);
                 }
-                foreach (var (kept, _) in _bodyWrites) kept?.Invoke();
+                foreach (var (kept, _) in _writes.Body) kept?.Invoke();
             }
             finally
             {
-                _bodyWrites.Clear();
                 _hooks.Clear();
                 Unindex();
                 _subsumed.Clear();
-                _slots.Clear();
-                _shiftedRows.Clear();
-                _trees.Clear();
-                _boundaries.Clear();
-                _renders.Clear();
-                _transitionRenders.Clear();
-                _lanes.Clear();
-                _catches.Clear();
-                _suspendedCatches.Clear();
-                _contextMarks.Clear();
+                _writes.Clear();
+                Pass++;
                 _owner = null;
                 _held = false;
                 _parked = false;
@@ -379,20 +425,23 @@ namespace Velvet
             _subsumedAtSegment = 0;
             Abandon();
             Rollback();
+            Pass++;
             var lanes = new List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)>();
-            foreach (var (fiber, before) in _lanes) lanes.Add((fiber, before, _contextMarks.Contains(fiber)));
-            _lanes.Clear();
-            _contextMarks.Clear();
+            foreach (var (fiber, before) in _writes.Lanes) lanes.Add((fiber, before, _writes.ContextMarks.Contains(fiber)));
+            _writes.Lanes.Clear();
+            _writes.ContextMarks.Clear();
             _held = false;
             _parked = false;
             return lanes;
         }
 
         // Takes back the open segment's renders, which outside a held journal are all of them.
-        internal void Abandon()
+        internal void Abandon() => Abandon(_hooksAtSegment, _subsumedAtSegment);
+
+        private void Abandon(int hooksFrom, int subsumedFrom)
         {
             // Newest first, so a fiber rendered twice in the pass ends at what it held before the first.
-            for (var i = _subsumed.Count - 1; i >= _subsumedAtSegment; i--)
+            for (var i = _subsumed.Count - 1; i >= subsumedFrom; i--)
             {
                 var render = _subsumed[i];
                 if (render.Fiber.IsDisposed || !render.Fiber.IsMounted) continue;
@@ -401,7 +450,7 @@ namespace Velvet
             // MUTANT_SURVIVES(equivalent, boundary): the first entry of a segment is its owner's own render.
             // It is recorded as the owner's body returns, ahead of every render its walk makes, and the loop passes over
             // the owner's.
-            for (var i = _hooks.Count - 1; i >= _hooksAtSegment; i--)
+            for (var i = _hooks.Count - 1; i >= hooksFrom; i--)
             {
                 var render = _hooks[i];
                 // MUTANT_SURVIVES(unreachable, clause removed): a journaled render had the Reconciler FiberRenderer.Mount assigns, and FiberRenderer.Unmount's one production caller is Dispose, which sets IsDisposed first, so no entry point leaves a journaled fiber unmounted and undisposed.
@@ -415,9 +464,42 @@ namespace Velvet
                 // and the render that retries stages its own.
                 DropStagedHandles(render.Fiber);
             }
-            _hooks.RemoveRange(_hooksAtSegment, _hooks.Count - _hooksAtSegment);
+            _hooks.RemoveRange(hooksFrom, _hooks.Count - hooksFrom);
             Unindex();
-            _subsumed.RemoveRange(_subsumedAtSegment, _subsumed.Count - _subsumedAtSegment);
+            _subsumed.RemoveRange(subsumedFrom, _subsumed.Count - subsumedFrom);
+        }
+
+        // Where a span starts in the two lists above, which it cuts back to where it is given up.
+        internal readonly record struct SpanStart(int Hooks, int Subsumed);
+
+        internal SpanStart OpenSpan()
+        {
+            _writes = new Writes { Enclosing = _writes };
+            return new SpanStart(_hooks.Count, _subsumed.Count);
+        }
+
+        internal void KeepSpan()
+        {
+            var span = _writes;
+            _writes = span.Enclosing!;
+            _writes.Join(span);
+        }
+
+        // As Discard, for the renders made since start. asked is every fiber the span rendered or asked to render.
+        internal List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)> GiveUpSpan(
+            SpanStart start, List<ComponentFiber> asked)
+        {
+            Abandon(start.Hooks, start.Subsumed);
+            asked.AddRange(_writes.Renders);
+            foreach (var fiber in _writes.ContextMarks)
+            {
+                if (!_writes.Renders.Contains(fiber)) asked.Add(fiber);
+            }
+            var lanes = new List<(ComponentFiber Fiber, FiberLanesBefore Before, bool ContextMarked)>();
+            foreach (var (fiber, before) in _writes.Lanes) lanes.Add((fiber, before, _writes.ContextMarks.Contains(fiber)));
+            Rollback();
+            _writes = _writes.Enclosing!;
+            return lanes;
         }
 
         private static void DropStagedHandles(ComponentFiber fiber)

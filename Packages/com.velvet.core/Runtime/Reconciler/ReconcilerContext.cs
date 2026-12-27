@@ -77,8 +77,8 @@ namespace Velvet
         private long _recorded;
 
         // The ranges as they were where the pass under way came to write one first, and what each target had grown by.
-        private readonly List<(VisualElement Placeholder, PortalSlotInfo Info, long RecordedAt)> _before = new();
-        private readonly List<(VisualElement Target, int By)> _growthBefore = new();
+        private List<(VisualElement Placeholder, PortalSlotInfo Info, long RecordedAt)> _before = new();
+        private List<(VisualElement Target, int By)> _growthBefore = new();
         private ReconcilePass? _pass;
 
         private void Writing()
@@ -110,6 +110,20 @@ namespace Velvet
             _before.Clear();
             _growthBefore.Clear();
             _pass = null;
+        }
+
+        public object Detach()
+        {
+            var held = (_before, _growthBefore);
+            (_before, _growthBefore) = (new(), new());
+            _pass = null;
+            return held;
+        }
+
+        public void Attach(object earlier, ReconcilePass pass)
+        {
+            (_before, _growthBefore) = ((List<(VisualElement, PortalSlotInfo, long)>, List<(VisualElement, int)>))earlier;
+            _pass = pass;
         }
 
         public int Count => _map.Count;
@@ -3436,22 +3450,19 @@ namespace Velvet
             return keys.TryGetValue(position, out var record) ? record : null;
         }
 
-        internal bool IsSuspensePrimaryHidden(ComponentFiber? boundary, VisualElement? container, VisualElement? portalScope, long positionKey)
-            => SuspenseRecordAt(boundary, container, portalScope, positionKey).GetValueOrDefault().HidesPrimary;
-
-        internal bool IsSuspenseFallbackShownOnSpine(ComponentFiber boundary, VisualElement? container, VisualElement? portalScope,
-            long positionKey, SuspenseNode node)
+        internal SuspenseFallbackRecord? SuspenseFallbackShownOnSpine(ComponentFiber boundary, VisualElement? container,
+            VisualElement? portalScope, long positionKey, SuspenseNode node)
         {
-            if (!_suspenseFallbackKeys.TryGetValue(boundary, out var entries)) return false;
+            if (!_suspenseFallbackKeys.TryGetValue(boundary, out var entries)) return null;
             foreach (var entry in entries)
             {
                 // MUTANT_SURVIVES(equivalent): each boundary in these fixtures records one fallback row per position key.
                 if (entry.Key.Position != positionKey || !ReferenceEquals(entry.Key.PortalScope, portalScope)
                     || !ReferenceEquals(entry.Value.Node, node)) continue;
                 for (var current = container; current != null; current = ChildListWrites.ParentOf(current))
-                    if (ReferenceEquals(current, entry.Key.Container)) return true;
+                    if (ReferenceEquals(current, entry.Key.Container)) return entry.Value;
             }
-            return false;
+            return null;
         }
 
         // A null record is no fallback shown, which is what SuspenseRecordAt reads back for it.
@@ -3522,7 +3533,7 @@ namespace Velvet
                 }
                 if (presences != null) foreach (var (key, _) in presences) PresenceStates.Remove(key);
             }
-            _suspensePrimariesReproduced.RemoveWhere(key => ReferenceEquals(key.Boundary, boundary));
+            ForgetPrimariesReproducedFor(boundary);
             return new TakenRecords(suspense, presences);
         }
 
@@ -3570,7 +3581,12 @@ namespace Velvet
             foreach (var key in added) RetirePresenceState(key, settlesExits: false);
         }
 
-        internal readonly record struct SuspenseFallbackRecord(SuspenseNode Node, bool HidesPrimary);
+        internal readonly record struct SuspenseFallbackRecord(SuspenseNode Node, bool HidesPrimary)
+        {
+            // The children the hidden primary was committed from, where those of Node are what the attempt that suspended
+            // rendered. Null where none is hidden.
+            internal VNode?[]? Primary { get; init; }
+        }
 
         internal readonly record struct BoundaryRecords(
             Dictionary<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord>? Suspense,
@@ -4191,17 +4207,41 @@ namespace Velvet
             VisualElement? portalScope, long position)
             => _boundaryReRendered.Add(new(boundary, parent, portalScope, position, true));
 
-        // The Suspense positions whose old side reproduced the primary, which is what tells the new side of the
-        // same container that the boundary is showing its children. Read once, by that new side.
-        private readonly HashSet<BoundaryReproductionKey> _suspensePrimariesReproduced = new();
+        // The primary the old side of a container reproduced at each Suspense position, shown or hidden: the children it
+        // was committed from, and where its rows, its fibers and the boundaries inside it stand among what that side
+        // collected. Read once, by the new side of the same container.
+        private readonly Dictionary<BoundaryReproductionKey, CommittedPrimary> _suspensePrimariesReproduced = new();
+
+        internal readonly record struct CommittedPrimary(
+            VNode?[] Children, bool Hidden, System.Range Rows, System.Range Fibers, System.Range Boundaries, int Providers);
+
+        internal int BoundariesReproduced => _boundaryReproduced.Count;
+
+        // The new side keeps the primary as it stands, and so every boundary the old side reproduced inside it.
+        internal void MarkReRendered(CommittedPrimary primary)
+        {
+            for (var i = primary.Boundaries.Start.Value; i < primary.Boundaries.End.Value; i++) _boundaryReRendered.Add(_boundaryReproduced[i]);
+        }
 
         internal void MarkSuspensePrimaryReproduced(ComponentFiber? boundary, VisualElement? parent,
-            VisualElement? portalScope, long position)
-            => _suspensePrimariesReproduced.Add(new(boundary, parent, portalScope, position, true));
+            VisualElement? portalScope, long position, CommittedPrimary primary)
+            => _suspensePrimariesReproduced[new(boundary, parent, portalScope, position, true)] = primary;
 
-        internal bool TakeSuspensePrimaryReproduced(ComponentFiber? boundary, VisualElement? parent,
+        internal CommittedPrimary? TakeSuspensePrimaryReproduced(ComponentFiber? boundary, VisualElement? parent,
             VisualElement? portalScope, long position)
-            => _suspensePrimariesReproduced.Remove(new(boundary, parent, portalScope, position, true));
+            => _suspensePrimariesReproduced.Remove(new(boundary, parent, portalScope, position, true), out var primary)
+                ? primary : null;
+
+        private void ForgetPrimariesReproducedFor(ComponentFiber boundary)
+        {
+            List<BoundaryReproductionKey>? gone = null;
+            foreach (var key in _suspensePrimariesReproduced.Keys)
+            {
+                if (ReferenceEquals(key.Boundary, boundary)) (gone ??= new()).Add(key);
+            }
+            if (gone == null) return;
+            foreach (var key in gone) _suspensePrimariesReproduced.Remove(key);
+        }
 
         // The records RecordsOf takes, and the primaries an old side of the boundary's rows reproduced for a new side
         // to read. FiberErrorBoundary.UnmountShownRows owns why they go before the fallback mounts.
@@ -4209,7 +4249,7 @@ namespace Velvet
         {
             PruneSuspenseBoundaryState(boundary);
             PrunePresenceBoundaryState(boundary);
-            _suspensePrimariesReproduced.RemoveWhere(key => ReferenceEquals(key.Boundary, boundary));
+            ForgetPrimariesReproducedFor(boundary);
         }
 
         // Opens the span of reproductions one container's reconcile takes, closed by
