@@ -37,7 +37,7 @@ namespace Velvet.Tests
             Hooks.UseFallback(_ => V.Label(text: "fallback", key: "fallback"));
             return V.Fragment(
                 V.Label(name: "row", text: "row:" + step.Row, key: "row"),
-                V.Component(Throws, step.Throws, key: "throws"));
+                V.Div(key: "after-the-row", children: new VNode[] { V.Component(Throws, step.Throws, key: "throws") }));
         }
 
         [Component(Compiler = false)]
