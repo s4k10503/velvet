@@ -18,8 +18,8 @@ namespace Velvet.Tests
     /// <item>Successive addOptimistic calls compose on top of the previous optimistic value.</item>
     /// <item>An entry added inside a transition is discarded when that transition settles, with the pass-through
     /// state unchanged: a synchronous callback's once the work it queued commits, and an async action's when
-    /// it completes or faults. A settle while any async action is in flight, the declaring component of the
-    /// action unmounted or not, holds the entry until none is left.</item>
+    /// it completes or faults. While any async action is in flight, the component that declared it unmounted or not,
+    /// the entry is held.</item>
     /// <item>The Transition-lane render that lands the last work a transition queued already leaves its
     /// entries out, whether the component holding them is the one drained or a descendant its pass
     /// renders.</item>

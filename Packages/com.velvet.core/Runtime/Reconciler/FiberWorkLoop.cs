@@ -1452,9 +1452,9 @@ namespace Velvet
         }
 
         // Asynchronous StartTransition (an async callback: StartTransition(async () => ...)).
-        // isPending stays true across every await inside asyncUpdates and is cleared once the returned task
-        // completes and every fiber its callback enrolled has discharged that work — by committing it, by
-        // unmounting, or by the scheduler dropping its lanes at the update-depth
+        // isPending stays true across every await inside asyncUpdates, and until no action is in flight
+        // (TransitionsWaitForActions). It is cleared once every fiber its callback enrolled has then discharged that
+        // work — by committing it, by unmounting, or by the scheduler dropping its lanes at the update-depth
         // cap. Unmounting the declaring component clears the flag ahead of any of that, the release taking
         // the slot off this call (ReleaseTransitionSlotOwnership). The
         // updates the action makes before it first suspends are scheduled on the Transition lane (see

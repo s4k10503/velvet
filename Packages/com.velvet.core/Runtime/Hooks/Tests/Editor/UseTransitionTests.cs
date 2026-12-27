@@ -15,9 +15,9 @@ namespace Velvet.Tests
     /// next flush, not synchronously during the call.</item>
     /// <item>Calling the starter renders the declaring component with <c>isPending == true</c> on the Urgent
     /// lane, ahead of the transition's own render and showing the state from before its writes, whichever
-    /// component the writes land on and inside a discrete handler's own flush. It is owed for a flag still lit as
-    /// the call returns: an <c>async</c> action that suspended, queued work or left a joined call open, not a callback that queued
-    /// nothing, a call joining a transition already open, or a call whose component unmounted meanwhile.</item>
+    /// component the writes land on and inside a discrete handler's own flush. It is owed whatever
+    /// the callback queued, but not for a flag a render has shown lit already, a call joining a transition already open,
+    /// or a call whose component unmounted meanwhile.</item>
     /// <item>The render that commits a transition's writes shows <c>isPending</c> false.</item>
     /// <item>Setting a state to an equal value inside a transition schedules no re-render.</item>
     /// <item>A Normal-priority update may interrupt a pending transition: <c>isPending</c> stays true through the
@@ -1622,13 +1622,11 @@ namespace Velvet.Tests
         private static ComponentFiber s_clickableFiber;
         private static StateUpdater<int> s_clickableSetValue;
         private static VelvetTaskCompletionSource s_clickableGate;
-        private static int s_clickableRenderCount;
         private static bool s_clickableLastIsPending;
 
         [Component]
         private static VNode ClickableTransitionRender()
         {
-            s_clickableRenderCount++;
             s_clickableFiber = FiberAmbientStack.Current;
             var (value, setValue) = Hooks.UseState(0);
             var (isPending, start) = Hooks.UseTransition();
@@ -1679,7 +1677,6 @@ namespace Velvet.Tests
             s_clickableFiber = null;
             s_clickableSetValue = default;
             s_clickableGate = null;
-            s_clickableRenderCount = 0;
             s_clickableLastIsPending = false;
             s_propSetterParentFiber = null;
             s_propSetterChildFiber = null;
