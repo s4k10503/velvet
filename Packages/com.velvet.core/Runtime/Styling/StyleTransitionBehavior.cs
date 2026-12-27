@@ -21,8 +21,8 @@ namespace Velvet
     /// The cancel is made as the change that started the transition is reported (<see cref="PanelStyleChanges"/>), be it
     /// a style pass or an inline write, on any element of the panel under a hold: the frame that follows shows the new
     /// value, and UI Toolkit sends no transition event for it. Where an engine member that report needs does not resolve,
-    /// the cancel is made in the next style pass of an element <see cref="Watch"/> marks or <see cref="FollowRules"/>
-    /// hears of, and otherwise from the run event, at the panel's next animation update. A font run that goes on, and
+    /// the cancel is made in the next pass that restyles an element <see cref="Watch"/> marks or
+    /// <see cref="FollowRules"/> hears of, and otherwise from the run event, at the panel's next animation update. A font run that goes on, and
     /// what an element inherits from an ancestor's, are followed from the style passes of those elements in any case.
     /// </remarks>
     internal static class StyleTransitionBehavior

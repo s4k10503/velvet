@@ -761,16 +761,15 @@ namespace Velvet.Tests
             Assert.That(started ? element.resolvedStyle.justifyContent : NoneRan, Is.EqualTo(Justify.FlexEnd));
         }
 
-        // GREEN_ON_BASE(characterization): the base cancels a marked element's transition in the style pass after the write.
+        // GREEN_ON_BASE(characterization): the base cancels a marked element's transition in the style pass that starts it.
         // Having StyleTransitionBehavior.Restyled cancel the font longhands alone reddens this case.
         [Test]
-        public void Given_AReceiverAnApplicationPutInVelvetsPlace_When_AMarkedElementsJustifyContentIsWrittenInline_Then_TheStylePassAfterItLandsTheNewValue()
+        public void Given_AReceiverAnApplicationPutInVelvetsPlace_When_AMarkedElementsJustifyContentClassChanges_Then_TheStylePassThatRestylesItLandsTheNewValue()
         {
             // Arrange
-            var element = Mounted("transition-all " + OneSecond);
+            var element = Mounted("transition-all justify-start opacity-100 " + OneSecond);
             s_receiver.SetValue(element.panel, new AppReceiver());
-            element.style.opacity = 0f;
-            element.style.justifyContent = Justify.FlexEnd;
+            Swap(element, ("justify-start", "justify-end"), ("opacity-100", "opacity-0"));
 
             // Act
             var landed = AfterTheStylePass(element);

@@ -20,7 +20,7 @@ namespace Velvet
         private static readonly MethodInfo? s_clear = EngineMember.AnimationEventsClear.ResolveMethod();
 
         // The three members closed over the type of value a set of transitions holds.
-        private static readonly Dictionary<Type, (FieldInfo Next, MethodInfo Changed, MethodInfo Clear)> s_closed = new();
+        private static readonly Dictionary<Type, (FieldInfo Next, MethodInfo StateChanged, MethodInfo Clear)> s_closed = new();
 
         // After a cancel of the element's transition of the property, whose engine id is boxed in id. The record is
         // cleared whole, and left alone while an event of any element waits in it.
@@ -38,7 +38,7 @@ namespace Velvet
                 {
                     var members = Of(values);
                     var next = members.Next.GetValue(values);
-                    if (members.Changed.Invoke(next, null) is false)
+                    if (members.StateChanged.Invoke(next, null) is false)
                     {
                         members.Clear.Invoke(next, null);
                     }
@@ -50,7 +50,7 @@ namespace Velvet
             }
         }
 
-        private static (FieldInfo Next, MethodInfo Changed, MethodInfo Clear) Of(object values)
+        private static (FieldInfo Next, MethodInfo StateChanged, MethodInfo Clear) Of(object values)
         {
             if (!s_closed.TryGetValue(values.GetType(), out var members))
             {
