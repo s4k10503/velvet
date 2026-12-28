@@ -544,8 +544,15 @@ namespace Velvet
         internal bool PutBack(in InlineEntry entry)
         {
             if (entry.Fiber.IsDisposed) return false;
+            // The undo runs newest first and re-registers a fiber hidden since under the same key, so this one is out by then.
+            ChildListWrites.UndoablePass?.UndoReturn(new ReturnedFiber(this, entry.Fiber));
             AddInline(entry.Fiber, entry.Key);
             return true;
+        }
+
+        internal readonly record struct ReturnedFiber(ComponentRegistry Registry, ComponentFiber Fiber)
+        {
+            internal void Undo() => Registry.Hide(Fiber);
         }
 
         internal void PutBackHeldFallback(ComponentFiber boundary)

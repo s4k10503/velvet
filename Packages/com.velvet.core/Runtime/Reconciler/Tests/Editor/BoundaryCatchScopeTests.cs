@@ -1280,11 +1280,6 @@ namespace Velvet.Tests
                 V.Component(RowsSiblingRender, key: "sibling"),
             });
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
-        // Before that, as refactor: only how this fixture reads the pool's rented-out counts changed.
-        // VNodePoolTestAccess now finds the event-array sets by their type rather than by the old name.
-        // Before that, as characterization: the merge base records the Suspense this update suspends as well. What
-        // this pins is that the catch armed on the boundary's own reconcile puts no record back when it caught nothing.
         [Test]
         public void Given_ABoundaryWhoseOwnUpdateSuspendsItsSuspenseWithoutThrowing_When_ThatUpdateCommits_Then_TheSuspenseIsRecordedAsShowingItsFallback()
         {
@@ -1297,7 +1292,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Texts() + "|" + mounted.Root.Reconciler.Context.AnyBoundaryShowingFallback,
-                Is.EqualTo("loading|True"));
+                Is.EqualTo("ready,loading|True"));
         }
 
         private static Action<int> s_setSuspendingOwnTick;

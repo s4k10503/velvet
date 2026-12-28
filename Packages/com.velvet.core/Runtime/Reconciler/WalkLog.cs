@@ -17,13 +17,21 @@ namespace Velvet
         void Restore();
 
         void Forget();
+
+        // Hands over what the log holds and starts it again, for a span of the pass that can be taken back on its own
+        // (PassSpan), and takes it back as what came before anything logged since.
+        object Detach();
+
+        void Attach(object earlier, ReconcilePass pass);
     }
 
     // The keyed half: what a table held at each key as the walk came to write it.
     internal sealed class WalkLog<TKey, TValue> : IWalkLog where TKey : notnull
     {
         private readonly IWalkLogged<TKey, TValue> _table;
-        private readonly List<(TKey Key, bool Had, TValue Value)> _before = new();
+        private List<(TKey Key, bool Had, TValue Value)> _before = new();
+        // An empty list for the next Detach to start again with.
+        private List<(TKey Key, bool Had, TValue Value)>? _spare;
         private ReconcilePass? _pass;
 
         internal WalkLog(IWalkLogged<TKey, TValue> table) => _table = table;
@@ -70,6 +78,23 @@ namespace Velvet
             _before.Clear();
             _pass = null;
         }
+
+        public object Detach()
+        {
+            var held = _before;
+            (_before, _spare) = (_spare ?? new(), null);
+            _pass = null;
+            return held;
+        }
+
+        public void Attach(object earlier, ReconcilePass pass)
+        {
+            var held = (List<(TKey Key, bool Had, TValue Value)>)earlier;
+            held.AddRange(_before);
+            _before.Clear();
+            (_before, _spare) = (held, _before);
+            _pass = pass;
+        }
     }
 
     internal interface IWalkLogged<TKey, TValue>
@@ -84,7 +109,9 @@ namespace Velvet
     internal sealed class WalkCopy<T> : IWalkLog
     {
         private readonly ICollection<T> _live;
-        private readonly List<T> _before = new();
+        private List<T> _before = new();
+        // An empty list for the next Detach to start again with.
+        private List<T>? _spare;
         private ReconcilePass? _pass;
 
         internal WalkCopy(ICollection<T> live) => _live = live;
@@ -108,6 +135,21 @@ namespace Velvet
         {
             _before.Clear();
             _pass = null;
+        }
+
+        public object Detach()
+        {
+            var held = _before;
+            (_before, _spare) = (_spare ?? new(), null);
+            _pass = null;
+            return held;
+        }
+
+        public void Attach(object earlier, ReconcilePass pass)
+        {
+            _before.Clear();
+            (_before, _spare) = ((List<T>)earlier, _before);
+            _pass = pass;
         }
     }
 

@@ -1186,7 +1186,7 @@ namespace Velvet.Tests
                 children: new VNode[] { V.Component(CatchesInItsOwnWalkWithAFallbackThatSuspends, key: "a") });
 
         [Test]
-        public void Given_ABoundaryUnderASuspenseWhoseOwnWalkCatchesTheErrorOfAFallbackBelow_When_ItsOwnFallbackSuspendsAndTheReadResolves_Then_ItReportsTheCatchAndThenWhatTheSwapBelowTookDown()
+        public void Given_ABoundaryUnderASuspenseWhoseOwnWalkCatchesTheErrorOfAFallbackBelow_When_ItsOwnFallbackSuspendsAndTheReadResolves_Then_ItReportsTheCatchAlone()
         {
             // Arrange
             var log = new EventLog();
@@ -1204,9 +1204,9 @@ namespace Velvet.Tests
             s_pendingRead.TrySetResult(1);
             RecordingWhatItThrows(mounted.DrainForTest, log.Add);
 
-            // Assert — where the list never showed the row the swap had none to take down, so that reads as a sentinel
+            // Assert — where the list never showed the row the hide had none to take down, so that reads as a sentinel
             Assert.That(shown ? log.ToString() : "W was never shown",
-                Is.EqualTo("| caught:A:render:Fallback caught:A:ref:W"));
+                Is.EqualTo("| caught:A:render:Fallback"));
         }
 
         [Component(Compiler = false, IsErrorBoundary = true, DisplayName = "A")]
@@ -1229,7 +1229,7 @@ namespace Velvet.Tests
                 children: new VNode[] { V.Component(HandsWhetherTheRefIsDroppedToABoundaryWhoseFallbackSuspends, key: "parent") });
 
         [Test]
-        public void Given_ABoundaryUnderASuspenseThatCatchesTheErrorOfAFallbackBelowInItsParentsWalk_When_ItsOwnFallbackSuspendsAndTheReadResolves_Then_ItReportsTheCatchAndThenWhatTheSwapBelowTookDown()
+        public void Given_ABoundaryUnderASuspenseThatCatchesTheErrorOfAFallbackBelowInItsParentsWalk_When_ItsOwnFallbackSuspendsAndTheReadResolves_Then_ItReportsTheCatchAlone()
         {
             // Arrange
             var log = new EventLog();
@@ -1247,9 +1247,9 @@ namespace Velvet.Tests
             s_pendingRead.TrySetResult(1);
             RecordingWhatItThrows(mounted.DrainForTest, log.Add);
 
-            // Assert — where the list never showed the row the swap had none to take down, so that reads as a sentinel
+            // Assert — where the list never showed the row the hide had none to take down, so that reads as a sentinel
             Assert.That(shown ? log.ToString() : "W was never shown",
-                Is.EqualTo("| caught:A:render:Fallback caught:A:ref:W"));
+                Is.EqualTo("| caught:A:render:Fallback"));
         }
 
         [Component(Compiler = false, IsErrorBoundary = true, DisplayName = "B")]
@@ -1374,11 +1374,8 @@ namespace Velvet.Tests
                 V.Component(ReadsAPendingValueOnceAsked, key: "sibling"),
             });
 
-        // GREEN_ON_BASE(characterization): the base renders the sibling with the boundary's body, update or none.
-        // What the update pins is that the sibling still reads in the render that reveals: drop it and the catches
-        // are reported ahead of the sibling's read.
         [Test]
-        public void Given_ABoundaryUnderASuspenseHoldingACatchWhoseSwapTookARowsCleanupError_When_ASiblingSuspendsInTheRenderThatRevealsIt_Then_ItReportsTheCatchAndThenTheCleanupsErrorOnceTheSiblingsReadResolves()
+        public void Given_ABoundaryUnderASuspenseHoldingARowsCleanupErrorFromTheHide_When_ASiblingSuspendsInTheRenderThatRevealsIt_Then_ItReportsThatErrorAloneOnceTheSiblingsReadResolves()
         {
             // Arrange
             var log = new EventLog();
@@ -1404,9 +1401,9 @@ namespace Velvet.Tests
             s_siblingRead.TrySetResult(2);
             RecordingWhatItThrows(mounted.DrainForTest, log.Add);
 
-            // Assert — where the row's cleanup never threw the swap took nothing, so that reads as a sentinel
+            // Assert — where the row's cleanup never threw the hide took nothing, so that reads as a sentinel
             Assert.That(s_rowCleanupThrown ? log.ToString() : "the row's cleanup never threw",
-                Is.EqualTo("| caught:A:render:Fallback caught:A:cleanup:R"));
+                Is.EqualTo("| caught:A:cleanup:R"));
         }
 
         [Component(Compiler = false, IsErrorBoundary = true, DisplayName = "A")]

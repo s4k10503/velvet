@@ -384,8 +384,13 @@ namespace Velvet
             }
             if (inTransition) Replace(index, stashed);
             else StashAsync(index, stashed);
-            var recorded = Reconciler?.Context.Pass.Journal.RecordBodyWrite(
-                kept: () => DisposeSetAside(index, inTransition),
+            var journal = Reconciler?.Context.Pass.Journal;
+            var recorded = journal?.RecordBodyWrite(
+                kept: () =>
+                {
+                    if (IsOffscreen) journal.ReplacedWhileHidden(this);
+                    else DisposeSetAside(index, inTransition);
+                },
                 givenUp: () => GiveUpReplacement(index, existing, stashedBefore, setAsideBefore));
             if (recorded != true) DisposeSetAside(index, inTransition);
             return restored;
@@ -404,6 +409,15 @@ namespace Velvet
                 if (aside.Index != index || (!aside.Replaced && !inTransition && aside.Resource.StartedByTransition)) return false;
                 aside.Resource.Dispose();
                 return true;
+            });
+        }
+
+        internal void DisposeReplacedAsync()
+        {
+            _setAsideAsync?.RemoveAll(static aside =>
+            {
+                if (aside.Replaced) aside.Resource.Dispose();
+                return aside.Replaced;
             });
         }
 
