@@ -325,7 +325,8 @@ namespace Velvet
         // Where the unit's rows begin, whether or not it has any.
         private int StartOf(PlacementUnit unit, VisualElement container)
         {
-            if (unit.Behind != null && SpotOf(container, unit.Behind) is >= 0 and var behind) return behind + 1;
+            var behind = unit.Behind != null ? SpotOf(container, unit.Behind) : -1;
+            if (behind >= 0) return behind + 1;
             return unit.Fiber is { MountPoint: { } mount } fiber && ReferenceEquals(ChildListWrites.ContentOf(mount), container)
                 ? SpotOfSlot(container, fiber.MountSlotStart)
                 : 0;
