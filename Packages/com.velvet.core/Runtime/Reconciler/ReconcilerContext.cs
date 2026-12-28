@@ -2616,6 +2616,14 @@ namespace Velvet
             SuspendDeclinedByRevealedBoundary = false;
         }
 
+        // The component of the innermost primary open on the walk, which is left suspended; null where none is open.
+        internal ComponentFiber? SuspendOpenPrimary()
+        {
+            if (_suspensePrimaries.Count == 0) return null;
+            MarkSuspensePrimarySuspended();
+            return _suspensePrimaries[^1].Boundary;
+        }
+
         private sealed class SuspensePrimaryFrame
         {
             internal SuspensePrimaryFrame(

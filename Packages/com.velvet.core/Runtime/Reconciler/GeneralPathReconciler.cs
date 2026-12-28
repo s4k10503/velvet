@@ -2018,8 +2018,9 @@ namespace Velvet
         {
             var lanes = FiberWorkLoop.HiddenLanes.Joined(primary.Waited.Lanes);
             if (!FiberWorkLoop.IsRenderingTransitionLane) return lanes;
+            var rendersUpdates = FiberWorkLoop.IsRenderingAnUpdate || !FiberWorkLoop.TransitionsWaitForActions;
             return lanes.Joined(new HiddenLanes(
-                FiberWorkLoop.TransitionsWaitForActions ? 0 : FiberWorkLoop.TransitionUpdates, _ctx.RendersDeferredWork));
+                rendersUpdates ? FiberWorkLoop.TransitionUpdates : 0, _ctx.RendersDeferredWork));
         }
 
         // The Suspense a walk is expanding, and where the walk stood ahead of its children. FibersBefore is the pool's.
@@ -2055,35 +2056,7 @@ namespace Velvet
 
         private bool AnyStillPending(in OpenPrimary primary)
             => AnyPrimaryChildStillPending(primary.Walk, primary.FibersBefore)
-                || AnyRowStillPending(primary.Walk, primary.Walk.Commit!, primary.Rows, RowsOf(primary.Walk))
-                || (primary.Committed is { Hidden: true } && AnyHiddenChildWaitsForActions(in primary));
-
-        // As in React, a transition's update made while an async action is in flight is in what a render of the hidden
-        // children takes up, and such a render suspends until the last of the actions ends.
-        private bool AnyHiddenChildWaitsForActions(in OpenPrimary primary)
-        {
-            HashSet<VisualElement>? roots = null;
-            foreach (var fiber in FiberWorkLoop.WaitingForActions)
-            {
-                if (!ReferenceEquals(FiberWorkLoop.SuspenseHiding(fiber), primary.Boundary)) continue;
-                roots ??= ElementsIn(primary.Walk.Commit!, primary.Rows, RowsOf(primary.Walk));
-                if (IsRenderedIn(in primary, roots, fiber)) return true;
-            }
-            return false;
-        }
-
-        // Whether fiber sits in these children rather than in those of another Suspense the same component renders.
-        private static bool IsRenderedIn(in OpenPrimary primary, HashSet<VisualElement> roots, ComponentFiber fiber)
-        {
-            var top = fiber;
-            while (top.Parent != null && !ReferenceEquals(top.Parent, primary.Boundary)) top = top.Parent;
-            if (primary.Walk.NewFibers.Contains(top)) return !primary.FibersBefore.Contains(top);
-            for (var ve = top.MountPoint; ve != null; ve = ChildListWrites.ParentOf(ve))
-            {
-                if (roots.Contains(ve)) return true;
-            }
-            return false;
-        }
+                || AnyRowStillPending(primary.Walk, primary.Walk.Commit!, primary.Rows, RowsOf(primary.Walk));
 
         private void HideCommittedPrimary(in OpenPrimary primary)
         {
@@ -2117,6 +2090,7 @@ namespace Velvet
         {
             if (primary.Boundary is not { } boundary) return;
             var owed = _ctx.RetriesOwed;
+            FiberWorkLoop.TakeBackFromTheActions(boundary);
             var held = FiberPendingWork.TakeHiddenTransitionBelow(boundary, LanesWith(in primary));
             stopped |= owed.Count > primary.RetriesOwed;
             owed.RemoveRange(primary.RetriesOwed, owed.Count - primary.RetriesOwed);
@@ -2323,7 +2297,7 @@ namespace Velvet
         {
             _ctx.OpenSuspensePrimary(retains, givesUp, _ctx.FiberStack.Current);
             var enclosingLanes = FiberWorkLoop.HiddenLanes;
-            FiberWorkLoop.HiddenLanes = enclosingLanes.Joined(primary.Waited.Lanes);
+            FiberWorkLoop.HiddenLanes = primary.Committed is { Hidden: true } ? LanesWith(in primary) : enclosingLanes.Joined(primary.Waited.Lanes);
             stopped = false;
             bool suspended;
             try

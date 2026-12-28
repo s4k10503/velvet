@@ -169,6 +169,8 @@ namespace Velvet
         // Whether updates of transitions, and not a value UseDeferredValue defers or a retry, are all the queued
         // Transition lane is for.
         public bool TransitionHoldsOnlyUpdates;
+        // Whether the retry of a settled read is all the queued Urgent and Normal lanes are for.
+        public bool ImmediateLaneIsARead;
 
         public void Clear()
         {
@@ -177,6 +179,7 @@ namespace Velvet
             TransitionPendingSince = 0;
             WaitsForActions = false;
             TransitionHoldsOnlyUpdates = false;
+            ImmediateLaneIsARead = false;
         }
     }
 
