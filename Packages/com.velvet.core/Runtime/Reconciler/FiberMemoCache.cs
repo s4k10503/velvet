@@ -40,7 +40,7 @@ namespace Velvet
         private readonly Dictionary<object, HashSet<Entry>> _entriesByReferent = new();
 
         // What the pass under way has done to the entries. Before is the entry as it stood, and null for one the pass filed.
-        private readonly List<(Entry Entry, Entry? Before, bool Dropped)> _written = new();
+        private List<(Entry Entry, Entry? Before, bool Dropped)> _written = new();
         private ReconcilePass? _pass;
 
         private void Writing(Entry entry, bool isNew = false, bool dropped = false)
@@ -74,6 +74,22 @@ namespace Velvet
         {
             _written.Clear();
             _pass = null;
+        }
+
+        public object Detach()
+        {
+            var held = _written;
+            _written = new();
+            _pass = null;
+            return held;
+        }
+
+        public void Attach(object earlier, ReconcilePass pass)
+        {
+            var held = (List<(Entry Entry, Entry? Before, bool Dropped)>)earlier;
+            held.AddRange(_written);
+            _written = held;
+            _pass = pass;
         }
 
         public VNode GetOrCompute(MemoPosition position, VisualElement? container, MemoNode memo)

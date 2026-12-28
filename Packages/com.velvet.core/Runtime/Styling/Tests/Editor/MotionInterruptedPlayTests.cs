@@ -1056,8 +1056,6 @@ namespace Velvet.Tests
             Assert.That(shown, Is.EqualTo(undisturbed).Within(0.02f));
         }
 
-        // GREEN_ON_BASE(characterization): the base ends the enter's drive of the width. Have PinExitingGhost name the
-        // anchor in its GiveUp call and this reddens: the width runs on.
         [Test]
         public void Given_ADrivenEnterOfAClippedChildPartWay_When_APopLayoutExitPinsIt_Then_ItsWidthStaysAtThePin()
         {
@@ -1080,9 +1078,6 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.width, Is.EqualTo(PartWay(reached / 100f) * 100f).Within(0.01f));
         }
 
-        // GREEN_ON_BASE(characterization): the base has no enter run on under the exit. Drop the Pin call from ReapplyBeneath
-        // and these redden, or have PinOf and it read the element itself and the clipped one does: the child goes to the
-        // place its pose's class gives it.
         [TestCase("h-[20px] w-[100px]")]
         [TestCase("h-[20px] w-[100px] clip-path-[circle(50%)]")]
         public void Given_APopLayoutExitOverADrivenEnter_When_WhatTheEnterRanOnWithLands_Then_TheChildStaysAtThePin(
@@ -1420,8 +1415,6 @@ namespace Velvet.Tests
             return element;
         }
 
-        // GREEN_ON_BASE(characterization): the base leaves the exit whole to UI Toolkit's transition. Drop the Keeping call
-        // from DriveBeside and this reddens: the driver takes the opacity, whose end in the application's class it cannot read.
         [Test]
         public void Given_AnEnterPartWayAlongOneAxis_When_AnExitAlongTheOtherFadesItByAnApplicationsClass_Then_ItIsHalfFadedInHalfTheTimeTheFadeInTook()
         {
@@ -1499,8 +1492,6 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(160f).Within(8f));
         }
 
-        // GREEN_ON_BASE(characterization): the base turns both axes back as one value. Drop CancelTweenPending's TurnBack call
-        // and this reddens: the axis goes on to the exit's pose.
         [Test]
         public void Given_AnExitHalfWayAlongTheOtherAxis_When_TheChildIsReAdded_Then_ItComesHalfWayBackInHalfTheTime()
         {
@@ -1697,8 +1688,6 @@ namespace Velvet.Tests
             Assert.That(Shows(element, Painted.Skew), Is.EqualTo(10f).Within(0.5f));
         }
 
-        // GREEN_ON_BASE(characterization): the base turns both axes back as one value. Drop DriveBeside's write to
-        // DelayBaseSec and this reddens: the axis starts its way back further in.
         [Test]
         public void Given_AStaggeredExitAlongTheOtherAxisThatStartedPartIn_When_TheChildIsReAdded_Then_ItsWayBackStartsAsFarInAsTheRest()
         {

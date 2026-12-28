@@ -77,8 +77,8 @@ namespace Velvet
         private long _recorded;
 
         // The ranges as they were where the pass under way came to write one first, and what each target had grown by.
-        private readonly List<(VisualElement Placeholder, PortalSlotInfo Info, long RecordedAt)> _before = new();
-        private readonly List<(VisualElement Target, int By)> _growthBefore = new();
+        private List<(VisualElement Placeholder, PortalSlotInfo Info, long RecordedAt)> _before = new();
+        private List<(VisualElement Target, int By)> _growthBefore = new();
         private ReconcilePass? _pass;
 
         private void Writing()
@@ -110,6 +110,20 @@ namespace Velvet
             _before.Clear();
             _growthBefore.Clear();
             _pass = null;
+        }
+
+        public object Detach()
+        {
+            var held = (_before, _growthBefore);
+            (_before, _growthBefore) = (new(), new());
+            _pass = null;
+            return held;
+        }
+
+        public void Attach(object earlier, ReconcilePass pass)
+        {
+            (_before, _growthBefore) = ((List<(VisualElement, PortalSlotInfo, long)>, List<(VisualElement, int)>))earlier;
+            _pass = pass;
         }
 
         public int Count => _map.Count;
@@ -2437,6 +2451,10 @@ namespace Velvet
         // Pass is CurrentPass at the push, so a commit can leave what a parked pass pushed (FiberEffects.IsHeld).
         public Stack<(ComponentFiber Fiber, Reconciler? Pass)> DeferredInlineLayoutEffectFibers { get; } = new();
 
+        // Whether that stack holds a fiber a reveal pushed (FiberEffects.ShowLayoutEffects), behind the ones the walk pushed
+        // and not in the tree's order.
+        internal bool DeferredStackHoldsAReveal;
+
         // The fiber whose Hooks.Use read threw the Suspense signal last, which is the read a pass the signal
         // reaches with no boundary suspended on — see FiberRenderer.SuspendPassOwner.
         internal ComponentFiber? SuspendingReader;
@@ -2462,17 +2480,13 @@ namespace Velvet
             SuspenseFallbackOwner = null;
         }
 
-        // Returns whether the primary suspended, at its own expansion or where HoldSuspendInPrimary held it. The
-        // renders the primary made come back through renders, for the caller that decides whether the Suspense
-        // shows them (ResolveSuspenseRenders).
-        internal bool CloseSuspensePrimary(out List<SuspenseRender>? renders, out List<ComponentFiber>? mounts)
+        // Returns whether the primary suspended, at its own expansion or where HoldSuspendInPrimary held it.
+        internal bool CloseSuspensePrimary()
         {
             var last = _suspensePrimaries.Count - 1;
             var frame = _suspensePrimaries[last];
             _suspensePrimaries.RemoveAt(last);
             SuspenseFallbackOwner = frame.EnclosingFallbackOwner;
-            renders = frame.Renders;
-            mounts = frame.Mounts;
             return frame.Suspended;
         }
 
@@ -2494,40 +2508,9 @@ namespace Velvet
 
         internal void LeaveSuspenseFallback(ComponentFiber? enclosing) => SuspenseFallbackOwner = enclosing;
 
-        // Whether the Suspense walking the innermost open primary decides, once its walk ends, whether a render
-        // made in it commits: only a primary that retains what it had committed has one to keep or give up, since
-        // one that discards its children has committed nothing of them.
-        internal bool IsInRetainingSuspensePrimary => _suspensePrimaries.Count > 0 && _suspensePrimaries[^1].Retains;
-
-        // A retaining primary that has already suspended in this walk is being hidden.
-        internal bool IsInHidingSuspensePrimary => IsInRetainingSuspensePrimary && _suspensePrimaries[^1].Suspended;
-
-        internal void RecordSuspenseRender(SuspenseRender render)
-            => (_suspensePrimaries[^1].Renders ??= new List<SuspenseRender>()).Add(render);
-
-        // Whether any primary open on the walk retains what it had committed, and so can hide what is mounted inside it.
-        internal bool IsUnderRetainingSuspensePrimary => _suspensePrimaries.Exists(static frame => frame.Retains);
-
-        // The components mounted under a retaining primary, whose first render SettleHooks commits as it settles.
-        internal void RecordSuspenseMount(ComponentFiber fiber)
-            => (_suspensePrimaries[^1].Mounts ??= new List<ComponentFiber>()).Add(fiber);
-
-        // A primary that suspends shows none of them, so each is owed a render, as React renders afresh what it mounted
-        // in an attempt it gave up. One that shows them leaves that to the primaries open around it, while one of them
-        // retains.
-        internal void ResolveSuspenseMounts(List<ComponentFiber>? mounts, bool discard)
-        {
-            if (mounts == null) return;
-            if (discard)
-            {
-                foreach (var fiber in mounts) fiber.RenderOwed = true;
-                return;
-            }
-            if (IsUnderRetainingSuspensePrimary)
-            {
-                (_suspensePrimaries[^1].Mounts ??= new List<ComponentFiber>()).AddRange(mounts);
-            }
-        }
+        // A primary that retains what it had committed and has already suspended in this walk is being hidden.
+        internal bool IsInHidingSuspensePrimary
+            => _suspensePrimaries.Count > 0 && _suspensePrimaries[^1].Retains && _suspensePrimaries[^1].Suspended;
 
         // What this context's pass owns while it runs: the child-list writes it has recorded and the journal of its renders.
         internal ReconcilePass Pass { get; } = new();
@@ -2588,33 +2571,8 @@ namespace Velvet
 
         internal BoundaryRemounts Remounts { get; }
 
-        // The Suspense that walked a primary says whether it shows the renders the primary made. One that shows
-        // its children commits them, unless a retaining primary around it is still open to decide for them, or the
-        // pass is, with the journal; one that suspends gives them all up. A walk that throws before this is reached
-        // resolves none.
-        internal void ResolveSuspenseRenders(List<SuspenseRender>? renders, bool discard)
-        {
-            if (renders == null) return;
-            if (!discard && IsInRetainingSuspensePrimary)
-            {
-                (_suspensePrimaries[^1].Renders ??= new List<SuspenseRender>()).AddRange(renders);
-                return;
-            }
-            // Shown by this Suspense, but the pass is still open to being abandoned by a suspend nothing catches.
-            if (!discard && Pass.Journal.IsOpen)
-            {
-                Pass.Journal.RecordHooks(renders);
-                return;
-            }
-            foreach (var render in renders)
-            {
-                if (discard) FiberHookCommit.DiscardSuspenseRender(render);
-                else FiberHookCommit.CommitSuspenseRender(render);
-            }
-        }
-
         // Whether the innermost open primary takes a suspend where it is raised rather than at its own expansion,
-        // which it does only where it retains: that primary has to commit whole to be hidden.
+        // which it does only where it retains, so that the rest of that primary still renders.
         internal bool HoldSuspendInPrimary()
         {
             var last = _suspensePrimaries.Count - 1;
@@ -2642,8 +2600,6 @@ namespace Velvet
             internal ComponentFiber? Boundary { get; }
             internal ComponentFiber? EnclosingFallbackOwner { get; }
             internal bool Suspended { get; set; }
-            internal List<SuspenseRender>? Renders { get; set; }
-            internal List<ComponentFiber>? Mounts { get; set; }
         }
 
         // The completions of this top-level pass: what runs once the pass has ended, and, BehindLayout, the callbacks of
@@ -2818,10 +2774,6 @@ namespace Velvet
         // NextCaughtErrorSequence at the catch.
         internal readonly List<(ComponentFiber Boundary, System.Exception Error, ErrorInfo Info, long Sequence)> PendingCaughtErrorReports = new();
         internal long NextCaughtErrorSequence;
-
-        // Errors a boundary took while showing its fallback (FiberErrorBoundary.TakeDuringTheSwap), which
-        // FiberErrorBoundary.RecordCatch queues behind the report of the error the swap is for.
-        internal readonly List<(ComponentFiber Boundary, System.Exception Error, ErrorInfo Info)> ErrorsDuringFallbackSwap = new();
 
         // The boundaries holding errors a commit captured (CommitErrors.Capture) that no render has taken yet, and the
         // sequence the next capture takes. FlushingCaptures is raised while FiberEffects.CommitStrandedLayoutWork
@@ -3448,11 +3400,6 @@ namespace Velvet
         internal bool IsBoundaryShowingFallback(ComponentFiber boundary)
             => _suspenseFallbackKeys.ContainsKey(boundary);
 
-        internal bool IsSuspenseFallbackShown(ComponentFiber? boundary, VisualElement? container, VisualElement? portalScope, long positionKey)
-            => boundary == null
-                ? _rootlessSuspenseFallbackKeys.ContainsKey((container, portalScope, positionKey))
-                : _suspenseFallbackKeys.TryGetValue(boundary, out var keys) && keys.ContainsKey((container, portalScope, positionKey));
-
         internal bool IsBoundaryHidingPrimary(ComponentFiber boundary)
             => _suspenseFallbackKeys.TryGetValue(boundary, out var keys)
                 && System.Linq.Enumerable.Any(keys.Values, record => record.HidesPrimary);
@@ -3469,22 +3416,19 @@ namespace Velvet
             return keys.TryGetValue(position, out var record) ? record : null;
         }
 
-        internal bool IsSuspensePrimaryHidden(ComponentFiber? boundary, VisualElement? container, VisualElement? portalScope, long positionKey)
-            => SuspenseRecordAt(boundary, container, portalScope, positionKey).GetValueOrDefault().HidesPrimary;
-
-        internal bool IsSuspenseFallbackShownOnSpine(ComponentFiber boundary, VisualElement? container, VisualElement? portalScope,
-            long positionKey, SuspenseNode node)
+        internal SuspenseFallbackRecord? SuspenseFallbackShownOnSpine(ComponentFiber boundary, VisualElement? container,
+            VisualElement? portalScope, long positionKey, SuspenseNode node)
         {
-            if (!_suspenseFallbackKeys.TryGetValue(boundary, out var entries)) return false;
+            if (!_suspenseFallbackKeys.TryGetValue(boundary, out var entries)) return null;
             foreach (var entry in entries)
             {
                 // MUTANT_SURVIVES(equivalent): each boundary in these fixtures records one fallback row per position key.
                 if (entry.Key.Position != positionKey || !ReferenceEquals(entry.Key.PortalScope, portalScope)
                     || !ReferenceEquals(entry.Value.Node, node)) continue;
                 for (var current = container; current != null; current = ChildListWrites.ParentOf(current))
-                    if (ReferenceEquals(current, entry.Key.Container)) return true;
+                    if (ReferenceEquals(current, entry.Key.Container)) return entry.Value;
             }
-            return false;
+            return null;
         }
 
         // A null record is no fallback shown, which is what SuspenseRecordAt reads back for it.
@@ -3555,7 +3499,7 @@ namespace Velvet
                 }
                 if (presences != null) foreach (var (key, _) in presences) PresenceStates.Remove(key);
             }
-            _suspensePrimariesReproduced.RemoveWhere(key => ReferenceEquals(key.Boundary, boundary));
+            ForgetPrimariesReproducedFor(boundary);
             return new TakenRecords(suspense, presences);
         }
 
@@ -3603,7 +3547,12 @@ namespace Velvet
             foreach (var key in added) RetirePresenceState(key, settlesExits: false);
         }
 
-        internal readonly record struct SuspenseFallbackRecord(SuspenseNode Node, bool HidesPrimary);
+        internal readonly record struct SuspenseFallbackRecord(SuspenseNode Node, bool HidesPrimary)
+        {
+            // The children the hidden primary was committed from, where those of Node are what the attempt that suspended
+            // rendered. Null where none is hidden.
+            internal VNode?[]? Primary { get; init; }
+        }
 
         internal readonly record struct BoundaryRecords(
             Dictionary<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord>? Suspense,
@@ -4225,17 +4174,41 @@ namespace Velvet
             VisualElement? portalScope, long position)
             => _boundaryReRendered.Add(new(boundary, parent, portalScope, position, true));
 
-        // The Suspense positions whose old side reproduced the primary, which is what tells the new side of the
-        // same container that the boundary is showing its children. Read once, by that new side.
-        private readonly HashSet<BoundaryReproductionKey> _suspensePrimariesReproduced = new();
+        // The primary the old side of a container reproduced at each Suspense position, shown or hidden: the children it
+        // was committed from, and where its rows, its fibers and the boundaries inside it stand among what that side
+        // collected. Read once, by the new side of the same container.
+        private readonly Dictionary<BoundaryReproductionKey, CommittedPrimary> _suspensePrimariesReproduced = new();
+
+        internal readonly record struct CommittedPrimary(
+            VNode?[] Children, bool Hidden, System.Range Rows, System.Range Fibers, System.Range Boundaries, int Providers);
+
+        internal int BoundariesReproduced => _boundaryReproduced.Count;
+
+        // The new side keeps the primary as it stands, and so every boundary the old side reproduced inside it.
+        internal void MarkReRendered(CommittedPrimary primary)
+        {
+            for (var i = primary.Boundaries.Start.Value; i < primary.Boundaries.End.Value; i++) _boundaryReRendered.Add(_boundaryReproduced[i]);
+        }
 
         internal void MarkSuspensePrimaryReproduced(ComponentFiber? boundary, VisualElement? parent,
-            VisualElement? portalScope, long position)
-            => _suspensePrimariesReproduced.Add(new(boundary, parent, portalScope, position, true));
+            VisualElement? portalScope, long position, CommittedPrimary primary)
+            => _suspensePrimariesReproduced[new(boundary, parent, portalScope, position, true)] = primary;
 
-        internal bool TakeSuspensePrimaryReproduced(ComponentFiber? boundary, VisualElement? parent,
+        internal CommittedPrimary? TakeSuspensePrimaryReproduced(ComponentFiber? boundary, VisualElement? parent,
             VisualElement? portalScope, long position)
-            => _suspensePrimariesReproduced.Remove(new(boundary, parent, portalScope, position, true));
+            => _suspensePrimariesReproduced.Remove(new(boundary, parent, portalScope, position, true), out var primary)
+                ? primary : null;
+
+        private void ForgetPrimariesReproducedFor(ComponentFiber boundary)
+        {
+            List<BoundaryReproductionKey>? gone = null;
+            foreach (var key in _suspensePrimariesReproduced.Keys)
+            {
+                if (ReferenceEquals(key.Boundary, boundary)) (gone ??= new()).Add(key);
+            }
+            if (gone == null) return;
+            foreach (var key in gone) _suspensePrimariesReproduced.Remove(key);
+        }
 
         // The records RecordsOf takes, and the primaries an old side of the boundary's rows reproduced for a new side
         // to read. FiberErrorBoundary.UnmountShownRows owns why they go before the fallback mounts.
@@ -4243,7 +4216,7 @@ namespace Velvet
         {
             PruneSuspenseBoundaryState(boundary);
             PrunePresenceBoundaryState(boundary);
-            _suspensePrimariesReproduced.RemoveWhere(key => ReferenceEquals(key.Boundary, boundary));
+            ForgetPrimariesReproducedFor(boundary);
         }
 
         // Opens the span of reproductions one container's reconcile takes, closed by

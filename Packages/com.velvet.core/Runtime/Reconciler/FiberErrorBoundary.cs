@@ -187,8 +187,7 @@ namespace Velvet
         }
 
         // The own-render counterpart of the remount GeneralPathReconciler.ExpandBoundaryInline opens for a fallback the
-        // boundary's render returned (ComponentFiber.RemountsFallback), ahead of that render's reconcile. An error a
-        // cleanup of the rows throws here is taken as one of a swap is (TakeDuringTheSwap).
+        // boundary's render returned (ComponentFiber.RemountsFallback), ahead of that render's reconcile.
         internal static void UnmountForTheFallback(ComponentFiber fiber)
         {
             if (fiber.CaughtError == null) fiber.Reconciler?.Context.ComponentRegistry.DisposeHeldFallback(fiber);
@@ -202,7 +201,6 @@ namespace Velvet
             {
                 fiber.IsShowingFallback = false;
             }
-            if (!fiber.CatchUnreported && fiber.Reconciler != null) CaptureWhatTheSwapTookAgain(fiber);
         }
 
         // A render error below a boundary whose own render is the pass, caught inside that render's reconcile
@@ -263,7 +261,6 @@ namespace Velvet
 
         internal static void PassOnTheCaughtError(ComponentFiber boundary, BoundaryCaughtSignal caught)
         {
-            DropTheSwapsErrors(boundary);
             // A fallback that could not be created is what the boundary above is handed, as React hands it the error of
             // the fallback's render rather than the one the fallback was for.
             var error = TakeFallbackReconcileFailure(boundary) ?? caught.Error;
@@ -319,8 +316,9 @@ namespace Velvet
                     fiber.FallbackContentFailed = true;
                     return false;
                 }
-                TakeDuringTheSwap(fiber, throwingFiber, exception);
-                return true;
+                // Any other error, a cleanup or a ref of what the swap removes or mounts, is the boundary's own to catch: it
+                // is the nearest mounted ancestor of that work, where React's captureCommitPhaseError starts.
+                return CommitErrors.Capture(fiber, throwingFiber, exception);
             }
             // Until a fallback commits, its render is still the one that caught, a retry after a suspend or the first one
             // for an error a commit captured, so what its content throws passes over this boundary as at the catch.
@@ -372,10 +370,8 @@ namespace Velvet
                 // (ReportCarriedCatch), as React reports it from the commit that shows it.
                 fiber.CaughtError = (exception, InfoFor(fiber, throwingFiber));
                 fiber.CatchUnreported = true;
-                ctx.Pass.Journal.RecordSuspendedCatch(fiber);
                 // MUTANT_SURVIVES(equivalent, line removed): result is true when this catch ends, so the if (result) block below drops the same entries; nothing on the way there reads PendingCompletions, and SuspendPassOwner queues the renders it asks for rather than running them.
                 ctx.DropCompletions(failedCompletions);
-                CaptureWhatTheSwapTookAgain(fiber);
                 FiberRenderer.SuspendPassOwner(fiber, FiberWorkLoop.IsRenderingTransitionLane);
                 if (ctx.SharedReconcileDepth > ctx.RangeBracketDepth) fiber.Reconciler?.SetAborted();
                 info = null;
@@ -434,14 +430,13 @@ namespace Velvet
         internal static (long Sequence, int Held) CapturesSoFar(ReconcilerContext ctx)
             => (ctx.NextCaptureSequence, ctx.Pass.HeldCaptures.Count);
 
-        // What the boundary took while showing its fallback (TakeDuringTheSwap), then what was captured on it since from,
-        // held by a wave or taken (CommitErrors.Capture). A swap no wave owns applies its takedown before the fallback
+        // What was captured on the boundary since from, held by a wave or taken (CommitErrors.Capture). A swap no wave owns applies its takedown before the fallback
         // renders, and a deletion that cannot wait for the writes to apply runs where it is decided, so what either
         // throws reaches the boundary before the fallback has failed (CaptureAgain owns why it is taken back).
         private static List<(Exception Error, ErrorInfo Info)>? TakeTheSwapsCaptures(
             ReconcilerContext ctx, ComponentFiber boundary, (long Sequence, int Held) from)
         {
-            var taken = TakeWhatItTookDuringTheSwap(ctx, boundary);
+            List<(Exception Error, ErrorInfo Info)>? taken = null;
             var held = ctx.Pass.HeldCaptures;
             for (var i = from.Held; i < held.Count;)
             {
@@ -468,45 +463,18 @@ namespace Velvet
             return taken;
         }
 
-        private static List<(Exception Error, ErrorInfo Info)>? TakeWhatItTookDuringTheSwap(
-            ReconcilerContext ctx, ComponentFiber boundary)
-        {
-            List<(Exception Error, ErrorInfo Info)>? taken = null;
-            var during = ctx.ErrorsDuringFallbackSwap;
-            for (var i = 0; i < during.Count;)
-            {
-                if (!ReferenceEquals(during[i].Boundary, boundary))
-                {
-                    i++;
-                    continue;
-                }
-                (taken ??= new()).Add((during[i].Error, during[i].Info));
-                during.RemoveAt(i);
-            }
-            return taken;
-        }
-
         // A catch whose fallback suspended where no Suspense primary is open is held, as SwapInTheFallback's own suspend
         // holds one, rather than left for a retry that renders the children again to make again: an error that does not
         // recur there, as one that swapped a boundary below during the walk need not, would never be caught. React retries
-        // the update that made the catch instead. What the swaps took waits with the held catch.
+        // the update that made the catch instead. What the swaps captured waits with the held catch (TakeCaptures).
         internal static void HoldTheCatch(ComponentFiber boundary, BoundaryCaughtSignal caught)
         {
             var journal = boundary.Reconciler!.Context.Pass.Journal;
             journal.RecordCatch(boundary);
             boundary.CaughtError = (caught.Error, caught.Info);
             boundary.CatchUnreported = true;
-            journal.RecordSuspendedCatch(boundary);
-            CaptureWhatTheSwapTookAgain(boundary);
             CaptureWhatItCarries(caught);
         }
-
-        // What a swap whose fallback suspended took while showing it (TakeDuringTheSwap) is captured again from the
-        // boundary, so that it waits behind the held catch (TakeCaptures) rather than going out as a report of its own
-        // beside the catch's (RecordCatch): a primary discarded after the reveal reads a second report of the boundary as
-        // a catch of its own and forgets the held one (GeneralPathReconciler.ForgetCatchesOfTheDiscardedPrimary).
-        private static void CaptureWhatTheSwapTookAgain(ComponentFiber boundary)
-            => CaptureAgain(boundary, TakeWhatItTookDuringTheSwap(boundary.Reconciler!.Context, boundary));
 
         // Where a swap failed, React never commits it: the commit that deletes these rows is that of whichever boundary
         // replaces this one, and it captures what they throw from their nearest mounted ancestor. So what the swap
@@ -557,33 +525,6 @@ namespace Velvet
             }
         }
 
-        // An error that is not a render of the fallback's content — a cleanup or a ref of what the swap removes or
-        // mounts — is the boundary's own to catch: it is the nearest mounted ancestor of that work, where React's
-        // captureCommitPhaseError starts. It is caught after the error the swap is for (RecordCatch), as React
-        // reports that one from the layout phase of the swap's commit and this one from a later commit.
-        private static void TakeDuringTheSwap(ComponentFiber boundary, ComponentFiber? throwingFiber, Exception exception)
-        {
-            var info = InfoFor(boundary, throwingFiber);
-            boundary.Reconciler!.Context.ErrorsDuringFallbackSwap.Add((boundary, exception, info));
-        }
-
-        // A swap that failed leaves nothing to catch with, so what it took goes with it. The root cannot be replaced,
-        // and reports what it took at once.
-        private static void DropTheSwapsErrors(ComponentFiber boundary)
-        {
-            var ctx = boundary.Reconciler?.Context;
-            if (ctx == null) return;
-            var taken = ctx.ErrorsDuringFallbackSwap;
-            for (var i = 0; i < taken.Count; i++)
-            {
-                if (boundary.IsMountRoot && ReferenceEquals(taken[i].Boundary, boundary))
-                {
-                    ReportUncaughtError(ctx, taken[i].Error, taken[i].Info);
-                }
-            }
-            taken.RemoveAll(entry => ReferenceEquals(entry.Boundary, boundary));
-        }
-
         // Leaves the fallback to the frame expanding or reconciling the boundary's output that is on the stack,
         // which renders the fallback in place of the failed children and reports the catch once the fallback has
         // rendered; the rest of the pass goes on. Returns false only where no fallback was produced, so propagation
@@ -595,30 +536,11 @@ namespace Velvet
             throw new BoundaryCaughtSignal(fiber, new[] { fallback }, throwingFiber, exception, info!);
         }
 
-        private static void QueueCatch(ReconcilerContext ctx, ComponentFiber fiber, Exception exception, ErrorInfo info)
+        internal static void RecordCatch(ReconcilerContext ctx, ComponentFiber fiber, Exception exception, ErrorInfo info)
         {
             fiber.CaughtError = (exception, info);
             fiber.CatchReportedFromCarry = false;
             ctx.PendingCaughtErrorReports.Add((fiber, exception, info, ctx.NextCaughtErrorSequence++));
-        }
-
-        internal static void RecordCatch(ReconcilerContext ctx, ComponentFiber fiber, Exception exception, ErrorInfo info)
-        {
-            QueueCatch(ctx, fiber, exception, info);
-            var taken = ctx.ErrorsDuringFallbackSwap;
-            var tookAny = false;
-            for (var i = 0; i < taken.Count; i++)
-            {
-                if (!ReferenceEquals(taken[i].Boundary, fiber)) continue;
-                QueueCatch(ctx, fiber, taken[i].Error, taken[i].Info);
-                tookAny = true;
-            }
-            if (!tookAny) return;
-            taken.RemoveAll(entry => ReferenceEquals(entry.Boundary, fiber));
-            // Its fallback renders again with the newest error, as React's getDerivedStateFromError takes it.
-            if (fiber.IsMountRoot) return;
-            fiber.RemountsFallback = true;
-            FiberWorkLoop.RequestRenderFromHook(fiber);
         }
 
         // A boundary that has caught renders its fallback from then on, as React's does until it remounts: a
@@ -677,7 +599,7 @@ namespace Velvet
             fiber.CarriedEarlierCaptures = null;
             if (earlier != null)
             {
-                foreach (var capture in earlier) QueueCatch(fiber.Reconciler!.Context, fiber, capture.Error, capture.Info);
+                foreach (var capture in earlier) RecordCatch(fiber.Reconciler!.Context, fiber, capture.Error, capture.Info);
             }
             var ctx = fiber.Reconciler!.Context;
             RecordCatch(ctx, fiber, error, info);
@@ -716,14 +638,9 @@ namespace Velvet
             }
             fiber.QueuedReset = QueuedErrorBoundaryReset.None;
             // What was captured while the fallback had not committed is the error of the swap's own deletion, a commit that
-            // React never made, so the reset shows the children rather than a fallback for it. What the swap took while
-            // showing the fallback (TakeDuringTheSwap) goes too, or it would be reported behind the boundary's next catch.
+            // React never made, so the reset shows the children rather than a fallback for it.
             var context = fiber.Reconciler?.Context;
-            if (fiber.CatchUnreported && context != null)
-            {
-                context.DropCapturesOf(fiber);
-                TakeWhatItTookDuringTheSwap(context, fiber);
-            }
+            if (fiber.CatchUnreported) context?.DropCapturesOf(fiber);
             fiber.CaughtError = null;
             // The children mount afresh, as React's do after a reset: what a Suspense among them kept offscreen,
             // and the fallback recorded for it against this fiber, are not carried into the reset render.

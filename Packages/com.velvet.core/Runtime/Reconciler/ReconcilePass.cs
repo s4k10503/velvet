@@ -68,9 +68,10 @@ namespace Velvet
         // Undo so that discarding the pass can take it back.
         internal bool Discardable;
         internal readonly List<UndoStep> Undo = new();
-        // What the walk writes for each component it mounts, hides, marks as leaving or gives an effect run.
+        // What the walk writes for each component it mounts, hides, puts back, marks as leaving or gives an effect run.
         private UndoLog<ComponentRegistry.MountedInline>? _mountedInline;
         private UndoLog<ComponentRegistry.HiddenFiber>? _hiddenFibers;
+        private UndoLog<ComponentRegistry.ReturnedFiber>? _returnedFibers;
         private UndoLog<ComponentFiber.DeletionMark>? _deletionMarks;
         private UndoLog<FiberEffects.PassiveEnrolment>? _passiveEnrolments;
 
@@ -80,17 +81,33 @@ namespace Velvet
         internal void UndoHide(in ComponentRegistry.HiddenFiber hidden)
             => (_hiddenFibers ??= new(static made => made.Undo())).Record(this, hidden);
 
+        internal void UndoReturn(in ComponentRegistry.ReturnedFiber returned)
+            => (_returnedFibers ??= new(static made => made.Undo())).Record(this, returned);
+
         internal void UndoDeletionMark(in ComponentFiber.DeletionMark before)
             => (_deletionMarks ??= new(static made => made.Undo())).Record(this, before);
 
         internal void UndoPassiveEnrolment(in FiberEffects.PassiveEnrolment enrolled)
             => (_passiveEnrolments ??= new(static made => made.Undo())).Record(this, enrolled);
 
+        // Newest first, so a place written twice ends at what it held before the first. Each step is out of the list as it
+        // runs, since a log's cannot run again: a step that throws leaves the ones ahead of it to a later call.
+        internal void TakeBackDownTo(int count)
+        {
+            while (Undo.Count > count)
+            {
+                var step = Undo[^1];
+                Undo.RemoveAt(Undo.Count - 1);
+                step.Run();
+            }
+        }
+
         internal void ForgetUndo()
         {
             Undo.Clear();
             _mountedInline?.Forget();
             _hiddenFibers?.Forget();
+            _returnedFibers?.Forget();
             _deletionMarks?.Forget();
             _passiveEnrolments?.Forget();
         }
@@ -98,8 +115,10 @@ namespace Velvet
         // The elements a Suspense of the pass has decided to hide (true) or reveal (false), which its walks read ahead of
         // the write (SuspenseHiddenElements.IsHiddenInTheWalk).
         internal readonly Dictionary<VisualElement, bool> HidesDecided = new();
-        // What KeepForDiscard has asked for a checkpoint.
-        internal readonly HashSet<object> Kept = new();
+        // What KeepForDiscard has asked for a checkpoint, since the open span began where there is one.
+        internal HashSet<object> Kept = new();
+        // The innermost part of the pass that can be taken back on its own.
+        internal PassSpan? Span;
         // The logs the walk has written through (IWalkLog), and whether a discard of the pass is running, whose own
         // writes no log takes in.
         internal readonly List<IWalkLog> Logs = new();
@@ -235,6 +254,10 @@ namespace Velvet
             _anchorsInUse.Add(anchor);
             return anchor;
         }
+
+        internal int AnchorsRented => _anchorsInUse.Count;
+
+        internal HashSet<TurnAnchor> AnchorsRentedSince(int from) => new(_anchorsInUse.GetRange(from, _anchorsInUse.Count - from));
 
         // Where the pass ends: nothing holds an anchor any longer, since the walks that kept them in a table have returned.
         internal void ReleaseAnchors()
