@@ -14,7 +14,7 @@
 0a20f2311fab	CodeGen/ReactiveScopeRegions.Hosts.cs,CodeGen/ReactiveScopeRegions.Values.cs
 0b382412f364	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Editor/PlayerBuild/BundledStyleSheetBuildInclusion.cs
 0cc521a3992b	Runtime/Component/DndContextHost.cs,Runtime/Component/SortableHosts.cs
-0cf2c6ead50e	Runtime/Hooks/UseFrameDispatcher.cs,Runtime/Styling/OutlineHosting.cs,Runtime/Styling/RingOverlay.cs,Runtime/Styling/SilhouetteFace.cs,Runtime/Styling/StyleAnimateDriver.cs
+0cf2c6ead50e	Runtime/Hooks/UseFrameDispatcher.cs,Runtime/Styling/ElementInteractions.cs,Runtime/Styling/OutlineHosting.cs,Runtime/Styling/RingOverlay.cs,Runtime/Styling/SilhouetteFace.cs,Runtime/Styling/StyleAnimateDriver.cs
 0d2704e48158	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 0d9134402163	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Editor/PlayerBuild/BundledStyleSheetBuildInclusion.cs
 0e98e1cb0635	Runtime/Async/VelvetTaskSources.cs,Runtime/Async/VelvetTaskStateMachineRunners.cs
@@ -109,7 +109,6 @@
 754f81c8ffdf	Runtime/Styling/StyleConditionalVariantManipulator.cs,Runtime/Styling/StyleContainerVariantManipulator.cs,Runtime/Styling/StyleRelationalVariantManipulator.cs
 75fcbc0ff622	Runtime/Styling/StyleArbitraryValueResolver.cs,Runtime/Styling/StyleTransformValueParser.cs
 76267b27eb7f	Runtime/Styling/StyleAnimationScheduler.cs,Runtime/Styling/StyleFilterEngineWrite.cs
-77226595c553	Runtime/Styling/StyleVariantClass.cs,Runtime/Styling/VariantSignalSource.cs
 7804b3e11b18	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 78a3e04d06c8	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 7a8cc5c71981	Runtime/Reconciler/FiberEffects.cs,Runtime/Reconciler/FiberStrictMode.cs
@@ -170,6 +169,7 @@ b06a65f12e16	Runtime/Hooks/AnimateSelector.cs,Runtime/Styling/StyleSheetClassRul
 b0d5136bbfc6	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs
 b10b145664ae	Runtime/Styling/StyleDivideManipulator.cs,Runtime/Styling/StyleGapManipulator.cs,Runtime/Styling/StyleGridManipulator.cs
 b4ea0c6ca69d	Runtime/Styling/StyleStructuralVariantClass.cs,Runtime/Styling/StyleVariantClass.cs
+b5271f4503b1	Runtime/Hooks/UseFrameDispatcher.cs,Runtime/Styling/ElementInteractions.cs
 b7d1b2a93e98	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Editor/PlayerBuild/BundledStyleSheetBuildInclusion.cs
 b8fec61b1274	Runtime/Styling/StyleDivideManipulator.cs,Runtime/Styling/StyleGapManipulator.cs
 b96e63847524	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Editor/PlayerBuild/BundledStyleSheetBuildInclusion.cs
@@ -235,7 +235,7 @@ f0a87ee8b9fb	Runtime/Component/DndContextHost.cs,Runtime/Component/SortableHosts
 f35f7b8ee04b	Runtime/Reconciler/FiberZLayerCoordinator.cs,Runtime/Reconciler/SharedRowContainers.cs,Runtime/Styling/PointerEventsScope.cs
 f38f7447e3ee	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Editor/PlayerBuild/BundledStyleSheetBuildInclusion.cs
 f48d56596fb3	Runtime/Styling/StyleGapManipulator.cs,Runtime/Styling/StyleGridManipulator.cs
-f7415857392d	Runtime/Hooks/UseFrameDispatcher.cs,Runtime/Styling/OutlineHosting.cs,Runtime/Styling/RingOverlay.cs
+f7415857392d	Runtime/Hooks/UseFrameDispatcher.cs,Runtime/Styling/ElementInteractions.cs,Runtime/Styling/OutlineHosting.cs,Runtime/Styling/RingOverlay.cs
 f7bf7010547c	Editor/PlayerBuild/BundledShaderBuildInclusion.cs,Editor/PlayerBuild/BundledStyleSheetBuildInclusion.cs
 f8e5df703fca	Runtime/Reconciler/AnchoredDriver.cs,Runtime/Styling/StyleAnimationScheduler.cs
 fa1504ac57c7	Runtime/Styling/BezierTweenDriver.cs,Runtime/Styling/MotionSpringDriver.cs

@@ -270,16 +270,16 @@ namespace Velvet
     }
 
     // Settles the press-derived styling state after the session swallowed the real PointerUp
-    // (StopImmediatePropagation runs before the bubble-phase signal callbacks, and captured delivery
-    // hides it from every other element entirely): every manipulator holding an ElementLocalVariantSignals
+    // (captured delivery hides it from every other element): every manipulator holding an ElementLocalVariantSignals
     // on an element of the press chain — the elements the press's own PointerDown reached, so the ones
     // whose whileTap / active: (and stacked forms) it may have lit — is told to observe a synthetic
     // release. The chain is the session's press-time list rather than a walk from the press target: a
     // descendant unmounted mid-drag no longer has the source above it.
     internal static class DndPressVariantSettler
     {
-        public static void Settle(System.Collections.Generic.List<VisualElement> pressChain, ReconcilerContext ctx)
+        public static void Settle(System.Collections.Generic.List<VisualElement> pressChain, int pointerId, ReconcilerContext ctx)
         {
+            ElementInteractions.EndPress(pointerId);
             foreach (var element in pressChain)
             {
                 SettleOn(element, ctx);
