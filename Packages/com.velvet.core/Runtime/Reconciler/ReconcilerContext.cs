@@ -1,6 +1,8 @@
 #nullable enable
 using System.Collections.Generic;
 using UnityEngine.UIElements;
+using StatesOfNode = System.Runtime.CompilerServices.ConditionalWeakTable<
+    Velvet.ReconcilerContext.PresenceBoundaryState, Velvet.AnimatePresenceNode>;
 
 namespace Velvet
 {
@@ -3671,16 +3673,28 @@ namespace Velvet
                 {
                     _node = value;
                     if (value == null) return;
-                    var states = s_expandedFrom.GetOrCreateValue(value);
-                    if (!states.TryGetValue(this, out _)) states.Add(this, value);
+                    if (!s_expandedFrom.TryGetValue(value, out var known)) s_expandedFrom.Add(value, this);
+                    else if (!ReferenceEquals(known, this)) AddPlace(value, known);
                 }
+            }
+
+            private void AddPlace(AnimatePresenceNode node, object known)
+            {
+                if (known is not StatesOfNode states)
+                {
+                    states = new StatesOfNode();
+                    states.Add((PresenceBoundaryState)known, node);
+                    s_expandedFrom.Remove(node);
+                    s_expandedFrom.Add(node, states);
+                }
+                if (!states.TryGetValue(this, out _)) states.Add(this, node);
             }
 
             private AnimatePresenceNode? _node;
 
-            // The states each node was expanded into. Weak on the states too, since a hoisted node outlives them.
-            private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AnimatePresenceNode,
-                System.Runtime.CompilerServices.ConditionalWeakTable<PresenceBoundaryState, AnimatePresenceNode>>
+            // The state each node was expanded into, or a StatesOfNode once it was expanded into another, so that a node at one
+            // place costs no table. That table is weak on the states, which a hoisted node outlives.
+            private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AnimatePresenceNode, object>
                 s_expandedFrom = new();
 
             // Whether an expansion of node wrote this state, a later one from another node included: an aborted pass
@@ -3688,8 +3702,9 @@ namespace Velvet
             internal bool WasExpandedFrom(AnimatePresenceNode node)
             {
                 if (_node == null) return false;
-                if (!s_expandedFrom.TryGetValue(node, out var states)) return false;
-                return states.TryGetValue(this, out _);
+                if (!s_expandedFrom.TryGetValue(node, out var known)) return false;
+                return known is StatesOfNode states
+                    ? states.TryGetValue(this, out _) : ReferenceEquals(known, this);
             }
 
             // Keys present at the first render under initial: false and not removed since (see LiveEntrySite).
