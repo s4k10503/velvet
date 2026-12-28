@@ -1754,7 +1754,8 @@ namespace Velvet
             return unit;
         }
 
-        private static int OldFirstRowOf(InlineWalk walk, ComponentFiber fiber) => fiber.MountSlotStart - walk.Commit.SlotStart;
+        private static int OldFirstRowOf(InlineWalk walk, ComponentFiber fiber)
+            => walk.Commit is { } commit ? fiber.MountSlotStart - commit.SlotStart : -1;
 
         private void CloseUnit(InlineWalk walk, PlacementUnit? unit)
         {
