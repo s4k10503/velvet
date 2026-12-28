@@ -3246,30 +3246,45 @@ namespace Velvet
             _ctx.ThemedClasses.Remove(element);
         }
 
-        // Brings element from the scope its class list was last written under to the one the mount reads now. The classes
-        // whose meaning moved leave under the scope that gave them it, which alone knows what they wrote, and the list
-        // the new scope decides is written over what is left.
-        internal void FollowTheme(VisualElement element)
+        // Brings element from the scope from to the one the mount reads now: its own class list and the pose a play shows on it.
+        internal void FollowTheme(VisualElement element, StyleThemeTokens.Scope from)
         {
+            if (_ctx.ThemeScope is not { } now)
+            {
+                return;
+            }
             // An earlier element's passes can have dropped this one's record.
-            if (!_ctx.ThemedClasses.TryGetValue(element, out var before) || _ctx.ThemeScope is not { } now)
+            var tracked = _ctx.ThemedClasses.TryGetValue(element, out var before);
+            if (tracked && ReferenceEquals(before.Scope, now))
             {
                 return;
             }
-            if (ReferenceEquals(before.Scope, now))
+            if (!from.DecidesClasses && !now.DecidesClasses)
             {
-                return;
-            }
-            if (!before.Scope.DecidesClasses && !now.DecidesClasses)
-            {
-                _ctx.ThemedClasses[element] = new StyleThemeTokens.ThemedClassList(before.Declared, before.Written, now);
+                if (tracked) _ctx.ThemedClasses[element] = new StyleThemeTokens.ThemedClassList(before.Declared, before.Written, now);
                 return;
             }
             using var batch = StyleTransitionBehavior.Batch();
             using var themeScope = StyleThemeTokens.Use(_ctx, element);
-            var declared = _ctx.MotionNodes.TryGetValue(element, out var motion)
-                ? MotionClassesUnder(element, motion, before)
-                : before.Declared;
+            var motion = _ctx.MotionNodes.GetValueOrDefault(element);
+            if (!tracked && motion != null)
+            {
+                using var earlier = StyleThemeTokens.Under(from, _ctx, element);
+                var list = MotionClassesNow(element, motion);
+                before = new StyleThemeTokens.ThemedClassList(list, AsWritten(element, list), from);
+            }
+            _ctx.StyleAnimationScheduler.FollowTheme(element, from, () =>
+            {
+                if (tracked || motion != null) RewriteUnder(now, element, motion, before);
+            });
+        }
+
+        // The classes whose meaning moved leave under the scope that gave them it, which alone knows what they wrote, and the
+        // list the new scope decides is written over what is left.
+        private void RewriteUnder(StyleThemeTokens.Scope now, VisualElement element, MotionNode? motion,
+            StyleThemeTokens.ThemedClassList before)
+        {
+            var declared = motion != null ? MotionClassesUnder(element, motion, before) : before.Declared;
             var written = AsWritten(element, declared);
             var kept = StyleThemeClass.KeptAcross(before.Written, written, before.Scope, now);
             if (!ReferenceEquals(kept, before.Written))
@@ -3290,30 +3305,73 @@ namespace Velvet
             }
         }
 
-        // The class list a Motion's node gives under the mount's new scope, and its record of the pose. The list it was
-        // last written with where the pose at rest is not the one its label names, as while it leaves or a swap is pending.
+        // The class list a Motion's node gives under the mount's new scope, with its record of the pose it rests at and of what
+        // its play holds or leaves inline. The list it was last written with where the pose at rest is not the one its label
+        // names and no play tells the two apart, or where a swap interrupted ahead of its time is still held.
         private string[] MotionClassesUnder(VisualElement element, MotionNode node,
             in StyleThemeTokens.ThemedClassList before)
         {
+            var poses = _ctx.StyleAnimationScheduler.PosesOf(element);
+            if (poses == null && _ctx.MotionHeldInline.ContainsKey(element))
+            {
+                return before.Written;
+            }
             var label = _ctx.MotionChildLabel.TryGetValue(element, out var active) ? active : node.Initial;
-            bool atRest;
+            bool named;
             MotionAppliedClassSet resting;
             using (StyleThemeTokens.Under(before.Scope, _ctx, element))
             {
                 resting = RestingClassSet(element, node.ClassNames);
-                atRest = !_ctx.MotionHeldInline.ContainsKey(element)
-                    && SequenceEqual(MotionVariantResolver.ResolveAppliedAt(node, label, out _, out _), resting.Merged);
+                named = SequenceEqual(MotionVariantResolver.ResolveAppliedAt(node, label, out _, out _), resting.Merged);
             }
-            if (!atRest)
+            if (named)
+            {
+                var applied = MotionVariantResolver.ResolveAppliedAt(node, label, out var variantClasses, out _);
+                resting = new MotionAppliedClassSet(applied, variantClasses, resting.Carried);
+                if (variantClasses.Length > 0)
+                {
+                    _ctx.MotionAppliedClasses[element] = resting;
+                }
+            }
+            else if (poses == null)
             {
                 return before.Written;
             }
-            var applied = MotionVariantResolver.ResolveAppliedAt(node, label, out var variantClasses, out _);
-            if (variantClasses.Length > 0)
+            if (poses is { } play) HoldUnder(element, node.ClassNames, resting, play);
+            return MotionClassesNow(element, node);
+        }
+
+        // Has a play write or keep back inline what its poses resolve to under the scope in progress: a class can be inline in
+        // one scope and a sheet's in the other.
+        private void HoldUnder(VisualElement element, string[]? baseClasses, MotionAppliedClassSet resting,
+            (string[] From, string[] To, bool ShowsFrom, bool IsExit) play)
+        {
+            if (play.ShowsFrom)
             {
-                _ctx.MotionAppliedClasses[element] = new MotionAppliedClassSet(applied, variantClasses, resting.Carried);
+                _ctx.MotionHeldInline.Remove(element);
+                _ctx.StyleAnimationScheduler.SwapWith(element, play.IsExit ? PlanInlineExit(element, baseClasses, play.To)
+                    : TryHoldInline(element, baseClasses, play.From, resting)?.Release);
             }
-            return applied;
+            else if (play.IsExit)
+            {
+                var exitTokens = CollectInlineResolved(play.To);
+                if (SameTokens(exitTokens, CollectInlineResolved(resting.VariantClasses))) _ctx.MotionInlineExits.Remove(element);
+                else _ctx.MotionInlineExits[element] = exitTokens;
+            }
+        }
+
+        // The class list a Motion's element has been written with: its resting one, or that with what a hold or an exit shows in
+        // place of the resting pose's inline values.
+        private string[] MotionClassesNow(VisualElement element, MotionNode node)
+        {
+            if (_ctx.MotionHeldInline.TryGetValue(element, out var hold))
+            {
+                return hold.Applied;
+            }
+            var resting = RestingClassSet(element, node.ClassNames);
+            return _ctx.MotionInlineExits.TryGetValue(element, out var exitTokens)
+                ? WithExitTokens(node.ClassNames, resting, exitTokens)
+                : resting.Merged;
         }
 
         // Applies the className-driven variant manipulators (pseudo-class hover:/focus:/

@@ -2117,10 +2117,14 @@ namespace Velvet.Tests
 
         // The child under a play that waits half a second, from a pose naming one class to one naming the other.
         private VisualElement Waiting(Play play, TransitionType type, string from, string to)
+            => Waiting(play, Driven(type), from, to, Exit(type));
+
+        private VisualElement Waiting(Play play, StyleTransitionConfig transition, string from, string to,
+            StyleTransitionConfig exit = null)
         {
-            s_transition = Driven(type);
+            s_transition = transition;
             (from, to) = ("opacity-0 " + from, "opacity-100 " + to);
-            s_poses = play == Play.Exit ? Poses(from, from, to, Exit(type)) : Poses(from, to, "");
+            s_poses = play == Play.Exit ? Poses(from, from, to, exit ?? transition) : Poses(from, to, "");
             Mount(play == Play.LabelChange ? Labelled : Toggler);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
@@ -2504,6 +2508,133 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Second.resolvedStyle.transformOrigin.x, Is.EqualTo(100f).Within(0.01f));
+        }
+
+        public enum Theme { Comes, Goes }
+
+        // border-2 is a width until a sheet declares the colour 2.
+        private static string Border(VisualElement element)
+            => element.resolvedStyle.borderLeftWidth + (Redness(element) > 0.9f ? " red" : Redness(element) < 0.1f ? " plain" : " between");
+
+        private static float Redness(VisualElement element)
+            => element.resolvedStyle.borderLeftColor.r - element.resolvedStyle.borderLeftColor.g;
+
+        private static string BorderUnder(Theme change) => change == Theme.Comes ? "0 red" : "2 plain";
+
+        // The child under a play from one pose to another whose theme changes ms into it, half a second of which is its delay.
+        private VisualElement Rethemed(Play play, TransitionType type, Theme change, string from, string to, long ms)
+            => Rethemed(change, () => Waiting(play, Exit(type), from, to), ms);
+
+        private VisualElement Rethemed(Theme change, Func<VisualElement> waiting, long ms, string token = "2")
+        {
+            AttachSheet(":root { --color-" + token + ": #ff0000; }");
+            if (change == Theme.Comes) Panel.visualTree.styleSheets.Remove(_applicationSheet);
+            var element = waiting();
+            if (ms > 100) Frame(ms - 100);
+            if (change == Theme.Comes) Panel.visualTree.styleSheets.Add(_applicationSheet);
+            else Panel.visualTree.styleSheets.Remove(_applicationSheet);
+            ForcePanelUpdate(Panel);
+            Frame(110);
+            Frame(FrameMs);
+            return element;
+        }
+
+        [Test]
+        public void Given_APoseWithAThemedClass_When_TheThemeChangesOnTheWayToIt_Then_TheChildRestsAtTheClasssNewMeaning(
+            [Values(Play.Enter, Play.LabelChange)] Play play,
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values] Theme change, [Values(100, 800)] int ms)
+        {
+            // Arrange
+            var element = Rethemed(play, type, change, "", "border-2", ms);
+
+            // Act
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo(BorderUnder(change)));
+        }
+
+        [Test]
+        public void Given_APoseWithAThemedClass_When_TheThemeChangesOnTheWayFromIt_Then_NeitherMeaningIsLeft(
+            [Values(Play.Enter, Play.LabelChange)] Play play,
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values] Theme change, [Values(100, 800)] int ms)
+        {
+            // Arrange
+            var element = Rethemed(play, type, change, "border-2", "", ms);
+
+            // Act
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo("0 plain"));
+        }
+
+        // A driver holds what it moves where the play started, beside what the class writes from now on.
+        [Test]
+        public void Given_APoseWithAThemedClass_When_TheThemeChangesWhileAPlayFromItWaits_Then_TheChildShowsTheNewMeaning(
+            [Values] Play play, [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values] Theme change)
+        {
+            // Act
+            var element = Rethemed(play, type, change, "border-2", "", 100);
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo(type == TransitionType.Tween ? BorderUnder(change) : "2 red"));
+        }
+
+        [Test]
+        public void Given_APresetWithAThemedClass_When_TheThemeChangesWhileItsEnterWaits_Then_TheChildShowsTheNewMeaning(
+            [Values] Theme change)
+        {
+            // Arrange
+            s_transition = new StyleTransitionConfig
+            {
+                DurationSec = 1f, Easing = EasingMode.Linear, EnterFromClass = "opacity-0 border-2", EnterToClass = "opacity-100",
+            };
+
+            // Act
+            var element = Rethemed(change, () =>
+            {
+                Mount(Toggler);
+                ForcePanelUpdate(Panel);
+                Frame(100);
+                return Second;
+            }, 100);
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo(BorderUnder(change)));
+        }
+
+        // text-center is a keyword, which a play sets ahead of its delay, until a sheet declares the colour center.
+        [Test]
+        public void Given_AKeywordSetAheadOfTheDelay_When_AThemeMakesItAColour_Then_ItsAlignmentIsGone([Values] Play play)
+        {
+            // Act
+            var element = Rethemed(Theme.Comes, () => Waiting(play, Exit(TransitionType.Tween), "", "text-center"), 100, "center");
+
+            // Assert
+            Assert.That(element.resolvedStyle.unityTextAlign, Is.EqualTo(UnityEngine.TextAnchor.UpperLeft));
+        }
+
+        // A driver goes on to a colour it was already moving to.
+        [Test]
+        public void Given_AnExitPoseWithAThemedClass_When_TheThemeChangesOnTheWayToIt_Then_TheChildLeavesInTheNewColour(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values] Theme change, [Values(100, 800)] int ms)
+        {
+            // Arrange
+            var element = Rethemed(Play.Exit, type, change, "", "border-2", ms);
+
+            // Act
+            Frame(1350 - ms);
+
+            // Assert
+            Assert.That(Redness(element),
+                change == Theme.Comes || type != TransitionType.Tween ? Is.GreaterThan(0.3f) : Is.LessThan(0.3f));
         }
 
         private static IDisposable DarkScope()
