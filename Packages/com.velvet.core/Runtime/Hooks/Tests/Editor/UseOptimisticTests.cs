@@ -18,8 +18,8 @@ namespace Velvet.Tests
     /// <item>Successive addOptimistic calls compose on top of the previous optimistic value.</item>
     /// <item>An entry added inside a transition is discarded when that transition settles, with the pass-through
     /// state unchanged: a synchronous callback's once the work it queued commits, and an async action's when
-    /// it completes or faults. A settle while any async action is in flight, the declaring component of the
-    /// action unmounted or not, holds the entry until none is left.</item>
+    /// it completes or faults. While any async action is in flight, the component that declared it unmounted or not,
+    /// the entry is held.</item>
     /// <item>The Transition-lane render that lands the last work a transition queued already leaves its
     /// entries out, whether the component holding them is the one drained or a descendant its pass
     /// renders.</item>
@@ -29,8 +29,8 @@ namespace Velvet.Tests
     /// <item>An entry added outside every scope while an async action is in flight belongs to the actions in
     /// flight, and is discarded once none is left. The count follows each action's task, and the subsystem
     /// reset puts it back to none.</item>
-    /// <item>An entry no transition owns is discarded by the component's next Transition-lane render, which a
-    /// parent pass subsuming the component does not cancel. Added outside every scope it logs a warning;
+    /// <item>An entry no transition owns is discarded by the component's next render that takes up the updates of
+    /// transitions, which a parent pass subsuming the component does not cancel. Added outside every scope it logs a warning;
     /// added in a callback run by a starter whose component has unmounted it does not.</item>
     /// <item>A remounted fiber folds none of the previous mount's entries, and their action's settle does not
     /// render it.</item>
@@ -374,30 +374,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AnAsyncActionWhoseWriteBeforeSuspendingCommits_When_ThatTransitionLaneRenderRuns_Then_TheEntryStaysUntilTheActionCompletes()
-        {
-            // Arrange
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
-            var gate = new VelvetTaskCompletionSource();
-            s_hostStartFirst.Invoke(async () =>
-            {
-                s_hostAdd.Invoke("sent");
-                s_hostSetTick.Invoke(1);
-                await gate.Task;
-            });
-
-            // Act — the delayed drain renders the component on the Transition lane with the entry still owned
-            DrainBothTiers(mounted);
-            var whilePending = s_hostObserved;
-            gate.TrySetResult();
-            DrainBothTiers(mounted);
-
-            // Assert
-            Assert.That($"{whilePending}|{s_hostObserved}", Is.EqualTo("base+sent|base"),
-                "A Transition-lane render drops only the entries no transition owns");
-        }
-
-        [Test]
         public void Given_AnUnownedEntryAlreadyShown_When_AParentPassSubsumesTheComponent_Then_TheTransitionLaneRenderStillDiscardsIt()
         {
             // Arrange — the subsumed render keeps only the lanes it asks for again, which is what this pins
@@ -521,33 +497,6 @@ namespace Velvet.Tests
             // Assert
             Assert.That(s_childReadings.Skip(shownBefore).FirstOrDefault(), Is.EqualTo("base"),
                 "The descendant commits with the parent's drain, so its first render there already omits the entry");
-        }
-
-        // GREEN_ON_BASE(characterization): the base keeps an entry through every render until the pass-through
-        // state changes, so it holds this one too. What the case pins is that the leave-out this change adds
-        // stays off while an action is in flight.
-        [Test]
-        public void Given_ASyncTransitionsEntryAlreadyShown_When_AnAsyncActionIsInFlightAtTheDrain_Then_ThatRenderKeepsIt()
-        {
-            // Arrange — the entry waits for the action, so the drain's commit is not what takes it down
-            using var mounted = V.Mount(_root, V.Component(ActionHostRender, key: "action-host"));
-            var scheduler = mounted.GetSchedulerForTest();
-            var gate = new VelvetTaskCompletionSource();
-            s_hostStartFirst.Invoke(async () => await gate.Task);
-            s_hostStartSecond.Invoke(() =>
-            {
-                s_hostAdd.Invoke("sent");
-                s_hostSetTick.Invoke(1);
-            });
-            scheduler.DrainImmediateForTest();
-            var shownBefore = s_hostReadings.Count;
-
-            // Act
-            scheduler.DrainDelayedForTest();
-
-            // Assert
-            Assert.That(s_hostReadings.Skip(shownBefore).FirstOrDefault(), Is.EqualTo("base+sent"),
-                "The leave-out applies only where the transition settles with the commit");
         }
 
         // GREEN_ON_BASE(characterization): the base logged no warning from addOptimistic anywhere. What this

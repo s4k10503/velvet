@@ -344,6 +344,7 @@ namespace Velvet
             fiber.Reconciler?.Context.BatchScheduler.Remove(fiber);
             // For components whose LaneState has not been allocated (Lane never used), do not call Clear() to
             // preserve zero-allocation.
+            FiberWorkLoop.ForgetWaitForActions(fiber);
             fiber.Lanes?.Clear();
             // The lane queue cleared above is where another component's transition was waiting for its work
             // to commit, so the slots enrolled here settle now: nothing is left to commit it.

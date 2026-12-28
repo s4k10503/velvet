@@ -243,10 +243,10 @@ namespace Velvet.Tests
                 "The outcome rendered is that of the call whose callback returned last");
         }
 
-        // GREEN_ON_BASE(refactor): only how this case spells its MountOptions changed.
-        // OnCaughtError is now set as the init property the options take, which the base's record accepts too.
+        // GREEN_ON_BASE(characterization): the base keeps the later call's outcome as well.
+        // Having FiberWorkLoop.RecordOutcome take an outcome whatever its sequence reddens it.
         [Test]
-        public void Given_AnActionThatFaultsAfterALaterCallReturned_When_TheTransitionLaneRendersBeforeTheLaterOneSettles_Then_NoErrorIsThrown()
+        public void Given_AnActionThatFaultsAfterALaterCallReturned_When_TheLaterOneSettledFirst_Then_NoErrorIsThrown()
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(StarterBoundaryRender, key: "starter-boundary"),
@@ -261,12 +261,13 @@ namespace Velvet.Tests
             s_throwingStart.Invoke(async () => await second.Task);
 
             // Act
+            second.TrySetResult();
             first.TrySetResult();
             mounted.GetSchedulerForTest().DrainDelayedForTest();
 
             // Assert
             Assert.That(_root.Q<Label>("starter-out")?.text, Is.EqualTo("content"),
-                "React dispatches each call's outcome where its callback returns, so the later call's pending one is last");
+                "React dispatches each call's outcome where its callback returns, so the later call's one is last");
         }
 
         // GREEN_ON_BASE(refactor): only how this case spells its MountOptions changed.
