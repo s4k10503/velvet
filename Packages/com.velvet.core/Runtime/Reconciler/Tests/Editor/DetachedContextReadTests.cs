@@ -353,14 +353,14 @@ namespace Velvet.Tests
         [Test]
         public void Given_OneDeclarerNodePlacedUnderTwoProviders_When_TheSecondProviderChangesAndItsPortalChildRendersAlone_Then_ItReadsTheNewValue()
         {
-            // Arrange — the second declarer's Portal mounts last, so its child is the last reader rendered.
+            // Arrange
             using var mounted = V.Mount(_root, V.Component(OuterOverSharedNodeRender, SharedNode.Declarer, key: "root"));
             s_setSecondValue.Invoke("b2");
             mounted.FlushStateForTest();
             s_lastReading = null;
 
-            // Act
-            s_setLastReader.Invoke(1);
+            // Act — by mount order, in which the second declarer's Portal comes last.
+            s_readerSetters[1].Invoke(1);
             mounted.FlushStateForTest();
 
             // Assert — null where the child did not render.

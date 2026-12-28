@@ -3431,14 +3431,14 @@ namespace Velvet
             return null;
         }
 
-        // The state of the presence node was last expanded into, of the ones container is inside.
+        // The state of the presence node was expanded into, of the ones container is inside.
         internal PresenceBoundaryState? PresenceShownOnSpine(
             ComponentFiber boundary, VisualElement? container, long presenceKey, AnimatePresenceNode node)
         {
             for (var current = container; current != null; current = ChildListWrites.ParentOf(current))
             {
                 if (PresenceStates.TryGetValue((boundary, current, presenceKey), out var state)
-                    && ReferenceEquals(state.Node, node))
+                    && state.WasExpandedFrom(node))
                 {
                     return state;
                 }
@@ -3664,7 +3664,33 @@ namespace Velvet
             public readonly List<(string key, VNode node)> Committed = new();
 
             // The node whose expansion last wrote Committed; null once the state is retired.
-            public AnimatePresenceNode? Node;
+            public AnimatePresenceNode? Node
+            {
+                get => _node;
+                set
+                {
+                    _node = value;
+                    if (value == null) return;
+                    var states = s_expandedFrom.GetOrCreateValue(value);
+                    if (!states.TryGetValue(this, out _)) states.Add(this, value);
+                }
+            }
+
+            private AnimatePresenceNode? _node;
+
+            // The states each node was expanded into. Weak on the states too, since a hoisted node outlives them.
+            private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AnimatePresenceNode,
+                System.Runtime.CompilerServices.ConditionalWeakTable<PresenceBoundaryState, AnimatePresenceNode>>
+                s_expandedFrom = new();
+
+            // Whether an expansion of node wrote this state, a later one from another node included: an aborted pass
+            // leaves the state with its own node and the committed tree with the one before.
+            internal bool WasExpandedFrom(AnimatePresenceNode node)
+            {
+                if (_node == null) return false;
+                if (!s_expandedFrom.TryGetValue(node, out var states)) return false;
+                return states.TryGetValue(this, out _);
+            }
 
             // Keys present at the first render under initial: false and not removed since (see LiveEntrySite).
             public readonly HashSet<string> InitialBlocked = new();
@@ -3744,7 +3770,7 @@ namespace Velvet
                 };
                 var roots = new List<(List<VisualElement> Live, VisualElement[] Before)>(ChildRoots.Count);
                 foreach (var list in ChildRoots.Values) roots.Add((list, list.ToArray()));
-                var (node, enclosing, enclosingKey, propagate) = (Node, Enclosing, EnclosingKey, Propagate);
+                var (node, enclosing, enclosingKey, propagate) = (_node, Enclosing, EnclosingKey, Propagate);
                 var (exited, registration, portal) = (ExitedForEnclosing, Registration, OwningPortalPlaceholder);
                 return () =>
                 {
@@ -3756,7 +3782,7 @@ namespace Velvet
                         live.Clear();
                         live.AddRange(before);
                     }
-                    (Node, Enclosing, EnclosingKey, Propagate) = (node, enclosing, enclosingKey, propagate);
+                    (_node, Enclosing, EnclosingKey, Propagate) = (node, enclosing, enclosingKey, propagate);
                     (ExitedForEnclosing, Registration, OwningPortalPlaceholder) = (exited, registration, portal);
                     DeferredCompletions = null;
                 };
