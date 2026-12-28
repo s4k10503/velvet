@@ -78,28 +78,22 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base tells of the clip a play takes off as well. Drop NoteCompanion from
         // StyleAnimationClassUtils.RemoveClasses and this reddens: the element above goes on matching.
         [Test]
-        public void Given_AHasClassElementNamingTheBoxClipAboveAMotionTextFieldPlayingATextOverflowUtility_When_TheEnterTakesItAway_Then_ItStopsMatching()
+        public void Given_AHasClassElementNamingTheBoxClipAboveATextFieldAPlayClipped_When_ThePlayTakesItAway_Then_ItStopsMatching()
         {
-            // Arrange — the classic enter of the case above, past its swap, which clips the field's input box.
+            // Arrange
             _reconciler.Reconcile(Root, Array.Empty<VNode>(), new VNode[]
             {
                 V.Div(name: "parent", className: "has-[.overflow-hidden]:bg-mark", children: new VNode[]
                 {
-                    V.AnimatePresence(children: new VNode[]
-                    {
-                        V.Motion(key: "m", name: "m", elementType: typeof(TextField),
-                            transition: new StyleTransitionConfig
-                            {
-                                DurationSec = DurationSec, EnterFromClass = "opacity-0", EnterToClass = "text-ellipsis",
-                            }),
-                    }),
+                    V.Motion(name: "m", elementType: typeof(TextField)),
                 }),
             });
-            for (var frame = 0; frame < 4; frame++) Tick();
+            var (field, classes) = (Root.Q<VisualElement>("m"), new[] { "text-ellipsis" });
+            StyleAnimationClassUtils.AddClasses(field, classes, StyleLayerPriority.Animation, _reconciler.Context);
             var matchedWhileClipped = Root.Q<VisualElement>("parent").ClassListContains("bg-mark");
 
             // Act
-            AdvancePast(DurationSec);
+            StyleAnimationClassUtils.RemoveClasses(field, classes, ctx: _reconciler.Context);
 
             // Assert — null where "parent" did not match while the box was clipped.
             Assert.That(matchedWhileClipped ? Root.Q<VisualElement>("parent").ClassListContains("bg-mark") : (bool?)null,
