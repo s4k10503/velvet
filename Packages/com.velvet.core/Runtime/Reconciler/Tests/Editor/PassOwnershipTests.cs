@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 
@@ -250,6 +251,117 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(rendered, Is.EqualTo(1));
+        }
+
+        private static StateUpdater<string> s_setRows;
+
+        [Component(Compiler = false)]
+        private static VNode PortalOfRows(VisualElement target)
+        {
+            var (rows, setRows) = Hooks.UseState("qrs");
+            s_setRows = setRows;
+            return V.Portal(target, Named(rows), key: "p");
+        }
+
+        private static VNode[] Named(string names)
+            => names.Select(name => (VNode)V.Div(name: name.ToString(), key: name.ToString())).ToArray();
+
+        // The rows of another root's Portal, once the walk that put a row ahead of them in the target has asked that root to
+        // render them as rows.
+        private string OtherRootsRowsAfter(string rows)
+        {
+            var parent = new VisualElement();
+            var target = new VisualElement();
+            var before = new VNode[] { V.Portal(target, Named("a"), key: "ahead") };
+            _first.Reconcile(parent, Array.Empty<VNode>(), before);
+            using var other = V.Mount(new VisualElement(), V.Component(PortalOfRows, target));
+            var scheduler = other.Root.Reconciler!.Context.BatchScheduler;
+            var asks = V.ScrollView(key: "asks", onCreated: _ =>
+            {
+                s_setRows.Invoke(rows);
+                scheduler.FlushImmediate();
+            });
+            _first.Reconcile(parent, before, new VNode[] { V.Portal(target, Named("ab").Append(asks).ToArray(), key: "ahead") });
+            return string.Concat(target.Children().Select(row => row.name).Where(name => name is "q" or "r" or "s"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base holds the other root's flush until the pass has ended as well. Having
+        // FiberBatchScheduler.FlushImmediate run where an entry is on the stack reddens it.
+        [Test]
+        public void Given_AWalkPuttingARowIntoAContainer_When_AnotherRootRemovesARowFromItInTheWalk_Then_TheRowRemovedIsTheOneNamed()
+        {
+            // Act
+            var rows = OtherRootsRowsAfter("qs");
+
+            // Assert
+            Assert.That(rows, Is.EqualTo("qs"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base holds this flush as well. Having FiberBatchScheduler.FlushImmediate run
+        // where an entry is on the stack reddens it.
+        [Test]
+        public void Given_AWalkPuttingARowIntoAContainer_When_AnotherRootMovesARowOfItInTheWalk_Then_TheRowsStandInTheOrderDeclared()
+        {
+            // Act
+            var rows = OtherRootsRowsAfter("sqr");
+
+            // Assert
+            Assert.That(rows, Is.EqualTo("sqr"));
+        }
+
+        private static Action s_flush;
+
+        [Component(Compiler = false)]
+        private static VNode FlushesAsARefIsCleanedUp()
+        {
+            var (count, setCount) = Hooks.UseState(0);
+            s_setCounted = setCount;
+            return V.Fragment(
+                V.Label(name: "count", key: "count", text: count.ToString()),
+                count > 0 ? null : V.Div(key: "gone", refCallback: _ => () =>
+                {
+                    setCount.Invoke(2);
+                    s_flush();
+                }));
+        }
+
+        // GREEN_ON_BASE(characterization): the base leaves this flush to the drain on the stack as well. Having
+        // FiberBatchScheduler.FlushImmediate run where an entry is on the stack reddens it.
+        [Test]
+        public void Given_ARefCleanupThatFlushesItsRootAsThePassApplies_When_TheDrainReturns_Then_WhatItWroteIsShown()
+        {
+            // Arrange
+            var root = new VisualElement();
+            using var mounted = V.Mount(root, V.Component(FlushesAsARefIsCleanedUp));
+            s_flush = mounted.Root.Reconciler!.Context.BatchScheduler.FlushImmediate;
+            s_setCounted.Invoke(1);
+
+            // Act
+            s_flush();
+
+            // Assert
+            Assert.That(root.Q<Label>("count").text, Is.EqualTo("2"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base holds this mount until the walk's entry has ended as well. Dropping the
+        // ResortLayers call in Reconciler.FinishPass reddens it.
+        [Test]
+        public void Given_AMountOfStackedRowsAskedForInsideAWalk_When_ThePassEnds_Then_TheyStandInTheOrderTheyStack()
+        {
+            // Arrange
+            var host = new VisualElement();
+            var tree = TreeAskingForHeldWork(_ => _mounted = V.Mount(host, V.Div(name: "parent", className: "relative", children: new VNode[]
+            {
+                V.Div(name: "high", className: "absolute z-20"),
+                V.Div(name: "low", className: "absolute z-10"),
+                V.Div(name: "after"),
+            })));
+
+            // Act
+            _first.Reconcile(new VisualElement(), Array.Empty<VNode>(), tree);
+
+            // Assert
+            Assert.That(string.Join(" ", host.Q("parent").Children().Select(row => row.name).Where(name => name != null && name.Length > 0)), Is.EqualTo("after low high"));
         }
 
         // GREEN_ON_BASE(characterization): the base writes at once outside a pass as well; the case pins that the

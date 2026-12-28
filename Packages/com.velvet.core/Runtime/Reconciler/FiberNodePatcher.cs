@@ -1895,6 +1895,7 @@ namespace Velvet
         {
             var enclosingPortal = _ctx.CurrentPortalPlaceholder;
             _ctx.CurrentPortalPlaceholder = placeholder;
+            var around = _ctx.Pass.EnterPortal(placeholder);
             var enclosingChildScope = _ctx.EnterPortalChildKeyScope(placeholder);
             var declaringFiber = CaptureDeclaringChildFibers(out var appendedFrom);
             var detachedHost = DetachedHost.OfPlaceholder(placeholder, declaringFiber);
@@ -1915,6 +1916,7 @@ namespace Velvet
                 _ctx.ComponentContextStack.ExitFrame(enclosingFrame);
                 _ctx.ExitPortalChildKeyScope(enclosingChildScope);
                 _ctx.CurrentPortalPlaceholder = enclosingPortal;
+                _ctx.Pass.Around = around;
                 if (_ctx.PortalState.ContainsKey(placeholder))
                 {
                     _ctx.PortalState[placeholder] = _ctx.PortalState[placeholder] with { SlotLength = LogicalChildSlots.Count(staging) };

@@ -499,6 +499,41 @@ namespace Velvet.Tests
             Assert.That((unresolved, raised, PaintOrder()), Is.EqualTo((false, "lit,inner", "inner,lit")));
         }
 
+        private static MountedTree s_mountedInside;
+
+        private static readonly System.Func<VisualElement, System.Action> s_mountsStackedInside = element =>
+        {
+            s_mountedInside = V.Mount(element, V.Fragment(
+                V.Div(name: "inner", className: "absolute z-(--z)"),
+                V.Div(name: "lit", className: "absolute z-10")));
+            return null;
+        };
+
+        [Component]
+        private static VNode RenderAroundAnotherRoot()
+        {
+            var (outer, setOuter) = Hooks.UseState(s_outer);
+            s_setOuter = setOuter;
+            return V.Div(name: "outer", className: outer, refCallback: s_mountsStackedInside);
+        }
+
+        [Test]
+        public void Given_AZIndexReadingADeclarationOfTheRootAroundItsOwn_When_TheDeclarationChanges_Then_TheElementRestacks()
+        {
+            // Arrange
+            s_outer = "[--z:5]";
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderAroundAnotherRoot));
+            using var inside = s_mountedInside;
+
+            // Act
+            s_setOuter.Invoke("[--z:20]");
+            _mounted.Root.Reconciler.Context.BatchScheduler.DrainImmediateForTest();
+            var order = PaintOrder();
+
+            // Assert
+            Assert.That(order, Is.EqualTo("lit,inner"));
+        }
+
         // holder around an outlined element, holder's class list s_inner, outer's replaced through s_setOuter.
         [Component]
         private static VNode RenderStackedOutline()
