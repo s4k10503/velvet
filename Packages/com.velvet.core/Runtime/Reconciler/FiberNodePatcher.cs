@@ -98,8 +98,7 @@ namespace Velvet
             internal string[] OldVariantClasses;
             internal string[] NewVariantClasses;
             internal StyleTransitionConfig? PlayedTransition;
-            internal OrchestrationSec ExtraDelaySec;
-            internal OrchestrationSec ClaimWaitSec;
+            internal OrchestrationStart ExtraDelay;
             internal MotionPlayback? Playback;
             internal MotionOrchestrationFrame? Ambient;
             internal MotionOrchestrationFrame? ChildOrchestration;
@@ -758,7 +757,7 @@ namespace Velvet
                 if (motion.PlayedTransition != null)
                 {
                     _ctx.StyleAnimationScheduler.LandNamedProperties(patch.Element, motion.OldVariantClasses,
-                        motion.NewVariantClasses, motion.PlayedTransition, motion.ExtraDelaySec);
+                        motion.NewVariantClasses, motion.PlayedTransition, motion.ExtraDelay);
                 }
                 var (syncOld, syncNew) = ResolveInlineHold(patch.Element, newMotion.ClassNames, motion);
                 PatchBaseElementWrites(patch.Element, oldMotion, newMotion, syncOld, syncNew);
@@ -812,8 +811,8 @@ namespace Velvet
                 };
                 PatchBaseElementPost(patch.Element, (MotionNode)patch.OldNode!, newMotion);
                 PatchMotionPostWrites(commit, (MotionNode)patch.OldNode!, newMotion,
-                    MotionOrchestrationWait.PlayStartSec(patch.Motion.ChildOrchestration,
-                        patch.Motion.ExtraDelaySec), wrapperPlaced: true);
+                    MotionOrchestrationWait.PlayStart(patch.Motion.ChildOrchestration, patch.Motion.ExtraDelay),
+                    wrapperPlaced: true);
                 _ctx.PendingSettles.Add(new ReconcilerContext.QueuedSettle(ResolveOuter(patch.Element), this,
                     RestingClassSet(patch.Element, newMotion.ClassNames).Merged, anchored, patch.Serial, patch.Element));
                 return;
@@ -922,12 +921,10 @@ namespace Velvet
             // claims from that same origin, not from render-commit time as if this node's swap were immediate.
             // Claimed before the class-driven sync, since whether an instant spring swap lands at once depends on
             // it (StyleTransitionConfig.SpringLandsAtOnceAfter).
-            var extraDelaySec = default(OrchestrationSec);
-            var claimWaitSec = default(OrchestrationSec);
+            var extraDelay = default(OrchestrationStart);
             if (MotionVariantResolver.IsVariantChild(newNode) && ambientOrchestration != null)
             {
-                extraDelaySec = ambientOrchestration.ClaimNextChildDelaySec();
-                claimWaitSec = ambientOrchestration.WaitSec;
+                extraDelay = ambientOrchestration.ClaimNextChildDelaySec();
             }
             // Decided before the class-driven sync rather than beside the play below, because a tween swap
             // changes what that sync may write (ResolveInlineHold), and a zero-duration one what the element's
@@ -944,7 +941,7 @@ namespace Velvet
             if (playedTransition != null && !patch.Staged)
             {
                 _ctx.StyleAnimationScheduler.LandNamedProperties(element, oldVariantClasses, newVariantClasses,
-                    playedTransition, extraDelaySec);
+                    playedTransition, extraDelay);
             }
             // Keep an entry only while a variant is applied; drop it when a variant→no-variant transition happens
             // (the diff above still uses the stored old classes to REMOVE the now-stale variant utilities).
@@ -989,15 +986,14 @@ namespace Velvet
             // (MotionSlotContext.CarriesTarget).
             var childOrchestration = childLabel != null
                 ? ResolveChildOrchestration(newNode, swapTransition, childLabelChanged, ambientOrchestration,
-                    extraDelaySec, oldVariantClasses, newVariantClasses, element, _ctx.StyleAnimationScheduler,
-                    claimWaitSec)
+                    extraDelay, oldVariantClasses, newVariantClasses, element, _ctx.StyleAnimationScheduler)
                 : null;
             patch.Motion = new MotionSelfPatch
             {
                 AppliedOld = appliedOld, AppliedNew = appliedNew,
                 OldVariantClasses = oldVariantClasses, NewVariantClasses = newVariantClasses,
                 PlayedTransition = playedTransition,
-                ExtraDelaySec = extraDelaySec, ClaimWaitSec = claimWaitSec, Playback = playback,
+                ExtraDelay = extraDelay, Playback = playback,
                 Ambient = ambientOrchestration, ChildOrchestration = childOrchestration,
                 ChildLabel = childLabel, InitialLabel = initialLabel,
             };
@@ -1008,30 +1004,40 @@ namespace Velvet
             PatchBaseElement(ref patch, oldNode, newNode, syncOld, syncNew);
         }
 
+        private void PlaySwap(VisualElement element, in MotionSelfPatch motion, Action? onSwap, OrchestrationStart start)
+            => _ctx.StyleAnimationScheduler.PlayVariantEnter(element, motion.OldVariantClasses, motion.NewVariantClasses,
+                motion.PlayedTransition!, onComplete: null, additionalDelaySec: start.SlotSec, onSwap: onSwap,
+                appliedClasses: motion.AppliedNew, playback: motion.Playback, waitSec: start.WaitSec, fromShown: true);
+
+        // Kept out of the caller, whose every call would otherwise build the closure.
+        private void PlaySwapOnceMeasured(VisualElement element, MotionSelfPatch motion, Action? onSwap,
+            OrchestrationStart start)
+            => MotionOrchestrationWait.PlayOnceMeasured(_ctx, element, start,
+                measured => PlaySwap(element, motion, onSwap, measured), fromShown: true);
+
         // An AfterChildren Motion starts its swap when the plays below it have ended, which the children's
         // patches have reported by now. The report reads those walk-time reports, so it runs in the walk even
         // where the second half's writes are recorded; it returns the delay the recorded play starts with.
-        private OrchestrationSec ReportMotionPlayEnd(in SelfPatch patch, MotionNode newNode)
+        private OrchestrationStart ReportMotionPlayEnd(in SelfPatch patch, MotionNode newNode)
         {
             var motion = patch.Motion;
-            var playDelaySec = MotionOrchestrationWait.PlayStartSec(motion.ChildOrchestration,
-                motion.ExtraDelaySec);
+            var start = MotionOrchestrationWait.PlayStart(motion.ChildOrchestration, motion.ExtraDelay);
             ReportPlayEnd(patch.Self, newNode, motion.Ambient, motion.ChildOrchestration, motion.PlayedTransition,
-                playDelaySec, motion.OldVariantClasses, motion.NewVariantClasses);
-            return playDelaySec;
+                start.Sec, motion.OldVariantClasses, motion.NewVariantClasses);
+            return start;
         }
 
         private void PatchMotionPost(in SelfPatch patch, MotionNode oldNode, MotionNode newNode)
         {
             PatchBaseElementPost(patch.Self, oldNode, newNode);
-            var playDelaySec = ReportMotionPlayEnd(patch, newNode);
-            PatchMotionPostWrites(patch, oldNode, newNode, playDelaySec, wrapperPlaced: false);
+            var start = ReportMotionPlayEnd(patch, newNode);
+            PatchMotionPostWrites(patch, oldNode, newNode, start, wrapperPlaced: false);
         }
 
         // The second half's writes to the element, run in the walk on the immediate path and where the pass
         // applies its recorded ops on the staged one (CommitPost), in the same order either way.
         private void PatchMotionPostWrites(in SelfPatch patch, MotionNode oldNode, MotionNode newNode,
-            float playDelaySec, bool wrapperPlaced)
+            OrchestrationStart start, bool wrapperPlaced)
         {
             var element = patch.Self;
             var motion = patch.Motion;
@@ -1040,7 +1046,7 @@ namespace Velvet
             var oldVariantClasses = motion.OldVariantClasses;
             var newVariantClasses = motion.NewVariantClasses;
             var playedTransition = motion.PlayedTransition;
-            float extraDelaySec = motion.ExtraDelaySec;
+            float extraDelaySec = motion.ExtraDelay;
 
             // Runtime variant swap: PatchBaseElement already synced the class list to the final resting
             // state (appliedNew) via a plain, instant diff, less the inline-resolved tokens ResolveInlineHold
@@ -1071,10 +1077,8 @@ namespace Velvet
                 {
                     // A label change leaves no hold but the one ResolveInlineHold made for this swap.
                     var onSwap = _ctx.MotionHeldInline.GetValueOrDefault(element)?.Release;
-                    _ctx.StyleAnimationScheduler.PlayVariantEnter(element, oldVariantClasses, newVariantClasses,
-                        playedTransition, onComplete: null, additionalDelaySec: playDelaySec, onSwap: onSwap,
-                        appliedClasses: appliedNew, playback: motion.Playback,
-                        waitSec: motion.ClaimWaitSec + playDelaySec - extraDelaySec, fromShown: true);
+                    if (start.WaitSec.IsKnown) PlaySwap(element, motion, onSwap, start);
+                    else PlaySwapOnceMeasured(element, motion, onSwap, start);
                 }
                 RemoveStaleInlineTokens(element, playedTransition, extraDelaySec, oldVariantClasses,
                     new MotionAppliedClassSet(appliedNew, newVariantClasses));
@@ -1226,7 +1230,7 @@ namespace Velvet
             }
 
             if (motion.PlayedTransition != null
-                && StyleAnimationScheduler.RunsOnSwap(motion.PlayedTransition, motion.ExtraDelaySec))
+                && StyleAnimationScheduler.RunsOnSwap(motion.PlayedTransition, motion.ExtraDelay))
             {
                 var created = TryHoldInline(element, baseClasses, oldVariantClasses,
                     new MotionAppliedClassSet(appliedNew, newVariantClasses));
@@ -1239,7 +1243,7 @@ namespace Velvet
 
             using var themeScope = StyleThemeTokens.Use(_ctx);
             kept.Applied = ComposeWithHeldTokens(baseClasses ?? Array.Empty<string>(), newVariantClasses,
-                kept.HeldTokens);
+                kept.HeldTokens, setsAtOnce: true);
             kept.Target = appliedNew;
             _ctx.MotionHeldInline[element] = kept;
             return (syncOld, kept.Applied);
@@ -1251,13 +1255,13 @@ namespace Velvet
             string[] fromVariantClasses, MotionAppliedClassSet target)
         {
             using var themeScope = StyleThemeTokens.Use(_ctx);
-            var heldTokens = CollectInlineResolved(fromVariantClasses);
-            if (SameTokens(heldTokens, CollectInlineResolved(target.VariantClasses)))
+            var heldTokens = Array.FindAll(CollectInlineResolved(fromVariantClasses), WaitsForSwap);
+            if (SameTokens(heldTokens, Array.FindAll(CollectInlineResolved(target.VariantClasses), WaitsForSwap)))
             {
                 return null;
             }
             var hold = new MotionHeldInline(heldTokens,
-                ComposeWithHeldTokens(baseClasses ?? Array.Empty<string>(), target.VariantClasses, heldTokens),
+                ComposeWithHeldTokens(baseClasses ?? Array.Empty<string>(), target.VariantClasses, heldTokens, setsAtOnce: true),
                 target.Merged);
             hold.Release = () =>
             {
@@ -1383,6 +1387,8 @@ namespace Velvet
             => TryGetInlineResolvedCore(cls, out var core, out _) || StyleThemeClass.IsRead(core)
                 || StyleThemeClass.IsClearedBundled(core);
 
+        private static bool WaitsForSwap(string cls) => !MotionAtOnce.Holds(LonghandsOf(new[] { cls }));
+
         private static bool SameTokens(string[] a, string[] b)
             => ContainsAll(a, b) && ContainsAll(b, a);
 
@@ -1403,20 +1409,21 @@ namespace Velvet
         }
 
         // The base classes, then the variant's classes other than its inline-resolved ones, then the held
-        // tokens: the variant tail stays last, where MotionVariantResolver.ResolveApplied puts it.
+        // tokens: the variant tail stays last, where MotionVariantResolver.ResolveApplied puts it. setsAtOnce: with the
+        // variant's inline-resolved ones a play sets as it starts (MotionAtOnce).
         //
         // A base spacing token a pose or a held token overrides stays out, as it does in
         // MotionVariantResolver.ResolveApplied, so a hold neither restores it under the held pose nor plays the
         // swap from it. Every hold composes here, which is the one place that has to say so.
         internal static string[] ComposeWithHeldTokens(string[] baseClasses, string[] variantClasses,
-            string[] heldTokens)
+            string[] heldTokens, bool setsAtOnce = false)
         {
             var composed = new List<string>();
             composed.AddRange(StyleSpacingPrecedence.WithoutOverriddenBase(StyleThemeTokens.Decide(baseClasses),
                 variantClasses, heldTokens));
             foreach (var cls in variantClasses)
             {
-                if (!IsWrittenInline(cls))
+                if (!IsWrittenInline(cls) || (setsAtOnce && !WaitsForSwap(cls)))
                 {
                     composed.Add(cls);
                 }
@@ -1450,10 +1457,9 @@ namespace Velvet
         // measured; element and scheduler: where it plays, read for the span before the play's swap lands.
         internal static MotionOrchestrationFrame? ResolveChildOrchestration(
             MotionNode newNode, StyleTransitionConfig? swapTransition, bool childLabelChanged,
-            MotionOrchestrationFrame? ambientOrchestration, OrchestrationSec extraDelaySec,
+            MotionOrchestrationFrame? ambientOrchestration, OrchestrationStart extraDelaySec,
             string[]? fromClasses = null, string[]? toClasses = null,
-            VisualElement? element = null, StyleAnimationScheduler? scheduler = null,
-            OrchestrationSec extraWaitSec = default)
+            VisualElement? element = null, StyleAnimationScheduler? scheduler = null)
         {
             var hasOwnOrchestration = swapTransition != null
                 && (swapTransition.StaggerChildrenSec > 0f || swapTransition.DelayChildrenSec > 0f
@@ -1461,20 +1467,18 @@ namespace Velvet
             var tracksEnds = ambientOrchestration is { TracksEnds: true };
             if (childLabelChanged && hasOwnOrchestration)
             {
-                var extraBeforeChildrenSec = swapTransition.When == TransitionWhen.BeforeChildren
-                    ? MotionOrchestrationWait.HeldSec(swapTransition, fromClasses, toClasses, element, scheduler)
-                    : default;
                 // Framer starts a BeforeChildren Motion's children once its play has ended, delayed by delayChildren
                 // and the stagger alone: everything before that is the wait.
                 return new MotionOrchestrationFrame(swapTransition.DelayChildrenSec,
-                    swapTransition.StaggerChildrenSec, extraBeforeChildrenSec + extraDelaySec,
+                    swapTransition.StaggerChildrenSec,
+                    swapTransition.When == TransitionWhen.BeforeChildren
+                        ? new OrchestrationStart(extraDelaySec.Sec + MotionOrchestrationWait.HeldSec(swapTransition,
+                            fromClasses, toClasses, element, scheduler))
+                        : extraDelaySec,
                     swapTransition.When, tracksEnds,
                     reversedOver: swapTransition.StaggerDirection != 1
                         ? MotionOrchestrationWait.CountVariantChildren(newNode.Children)
-                        : 0,
-                    waitSec: swapTransition.When == TransitionWhen.BeforeChildren
-                        ? extraBeforeChildrenSec + extraDelaySec
-                        : extraWaitSec);
+                        : 0);
             }
             if (newNode.Variants == null && !MotionVariantResolver.IsControlling(newNode))
             {
@@ -1484,7 +1488,7 @@ namespace Velvet
             // allocation is spared, unless a play above waits on the ends the claims report.
             return extraDelaySec.IsZero && !tracksEnds
                 ? null
-                : new MotionOrchestrationFrame(0f, 0f, extraDelaySec, TransitionWhen.Together, tracksEnds, 0, extraWaitSec);
+                : new MotionOrchestrationFrame(0f, 0f, extraDelaySec, TransitionWhen.Together, tracksEnds, 0);
         }
 
         internal readonly struct MotionChildScope
@@ -1496,10 +1500,8 @@ namespace Velvet
             internal MotionPlayback? Playback { get; init; }
             internal StyleTransitionConfig? Transition { get; init; }
             internal bool Resolved { get; init; }
-            // The part of DelaySec a wait above makes up (MotionOrchestrationFrame.WaitSec).
-            internal OrchestrationSec WaitSec { get; init; }
             internal MotionOrchestrationFrame? Ambient { get; init; }
-            internal OrchestrationSec DelaySec { get; init; }
+            internal OrchestrationStart Claimed { get; init; }
             internal string[]? From { get; init; }
             internal string[]? To { get; init; }
         }
@@ -1513,8 +1515,8 @@ namespace Velvet
             Action<TState> body)
         {
             var childOrchestration = scope.ChildLabel != null
-                ? ResolveChildOrchestration(scope.Node, scope.Transition, scope.Resolved, scope.Ambient, scope.DelaySec,
-                    scope.From, scope.To, scope.Element, _ctx.StyleAnimationScheduler, scope.WaitSec)
+                ? ResolveChildOrchestration(scope.Node, scope.Transition, scope.Resolved, scope.Ambient, scope.Claimed,
+                    scope.From, scope.To, scope.Element, _ctx.StyleAnimationScheduler)
                 : null;
             EnterMotionChildren(scope.Node, scope.ChildLabel, scope.InitialLabel, childOrchestration, scope.Playback);
             try

@@ -97,28 +97,23 @@ namespace Velvet
         // Extra delay (seconds) folded into EVERY claim from this frame, on top of delayChildren +
         // index*staggerChildren — see FiberNodePatcher.ResolveChildOrchestration for its contributions, which
         // measure a claim from render-commit time rather than from when the Motion's own delayed swap begins.
-        private readonly OrchestrationSec _baseDelaySec;
+        private readonly OrchestrationStart _base;
         // The count a staggerDirection of -1 numbers the claims back from; zero numbers them forward.
         private readonly int _reversedOver;
         private int _nextChildIndex;
         private OrchestrationSec _childrenEndSec;
         private List<OrchestrationSec>? _lateEnds;
 
-        public MotionOrchestrationFrame(float delayChildrenSec, float staggerChildrenSec, OrchestrationSec baseDelaySec,
-            TransitionWhen when, bool tracksEnds, int reversedOver, OrchestrationSec waitSec = default)
+        public MotionOrchestrationFrame(float delayChildrenSec, float staggerChildrenSec, OrchestrationStart baseStart,
+            TransitionWhen when, bool tracksEnds, int reversedOver)
         {
-            WaitSec = waitSec;
             _delayChildrenSec = delayChildrenSec;
             _staggerChildrenSec = staggerChildrenSec;
-            _baseDelaySec = baseDelaySec;
+            _base = baseStart;
             WaitsForChildren = when == TransitionWhen.AfterChildren;
             TracksEnds = WaitsForChildren || tracksEnds;
             _reversedOver = reversedOver;
         }
-
-        // The part of every claim a BeforeChildren or AfterChildren wait above makes up: Framer sequences such a wait
-        // ahead of the children's plays rather than handing it as their delay, so a value's own delay counts after it.
-        public OrchestrationSec WaitSec { get; }
 
         // The Motion this frame belongs to starts its own play once the plays of the children claiming from it have
         // ended (TransitionWhen.AfterChildren).
@@ -138,22 +133,22 @@ namespace Velvet
             else (_lateEnds ??= new List<OrchestrationSec>()).Add(endSec);
         }
 
-        private double ReadChildrenEnd()
+        private double ReadChildrenEnd(bool measures)
         {
-            var latest = _childrenEndSec.Read();
-            foreach (var end in _lateEnds!) latest = Math.Max(latest, end.Read());
+            var latest = _childrenEndSec.Read(measures);
+            foreach (var end in _lateEnds!) latest = Math.Max(latest, end.Read(measures));
             return latest;
         }
 
-        // Claims the next sequential slot (document order) and returns the claiming descendant's total extra
-        // delay (seconds): delayChildren + slot * staggerChildren, plus this frame's base delay (see
-        // _baseDelaySec). The slot is the claim's index, or the index counted back from the last child where the
+        // Claims the next sequential slot (document order) and returns when the claiming descendant
+        // starts: delayChildren + slot * staggerChildren, on top of this frame's base (see
+        // _base). The slot is the claim's index, or the index counted back from the last child where the
         // frame is reversed.
-        public OrchestrationSec ClaimNextChildDelaySec()
+        public OrchestrationStart ClaimNextChildDelaySec()
         {
             var index = _nextChildIndex++;
             var slot = _reversedOver > 0 ? Math.Max(0, _reversedOver - 1 - index) : index;
-            return OrchestrationSec.Of(_delayChildrenSec + slot * _staggerChildrenSec) + _baseDelaySec;
+            return _base with { SlotSec = _base.SlotSec + _delayChildrenSec + slot * _staggerChildrenSec };
         }
     }
 }

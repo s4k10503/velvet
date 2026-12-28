@@ -387,11 +387,11 @@ namespace Velvet.Tests
             Assert.That(Lengths(plan), Is.EqualTo("Width:200->100"));
         }
 
-        [TestCase("w-[40px]", "w-[50%]", "Width:20->50")]
+        [TestCase("w-[40px]", "w-[50%]", "Width:40->100")]
         [TestCase("h-[40px]", "h-[50%]", "Height:40->50")]
         [TestCase("min-w-[50%]", "min-w-[60px]", "MinWidth:100->60")]
         [TestCase("max-h-[50%]", "max-h-[60px]", "MaxHeight:50->60")]
-        public void Given_AMixedUnitDimension_When_Resolved_Then_TheStartUsesTheTargetsUnit(string from, string to, string expected)
+        public void Given_AMixedUnitDimension_When_Resolved_Then_ItMovesInPixels(string from, string to, string expected)
         {
             // Arrange
             var element = MountInFixedParent();

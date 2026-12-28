@@ -205,6 +205,12 @@ namespace Velvet
 
         private static bool ReadsAsTranslate(in ArbitraryStyle arbitrary) => arbitrary.Expression == null;
 
+        // A translate only the element can put a number on, as calc(100% + 16px).
+        internal static bool TryParseMeasuredTranslate(string className, out ArbitraryStyle translate)
+            => StyleArbitraryValueResolver.TryParse(StyleArbitraryValueResolver.StripImportant(className, out _), out translate)
+                && translate.Expression != null
+                && translate.Property is ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY or ArbitraryProperty.Translate;
+
         private static bool TryParseBothTranslateAxes(string className, out float value, out LengthUnit unit)
         {
             var core = StyleArbitraryValueResolver.StripImportant(className, out _);
@@ -239,15 +245,15 @@ namespace Velvet
             var toTokens = Tokens(toClasses, context);
             var written = WrittenBy(fromTokens).Union(WrittenBy(toTokens));
             var from = Scan(fromTokens, context, written);
-            var to = Scan(toTokens, context, written);
+            var to = Scan(toTokens, context, written, context?.Uncovered);
 
             var reading = context is { Attached: true } ? context : null;
             var plan = new SpringPlan();
-            PairProperties(in from, in to, reading, ref plan);
-            plan.Opacity = PairAxis(in from, in to, ArbitraryProperty.Opacity, 1f, reading, out _);
-            PairTranslate(in from, in to, restingTranslate, reading, ref plan);
-            plan.Scale = PairAxis(in from, in to, ArbitraryProperty.Scale, 1f, reading, out _);
-            plan.Rotate = PairAxis(in from, in to, ArbitraryProperty.Rotate, 0f, reading, out _);
+            PairProperties(in from, in to, reading, context, ref plan);
+            plan.Opacity = PairAxis(in from, in to, ArbitraryProperty.Opacity, reading, context, out _);
+            PairTranslate(in from, in to, restingTranslate, reading, context, ref plan);
+            plan.Scale = PairAxis(in from, in to, ArbitraryProperty.Scale, reading, context, out _);
+            plan.Rotate = PairAxis(in from, in to, ArbitraryProperty.Rotate, reading, context, out _);
             PairScaleAxes(fromTokens, toTokens, context, reading, ref plan);
             PairSkew(fromClasses, toClasses, context, ref plan);
             return plan;
@@ -405,9 +411,11 @@ namespace Velvet
 
         private static (float from, float to)? Holding(float? value) => value is { } v ? (v, v) : null;
 
+        // basis: what a percentage is converted by, a context that reads no value among them.
         private static (float from, float to)? PairAxis(in SideScan from, in SideScan to,
-            ArbitraryProperty axis, float identity, MotionSlotContext? context, out LengthUnit unit)
+            ArbitraryProperty axis, MotionSlotContext? context, MotionSlotContext? basis, out LengthUnit unit)
         {
+            var identity = axis is ArbitraryProperty.Opacity or ArbitraryProperty.Scale ? 1f : 0f;
             unit = LengthUnit.Pixel;
             var fromValue = from.ValueOf(axis);
             var toValue = to.ValueOf(axis);
@@ -415,46 +423,52 @@ namespace Velvet
             {
                 return null;
             }
+            var end = new ArbitraryStyle(axis, toValue ?? identity, toValue.HasValue ? to.UnitOf(axis) : from.UnitOf(axis));
+            unit = end.Unit;
             if (fromValue.HasValue && HoldsExplicitStart(context, from.WasSwapped(axis), axis))
             {
-                if (SharedUnit(fromValue, from.UnitOf(axis), toValue, to.UnitOf(axis), out unit))
+                var named = new ArbitraryStyle(axis, fromValue.Value, from.UnitOf(axis));
+                if (ShareUnit(axis, ref named, ref end, basis))
                 {
-                    return (fromValue.Value, toValue ?? identity);
+                    unit = end.Unit;
+                    return (named.Value, end.Value);
                 }
                 if (context is not { FromRest: true })
                 {
-                    // A translate of 20px and one of 50% share no space to move through without the element's size,
-                    // so the axis lands with the swap.
-                    return (toValue!.Value, toValue.Value);
+                    // Two lengths no size converts share no space to move through, so the axis lands with the swap.
+                    return (end.Value, end.Value);
                 }
             }
-            unit = toValue.HasValue ? to.UnitOf(axis) : from.UnitOf(axis);
             if (context != null && !(context.FromRest && !fromValue.HasValue && context.NativeTransitionRunning(axis)
                 && !from.HeldUnread(axis)))
             {
-                return context.TryReadCurrent(axis, unit, out var current)
-                    ? (current.Value, toValue ?? identity)
-                    : null;
+                var shownIn = fromValue.HasValue ? from.UnitOf(axis) : LengthUnit.Pixel;
+                if (!context.TryReadMove(axis, shownIn, ref end, out var current)) return null;
+                unit = end.Unit;
+                return (current.Value, end.Value);
             }
-            return from.HeldUnread(axis) ? null : (identity, toValue ?? identity);
+            return from.HeldUnread(axis) ? null : (identity, end.Value);
         }
 
-        // The unit two ends of a channel move in: the one they share, or the other side's where one end is zero,
-        // which is zero in any unit. False for two nonzero ends in different units, which leaves unit at the target's.
-        private static bool SharedUnit(float? fromValue, LengthUnit fromUnit, float? toValue, LengthUnit toUnit,
-            out LengthUnit unit)
+        // Brings the two ends of a move to one unit: the one they share, the other's for a zero, and pixels for any other
+        // two, where Framer measures both as the play starts. False, with both left as they are, where no size converts them.
+        internal static bool ShareUnit(ArbitraryProperty slot, ref ArbitraryStyle start, ref ArbitraryStyle end,
+            MotionSlotContext? basis)
         {
-            unit = toValue.HasValue ? toUnit : fromValue.HasValue ? fromUnit : LengthUnit.Pixel;
-            if (!fromValue.HasValue || !toValue.HasValue || fromUnit == toUnit)
+            var unit = start.Unit == end.Unit || start.Value == 0f ? end.Unit : end.Value == 0f ? start.Unit : LengthUnit.Pixel;
+            if (!TryIn(start, out var from) || !TryIn(end, out var to))
             {
-                return true;
+                return false;
             }
-            if (toValue.Value == 0f)
+            (start, end) = (new ArbitraryStyle(slot, from, unit), new ArbitraryStyle(slot, to, unit));
+            return true;
+
+            bool TryIn(ArbitraryStyle value, out float converted)
             {
-                unit = fromUnit;
-                return true;
+                converted = value.Value;
+                return value.Unit == unit || value.Value == 0f
+                    || basis?.TryInUnit(slot, value.Value, value.Unit, unit, out converted) == true;
             }
-            return fromValue.Value == 0f;
         }
 
         // A slot a running play or a native transition is moving starts from the value on screen; the swapped-out
@@ -511,7 +525,7 @@ namespace Velvet
         // pins at the element's own resting value, so a base translate-y-* class the swap never touches does not
         // get stomped to 0 for the swap's duration.
         private static void PairTranslate(in SideScan from, in SideScan to, Translate resting,
-            MotionSlotContext? context, ref SpringPlan plan)
+            MotionSlotContext? context, MotionSlotContext? basis, ref SpringPlan plan)
         {
             // The resolver draws no translation where the to-side holds a rejected value on either axis, so neither
             // axis gets a channel and the swap lands at once. A rejected scale-x-/scale-y- needs no such rule: it
@@ -520,8 +534,8 @@ namespace Velvet
             {
                 return;
             }
-            var x = PairAxis(in from, in to, ArbitraryProperty.TranslateX, 0f, context, out var xUnit);
-            var y = PairAxis(in from, in to, ArbitraryProperty.TranslateY, 0f, context, out var yUnit);
+            var x = PairAxis(in from, in to, ArbitraryProperty.TranslateX, context, basis, out var xUnit);
+            var y = PairAxis(in from, in to, ArbitraryProperty.TranslateY, context, basis, out var yUnit);
             if (x == null && y == null)
             {
                 return;
@@ -541,13 +555,13 @@ namespace Velvet
 
         /// <summary>
         /// Turns the two sides' property tables into channels. A slot the to-side reads a value for becomes a
-        /// channel, starting from the from-side's value in the same unit, else from what the element shows now in
-        /// that unit. Unlike the five fixed axes there is no identity value to stand in where neither exists —
+        /// channel, starting from the from-side's value, else from what the element shows now, in the unit
+        /// <see cref="ShareUnit"/> gives. Unlike the five fixed axes there is no identity value to stand in where neither exists —
         /// "no background color declared" is not the same statement as "transparent" — so such a slot falls back
         /// to the plain class swap, which lands it instantly, as does a slot only the from-side reads.
         /// </summary>
         private static void PairProperties(in SideScan fromSide, in SideScan toSide, MotionSlotContext? context,
-            ref SpringPlan plan)
+            MotionSlotContext? basis, ref SpringPlan plan)
         {
             var fromProperties = fromSide.Properties;
             var toProperties = toSide.Properties;
@@ -556,14 +570,17 @@ namespace Velvet
             {
                 return;
             }
-            foreach (var (property, to) in toProperties)
+            foreach (var (property, target) in toProperties)
             {
+                var to = target;
                 var isColor = MotionPropertyClassParser.IsColor(property);
                 ArbitraryStyle from = default;
                 var hasFrom = fromProperties != null && fromProperties.TryGetValue(property, out from)
                     && HoldsExplicitStart(context, fromSide.SwappedProperties.Overlaps(StyleArbitraryLonghands.Of(property)), property)
-                    && (isColor || from.Unit == to.Unit);
-                if (!hasFrom && (context == null || !context.TryReadCurrent(property, to.Unit, out from)))
+                    && (isColor || ShareUnit(property, ref from, ref to, basis));
+                var shownIn = fromProperties != null && fromProperties.TryGetValue(property, out var left) ? left.Unit
+                    : LengthUnit.Pixel;
+                if (!hasFrom && (context == null || !context.TryReadMove(property, shownIn, ref to, out from)))
                 {
                     continue;
                 }
@@ -888,14 +905,15 @@ namespace Velvet
             return written;
         }
 
-        private static SideScan Scan(List<MotionPoseToken> tokens, MotionSlotContext? context, StyleLonghandSet written)
+        private static SideScan Scan(List<MotionPoseToken> tokens, MotionSlotContext? context, StyleLonghandSet written,
+            string[]? uncovered = null)
         {
             var claims = s_claims;
             Array.Clear(claims, 0, claims.Length);
             var importantClasses = CollectImportantClasses(tokens, context);
             if (context != null)
             {
-                ClaimResting(context, claims, in importantClasses, tokens);
+                ClaimResting(context, claims, in importantClasses, tokens, uncovered);
             }
             foreach (var token in tokens)
             {
@@ -955,11 +973,13 @@ namespace Velvet
 
         // MotionSlotContextTests pins resting holders against swapped stylesheet and inline tokens.
         private static void ClaimResting(MotionSlotContext context, SlotClaim[] claims, in StyleLonghandSet importantClasses,
-            List<MotionPoseToken> pose)
+            List<MotionPoseToken> pose, string[]? uncovered)
         {
             var resting = new List<MotionPoseToken>();
             var posed = pose.ConvertAll(token => token.Class).ToArray();
-            var own = new List<string>(context.PlannedResting()).ToArray();
+            var rests = new List<string>(context.PlannedResting());
+            if (uncovered != null) rests.AddRange(uncovered);
+            var own = rests.ToArray();
             foreach (var cls in StyleSpacingPrecedence.WithoutOverriddenBase(own, posed))
             {
                 if (context.TakesResting || cls.StartsWith("!", StringComparison.Ordinal))
@@ -1138,7 +1158,7 @@ namespace Velvet
                 {
                     claims[i].Readable = true;
                     claims[i].Value = read.BothTranslateAxes
-                        ? new ArbitraryStyle(slot, read.BothValue, read.BothUnit)
+                        ? new ArbitraryStyle(slot, slot == ArbitraryProperty.TranslateY ? read.BothY : read.BothX, read.BothUnit)
                         : new ArbitraryStyle(slot, read.AxisValue, read.AxisUnit);
                 }
                 else if (read.HasProperty && i >= AxisSlotCount
@@ -1161,7 +1181,8 @@ namespace Velvet
             public LengthUnit AxisUnit;
             // TryRank leaves a both-axis translate's TranslateAxis unset, so the token writes exactly the two translate slots.
             public bool BothTranslateAxes;
-            public float BothValue;
+            public float BothX;
+            public float BothY;
             public LengthUnit BothUnit;
             public bool HasProperty;
             public ArbitraryStyle Property;
@@ -1172,11 +1193,30 @@ namespace Velvet
         {
             var read = new TokenReading();
             read.HasAxisValue = TryParseAxisReading(className, out read.Axis, out read.AxisValue, out read.AxisUnit);
-            read.BothTranslateAxes = TryParseBothTranslateAxes(className, out read.BothValue, out read.BothUnit);
+            read.BothTranslateAxes = TryParseBothTranslateAxes(className, out read.BothX, out read.BothUnit);
+            read.BothY = read.BothX;
+            if (context != null && TryParseMeasuredTranslate(className, out var measured))
+            {
+                Measure(measured, context, ref read);
+            }
             read.HasProperty = !read.HasAxisValue && (MotionPropertyClassParser.TryParse(className, out read.Property)
                 || (context != null && MotionPropertyClassParser.TryParseThemeColor(className, context, out read.Property)));
             read.AutoLonghands = read.HasAxisValue || read.HasProperty ? StyleLonghandSet.Empty : AutoLonghands(className);
             return read;
+        }
+
+        // A translate measured on the element reads as the pixels it comes to now.
+        private static void Measure(in ArbitraryStyle translate, MotionSlotContext context, ref TokenReading read)
+        {
+            if (translate.Property == ArbitraryProperty.Translate)
+            {
+                read.BothTranslateAxes =
+                    context.TryMeasureTranslate(ArbitraryProperty.TranslateX, translate.Expression!, out read.BothX)
+                    && context.TryMeasureTranslate(ArbitraryProperty.TranslateY, translate.Expression!, out read.BothY);
+                return;
+            }
+            read.Axis = translate.Property == ArbitraryProperty.TranslateX ? SpringAxis.TranslateX : SpringAxis.TranslateY;
+            read.HasAxisValue = context.TryMeasureTranslate(translate.Property, translate.Expression!, out read.AxisValue);
         }
 
         // The longhands a -auto length writes, none for any other class.

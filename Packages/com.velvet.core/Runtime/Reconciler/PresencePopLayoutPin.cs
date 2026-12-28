@@ -104,6 +104,8 @@ namespace Velvet
             {
                 FiberNodePatcher.ReapplyArbitraryValues(inner, classNames);
             }
+            // classNames holds none of the values a variant turned on, or a shorthand of one, wrote to the same slots.
+            StyleArbitraryValueResolver.ReapplyLayeredValues(inner, Longhands);
 
             hold.Release();
         }

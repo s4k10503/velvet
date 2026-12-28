@@ -1060,17 +1060,11 @@ namespace Velvet.Tests
             _ => element.resolvedStyle.flexDirection == FlexDirection.RowReverse,
         };
 
-        // GREEN_ON_BASE(characterization): the base swaps every class at the slot. Pass `0L` for both waits
-        // PlayTransitionExit gives ScheduleSwapOnceStyled and the cases with nothing past it redden; drop AddClasses(ToClasses) from
-        // RunExitStartAction and those past the slot do.
-        [TestCase("absolute", 0, false)]
-        [TestCase("absolute", 700, true)]
-        [TestCase("italic", 0, false)]
-        [TestCase("italic", 700, true)]
-        [TestCase("app-reversed", 0, false)]
-        [TestCase("app-reversed", 700, true)]
-        public void Given_AStaggeredExitReplacingAnEnter_When_ItsPoseSwitchesAProperty_Then_ThePropertySwitchesAfterItsSlot(
-            string cls, int pastSlotMs, bool switched)
+        [TestCase("absolute")]
+        [TestCase("italic")]
+        [TestCase("app-reversed")]
+        public void Given_AStaggeredExitReplacingAnEnter_When_ItsPoseSwitchesAProperty_Then_ThePropertySwitchesAsItStarts(
+            string cls)
         {
             // Arrange — the last class is an application's own.
             var (element, reached) = HalfFadedIn(variant: true);
@@ -1084,15 +1078,9 @@ namespace Velvet.Tests
             // Act
             Replace(element, variant: true, staggerSec: 1f, exit);
             Frame(FrameMs);
-            Frame(500);
-            if (pastSlotMs > 0)
-            {
-                Frame(500);
-                Frame(pastSlotMs);
-            }
 
             // Assert — null where the enter was not part way.
-            Assert.That(float.IsNaN(reached) ? (bool?)null : Shows(element, cls), Is.EqualTo(switched));
+            Assert.That(float.IsNaN(reached) ? (bool?)null : Shows(element, cls), Is.True);
         }
 
         private static StyleSheet ApplicationSheet()
@@ -1455,21 +1443,15 @@ namespace Velvet.Tests
                 Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached * left : float.NaN).Within(0.03f));
         }
 
-        // GREEN_ON_BASE(characterization): the base's exit waits its stagger ahead of its swap alone. Add
-        // `play.OrchestrationSec` to the DelayOffsetSec PlayTransitionExit hands its transition and this reddens: the
-        // switch comes half a second later.
         [Test]
-        public void Given_AStaggeredChildUnderTransitionDiscrete_When_ItsExitIsPastHalfWay_Then_ItsJustifyContentHasSwitched()
+        public void Given_AStaggeredChildUnderTransitionDiscrete_When_ItsExitStarts_Then_ItsJustifyContentHasSwitched()
         {
-            // Arrange — removed before its enter switches justify-content, half way through.
+            // Arrange
             var element = SecondStaggeredChild("discrete", enteredMs: 200);
 
             // Act
             Show(false);
             Frame(FrameMs);
-            Frame(500);
-            Frame(FrameMs);
-            Frame(700);
 
             // Assert
             Assert.That(element.resolvedStyle.justifyContent, Is.EqualTo(Justify.Center));
