@@ -89,7 +89,7 @@ delegating focus to the input beneath it — so a constant would hand one type a
 
 An element with a `whileTapClass` takes focus at `TabIndex` 0, as Framer Motion gives an element with a
 `whileTap` a `tabIndex` of 0, so Tab reaches it and Enter lights the tap. A declared `Focusable` or `TabIndex`
-wins, and dropping the class drops the focusability with it.
+wins, and dropping the class restores what the element was built with.
 
 ## Focus-visible styling and state
 
