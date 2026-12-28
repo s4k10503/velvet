@@ -167,6 +167,11 @@ namespace Velvet
             return null;
         }
 
+        // What the classes emitted after an inline utility leave of it, given the longhands they write: no utility where
+        // they write all of it, one per longhand they leave for a border width, else the utility itself.
+        internal static string[] LeftOf(string utility, StyleLonghandSet covered)
+            => TryReadInline(utility, 0, out var reading) && Remainder(reading, covered) is { } left ? left : new[] { utility };
+
         // What replaces a token writing inline.Written once the later tokens write `covered`: no token when they
         // write all of it, a token per longhand they leave for a family cut down above, and null when the token
         // stays as it is. A token that writes no longhand (a filter) is left to its own property's contest.
@@ -216,7 +221,8 @@ namespace Velvet
         {
             written = StyleLonghandSet.Empty;
             var core = StyleArbitraryValueResolver.StripImportant(token, out var important);
-            if (important || !StyleUtilityProperties.TryGet(core, out var rule) || rule.Gate != StyleUtilityGate.None)
+            if (important || !StyleUtilityProperties.TryGet(core, out var rule) || rule.Gate != StyleUtilityGate.None
+                || StyleThemeClass.OwnsPlainToken(core))
             {
                 return false;
             }
@@ -229,6 +235,11 @@ namespace Velvet
         {
             reading = default;
             var core = StyleArbitraryValueResolver.StripImportant(token, out var important);
+            // StyleCustomProperties ranks a class the theme gives its value, and one it removed writes nothing.
+            if (StyleThemeClass.OwnsPlainToken(core))
+            {
+                return false;
+            }
             if (StyleSpacingPrecedence.VariantsLength(core) != 0 // MUTANT_SURVIVES(equivalent, clause removed): Given_EveryClassTheBundledStylesheetsDefine_When_ParsedAsALayer_Then_NoneIsOneTheInlineGateRefuses holds that the parser takes no class a stylesheet defines and the gate refuses; the clause spares a plain class the parse.
                 || !StyleArbitraryValueResolver.IsInlineResolved(core)
                 || !StyleArbitraryValueResolver.TryParseLayerQuietly(core, out var style))

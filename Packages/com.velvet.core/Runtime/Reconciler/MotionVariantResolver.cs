@@ -35,7 +35,7 @@ namespace Velvet
         public static string[] ResolveAppliedAt(MotionNode node, string? label, out string[] variantClasses,
             out StyleTransitionConfig? poseTransition)
         {
-            var baseClasses = node.ClassNames ?? Array.Empty<string>();
+            var baseClasses = StyleThemeTokens.Decide(node.ClassNames ?? Array.Empty<string>());
             poseTransition = node.VariantTransition;
 
             if (label == null || node.Variants == null)
