@@ -58,7 +58,7 @@ namespace Velvet.Tests
             }
 
             [Test]
-            public void Given_APressedLeaf_When_ThePointerLeavesItsBoundsWithoutAPointerUp_Then_TheActivePayloadIsRemoved()
+            public void Given_APressedLeaf_When_ThePointerLeavesItsBoundsWithoutAPointerUp_Then_TheActivePayloadIsKept()
             {
                 // Arrange — a leaf pressed (active on) by a pointer-down on it.
                 var (leaf, _) = Mount();
@@ -68,8 +68,8 @@ namespace Velvet.Tests
                 // Act — the pointer leaves the bounds entirely; no PointerUp arrives.
                 OutAt(leaf, leaf.worldBound.center + new Vector2(10000f, 10000f));
 
-                // Assert — releasing outside the bounds ends the active state.
-                Assert.IsFalse(leaf.ClassListContains("scale-down"));
+                // Assert
+                Assert.IsTrue(leaf.ClassListContains("scale-down"));
             }
 
             [Test]

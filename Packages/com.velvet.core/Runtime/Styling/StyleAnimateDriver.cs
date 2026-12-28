@@ -42,8 +42,15 @@ namespace Velvet
 
     // Per-element state for a running animate-* motion. Holds the recurring scheduled tick (paused on
     // teardown), the loop start time, and the pan-axis decision (pan modes only).
-    internal sealed class StyleAnimateBinding
+    internal sealed class StyleAnimateBinding : IInteractionFollower
     {
+        public bool TakesTap => false;
+
+        // The events that move an element between pseudo-states, which a rule can match on with no class change.
+        public void OnInteraction(EventBase evt) => Cascade.Invalidate();
+
+        public void OnPress(PressKinds kinds, bool on) => Cascade.Invalidate();
+
         public AnimateSpec Spec;
         // Start of the loop on Clock. The phase is derived from elapsed time, so a dropped frame never
         // accumulates drift (unlike a per-tick increment).
@@ -260,29 +267,6 @@ namespace Velvet
             }
         }
 
-        // The events that move an element between pseudo-states, which a rule can match on with no class change.
-        private static void RegisterStyleInputs(VisualElement element, StyleAnimateBinding binding)
-        {
-            element.RegisterCallback<PointerOverEvent, StyleAnimateBinding>(OnStyleInput, binding);
-            element.RegisterCallback<PointerOutEvent, StyleAnimateBinding>(OnStyleInput, binding);
-            element.RegisterCallback<FocusInEvent, StyleAnimateBinding>(OnStyleInput, binding);
-            element.RegisterCallback<FocusOutEvent, StyleAnimateBinding>(OnStyleInput, binding);
-            element.RegisterCallback<PointerDownEvent, StyleAnimateBinding>(OnStyleInput, binding);
-            element.RegisterCallback<PointerUpEvent, StyleAnimateBinding>(OnStyleInput, binding);
-        }
-
-        private static void UnregisterStyleInputs(VisualElement element)
-        {
-            element.UnregisterCallback<PointerOverEvent, StyleAnimateBinding>(OnStyleInput);
-            element.UnregisterCallback<PointerOutEvent, StyleAnimateBinding>(OnStyleInput);
-            element.UnregisterCallback<FocusInEvent, StyleAnimateBinding>(OnStyleInput);
-            element.UnregisterCallback<FocusOutEvent, StyleAnimateBinding>(OnStyleInput);
-            element.UnregisterCallback<PointerDownEvent, StyleAnimateBinding>(OnStyleInput);
-            element.UnregisterCallback<PointerUpEvent, StyleAnimateBinding>(OnStyleInput);
-        }
-
-        private static void OnStyleInput(EventBase evt, StyleAnimateBinding binding) => binding.Cascade.Invalidate();
-
         // The element's own translate under a running bounce whose frame sits in the slot: what the bounce moves from,
         // for a layoutId projection that would otherwise take the frame for the element's own. False when the slot
         // holds anything else.
@@ -415,7 +399,7 @@ namespace Velvet
 
             SeedOwnValues(element, binding);
             binding.Element = element;
-            RegisterStyleInputs(element, binding);
+            ElementInteractions.Follow(element, binding);
             if (s_loops.Count == 0)
             {
                 VelvetTheme.DarkModeChanged += NotifyAllStyleChanged;
@@ -515,7 +499,7 @@ namespace Velvet
         {
             MotionNativeTransitionGuard.Release(element, binding);
             s_running.Remove(element);
-            UnregisterStyleInputs(element);
+            ElementInteractions.Unfollow(element, binding);
             if (s_loops.Remove(binding) && s_loops.Count == 0)
             {
                 VelvetTheme.DarkModeChanged -= NotifyAllStyleChanged;
