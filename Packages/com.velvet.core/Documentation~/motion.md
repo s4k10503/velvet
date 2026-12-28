@@ -85,10 +85,18 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   that has not finished start from the pose the element shows, on a driven clock too; a preset's exit-from classes
   are not applied. An exit replacing an unfinished enter holds the opacity, translate, scale, rotation, size, color,
   filter and backdrop it changes where the enter had brought them until its stagger and delay have passed, and exits
-  from there; what it does not change runs on to where a `Tween` enter was taking it, whichever transition type the exit has.
+  from there; what it does not change runs on to where the enter was taking it, whichever transition type either has: on
+  the enter's own timing, a paint layer and a skew among it. Where the enter was still waiting for its slot, what a
+  driver runs goes on to wait that slot, and what UI Toolkit's transition runs starts from the moment of the exit. That
+  holds value by value, so an exit that changes the left padding of a `p-16` leaves the other three sides to go on, one
+  that moves a translate or a scale along x leaves it to go on along y, and an application's class counts for what its
+  stylesheet rules write. An exit to a translate the element has to measure, such as `translate-x-[calc(100%+16px)]`, or
+  to a translate, scale or rotation an application's class writes, takes both axes of it from the enter, and ends a skew
+  the enter was still drawing where it is the scale or the rotation.
   A label change, or the enter replayed for a child re-added mid-exit, holds the opacity, translate, scale,
-  rotation, size and color it changes the same way; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled before it
-  starts leaves the values it held to go on from there to rest. A panel that updates its
+  rotation, size, color, filter and backdrop it changes the same way, and leaves a value neither of its poses names to run
+  on; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled
+  before it starts leaves the values it held to go on from there to rest. A panel that updates its
   scheduler without styling the element has it styled 16 ms of the panel's clock after the stagger, ahead of the swap.
   A play on an element with a transition still running goes on from the value it has reached.
 - Inside `AnimatePresence`, the presence can withhold enters: `V.AnimatePresence(initial: false, …)`
@@ -154,8 +162,10 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   fixed channel set; *Discrete properties* below says which of those properties land instead.
   Spring and cubic-bezier exits drive the channels they can resolve a number
   for out of the class strings; *Driven channels* below is the single list of what that covers and
-  what it deliberately leaves out. A `skew-x-*` / `skew-y-*` angle animates on every driver: a Tween that
-  moves one runs on the Bezier driver, which draws the angle, since UI Toolkit's transition cannot.
+  what it deliberately leaves out. A `skew-x-*` / `skew-y-*` angle animates on every driver. UI Toolkit's
+  transition cannot draw one, so the Bezier driver does under a `Tween`. In an exit it draws the scale, the
+  rotation and the paint layers with the angle, and the transition moves the rest of the pose. In an enter or a
+  label change it plays the whole pose, as *Driven channels* has it.
 - **A removed child's exits play however deep their Motion sits** — behind a component,
   `V.Memoized` or `V.Suspense`, or inside another element or Motion: a Motion plays the `exit` it
   declares, or one it inherits from the Motion above it the way an `animate` label is inherited, and
@@ -240,7 +250,7 @@ ghost run on the driver rather than UI Toolkit's transition, so they carry on th
 A positive `StyleTransitionConfig.DelaySec` holds the pose a play starts from: a class the play cannot animate, such as
 `absolute`, changes as the first of its values starts, which is once the delay has passed or, where a `PropertyOverrides`
 entry names a shorter one, once that has. A `Spring` or
-`Bezier` play with no value to animate waits no delay and lands at once.
+`Bezier` play with no value to animate waits the delay as well, and lands then.
 
 A negative `StyleTransitionConfig.DelaySec` starts the animation partway through its run. For
 example, `DurationSec = 1f` and `DelaySec = -0.5f` start a linear tween halfway to its target.
@@ -273,8 +283,7 @@ V.Motion(key: "list", animate: label, className: "flex flex-col gap-2",
   `DurationSec` for a tween or a bezier, the time its slowest channel takes to rest for a spring
   (measured as *Repeating a play* gives), and every repeat of either (see *Repeating a play*). A
   play with no channel to animate, as when an important utility of the element's own keeps the only one
-  out, holds them for nothing, its delay included, as Framer's animation promise for a variant with no
-  value to animate resolves at once. A
+  out, holds them for its delay. A
   spring's wait is measured from the pose classes at rest, so a spring that interrupts a running
   one, starting where that one stood and with its velocity, can end before or after its children
   start, where Framer's children wait for the animation itself.
@@ -504,8 +513,8 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
 - **`aspect-[…]`, `aspect-square` and `aspect-video`** are length channels carrying the ratio.
 - **Paint layers** (`shadow-*`, `skew-*`, `bg-gradient-*`, `z-*`) are drawn by the play along one progress of its
   own, under the Spring and Bezier drivers alike. The play holds the layers from its start: the class pass that
-  names the pose it ends on records that pose instead of applying it, and the last play to let go applies it, so a
-  layer stays attached afterwards only where the final class list names it. A layer a pose lacks is attached for
+  names the pose it ends on records that pose instead of applying it, and the last play to let go of a layer applies it,
+  so a layer stays attached afterwards only where the final class list names it. A layer a pose lacks is attached for
   the play. A shadow interpolates layer by layer, a layer the other pose lacks being the same layer transparent at
   zero offset, blur and spread; an inset layer against an outer one, or a colour read from the parent or the text
   against a fixed one, steps at one half. A skew interpolates per axis. A gradient interpolates stop by stop when

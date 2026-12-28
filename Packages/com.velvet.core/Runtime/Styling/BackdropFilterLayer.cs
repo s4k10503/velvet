@@ -166,7 +166,15 @@ namespace Velvet
             => _transition != null ? _transition.Now : BackdropFilterSteps.Resolve(_spec, _element);
 
         // StyleFilterTransitionDriver.BeginSwap's and EndSwap's counterparts.
-        internal void BeginSwap() => (_swapping, _swapped) = (_transition != null, null);
+        internal bool BeginSwap()
+        {
+            if (_transition == null || _swapping)
+            {
+                return false;
+            }
+            (_swapping, _swapped) = (true, null);
+            return true;
+        }
 
         internal static void EndSwap(BackdropBinding binding)
         {

@@ -7,6 +7,12 @@ description: Run Velvet's EditMode or PlayMode suites headlessly and read the re
 
 Where a Unity licence is configured, a pull request's CI already runs both suites and runs the cases the branch wrote on the merge base; [CONTRIBUTING.md ▸ Continuous integration](../../../CONTRIBUTING.md#continuous-integration) lists the jobs. What follows is for a local run: that document's base-red section names the cases whose failure CI cannot show, and for the rest a local run is optional.
 
+To read a CI run's results, download that artifact alone, into the worktree's Logs. Without `-n` it takes the coverage HTML too.
+
+```bash
+mkdir -p Logs && D=$(mktemp -d "$PWD/Logs/ci.XXXXXX") && gh run download <run> -n "Test results (EditMode)" -D "$D"
+```
+
 The editor must be closed — it holds the project lock.
 
 ```bash

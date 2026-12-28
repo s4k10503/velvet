@@ -10,6 +10,7 @@ Run: python3 scripts/unity/test_compile_check.py
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -380,6 +381,52 @@ class CompileCheckTests(unittest.TestCase):
         lines = self.lines_for(asmdef, ["-define:UNITY_INCLUDE_TESTS"])
         # Assert
         self.assertEqual(["-define:UNITY_INCLUDE_TESTS"], [line for line in lines if line.startswith("-define:")])
+
+    # --- what the run leaves behind ---
+
+    def left_after(self, status, *options):
+        """What is under the tree's Logs after a run over one assembly whose compiler exits `status`."""
+        self.file("ProjectSettings/ProjectVersion.txt", "m_EditorVersion: 1\n")
+        self.asmdef("Runtime", "Velvet")
+        self.file("Library/Bee/artifacts/x/Velvet.rsp", "-debug\n")
+        dotnet = self.file("bin/dotnet", f"#!/bin/sh\nexit {status}\n")
+        dotnet.chmod(0o755)
+        subprocess.run([sys.executable, compile_check.__file__, "--sources", str(self.tree), "--csc",
+                        str(self.file("csc.dll")), *options], capture_output=True, timeout=60,
+                       env=dict(os.environ, PATH=f"{dotnet.parent}{os.pathsep}{os.environ['PATH']}"))
+        return sorted(path.name.split(".")[0] for path in (self.tree / "Logs").iterdir())
+
+    def test_Given_EverythingCompiled_When_TheRunEnds_Then_TheDirectoryItMadeIsGone(self):
+        # Arrange
+        status = 0
+
+        # Act
+        left = self.left_after(status)
+
+        # Assert
+        self.assertEqual(left, [])
+
+    # GREEN_ON_BASE(characterization): the base keeps the directory of every run, a failed one's included.
+    def test_Given_AnAssemblyThatFailed_When_TheRunEnds_Then_TheDirectoryItMadeIsKept(self):
+        # Arrange
+        status = 1
+
+        # Act
+        left = self.left_after(status)
+
+        # Assert
+        self.assertEqual(left, ["compile_check"])
+
+    # GREEN_ON_BASE(characterization): the base keeps the directory of every run, a named one's included.
+    def test_Given_ADirectoryNamedWithOut_When_EverythingCompiled_Then_ItIsKept(self):
+        # Arrange
+        named = self.tree / "Logs" / "named"
+
+        # Act
+        left = self.left_after(0, "--out", str(named))
+
+        # Assert
+        self.assertEqual(left, ["named"])
 
 
 if __name__ == "__main__":

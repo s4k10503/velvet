@@ -25,8 +25,24 @@ namespace Velvet
         // The y factor of a scale with its own, which masks with Scale.
         IGestureMaskable? ScaleY { get; }
 
+        // Whether it has a skew channel, which no gesture state holds.
+        bool DrawsSkew { get; }
+        FiberSkewApplier? SkewApplier { get; }
+        void DropSkew(bool x, bool y);
+
         (IGestureMaskable? Opacity, IGestureMaskable? TranslateX, IGestureMaskable? TranslateY, IGestureMaskable? Scale,
             IGestureMaskable? Rotate) Scalars { get; }
+
+        // The axis another play draws beside this one (MotionAxisShare), which this one has a channel for and does not
+        // write.
+        ArbitraryProperty? LeavesTranslate { get; set; }
+        ArbitraryProperty? LeavesScale { get; set; }
+
+        // Whether it takes a translate or scale axis, written by it, from one value to another.
+        bool MovesAxis(ArbitraryProperty axis);
+
+        // Takes back the axis it leaves, standing at value.
+        void HoldAxis(ArbitraryProperty axis, float value, LengthUnit unit);
 
         IReadOnlyList<IPropertyChannel>? ColorChannels { get; }
         IReadOnlyList<IPropertyChannel>? LengthChannels { get; }
@@ -48,6 +64,22 @@ namespace Velvet
             if (AnyWrites(state.ColorChannels)) slots |= MotionTransitionSlots.Color;
             if (AnyWrites(state.LengthChannels)) slots |= MotionTransitionSlots.Length;
             return slots;
+        }
+
+        // DrivenSlots, and those a skew is composed into (AuthoredTransform).
+        public static MotionTransitionSlots WrittenSlots(IGestureMaskableState state)
+            => state.DrawsSkew ? DrivenSlots(state) | MotionTransitionSlots.Scale | MotionTransitionSlots.Rotate : DrivenSlots(state);
+
+        // Stops driving the skew axes given, which the element then shows as its classes or another play give them.
+        public static void ReleaseSkewAxes(VisualElement element, IGestureMaskableState state, bool x, bool y)
+        {
+            if ((!x && !y) || !state.DrawsSkew)
+            {
+                return;
+            }
+            state.DropSkew(x, y);
+            if (!state.DrawsSkew) state.SkewApplier?.EndDrive(element, null, null, state);
+            ResyncNarrowing(element, state);
         }
 
         private static bool Writes(IGestureMaskable? channel) => channel is { Masked: false };
@@ -99,7 +131,7 @@ namespace Velvet
                     if (!channels[i].Channel.Masked) lengths = lengths.Union(StyleArbitraryLonghands.Of(channels[i].Property));
                 }
             }
-            MotionNativeTransitionGuard.SyncNarrowing(element, state, DrivenSlots(state), lengths);
+            MotionNativeTransitionGuard.SyncNarrowing(element, state, WrittenSlots(state), lengths);
         }
 
         private static void MaskProperties(VisualElement element, IReadOnlyList<IPropertyChannel>? channels,

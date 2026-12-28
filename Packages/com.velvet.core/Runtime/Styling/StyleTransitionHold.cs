@@ -23,8 +23,9 @@ namespace Velvet
         /// <summary>What a swap of classes changes.</summary>
         internal sealed class Moved
         {
-            // Of a class no bundled table lists, such as one of an application's stylesheet: what it writes is unknown.
+            // Of a class that writes a custom property, or whose rules could not be read: what it changes is unknown.
             private bool _anything;
+            private VisualElement? _element;
             private bool _paint;
             private StyleLonghandSet _longhands;
 
@@ -36,20 +37,26 @@ namespace Velvet
 
             internal bool Backdrop { get; private set; }
 
+            // The axes the swap keeps its translate and its scale to; of one class, those it writes alone.
+            internal MotionLoneAxes Axes { get; set; }
+
             // One class of a pose, or of the element's own: what it writes, its value, and whether that is the value
             // the element has with no class writing it.
             private readonly struct Token
             {
-                public Token(string cls, bool plain)
+                public Token(VisualElement element, string cls, bool plain)
                 {
                     Class = cls;
-                    Writes = By(cls);
+                    Writes = By(element, cls);
+                    Axis = Writes.Axes.Translate ?? Writes.Axes.Scale;
                     Value = FiberNodePatcher.ValueKey(cls);
                     IsUnset = Moved.IsUnset(cls, plain);
                 }
 
                 public readonly string Class;
                 public readonly Moved Writes;
+                // The axis of the translate or the scale it writes alone.
+                public readonly ArbitraryProperty? Axis;
                 public readonly string Value;
                 public readonly bool IsUnset;
             }
@@ -58,8 +65,8 @@ namespace Velvet
             internal static Moved Between(VisualElement element, string[] from, string[] to, IEnumerable<string> resting)
             {
                 var plain = element.GetType() == typeof(VisualElement) || element is SkewPick.VisualElement;
-                var (before, after) = (Read(from, plain), Read(to, plain));
-                var under = Read(resting, plain).FindAll(own => !before.Exists(cls => cls.Class == own.Class)
+                var (before, after) = (Read(element, from, plain), Read(element, to, plain));
+                var under = Read(element, resting, plain).FindAll(own => !before.Exists(cls => cls.Class == own.Class)
                     && !after.Exists(cls => cls.Class == own.Class));
                 // A class whose writes are unknown may change what no other class of the two poses writes.
                 var unknown = Differ(before, after, under, static cls => cls._anything);
@@ -70,6 +77,7 @@ namespace Velvet
 
                 var moved = new Moved
                 {
+                    _element = element,
                     _paint = Changes(static cls => cls._paint),
                     Filter = Changes(static cls => cls.Filter),
                     Backdrop = Changes(static cls => cls.Backdrop),
@@ -82,16 +90,31 @@ namespace Velvet
                         moved._longhands = moved._longhands.Union(StyleLonghandSet.Of(longhand));
                     }
                 }
+                // Whether the swap changes the longhand where what writes its other axis alone is left out.
+                bool Slides(StyleLonghand longhand, ArbitraryProperty other)
+                {
+                    List<Token> Leaving(List<Token> tokens) => tokens.FindAll(cls => cls.Axis != other);
+                    return Differ(Leaving(before), Leaving(after), Leaving(under), cls => cls._longhands.Contains(longhand));
+                }
+                ArbitraryProperty? Lone(StyleLonghand longhand, ArbitraryProperty x, ArbitraryProperty y)
+                {
+                    if (!moved._longhands.Contains(longhand)) return null;
+                    var (slidesX, slidesY) = (Slides(longhand, y), Slides(longhand, x));
+                    return slidesX == slidesY ? null : slidesX ? x : y;
+                }
+                moved.Axes = new MotionLoneAxes(
+                    Lone(StyleLonghand.Translate, ArbitraryProperty.TranslateX, ArbitraryProperty.TranslateY),
+                    Lone(StyleLonghand.Scale, ArbitraryProperty.ScaleX, ArbitraryProperty.ScaleY));
                 return moved;
             }
 
             // Skips a class under a variant prefix, such as hover:scale-105.
-            private static List<Token> Read(IEnumerable<string> classes, bool plain)
+            private static List<Token> Read(VisualElement element, IEnumerable<string> classes, bool plain)
             {
                 var tokens = new List<Token>();
                 foreach (var cls in MotionPresetClasses.Expand(new List<string>(classes).ToArray()))
                 {
-                    if (cls.Length > 0 && !StyleVariantClass.IsVariant(cls)) tokens.Add(new Token(cls, plain));
+                    if (cls.Length > 0 && !StyleVariantClass.IsVariant(cls)) tokens.Add(new Token(element, cls, plain));
                 }
                 return tokens;
             }
@@ -170,11 +193,41 @@ namespace Velvet
                 [ArbitraryProperty.FilterInvert] = 0f, [ArbitraryProperty.FilterSepia] = 0f,
             };
 
-            private static Moved By(string cls)
+            // Whether one of classes writes one of longhands through its stylesheet rules alone.
+            internal static bool AnyRuleWrites(VisualElement element, IEnumerable<string> classes, StyleLonghandSet longhands)
             {
-                var written = new Moved();
+                foreach (var cls in classes)
+                {
+                    if (FiberNodePatcher.LonghandsOf(new[] { cls }).IsEmpty && By(element, cls)._longhands.Overlaps(longhands))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            private static Moved By(VisualElement? element, string cls)
+            {
+                var written = new Moved { _element = element };
                 foreach (var part in MotionPresetClasses.Expand(new[] { cls })) written.Add(part);
+                if (StyleArbitraryValueResolver.TryParse(StyleArbitraryValueResolver.StripImportant(cls, out _), out var style))
+                {
+                    written.Axes = new MotionLoneAxes(
+                        style.Property is ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY ? style.Property : null,
+                        style.Property is ArbitraryProperty.ScaleX or ArbitraryProperty.ScaleY ? style.Property : null);
+                }
                 return written;
+            }
+
+            // The longhands of other the swap changes, less a translate or a scale of which each keeps to another axis.
+            private StyleLonghandSet Shared(Moved other)
+            {
+                static bool Apart(ArbitraryProperty? axis, ArbitraryProperty? written)
+                    => axis != null && written != null && axis != written;
+                var shared = Except(other._longhands, Except(other._longhands, _longhands));
+                if (Apart(Axes.Translate, other.Axes.Translate)) shared = Except(shared, StyleLonghandSet.Of(StyleLonghand.Translate));
+                if (Apart(Axes.Scale, other.Axes.Scale)) shared = Except(shared, StyleLonghandSet.Of(StyleLonghand.Scale));
+                return shared;
             }
 
             internal void Add(Moved other)
@@ -189,14 +242,14 @@ namespace Velvet
             internal Moved Without(StyleLonghandSet longhands)
                 => new()
                 {
-                    _anything = _anything, _paint = _paint, _longhands = Except(_longhands, longhands),
+                    _element = _element, _anything = _anything, _paint = _paint, _longhands = Except(_longhands, longhands),
                     Filter = Filter, Backdrop = Backdrop,
                 };
 
             // Every other longhand; not the filter, whose tween a detach leaves running.
             internal Moved Rest() => new() { _longhands = Except(null, _longhands) };
 
-            private static StyleLonghandSet Except(StyleLonghandSet? all, StyleLonghandSet longhands)
+            internal static StyleLonghandSet Except(StyleLonghandSet? all, StyleLonghandSet longhands)
             {
                 var left = StyleLonghandSet.Empty;
                 for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
@@ -212,13 +265,28 @@ namespace Velvet
 
             internal bool Overlaps(string cls)
             {
-                var other = By(cls);
-                return other._anything || _longhands.Overlaps(other._longhands) || (_paint && other._paint)
+                var other = By(_element, cls);
+                return other._anything || !Shared(other).IsEmpty || (_paint && other._paint)
                     || (Filter && other.Filter) || (Backdrop && other.Backdrop);
+            }
+
+            // Whether cls writes values the swap changes beside ones it leaves, and which of those changed; none where it
+            // changes more of it than longhands.
+            internal bool Splits(string cls, out StyleLonghandSet changed)
+            {
+                var other = By(_element, cls);
+                changed = Shared(other);
+                return !other._anything && !other._paint && !other.Filter && !other.Backdrop && !changed.IsEmpty
+                    && changed != other._longhands;
             }
 
             private void Add(string cls)
             {
+                // The engine's and Velvet's own marks, which no play swaps.
+                if (cls.StartsWith("unity-", System.StringComparison.Ordinal) || cls.StartsWith("velvet-", System.StringComparison.Ordinal))
+                {
+                    return;
+                }
                 var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
                 var longhands = FiberNodePatcher.LonghandsOf(new[] { cls });
                 _longhands = _longhands.Union(longhands);
@@ -238,7 +306,14 @@ namespace Velvet
                 }
                 else if (longhands.IsEmpty)
                 {
-                    _anything = true;
+                    if (_element == null || !StyleSheetClassRules.TryRead(_element, cls, out var writes))
+                    {
+                        _anything = true;
+                        return;
+                    }
+                    _longhands = _longhands.Union(writes.Longhands);
+                    Filter |= writes.Filter;
+                    _anything |= writes.Variables;
                 }
             }
 
@@ -309,19 +384,25 @@ namespace Velvet
             {
                 return;
             }
-            if (_reattached)
-            {
-                _reattached = false;
-                if (_transitions.Restore())
-                {
-                    // The style pass of an element UI Toolkit takes for a new one puts its resting values over them.
-                    StyleAnimationScheduler.MarkStyled(_element);
-                }
-            }
+            RestoreIfReattached();
             _transitions.Hold();
             if (_moved.Filter) StyleFilterTransitionDriver.Hold(_element, _seeded);
             if (_moved.Backdrop) Layer?.Hold(_seeded);
             _seeded = true;
+        }
+
+        private void RestoreIfReattached()
+        {
+            if (!_reattached)
+            {
+                return;
+            }
+            _reattached = false;
+            if (_transitions.Restore())
+            {
+                // The style pass of an element UI Toolkit takes for a new one puts its resting values over them.
+                StyleAnimationScheduler.MarkStyled(_element);
+            }
         }
 
         private BackdropFilterLayer? Layer
@@ -339,16 +420,18 @@ namespace Velvet
 
         // The play's swap has run: what it moves goes on from the value held, and what it left where it was heading runs
         // on to there, once a style pass has told the two apart.
-        internal void EndAtSwap(VisualElement host)
+        internal void EndAtSwap(VisualElement? host)
         {
             Stop();
-            host.schedule.Execute(() => Resume());
+            if (host == null) Resume();
+            else host.schedule.Execute(() => Resume());
         }
 
         // The play was cancelled: everything runs on to where it was heading. Returns the milliseconds that takes.
         internal float End()
         {
             Stop();
+            RestoreIfReattached();
             return Resume() * 1000f;
         }
 

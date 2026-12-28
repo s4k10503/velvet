@@ -755,8 +755,8 @@ namespace Velvet
                 var motion = patch.Motion;
                 if (motion.PlayedTransition != null)
                 {
-                    _ctx.StyleAnimationScheduler.LandNamedProperties(patch.Element, motion.NewVariantClasses,
-                        motion.PlayedTransition, motion.ExtraDelaySec);
+                    _ctx.StyleAnimationScheduler.LandNamedProperties(patch.Element, motion.OldVariantClasses,
+                        motion.NewVariantClasses, motion.PlayedTransition, motion.ExtraDelaySec);
                 }
                 var (syncOld, syncNew) = ResolveInlineHold(patch.Element, newMotion.ClassNames, motion);
                 PatchBaseElementWrites(patch.Element, oldMotion, newMotion, syncOld, syncNew);
@@ -941,8 +941,8 @@ namespace Velvet
             LandHeldUnlessStaged(patch);
             if (playedTransition != null && !patch.Staged)
             {
-                _ctx.StyleAnimationScheduler.LandNamedProperties(element, newVariantClasses, playedTransition,
-                    extraDelaySec);
+                _ctx.StyleAnimationScheduler.LandNamedProperties(element, oldVariantClasses, newVariantClasses,
+                    playedTransition, extraDelaySec);
             }
             // Keep an entry only while a variant is applied; drop it when a variant→no-variant transition happens
             // (the diff above still uses the stored old classes to REMOVE the now-stale variant utilities).
@@ -1305,6 +1305,21 @@ namespace Velvet
             {
                 SyncClassDrivenStyling(element, hold.Applied, hold.Target);
             }
+        }
+
+        // Takes the hold off the element's books for an exit that lands it itself (StyleAnimationScheduler.PlayExit's
+        // landInline); null where there is none, or where the exit does not (landsInExit).
+        internal Action<bool>? TakeInlineHold(VisualElement element, bool landsInExit)
+        {
+            if (!landsInExit) return null;
+            if (!_ctx.MotionHeldInline.Remove(element, out var hold)) return null;
+            var landed = false;
+            return lands =>
+            {
+                if (lands == landed) return;
+                landed = lands;
+                SyncClassDrivenStyling(element, lands ? hold.Applied : hold.Target, lands ? hold.Target : hold.Applied);
+            };
         }
 
         // A variant exit's counterpart of ResolveInlineHold: the exit pose's inline-resolved tokens are written

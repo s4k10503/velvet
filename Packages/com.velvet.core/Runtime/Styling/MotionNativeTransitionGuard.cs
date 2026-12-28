@@ -738,6 +738,14 @@ namespace Velvet
             return changed ? sources : null;
         }
 
+        // The longhands a stylesheet declaration named name writes, none for one StyleLonghand does not list.
+        internal static StyleLonghandSet LonghandsNamed(string name)
+        {
+            var property = new StylePropertyName(name);
+            var longhand = Array.IndexOf(s_longhandNames, property);
+            return longhand >= 0 ? StyleLonghandSet.Of((StyleLonghand)longhand) : Covered(property);
+        }
+
         // The longhands a name in transition-property stands for where it is `all` or a shorthand, as UI Toolkit matches
         // them (StylePropertyUtil.IsMatchingShorthand, read through EngineMember); none for a longhand.
         // Given_AMotionWhoseOwnStylesheetTransitionsBorderRadius_When_AProjectionWritesItsRadii_Then_TheyAreDrawnAsWritten
