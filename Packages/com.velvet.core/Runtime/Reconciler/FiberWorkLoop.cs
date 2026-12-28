@@ -490,8 +490,7 @@ namespace Velvet
         // Routes the fiber's flush through the tree-wide FiberBatchScheduler so concurrent
         // dirty fibers sharing one ReconcilerContext coalesce into a single frame-boundary
         // drain. Normal / Urgent enqueue on the immediate tier; Transition enqueues on the
-        // delayed tier. The per-fiber lane queue is still drained one lane per FlushState
-        // inside the batch, preserving priority ordering.
+        // delayed tier. A FlushState takes the lanes its render folds in (FiberLane.Renders).
         internal static void ScheduleFlush(ComponentFiber fiber, FiberUpdatePriority priority)
         {
             var scheduler = fiber.Reconciler?.Context.BatchScheduler;
@@ -688,12 +687,15 @@ namespace Velvet
                     : FiberLane.BudgetForLane(flushingLane, timeSlicedBudgetMs);
                 drainsTransitionWork = flushingLane == FiberUpdatePriority.Transition;
                 renderLane = RenderLaneOf(flushingLane, drainsTransitionWork);
-                // An update of the lane renders the body, whatever a retry asked for in one rendered with it.
-                if (!fiber.RetryLanes.Contains(flushingLane)) fiber.RenderBodyBesideRetry(FiberLane.RenderedBy(renderLane));
+                var rendered = FiberLane.RenderedBy(renderLane);
+                // An update of one of the lanes renders the body, whatever a retry asked for in one rendered with it.
+                var updated = fiber.LaneQueue;
+                updated.ExceptWith(fiber.RetryLanes);
+                if (updated.Overlaps(rendered)) fiber.RenderBodyBesideRetry(rendered);
                 // A non-empty read above means Lanes was already allocated (Queue is only ever populated
                 // through EnsureLanes()), so the backing field is safe to mutate directly here — the
                 // fiber.LaneQueue accessor itself only ever hands back a read-only copy of the mask.
-                fiber.Lanes!.Queue.Remove(flushingLane);
+                fiber.Lanes!.Queue.ExceptWith(rendered);
 
                 if (fiber.LaneQueue.Count > 0)
                 {
