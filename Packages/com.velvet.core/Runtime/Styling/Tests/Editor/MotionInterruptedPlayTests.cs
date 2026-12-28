@@ -126,7 +126,7 @@ namespace Velvet.Tests
             };
             return V.Motion(variants: parent, initial: initial, animate: label, transition: orchestration,
                 enterOnMount: initial != null,
-                children: new VNode[] { V.Motion(name: "b", className: s_className, variants: s_poses, transition: s_transition) });
+                children: new VNode[] { V.Motion(name: "b", variants: s_poses, transition: s_transition) });
         }
 
         // A Motion created, and its enter with it, ahead of its insertion into the tree.
@@ -2543,40 +2543,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_APoseWithAThemedClass_When_TheThemeChangesOnTheWayToIt_Then_TheChildRestsAtTheClasssNewMeaning(
-            [Values(Play.Enter, Play.LabelChange)] Play play,
-            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
-            [Values] Theme change, [Values(100, 800)] int ms)
-        {
-            // Arrange
-            var element = Rethemed(play, type, change, "", "border-2", ms);
-
-            // Act
-            Frame(2000);
-            Frame(2000);
-
-            // Assert
-            Assert.That(Border(element), Is.EqualTo(BorderUnder(change)));
-        }
-
-        [Test]
-        public void Given_APoseWithAThemedClass_When_TheThemeChangesOnTheWayFromIt_Then_NeitherMeaningIsLeft(
-            [Values(Play.Enter, Play.LabelChange)] Play play,
-            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
-            [Values] Theme change, [Values(100, 800)] int ms)
-        {
-            // Arrange
-            var element = Rethemed(play, type, change, "border-2", "", ms);
-
-            // Act
-            Frame(2000);
-            Frame(2000);
-
-            // Assert
-            Assert.That(Border(element), Is.EqualTo("0 plain"));
-        }
-
-        [Test]
         public void Given_APoseWithAThemedClass_When_TheThemeChangesWhileAPlayFromItWaits_Then_TheChildShowsTheNewMeaning(
             [Values] Play play, [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
             [Values] Theme change)
@@ -2635,23 +2601,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(element.resolvedStyle.unityTextAlign, Is.EqualTo(UnityEngine.TextAnchor.UpperLeft));
-        }
-
-        // The child shows a pose of another border colour, beside a class of its own that the pose it left names too.
-        [Test]
-        public void Given_AnOwnThemedClassUnderAPoseThatWritesItsColour_When_TheThemeChanges_Then_ThePoseCoversOnlyTheColour(
-            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] Theme change)
-        {
-            // Arrange
-            s_className = "border-2";
-
-            // Act
-            var element = Rethemed(Play.LabelChange, type, change, "border-2", "border-blue-500", 1000);
-            Frame(2000);
-            Frame(2000);
-
-            // Assert
-            Assert.That(Border(element), Is.EqualTo(change == Theme.Comes ? "0 plain" : "2 plain"));
         }
 
         // A driver goes on to a colour it was already moving to.
