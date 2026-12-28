@@ -116,6 +116,41 @@ namespace Velvet
             foreach (var mount in mounts) mount.CarriedIn = _ctx.Pass.Journal.PassesEnded;
         }
 
+        // The same for a walk that skipped node, for the places a component of it can be mounted at.
+        internal void KeepSkipped(ComponentFiber? rendered, VNode? node)
+        {
+            if (rendered == null || !_below.TryGetValue(rendered, out var mounts)) return;
+            foreach (var mount in mounts)
+            {
+                if (MayMount(node, mount.Identity)) mount.CarriedIn = _ctx.Pass.Journal.PassesEnded;
+            }
+        }
+
+        // A list's rows and a memo's inner are not in the tree, so either counts as mounting it.
+        private static bool MayMount(VNode? node, object identity) => node switch
+        {
+            VirtualListNode or MemoNode => true,
+            ComponentNode component => Equals(component.ResolvedIdentity, identity),
+            BaseElementNode element => AnyMayMount(element.Children, identity),
+            FragmentNode fragment => AnyMayMount(fragment.Children, identity),
+            ContextProviderNode provider => AnyMayMount(provider.Children, identity),
+            PortalNode portal => AnyMayMount(portal.Children, identity),
+            WorldSpaceNode panel => AnyMayMount(panel.Children, identity),
+            AnimatePresenceNode presence => AnyMayMount(presence.Children, identity),
+            SuspenseNode suspense => AnyMayMount(suspense.Children, identity) || MayMount(suspense.Fallback, identity),
+            _ => false,
+        };
+
+        private static bool AnyMayMount(VNode?[]? nodes, object identity)
+        {
+            if (nodes == null) return false;
+            foreach (var node in nodes)
+            {
+                if (MayMount(node, identity)) return true;
+            }
+            return false;
+        }
+
         // A committed render that did not mount a place again has no use for what was read there, but for a transition's,
         // which a render of another lane does not decide, and one this very pass carried, whose retry is still to come.
         internal void DropUnclaimed(ComponentFiber rendered, bool inTransition)

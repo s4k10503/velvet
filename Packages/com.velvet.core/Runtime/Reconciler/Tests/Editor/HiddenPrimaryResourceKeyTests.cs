@@ -47,6 +47,27 @@ namespace Velvet.Tests
             return V.Suspense(fallback: V.Div(), children: new VNode[] { V.Component(Reader, key, key: "reader") });
         }
 
+        [Component(Compiler = false)]
+        private static VNode Beside() => V.Label();
+
+        private static readonly VNode s_sameEachTime = V.Div(children: new VNode[] { V.Component(Beside) });
+
+        // A reader for each key, beside a node the host hands back by instance.
+        [Component(Compiler = false)]
+        private static VNode HostOfAReaderForEachKey()
+        {
+            var (key, setKey) = Hooks.UseState("a");
+            s_setKey = setKey;
+            return V.Div(children: new[]
+            {
+                s_sameEachTime,
+                V.Div(children: new VNode[]
+                {
+                    V.Suspense(fallback: V.Div(), children: new VNode[] { V.Component(Reader, key, key: key) }),
+                }),
+            });
+        }
+
         private static void Show(MountedTree mounted, string key)
         {
             s_setKey.Invoke(key);
@@ -99,6 +120,23 @@ namespace Velvet.Tests
             mounted.DrainForTest();
             Show(mounted, "b");
             Resolve(mounted, "b");
+
+            // Act
+            Show(mounted, "a");
+
+            // Assert
+            Assert.That(string.Join(" ", s_started), Is.EqualTo("a b a"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base lets go of what a reader no longer rendered was reading too.
+        // CarriedReads.KeepSkipped keeping what every component under the host was reading reddens it.
+        [Test]
+        public void Given_AReaderNeverShownBesideANodeRenderedAlike_When_AnotherTakesItsPlaceAndItComesBack_Then_ItReadsAgain()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(HostOfAReaderForEachKey));
+            mounted.DrainForTest();
+            Show(mounted, "b");
 
             // Act
             Show(mounted, "a");

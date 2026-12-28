@@ -80,7 +80,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base clears the flag with the fallback shown too.
-        // ComponentFiber.OpenSubsumedRenderWindow and SettleTransitionPending both keeping the enrolments redden it.
+        // FiberRenderer.SettleSubsumedFiber dropping LanesRequestedSinceReset reddens it.
         [Test]
         public void Given_AHiddenChild_When_ATransitionUpdatesItWhileItsReadWaits_Then_IsPendingClearsWithTheFallbackShown()
         {
