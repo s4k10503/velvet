@@ -307,7 +307,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AnActiveGroup_When_ThePointerLeavesTheSourceWithoutAPointerUp_Then_TheActivePayloadIsCleared()
+        public void Given_AnActiveGroup_When_ThePointerLeavesTheSourceWithoutAPointerUp_Then_TheActivePayloadIsKept()
         {
             // Arrange — a group-active child under a sized `group` source pressed (pointer-down) but not released.
             _mounted = V.Mount(_window.rootVisualElement, V.Div(
@@ -322,8 +322,8 @@ namespace Velvet.Tests
             // Act — the pointer leaves the source's bounds with no preceding pointer-up.
             FirePointerOutAt(source, source.worldBound.center + new Vector2(100000f, 100000f));
 
-            // Assert — leaving the source's bounds clears the active payload even without a pointer-up.
-            Assert.IsFalse(child.ClassListContains("bg-on"));
+            // Assert
+            Assert.IsTrue(child.ClassListContains("bg-on"));
         }
 
         [Test]

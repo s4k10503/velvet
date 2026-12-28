@@ -109,7 +109,34 @@ namespace Velvet.TestUtilities
 
             evt.target = element;
             GetCurrentTargetField().SetValue(evt, element);
+            ReportInteraction(element, evt);
             GetInvokeCallbacksMethod().Invoke(registry, new object[] { evt, PropagationPhase.BubbleUp });
+        }
+
+        // The styling states are read at the panel's root, which an event that crosses no panel does not reach, so
+        // the one element is told here what the root would tell it. By name, since a base-red run compiles this
+        // file against sources that may not hold the type.
+        private static void ReportInteraction(VisualElement element, EventBase evt)
+        {
+            var interactions = typeof(VNode).Assembly.GetType("Velvet.ElementInteractions");
+            if (interactions == null) return;
+            if (evt is PointerDownEvent)
+            {
+                if (element.enabledInHierarchy) Call("Notify", element, Call("KindsOf", evt), true);
+            }
+            else if (evt is PointerUpEvent or PointerCancelEvent)
+            {
+                Call("Release", element, Enum.ToObject(interactions.Assembly.GetType("Velvet.PressKinds"), 7));
+            }
+            else if (evt is PointerOverEvent or PointerOutEvent or FocusEvent or BlurEvent or FocusInEvent or FocusOutEvent)
+            {
+                Call("Relay", element, evt);
+            }
+
+            object Call(string name, params object[] arguments)
+                => Array.Find(interactions.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public),
+                    method => method.Name == name && method.GetParameters().Length == arguments.Length)
+                    .Invoke(null, arguments);
         }
 
         /// <summary>
@@ -137,6 +164,7 @@ namespace Velvet.TestUtilities
 
             evt.target = target;
             GetCurrentTargetField().SetValue(evt, element);
+            ReportInteraction(element, evt);
             GetInvokeCallbacksMethod().Invoke(registry, new object[] { evt, PropagationPhase.BubbleUp });
         }
 

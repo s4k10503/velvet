@@ -55,6 +55,13 @@ worth knowing, both when several variants name one such utility:
 | **Relational (peer)** | `peer-hover:` · `peer-focus:` · `peer-focus-within:` · `peer-active:` · `peer-checked:` · `peer-disabled:` | A marked previous-sibling's (`peer`) state; `peer-checked:` and `peer-disabled:` read it on the same terms as `checked:` and `disabled:` above |
 | **Structural** | `first:` · `last:` · `only:` · `odd:` · `even:` · `nth-N:` · `nth-last-N:` | The element's place among its parent's children. The element a tree is mounted into and a portal's target are parents too, and the children of theirs this tree did not render count as siblings |
 
+A press is read as a browser reads it for CSS's `:active`: with any pointer button, on the element it lands on and
+on each of its ancestors, until the release, wherever that is — dragging off the element does not end it, and a
+touch that starts to scroll a `ScrollView` does. Space held on a focused button or toggle lights that control's
+`active:` alone, and Enter lights none. `whileTapClass` follows Framer Motion instead: the primary button or the
+first touch only, and Enter held on the focused element, but not Space. A control or a handler that stops the
+event keeps no state from lighting.
+
 ```csharp
 // State: a hover background and an active scale, layered over the base utilities.
 V.Button(className: "bg-primary hover:bg-primary-600 active:scale-95", text: "Save");
@@ -276,9 +283,8 @@ a tenth of a second. The sheets read, and how a namespace is set to initial, are
 descendant's `group-hover:` payload toggles when that container is hovered. `peer-*` reacts to
 **marked previous siblings**: add `peer` to one element, and a later sibling's `peer-checked:`
 payload toggles with that peer's checked state. With several marked ancestors or previous siblings,
-the payload holds while any one of them is in the state. A source already under the pointer, or already
-holding focus, when a consumer mounts or moves lights the consumer at once; a source already pressed lights a
-`group-active:` / `peer-active:` consumer only from its next press. A source that code outside a render adds,
+the payload holds while any one of them is in the state. A source already under the pointer, already
+holding focus or already pressed when a consumer mounts or moves lights the consumer at once. A source that code outside a render adds,
 removes or reorders is picked up at the panel's next scheduler update, while a `group` / `peer` class that code
 adds to or removes from an element already in the tree is read at the next render. Tailwind's **named** forms are supported, so
 multiple groups / peers can coexist without cross-talk:
