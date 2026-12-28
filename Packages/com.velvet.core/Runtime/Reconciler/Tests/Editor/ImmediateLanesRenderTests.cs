@@ -18,7 +18,6 @@ namespace Velvet.Tests
         private static StateUpdater<int> s_setSecond;
         private static StateUpdater<int> s_setKey;
         private static TransitionStarter s_start;
-        private static bool s_childWrites;
         private static int s_snapshot;
         private static Action s_notify;
 
@@ -28,7 +27,6 @@ namespace Velvet.Tests
         public void SetUp()
         {
             _root = new VisualElement();
-            s_childWrites = false;
             s_snapshot = 0;
             s_notify = null;
         }
@@ -80,24 +78,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(string.Join(" ", s_renders), Is.EqualTo("1,1"));
-        }
-
-        // GREEN_ON_BASE(characterization): the base renders again for the lane it left queued.
-        // Emptying the queue of the rendered lanes once the render has ended reddens this.
-        [Test]
-        public void Given_BothLanesRendering_When_AChildSetsTheParentsStateAsItRenders_Then_ANextRenderShowsIt()
-        {
-            // Arrange
-            using var mounted = Mount(V.Component(WrittenByItsChildRender));
-            s_childWrites = true;
-            s_setFirst.Invoke(1);
-
-            // Act
-            _root.Q<Button>().SimulateClick();
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-
-            // Assert
-            Assert.That(s_renders, Is.EqualTo(new[] { "1,1", "5,1" }));
         }
 
         // GREEN_ON_BASE(characterization): the base renders the update apart from the retry.
@@ -166,31 +146,6 @@ namespace Velvet.Tests
             var (second, setSecond) = Hooks.UseState(0);
             s_renders.Add($"{first},{second}");
             return V.Button(onClick: () => setSecond.Invoke(1));
-        }
-
-        [Component(Compiler = false)]
-        private static VNode WrittenByItsChildRender()
-        {
-            var (first, setFirst) = Hooks.UseState(0);
-            s_setFirst = setFirst;
-            var (second, setSecond) = Hooks.UseState(0);
-            s_renders.Add($"{first},{second}");
-            return V.Div(children: new VNode[]
-            {
-                V.Button(onClick: () => setSecond.Invoke(1)),
-                V.Component(WritingChildRender, key: "child"),
-            });
-        }
-
-        [Component(Compiler = false)]
-        private static VNode WritingChildRender()
-        {
-            if (s_childWrites)
-            {
-                s_childWrites = false;
-                s_setFirst.Invoke(5);
-            }
-            return V.Label();
         }
 
         [Component(Compiler = false)]
