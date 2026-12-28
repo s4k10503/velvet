@@ -2478,13 +2478,15 @@ namespace Velvet
         internal SuspendedPrimary SuspendedPrimaryHere
             => FiberWorkLoop.IsRenderingTransitionLane ? SuspendedPrimary.Stops : SuspendedPrimary;
 
-        // The boundaries whose children are to render again behind the commit that shows their fallbacks, and whether in a
-        // transition (FiberWave.CommitDeferred).
-        internal readonly List<(ComponentFiber Boundary, bool InTransition)> RetriesOwed = new();
+        // The boundaries whose children are to render again behind the commit that shows their fallbacks
+        // (FiberWave.CommitDeferred).
+        internal readonly List<(ComponentFiber Boundary, OwedRetry Retry)> RetriesOwed = new();
 
-        // Set while the children of a Suspense render that waited for the deferred render one of them asked for: one that
-        // mounts takes the deferred value itself.
-        internal bool MountsTheDeferredValue;
+        // Whether UseDeferredValue takes the value itself where it mounts: in a deferred render, and in one of a tree a
+        // deferred render took up while it was hidden, but in no update's.
+        internal bool RendersDeferredWork
+            => SuspendedPrimary != SuspendedPrimary.StopsThenRendersOn
+                && (FiberWorkLoop.IsRenderingTransitionLane || FiberWorkLoop.HiddenLanes.Deferred);
 
         // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; givesUp
         // whether it can take the whole of an attempt back, which holding a suspend relies on; boundary is the fiber
@@ -3572,12 +3574,7 @@ namespace Velvet
             // rendered. Null where none is hidden.
             internal VNode?[]? Primary { get; init; }
 
-            // Whether a transition's render of the children suspended. Every later one renders the transition's updates too,
-            // as React adds the lanes a hidden tree was last rendered in to those of the render that would show it.
-            internal bool InTransition { get; init; }
-
-            // Whether the children asked for a deferred render.
-            internal bool AsksForTheDeferred { get; init; }
+            internal HiddenLanes Lanes { get; init; }
         }
 
         internal readonly record struct BoundaryRecords(

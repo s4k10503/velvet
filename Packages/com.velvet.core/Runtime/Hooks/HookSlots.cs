@@ -650,8 +650,11 @@ namespace Velvet
     {
         public abstract void Commit();
 
-        // Whether a render at lane would skip an update still queued here that asked for a render.
-        public abstract bool HoldsUpdateBeyond(FiberUpdatePriority lane);
+        // Whether the render in progress would skip an update still queued here that asked for a render.
+        public abstract bool HoldsSkippedUpdate();
+
+        // Widens first and last, 0 where neither is known, to the Order of the transitions' updates still queued here.
+        public abstract void ReadQueuedTransitions(ref int first, ref int last);
 
         // Whether an update that asked for a render is still queued here.
         public abstract bool HoldsScheduledUpdate();
@@ -667,6 +670,8 @@ namespace Velvet
     {
         public TAction Action = default!;
         public FiberUpdatePriority Lane;
+        // Counts the updates made in transitions (FiberWorkLoop.TransitionUpdates); 0 for one made outside.
+        public int Order;
         public bool HasEagerState;
         public TState EagerState = default!;
         public bool Scheduled;
@@ -721,6 +726,7 @@ namespace Velvet
         internal bool Enqueue(TAction action, FiberUpdatePriority lane)
         {
             var update = new HookUpdate<TState, TAction> { Action = action, Lane = lane, Scheduled = true };
+            if (lane == FiberUpdatePriority.Transition) update.Order = ++FiberWorkLoop.TransitionUpdates;
             if (_computesAtTheCall && !HoldsScheduledUpdate())
             {
                 update.EagerState = Reducer(Value, action);
@@ -752,7 +758,7 @@ namespace Velvet
             foreach (var update in _baseQueue)
             {
                 // A replayed update is in the state already, whatever its lane.
-                if (!FiberLane.Renders(renderLane, update.Lane)
+                if (!FiberWorkLoop.TakesUp(renderLane, update.Lane, update.Order)
                     || leavesHeld && !update.Replayed && update.Lane != FiberUpdatePriority.Transition)
                 {
                     if (newBaseQueue == null)
@@ -811,17 +817,33 @@ namespace Velvet
             return false;
         }
 
-        public override bool HoldsUpdateBeyond(FiberUpdatePriority lane)
-            => AnyBeyond(_baseQueue, lane) || AnyBeyond(_pending, lane);
+        public override bool HoldsSkippedUpdate() => AnySkipped(_baseQueue) || AnySkipped(_pending);
 
-        private static bool AnyBeyond(List<HookUpdate<TState, TAction>>? updates, FiberUpdatePriority lane)
+        private static bool AnySkipped(List<HookUpdate<TState, TAction>>? updates)
         {
             if (updates == null) return false;
             foreach (var update in updates)
             {
-                if (update.Scheduled && !FiberLane.Renders(lane, update.Lane)) return true;
+                if (update.Scheduled && !FiberWorkLoop.TakesUp(FiberWorkLoop.RenderLane, update.Lane, update.Order)) return true;
             }
             return false;
+        }
+
+        public override void ReadQueuedTransitions(ref int first, ref int last)
+        {
+            ReadOrders(_baseQueue, ref first, ref last);
+            ReadOrders(_pending, ref first, ref last);
+        }
+
+        private static void ReadOrders(List<HookUpdate<TState, TAction>>? updates, ref int first, ref int last)
+        {
+            if (updates == null) return;
+            foreach (var update in updates)
+            {
+                if (!update.Scheduled || update.Order == 0) continue;
+                first = first == 0 ? update.Order : Math.Min(first, update.Order);
+                last = Math.Max(last, update.Order);
+            }
         }
     }
 

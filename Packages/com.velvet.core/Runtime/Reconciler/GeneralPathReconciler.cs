@@ -1963,12 +1963,16 @@ namespace Velvet
             => new(suspense, hides)
             {
                 Primary = hides ? primary.Committed!.Value.Children : null,
-                InTransition = primary.Waited.InTransition || FiberWorkLoop.IsRenderingTransitionLane,
-                AsksForTheDeferred = primary.Waited.AsksForTheDeferred || AskedForADeferredRender(in primary),
+                Lanes = LanesWith(in primary),
             };
 
-        private bool AskedForADeferredRender(in OpenPrimary primary)
-            => FiberWorkLoop.DeferredRendersAsked != primary.DeferredRendersAsked;
+        // What the render in progress leaves the hidden children to have been rendered in.
+        private HiddenLanes LanesWith(in OpenPrimary primary)
+        {
+            var lanes = FiberWorkLoop.HiddenLanes.Joined(primary.Waited.Lanes);
+            if (!FiberWorkLoop.IsRenderingTransitionLane) return lanes;
+            return lanes.Joined(new HiddenLanes(FiberWorkLoop.TransitionUpdates, _ctx.RendersDeferredWork));
+        }
 
         // The Suspense a walk is expanding, and where the walk stood ahead of its children. FibersBefore is the pool's.
         // Waited is what it recorded where it already shows its fallback.
@@ -2037,14 +2041,15 @@ namespace Velvet
         {
             if (primary.Boundary is not { } boundary) return;
             var owed = _ctx.RetriesOwed;
-            var inTransition = AskedForADeferredRender(in primary)
-                || (!primary.Waited.InTransition && !FiberWorkLoop.IsRenderingTransitionLane
-                    && FiberPendingWork.HidesATransitionBelow(boundary));
+            var held = FiberPendingWork.HiddenTransitionBelow(boundary, LanesWith(in primary));
             stopped |= owed.Count > primary.RetriesOwed;
             owed.RemoveRange(primary.RetriesOwed, owed.Count - primary.RetriesOwed);
-            if (!inTransition && (!stopped || _ctx.SuspendedPrimaryHere != SuspendedPrimary.StopsThenRendersOn)) return;
-            if (_ctx.DeferDrainLayoutEffects) owed.Add((boundary, inTransition));
-            else FiberWorkLoop.RequestOwedRetry(boundary, inTransition);
+            var retry = held.IsAnUpdate ? OwedRetry.Transition
+                : held.Held || FiberWorkLoop.DeferredRendersAsked != primary.DeferredRendersAsked ? OwedRetry.Deferred
+                : OwedRetry.RendersOn;
+            if (retry == OwedRetry.RendersOn && (!stopped || _ctx.SuspendedPrimaryHere != SuspendedPrimary.StopsThenRendersOn)) return;
+            if (_ctx.DeferDrainLayoutEffects) owed.Add((boundary, retry));
+            else FiberWorkLoop.RequestOwedRetry(boundary, retry);
         }
 
         private void DiscardPrimary(in OpenPrimary primary)
@@ -2241,11 +2246,8 @@ namespace Velvet
             out bool stopped)
         {
             _ctx.OpenSuspensePrimary(retains, givesUp, _ctx.FiberStack.Current);
-            var enclosingLane = FiberWorkLoop.RenderLane;
-            var enclosingMounts = _ctx.MountsTheDeferredValue;
-            if (primary.Waited.InTransition) FiberWorkLoop.RenderLane = FiberUpdatePriority.Transition;
-            _ctx.MountsTheDeferredValue = enclosingMounts
-                || (primary.Waited.AsksForTheDeferred && FiberWorkLoop.RenderLane == FiberUpdatePriority.Transition);
+            var enclosingLanes = FiberWorkLoop.HiddenLanes;
+            FiberWorkLoop.HiddenLanes = enclosingLanes.Joined(primary.Waited.Lanes);
             stopped = false;
             bool suspended;
             try
@@ -2259,8 +2261,7 @@ namespace Velvet
             }
             finally
             {
-                FiberWorkLoop.RenderLane = enclosingLane;
-                _ctx.MountsTheDeferredValue = enclosingMounts;
+                FiberWorkLoop.HiddenLanes = enclosingLanes;
                 suspended = _ctx.CloseSuspensePrimary();
             }
             return suspended;

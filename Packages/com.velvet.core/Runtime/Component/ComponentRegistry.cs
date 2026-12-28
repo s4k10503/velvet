@@ -268,7 +268,15 @@ namespace Velvet
         // React bails a component whose only pending lanes the render does not include.
         private static bool WaitsForATransition(ComponentFiber fiber)
             => fiber.RenderCount > 0 && fiber.LaneQueue.Count > 0
-                && !FiberLane.Renders(FiberWorkLoop.RenderLane, fiber.LaneQueue.Min);
+                && !FiberLane.Renders(FiberWorkLoop.RenderLane, fiber.LaneQueue.Min)
+                && !JoinsTheHiddenLanes(fiber);
+
+        private static bool JoinsTheHiddenLanes(ComponentFiber fiber)
+        {
+            var hidden = FiberWorkLoop.HiddenLanes;
+            if (hidden.Transitions == 0) return hidden.Deferred && !fiber.Lanes!.TransitionIsAnUpdate;
+            return fiber.QueuedTransitions().First <= hidden.Transitions;
+        }
 
         private ComponentFiber CreateAndMountFiber(ComponentNode node, object identity, in FiberMountSite site)
         {
@@ -395,7 +403,7 @@ namespace Velvet
         private void RegisterFiber(in FiberMountSite site, object identity, ComponentFiber fiber)
         {
             var anchor = site.Anchor;
-            if (ChildListWrites.Undoable) _ctx.Pass.Mounted.Add(new MountedInPass(fiber, site.PositionKey, identity));
+            if (ChildListWrites.Undoable) _ctx.Pass.Mounted.Add(new MountedInPass(fiber, site.PositionKey, identity, _ctx.ComponentContextStack.Frame.EnclosingCapture));
             // Written from the same source on both halves of GetOrCreate — see the carry half in
             // ReconcileExistingFiber for why one write cannot serve.
             fiber.OwningPortalPlaceholder = _ctx.CurrentPortalPlaceholder;
@@ -919,7 +927,7 @@ namespace Velvet
         // What a discarded pass mounted and no element it created holds: a component mounted into an element that stays.
         internal void DisposeMounts(List<MountedInPass> mounted)
         {
-            foreach (var (fiber, _, _) in mounted)
+            foreach (var (fiber, _, _, _) in mounted)
             {
                 if (!fiber.IsDisposed) DisposeFiberInternal(fiber);
             }

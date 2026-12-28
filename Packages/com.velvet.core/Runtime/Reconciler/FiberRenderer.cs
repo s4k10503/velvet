@@ -223,7 +223,7 @@ namespace Velvet
             {
                 // A retry asked for in a lane this render does not include is still to be made.
                 var kept = fiber.RetryLanes;
-                kept.ExceptWith(FiberLane.RenderedBy(FiberWorkLoop.RenderLane));
+                kept.ExceptWith(FiberWorkLoop.RenderedLanes);
                 kept.UnionWith(fiber.Lanes.LanesRequestedSinceReset);
                 fiber.Lanes.Queue.RetainAll(kept);
                 fiber.Lanes.LanesRequestedSinceReset.Clear();
@@ -730,7 +730,7 @@ namespace Velvet
 
         private static SuspenseRetry TakeSuspenseRetry(ComponentFiber fiber)
         {
-            var rendered = FiberLane.RenderedBy(FiberWorkLoop.RenderLane);
+            var rendered = FiberWorkLoop.RenderedLanes;
             if (!fiber.RetryLanes.Overlaps(rendered)) return SuspenseRetry.None;
             var updates = fiber.LaneQueue;
             updates.ExceptWith(fiber.RetryLanes);
@@ -755,9 +755,9 @@ namespace Velvet
             var enclosing = context.SuspendedPrimary;
             if (outermost)
             {
-                context.SuspendedPrimary = retry == SuspenseRetry.WalkOnly
-                    ? fiber.RetriedPrimary
-                    : SuspendedPrimary.StopsThenRendersOn;
+                context.SuspendedPrimary = FiberWorkLoop.IsRenderingTransitionLane
+                    ? FiberWorkLoop.IsRenderingTransitionUpdate ? SuspendedPrimary.StopsThenRendersOn : SuspendedPrimary.Stops
+                    : retry == SuspenseRetry.WalkOnly ? fiber.RetriedPrimary : SuspendedPrimary.StopsThenRendersOn;
             }
             return (context, enclosing);
         }
@@ -832,7 +832,7 @@ namespace Velvet
             {
                 FiberBeginWork.CommitSettledValues(fiber);
                 context.Pass.Journal.RecordHooks(new SuspenseRender(
-                    fiber, insertionBefore, passiveBefore, FiberWorkLoop.RenderLane == FiberUpdatePriority.Transition));
+                    fiber, insertionBefore, passiveBefore, FiberWorkLoop.TakesUpATransition));
                 fiber.RenderUndecided = true;
             }
             else

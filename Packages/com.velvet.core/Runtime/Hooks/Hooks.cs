@@ -3853,7 +3853,7 @@ namespace Velvet
         /// </summary>
         /// <typeparam name="T">Type of the value being deferred.</typeparam>
         /// <param name="value">Latest value (provided by the caller).</param>
-        /// <param name="initialValue">Value returned on the initial render, and while a <c>V.Suspense</c> hides the component.</param>
+        /// <param name="initialValue">Value returned on the initial render, unless that render commits a deferred value itself.</param>
         /// <returns>The initial render returns <paramref name="initialValue"/>; thereafter same as the single-arg overload.</returns>
         public static T UseDeferredValue<T>(T value, T initialValue)
             => UseDeferredValueCore(value, initialValue, hasInitialValue: true);
@@ -3878,8 +3878,8 @@ namespace Velvet
                     $"HookDeferredValueSlot<{typeof(T).Name}>", index);
             }
 
-            // React takes the render that would show a hidden tree again for a mount of it.
-            if (fiber.IsOffscreen) return MountDeferredValue(fiber, typed, value, initialValue, hasInitialValue);
+            // React takes the render that would show a hidden tree again for a mount of it, where the value differs.
+            if (fiber.IsOffscreen && !ObjectIs.AreEqual(typed.Current, value)) return MountDeferredValue(fiber, typed, value, initialValue, hasInitialValue);
 
             if (FiberWorkLoop.IsRenderingTransitionLane)
             {
@@ -3919,7 +3919,7 @@ namespace Velvet
             ComponentFiber fiber, HookDeferredValueSlot<T> slot, T value, T initialValue, bool hasInitialValue)
         {
             var defers = hasInitialValue && !ObjectIs.AreEqual(initialValue, value)
-                && !fiber.Reconciler!.Context.MountsTheDeferredValue;
+                && !fiber.Reconciler!.Context.RendersDeferredWork;
             slot.Current = defers ? initialValue : value;
             slot.Pending = defers ? value : default;
             slot.HasPending = defers;
@@ -3934,7 +3934,7 @@ namespace Velvet
             FiberWorkLoop.DeferredRendersAsked++;
             var pending = fiber.LaneQueue.Contains(FiberUpdatePriority.Transition);
             var dirty = fiber.IsDirty;
-            FiberWorkLoop.RequestTransitionRerender(fiber);
+            FiberWorkLoop.RequestDeferredRender(fiber);
             if (!pending) WithdrawIfGivenUp(fiber, dirty);
         }
 

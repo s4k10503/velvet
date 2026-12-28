@@ -86,13 +86,19 @@ namespace Velvet
         }
     }
 
+    internal readonly record struct TransitionBefore(long PendingSince, bool IsAnUpdate)
+    {
+        internal static TransitionBefore Of(LaneState? lanes)
+            => lanes == null ? default : new(lanes.TransitionPendingSince, lanes.TransitionIsAnUpdate);
+    }
+
     // The work a fiber had waiting before a pass took it.
     internal readonly record struct FiberLanesBefore(
-        FiberLaneSet Queue, bool IsDirty, long TransitionPendingSince, FiberLaneSet RetryLanes,
+        FiberLaneSet Queue, bool IsDirty, TransitionBefore Transition, FiberLaneSet RetryLanes,
         FiberLaneSet RetryBodyLanes, SuspendedPrimary RetriedPrimary)
     {
         internal static FiberLanesBefore Of(ComponentFiber fiber) => new(
-            fiber.LaneQueue, fiber.IsDirty, fiber.Lanes?.TransitionPendingSince ?? 0, fiber.RetryLanes,
+            fiber.LaneQueue, fiber.IsDirty, TransitionBefore.Of(fiber.Lanes), fiber.RetryLanes,
             fiber.RetryBodyLanes, fiber.RetriedPrimary);
     }
 
@@ -337,7 +343,7 @@ namespace Velvet
         {
             var lanes = default(FiberLaneSet);
             lanes.Add(FiberUpdatePriority.Normal);
-            _writes.Lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, TransitionPendingSince: 0, RetryLanes: default,
+            _writes.Lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, Transition: default, RetryLanes: default,
                 RetryBodyLanes: default, SuspendedPrimary.StopsThenRendersOn);
         }
 

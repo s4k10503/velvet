@@ -12,5 +12,7 @@
   attempt that follows a settled read renders the children in order from the first. A component kept its state between
   attempts where no element stood between it and the `V.Suspense`, and the one whose read had settled rendered ahead of the
   ones before it.
+- `Hooks.UseDeferredValue` with an `initialValue` returns `value` at once in a component that a deferred render mounts, as in
+  React. It returned `initialValue` and asked for another render.
 - A `Hooks.Use` under an element in the children of a `V.Suspense` starts its resource once while they wait to be shown. Each
   attempt started it again.

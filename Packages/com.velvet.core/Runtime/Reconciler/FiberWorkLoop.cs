@@ -127,10 +127,30 @@ namespace Velvet
 
         // The lane the render in progress renders: a hook folds in the queued updates that lane renders
         // (FiberLane.Renders) and leaves the rest queued. Transition exactly where IsRenderingTransitionLane is
-        // true, so a render outside a flush, such as the retry of a resolved resource, is not a transition's, but for the
-        // children of a Suspense a transition's render has left hidden (GeneralPathReconciler.ExpandSuspensePrimary).
+        // true, so a render outside a flush, such as the retry of a resolved resource, is not a transition's.
         // Ambient for the reason IsRenderingTransitionLane is, and saved and restored beside it.
         internal static FiberUpdatePriority RenderLane = FiberUpdatePriority.Normal;
+
+        // Whether the transition render in progress is an update's, where otherwise it is one UseDeferredValue asked for.
+        // Saved and restored beside IsRenderingTransitionLane.
+        internal static bool IsRenderingTransitionUpdate;
+
+        // What the render in progress takes up beside its own lane, for the children of a Suspense that shows its fallback
+        // (GeneralPathReconciler.ExpandSuspensePrimary). A flush inside that render starts from none.
+        internal static HiddenLanes HiddenLanes;
+
+        // How many state updates transitions have made; HookUpdate.Order is this count as one is queued. From 1, so that
+        // HiddenLanes.Transitions is never 0 where a transition has rendered.
+        internal static int TransitionUpdates = 1;
+
+        internal static bool TakesUpATransition => RenderLane == FiberUpdatePriority.Transition || HiddenLanes.Transitions > 0;
+
+        // Whether a render at renderLane takes up a state update of updateLane, order being its HookUpdate.Order.
+        internal static bool TakesUp(FiberUpdatePriority renderLane, FiberUpdatePriority updateLane, int order)
+            => FiberLane.Renders(renderLane, updateLane) || order <= HiddenLanes.Transitions;
+
+        internal static FiberLaneSet RenderedLanes
+            => FiberLane.RenderedBy(TakesUpATransition ? FiberUpdatePriority.Transition : RenderLane);
 
         // How many deferred renders UseDeferredValue has asked for. A difference between two readings is what means anything.
         internal static int DeferredRendersAsked;
@@ -177,6 +197,7 @@ namespace Velvet
             var rendersBody = boundary.IsDirty && boundary.LaneQueue.Count == 0
                 || boundary.LaneQueue.Contains(priority) && !boundary.RetryLanes.Contains(priority)
                 || boundary.RetryBodyLanes.Contains(priority);
+            NoteTransitionWork(boundary, priority, isAnUpdate: onSuspend == SuspendedPrimary.StopsThenRendersOn);
             if (boundary.RetryLanes.Count > 0 && boundary.RetriedPrimary > onSuspend) onSuspend = boundary.RetriedPrimary;
             Enrol(boundary, priority);
             boundary.RetryLanes.Add(priority);
@@ -187,12 +208,13 @@ namespace Velvet
         // The render a boundary's children are owed as the commit that shows the fallback ends: the one of the transition
         // they hold, or one that goes on past the child that suspended. It is no update, so it leaves what waits for a
         // read waiting (ScheduleRerender).
-        internal static void RequestOwedRetry(ComponentFiber boundary, bool inTransition)
+        internal static void RequestOwedRetry(ComponentFiber boundary, OwedRetry owed)
         {
             if (boundary.IsDisposed || !boundary.IsMounted) return;
-            if (inTransition)
+            if (owed != OwedRetry.RendersOn)
             {
-                EnrolRetry(boundary, SuspendedPrimary.Stops, FiberUpdatePriority.Transition);
+                var onSuspend = owed == OwedRetry.Transition ? SuspendedPrimary.StopsThenRendersOn : SuspendedPrimary.Stops;
+                EnrolRetry(boundary, onSuspend, FiberUpdatePriority.Transition);
                 return;
             }
             if (boundary.IsDirty) return;
@@ -405,6 +427,14 @@ namespace Velvet
             }
         }
 
+        // The render that commits a value UseDeferredValue put off: a transition lane's, but no update's.
+        internal static void RequestDeferredRender(ComponentFiber fiber)
+        {
+            if (fiber.IsDisposed || !fiber.IsMounted) return;
+            RetryWhatASuspendHolds(fiber, FiberUpdatePriority.Transition, SuspendedPrimary.Stops);
+            EnrolWithItsBody(fiber, FiberUpdatePriority.Transition, isAnUpdate: false);
+        }
+
         // Transition-lane re-render request dedicated to UseDeferredValue.
         // Achieves value-level deferral by scheduling directly into the Transition lane without going through
         // urgent (Normal): RequestRenderFromHook classifies by the surrounding scheduling scope, which for a
@@ -423,8 +453,21 @@ namespace Velvet
         internal static void ScheduleRerender(ComponentFiber fiber, FiberUpdatePriority priority)
         {
             RetryWhatASuspendHolds(fiber, priority, SuspendedPrimary.StopsThenRendersOn);
+            EnrolWithItsBody(fiber, priority, isAnUpdate: true);
+        }
+
+        private static void EnrolWithItsBody(ComponentFiber fiber, FiberUpdatePriority priority, bool isAnUpdate)
+        {
+            NoteTransitionWork(fiber, priority, isAnUpdate);
             Enrol(fiber, priority);
             fiber.RenderBodyBesideRetry(FiberLaneSet.Of(priority));
+        }
+
+        private static void NoteTransitionWork(ComponentFiber fiber, FiberUpdatePriority priority, bool isAnUpdate)
+        {
+            if (priority != FiberUpdatePriority.Transition) return;
+            var lanes = fiber.EnsureLanes();
+            lanes.TransitionIsAnUpdate = isAnUpdate || (lanes.TransitionIsAnUpdate && lanes.Queue.Contains(priority));
         }
 
         // React's markRootUpdated: an update no render made has every suspended lane render again.
@@ -802,6 +845,8 @@ namespace Velvet
             var wasRenderingTransitionLane = IsRenderingTransitionLane;
             var wasTransitionDrainFiber = TransitionDrainFiber;
             var wasRenderLane = RenderLane;
+            var (wasUpdate, wasHiddenLanes) = (IsRenderingTransitionUpdate, HiddenLanes);
+            (IsRenderingTransitionUpdate, HiddenLanes) = (fiber.Lanes is not { TransitionIsAnUpdate: false }, default);
             IsRenderingTransitionLane = drainsTransitionWork;
             TransitionDrainFiber = drainsTransitionWork ? fiber : null;
             RenderLane = renderLane;
@@ -821,6 +866,7 @@ namespace Velvet
                 IsRenderingTransitionLane = wasRenderingTransitionLane;
                 TransitionDrainFiber = wasTransitionDrainFiber;
                 RenderLane = wasRenderLane;
+                (IsRenderingTransitionUpdate, HiddenLanes) = (wasUpdate, wasHiddenLanes);
             }
             if (fiber.Reconciler?.HasPendingWork == true) return false;
             if (fiber.PendingReconcileDrainsTransitionWork) fiber.SettleTransitionPending();
@@ -1162,6 +1208,7 @@ namespace Velvet
                 var pending = before.Queue;
                 fiber.PendingReconcileBudgetMs = 0;
                 fiber.PendingReconcileDrainsTransitionWork = false;
+                var isAnUpdate = before.Transition.IsAnUpdate || (!contextMarked && fiber.Lanes is { TransitionIsAnUpdate: true });
                 if (!contextMarked) pending.UnionWith(fiber.LaneQueue);
                 pending.UnionWith(fiber.LanesOfScheduledUpdates());
                 fiber.Lanes?.Queue.Clear();
@@ -1179,10 +1226,11 @@ namespace Velvet
                         continue;
                     }
                     Enrol(fiber, lane);
+                    if (lane == FiberUpdatePriority.Transition) fiber.Lanes!.TransitionIsAnUpdate = isAnUpdate;
                     // The transition has been pending since it was first queued.
-                    if (lane == FiberUpdatePriority.Transition && before.TransitionPendingSince != 0)
+                    if (lane == FiberUpdatePriority.Transition && before.Transition.PendingSince != 0)
                     {
-                        fiber.Lanes!.TransitionPendingSince = before.TransitionPendingSince;
+                        fiber.Lanes!.TransitionPendingSince = before.Transition.PendingSince;
                     }
                 }
                 // Dirty with no lane, as a context change leaves the consumers its walk reaches.
@@ -1211,6 +1259,8 @@ namespace Velvet
             var wasRenderingTransitionLane = IsRenderingTransitionLane;
             var wasTransitionDrainFiber = TransitionDrainFiber;
             var wasRenderLane = RenderLane;
+            var (wasUpdate, wasHiddenLanes) = (IsRenderingTransitionUpdate, HiddenLanes);
+            (IsRenderingTransitionUpdate, HiddenLanes) = (true, default);
             IsRenderingTransitionLane = fiber.PendingReconcileDrainsTransitionWork;
             TransitionDrainFiber = fiber.PendingReconcileDrainsTransitionWork ? fiber : null;
             RenderLane = RenderLaneOf(FiberUpdatePriority.Normal, fiber.PendingReconcileDrainsTransitionWork);
@@ -1256,6 +1306,7 @@ namespace Velvet
                 IsRenderingTransitionLane = wasRenderingTransitionLane;
                 TransitionDrainFiber = wasTransitionDrainFiber;
                 RenderLane = wasRenderLane;
+                (IsRenderingTransitionUpdate, HiddenLanes) = (wasUpdate, wasHiddenLanes);
             }
 
             // Null once the slice has disposed this fiber, which a boundary above does when it swaps in its
