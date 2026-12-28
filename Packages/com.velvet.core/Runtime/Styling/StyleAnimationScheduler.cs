@@ -1144,7 +1144,7 @@ namespace Velvet
                 return null;
             }
             waiting.SwapsAtStart = false;
-            TakeOff(play.Element, waiting.FromClasses, play.ToClasses, kept: play.ToClasses, covers: false);
+            Strip(play.Element, waiting.FromClasses, play.ToClasses, kept: play.ToClasses);
             return play.FromShown ? waiting.FromClasses : null;
         }
 
@@ -1226,7 +1226,13 @@ namespace Velvet
                 return;
             }
             using var batch = new StyleSwapBatch(element, Context);
-            TakeOff(element, leaves, toClasses, covers: false);
+            Strip(element, leaves, toClasses);
+            string[] back;
+            using (StyleThemeTokens.Use(Context, element))
+            {
+                back = Array.FindAll(UncoveredBy(element, toClasses), cls => MotionAtOnce.Lands(element, cls));
+            }
+            StyleAnimationClassUtils.AddClasses(element, back, ctx: Context);
             StyleAnimationClassUtils.AddClasses(element, lands, StyleLayerPriority.PlayOf(play.IsExit), Context,
                 realiseInline: play.IsExit);
         }
@@ -1672,11 +1678,16 @@ namespace Velvet
             }
         }
 
+        // Strips an element of a pose that gives way to shown.
+        private void TakeOff(VisualElement element, string[]? classes, string[] shown, string[]? kept = null)
+        {
+            Strip(element, classes, shown, kept);
+            Cover(element, shown);
+        }
+
         // Takes a pose's classes off for those of the one shown next, except those of kept, and those a Motion's own className
-        // names too: such a class goes on applying unless the pose shown writes what it writes. covers: that is all the
-        // element shows of a pose (Cover).
-        private void TakeOff(VisualElement element, string[]? classes, string[] shown, string[]? kept = null,
-            bool covers = true)
+        // names too: such a class goes on applying unless the pose shown writes what it writes.
+        private void Strip(VisualElement element, string[]? classes, string[] shown, string[]? kept = null)
         {
             var own = Context?.MotionNodes.GetValueOrDefault(element)?.ClassNames;
             if (own != null && classes != null)
@@ -1693,7 +1704,6 @@ namespace Velvet
                 }
             }
             StyleAnimationClassUtils.RemoveClasses(element, classes, kept, Context);
-            if (covers) Cover(element, shown);
         }
 
         // Has the classes of a Motion's own that a pose names too, and TakeOff took off once for one writing what they write,

@@ -2351,7 +2351,6 @@ namespace Velvet.Tests
         {
             (s_staggerSec, s_className, s_poses) = (0f, "rotate-12", Poses("rotate-12", "rotate-0", ""));
             s_poses["third"] = new MotionVariant("opacity-50", transition);
-            s_poses["fourth"] = new MotionVariant("opacity-75 absolute", transition);
             MountAtRest(Toggler);
             if (Turned(Second) != 0f) Assert.Fail("The visible pose does not turn the child back.");
             SetLabel("third");
@@ -2383,21 +2382,42 @@ namespace Velvet.Tests
             Assert.That(Turned(Second), Is.EqualTo(6f).Within(1f));
         }
 
-        // GREEN_ON_BASE(characterization): the base never puts the class back. Drop covers: false from SetAtOnce's TakeOff
-        // call and this reddens: the child shows 12 degrees through the delay.
+        // The child, part of the way through the delay of a play away from a pose that overrides its own class.
+        private VisualElement InTheDelay(string own, string visible, TransitionType type)
+        {
+            (s_staggerSec, s_className, s_poses) = (0f, own, Poses(own, visible, ""));
+            s_poses["third"] = new MotionVariant("opacity-50 absolute", Exit(type, delaySec: 0.5f));
+            MountAtRest(Toggler);
+            SetLabel("third");
+            Frame(200);
+            return Second;
+        }
+
         [Test]
-        public void Given_AnOwnClassAPoseOverrode_When_APlayAwayFromThatPoseSetsAKeywordInItsDelay_Then_ThePoseHolds(
+        public void Given_AKeywordOfTheChildsOwnThatAPoseOverrode_When_APlayAwayFromThatPoseWaits_Then_TheKeywordIsBack(
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
         {
-            // Arrange
-            Unturned(Exit(type, delaySec: 0.5f));
-
             // Act
-            SetLabel("fourth");
-            Frame(200);
+            var element = InTheDelay("justify-end", "justify-start", type);
 
             // Assert
-            Assert.That(Turned(Second), Is.EqualTo(0f).Within(0.01f));
+            Assert.That(element.resolvedStyle.justifyContent, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        // GREEN_ON_BASE(characterization): the base never puts the class back. Have SetAtOnce call TakeOff in place of Strip
+        // and this reddens: the letters stand apart through the delay.
+        [Test]
+        public void Given_AClassOfTheChildsOwnThatAPoseOverrode_When_APlayAwayFromThatPoseWaits_Then_WhatNoDriverTakesHolds(
+            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            AttachSheet(".app-spaced { letter-spacing: 10px; }");
+
+            // Act
+            var element = InTheDelay("app-spaced", "tracking-normal", type);
+
+            // Assert
+            Assert.That(element.resolvedStyle.letterSpacing, Is.EqualTo(0f).Within(0.01f));
         }
 
         private static IDisposable DarkScope()
