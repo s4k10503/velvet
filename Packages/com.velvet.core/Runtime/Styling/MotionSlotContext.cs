@@ -172,7 +172,7 @@ namespace Velvet
 
         private bool ReadsSize(string[]? fromClasses, string[]? toClasses)
         {
-            var units = new HashSet<LengthUnit>();
+            var units = new HashSet<(ArbitraryProperty Slot, LengthUnit Unit)>();
             var tokens = new List<MotionPoseToken>();
             foreach (var classes in new[] { fromClasses, toClasses })
             {
@@ -185,13 +185,17 @@ namespace Velvet
             {
                 if (MotionSpringClassParser.TryParseMeasuredTranslate(token.Reads, out _)) return true;
                 if (StyleArbitraryValueResolver.TryParse(StyleArbitraryValueResolver.StripImportant(token.Reads, out _), out var style)
-                    && style.Value != 0f
-                    && style.Property is ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY or ArbitraryProperty.Translate)
+                    && style.Value != 0f && !MotionPropertyClassParser.IsColor(style.Property))
                 {
-                    units.Add(style.Unit);
+                    units.Add((style.Property is ArbitraryProperty.TranslateY or ArbitraryProperty.Translate
+                        ? ArbitraryProperty.TranslateX : style.Property, style.Unit));
                 }
             }
-            return units.Count > 1;
+            foreach (var (slot, unit) in units)
+            {
+                if (unit == LengthUnit.Percent && units.Contains((slot, LengthUnit.Pixel))) return true;
+            }
+            return false;
         }
 
         // Whether a class the element rests with shows a value a plan off the panel would miss: a variable's, beside the
@@ -234,6 +238,8 @@ namespace Velvet
             using var themeScope = context.UseTheme();
             context.NoteSwapped(fromClasses);
             context.NoteSwapped(toClasses);
+            context.Uncovered = context._context?.StyleAnimationScheduler.UncoveredBy(context._element, toClasses)
+                ?? context.Uncovered;
             context.AwaitsStyles |= context._unstyled && !context.AwaitsStyles
                 && context.RestsOnUnplanned(fromClasses, toClasses);
             context.AwaitsLayout = context._landedOver == null && float.IsNaN(context._element.layout.width)
@@ -293,6 +299,9 @@ namespace Velvet
             }
             return resting;
         }
+
+        // The element's own classes that rest on it again once the pose a play leaves is off it.
+        public string[] Uncovered { get; private set; } = Array.Empty<string>();
 
         // The resting classes a plan reads, besides what it reads off the element.
         public IEnumerable<string> PlannedResting() => _landedOver ?? RestingClasses();
@@ -594,7 +603,25 @@ namespace Velvet
             return !float.IsNaN(value.x) && !float.IsNaN(value.y) && !float.IsInfinity(value.x) && !float.IsInfinity(value.y);
         }
 
-        public bool TryReadCurrent(ArbitraryProperty slot, LengthUnit unit, out ArbitraryStyle value)
+        // What slot moves between as it leaves for target from what the element shows, in the unit the play moves it in
+        // (MotionSpringClassParser.ShareUnit). shownIn: the unit a native transition of it runs in, whose value reads in
+        // pixels.
+        public bool TryReadMove(ArbitraryProperty slot, LengthUnit shownIn, ref ArbitraryStyle target, out ArbitraryStyle start)
+        {
+            if (!TryReadCurrent(slot, null, out start))
+            {
+                return false;
+            }
+            if (MotionPropertyClassParser.IsColor(slot))
+            {
+                return true;
+            }
+            if (start.Unit != shownIn && HasRunningNativeTransition(slot)) TryConvert(slot, ref start, shownIn);
+            return MotionSpringClassParser.ShareUnit(slot, ref start, ref target, this);
+        }
+
+        // unit: null for the one the value is read in.
+        public bool TryReadCurrent(ArbitraryProperty slot, LengthUnit? unit, out ArbitraryStyle value)
         {
             if (slot == ArbitraryProperty.BorderColor)
             {
@@ -609,7 +636,7 @@ namespace Velvet
             if (HasRunningNativeTransition(slot))
             {
                 return TryReadResolved(slot, out value)
-                    && (MotionPropertyClassParser.IsColor(slot) || value.Unit == unit || TryConvert(slot, ref value, unit));
+                    && In(ref value);
             }
             if (slot == ArbitraryProperty.Scale && AuthoredTransform.Scale(Owner(slot)).keyword == StyleKeyword.Undefined)
             {
@@ -617,13 +644,17 @@ namespace Velvet
             }
             if (TryReadInline(slot, out value))
             {
-                return MotionPropertyClassParser.IsColor(slot) || value.Unit == unit || TryConvert(slot, ref value, unit);
+                return In(ref value);
             }
             if (!TryReadResolved(slot, out value))
             {
                 return false;
             }
-            return MotionPropertyClassParser.IsColor(slot) || value.Unit == unit || TryConvert(slot, ref value, unit);
+            return In(ref value);
+
+            bool In(ref ArbitraryStyle read)
+                => unit is not { } wanted || MotionPropertyClassParser.IsColor(slot) || read.Unit == wanted
+                    || TryConvert(slot, ref read, wanted);
         }
 
         // What the element showed on slot at its last style pass, in unit; false where it cannot be read so.

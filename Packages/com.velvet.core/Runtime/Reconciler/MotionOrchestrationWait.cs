@@ -15,9 +15,10 @@ namespace Velvet
                 ? OrchestrationSec.Later(claimedDelaySec, ownFrame.ChildrenEndSec)
                 : claimedDelaySec;
 
-        // How long a play on element holds back what waits for it (MotionPlaySpan.HeldBy). On a panel, one
-        // that reads what no style pass has given element yet is measured ahead of the pass's ops, since a render that
-        // may still be given up runs no style pass: the tree is the last commit's there, as for one measured at once.
+        // How long a play on element holds back what waits for it (MotionPlaySpan.HeldBy). One that reads what no style pass
+        // or layout has given element yet is measured where the number is read: ahead of the pass's ops, since a render
+        // that may still be given up runs no pass of the panel's, or, for an element those ops put on the panel, once they
+        // have.
         public static OrchestrationSec HeldSec(StyleTransitionConfig transition, string[]? fromClasses, string[]? toClasses,
             VisualElement? element, StyleAnimationScheduler? scheduler)
         {
@@ -27,17 +28,53 @@ namespace Velvet
             }
             var context = scheduler.SlotContext(element, fromClasses, toClasses);
             var heldSec = MotionPlaySpan.HeldBy(transition, fromClasses, toClasses, context);
-            return ChildListWrites.IsRecording && scheduler.AwaitsStyles(element, context)
-                ? MeasuredAheadOfTheOps(heldSec, transition, fromClasses, toClasses, element, scheduler)
-                : OrchestrationSec.Of(heldSec);
+            if (transition.Type is not (TransitionType.Spring or TransitionType.Bezier)
+                || !(context.AwaitsStyles || context.AwaitsLayout || scheduler.AwaitsStyles(element, context)))
+            {
+                return OrchestrationSec.Of(heldSec);
+            }
+            var measured = false;
+            if (element.panel != null)
+            {
+                ChildListWrites.BeforeTheOps(() => Measure());
+            }
+            return OrchestrationSec.Late(Measure);
+
+            double Measure()
+            {
+                if (!measured && FiberLayoutReflow.TryLayOut(element))
+                {
+                    measured = true;
+                    heldSec = MotionPlaySpan.HeldBy(transition, fromClasses, toClasses,
+                        scheduler.PlanNow(element, fromClasses, toClasses));
+                }
+                return heldSec;
+            }
         }
 
-        private static OrchestrationSec MeasuredAheadOfTheOps(double heldSec, StyleTransitionConfig transition,
-            string[]? fromClasses, string[]? toClasses, VisualElement element, StyleAnimationScheduler scheduler)
+        // Plays an enter that starts startSec on, which play is given, and again once the commit has laid out what it waits
+        // for, where that is only then known and gives another start.
+        public static void PlayOnceMeasured(ReconcilerContext context, VisualElement element, OrchestrationSec startSec,
+            Action<OrchestrationSec> play)
         {
-            ChildListWrites.BeforeTheOps(() => heldSec = MotionPlaySpan.HeldBy(transition, fromClasses, toClasses,
-                scheduler.SlotContext(element, fromClasses, toClasses)));
-            return OrchestrationSec.Late(() => heldSec);
+            if (startSec.IsKnown)
+            {
+                play(startSec);
+                return;
+            }
+            // No zero: an instant spring lands at once there and has nothing to take back.
+            var startedSec = Math.Max((float)startSec, 0.001f);
+            play(OrchestrationSec.Of(startedSec));
+            var serial = context.CleanupSerial;
+            context.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(() =>
+            {
+                if (context.CleanedSince(element, serial) || (float)startSec == startedSec)
+                {
+                    return;
+                }
+                context.StyleAnimationScheduler.TakeBackEnter(element);
+                play(OrchestrationSec.Of(startSec.Read()));
+            }, null, null));
         }
 
         // A variant child's report to the frame it claimed from: the end of its own play or of anything below it,

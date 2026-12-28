@@ -249,7 +249,8 @@ ghost run on the driver rather than UI Toolkit's transition, so they carry on th
 A positive `StyleTransitionConfig.DelaySec` holds the pose a play starts from until the first of its values starts, which
 is once the delay has passed or, where a `PropertyOverrides` entry names a shorter one, once that has. As in Framer
 Motion, a keyword (`absolute`, `justify-end`, `overflow-hidden`, `italic`), a `z-*` and a `bg-[url]` are set as the play
-starts, ahead of the delay, and the play completes after it. A class of your own is set then only where its rules write
+starts, ahead of the delay, and the play completes after it; one held back by a `BeforeChildren` or `AfterChildren`
+wait starts when that ends. A class of your own is set then only where its rules write
 nothing else. `invisible` and `hidden` wait with the values that animate. A class a pose shares with the Motion's own
 `className` stays on the element when that pose is left, unless the next pose writes the same property.
 
@@ -457,12 +458,12 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   `--text-lg`, …) is read as the value it resolves to on the element, so `p-4` and `p-gutter` animate to what they show
   at rest. The value is read when the play starts: a theme changed during the play leaves its target alone, and the
   element shows the new value once the play ends, as in Framer Motion.
-- **The to-side must name a color or length.** A swapped-out value in the target's unit supplies
+- **The to-side must name a color or length.** A swapped-out value supplies
   the start unless a running Spring or Bezier play, or a native transition, is moving the slot; otherwise a mounted
   element supplies its current inline or displayed value. Width and height (min/max forms included), the
   `top`/`right`/`bottom`/`left` offsets, padding and margin can convert between pixels and percentages through
-  the parent's content box. Other mixed-unit pairs, or an off-panel target with no matching-unit start, land
-  instantly. A color or length with no
+  the parent's content box, and a play between the two moves in pixels (see *Percentage translate* below). Other
+  mixed-unit pairs land instantly. A color or length with no
   compatible effective to-side target lands instantly; classes left in place can provide that target when
   the swap removes a from-side class.
   A slot only the from-side names, or one the to-side leaves to a `-auto` length, heads for what the element shows on
@@ -532,9 +533,9 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
 - **Percentage translate** (`translate-x-1/2`, `translate-x-full`, `translate-1/2`, `translate-full`, `translate-x-[50%]`)
   is a translate channel in percent of the element's own box, so `-translate-x-full` → `translate-x-0` slides
   an element in by its own width whether or not it has been laid out yet. A zero end takes the unit of the
-  other end. Two nonzero ends in different units (`translate-x-1/2` → `translate-x-[20px]`) move in the target's, the
-  start being converted by the element's size as the play starts. A play that interrupts one running in another unit starts
-  from its own start rather than from the value drawn.
+  other end. Two nonzero ends in different units (`translate-x-1/2` → `translate-x-[20px]`) both turn into pixels as the
+  play starts, by the element's size then, so an element resized while it plays goes on to where it was heading and takes
+  the target's own unit at the end. A width, a height, an inset, a padding or a margin does the same by its parent's size.
 - **A translate that depends on the element** (`translate-x-[calc(100%+16px)]`, `translate-y-[2em]`) is a translate channel
   in the pixels it comes to as the play starts. A child that has no size yet is measured in its first layout, ahead of its
   first frame.

@@ -394,8 +394,8 @@ namespace Velvet
             ReportEnterEnd(element, motionNode, in enter, childOrchestration);
             if (isAnchor)
             {
-                _ctx.PresenceAnchorEnterDelaySec = MotionOrchestrationWait.PlayStartSec(childOrchestration,
-                    enter.DelaySec);
+                _ctx.PresenceAnchorEnterStart = new ReconcilerContext.PresencePlayStart(
+                    MotionOrchestrationWait.PlayStartSec(childOrchestration, enter.DelaySec), enter.DelaySec, enter.WaitSec);
             }
             if (!isAnchor || motionNode.Animate == null)
             {
@@ -449,6 +449,7 @@ namespace Velvet
         private void PlayMountEnter(VisualElement element, MotionNode motionNode, in MountEnter enter,
             OrchestrationSec startSec, MotionPlayback? playback, ComponentFiber? owner)
         {
+            _patcher.LandInlineHold(element);
             var onSwap = _patcher.HoldInlineForEnter(element, motionNode.ClassNames, enter.From!, enter.Transition!);
             float delaySec = startSec;
             _ctx.StyleAnimationScheduler.PlayVariantEnter(element, enter.From, enter.To, enter.Transition!,
@@ -463,7 +464,9 @@ namespace Velvet
             var serial = _ctx.CleanupSerial;
             ChildListWrites.BeforeTheOps(() =>
             {
-                if (!_ctx.CleanedSince(element, serial)) PlayMountEnter(element, motionNode, enter, startSec, playback, owner);
+                if (_ctx.CleanedSince(element, serial)) return;
+                MotionOrchestrationWait.PlayOnceMeasured(_ctx, element, startSec,
+                    measuredSec => PlayMountEnter(element, motionNode, enter, measuredSec, playback, owner));
             });
         }
 

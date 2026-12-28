@@ -47,7 +47,7 @@ namespace Velvet.Tests
             }),
         };
 
-        private static string s_scene;
+        private static Func<int, VNode> s_render;
         private static Dictionary<string, MotionVariant> s_poses;
         private static StateUpdater<int> s_setStep;
 
@@ -75,7 +75,7 @@ namespace Velvet.Tests
             [ValueSource(nameof(Scenes))] string scene)
         {
             // Arrange
-            s_scene = scene;
+            s_render = step => s_scenes[scene](step, s_poses);
             var expected = FramesUntilTheWaitEnds(SpelledOut, missing: -1);
 
             // Act
@@ -85,13 +85,42 @@ namespace Velvet.Tests
             Assert.That(frames, Is.EqualTo(expected));
         }
 
-        private int FramesUntilTheWaitEnds(string width, int missing)
+        // Mounted with what waits for them: poses the child's first styles or its first layout give their values.
+        private static readonly Dictionary<string, Func<Dictionary<string, MotionVariant>, VNode>> s_mounts = new()
         {
-            _mounted?.Dispose();
-            s_poses = new Dictionary<string, MotionVariant> { ["from"] = "w-0", ["to"] = width };
-            _mounted = V.Mount(Root, V.Component(AppRender, key: "app"));
-            s_setStep.Invoke(1);
-            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            ["children behind a spring"] = static poses => V.Motion(name: "spring", className: "w-[100px]", variants: poses,
+                initial: "from", animate: "to", transition: Spring(TransitionWhen.BeforeChildren), children: new[] { FadingChild() }),
+            ["a parent behind its children's springs"] = static poses => WaitingParent(poses, initial: "from"),
+            ["a presence child behind its children's springs"] = static poses => V.AnimatePresence(
+                children: new[] { WaitingParent(poses, initial: "from") }),
+        };
+
+        private static IEnumerable<string> Mounts() => s_mounts.Keys;
+
+        [Test]
+        public void Given_ASpringMountedWithWhatWaitsForIt_When_ItsDistanceIsKnownOnceItIsLaidOut_Then_TheWaitIsThatDistances(
+            [ValueSource(nameof(Mounts))] string scene, [Values(true, false)] bool slides)
+        {
+            // Arrange
+            int Frames(string from, int missing)
+            {
+                _mounted?.Dispose();
+                var poses = new Dictionary<string, MotionVariant> { ["from"] = "opacity-0 " + from, ["to"] = "opacity-100" };
+                s_render = _ => s_mounts[scene](poses);
+                _mounted = V.Mount(Root, V.Component(AppRender, key: "app"));
+                return FramesUntilItMoves(missing);
+            }
+            var expected = Frames(slides ? "translate-x-[116px]" : "translate-x-[500px]", missing: -1);
+
+            // Act
+            var frames = Frames(slides ? "translate-x-[calc(100%+16px)]" : "translate-x-100", missing: -2);
+
+            // Assert
+            Assert.That(frames, Is.EqualTo(expected));
+        }
+
+        private int FramesUntilItMoves(int missing)
+        {
             for (var frame = 0; frame < MaxFrames; frame++)
             {
                 if (Root.Q<VisualElement>("waiting").ClassListContains("opacity-100")) return frame;
@@ -99,6 +128,24 @@ namespace Velvet.Tests
             }
             return missing;
         }
+
+        private int FramesUntilTheWaitEnds(string width, int missing)
+        {
+            _mounted?.Dispose();
+            s_poses = new Dictionary<string, MotionVariant> { ["from"] = "w-0", ["to"] = width };
+            _mounted = V.Mount(Root, V.Component(AppRender, key: "app"));
+            s_setStep.Invoke(1);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            return FramesUntilItMoves(missing);
+        }
+
+        private static VNode WaitingParent(Dictionary<string, MotionVariant> poses, string initial)
+            => V.Motion(key: "box", name: "waiting", variants: s_fade, initial: initial, animate: "to",
+                transition: new StyleTransitionConfig { DurationSec = 0.05f, When = TransitionWhen.AfterChildren },
+                children: new VNode[]
+                {
+                    V.Motion(name: "spring", className: "w-[100px]", variants: poses, transition: Spring(TransitionWhen.Together)),
+                });
 
         private static string Label(int step) => step == 0 ? "from" : "to";
 
@@ -118,7 +165,7 @@ namespace Velvet.Tests
         {
             var (step, setStep) = Hooks.UseState(0);
             s_setStep = setStep;
-            return V.Div(className: "theme-token-host", children: new[] { s_scenes[s_scene](step, s_poses) });
+            return V.Div(className: "theme-token-host", children: new[] { s_render(step) });
         }
     }
 }

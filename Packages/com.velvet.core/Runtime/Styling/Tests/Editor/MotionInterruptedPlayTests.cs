@@ -88,7 +88,7 @@ namespace Velvet.Tests
             s_setShown = setShown;
             var (label, setLabel) = Hooks.UseState("visible");
             s_setLabel = setLabel;
-            return V.Div(children: new VNode[]
+            return V.Div(name: "app-room", children: new VNode[]
             {
                 V.AnimatePresence(staggerSec: s_staggerSec, mode: s_mode, children: shown
                     ? new[] { Child("a", label), Child("b", label) }
@@ -2183,6 +2183,126 @@ namespace Velvet.Tests
             Assert.That(element.ClassListContains("z-10"), Is.True);
         }
 
+        private static StyleTransitionConfig s_other;
+
+        // b behind the Motion it is in, or behind the one in it, whichever its transition or that one's names.
+        [Component(Compiler = false)]
+        private static VNode BehindAnother()
+        {
+            var fade = new Dictionary<string, MotionVariant> { ["hidden"] = "opacity-0", ["visible"] = "opacity-100" };
+            return s_transition.When == TransitionWhen.AfterChildren
+                ? V.Motion(name: "b", variants: s_poses, initial: "hidden", animate: "visible", transition: s_transition,
+                    children: new VNode[] { V.Motion(name: "other", variants: fade, transition: s_other) })
+                : V.Motion(name: "other", variants: fade, initial: "hidden", animate: "visible", transition: s_other,
+                    children: new VNode[] { V.Motion(name: "b", variants: s_poses, transition: s_transition) });
+        }
+
+        public enum Runs { Tween, Spring, Bezier, OnAPlayback }
+
+        // b, which waits half a second for another's play, and then as long again for its own delay, ms after they mount.
+        private VisualElement Behind(TransitionWhen when, Runs runs, float repeat, params long[] frames)
+        {
+            (s_poses, s_other) = (Poses("opacity-0", "opacity-100 absolute", ""), new StyleTransitionConfig
+            {
+                DurationSec = 0.5f, Easing = EasingMode.Linear, When = when, Repeat = repeat,
+            });
+            s_transition = new StyleTransitionConfig
+            {
+                Type = runs switch { Runs.Spring => TransitionType.Spring, Runs.Bezier => TransitionType.Bezier, _ => TransitionType.Tween },
+                DurationSec = 1f, DelaySec = 0.5f, When = when,
+            };
+            if (runs == Runs.OnAPlayback) s_transition = s_transition.WithPlayback(new MotionPlayback());
+            Mount(BehindAnother);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            foreach (var ms in frames) Frame(ms);
+            return Second;
+        }
+
+        // GREEN_ON_BASE(characterization): the base has every class of a pose wait. Drop SetAtOnce's look at the wait and this
+        // reddens: the keyword is set as the two mount.
+        [Test]
+        public void Given_APoseWithAKeyword_When_ThePlayToItIsBehindAnotherPlay_Then_TheKeywordIsNotSet(
+            [Values(TransitionWhen.BeforeChildren, TransitionWhen.AfterChildren)] TransitionWhen when, [Values] Runs runs)
+        {
+            // Act
+            var element = Behind(when, runs, repeat: 0f, 200, 100);
+
+            // Assert
+            Assert.That(element.resolvedStyle.position, Is.EqualTo(Position.Relative));
+        }
+
+        [Test]
+        public void Given_APoseWithAKeyword_When_ThePlayItWaitedForHasEnded_Then_TheKeywordIsSetAheadOfTheDelay(
+            [Values(TransitionWhen.BeforeChildren, TransitionWhen.AfterChildren)] TransitionWhen when, [Values] Runs runs)
+        {
+            // Act
+            var element = Behind(when, runs, repeat: 0f, 200, 300, 200);
+
+            // Assert — nothing where the delay is over.
+            Assert.That(element.resolvedStyle.opacity == 0f ? element.resolvedStyle.position : (Position?)null,
+                Is.EqualTo(Position.Absolute));
+        }
+
+        // GREEN_ON_BASE(characterization): the base has every class of a pose wait. Drop SetAtOnce's look at the wait and this
+        // reddens: the keyword is set as the two mount.
+        [Test]
+        public void Given_APoseWithAKeyword_When_ThePlayItWaitsForNeverEnds_Then_TheKeywordIsNotSet([Values] Runs runs)
+        {
+            // Act
+            var element = Behind(TransitionWhen.BeforeChildren, runs, float.PositiveInfinity, 900, 900, 900);
+
+            // Assert
+            Assert.That(element.resolvedStyle.position, Is.EqualTo(Position.Relative));
+        }
+
+        // The child, ms into a play from a distance in pixels to a share of a size that doubles as the play starts.
+        private VisualElement Resized(Play play, TransitionType type, string own, string from, string to, Action<VisualElement> resize)
+        {
+            (s_staggerSec, s_className, s_transition) = (0f, own, Exit(type));
+            s_poses = play == Play.Exit ? Poses(from, from, to, Exit(type)) : Poses(play == Play.Enter ? from : "", play == Play.Enter ? to : from, "");
+            s_poses["third"] = to;
+            s_shownFirst = play != Play.Enter;
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(2000);
+            Frame(2000);
+            if (play == Play.Enter) Commit(() => s_setShown.Invoke(true));
+            else if (play == Play.LabelChange) Commit(() => s_setLabel.Invoke("third"));
+            else Commit(() => s_setShown.Invoke(false));
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            resize(Second);
+            Frame(500 - FrameMs);
+            return Second;
+        }
+
+        [Test]
+        public void Given_ASlideFromPixelsToAShareOfTheChild_When_TheChildGrowsUnderIt_Then_ItGoesOnToWhereItWasHeading(
+            [Values] Play play)
+        {
+            // Act
+            var element = Resized(play, TransitionType.Bezier, "w-[100px]", "translate-x-[20px]", "translate-x-1/2",
+                static child => child.style.width = 200f);
+
+            // Assert
+            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(35f).Within(1.5f));
+        }
+
+        [Test]
+        public void Given_AWidthFromPixelsToAShareOfTheParent_When_TheParentGrowsUnderIt_Then_ItGoesOnToWhereItWasHeading(
+            [Values(Play.Enter, Play.LabelChange)] Play play)
+        {
+            // Arrange
+            AttachSheet("#app-room { width: 100px; }");
+
+            // Act
+            var element = Resized(play, TransitionType.Bezier, null, "w-[20px]", "w-1/2", static child => child.parent.style.width = 200f);
+
+            // Assert
+            Assert.That(element.resolvedStyle.width, Is.EqualTo(35f).Within(1.5f));
+        }
+
         private static float Turned(VisualElement element) => element.resolvedStyle.rotate.angle.ToDegrees();
 
         [Test]
@@ -2234,6 +2354,61 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Turned(Second), Is.EqualTo(6f).Within(0.01f));
+        }
+
+        // The child at rest at a pose that turns it back from its own class's angle, which its hidden pose names too, and
+        // then on its way to one that leaves the angle to that class.
+        private void Unturned(StyleTransitionConfig transition)
+        {
+            (s_staggerSec, s_className, s_poses) = (0f, "rotate-12", Poses("rotate-12", "rotate-0", ""));
+            s_poses["third"] = new MotionVariant("opacity-50", transition);
+            s_poses["fourth"] = new MotionVariant("opacity-75", transition);
+            MountAtRest(Toggler);
+            if (Turned(Second) != 0f) Assert.Fail("The visible pose does not turn the child back.");
+            SetLabel("third");
+        }
+
+        [Test]
+        public void Given_AnOwnClassAPoseOverrode_When_ALabelLeavesItsValueAlone_Then_ItAppliesAgain(
+            [Values(0f, 1f)] float durationSec,
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Act
+            Unturned(new StyleTransitionConfig { Type = type, DurationSec = durationSec });
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(Turned(Second), Is.EqualTo(12f).Within(0.01f));
+        }
+
+        [Test]
+        public void Given_AnOwnClassAPoseOverrode_When_ALabelLeavesItsValueAlone_Then_TheChildTurnsToIt(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type)
+        {
+            // Act
+            Unturned(Exit(type));
+            Frame(500);
+
+            // Assert
+            Assert.That(Turned(Second), Is.EqualTo(6f).Within(1f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base never puts the class back. Have Cover answer for the pose a play heads for
+        // where it waits at another and this reddens: the child shows 12 degrees through the delay.
+        [Test]
+        public void Given_AnOwnClassAPoseOverrode_When_APlayAwayFromThatPoseIsReplacedInItsDelay_Then_ThePoseHolds(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            Unturned(Exit(type, delaySec: 0.5f));
+
+            // Act
+            SetLabel("fourth");
+            Frame(200);
+
+            // Assert
+            Assert.That(Turned(Second), Is.EqualTo(0f).Within(0.01f));
         }
 
         private static IDisposable DarkScope()

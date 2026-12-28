@@ -3884,10 +3884,11 @@ namespace Velvet
         // live key remounted under its own key from one it patched. Same set/restore discipline.
         internal bool PresenceAnchorCreated;
 
-        // The delay the expansion plays PresenceAnchorMotion's enter in: its stagger slot, which the create path raises
-        // to the end of its children's plays once they have been created where the Motion waits for them
-        // (TransitionWhen.AfterChildren). Same set/restore discipline.
+        // PresenceAnchorMotion's stagger slot, and when the expansion plays its enter: in that slot, or where the create path
+        // finds that the Motion waits for its children (TransitionWhen.AfterChildren), once their plays end. Same
+        // set/restore discipline.
         internal OrchestrationSec PresenceAnchorEnterDelaySec;
+        internal PresencePlayStart PresenceAnchorEnterStart;
 
         // The keyed child being emitted now and whether it is present: what a presence expanding inside that
         // child's subtree reads as its nearest enclosing presence. Same set/restore discipline as
@@ -3922,12 +3923,12 @@ namespace Velvet
         // One descendant Motion's exit: the element, the config PlayExit was handed, and whether that config's
         // from classes are the resting pose a cancel returns to.
         internal readonly record struct PresenceDescendantExit(
-            VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, PresenceExitStart Start = default);
+            VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, PresencePlayStart Start = default);
 
-        // When an exit starts, given the slot its Motion claimed and the part of that slot a wait above makes up.
+        // When a presence child's enter, or an exit, starts, given the slot its Motion claimed and the part of that slot a wait above makes up.
         // WaitSec is the part of Sec a wait makes up (MotionOrchestrationFrame.WaitSec): the claim's, and an
         // AfterChildren exit's for the exits below it.
-        internal readonly record struct PresenceExitStart(
+        internal readonly record struct PresencePlayStart(
             OrchestrationSec Sec, OrchestrationSec ClaimSec, OrchestrationSec ClaimWaitSec)
         {
             internal float WaitSec => ClaimWaitSec + (float)Sec - ClaimSec;

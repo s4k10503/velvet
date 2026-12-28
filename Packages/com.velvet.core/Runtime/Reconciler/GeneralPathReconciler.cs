@@ -3133,7 +3133,7 @@ namespace Velvet
 
         private sealed class AnchorExitStart
         {
-            internal ReconcilerContext.PresenceExitStart Start;
+            internal ReconcilerContext.PresencePlayStart Start;
         }
 
         // inheritedExit is the exit label an ancestor Motion hands down and frame the orchestration an
@@ -3197,7 +3197,7 @@ namespace Velvet
             {
                 return;
             }
-            var start = new ReconcilerContext.PresenceExitStart(
+            var start = new ReconcilerContext.PresencePlayStart(
                 MotionOrchestrationWait.PlayStartSec(ownFrame, own.ClaimSec), own.ClaimSec, own.ClaimWaitSec);
             if (own.EntryIndex >= 0)
             {
@@ -3690,7 +3690,7 @@ namespace Velvet
                 // The create path already played, or withheld, the enter of an anchor inheriting its labels.
                 if (isEnter && !anchorEmission.EnterHandled)
                 {
-                    PlayPresenceEnter(in pass, motion, anchor, motionElement, returning, anchorEmission.PlayDelaySec);
+                    PlayPresenceEnter(in pass, motion, anchor, motionElement, returning, anchorEmission.EnterStart);
                 }
             }
 
@@ -3965,7 +3965,7 @@ namespace Velvet
             VisualElement anchor,
             VisualElement? motionElement,
             PresenceReturn returning,
-            OrchestrationSec playDelaySec)
+            ReconcilerContext.PresencePlayStart start)
         {
             if (ResolveEnterTransition(motion) != null)
             {
@@ -3975,7 +3975,7 @@ namespace Velvet
                 if ((!pass.FirstRender || presence.Initial) && motion?.EnterOnMount != false
                     && !_ctx.ComponentContextStack.Get(MotionContext.EntersWithheld))
                 {
-                    DispatchPresenceEnter(in pass, motion, anchor, motionElement, returning, playDelaySec);
+                    DispatchPresenceEnter(in pass, motion, anchor, motionElement, returning, start);
                 }
                 else
                 {
@@ -4030,7 +4030,7 @@ namespace Velvet
             VisualElement anchor,
             VisualElement? motionElement,
             PresenceReturn returning,
-            OrchestrationSec staggerDelaySec)
+            ReconcilerContext.PresencePlayStart start)
         {
             // Resolved as FiberNodeFactory.ResolveMountEnter resolves them, so an anchor inheriting its labels from
             // the Motion above the presence is a variant Motion here too.
@@ -4051,14 +4051,15 @@ namespace Velvet
                 var playback = MotionVariantResolver.PlaybackForChildren(motion, stack.Get(MotionContext.Playback));
                 var completion = _ctx.EnterCompletion(motion, pass.BoundaryFiber);
                 _ctx.HostCommit.WritePresence(pass.BoundaryFiber, motionElement!, () =>
-                {
-                    _patcher.LandInlineHold(motionElement!);
-                    var onSwap = _patcher.HoldInlineForEnter(motionElement!, motion.ClassNames, fromClasses!,
-                        enterTransition);
-                    _ctx.StyleAnimationScheduler.PlayVariantEnter(motionElement, fromClasses, toClasses,
-                        enterTransition, completion, staggerDelaySec, onSwap,
-                        playback: playback);
-                });
+                    MotionOrchestrationWait.PlayOnceMeasured(_ctx, motionElement!, start.Sec, startSec =>
+                    {
+                        _patcher.LandInlineHold(motionElement!);
+                        var onSwap = _patcher.HoldInlineForEnter(motionElement!, motion.ClassNames, fromClasses!,
+                            enterTransition);
+                        _ctx.StyleAnimationScheduler.PlayVariantEnter(motionElement, fromClasses, toClasses,
+                            enterTransition, completion, startSec, onSwap, playback: playback,
+                            waitSec: (start with { Sec = startSec }).WaitSec);
+                    }));
             }
             else if (isVariantMotion)
             {
@@ -4077,7 +4078,7 @@ namespace Velvet
                         _patcher.LandInlineHold(target);
                     }
                     _ctx.StyleAnimationScheduler.PlayEnter(target, motion.Transition,
-                        completion, staggerDelaySec, fromShown: returning.Interrupted,
+                        completion, start.Sec, fromShown: returning.Interrupted,
                         shown: returning.Shown);
                 });
             }
@@ -4223,6 +4224,7 @@ namespace Velvet
             var previousAnchorCreated = _ctx.PresenceAnchorCreated;
             var previousAnchorElement = _ctx.PresenceAnchorMotionElement;
             var previousAnchorEnterDelaySec = _ctx.PresenceAnchorEnterDelaySec;
+            var previousAnchorEnterStart = _ctx.PresenceAnchorEnterStart;
             var previousEnclosing = _ctx.EnclosingPresenceChild;
             var previousMountsLeaving = _ctx.PresenceMountsLeaving;
             _ctx.PresenceMountsLeaving = site.MountsLeaving;
@@ -4234,6 +4236,8 @@ namespace Velvet
             _ctx.PresenceAnchorMotionElement = null;
             _ctx.ComponentContextStack.Push(MotionContext.EntersBlocked, site.SuppressInitial);
             _ctx.PresenceAnchorEnterDelaySec = site.AnchorEnterDelaySec;
+            _ctx.PresenceAnchorEnterStart = new ReconcilerContext.PresencePlayStart(site.AnchorEnterDelaySec,
+                site.AnchorEnterDelaySec, default);
             _ctx.PresenceAnchorEnterHandled = false;
             _ctx.PresenceAnchorCreated = false;
             try
@@ -4244,7 +4248,7 @@ namespace Velvet
                 {
                     EnterHandled = _ctx.PresenceAnchorEnterHandled,
                     Created = _ctx.PresenceAnchorCreated,
-                    PlayDelaySec = _ctx.PresenceAnchorEnterDelaySec,
+                    EnterStart = _ctx.PresenceAnchorEnterStart,
                 };
                 return emitted;
             }
@@ -4254,6 +4258,7 @@ namespace Velvet
                 _ctx.PresenceAnchorMotionElement = previousAnchorElement;
                 _ctx.ComponentContextStack.Pop(MotionContext.EntersBlocked);
                 _ctx.PresenceAnchorEnterDelaySec = previousAnchorEnterDelaySec;
+                _ctx.PresenceAnchorEnterStart = previousAnchorEnterStart;
                 _ctx.PresenceAnchorEnterHandled = previousAnchorEnterHandled;
                 _ctx.PresenceAnchorCreated = previousAnchorCreated;
                 _ctx.EnclosingPresenceChild = previousEnclosing;
@@ -4268,9 +4273,8 @@ namespace Velvet
             internal bool EnterHandled { get; init; }
             internal bool Created { get; init; }
 
-            // How long the anchor's own enter waits: its stagger slot, or the end of its children's plays where it
-            // waits for them.
-            internal OrchestrationSec PlayDelaySec { get; init; }
+            // When the anchor's own enter starts (ReconcilerContext.PresenceAnchorEnterStart).
+            internal ReconcilerContext.PresencePlayStart EnterStart { get; init; }
         }
 
         // The restore RestorePinnedReentry queued, and the ghost it is for.

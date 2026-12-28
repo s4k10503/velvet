@@ -345,6 +345,7 @@ namespace Velvet
             // Toolkit's own transition plays it, or a Bezier of no duration, which lands at once.
             if (!IsPlayableDuration(durationSec))
             {
+                Cover(element, resolvedTo);
                 CancelSwapAhead(element, resolvedTo, appliedClasses ?? resolvedTo);
                 LandWaitedPose(element, appliedClasses ?? resolvedTo);
                 RestPendingAt(element, resolvedTo, appliedClasses ?? resolvedTo);
@@ -436,6 +437,7 @@ namespace Velvet
             // ancestor's orchestration, drop the claimed delay's clear entirely). The element only needs to
             // stay attached for its OWN CSS transition to keep tweening — it does, a reorder moves it, never
             // removes it.
+            var started = play;
             var firstTickMs = play.FromShown || staggerDelayMs > 0 ? staggerDelayMs : StyleAnimateDriver.TickMs;
             void ScheduleOnHost()
             {
@@ -460,6 +462,7 @@ namespace Velvet
                 {
                     return;
                 }
+                SetAtOnceBehindTheWait(started, pending, host, staggerDelayMs / 1000f);
                 var startAction = new Action(() =>
                     RunEnterStartAction(pending, host, variantMode, onComplete));
 
@@ -915,6 +918,7 @@ namespace Velvet
             var pending = new PendingAnimation
             {
                 FromClasses = fromClasses,
+                ShowsFromClasses = true,
                 ToClasses = play.ToClasses,
                 RestingClasses = play.RestingClasses,
                 DurationList = durationList,
@@ -933,6 +937,7 @@ namespace Velvet
             RingCoFadeCoordinator.BindRing(element, pending, RingStartOf(in play));
             _pendingExits[element] = pending;
             HoldValuesAfterThePass(element, pending);
+            var started = play;
 
             // Schedule the exit's frame callbacks on a STABLE host (the panel root), not on the exiting
             // element itself. An element-bound scheduled item pauses while its element is off the panel and
@@ -967,6 +972,7 @@ namespace Velvet
                     return;
                 }
                 var host = panel.visualTree;
+                SetAtOnceBehindTheWait(started, pending, host, staggerDelayMs / 1000f);
                 var startAction = new Action(() => RunExitStartAction(pending, host, onComplete));
 
                 // Delayed by the stagger offset, so each removed child fades on its turn.
@@ -1003,6 +1009,7 @@ namespace Velvet
                 return;
             }
 
+            pending.ShowsFromClasses = false;
             LandPose(element, pending, host, StyleLayerPriority.Exit, realiseInline: pending.RestingClasses == null);
             // The CSS opacity fade-out is now firing — sample the caster's opacity each frame on the
             // stable host so its ring band fades out in lockstep (and keeps ticking through any
@@ -1137,7 +1144,7 @@ namespace Velvet
                 return null;
             }
             waiting.SwapsAtStart = false;
-            TakeOff(play.Element, waiting.FromClasses, play.ToClasses, kept: play.ToClasses);
+            TakeOff(play.Element, waiting.FromClasses, play.ToClasses, kept: play.ToClasses, covers: false);
             return play.FromShown ? waiting.FromClasses : null;
         }
 
@@ -1178,10 +1185,32 @@ namespace Velvet
             return MotionAtOnce.Names(play.Element, play.FromClasses, play.ToClasses);
         }
 
-        // Brings an element shown at a pose to what a variant play sets as it starts (MotionAtOnce).
+        // Has a play that a BeforeChildren or AfterChildren wait holds back set what it does at once as that ends, ahead of
+        // its own delay, which runs until startSec.
+        private void SetAtOnceBehindTheWait(VariantPlay play, PendingAnimation pending, VisualElement host, float startSec)
+        {
+            if (play.WaitSec <= 0f || startSec <= play.WaitSec)
+            {
+                return;
+            }
+            void Set()
+            {
+                pending.SetWaited = null;
+                if (pending.ShowsFromClasses) SetAtOnce(play with { WaitSec = 0f }, pending.FromClasses!);
+            }
+            if (pending.Playback != null)
+            {
+                (pending.SetWaited, pending.WaitedAtSec) = (Set, play.WaitSec - startSec);
+                return;
+            }
+            pending.WaitedItem = ScheduleDelayedStart(host, play.WaitSec, _ => Set());
+        }
+
+        // Brings an element shown at a pose to what a variant play sets as it starts (MotionAtOnce), unless it waits first
+        // (SetAtOnceBehindTheWait).
         private void SetAtOnce(in VariantPlay play, string[] shown)
         {
-            if (play.RestingClasses == null)
+            if (play.RestingClasses == null || play.WaitSec > 0f)
             {
                 return;
             }
@@ -1197,7 +1226,7 @@ namespace Velvet
                 return;
             }
             using var batch = new StyleSwapBatch(element, Context);
-            TakeOff(element, leaves, toClasses);
+            TakeOff(element, leaves, toClasses, covers: false);
             StyleAnimationClassUtils.AddClasses(element, lands, StyleLayerPriority.PlayOf(play.IsExit), Context,
                 realiseInline: play.IsExit);
         }
@@ -1644,8 +1673,10 @@ namespace Velvet
         }
 
         // Takes a pose's classes off for those of the one shown next, except those of kept, and those a Motion's own className
-        // names too: such a class goes on applying unless the pose shown writes what it writes.
-        private void TakeOff(VisualElement element, string[]? classes, string[] shown, string[]? kept = null)
+        // names too: such a class goes on applying unless the pose shown writes what it writes. covers: that is all the
+        // element shows of a pose (Cover).
+        private void TakeOff(VisualElement element, string[]? classes, string[] shown, string[]? kept = null,
+            bool covers = true)
         {
             var own = Context?.MotionNodes.GetValueOrDefault(element)?.ClassNames;
             if (own != null && classes != null)
@@ -1654,9 +1685,48 @@ namespace Velvet
                 var stays = Array.FindAll(classes, cls => Array.IndexOf(own, cls) >= 0 && !Writes(element, shown, cls));
                 kept = kept == null ? stays : Array.FindAll(classes,
                     cls => Array.IndexOf(kept, cls) >= 0 || Array.IndexOf(stays, cls) >= 0);
+                foreach (var cls in classes)
+                {
+                    if (Array.IndexOf(own, cls) < 0 || Array.IndexOf(kept, cls) >= 0) continue;
+                    if (!_covered.TryGetValue(element, out var covered)) _covered[element] = covered = new HashSet<string>();
+                    covered.Add(cls);
+                }
             }
             StyleAnimationClassUtils.RemoveClasses(element, classes, kept, Context);
+            if (covers) Cover(element, shown);
         }
+
+        // Has the classes of a Motion's own that a pose names too, and TakeOff took off once for one writing what they write,
+        // on the element under every pose shown that does not.
+        private void Cover(VisualElement element, string[] shown)
+        {
+            var back = UncoveredBy(element, shown);
+            if (back.Length > 0) StyleAnimationClassUtils.AddClasses(element, back, ctx: Context);
+            if (!_covered.TryGetValue(element, out var covered)) return;
+            var off = covered.Where(cls => element.ClassListContains(cls) && Array.IndexOf(shown, cls) < 0
+                && Array.IndexOf(back, cls) < 0 && WritesOver(element, shown, cls)).ToArray();
+            if (off.Length > 0) StyleAnimationClassUtils.RemoveClasses(element, off, ctx: Context);
+        }
+
+        // The classes Cover puts back for a pose.
+        internal string[] UncoveredBy(VisualElement element, string[]? shown)
+        {
+            if (!_covered.TryGetValue(element, out var covered)
+                || Context?.MotionNodes.GetValueOrDefault(element)?.ClassNames is not { } own)
+            {
+                return Array.Empty<string>();
+            }
+            return Array.FindAll(own, cls => covered.Contains(cls) && !element.ClassListContains(cls)
+                && !WritesOver(element, shown ?? Array.Empty<string>(), cls));
+        }
+
+        private bool WritesOver(VisualElement element, string[] shown, string cls)
+        {
+            using var themeScope = StyleThemeTokens.Use(Context, element);
+            return Writes(element, shown, cls);
+        }
+
+        private readonly Dictionary<VisualElement, HashSet<string>> _covered = new();
 
         // Whether one of classes writes a value cls writes.
         private static bool Writes(VisualElement element, string[] classes, string cls)
@@ -1832,6 +1902,7 @@ namespace Velvet
                 {
                     return;
                 }
+                SetAtOnceBehindTheWait(started, pending, element.panel.visualTree, totalDelaySec);
                 if (pending.Playback != null)
                 {
                     StartOnPlayback(element, pending, totalDelaySec);
@@ -1872,6 +1943,7 @@ namespace Velvet
                 var resting = OwnClasses(element, slots);
                 MotionSpringState? Styled(IMotionPaintLease? lease)
                     => Planned(PlanStyled(element, fromClasses, toClasses, slots, lease, resting), interrupted());
+                pending.PlanNow = () => PlanStyled(element, fromClasses, toClasses, slots, null, resting);
                 pending.PlanStart = () => Styled(null) is { } start ? MotionSpringDriver.Drawn(start) : null;
                 pending.PlanWaited = () =>
                 {
@@ -2526,6 +2598,7 @@ namespace Velvet
                 {
                     return;
                 }
+                SetAtOnceBehindTheWait(started, pending, element.panel.visualTree, startDelaySec);
                 if (pending.Playback != null)
                 {
                     StartOnPlayback(element, pending, startDelaySec);
@@ -2559,6 +2632,7 @@ namespace Velvet
                 var resting = OwnClasses(element, slots);
                 BezierTweenState? Styled(IMotionPaintLease? lease)
                     => Planned(PlanStyled(element, planFrom, planTo, slots, lease, resting), interrupted());
+                pending.PlanNow = () => PlanStyled(element, planFrom, planTo, slots, null, resting);
                 pending.PlanStart = () => Styled(null) is { } start ? BezierTweenDriver.Drawn(start, 1f) : null;
                 pending.PlanWaited = () =>
                 {
@@ -2824,6 +2898,7 @@ namespace Velvet
         private bool SeekOnPlayback(VisualElement element, PendingAnimation pending)
         {
             var inDelay = pending.PlayTimeSec < 0f;
+            if (inDelay && pending.PlayTimeSec >= pending.WaitedAtSec) pending.SetWaited?.Invoke();
             if (!inDelay) LandAtStart(element, pending, element.panel?.visualTree);
             var timeSec = Math.Max(0f, pending.PlayTimeSec);
             var done = pending.Spring != null
@@ -2866,6 +2941,7 @@ namespace Velvet
                 return;
             }
             _pendingEnters.Remove(element);
+            pending.WaitedItem?.Pause();
             pending.ScheduledItem?.Pause();
             // A play waiting for its style pass still has that pass to give it the values it is held at.
             if (pending.PlanWaited == null) StopWaiting(element, pending);
@@ -3243,8 +3319,19 @@ namespace Velvet
                 };
             }
             CancelPending(_pendingEnters, element, runsOn: runsOn);
-            if (teardown) StopRunning(element);
+            if (!teardown) return;
+            StopRunning(element);
+            _covered.Remove(element);
         }
+
+        // Takes back an enter that has shown nothing yet, for one to be played in its place.
+        internal void TakeBackEnter(VisualElement element) => CancelPending(_pendingEnters, element);
+
+        // What the play of element moves, planned on what the element is laid out with now.
+        internal MotionSpringClassParser.SpringPlan PlanNow(VisualElement element, string[]? fromClasses, string[]? toClasses)
+            => _pendingEnters.GetValueOrDefault(element) is { PlanNow: { } plan } waiting
+                && waiting.ToClasses.AsSpan().SequenceEqual(toClasses)
+                ? plan() : MotionSpringClassParser.Resolve(fromClasses, toClasses, context: SlotContext(element, fromClasses, toClasses));
 
         // Reached only from PlayVariantEnter's tween path when the duration is not playable. It cancels an earlier
         // tween variant enter whose swap has not run, which would otherwise put that enter's target classes back
@@ -3879,6 +3966,7 @@ namespace Velvet
                 // Pause() corresponds to cancelling a one-shot schedule produced by schedule.Execute().
                 // Removing from the dictionary also makes the ContainsKey check inside the callback fail,
                 // providing defense in depth.
+                pending.WaitedItem?.Pause();
                 if (!runsOn) pending.ScheduledItem?.Pause();
                 pending.TimeoutItem?.Pause();
                 pending.HeldLeftMs = pending.Hold?.End() ?? 0f;
@@ -4428,6 +4516,7 @@ namespace Velvet
         {
             foreach (var (element, pending) in map)
             {
+                pending.WaitedItem?.Pause();
                 pending.ScheduledItem?.Pause();
                 pending.TimeoutItem?.Pause();
                 StopWaiting(element, pending);
@@ -4515,6 +4604,8 @@ namespace Velvet
             public FirstStylePass? StylePass;
             public Action? PlanWaited;
             public Func<MotionDrawnValues?>? PlanStart;
+            // The plan such a play has where it is made now.
+            public Func<MotionSpringClassParser.SpringPlan>? PlanNow;
             // Non-null for a spring-driven entry (StyleAnimationScheduler.StartSpringVariant) — the per-channel
             // integrators/targets and the recurring tick. Null for a tween entry, which never touches this
             // (DurationList/DelayList/ScheduledItem/TimeoutItem are the tween's own equivalents). Which of the
@@ -4529,8 +4620,8 @@ namespace Velvet
             public Action? OnSwap;
             // True from a tween variant enter's registration until its swap runs; false for every other entry.
             public bool SwapAhead;
-            // True from the registration of a tween enter, a classic one's too, or of a driven one that waits a delay, until
-            // its swap takes its from-classes off.
+            // True from the registration of a tween, or of a driven play that waits a delay, until its swap takes its
+            // from-classes off.
             public bool ShowsFromClasses;
             // On a play in place of an unfinished one: the hold its wait runs under, which its swap or its cancel ends,
             // the milliseconds a cancelled one's transitions had left, and the enter's resting classes and the held values
@@ -4539,6 +4630,11 @@ namespace Velvet
             public float HeldLeftMs;
             public string[]? WithheldClasses;
             public HeldPose? HeldValues;
+            // SetAtOnceBehindTheWait's: what sets it on the panel's clock, or on a playback once the play's time there is
+            // WaitedAtSec.
+            public IVisualElementScheduledItem? WaitedItem;
+            public Action? SetWaited;
+            public float WaitedAtSec;
             // Whether a driven play has its delay still to wait.
             public bool AwaitsStart;
             // On a driven play with nothing to drive, which only waits its delay to land its classes.
