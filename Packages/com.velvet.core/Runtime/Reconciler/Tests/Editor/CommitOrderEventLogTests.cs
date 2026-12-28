@@ -380,7 +380,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base runs this effect at the layout commit, behind the z-* mount.
-        // Dropping the PlaceRelocatedDue call in ChildListWrites.EndTurn reddens it.
+        // Dropping the PlaceRelocatedDue call in ChildListWrites.PlaceWhatIsAheadOf reddens it.
         [Test]
         public void Given_AStackedComponentMountedIntoAMountedElement_When_ItsInsertionEffectRuns_Then_ItFindsItsElement()
         {
@@ -417,8 +417,8 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("lay-x:before"));
         }
 
-        // GREEN_ON_BASE(characterization): the base runs this effect with every row in. Placing only a component with
-        // turn-end work of its own, in ChildListWrites.EndTurn, reddens it.
+        // GREEN_ON_BASE(characterization): the base runs this effect with every row in. Having
+        // TurnPlacements.Take write only the last of the rows due reddens it.
         [Test]
         public void Given_AComponentWithNoEffectsAheadOfOneThatLooks_When_BothMount_Then_ItIsInPlace()
         {

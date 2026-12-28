@@ -17,9 +17,13 @@ namespace Velvet.Tests.Performance
     {
         private const int Rows = 100;
 
-        // What mounting one row allocates besides the record, rounded up over the rows; a block more for each row passes it.
-        private const int BlocksOfAMount = 20;
-        private const int BlocksOfAMountWithAnEffect = 25;
+        // No more than the pool of labels keeps, so that mounting them builds no element.
+        private const int PooledRows = 30;
+
+        // Whole blocks for each row, so that a block a commit takes or spares once moves none of these.
+        private const int BlocksOfAMount = 10;
+        private const int BlocksOfAnEffect = 5;
+        private const int BlocksOfALayoutEffect = 5;
 
         private static StateUpdater<int> s_setRows;
         private static Func<int, VNode> s_row = null!;
@@ -67,43 +71,43 @@ namespace Velvet.Tests.Performance
             Assert.That(blocks, Is.LessThan(Rows));
         }
 
+        // GREEN_ON_BASE(characterization): red where a mount records its undo in a delegate.
         [Test]
         public void Given_NoRows_When_AnUpdateMountsComponents_Then_TheRecordOfTheirMountsAllocatesNothing()
         {
-            // Arrange
-            MountHost(static i => V.Component(Plain, key: "r" + i));
-
             // Act
-            var blocks = GCAllocationProbe.MedianBlocksDuring(HideRows, ShowRows);
+            var blocks = BlocksOfMounting(Nothing);
 
             // Assert
-            Assert.That(blocks, Is.LessThan(BlocksOfAMount * Rows));
+            Assert.That(blocks / PooledRows, Is.EqualTo(BlocksOfAMount));
         }
 
+        // GREEN_ON_BASE(characterization): red where enrolling a passive effect records its undo in a delegate.
         [Test]
         public void Given_NoRows_When_AnUpdateMountsComponentsWithAnEffect_Then_TheRecordOfTheirRunsAllocatesNothing()
         {
             // Arrange
-            MountHost(static i => V.Component(WithEffect, key: "r" + i));
+            var without = BlocksOfMounting(Nothing);
 
             // Act
-            var blocks = GCAllocationProbe.MedianBlocksDuring(HideRows, ShowRows);
+            var blocks = BlocksOfMounting(NothingWithAnEffect);
 
             // Assert
-            Assert.That(blocks, Is.LessThan(BlocksOfAMountWithAnEffect * Rows));
+            Assert.That((blocks - without) / PooledRows, Is.EqualTo(BlocksOfAnEffect));
         }
 
+        // GREEN_ON_BASE(characterization): red where the plan makes a list for each component it places.
         [Test]
         public void Given_NoRows_When_AnUpdateMountsComponentsWithALayoutEffect_Then_ThePlanOfTheirPlacesAllocatesNothing()
         {
             // Arrange
-            MountHost(static i => V.Component(WithLayoutEffect, key: "r" + i));
+            var without = BlocksOfMounting(JustALabel);
 
             // Act
-            var blocks = GCAllocationProbe.MedianBlocksDuring(HideRows, ShowRows);
+            var blocks = BlocksOfMounting(LabelWithALayoutEffect);
 
             // Assert
-            Assert.That(blocks, Is.LessThan(BlocksOfAMountWithAnEffect * Rows));
+            Assert.That((blocks - without) / PooledRows, Is.EqualTo(BlocksOfALayoutEffect));
         }
 
         [Test]
@@ -126,6 +130,13 @@ namespace Velvet.Tests.Performance
             _mounted = V.Mount(new VisualElement(), V.Component(Host, key: "host"));
             ShowRows();
             HideRows();
+        }
+
+        private int BlocksOfMounting(Func<VNode?> row)
+        {
+            _mounted?.Dispose();
+            MountHost(i => V.Component(row, key: "r" + i));
+            return GCAllocationProbe.MedianBlocksDuring(HideRows, () => Render(PooledRows));
         }
 
         private void ShowRows() => Render(Rows);
@@ -152,17 +163,23 @@ namespace Velvet.Tests.Performance
         private static VNode Plain() => V.Div();
 
         [Component]
-        private static VNode WithEffect()
+        private static VNode? Nothing() => null;
+
+        [Component]
+        private static VNode? NothingWithAnEffect()
         {
             Hooks.UseEffect((Func<Action?>)(static () => null), Array.Empty<object>());
-            return V.Div();
+            return null;
         }
 
         [Component]
-        private static VNode WithLayoutEffect()
+        private static VNode JustALabel() => V.Label();
+
+        [Component]
+        private static VNode LabelWithALayoutEffect()
         {
             Hooks.UseLayoutEffect((Func<Action?>)(static () => null), Array.Empty<object>());
-            return V.Div();
+            return V.Label();
         }
     }
 }

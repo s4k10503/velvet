@@ -351,6 +351,7 @@ namespace Velvet
             fiber.Reconciler?.Context.BatchScheduler.Remove(fiber);
             // For components whose LaneState has not been allocated (Lane never used), do not call Clear() to
             // preserve zero-allocation.
+            FiberWorkLoop.ForgetWaitForActions(fiber);
             fiber.Lanes?.Clear();
             // The lane queue cleared above is where another component's transition was waiting for its work
             // to commit, so the slots enrolled here settle now: nothing is left to commit it.
@@ -756,7 +757,7 @@ namespace Velvet
             if (outermost)
             {
                 context.SuspendedPrimary = FiberWorkLoop.IsRenderingTransitionLane
-                    ? FiberWorkLoop.IsRenderingTransitionUpdate ? SuspendedPrimary.StopsThenRendersOn : SuspendedPrimary.Stops
+                    ? FiberWorkLoop.IsRenderingAnUpdate ? SuspendedPrimary.StopsThenRendersOn : SuspendedPrimary.Stops
                     : retry == SuspenseRetry.WalkOnly ? fiber.RetriedPrimary : SuspendedPrimary.StopsThenRendersOn;
             }
             return (context, enclosing);
@@ -810,7 +811,7 @@ namespace Velvet
         private static void RecordOwnTurnEnd(ComponentFiber fiber)
         {
             if (fiber.Reconciler is { HasPendingWork: true }) return;
-            ChildListWrites.RecordTurnEnd(fiber, placed: !fiber.IsInlineMounted && fiber.Parent != null);
+            ChildListWrites.RecordTurnEnd(fiber);
         }
 
         // Commits the hook state a settled render staged, except where the render may be one nothing shows: in a pass

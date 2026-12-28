@@ -45,18 +45,41 @@ namespace Velvet
             VisualElement? parent,
             List<(VisualElement? element, bool isExisting)> newElements,
             in PlacementRange range,
-            List<GeneralPathReconciler.CommittedLeaf>? rows = null)
+            List<GeneralPathReconciler.CommittedLeaf>? rows = null,
+            PlacementUnit? lastUnit = null)
         {
             var pool = _pool;
             var lisIndices = pool.RentIntSet();
             try
             {
                 ComputeLisAnchors(parent, newElements, in range, lisIndices);
+                NoteMovedUnits(newElements, lisIndices, lastUnit);
                 return ReorderToNewElementOrder(parent, newElements, lisIndices, range.ScanStart, rows);
             }
             finally
             {
                 pool.ReturnIntSet(lisIndices);
+            }
+        }
+
+        // A unit whose kept rows all move is one React moves whole; where one of them stays, the unit stays and what moves
+        // is inside it: whatever else stays lies wholly ahead of the unit's rows or behind them on both sides, so a longest
+        // subsequence that takes one of its rows can take every one still in order.
+        private static void NoteMovedUnits(
+            List<(VisualElement? element, bool isExisting)> newElements, HashSet<int> stays, PlacementUnit? lastUnit)
+        {
+            // Every row stays, as in ReorderToNewElementOrder.
+            if (stays.Count == newElements.Count) return;
+            for (var unit = lastUnit; unit != null; unit = unit.Earlier)
+            {
+                if (unit.IsNew) continue;
+                var end = Math.Min(unit.FirstRow + unit.Rows, newElements.Count);
+                for (var i = unit.FirstRow; i < end; i++)
+                {
+                    if (!newElements[i].isExisting) continue;
+                    unit.IsMoved = !stays.Contains(i);
+                    if (!unit.IsMoved) break;
+                }
             }
         }
 

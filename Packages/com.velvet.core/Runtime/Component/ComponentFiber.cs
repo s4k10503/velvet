@@ -164,12 +164,19 @@ namespace Velvet
         public long TransitionPendingSince;
         // Whether the pending transition lane holds an update, where otherwise it holds only what UseDeferredValue put off.
         public bool TransitionIsAnUpdate;
+        // Whether the fiber waits in FiberWorkLoop for the async actions in flight.
+        public bool WaitsForActions;
+        // Whether updates of transitions, and not a value UseDeferredValue defers or a retry, are all the queued
+        // Transition lane is for.
+        public bool TransitionHoldsOnlyUpdates;
 
         public void Clear()
         {
             Queue.Clear();
             LanesRequestedSinceReset.Clear();
             TransitionPendingSince = 0;
+            WaitsForActions = false;
+            TransitionHoldsOnlyUpdates = false;
         }
     }
 
@@ -767,13 +774,12 @@ namespace Velvet
         /// </summary>
         internal void EnrolTransitionSlot(HookTransitionSlot slot)
         {
-            slot.EnrolledFibers ??= new List<ComponentFiber>();
-            if (slot.EnrolledFibers.Contains(this))
-            {
-                return;
-            }
-            slot.EnrolledFibers.Add(this);
-            (EnrolledTransitionSlots ??= new List<HookTransitionSlot>()).Add(slot);
+            // The two lists mirror each other. A transition can write every component of a tree, where few transitions
+            // write one component.
+            EnrolledTransitionSlots ??= new List<HookTransitionSlot>();
+            if (EnrolledTransitionSlots.Contains(slot)) return;
+            EnrolledTransitionSlots.Add(slot);
+            (slot.EnrolledFibers ??= new List<ComponentFiber>()).Add(this);
             Reconciler?.Context.BatchScheduler.NoteEnrolment(this, slot);
         }
 
@@ -793,7 +799,7 @@ namespace Velvet
             foreach (var slot in EnrolledTransitionSlots)
             {
                 slot.EnrolledFibers?.Remove(this);
-                if (!SettleIfNothingOutstanding(slot))
+                if (FiberWorkLoop.LeavesTheClearToTheActions(slot, this) || !SettleIfNothingOutstanding(slot))
                 {
                     continue;
                 }
@@ -846,7 +852,12 @@ namespace Velvet
         /// </summary>
         internal void SettleTransitionPending()
         {
-            DischargeTransitionEnrolments();
+            // Work that waits for the async actions in flight is not committed.
+            if (Lanes is not { WaitsForActions: true }
+                && !(FiberWorkLoop.TransitionsWaitForActions && QueuedTransitions().Last > 0))
+            {
+                DischargeTransitionEnrolments();
+            }
             ClearSettledTransitionPending();
         }
 
@@ -924,7 +935,7 @@ namespace Velvet
 
         private bool HoldsASkippedClear()
         {
-            if (FiberWorkLoop.TakesUpATransition || EnrolledTransitionSlots == null) return false;
+            if (FiberWorkLoop.TakesUpATransition && !FiberWorkLoop.TransitionsWaitForActions || EnrolledTransitionSlots == null) return false;
             foreach (var slot in EnrolledTransitionSlots)
             {
                 if (ReferenceEquals(slot.DeclaringFiber, this)) return true;
