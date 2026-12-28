@@ -376,7 +376,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AChildAppendedBehindThePortal_When_TheContainerGainsAChildAndThePortalPatches_Then_TheContainersGoesBehindThePortalsAlone()
+        public void Given_AChildAppendedBehindThePortal_When_TheContainerGainsAChildAndThePortalPatches_Then_TheContainersGoesToTheEnd()
         {
             // Arrange — the appended child sits behind the portal's before the container's own rows grow.
             s_initialOwn = new[] { "a" };
@@ -390,7 +390,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(container), Is.EqualTo("a|q|b|m"));
+            Assert.That(Names(container), Is.EqualTo("a|q|m|b"));
         }
 
         [Test]

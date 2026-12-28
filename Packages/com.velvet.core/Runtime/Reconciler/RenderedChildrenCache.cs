@@ -39,8 +39,7 @@ namespace Velvet
             {
                 var child = _read[i];
                 _positionOf[(container, child)] = (i, rendered.Count);
-                if (portal != null
-                    || (!LogicalChildSlots.IsInvisible(child) && ChildListWrites.PortalOf(child) == null)) rendered.Add(child);
+                if (ChildListWrites.ClassifyIn(container, child) == RowKind.Rendered) rendered.Add(child);
             }
             _of[container] = rendered;
             return rendered;

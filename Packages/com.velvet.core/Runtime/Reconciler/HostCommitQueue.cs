@@ -37,11 +37,11 @@ namespace Velvet
         }
 
         // React's Portal has no element where it is written, so a row put ahead of one goes ahead of the row behind it, or
-        // to the end. Rows of a Portal into this very container can stand between, and the placeholders at the slot go
+        // to the end. Rows of a Portal into this very container, or other code's, can stand between, and the placeholders at the slot go
         // past them first, so that the row put ahead of them does too.
         private void CarryPlaceholdersOn(VisualElement parent, int slot)
         {
-            if (!ChildListWrites.HoldsPortalRows(parent)) return;
+            if (!ChildListWrites.HoldsRowsOfOthers(parent)) return;
             var behind = slot;
             while (HoldsAPlaceholder(parent, behind)) behind++;
             if (behind == slot) return;

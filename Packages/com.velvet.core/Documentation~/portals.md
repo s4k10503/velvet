@@ -61,10 +61,9 @@ is; a portal's boundary is one, and it holds even where the two sides share a co
 **A container Velvet renders can hold children of its own beside a portal's**, in either form, and so can
 other portals and other code. A child a render adds goes to the end of the container, or, where a sibling
 that stays follows it, ahead of that sibling, whether the portal or the container itself declares it. So a
-child the container gains behind its last one stands behind the portal's children, as in React. A child
-other code appended stays behind the ones the container itself gains. A portal
-declared among the children of the container it targets, and one nested inside another portal on the same
-target, follow the same rule.
+child the container gains behind its last one stands behind the portal's children and behind one other code
+appended, as in React. A portal declared among the children of the container it targets, and one nested
+inside another portal on the same target, follow the same rule.
 
 ## The shared boundary semantics
 

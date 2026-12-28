@@ -42,7 +42,34 @@ namespace Velvet
         {
             if (container is PortalContainer { Staged: false }) return RowKind.Rendered;
             var kind = Classify(element);
-            return kind == RowKind.Rendered && s_portalOf.TryGetValue(element, out _) ? RowKind.Portal : kind;
+            return kind == RowKind.Rendered && (s_portalOf.TryGetValue(element, out _) || IsOfOtherCode(element))
+                ? RowKind.Outside : kind;
+        }
+
+        // The rows other code put into a container, from when a model first meets them.
+        private static readonly ConditionalWeakTable<VisualElement, object> s_ofOtherCode = new();
+        private static readonly object s_marked = new();
+        private static readonly HashSet<VisualElement> s_known = new();
+        // Read ahead of the table, which has nothing to answer until other code puts a row somewhere.
+        private static bool s_metOtherCode;
+
+        private static bool IsOfOtherCode(VisualElement element)
+            => s_metOtherCode && s_ofOtherCode.TryGetValue(element, out _);
+
+        // Every write of Velvet's own is in the model as it is made, so what the live list holds and neither the model nor
+        // the pass knows was put there by other code. An element Velvet rendered is its own wherever other code puts it.
+        private static void NoteRowsOfOtherCode(VisualElement container, ContainerRows? known, ReconcilePass? pass = null)
+        {
+            if (container is PortalContainer { Staged: false }) return;
+            known?.CopyTo(s_known);
+            for (var i = 0; i < container.hierarchy.childCount; i++)
+            {
+                var child = container.hierarchy[i];
+                if (s_known.Contains(child) || child.userData is ComponentFiber || pass?.PendingParent.ContainsKey(child) == true) continue;
+                s_ofOtherCode.AddOrUpdate(child, s_marked);
+                s_metOtherCode = true;
+            }
+            s_known.Clear();
         }
 
         // The Portal container each row was last put into a target through, until it is put anywhere else.
@@ -106,6 +133,7 @@ namespace Velvet
         {
             LeavePortal(pass, row);
             NamePortal(row, into);
+            if (IsOfOtherCode(row)) s_ofOtherCode.Remove(row);
             if (into == null) return;
             if (into.Staged)
             {
@@ -194,14 +222,14 @@ namespace Velvet
         {
             if (rows == null)
             {
+                NoteRowsOfOtherCode(container, null);
                 rows = new ContainerRows();
                 s_rows.Add(container, rows);
                 Fill(rows, container);
             }
             else if (s_open == 0 && rows.Pending == 0 && !Agrees(rows, container, readAt))
             {
-                rows.Clear();
-                Fill(rows, container);
+                Refill(rows, container);
             }
             return rows;
         }
@@ -233,6 +261,13 @@ namespace Velvet
             {
                 if (!Holds(portal, portal.Rows[i])) portal.Rows.RemoveAt(i);
             }
+        }
+
+        private static void Refill(ContainerRows rows, VisualElement container)
+        {
+            NoteRowsOfOtherCode(container, rows);
+            rows.Clear();
+            Fill(rows, container);
         }
 
         private static void Fill(ContainerRows rows, VisualElement container)
@@ -333,8 +368,7 @@ namespace Velvet
         {
             if (!s_rows.TryGetValue(container, out var rows) || rows.Pending > 0) return;
             if (full ? Compare(rows, container) == null : Agrees(rows, container, -1)) return;
-            rows.Clear();
-            Fill(rows, container);
+            Refill(rows, container);
         }
 
         // What LogicalChildSlots.Count and ToLogical answer, from the model of the container's content element, which is
@@ -416,8 +450,7 @@ namespace Velvet
 
         private static ContainerRows Rebuilt(ContainerRows rows, VisualElement content)
         {
-            rows.Clear();
-            Fill(rows, content);
+            Refill(rows, content);
             return rows;
         }
 
@@ -430,8 +463,8 @@ namespace Velvet
         internal static int HierarchyIndexOf(VisualElement container, VisualElement element)
             => SyncedIfAny(container, -1)?.PhysicalIndexOf(element) ?? -1;
 
-        internal static bool HoldsPortalRows(VisualElement container)
-            => SyncedIfAny(ContentOf(container), -1)?.HoldsPortalRows ?? false;
+        internal static bool HoldsRowsOfOthers(VisualElement container)
+            => SyncedIfAny(ContentOf(container), -1)?.HoldsRowsOfOthers ?? false;
 
         // Whether a row that holds no slot of container's stands between its two physical indices.
         internal static bool RowStandsBetween(VisualElement container, int from, int to)
@@ -439,7 +472,7 @@ namespace Velvet
             var rows = Synced(ContentOf(container), -1);
             for (var i = from + 1; i < to; i++)
             {
-                if (rows.KindAt(i) is RowKind.Rendered or RowKind.Portal) return true;
+                if (rows.KindAt(i) is RowKind.Rendered or RowKind.Outside) return true;
             }
             return false;
         }
@@ -941,18 +974,28 @@ namespace Velvet
             if (marked is not { } count)
             {
                 pass.PendingContainers.Remove(container);
-                s_rows.Remove(container);
+                ReadAgain(container);
                 return;
             }
             pass.PendingContainers[container] = count;
             if (rows == null || !s_rows.TryGetValue(container, out var model))
             {
-                s_rows.Remove(container);
+                ReadAgain(container);
                 return;
             }
             model.Clear();
             for (var i = 0; i < rows.Length; i++) model.Insert(i, rows[i], ClassifyIn(container, rows[i]));
             model.Pending = count;
+        }
+
+        // Fills the model from the live list once more, where the pass that wrote it gives it up.
+        private static void ReadAgain(VisualElement container)
+        {
+            if (!s_rows.TryGetValue(container, out var rows)) return;
+            rows.Pending = 0;
+            rows.Clear();
+            Fill(rows, container);
+            PruneIfEmpty(container);
         }
 
         // The elements the pass created since from whose insert applies nowhere, for a span that is taken back.
@@ -1265,7 +1308,7 @@ namespace Velvet
             var slot = -1;
             for (var i = index - 1; i >= 0; i--)
             {
-                if (rows.KindAt(i) is not (RowKind.Rendered or RowKind.Portal)) continue;
+                if (rows.KindAt(i) is not (RowKind.Rendered or RowKind.Outside)) continue;
                 var ahead = rows.ElementAt(i);
                 if (!pass.Placed.Contains(ahead) || ReferenceEquals(ContainerOf(ahead), holder)) break;
                 if (slot < 0) slot = ToLogical(holder, index);
@@ -1446,8 +1489,12 @@ namespace Velvet
             var written = new List<VisualElement>(pass.PendingContainers.Keys);
             try
             {
+                foreach (var container in written)
+                {
+                    if (s_rows.TryGetValue(container, out var rows)) NoteRowsOfOtherCode(container, rows, pass);
+                }
                 Forget(pass);
-                foreach (var container in written) s_rows.Remove(container);
+                foreach (var container in written) ReadAgain(container);
             }
             finally
             {
@@ -2107,8 +2154,7 @@ namespace Velvet
             try
             {
                 parent.hierarchy.Sort(comparison);
-                rows.Clear();
-                Fill(rows, parent);
+                Refill(rows, parent);
             }
             finally
             {
@@ -2162,8 +2208,7 @@ namespace Velvet
                 if (!s_rows.TryGetValue(container, out var rows) || rows.Pending > 0) continue;
                 if (rows.Stale || (carried && rows.TotalCount != LiveCount(container)))
                 {
-                    rows.Clear();
-                    Fill(rows, container);
+                    Refill(rows, container);
                     continue;
                 }
                 if (keep != null && Agrees(rows, container, -1)) continue;
@@ -2171,8 +2216,7 @@ namespace Velvet
                 if (difference == null) continue;
                 UnityEngine.Debug.LogAssertion(
                     $"ContainerRows drifted from the live child list of '{container.name}' ({container.GetType().Name}): {difference}");
-                rows.Clear();
-                Fill(rows, container);
+                Refill(rows, container);
             }
             keep?.UnionWith(s_touched);
             s_touched.Clear();
