@@ -69,6 +69,10 @@ namespace Velvet
             // reset in the caller's finally on every exit path, so each render begins with both already
             // cleared even after a prior exception / suspend path.
             fiber.HasRenderPhaseUpdate = false;
+            if (fiber.StateSlots != null)
+            {
+                foreach (var slot in fiber.StateSlots) slot.DropRenderPhaseUpdates();
+            }
             VNode rendered;
             while (true)
             {

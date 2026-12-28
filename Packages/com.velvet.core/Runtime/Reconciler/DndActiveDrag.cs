@@ -59,6 +59,7 @@ namespace Velvet
         private readonly VisualElement _source;
         private readonly DndDraggableBinding _draggable;
         private readonly VisualElement _panelRoot;
+        private readonly VisualElement _tree;
         private readonly DragActivation _activation;
         private readonly int _pointerId;
         // True for the pointer sensor's session, whose pointer events the session registers for itself; another
@@ -316,6 +317,7 @@ namespace Velvet
             _source = origin.Source;
             _draggable = origin.Draggable;
             _panelRoot = origin.PanelRoot;
+            _tree = PanelHostContent.TreeOf(_source) ?? _panelRoot;
             _pointerId = drive.PointerId;
             _pointerDriven = drive.PointerDriven;
             _activatorCoordinates = drive.ActivatorCoordinates;
@@ -1139,7 +1141,7 @@ namespace Velvet
                 return;
             }
             var wasActive = _active;
-            var deferRoot = _source.panel?.visualTree ?? _panelRoot;
+            var deferRoot = PanelHostContent.TreeOf(_source) ?? _tree;
             var scope = _scope;
             var args = wasActive ? new DragCancelArgs(ActiveInfo()) : null;
             Close();

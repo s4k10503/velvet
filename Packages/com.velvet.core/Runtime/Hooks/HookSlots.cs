@@ -164,7 +164,7 @@ namespace Velvet
 
         internal abstract void Restore();
 
-        internal abstract void Reown(HookTransitionSlot from, HookTransitionSlot to);
+        internal abstract void Reown(HookTransitionSlot from, HookTransitionSlot? to);
 
         // For a fiber whose slot list is being dropped: a transition settling afterwards would otherwise ask
         // that fiber, reused or not, for a render on behalf of a slot it no longer holds.
@@ -175,7 +175,7 @@ namespace Velvet
     {
         public TAction Action = default!;
         // Null for an entry no transition owns (FiberWorkLoop.CurrentOptimisticOwner read null), which the
-        // component's next Transition-lane render drops.
+        // component's next render that takes up the updates of transitions drops.
         public HookTransitionSlot? Owner;
         // An entry its transition settles before any render folded it is disowned rather than dropped, so the
         // render addOptimistic requested still shows it once.
@@ -265,7 +265,7 @@ namespace Velvet
             }
         }
 
-        internal override void Reown(HookTransitionSlot from, HookTransitionSlot to)
+        internal override void Reown(HookTransitionSlot from, HookTransitionSlot? to)
         {
             foreach (var entry in Entries)
             {
@@ -374,16 +374,28 @@ namespace Velvet
             };
         }
 
+        // Leaves the entries to no owner, which the render of each holder that takes up what the transitions wrote drops,
+        // and asks for that render.
+        internal void LeaveEntriesToTheTransitionRender()
+        {
+            if (OptimisticDependents == null) return;
+            foreach (var slot in OptimisticDependents)
+            {
+                slot.Reown(this, null);
+                FiberWorkLoop.RequestRenderOfTransition(slot.Fiber);
+            }
+            OptimisticDependents.Clear();
+        }
+
         private void RetireOptimisticEntries()
         {
             if (OptimisticDependents == null)
             {
                 return;
             }
-            // The in-flight slot's own clear reaches here with its flag already false, so this is never it.
-            // A transition settling while any async action is in flight keeps its entries until none is left:
-            // the settle is not the last thing the entries wait for, so they move to the slot that stands for
-            // the actions in flight and no render is asked for here.
+            // The in-flight slot's own clear reaches here with its entries handed on already.
+            // A transition an unmount releases while any async action is in flight keeps its entries until none is left,
+            // so they move to the slot that stands for the actions in flight and no render is asked for here.
             var inFlight = FiberWorkLoop.AsyncActionsInFlight;
             if (inFlight.IsPending)
             {
@@ -471,8 +483,8 @@ namespace Velvet
         {
             if (IsPending && !ShownCleared && !HasActiveOwner && !IsAsyncInFlight)
             {
-                if (FiberWorkLoop.IsRenderingTransitionLane && !HoldsAWriteForALaterRender()) ShownCleared = true;
-                else FiberWorkLoop.RequestTransitionRerender(DeclaringFiber);
+                if (FiberWorkLoop.IsRenderingTransitionUpdates && !HoldsAWriteForALaterRender()) ShownCleared = true;
+                else FiberWorkLoop.RequestRenderOfTransition(DeclaringFiber);
             }
             LastRenderedPending = IsPending && !ShownCleared;
             return LastRenderedPending;
@@ -650,6 +662,9 @@ namespace Velvet
     {
         public abstract void Commit();
 
+        // A render that throws or suspends leaves what its last attempt wrote as it rendered, which no later one takes up.
+        public abstract void DropRenderPhaseUpdates();
+
         // Whether a render at lane would skip an update still queued here that asked for a render.
         public abstract bool HoldsUpdateBeyond(FiberUpdatePriority lane);
 
@@ -698,10 +713,13 @@ namespace Velvet
         private List<HookUpdate<TState, TAction>>? _baseQueue;
         private List<HookUpdate<TState, TAction>>? _pending;
 
+        // What the render in progress wrote as it rendered and the hook has yet to fold: this attempt folds what was
+        // written ahead of the hook's call, and the next one what came behind it. A render that is given up takes them
+        // with it: they stand in neither queue.
+        private List<TAction>? _renderPhase;
+
         // What the last Process computed, adopted by Commit. A render that never commits leaves the committed
-        // fields as they were, so the next render folds the same updates again. Process only moves these away
-        // from the committed fields while updates are queued, which only Commit empties, so a Commit with no
-        // Process before it adopts what is already committed.
+        // fields as they were, so the next render folds the same updates again.
         private TState _nextValue;
         private TState _nextBaseState;
         private List<HookUpdate<TState, TAction>>? _nextBaseQueue;
@@ -734,16 +752,28 @@ namespace Velvet
             return update.Scheduled;
         }
 
+        public override void DropRenderPhaseUpdates() => _renderPhase?.Clear();
+
+        internal void EnqueueInRenderPhase(TAction action) => (_renderPhase ??= new List<TAction>()).Add(action);
+
         // The state a render at renderLane shows. A skipped update asks the fiber for a render at its own lane,
         // so the render that reaches it is owed whichever path ran this one.
         internal TState Process(ComponentFiber fiber, FiberUpdatePriority renderLane)
         {
+            // An attempt after the first of one render, StrictMode's included, folds no queue again.
+            if (fiber.RenderPhaseSetStateCounter > 0 || Hooks.IsStrictDiagnosticPass(fiber)) return FoldRenderPhase();
             if (_pending != null)
             {
                 (_baseQueue ??= new List<HookUpdate<TState, TAction>>()).AddRange(_pending);
                 _pending.Clear();
             }
-            if (_baseQueue == null || _baseQueue.Count == 0) return Value;
+            if (_baseQueue == null || _baseQueue.Count == 0)
+            {
+                _nextValue = Value;
+                _nextBaseState = _baseState;
+                _nextBaseQueue = _baseQueue;
+                return FoldRenderPhase();
+            }
 
             var state = _baseState;
             var newBaseState = state;
@@ -752,7 +782,7 @@ namespace Velvet
             foreach (var update in _baseQueue)
             {
                 // A replayed update is in the state already, whatever its lane.
-                if (!FiberLane.Renders(renderLane, update.Lane)
+                if (!FiberWorkLoop.TakesUp(renderLane, update.Lane)
                     || leavesHeld && !update.Replayed && update.Lane != FiberUpdatePriority.Transition)
                 {
                     if (newBaseQueue == null)
@@ -761,7 +791,8 @@ namespace Velvet
                         newBaseState = state;
                     }
                     newBaseQueue.Add(update);
-                    FiberWorkLoop.ScheduleRerender(fiber, update.Lane);
+                    if (update.Lane == FiberUpdatePriority.Transition) FiberWorkLoop.RequestRenderOfTransition(fiber);
+                    else FiberWorkLoop.ScheduleRerender(fiber, update.Lane);
                     continue;
                 }
                 newBaseQueue?.Add(update.Rebased());
@@ -772,7 +803,29 @@ namespace Velvet
             _nextValue = state;
             _nextBaseState = newBaseState;
             _nextBaseQueue = newBaseQueue;
-            return state;
+            if (newBaseQueue != null) ReplayRenderPhaseIn(newBaseQueue);
+            return FoldRenderPhase();
+        }
+
+        // As in React, a write made ahead of its hook's first call in a render is one of the hook's updates, and a later
+        // attempt's is not.
+        private void ReplayRenderPhaseIn(List<HookUpdate<TState, TAction>> baseQueue)
+        {
+            if (_renderPhase == null) return;
+            foreach (var action in _renderPhase)
+            {
+                baseQueue.Add(new() { Action = action, Lane = FiberUpdatePriority.Urgent, Scheduled = true, Replayed = true });
+            }
+        }
+
+        // As in React, what the render wrote reaches the base state only where the render skipped no update.
+        private TState FoldRenderPhase()
+        {
+            if (_renderPhase == null || _renderPhase.Count == 0) return _nextValue;
+            foreach (var action in _renderPhase) _nextValue = Reducer(_nextValue, action);
+            _renderPhase.Clear();
+            if (_nextBaseQueue == null || _nextBaseQueue.Count == 0) _nextBaseState = _nextValue;
+            return _nextValue;
         }
 
         public override void Commit()
@@ -819,7 +872,7 @@ namespace Velvet
             if (updates == null) return false;
             foreach (var update in updates)
             {
-                if (update.Scheduled && !FiberLane.Renders(lane, update.Lane)) return true;
+                if (update.Scheduled && !FiberWorkLoop.TakesUp(lane, update.Lane)) return true;
             }
             return false;
         }

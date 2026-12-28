@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Holds `compile_check.py` to what it has to tell apart without a compiler: a source an asmdef owns
+"""Holds `compile_check.py` to what it has to tell apart: a source an asmdef owns
 from one an asmdef nested below it owns, a name the editor compiles from one it skips, an assembly
 from the ones it references, and, in the editor's response file, a line reused as it stands from one
 the sources have moved past.
@@ -9,6 +9,7 @@ Run: python3 scripts/unity/test_compile_check.py
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -427,6 +428,91 @@ class CompileCheckTests(unittest.TestCase):
 
         # Assert
         self.assertEqual(left, ["named"])
+
+    # --- the player pass ---
+
+    def test_Given_TheEditorsOwnDefines_When_TheyAreTakenOut_Then_TheOtherLinesStay(self):
+        # Arrange
+        editor = ["-define:UNITY_EDITOR", "-define:UNITY_EDITOR_OSX", "/d:DEBUG;UNITY_ASSERTIONS",
+                  "-define:UNITY_STANDALONE", "-debug:portable"]
+        # Act
+        lines = compile_check.without_editor_defines(editor)
+        # Assert
+        self.assertEqual(["-define:UNITY_STANDALONE", "-debug:portable"], lines)
+
+    def test_Given_AnAsmdefForTheEditorPlatformAlone_When_AskedWhetherAPlayerGetsIt_Then_ItDoesNot(self):
+        # Arrange
+        asmdef = self.asmdef("Editor", "Velvet.Editor", includePlatforms=["Editor"])
+        # Act
+        got = compile_check.in_a_player(asmdef)
+        # Assert
+        self.assertIs(False, got)
+
+    def test_Given_AnAsmdefBehindTheTestsDefine_When_AskedWhetherAPlayerGetsIt_Then_ItDoesNot(self):
+        # Arrange
+        asmdef = self.asmdef("Tests", "Velvet.Tests", defineConstraints=["UNITY_INCLUDE_TESTS"])
+        # Act
+        got = compile_check.in_a_player(asmdef)
+        # Assert
+        self.assertIs(False, got)
+
+
+class PlayerPassTests(unittest.TestCase):
+    """Whole runs of the .NET SDK's compiler, over a project whose one assembly declares a member under
+    `#if UNITY_EDITOR`."""
+
+    MEMBER = "static class Slots {\n#if UNITY_EDITOR\n    internal static int Name;\n#endif\n}\n"
+    OUTSIDE = "static class Reader { internal static int Read() => Slots.Name; }"
+    INSIDE = "static class Reader {\n#if UNITY_EDITOR\n    internal static int Read() => Slots.Name;\n#endif\n}"
+
+    @staticmethod
+    def newest(kind, name=""):
+        """The directory of the last SDK or runtime `dotnet --list-<kind>` prints under `name`."""
+        listed = subprocess.run(["dotnet", f"--list-{kind}"], capture_output=True, text=True, check=True).stdout
+        version, folder = re.findall(rf"^{re.escape(name)}(\S+) \[(.+)\]$", listed, re.M)[-1]
+        return Path(folder) / version
+
+    def run_over(self, reader):
+        tree = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tree, True)
+        core = self.newest("runtimes", "Microsoft.NETCore.App ") / "System.Private.CoreLib.dll"
+        for relative, text in {
+            "ProjectSettings/ProjectVersion.txt": "m_EditorVersion: 1\n",
+            "Runtime/Velvet.asmdef": json.dumps({"name": "Velvet"}),
+            "Runtime/Slots.cs": self.MEMBER,
+            "Runtime/Reader.cs": reader,
+            "Library/Bee/artifacts/x/Velvet.rsp": f'-target:library\n-define:UNITY_EDITOR\n-r:"{core}"\n',
+        }.items():
+            path = tree / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        csc = self.newest("sdks") / "Roslyn" / "bincore" / "csc.dll"
+        return subprocess.run([sys.executable, compile_check.__file__, "--sources", str(tree), "--csc", str(csc)],
+                              capture_output=True, text=True, timeout=120)
+
+    def test_Given_AnEditorOnlyMemberReadOutsideTheIf_When_Compiled_Then_ThePlayerPassAloneRefusesIt(self):
+        # Arrange
+        reader = self.OUTSIDE
+        # Act
+        run = self.run_over(reader)
+        # Assert
+        self.assertRegex(run.stdout, r"(?s)Reader\.cs\(1,\d+\): error CS0117.*\nVelvet +ok .*\nVelvet \(player\) +FAILED ")
+
+    def test_Given_AnEditorOnlyMemberReadOutsideTheIf_When_Compiled_Then_TheRunExitsOne(self):
+        # Arrange
+        reader = self.OUTSIDE
+        # Act
+        run = self.run_over(reader)
+        # Assert
+        self.assertEqual(1, run.returncode)
+
+    def test_Given_AnEditorOnlyMemberReadInsideTheIf_When_Compiled_Then_BothPassesAcceptIt(self):
+        # Arrange
+        reader = self.INSIDE
+        # Act
+        run = self.run_over(reader)
+        # Assert
+        self.assertRegex(run.stdout, r"\nVelvet +ok .*\nVelvet \(player\) +ok ")
 
 
 if __name__ == "__main__":

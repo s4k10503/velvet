@@ -3752,8 +3752,8 @@ namespace Velvet
                     runExitComplete();
                 }
             }
-            var panel = tornDown?.panel ?? ghostAnchor.panel;
-            if (panel != null) panel.visualTree.schedule.Execute(SettleIfStillExiting);
+            var tree = (tornDown != null ? PanelHostContent.TreeOf(tornDown) : null) ?? PanelHostContent.TreeOf(ghostAnchor);
+            if (tree != null) tree.schedule.Execute(SettleIfStillExiting);
             else SettleIfStillExiting();
         }
 

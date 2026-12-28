@@ -159,12 +159,13 @@ namespace Velvet
             SettleMovedAncestors(element, ctx);
             CancelPendingSettle(element, ctx);
             ForgetFallbackParent(element, ctx);
-            var host = element.panel?.visualTree;
+            var host = PanelHostContent.TreeOf(element);
             if (pending.From != null) Start(element, pending, ctx);
             // MUTANT_SURVIVES(unreachable): the frame check differs only on a panel holding a projection it has no frame for.
-            // Every projection is created on its element's panel with a frame there, so only an element moved to another
-            // panel without a teardown carries one to a panel without a frame, and Velvet moves none between panels: a
-            // portal given another target remounts its children (portals.md). A first-layout wait settles on an element in a panel.
+            // Every projection is created on its element's tree with a frame there, so only an element moved to another
+            // tree without a teardown carries one to a tree without a frame, and Velvet moves none between trees: a
+            // portal given another target remounts its children (portals.md), and a host's children keep theirs
+            // (PanelHostContent.TreeOf). A first-layout wait settles on an element in a panel.
             else if (host != null && ctx.LayoutIdFrames.ContainsKey(host)) Project(host, ctx);
             if (pending.From == null) RecordResting(element, ctx);
         }
@@ -213,7 +214,7 @@ namespace Velvet
 
         private static void Start(VisualElement element, LayoutIdPendingSettle pending, ReconcilerContext ctx)
         {
-            var host = element.panel?.visualTree;
+            var host = PanelHostContent.TreeOf(element);
             var parent = ParentOf(element);
             var layout = Layout(element);
             // Promote starts only a member laid out in a panel.
@@ -321,7 +322,7 @@ namespace Velvet
             var pass = ++s_pass;
             foreach (var element in ctx.ElementToLayoutId.Keys)
             {
-                if (!ctx.LayoutIdProjections.ContainsKey(element) && element.panel?.visualTree == host
+                if (!ctx.LayoutIdProjections.ContainsKey(element) && PanelHostContent.TreeOf(element) == host
                     && IsFiniteRect(Layout(element))
                     && ParentOf(element) is { } parent && !IsUnit(ProjectedScale(parent, pass, ctx)))
                 {
@@ -330,7 +331,7 @@ namespace Velvet
             }
             foreach (var entry in ctx.LayoutIdProjections)
             {
-                if (entry.Key.panel?.visualTree == host) Compute(entry.Key, entry.Value, pass, ctx);
+                if (PanelHostContent.TreeOf(entry.Key) == host) Compute(entry.Key, entry.Value, pass, ctx);
             }
         }
 
@@ -722,7 +723,7 @@ namespace Velvet
             foreach (var entry in ctx.LayoutIdProjections)
             {
                 var projection = entry.Value;
-                if (!projection.Moving || entry.Key.panel?.visualTree != host) continue;
+                if (!projection.Moving || PanelHostContent.TreeOf(entry.Key) != host) continue;
                 if (projection.Progress.Step(dt)) projection.Moving = false;
             }
             // Before the pass, so that no pass draws a lead whose shared tween has landed as still crossfading.
@@ -741,7 +742,7 @@ namespace Velvet
                 // and the lead's projection keeps the frame running until then.
                 if (projection.Leader != null) continue;
                 // One whose element left the panel with no teardown is ended too, since no pass projects it there.
-                if (entry.Key.panel?.visualTree != host || !projection.Moving && IsUnit(projection.ParentScale)) s_ended.Add(entry.Key);
+                if (PanelHostContent.TreeOf(entry.Key) != host || !projection.Moving && IsUnit(projection.ParentScale)) s_ended.Add(entry.Key);
                 else remaining = true;
             }
             foreach (var element in s_ended)
@@ -1064,7 +1065,7 @@ namespace Velvet
                 if (ReferenceEquals(member, lead)) continue;
                 Follow(member, ctx);
                 CancelPendingSettle(member, ctx);
-                if (ReferenceEquals(member.panel?.visualTree, fadeHost))
+                if (ReferenceEquals(PanelHostContent.TreeOf(member), fadeHost))
                 {
                     member.style.visibility = ctx.LayoutIdFollows[member];
                     var projection = ctx.LayoutIdProjections.GetValueOrDefault(member) ?? CreateProjection(member, fadeHost, ctx);
@@ -1308,7 +1309,7 @@ namespace Velvet
             StartScale = startScale;
         }
 
-        // The panel whose frame steps and ends this projection.
+        // The tree (PanelHostContent.TreeOf) whose frame steps and ends this projection.
         public readonly VisualElement Host;
 
         // The translate and scale are written on the correction wrapper around the element rather than on it.

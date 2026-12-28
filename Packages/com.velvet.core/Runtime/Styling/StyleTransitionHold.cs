@@ -363,7 +363,7 @@ namespace Velvet
             hold.HoldAfterThePass();
             element.RegisterCallback<AttachToPanelEvent>(hold.OnAttached);
             // A style pass starts one too, which UI Toolkit first moves at the animation update after this.
-            hold._tick = element.panel.visualTree.schedule.Execute(hold.Hold).Every(0);
+            hold._tick = PanelHostContent.TreeOf(element)!.schedule.Execute(hold.Hold).Every(0);
             return hold;
         }
 
