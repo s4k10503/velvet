@@ -35,9 +35,9 @@ namespace Velvet
     // A press is on the element it landed on and the ones above it until its pointer is released, wherever that is.
     internal static class ElementInteractions
     {
-        // Beside the pointer ids, which are not negative.
-        private const int SpaceKey = -1;
-        private const int EnterKey = -2;
+        // Beside the pointer ids, PointerId.invalidPointerId included, which a keyboard drag settles with.
+        private const int SpaceKey = int.MinValue;
+        private const int EnterKey = int.MinValue + 1;
 
         private sealed class Followed
         {
