@@ -807,8 +807,8 @@ namespace Velvet
             _ctx.HostCommit.WriteAtCommit(container, () => NodePatcher.ApplyStructuralVariants(container));
         }
 
-        // ChildReconciler.PlaceAtTheTurnOf, for the pass that is applying (ChildListWrites).
-        internal void PlaceAtTheTurnOf(ComponentFiber fiber) => ChildPass.PlaceAtTheTurnOf(fiber);
+        // ChildReconciler.PlaceStagedAheadOf, for the pass that is applying (TurnPlacements).
+        internal void PlaceStagedAheadOf(PortalStaging staging, int end) => ChildPass.PlaceStagedAheadOf(staging, end);
 
         internal void PlaceAtTheEndOf(VisualElement placeholder) => ChildPass.PlaceAtTheEndOf(placeholder);
 

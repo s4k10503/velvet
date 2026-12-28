@@ -79,6 +79,8 @@ namespace Velvet
             // places the rows. RollbackCommitTo leaves the entries of a suspended primary's fibers in place, so
             // those fibers are written the rows they had before the rollback.
             public List<(ComponentFiber Fiber, int FirstRow, int Rows)> Placements = null!;
+            // The last unit this walk opened, for ChildElementPlacement to say which of them it moves.
+            public PlacementUnit? LastUnit;
             // The fibers of the component nodes this walk met after an abort and did not render.
             public HashSet<ComponentFiber>? SkippedByAbort;
             // Where the fibers and constructs this container's walk reached begin among the pass's recorded writes, which the
@@ -867,7 +869,7 @@ namespace Velvet
                 OldLen = oldNodes.Length,
                 LogicalNewLen = newElements.Count,
             };
-            var reordered = _placement.ComputeAnchorsAndReorder(parent, newElements, in range, commit.Committed);
+            var reordered = _placement.ComputeAnchorsAndReorder(parent, newElements, in range, commit.Committed, commit.LastUnit);
 
             CommitComponentOrder(commit.Placements);
             if (reordered) _ctx.ComponentRegistry.CommitChildOrderToRows(parent, newElements, commit.Placements);
@@ -929,8 +931,6 @@ namespace Velvet
             public long CurrentTurn;
             public ProviderPairTable? Providers;
             public ProviderPairTable? OldProvidersForPairing;
-            // Whether the walk is inside a Provider this pass mounts, which React places with everything in it.
-            public bool InNewProvider;
             public GeneralCommitState? Commit;
             // The fiber whose previous tree is being walked because it rendered nothing in this pass: a leaf it
             // emits is the node it committed, which CommitLeaf does not patch onto its own element unless pending
@@ -996,7 +996,6 @@ namespace Velvet
                 CurrentTurn = 0;
                 Providers = null;
                 OldProvidersForPairing = null;
-                InNewProvider = false;
                 Commit = null;
                 ReusedOwner = null;
                 // MUTANT_SURVIVES(equivalent, line removed): read only beside ReusedOwner, which every write of it sets.
@@ -1195,9 +1194,10 @@ namespace Velvet
             InlineWalk walk,
             VNode?[] nodes,
             WalkPosition position,
-            bool isConstruct = true)
+            bool isConstruct = true,
+            bool mounts = true)
         {
-            var enclosing = EnterTurn(walk, TurnAt(position), isConstruct);
+            var enclosing = EnterTurn(walk, TurnAt(position), isConstruct, mounts, out var unit);
             try
             {
                 ExpandInlineNodes(walk, nodes, position);
@@ -1205,12 +1205,16 @@ namespace Velvet
             finally
             {
                 walk.CurrentTurn = enclosing;
+                CloseUnit(walk, unit);
             }
         }
 
         // Makes turn the one the walk is in, returning the one it was in, which the caller puts back.
-        private long EnterTurn(InlineWalk walk, long turn, bool isConstruct)
+        // unit is what the construct is placed as, which the caller closes. mounts is false for one whose children React
+        // places each by itself though the construct was not there.
+        private long EnterTurn(InlineWalk walk, long turn, bool isConstruct, bool mounts, out PlacementUnit? unit)
         {
+            unit = null;
             var enclosing = walk.CurrentTurn;
             walk.CurrentTurn = turn;
             if (turn == 0) return enclosing;
@@ -1220,7 +1224,9 @@ namespace Velvet
             }
             else if (isConstruct && walk.Commit != null)
             {
-                RecordTurn(walk.Commit, _ctx.FiberStack.Current, turn);
+                var owner = _ctx.FiberStack.Current;
+                unit = OpenUnit(walk, owner, isConstruct: true, isNew: mounts && !walk.Commit.OldTurnParents.ContainsKey(new TurnKey(owner, turn)));
+                RecordTurn(walk.Commit, owner, turn);
             }
             return enclosing;
         }
@@ -1244,7 +1250,9 @@ namespace Velvet
                         {
                             var childPosition = FiberKeying.FragmentChild(
                                 position, fragment.Key, nodeIndex);
-                            ExpandInlineRecursive(walk, fragment.Children, childPosition);
+                            // React makes no fiber of an unkeyed Fragment that is an only child.
+                            ExpandInlineRecursive(walk, fragment.Children, childPosition,
+                                mounts: nodes.Length > 1 || fragment.Key != null);
                         }
                         break;
                     case ContextProviderNode provider when !isNewSide:
@@ -1279,7 +1287,7 @@ namespace Velvet
                         break;
                     case SuspenseNode suspense:
                         walk.ReuseSuspended++;
-                        var enclosingTurn = EnterTurn(walk, FiberKeying.SuspenseAt(position, suspense.Key, nodeIndex), isConstruct: true);
+                        var enclosingTurn = EnterTurn(walk, FiberKeying.SuspenseAt(position, suspense.Key, nodeIndex), isConstruct: true, mounts: true, out var suspenseUnit);
                         try
                         {
                             ExpandSuspenseInline(walk, suspense, position, nodeIndex);
@@ -1288,6 +1296,7 @@ namespace Velvet
                         {
                             walk.ReuseSuspended--;
                             walk.CurrentTurn = enclosingTurn;
+                            CloseUnit(walk, suspenseUnit);
                         }
                         break;
                     case AnimatePresenceNode presence:
@@ -1344,16 +1353,7 @@ namespace Velvet
                 {
                     var childPosition = FiberKeying.ProviderChild(
                         position, provider.Key, nodeIndex);
-                    var enclosingNew = walk.InNewProvider;
-                    walk.InNewProvider |= oldProvider == null;
-                    try
-                    {
-                        ExpandInlineRecursive(walk, provider.Children, childPosition);
-                    }
-                    finally
-                    {
-                        walk.InNewProvider = enclosingNew;
-                    }
+                    ExpandInlineRecursive(walk, provider.Children, childPosition);
                 }
             }
             finally
@@ -1714,8 +1714,47 @@ namespace Velvet
             int nodeIndex,
             bool brackets)
         {
-            if (brackets) ExpandBracketedFiberTree(walk, fiber, fiber.PreviousTree, component, position, nodeIndex);
-            else ExpandFiberTree(walk, fiber, fiber.PreviousTree, component, position, nodeIndex);
+            if (brackets)
+            {
+                ExpandBracketedFiberTree(walk, fiber, fiber.PreviousTree, component, position, nodeIndex);
+                return;
+            }
+            var unit = OpenUnit(walk, fiber, isConstruct: false, isNew: false);
+            try
+            {
+                ExpandFiberTree(walk, fiber, fiber.PreviousTree, component, position, nodeIndex);
+            }
+            finally
+            {
+                CloseUnit(walk, unit);
+            }
+        }
+
+        // The rows of a container the pass creates are in it already, which leaves no turn in it anything to place.
+        private PlacementUnit? OpenUnit(InlineWalk walk, ComponentFiber? fiber, bool isConstruct, bool isNew)
+        {
+            if (walk.Commit is not { } commit || walk.Parent is not { } parent || !_ctx.WaveRecords || !ChildListWrites.IsRecording) return null;
+            if (parent is not PortalStaging && ChildListWrites.IsCreatedByThePass(parent)) return null;
+            var pass = _ctx.Pass;
+            var unit = pass.RentUnit();
+            unit.Outer = pass.Around;
+            unit.Container = ChildListWrites.ContentOf(parent);
+            unit.Fiber = fiber;
+            unit.IsNew = isNew;
+            unit.IsConstruct = isConstruct;
+            unit.FirstRow = commit.NewElements.Count;
+            unit.Behind = unit.FirstRow > 0 ? commit.NewElements[unit.FirstRow - 1].element : null;
+            unit.Earlier = commit.LastUnit;
+            commit.LastUnit = unit;
+            pass.Around = unit;
+            return unit;
+        }
+
+        private void CloseUnit(InlineWalk walk, PlacementUnit? unit)
+        {
+            if (unit == null) return;
+            unit.Rows = walk.Commit!.NewElements.Count - unit.FirstRow;
+            _ctx.Pass.Around = unit.Outer;
         }
 
         // Brackets the expansion of a rendered fiber's output on the new side: the teardown of what the fiber deletes is
@@ -1737,9 +1776,17 @@ namespace Velvet
                 ExpandFiberTree(walk, fiber, tree, component, position, nodeIndex);
                 return;
             }
-            RecordTurn(walk.Commit, fiber, 0);
-            ExpandFiberTree(walk, fiber, tree, component, position, nodeIndex);
-            ChildListWrites.RecordTurnEnd(fiber, placed: !walk.InNewProvider);
+            var unit = OpenUnit(walk, fiber, isConstruct: false, isNew: !fiber.HasCommitted);
+            try
+            {
+                RecordTurn(walk.Commit, fiber, 0);
+                ExpandFiberTree(walk, fiber, tree, component, position, nodeIndex);
+                ChildListWrites.RecordTurnEnd(fiber);
+            }
+            finally
+            {
+                CloseUnit(walk, unit);
+            }
         }
 
         private void ExpandFiberTree(
@@ -1963,12 +2010,17 @@ namespace Velvet
             => new(suspense, hides)
             {
                 Primary = hides ? primary.Committed!.Value.Children : null,
-                InTransition = primary.Waited.InTransition || FiberWorkLoop.IsRenderingTransitionLane,
-                AsksForTheDeferred = primary.Waited.AsksForTheDeferred || AskedForADeferredRender(in primary),
+                Lanes = LanesWith(in primary),
             };
 
-        private bool AskedForADeferredRender(in OpenPrimary primary)
-            => FiberWorkLoop.DeferredRendersAsked != primary.DeferredRendersAsked;
+        // What the render in progress leaves the hidden children to have been rendered in.
+        private HiddenLanes LanesWith(in OpenPrimary primary)
+        {
+            var lanes = FiberWorkLoop.HiddenLanes.Joined(primary.Waited.Lanes);
+            if (!FiberWorkLoop.IsRenderingTransitionLane) return lanes;
+            return lanes.Joined(new HiddenLanes(
+                FiberWorkLoop.TransitionsWaitForActions ? 0 : FiberWorkLoop.TransitionUpdates, _ctx.RendersDeferredWork));
+        }
 
         // The Suspense a walk is expanding, and where the walk stood ahead of its children. FibersBefore is the pool's.
         // Waited is what it recorded where it already shows its fallback.
@@ -2003,7 +2055,35 @@ namespace Velvet
 
         private bool AnyStillPending(in OpenPrimary primary)
             => AnyPrimaryChildStillPending(primary.Walk, primary.FibersBefore)
-                || AnyRowStillPending(primary.Walk, primary.Walk.Commit!, primary.Rows, RowsOf(primary.Walk));
+                || AnyRowStillPending(primary.Walk, primary.Walk.Commit!, primary.Rows, RowsOf(primary.Walk))
+                || (primary.Committed is { Hidden: true } && AnyHiddenChildWaitsForActions(in primary));
+
+        // As in React, a transition's update made while an async action is in flight is in what a render of the hidden
+        // children takes up, and such a render suspends until the last of the actions ends.
+        private bool AnyHiddenChildWaitsForActions(in OpenPrimary primary)
+        {
+            HashSet<VisualElement>? roots = null;
+            foreach (var fiber in FiberWorkLoop.WaitingForActions)
+            {
+                if (!ReferenceEquals(FiberWorkLoop.SuspenseHiding(fiber), primary.Boundary)) continue;
+                roots ??= ElementsIn(primary.Walk.Commit!, primary.Rows, RowsOf(primary.Walk));
+                if (IsRenderedIn(in primary, roots, fiber)) return true;
+            }
+            return false;
+        }
+
+        // Whether fiber sits in these children rather than in those of another Suspense the same component renders.
+        private static bool IsRenderedIn(in OpenPrimary primary, HashSet<VisualElement> roots, ComponentFiber fiber)
+        {
+            var top = fiber;
+            while (top.Parent != null && !ReferenceEquals(top.Parent, primary.Boundary)) top = top.Parent;
+            if (primary.Walk.NewFibers.Contains(top)) return !primary.FibersBefore.Contains(top);
+            for (var ve = top.MountPoint; ve != null; ve = ChildListWrites.ParentOf(ve))
+            {
+                if (roots.Contains(ve)) return true;
+            }
+            return false;
+        }
 
         private void HideCommittedPrimary(in OpenPrimary primary)
         {
@@ -2037,14 +2117,15 @@ namespace Velvet
         {
             if (primary.Boundary is not { } boundary) return;
             var owed = _ctx.RetriesOwed;
-            var inTransition = AskedForADeferredRender(in primary)
-                || (!primary.Waited.InTransition && !FiberWorkLoop.IsRenderingTransitionLane
-                    && FiberPendingWork.HidesATransitionBelow(boundary));
+            var held = FiberPendingWork.TakeHiddenTransitionBelow(boundary, LanesWith(in primary));
             stopped |= owed.Count > primary.RetriesOwed;
             owed.RemoveRange(primary.RetriesOwed, owed.Count - primary.RetriesOwed);
-            if (!inTransition && (!stopped || _ctx.SuspendedPrimaryHere != SuspendedPrimary.StopsThenRendersOn)) return;
-            if (_ctx.DeferDrainLayoutEffects) owed.Add((boundary, inTransition));
-            else FiberWorkLoop.RequestOwedRetry(boundary, inTransition);
+            var retry = held.IsAnUpdate ? OwedRetry.Transition
+                : held.Held || FiberWorkLoop.DeferredRendersAsked != primary.DeferredRendersAsked ? OwedRetry.Deferred
+                : OwedRetry.RendersOn;
+            if (retry == OwedRetry.RendersOn && (!stopped || _ctx.SuspendedPrimaryHere != SuspendedPrimary.StopsThenRendersOn)) return;
+            if (_ctx.DeferDrainLayoutEffects) owed.Add((boundary, retry));
+            else FiberWorkLoop.RequestOwedRetry(boundary, retry);
         }
 
         private void DiscardPrimary(in OpenPrimary primary)
@@ -2241,16 +2322,14 @@ namespace Velvet
             out bool stopped)
         {
             _ctx.OpenSuspensePrimary(retains, givesUp, _ctx.FiberStack.Current);
-            var enclosingLane = FiberWorkLoop.RenderLane;
-            var enclosingMounts = _ctx.MountsTheDeferredValue;
-            if (primary.Waited.InTransition) FiberWorkLoop.RenderLane = FiberUpdatePriority.Transition;
-            _ctx.MountsTheDeferredValue = enclosingMounts
-                || (primary.Waited.AsksForTheDeferred && FiberWorkLoop.RenderLane == FiberUpdatePriority.Transition);
+            var enclosingLanes = FiberWorkLoop.HiddenLanes;
+            FiberWorkLoop.HiddenLanes = enclosingLanes.Joined(primary.Waited.Lanes);
             stopped = false;
             bool suspended;
             try
             {
-                ExpandInlineRecursive(primary.Walk, children ?? Array.Empty<VNode>(), primaryPosition);
+                // The Offscreen a Suspense keeps its primary in mounts with the Suspense.
+                ExpandInlineRecursive(primary.Walk, children ?? Array.Empty<VNode>(), primaryPosition, mounts: false);
             }
             catch (FiberSuspendSignal)
             {
@@ -2259,8 +2338,7 @@ namespace Velvet
             }
             finally
             {
-                FiberWorkLoop.RenderLane = enclosingLane;
-                _ctx.MountsTheDeferredValue = enclosingMounts;
+                FiberWorkLoop.HiddenLanes = enclosingLanes;
                 suspended = _ctx.CloseSuspensePrimary();
             }
             return suspended;

@@ -1,6 +1,8 @@
 #nullable enable
 using System.Collections.Generic;
 using UnityEngine.UIElements;
+using StatesOfNode = System.Runtime.CompilerServices.ConditionalWeakTable<
+    Velvet.ReconcilerContext.PresenceBoundaryState, Velvet.AnimatePresenceNode>;
 
 namespace Velvet
 {
@@ -2478,13 +2480,15 @@ namespace Velvet
         internal SuspendedPrimary SuspendedPrimaryHere
             => FiberWorkLoop.IsRenderingTransitionLane ? SuspendedPrimary.Stops : SuspendedPrimary;
 
-        // The boundaries whose children are to render again behind the commit that shows their fallbacks, and whether in a
-        // transition (FiberWave.CommitDeferred).
-        internal readonly List<(ComponentFiber Boundary, bool InTransition)> RetriesOwed = new();
+        // The boundaries whose children are to render again behind the commit that shows their fallbacks
+        // (FiberWave.CommitDeferred).
+        internal readonly List<(ComponentFiber Boundary, OwedRetry Retry)> RetriesOwed = new();
 
-        // Set while the children of a Suspense render that waited for the deferred render one of them asked for: one that
-        // mounts takes the deferred value itself.
-        internal bool MountsTheDeferredValue;
+        // Whether UseDeferredValue takes the value itself where it mounts: in a deferred render, and in one of a tree a
+        // deferred render took up while it was hidden, but in no update's.
+        internal bool RendersDeferredWork
+            => SuspendedPrimary != SuspendedPrimary.StopsThenRendersOn
+                && (FiberWorkLoop.IsRenderingTransitionLane || FiberWorkLoop.HiddenLanes.Deferred);
 
         // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; givesUp
         // whether it can take the whole of an attempt back, which holding a suspend relies on; boundary is the fiber
@@ -2537,6 +2541,13 @@ namespace Velvet
 
         internal bool PassSuspended { get; private set; }
 
+        // FiberWorkLoop.TransitionHoldChanges as the pass was suspended.
+        private int _holdChangesAtThePark;
+
+        // A render that went on would take up the updates of transitions in some of its rows and not in others.
+        internal bool ParkedPassIsStale
+            => PassSuspended && _holdChangesAtThePark != FiberWorkLoop.TransitionHoldChanges;
+
         internal bool CompletingParkedPass { get; set; }
 
         internal bool HasParkedRender
@@ -2556,6 +2567,7 @@ namespace Velvet
             ChildListWrites.Suspend(Pass);
             Pass.Journal.NotePark();
             PassSuspended = true;
+            _holdChangesAtThePark = FiberWorkLoop.TransitionHoldChanges;
         }
 
         // Set where a suspend stops a wave, which then applies nothing (FiberWave.End).
@@ -2580,6 +2592,7 @@ namespace Velvet
         {
             if (!PassSuspended) return false;
             PassSuspended = false;
+            _holdChangesAtThePark = 0;
             ChildListWrites.Reattach(Pass);
             return true;
         }
@@ -3450,6 +3463,21 @@ namespace Velvet
             return null;
         }
 
+        // The state of the presence node was expanded into, of the ones container is inside.
+        internal PresenceBoundaryState? PresenceShownOnSpine(
+            ComponentFiber boundary, VisualElement? container, long presenceKey, AnimatePresenceNode node)
+        {
+            for (var current = container; current != null; current = ChildListWrites.ParentOf(current))
+            {
+                if (PresenceStates.TryGetValue((boundary, current, presenceKey), out var state)
+                    && state.WasExpandedFrom(node))
+                {
+                    return state;
+                }
+            }
+            return null;
+        }
+
         // A null record is no fallback shown, which is what SuspenseRecordAt reads back for it.
         internal void SetSuspenseFallbackShown(ComponentFiber? boundary, VisualElement? container, VisualElement? portalScope,
             long positionKey, SuspenseFallbackRecord? record)
@@ -3572,12 +3600,7 @@ namespace Velvet
             // rendered. Null where none is hidden.
             internal VNode?[]? Primary { get; init; }
 
-            // Whether a transition's render of the children suspended. Every later one renders the transition's updates too,
-            // as React adds the lanes a hidden tree was last rendered in to those of the render that would show it.
-            internal bool InTransition { get; init; }
-
-            // Whether the children asked for a deferred render.
-            internal bool AsksForTheDeferred { get; init; }
+            internal HiddenLanes Lanes { get; init; }
         }
 
         internal readonly record struct BoundaryRecords(
@@ -3674,9 +3697,7 @@ namespace Velvet
             // Keyed children currently in the DOM (in DOM order), including exiting ghosts.
             public readonly List<(string key, VNode node)> Committed = new();
 
-            // The node whose expansion last wrote Committed; null once the state is retired. Each node an expansion
-            // writes here names its state for FiberContextSpine (Of), which a node one expansion writes at two
-            // presences names neither of.
+            // The node whose expansion last wrote Committed; null once the state is retired.
             public AnimatePresenceNode? Node
             {
                 get => _node;
@@ -3684,25 +3705,39 @@ namespace Velvet
                 {
                     _node = value;
                     if (value == null) return;
-                    if (!s_ofNode.TryGetValue(value, out var named)) s_ofNode.Add(value, this);
-                    else if (!ReferenceEquals(named, this) && !ReferenceEquals(named, s_placedTwice))
-                    {
-                        s_ofNode.Remove(value);
-                        s_ofNode.Add(value, named._node == null ? this : s_placedTwice);
-                    }
+                    if (!s_expandedFrom.TryGetValue(value, out var known)) s_expandedFrom.Add(value, this);
+                    else if (!ReferenceEquals(known, this)) AddPlace(value, known);
                 }
+            }
+
+            private void AddPlace(AnimatePresenceNode node, object known)
+            {
+                if (known is not StatesOfNode states)
+                {
+                    states = new StatesOfNode();
+                    states.Add((PresenceBoundaryState)known, node);
+                    s_expandedFrom.Remove(node);
+                    s_expandedFrom.Add(node, states);
+                }
+                if (!states.TryGetValue(this, out _)) states.Add(this, node);
             }
 
             private AnimatePresenceNode? _node;
 
-            private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AnimatePresenceNode,
-                PresenceBoundaryState> s_ofNode = new();
+            // The state each node was expanded into, or a StatesOfNode once it was expanded into another, so that a node at one
+            // place costs no table. That table is weak on the states, which a hoisted node outlives.
+            private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AnimatePresenceNode, object>
+                s_expandedFrom = new();
 
-            private static readonly PresenceBoundaryState s_placedTwice = new();
-
-            // The state not retired whose expansion wrote node, where only one did.
-            internal static PresenceBoundaryState? Of(AnimatePresenceNode node)
-                => s_ofNode.TryGetValue(node, out var state) && state._node != null ? state : null;
+            // Whether an expansion of node wrote this state, a later one from another node included: an aborted pass
+            // leaves the state with its own node and the committed tree with the one before.
+            internal bool WasExpandedFrom(AnimatePresenceNode node)
+            {
+                if (_node == null) return false;
+                if (!s_expandedFrom.TryGetValue(node, out var known)) return false;
+                return known is StatesOfNode states
+                    ? states.TryGetValue(this, out _) : ReferenceEquals(known, this);
+            }
 
             // Keys present at the first render under initial: false and not removed since (see LiveEntrySite).
             public readonly HashSet<string> InitialBlocked = new();

@@ -86,13 +86,36 @@ namespace Velvet
         }
     }
 
+    // What a fiber's LaneState says of its Transition lane.
+    internal readonly record struct TransitionBefore(long PendingSince, bool IsAnUpdate, bool HoldsOnlyUpdates)
+    {
+        internal static TransitionBefore Of(LaneState? lanes)
+            => lanes == null ? new(PendingSince: 0, IsAnUpdate: false, HoldsOnlyUpdates: true)
+                : new(lanes.TransitionPendingSince, lanes.TransitionIsAnUpdate, OnlyUpdatesIn(lanes));
+
+        // True of a fiber with no Transition lane queued as well.
+        private static bool OnlyUpdatesIn(LaneState lanes)
+            => !lanes.Queue.Contains(FiberUpdatePriority.Transition) || lanes.TransitionHoldsOnlyUpdates;
+
+        // The transition has been pending since it was first queued.
+        internal TransitionBefore JoinedBy(TransitionBefore since)
+            => new(PendingSince, IsAnUpdate || since.IsAnUpdate, HoldsOnlyUpdates && since.HoldsOnlyUpdates);
+
+        internal void WriteTo(LaneState lanes)
+        {
+            lanes.TransitionIsAnUpdate = IsAnUpdate;
+            lanes.TransitionHoldsOnlyUpdates = HoldsOnlyUpdates;
+            if (PendingSince != 0) lanes.TransitionPendingSince = PendingSince;
+        }
+    }
+
     // The work a fiber had waiting before a pass took it.
     internal readonly record struct FiberLanesBefore(
-        FiberLaneSet Queue, bool IsDirty, long TransitionPendingSince, FiberLaneSet RetryLanes,
+        FiberLaneSet Queue, bool IsDirty, TransitionBefore Transition, FiberLaneSet RetryLanes,
         FiberLaneSet RetryBodyLanes, SuspendedPrimary RetriedPrimary)
     {
         internal static FiberLanesBefore Of(ComponentFiber fiber) => new(
-            fiber.LaneQueue, fiber.IsDirty, fiber.Lanes?.TransitionPendingSince ?? 0, fiber.RetryLanes,
+            fiber.LaneQueue, fiber.IsDirty, TransitionBefore.Of(fiber.Lanes), fiber.RetryLanes,
             fiber.RetryBodyLanes, fiber.RetriedPrimary);
     }
 
@@ -337,8 +360,8 @@ namespace Velvet
         {
             var lanes = default(FiberLaneSet);
             lanes.Add(FiberUpdatePriority.Normal);
-            _writes.Lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, TransitionPendingSince: 0, RetryLanes: default,
-                RetryBodyLanes: default, SuspendedPrimary.StopsThenRendersOn);
+            _writes.Lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, new TransitionBefore(PendingSince: 0, IsAnUpdate: false, HoldsOnlyUpdates: true),
+                RetryLanes: default, RetryBodyLanes: default, SuspendedPrimary.StopsThenRendersOn);
         }
 
         // Taken ahead of what a render or a catch of a boundary writes of what it caught.

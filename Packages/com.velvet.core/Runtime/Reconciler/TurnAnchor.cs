@@ -48,12 +48,15 @@ namespace Velvet
         // For an op's Ahead: the container whose rows the teardowns take, and what runs behind them ahead of the same op.
         internal UnityEngine.UIElements.VisualElement? Container;
         internal TurnAnchor? Next;
+        // The unit around that container.
+        internal PlacementUnit? Unit;
 
         internal void Reset()
         {
             Teardowns.Clear();
             Container = null;
             Next = null;
+            Unit = null;
             BeginIndex = int.MaxValue;
         }
     }

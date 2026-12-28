@@ -18,6 +18,9 @@ namespace Velvet
         internal readonly Dictionary<VisualElement, PlannedRoot> Roots = new();
         internal readonly Dictionary<VisualElement, DetachedPortal> Portals = new();
 
+        // The rows of those Portals cleaned up ahead of the cleanup of their placeholder (DeletionCommit.Leave).
+        internal readonly HashSet<VisualElement> CleanedRows = new();
+
         // The Portal's target and the rows it held there, from the first to the last.
         internal readonly struct DetachedPortal
         {
@@ -72,6 +75,7 @@ namespace Velvet
             PreOrderTeardown.ClearAndTrim(Steps);
             PreOrderTeardown.ClearAndTrim(Roots);
             PreOrderTeardown.ClearAndTrim(Portals);
+            PreOrderTeardown.ClearAndTrim(CleanedRows);
             s_pool.Push(this);
         }
     }

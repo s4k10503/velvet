@@ -15,8 +15,9 @@ namespace Velvet
             internal object? PositionKey;
             internal object Identity = null!;
             // Where the node it was mounted from stands in the output of the component above it, by key or, of a child
-            // with none, by index. Null where that output does not hold it, as it holds no row of a list or inner of a memo.
+            // with none, by index. Null where it is not found there, as a row of a list is not.
             internal List<(string? Key, int Index)>? Place;
+            internal DetachedHostCapture? Under;
             internal bool InTransition;
             // The pass that carried it (FiberPassJournal.PassesEnded).
             internal int CarriedIn;
@@ -51,7 +52,7 @@ namespace Velvet
         {
             if (mounted.Count == 0) return;
             var mounts = new Dictionary<ComponentFiber, Mount>();
-            foreach (var (fiber, positionKey, identity) in mounted)
+            foreach (var (fiber, positionKey, identity, under) in mounted)
             {
                 if (fiber.IsDisposed || mounts.ContainsKey(fiber)) continue;
                 _below.Remove(fiber, out var unclaimed);
@@ -60,6 +61,7 @@ namespace Velvet
                 {
                     PositionKey = positionKey,
                     Identity = identity,
+                    Under = under,
                     InTransition = inTransition,
                     CarriedIn = _ctx.Pass.Journal.PassesEnded,
                     Reads = fiber.TakeAsync(retriedBy == null ? _onSettled : () => OnSettled(retriedBy)),
@@ -67,7 +69,7 @@ namespace Velvet
                     Below = unclaimed,
                 });
             }
-            foreach (var (fiber, _, _) in mounted)
+            foreach (var (fiber, _, _, _) in mounted)
             {
                 if (!mounts.TryGetValue(fiber, out var mount) || fiber.Parent == null) continue;
                 if (!mounts.TryGetValue(fiber.Parent, out var above)) continue;
@@ -127,11 +129,64 @@ namespace Velvet
             if (!_below.TryGetValue(rendered, out var mounts)) return;
             foreach (var mount in mounts)
             {
-                if (MayMount(node, mount.Identity) && StandsIn(_ctx.CurrentFiberTree, mount)) mount.CarriedIn = _ctx.Pass.Journal.PassesEnded;
+                if (Mounts(node, mount)) mount.CarriedIn = _ctx.Pass.Journal.PassesEnded;
             }
         }
 
-        // A list's rows and a memo's inner are not in the tree, so either counts as mounting it.
+        private bool Mounts(VNode? skipped, Mount mount)
+        {
+            if (mount.Place != null) return StandsUnder(skipped, _ctx.CurrentFiberTree, mount, depth: 0, within: false);
+            if (ListAround(mount.Under) is not { } list) return MayMount(skipped, mount.Identity);
+            return HoldsList(skipped, list)
+                || (IsInARowOf(list, _ctx.ComponentContextStack.Frame.EnclosingCapture) && MayMount(skipped, mount.Identity));
+        }
+
+        // Innermost first, as a list in a row of another is rendered with that row.
+        private static DetachedHost? ListAround(DetachedHostCapture? capture)
+        {
+            while (capture is { Host: { IsList: false } }) capture = capture.EnclosingCapture;
+            return capture?.Host;
+        }
+
+        private static bool IsInARowOf(DetachedHost list, DetachedHostCapture? capture)
+        {
+            while (capture != null && !ReferenceEquals(capture.Host, list)) capture = capture.EnclosingCapture;
+            return capture != null;
+        }
+
+        private bool HoldsList(VNode? node, DetachedHost list)
+        {
+            if (node is VirtualListNode) return IsNodeOf(list, node);
+            foreach (var children in ChildrenAt(node))
+            {
+                foreach (var child in children)
+                {
+                    if (HoldsList(child, list)) return true;
+                }
+            }
+            return false;
+        }
+
+        private bool IsNodeOf(DetachedHost list, VNode node)
+        {
+            foreach (var controller in _ctx.VirtualListControllers.Values)
+            {
+                if (ReferenceEquals(controller.DetachedHost, list)) return ReferenceEquals(controller.Node, node);
+            }
+            return false;
+        }
+
+        // The children of node, at each place of its own where it is a memo.
+        private IEnumerable<VNode?[]> ChildrenAt(VNode? node)
+        {
+            if (node is not MemoNode memo)
+            {
+                yield return ChildrenOf(node) ?? Array.Empty<VNode?>();
+                yield break;
+            }
+            foreach (var inner in _ctx.FiberMemoCache.InnersOf(memo)) yield return new VNode?[] { inner };
+        }
+
         private static bool MayMount(VNode? node, object identity) => node switch
         {
             VirtualListNode or MemoNode => true,
@@ -151,18 +206,22 @@ namespace Velvet
             _ => null,
         };
 
-        private static List<(string? Key, int Index)>? PlaceOf(ComponentFiber fiber)
+        private List<(string? Key, int Index)>? PlaceOf(ComponentFiber fiber)
         {
             var place = new List<(string? Key, int Index)>();
             return fiber.SourceNode != null && FindPlace(fiber.SourceTree, fiber.SourceNode, place) ? place : null;
         }
 
-        private static bool FindPlace(VNode?[]? nodes, VNode sought, List<(string? Key, int Index)> place)
+        private bool FindPlace(VNode?[]? nodes, VNode sought, List<(string? Key, int Index)> place)
         {
             for (var i = 0; i < (nodes?.Length ?? 0); i++)
             {
                 place.Add((nodes![i]?.Key, i));
-                if (ReferenceEquals(nodes[i], sought) || FindPlace(ChildrenOf(nodes[i]), sought, place)) return true;
+                if (ReferenceEquals(nodes[i], sought)) return true;
+                foreach (var children in ChildrenAt(nodes[i]))
+                {
+                    if (FindPlace(children, sought, place)) return true;
+                }
                 place.RemoveAt(place.Count - 1);
             }
             return false;
@@ -175,19 +234,24 @@ namespace Velvet
             return nodes[index]?.Key == null ? nodes[index] : null;
         }
 
-        // Whether output still mounts what was mounted from place in an earlier one.
-        private static bool StandsIn(VNode?[]? output, Mount mount)
+        // Whether the place mount was at in an earlier output is at or below skipped, and mounts the same in nodes. A memo the
+        // walk has yet to reach resolves to nothing here, and the walk mounts what it holds; one below skipped stands as it was.
+        private bool StandsUnder(VNode? skipped, VNode?[]? nodes, Mount mount, int depth, bool within)
         {
-            if (mount.Place == null) return true;
-            VNode? node = null;
-            var nodes = output;
-            foreach (var (key, index) in mount.Place)
+            var (key, index) = mount.Place![depth];
+            var node = ChildAt(nodes ?? Array.Empty<VNode?>(), key, index);
+            if (node == null) return false;
+            within |= ReferenceEquals(node, skipped);
+            if (depth == mount.Place.Count - 1)
             {
-                node = ChildAt(nodes ?? Array.Empty<VNode?>(), key, index);
-                if (node == null) return false;
-                nodes = ChildrenOf(node);
+                return within && node is ComponentNode component && Equals(component.ResolvedIdentity, mount.Identity);
             }
-            return node is ComponentNode component && Equals(component.ResolvedIdentity, mount.Identity);
+            if (within && node is MemoNode) return true;
+            foreach (var children in ChildrenAt(node))
+            {
+                if (StandsUnder(skipped, children, mount, depth + 1, within)) return true;
+            }
+            return false;
         }
 
         private static bool AnyMayMount(VNode?[]? nodes, object identity)
@@ -278,6 +342,8 @@ namespace Velvet
         }
     }
 
-    // A component a pass mounted, with where it is registered (ComponentRegistry.RegisterFiber).
-    internal readonly record struct MountedInPass(ComponentFiber Fiber, object? PositionKey, object Identity);
+    // A component a pass mounted, with where it is registered (ComponentRegistry.RegisterFiber) and the detached children it
+    // was rendered in.
+    internal readonly record struct MountedInPass(
+        ComponentFiber Fiber, object? PositionKey, object Identity, DetachedHostCapture? Under);
 }

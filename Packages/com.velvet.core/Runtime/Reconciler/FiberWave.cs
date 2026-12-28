@@ -121,7 +121,7 @@ namespace Velvet
 
         private static void RequestOwedRetries(ReconcilerContext ctx)
         {
-            foreach (var (boundary, inTransition) in ctx.RetriesOwed) FiberWorkLoop.RequestOwedRetry(boundary, inTransition);
+            foreach (var (boundary, owed) in ctx.RetriesOwed) FiberWorkLoop.RequestOwedRetry(boundary, owed);
             ctx.RetriesOwed.Clear();
         }
 

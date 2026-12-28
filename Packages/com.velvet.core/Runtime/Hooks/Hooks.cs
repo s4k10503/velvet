@@ -2385,15 +2385,17 @@ namespace Velvet
         /// <returns>
         /// 2-tuple in the order (<c>isPending</c>, <c>startTransition</c>):
         /// - <c>isPending</c>: true while an update this starter's callback scheduled is queued, and across an
-        ///   async transition's awaits. Once no action is awaiting, the render that commits those updates
-        ///   returns it false, also where another component of the root holds the state they wrote. The component renders it true on the Urgent lane as soon as the
+        ///   async transition's awaits. While any async action is in flight, this starter's or another's, no
+        ///   render takes up a transition's updates or returns its flag false; once none is, the render that
+        ///   commits those updates returns it false, also where another component of the root holds the state
+        ///   they wrote. The component renders it true on the Urgent lane as soon as the
         ///   call returns with it lit, ahead of the transition's own render.
         /// - <c>startTransition</c>: a <see cref="TransitionStarter"/>, reference-stable across renders. Call
         ///   <c>startTransition.Invoke(() =&gt; ...)</c>
         ///   for synchronous updates or <c>startTransition.Invoke(async () =&gt; ...)</c> for async actions whose
         ///   <c>isPending</c> stays true across awaits. A re-entrant call on the same starter joins the
-        ///   transition already running on it; a starter from another <c>UseTransition()</c> is a separate
-        ///   transition with its own <c>isPending</c>, even while the first one is still awaiting.
+        ///   transition already running on it; a starter from another <c>UseTransition()</c> has its own
+        ///   <c>isPending</c>.
         /// </returns>
         public static (bool isPending, TransitionStarter startTransition) UseTransition()
         {
@@ -2428,9 +2430,9 @@ namespace Velvet
             {
                 return;
             }
-            if (!FiberWorkLoop.IsRenderingTransitionLane)
+            if (!FiberWorkLoop.IsRenderingTransitionUpdates)
             {
-                FiberWorkLoop.RequestTransitionRerender(fiber);
+                FiberWorkLoop.RequestRenderOfTransition(fiber);
                 return;
             }
             slot.PendingError = null;
@@ -3853,7 +3855,7 @@ namespace Velvet
         /// </summary>
         /// <typeparam name="T">Type of the value being deferred.</typeparam>
         /// <param name="value">Latest value (provided by the caller).</param>
-        /// <param name="initialValue">Value returned on the initial render, and while a <c>V.Suspense</c> hides the component.</param>
+        /// <param name="initialValue">Value returned on the initial render, unless that render commits a deferred value itself.</param>
         /// <returns>The initial render returns <paramref name="initialValue"/>; thereafter same as the single-arg overload.</returns>
         public static T UseDeferredValue<T>(T value, T initialValue)
             => UseDeferredValueCore(value, initialValue, hasInitialValue: true);
@@ -3878,8 +3880,8 @@ namespace Velvet
                     $"HookDeferredValueSlot<{typeof(T).Name}>", index);
             }
 
-            // React takes the render that would show a hidden tree again for a mount of it.
-            if (fiber.IsOffscreen) return MountDeferredValue(fiber, typed, value, initialValue, hasInitialValue);
+            // React takes the render that would show a hidden tree again for a mount of it, where the value differs.
+            if (fiber.IsOffscreen && !ObjectIs.AreEqual(typed.Current, value)) return MountDeferredValue(fiber, typed, value, initialValue, hasInitialValue);
 
             if (FiberWorkLoop.IsRenderingTransitionLane)
             {
@@ -3919,7 +3921,7 @@ namespace Velvet
             ComponentFiber fiber, HookDeferredValueSlot<T> slot, T value, T initialValue, bool hasInitialValue)
         {
             var defers = hasInitialValue && !ObjectIs.AreEqual(initialValue, value)
-                && !fiber.Reconciler!.Context.MountsTheDeferredValue;
+                && !fiber.Reconciler!.Context.RendersDeferredWork;
             slot.Current = defers ? initialValue : value;
             slot.Pending = defers ? value : default;
             slot.HasPending = defers;
@@ -3934,7 +3936,7 @@ namespace Velvet
             FiberWorkLoop.DeferredRendersAsked++;
             var pending = fiber.LaneQueue.Contains(FiberUpdatePriority.Transition);
             var dirty = fiber.IsDirty;
-            FiberWorkLoop.RequestTransitionRerender(fiber);
+            FiberWorkLoop.RequestDeferredRender(fiber);
             if (!pending) WithdrawIfGivenUp(fiber, dirty);
         }
 
@@ -3960,20 +3962,20 @@ namespace Velvet
         /// <c>startTransition</c> callback, other than from the callbacks of a commit or passive effect flush the
         /// callback runs that the migration guide's <c>useTransition</c> row names, where it finds no transition
         /// open, belongs to the innermost transition open there whose
-        /// <c>isPending</c> is lit, and is discarded when that transition settles (or, with an async action in
-        /// flight, when none is left), whether or not
+        /// <c>isPending</c> is lit, and is discarded when that transition settles, which no transition does while
+        /// an async action is in flight, whether or not
         /// <paramref name="passthroughState"/> changed and whether the action succeeded or faulted; one
         /// transition settling leaves another's entries in place. An entry added where no such transition is
-        /// open, while an async action is in flight, belongs to the actions in flight together. As in React,
-        /// the actions in flight are entangled: a transition that settles while any is in flight hands its
-        /// entries to them, so they are discarded once none is left. An action counts from its start
+        /// open, while an async action is in flight, belongs to the actions in flight together, and is discarded
+        /// by the render that takes up the updates of transitions once none is. An action counts from its start
         /// until its task completes, whether or not the component that started it is still mounted, so one
-        /// awaiting a task that never completes holds every later entry. A component rendered by the
+        /// awaiting a task that never completes holds every entry. A component rendered by the
         /// Transition-lane drain that lands the last work a transition queued leaves that transition's
         /// entries out of that render, and a component holding them that the drain did not render that way is
         /// rendered without them before that commit's layout effects run. An entry no
         /// render has shown when its owner settles is shown once first. An entry nothing owns is discarded by
-        /// the component's next Transition-lane render.
+        /// the component's next render that takes up the updates of transitions, which a render of a
+        /// <c>UseDeferredValue</c> does not while an async action is in flight.
         /// </summary>
         /// <typeparam name="TState">Optimistic state type.</typeparam>
         /// <typeparam name="TAction">Action / payload type passed to <paramref name="applyOptimistic"/>.</typeparam>
@@ -4005,7 +4007,7 @@ namespace Velvet
             else if (fiber.OptimisticSlots[index] is HookOptimisticSlot<TState, TAction> typed)
             {
                 slot = typed;
-                if (FiberWorkLoop.IsRenderingTransitionLane)
+                if (FiberWorkLoop.IsRenderingTransitionUpdates)
                 {
                     slot.DropUnownedEntries();
                 }
@@ -4024,7 +4026,7 @@ namespace Velvet
             // for, so a request made once, when the entry was added, is dropped there.
             if (slot.HasUnownedEntry)
             {
-                FiberWorkLoop.RequestTransitionRerender(fiber);
+                FiberWorkLoop.RequestRenderOfTransition(fiber);
             }
             return (optimisticState, slot.Add);
         }

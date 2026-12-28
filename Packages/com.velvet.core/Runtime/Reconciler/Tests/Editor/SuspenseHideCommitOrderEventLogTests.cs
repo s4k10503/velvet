@@ -44,6 +44,7 @@ namespace Velvet.Tests
             GrownPortalBehindThrowingHide,
             SwappedRootPortal,
             RelocatedRootPortal,
+            PortalBehindARowInserted,
         }
 
         private sealed record Named(string Name, string? ClassName = null);
@@ -316,6 +317,29 @@ namespace Velvet.Tests
         }
 
         [Component]
+        private static VNode InsertsAheadAsItIsHidden(VisualElement target)
+        {
+            var log = EventLog.UseLog();
+            Hooks.UseLayoutEffect((Func<Action>)(() => () =>
+            {
+                log.Add("lay-x:J");
+                target.Insert(0, new VisualElement());
+            }), Array.Empty<object>());
+            return V.Div();
+        }
+
+        [Component]
+        private static VNode ProbedThenTwoRefs()
+        {
+            var refA = EventLog.UseRefCallback<VisualElement>("a");
+            var refB = EventLog.UseRefCallback<VisualElement>("b");
+            return V.Fragment(
+                V.Component(Probed, new Named("Kid"), key: "kid"),
+                V.Div(refCallback: refA, key: "a"),
+                V.Div(refCallback: refB, key: "b"));
+        }
+
+        [Component]
         private static VNode SuspenseHost(HostProps props)
         {
             var (blocked, _) = EventLog.UseState("Block", 0);
@@ -330,6 +354,12 @@ namespace Velvet.Tests
                         V.Component(TrailingOuter, key: "outer"), V.Component(Probed, new Named("Z"), key: "z"), reader,
                     },
                     Shape.EmptyMountedFirst => new VNode[] { V.Component(LeadingOuter, key: "outer"), reader },
+                    Shape.PortalBehindARowInserted => new VNode[]
+                    {
+                        V.Portal(props.Target, new VNode[] { V.Component(InsertsAheadAsItIsHidden, props.Target, key: "j") }, key: "ahead"),
+                        V.Portal(props.Target, new VNode[] { V.Component(ProbedThenTwoRefs, key: "rows") }, key: "behind"),
+                        reader,
+                    },
                     Shape.Relocated => new VNode[] { V.Component(RelocatingOuter, key: "outer"), reader },
                     Shape.RelocatedFirst => new VNode[]
                     {
@@ -674,6 +704,23 @@ namespace Velvet.Tests
             // Assert — S is the ref of the boundary's fallback
             Assert.That(log.ToString(), Is.EqualTo(
                 "lay-x:O ref-x:O lay-x:Kid ref-x:Kid ref-x:a ref-x:b ins:F ref:F lay:F eff:F"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base finds the range by its ends in the rows it read ahead of the cleanup too.
+        // PreOrderTeardown.VisitPortalRows starting from the range's SlotStart in every case reddens it.
+        [Test]
+        public void Given_ALayoutCleanupThatInsertsARowAheadOfAPortalsRange_When_TheHideRunsIt_Then_ThePortalsRowsAreStillTakenDownInOrder()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = MountShown(log, Shape.PortalBehindARowInserted);
+
+            // Act
+            Suspend(log, mounted);
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo(
+                "lay-x:J lay-x:Kid ref-x:Kid ref-x:a ref-x:b ins:F ref:F lay:F eff:F"));
         }
 
         [TestCase(false)]

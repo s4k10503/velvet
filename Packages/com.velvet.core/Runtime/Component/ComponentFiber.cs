@@ -26,6 +26,19 @@ namespace Velvet
         StopsThenRendersOn,
     }
 
+    /// <summary>The render the children of a Suspense are owed once its fallback has committed.</summary>
+    internal enum OwedRetry
+    {
+        /// <summary>One that goes on past the component that suspended.</summary>
+        RendersOn,
+
+        /// <summary>That of a value <c>UseDeferredValue</c> put off.</summary>
+        Deferred,
+
+        /// <summary>That of a transition's update.</summary>
+        Transition,
+    }
+
     /// <summary>
     /// Bitmask over the three <see cref="FiberUpdatePriority"/> values, used as the per-fiber pending-lane
     /// set. The priority space is fixed at exactly 3 members (Urgent=0 .. Transition=2), and this type sits
@@ -149,12 +162,21 @@ namespace Velvet
         public FiberLaneSet LanesRequestedSinceReset;
         // The Stopwatch timestamp the pending transition's expiry counts from, 0 before one is queued.
         public long TransitionPendingSince;
+        // Whether the pending transition lane holds an update, where otherwise it holds only what UseDeferredValue put off.
+        public bool TransitionIsAnUpdate;
+        // Whether the fiber waits in FiberWorkLoop for the async actions in flight.
+        public bool WaitsForActions;
+        // Whether updates of transitions, and not a value UseDeferredValue defers or a retry, are all the queued
+        // Transition lane is for.
+        public bool TransitionHoldsOnlyUpdates;
 
         public void Clear()
         {
             Queue.Clear();
             LanesRequestedSinceReset.Clear();
             TransitionPendingSince = 0;
+            WaitsForActions = false;
+            TransitionHoldsOnlyUpdates = false;
         }
     }
 
@@ -752,13 +774,12 @@ namespace Velvet
         /// </summary>
         internal void EnrolTransitionSlot(HookTransitionSlot slot)
         {
-            slot.EnrolledFibers ??= new List<ComponentFiber>();
-            if (slot.EnrolledFibers.Contains(this))
-            {
-                return;
-            }
-            slot.EnrolledFibers.Add(this);
-            (EnrolledTransitionSlots ??= new List<HookTransitionSlot>()).Add(slot);
+            // The two lists mirror each other. A transition can write every component of a tree, where few transitions
+            // write one component.
+            EnrolledTransitionSlots ??= new List<HookTransitionSlot>();
+            if (EnrolledTransitionSlots.Contains(slot)) return;
+            EnrolledTransitionSlots.Add(slot);
+            (slot.EnrolledFibers ??= new List<ComponentFiber>()).Add(this);
             Reconciler?.Context.BatchScheduler.NoteEnrolment(this, slot);
         }
 
@@ -778,7 +799,7 @@ namespace Velvet
             foreach (var slot in EnrolledTransitionSlots)
             {
                 slot.EnrolledFibers?.Remove(this);
-                if (!SettleIfNothingOutstanding(slot))
+                if (FiberWorkLoop.LeavesTheClearToTheActions(slot, this) || !SettleIfNothingOutstanding(slot))
                 {
                     continue;
                 }
@@ -831,7 +852,12 @@ namespace Velvet
         /// </summary>
         internal void SettleTransitionPending()
         {
-            DischargeTransitionEnrolments();
+            // Work that waits for the async actions in flight is not committed.
+            if (Lanes is not { WaitsForActions: true }
+                && !(FiberWorkLoop.TransitionsWaitForActions && QueuedTransitions().Last > 0))
+            {
+                DischargeTransitionEnrolments();
+            }
             ClearSettledTransitionPending();
         }
 
@@ -898,17 +924,19 @@ namespace Velvet
         internal void OpenSubsumedRenderWindow()
         {
             Lanes?.LanesRequestedSinceReset.Clear();
+            if (Lanes != null && FiberWorkLoop.IsRenderingTransitionLane) Lanes.TransitionIsAnUpdate = false;
             // The render skips the state updates queued here beyond its lane, and a transition's write and the clear of
             // its flag are among them, so the enrolments are kept for the render that applies them.
-            if (!HoldsStateUpdateBeyond(FiberWorkLoop.RenderLane) && !HoldsAClearBeyond(FiberWorkLoop.RenderLane))
+            if (!HoldsSkippedStateUpdate() && !HoldsASkippedClear())
             {
                 DischargeTransitionEnrolments();
             }
         }
 
-        private bool HoldsAClearBeyond(FiberUpdatePriority lane)
+        private bool HoldsASkippedClear()
         {
-            if (lane == FiberUpdatePriority.Transition || EnrolledTransitionSlots == null) return false;
+            if (EnrolledTransitionSlots == null || FiberWorkLoop.HiddenLanes.Transitions > 0) return false;
+            if (FiberWorkLoop.TakesUp(FiberWorkLoop.RenderLane, FiberUpdatePriority.Transition)) return false;
             foreach (var slot in EnrolledTransitionSlots)
             {
                 if (ReferenceEquals(slot.DeclaringFiber, this)) return true;
@@ -916,14 +944,23 @@ namespace Velvet
             return false;
         }
 
-        private bool HoldsStateUpdateBeyond(FiberUpdatePriority lane)
+        private bool HoldsSkippedStateUpdate()
         {
             if (StateSlots == null) return false;
             foreach (var slot in StateSlots)
             {
-                if (slot.HoldsUpdateBeyond(lane)) return true;
+                if (slot.HoldsSkippedUpdate()) return true;
             }
             return false;
+        }
+
+        // The Order of the first and of the last of the transitions' updates queued here, 0 where there is none.
+        internal (int First, int Last) QueuedTransitions()
+        {
+            var (first, last) = (0, 0);
+            if (StateSlots == null) return (first, last);
+            foreach (var slot in StateSlots) slot.ReadQueuedTransitions(ref first, ref last);
+            return (first, last);
         }
 
         /// <summary>

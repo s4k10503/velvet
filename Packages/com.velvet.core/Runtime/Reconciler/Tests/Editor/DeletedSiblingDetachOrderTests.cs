@@ -126,6 +126,37 @@ namespace Velvet.Tests
             Assert.That(Left(), Is.EqualTo("a b c"));
         }
 
+        [Component(Compiler = false)]
+        private static VNode RelocatedRowsWhileShown()
+        {
+            var (shown, _) = EventLog.UseState("Shown", true);
+            return V.Div(name: "rows", children: shown
+                ? new VNode?[]
+                {
+                    V.Div(name: "a", className: "z-10", key: "a"),
+                    V.Div(name: "b", key: "b"),
+                    V.Div(name: "c", className: "order-first", key: "c"),
+                    V.Div(name: "d", key: "d"),
+                }
+                : new VNode?[] { null });
+        }
+
+        [Test]
+        public void Given_RowsAmongWhichTwoAreRelocated_When_ARenderDeletesThem_Then_TheyDetachInTreeOrder()
+        {
+            // Arrange
+            var log = new EventLog();
+            using var mounted = V.Mount(_container, log.Provide(V.Component(RelocatedRowsWhileShown)));
+            LogDetachOf(_container, "a", "b", "c", "d");
+
+            // Act
+            log.Setter<bool>("Shown").Invoke(false);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(Left(), Is.EqualTo("a b c d"));
+        }
+
         [Test]
         public void Given_ThreeUnkeyedRowsBehindOneThatStays_When_AReconcileRemovesThem_Then_TheyDetachFirstToLast()
         {
