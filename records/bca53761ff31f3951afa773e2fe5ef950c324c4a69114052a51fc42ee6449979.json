@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed among the 82 case(s) that ran the site: Given_AnElementTrackedAndReleasedRepeatedly_When_TrackedOnceMore_Then_ThePanelWatchHoldsOneReference",
+ "file": "ae35bbddfb8c0258ab7292e8a8d7512d3c24f950248293a3931e383f0dc817b9",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MeasuredLengthPanelTests.Given_AnElementTrackedAndReleasedRepeatedly_When_TrackedOnceMore_Then_ThePanelWatchHoldsOneReference",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MeasuredLengthPanelTests.cs": "d64a695c8b3688df37620086db4573eb814513c7e714933c0c80cc8fe65c9bb9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/RenderedTextProbe.cs": "1eb2072fc3aef248a139379b3ca65d395e5e267af058df5603edf70feaab20f8"
+   }
+  }
+ ],
+ "measured_by": "52274188595",
+ "mutant": {
+  "after": ";",
+  "before": "Leave(watch, entry);",
+  "column": 20,
+  "line": 72,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/PanelScaleWatch.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "dbd9db1d48be8ccbf3be1b16f3c27f7ed1ee249ac5ffd21174103dcd92c29c0f",
+ "verdict": "killed"
+}

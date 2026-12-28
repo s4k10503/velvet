@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode: 1 failed: Given_OneMountOnAPanel_When_ItIsDisposed_Then_NoAncestorIsWatched",
+ "file": "945212d036baef3c1f62a80319d03e16adbe7dfd936eb4d21bcb114c5b2d3bfc",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PanelSheetWatchLifetimeTests.Given_OneMountOnAPanel_When_ItIsDisposed_Then_NoAncestorIsWatched",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/PanelSheetWatchLifetimeTests.cs": "5f359da26ca57a5da7b785c2ea679fbbd79f67130a1ed471bc9c6e7a4f934351",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397"
+   }
+  }
+ ],
+ "measured_by": "52274188595",
+ "mutant": {
+  "after": ";",
+  "before": "DefaultFamilyRoots.StopSheetWatchWithoutRoots(state.Context?.MainPanelRoot?.panel);",
+  "column": 16,
+  "line": 218,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Component/V.Mount.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "dbd9db1d48be8ccbf3be1b16f3c27f7ed1ee249ac5ffd21174103dcd92c29c0f",
+ "verdict": "killed"
+}

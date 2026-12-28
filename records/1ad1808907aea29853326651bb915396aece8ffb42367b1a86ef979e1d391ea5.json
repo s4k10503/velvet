@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "ae35bbddfb8c0258ab7292e8a8d7512d3c24f950248293a3931e383f0dc817b9",
+ "killers": [],
+ "measured_by": "52274188595",
+ "mutant": {
+  "after": ";",
+  "before": "Leave(previous, entry);",
+  "column": 16,
+  "line": 95,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/PanelScaleWatch.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "dbd9db1d48be8ccbf3be1b16f3c27f7ed1ee249ac5ffd21174103dcd92c29c0f",
+ "verdict": "survived"
+}

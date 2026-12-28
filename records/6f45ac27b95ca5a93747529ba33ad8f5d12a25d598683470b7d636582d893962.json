@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "1b1808aa0e7f642f627d934a2aeecf507c713de5992977699dfbb2d80968119a",
+ "killers": [],
+ "measured_by": "52274188595",
+ "mutant": {
+  "after": ";",
+  "before": "watch.Poll = null;",
+  "column": 16,
+  "line": 577,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/BorderPreflight.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "dbd9db1d48be8ccbf3be1b16f3c27f7ed1ee249ac5ffd21174103dcd92c29c0f",
+ "verdict": "survived"
+}

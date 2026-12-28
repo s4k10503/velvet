@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "5d183cfc04d887f1793ec50d1a2ca3b45341c8e43f1aeeae51917e60f3fc559c",
+ "killers": [],
+ "measured_by": "52274188595",
+ "mutant": {
+  "after": ";",
+  "before": "Poll = null;",
+  "column": 16,
+  "line": 71,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/DefaultFamilyRoots.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "dbd9db1d48be8ccbf3be1b16f3c27f7ed1ee249ac5ffd21174103dcd92c29c0f",
+ "verdict": "survived"
+}

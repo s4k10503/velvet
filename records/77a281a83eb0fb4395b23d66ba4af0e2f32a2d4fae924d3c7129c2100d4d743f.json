@@ -1,0 +1,26 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "9ba14efaf223435e07a9be0c13dcfc188396fc770ca59aaadd4ad1f6c028873c",
+ "killers": [],
+ "measured_by": "52274188595",
+ "mutant": {
+  "after": ">",
+  "before": ">=",
+  "column": 60,
+  "line": 61,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Styling/PanelTicker.cs",
+  "shadowed": [
+   "arithmetic",
+   "boundary",
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "dbd9db1d48be8ccbf3be1b16f3c27f7ed1ee249ac5ffd21174103dcd92c29c0f",
+ "verdict": "survived"
+}

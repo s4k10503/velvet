@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode survived; PlayMode: 1 failed: Given_AWholePixelBorderWidthDetachedAcrossAScaleChange_When_ItIsAttachedAgain_Then_LaterScaleChangesSnapItAgain",
+ "file": "ae35bbddfb8c0258ab7292e8a8d7512d3c24f950248293a3931e383f0dc817b9",
+ "killers": [
+  {
+   "case": "Velvet.Tests.BorderWidthScalePlaybackTests.Given_AWholePixelBorderWidthDetachedAcrossAScaleChange_When_ItIsAttachedAgain_Then_LaterScaleChangesSnapItAgain",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/PlayMode/BorderWidthScalePlaybackTests.cs": "d61918c5a83ea505d06d99ae00af7e425244d8ea5079b225098932d631d19671",
+    "Packages/com.velvet.core/TestUtilities/RenderTexturePanelHost.cs": "194e0d5bc1138e5ae5cdeeae94298ce65a10fe077c4a75c73599e7abfa531bb6",
+    "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29"
+   }
+  }
+ ],
+ "measured_by": "52274188595",
+ "mutant": {
+  "after": ";",
+  "before": "watch.Poll = null;",
+  "column": 12,
+  "line": 131,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/PanelScaleWatch.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "dbd9db1d48be8ccbf3be1b16f3c27f7ed1ee249ac5ffd21174103dcd92c29c0f",
+ "verdict": "killed"
+}
