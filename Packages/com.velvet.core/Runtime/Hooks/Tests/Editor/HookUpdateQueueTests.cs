@@ -19,8 +19,9 @@ namespace Velvet.Tests
     /// result is queued without a render; the render replays the result it computed. A write made behind a
     /// scheduled one runs at the render. A <c>UseReducer</c> dispatch always runs at the render, with the
     /// render's own reducer, and always renders.</item>
-    /// <item>A write during its component's render takes the render's lane, so the render that reruns for it
-    /// folds it in.</item>
+    /// <item>A write during its component's render is folded by the rerun it asks for, whatever it writes, and is
+    /// that render's alone: a render that replays a skipped update does not replay it. One made ahead of its hook's
+    /// first call in the render is folded by that call, and is replayed.</item>
     /// <item>A component that is gone queues nothing and runs no updater.</item>
     /// <item>The lane a flush renders is back to the one outside every flush when it returns, and a parked
     /// transition's resumed slice renders the Transition lane.</item>
@@ -321,6 +322,134 @@ namespace Velvet.Tests
             // Assert
             Assert.That(_root.Q<Label>("derived-out").text, Is.EqualTo("1"),
                 "A write made while its component renders is folded in by the rerun it asks for, whichever lane renders");
+        }
+
+        private static StateUpdater<int> s_countedSetClicks;
+        private static StateUpdater<int> s_countedSetCount;
+        private static TransitionStarter s_countedStart;
+
+        [Component(Compiler = false)]
+        private static VNode CountedRender()
+        {
+            var (clicks, setClicks) = Hooks.UseState(0);
+            var (seen, setSeen) = Hooks.UseState(0);
+            var (count, setCount) = Hooks.UseState(0);
+            (_, s_countedStart) = Hooks.UseTransition();
+            s_countedSetClicks = setClicks;
+            s_countedSetCount = setCount;
+            if (seen != clicks)
+            {
+                setSeen.Invoke(clicks);
+                setCount.Invoke(static previous => previous + 1);
+            }
+            s_shown.Add(count);
+            return V.Label(text: count.ToString());
+        }
+
+        [Test]
+        public void Given_ATransitionWriteQueued_When_AnotherRenderWritesTheSameStateAsItRenders_Then_TheTransitionsRenderReplaysItsOwnAlone()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(CountedRender, key: "counted"));
+            s_countedStart.Invoke(static () => s_countedSetCount.Invoke(static previous => previous + 100));
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            s_shown.Clear();
+
+            // Act
+            s_countedSetClicks.Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
+
+            // Assert — the first is of the attempt the render discards
+            Assert.That(string.Join(",", s_shown), Is.EqualTo("0,1,100"));
+        }
+
+        private static StateUpdater<int> s_aheadSetClicks;
+        private static System.Action<int> s_aheadSetTotal;
+        private static TransitionStarter s_aheadStart;
+
+        // The setter of the hook below it is the one an earlier render returned.
+        [Component(Compiler = false)]
+        private static VNode WritesAheadOfTheHook(bool reduces)
+        {
+            var (clicks, setClicks) = Hooks.UseState(0);
+            var (seen, setSeen) = Hooks.UseState(0);
+            (_, s_aheadStart) = Hooks.UseTransition();
+            s_aheadSetClicks = setClicks;
+            if (seen != clicks)
+            {
+                setSeen.Invoke(clicks);
+                s_aheadSetTotal.Invoke(9);
+            }
+            int total;
+            if (reduces)
+            {
+                (total, s_aheadSetTotal) = Hooks.UseReducer<int, int>(static (state, action) => state + action, 0);
+            }
+            else
+            {
+                (total, var setTotal) = Hooks.UseState(0);
+                s_aheadSetTotal = setTotal;
+            }
+            return V.Label(name: "ahead", text: total.ToString());
+        }
+
+        // GREEN_ON_BASE(characterization): the base folds such a write from the hook's queue.
+        // Dropping what a render wrote where the hook is called, rather than where the render starts, reddens it.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_ASetterOfAnEarlierRender_When_ItIsCalledAheadOfItsHookAsTheComponentRenders_Then_TheWriteIsShown(bool reduces)
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(WritesAheadOfTheHook, reduces, key: "ahead"));
+
+            // Act
+            s_aheadSetClicks.Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(_root.Q<Label>("ahead").text, Is.EqualTo("9"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base replays such a write from the hook's queue.
+        // HookUpdateQueueSlot.ReplayRenderPhaseIn adding nothing reddens it.
+        [Test]
+        public void Given_ATransitionWriteQueued_When_ASetterIsCalledAheadOfItsHookAsTheComponentRenders_Then_TheTransitionsRenderReplaysBoth()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(WritesAheadOfTheHook, true, key: "ahead"));
+            s_aheadStart.Invoke(static () => s_aheadSetTotal.Invoke(100));
+            s_aheadSetClicks.Invoke(1);
+
+            // Act
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
+
+            // Assert
+            Assert.That(_root.Q<Label>("ahead").text, Is.EqualTo("109"));
+        }
+
+        private static int s_attempts;
+
+        [Component(Compiler = false)]
+        private static VNode WritesWhatItHolds()
+        {
+            var (value, setValue) = Hooks.UseState(0);
+            if (++s_attempts < 3) setValue.Invoke(value);
+            return V.Div();
+        }
+
+        [Test]
+        public void Given_AComponent_When_ItWritesTheStateItHoldsAsItRenders_Then_ItRendersAgainEachTime()
+        {
+            // Arrange
+            s_attempts = 0;
+
+            // Act
+            using var mounted = V.Mount(_root, V.Component(WritesWhatItHolds, key: "held"));
+
+            // Assert
+            Assert.That(s_attempts, Is.EqualTo(3));
         }
 
         [Component]

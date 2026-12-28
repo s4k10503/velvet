@@ -2523,6 +2523,13 @@ namespace Velvet
 
         internal bool PassSuspended { get; private set; }
 
+        // FiberWorkLoop.TransitionHoldChanges as the pass was suspended.
+        private int _holdChangesAtThePark;
+
+        // A render that went on would take up the updates of transitions in some of its rows and not in others.
+        internal bool ParkedPassIsStale
+            => PassSuspended && _holdChangesAtThePark != FiberWorkLoop.TransitionHoldChanges;
+
         internal bool CompletingParkedPass { get; set; }
 
         internal bool HasParkedRender
@@ -2542,6 +2549,7 @@ namespace Velvet
             ChildListWrites.Suspend(Pass);
             Pass.Journal.NotePark();
             PassSuspended = true;
+            _holdChangesAtThePark = FiberWorkLoop.TransitionHoldChanges;
         }
 
         // Set where a suspend stops a wave, which then applies nothing (FiberWave.End).
@@ -2566,6 +2574,7 @@ namespace Velvet
         {
             if (!PassSuspended) return false;
             PassSuspended = false;
+            _holdChangesAtThePark = 0;
             ChildListWrites.Reattach(Pass);
             return true;
         }
