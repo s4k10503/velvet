@@ -340,7 +340,7 @@ namespace Velvet
             }
         }
 
-        // A browser makes a disabled control :active, and sends it no pointer event for a tap to start on.
+        // A browser makes a pressed disabled button :active, and Framer Motion starts no tap on one.
         private static PressKinds KindsOn(VisualElement element, PressKinds kinds)
             => element.enabledInHierarchy ? kinds : kinds & PressKinds.Active;
 
