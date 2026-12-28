@@ -1846,8 +1846,8 @@ namespace Velvet
         public Dictionary<VisualElement, LayoutIdPendingSettle> LayoutIdPendingSettles { get; } = new();
 
         // The layoutId Motions whose inline translate and scale MotionLayoutIdDriver currently writes, and
-        // the per-panel frame that steps and writes them, keyed by the panel's visual tree. An element's
-        // entry is removed by MotionLayoutIdDriver.CancelForTeardown; a frame pauses itself once its panel
+        // the frame that steps and writes them, keyed by the tree it runs on (PanelHostContent.TreeOf). An element's
+        // entry is removed by MotionLayoutIdDriver.CancelForTeardown; a frame pauses itself once its tree
         // has none left.
         public Dictionary<VisualElement, LayoutIdProjection> LayoutIdProjections { get; } = new();
         public Dictionary<VisualElement, IVisualElementScheduledItem> LayoutIdFrames { get; } = new();

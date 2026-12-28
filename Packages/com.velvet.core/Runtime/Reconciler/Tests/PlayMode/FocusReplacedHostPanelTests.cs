@@ -482,6 +482,102 @@ namespace Velvet.Tests
             Assert.That(Replaced(root, oldRoot, oldPanel) ? root.Q<Label>("counter")?.text : null, Is.EqualTo("1"));
         }
 
+        // GREEN_ON_BASE(characterization): the base mounts the children again, which ends the press with its element.
+        // Drop the CancelForTeardown from PanelHostFactory.ApplyRootSetup and the press stays open.
+        [UnityTest]
+        public IEnumerator Given_APressedDraggableInAHost_When_TheEngineReplacesTheHostsPanel_Then_ThePressIsDropped()
+        {
+            // Arrange
+            _mounted = V.Mount(_panelGo.GetComponent<UIDocument>().rootVisualElement,
+                V.Portal(UILayer.Overlay, children: new VNode[]
+                {
+                    V.DndContext(activation: new DragActivation(Distance: 40f), children: new VNode[]
+                    {
+                        V.Draggable("item", name: "item", className: "w-[50px] h-[50px]"),
+                    }),
+                }));
+            yield return null;
+            yield return null;
+            var document = LayerDocument;
+            var oldRoot = document.rootVisualElement;
+            var oldPanel = oldRoot.panel;
+            oldRoot.Q("item").SendPointerDownEvent(new Vector2(10f, 10f));
+            var pressed = Context.ActiveDrag != null;
+
+            // Act
+            yield return ReplaceRoot(document);
+
+            // Assert — false where nothing was pressed or the host kept its panel.
+            Assert.That(pressed && Replaced(document.rootVisualElement, oldRoot, oldPanel) && Context.ActiveDrag == null, Is.True);
+        }
+
+        // GREEN_ON_BASE(characterization): the base's render of the portal into the new root watches its panel.
+        // Drop `ctx.RelationalTreeWatch.Watch(root.panel)` from PanelHostFactory.ApplyRootSetup and no one watches it.
+        [UnityTest]
+        public IEnumerator Given_ALayerHostWhosePanelWasReplaced_When_NothingPatchesThePortal_Then_ItsNewPanelIsWatchedForTreeChanges()
+        {
+            // Arrange
+            yield return MountLayerHost(PanelFocusOrder.Isolated);
+            var document = LayerDocument;
+            var oldRoot = document.rootVisualElement;
+            var oldPanel = oldRoot.panel;
+
+            // Act
+            yield return ReplaceRoot(document);
+            var root = document.rootVisualElement;
+            var watched = (IDictionary)typeof(RelationalTreeWatch).GetField("_watched", BindingFlags.NonPublic | BindingFlags.Instance)
+                .GetValue(Context.RelationalTreeWatch);
+
+            // Assert
+            Assert.That(Replaced(root, oldRoot, oldPanel) && watched.Contains(root.panel), Is.True);
+        }
+
+        private static StateUpdater<bool> s_setMoved;
+
+        [Component]
+        private static VNode HostedMover()
+        {
+            var (moved, setMoved) = Hooks.UseState(false);
+            s_setMoved = setMoved;
+            return V.Motion(name: "mover", layoutId: "mover",
+                transition: new StyleTransitionConfig { Type = TransitionType.Spring, Stiffness = 80f, Damping = 10f, Mass = 1f },
+                className: moved
+                    ? "absolute left-[200px] top-[0px] w-[100px] h-[100px]"
+                    : "absolute left-[0px] top-[0px] w-[100px] h-[100px]");
+        }
+
+        // GREEN_ON_BASE(characterization): the base mounts another element, which stands where it is laid out.
+        // Return the panel's visual tree from PanelHostContent.TreeOf for a host's child too and the move stops partway.
+        [UnityTest]
+        public IEnumerator Given_ALayoutIdMoveInAHost_When_TheEngineReplacesTheHostsPanelPartway_Then_TheMoveEnds()
+        {
+            // Arrange
+            VelvetStyleUtilities.AttachTo(_panelGo.GetComponent<UIDocument>().rootVisualElement);
+            _mounted = V.Mount(_panelGo.GetComponent<UIDocument>().rootVisualElement,
+                V.Portal(UILayer.Overlay, children: new VNode[] { V.Component(HostedMover, key: "mover") }));
+            yield return null;
+            yield return null;
+            s_setMoved.Invoke(true);
+            yield return null;
+            yield return null;
+            var document = LayerDocument;
+            var oldRoot = document.rootVisualElement;
+            var oldPanel = oldRoot.panel;
+            var moving = Context.LayoutIdProjections.Count == 1;
+
+            // Act
+            yield return ReplaceRoot(document);
+            var replaced = Replaced(document.rootVisualElement, oldRoot, oldPanel);
+            var deadline = Time.realtimeSinceStartupAsDouble + 5.0;
+            while (Context.LayoutIdProjections.Count > 0 && Time.realtimeSinceStartupAsDouble < deadline)
+            {
+                yield return null;
+            }
+
+            // Assert — -1 where nothing was moving or the host kept its panel.
+            Assert.That(moving && replaced ? Context.LayoutIdProjections.Count : -1, Is.Zero);
+        }
+
         [UnityTest]
         public IEnumerator Given_AWorldSpaceHostWhosePanelWasReplaced_When_NothingPatchesIt_Then_TheNavigatorIsAttachedToTheNewPanel()
         {

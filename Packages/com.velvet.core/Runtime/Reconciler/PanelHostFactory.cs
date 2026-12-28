@@ -9,6 +9,28 @@ using WorldSpaceSizeMode = UnityEngine.UIElements.UIDocument.WorldSpaceSizeMode;
 
 namespace Velvet
 {
+    internal sealed class PanelHostContent : VisualElement
+    {
+        internal PanelHostContent()
+        {
+            name = "velvet-host-content";
+            pickingMode = PickingMode.Ignore;
+            AddToClassList("unity-ui-document__root");
+        }
+
+        // The top of the tree element stands in, null while it is on no panel. What outlives a frame is scheduled and
+        // keyed on this rather than on the panel's visual tree, which a host's children leave when its panel is replaced.
+        internal static VisualElement? TreeOf(VisualElement element)
+        {
+            if (element.panel == null) return null;
+            for (var a = element; a != null; a = a.hierarchy.parent)
+            {
+                if (a is PanelHostContent) return a;
+            }
+            return element.panel.visualTree;
+        }
+    }
+
     // A framework-owned host panel backing a layer portal or a world-space node. The UIDocument is
     // the one stored handle — the GameObject and PanelSettings derive from it. BaseOrder is the
     // sorting base the host was anchored to, recorded so a portal declared INSIDE this host anchors
@@ -23,9 +45,7 @@ namespace Velvet
         // What the host's portals render into, a child of the document's root. The document builds a new root where
         // the engine drops the panel, and dies with its scene; this element is moved to the root that follows, so what
         // stands in it stays mounted.
-        public readonly VisualElement Content = new() { name = "velvet-host-content", pickingMode = PickingMode.Ignore };
-
-        public PanelHostRecord() => Content.AddToClassList("unity-ui-document__root");
+        public readonly PanelHostContent Content = new();
 
         // Replaced where a scene unload killed the one before it.
         public UIDocument Document = null!;
@@ -172,8 +192,13 @@ namespace Velvet
                 FiberFocusNavigator.RekeyChainedHost(previousRoot, root, ctx);
             }
             VelvetStyleUtilities.PinBox(root);
-            // Last, since what the move attaches to the new panel reads what is set up above.
+            // After the setup above, which what the move attaches to the new panel reads.
             root.Add(record.Content);
+            if (previousRoot == null) return;
+            ctx.RelationalTreeWatch.Watch(root.panel);
+            // It holds the root its panel had, which no pointer event reaches any more.
+            var drag = ctx.ActiveDrag;
+            if (drag != null && record.Content.Contains(drag.Source)) drag.CancelForTeardown();
         }
 
         // The host's breakpoints answer the declaring panel's width: StyleResponsiveScope owns why.

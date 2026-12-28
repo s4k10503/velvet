@@ -1289,7 +1289,7 @@ namespace Velvet
             StopKeeping(element);
             var (durationList, delayList) = ApplyTransitionStyles(element, spec, out var timing);
             var kept = new KeptTiming { Spec = spec, Timing = timing, DurationList = durationList, DelayList = delayList };
-            kept.Timeout = element.panel.visualTree.schedule.Execute(() =>
+            kept.Timeout = PanelHostContent.TreeOf(element)!.schedule.Execute(() =>
             {
                 if (kept.HeldTimeout != null || _pendingExits.GetValueOrDefault(element) is { SwapsAtStart: true }
                     || _pendingEnters.GetValueOrDefault(element) is { SwapsAtStart: true })
@@ -1330,7 +1330,7 @@ namespace Velvet
                 if (kept.Due) StopKeeping(element);
                 return;
             }
-            kept.HeldTimeout = element.panel.visualTree.schedule.Execute(() =>
+            kept.HeldTimeout = PanelHostContent.TreeOf(element)!.schedule.Execute(() =>
             {
                 kept.HeldTimeout = null;
                 if (kept.Due) StopKeeping(element);
@@ -1923,7 +1923,7 @@ namespace Velvet
                 }
                 if (startsBehind || pending.Playback != null)
                 {
-                    pending.ScheduledItem = element.panel.visualTree.schedule.Execute(start);
+                    pending.ScheduledItem = PanelHostContent.TreeOf(element)!.schedule.Execute(start);
                     return;
                 }
                 start();
@@ -2024,7 +2024,7 @@ namespace Velvet
         }
 
         private void FinishNextTick(VisualElement element, PendingAnimation pending)
-            => pending.ScheduledItem = element.panel.visualTree.schedule.Execute(() =>
+            => pending.ScheduledItem = PanelHostContent.TreeOf(element)!.schedule.Execute(() =>
             {
                 if (IsCurrent(_pendingEnters, element, pending) || IsCurrent(_pendingExits, element, pending))
                 {
@@ -3206,7 +3206,7 @@ namespace Velvet
             }
             (waiting.SwapsAtStart, waiting.ShowsFromClasses) = (false, false);
             LandUnkept(element, waiting.Moved);
-            waiting.Hold?.EndAtSwap(element.panel?.visualTree);
+            waiting.Hold?.EndAtSwap(PanelHostContent.TreeOf(element));
             waiting.Hold = null;
             using var batch = new StyleSwapBatch(element, Context);
             StyleAnimationClassUtils.RemoveClasses(element, waiting.FromClasses,
