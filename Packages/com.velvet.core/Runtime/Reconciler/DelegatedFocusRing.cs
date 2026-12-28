@@ -51,31 +51,48 @@ namespace Velvet
         }
 
         public FocusChangeDirection GetFocusChangeDirection(Focusable currentFocusable, EventBase e)
-            => e is PointerDownEvent && KeepsFocus(e.target as VisualElement, FocusAfterHandlers(currentFocusable))
-                ? FocusChangeDirection.none
-                : _inner.GetFocusChangeDirection(currentFocusable, e);
+        {
+            if (e is PointerDownEvent && KeepsFocus(e.target as VisualElement, FocusAfterHandlers(currentFocusable)))
+            {
+                return FocusChangeDirection.none;
+            }
+            return _inner.GetFocusChangeDirection(currentFocusable, e);
+        }
 
         public Focusable GetNextFocusable(Focusable currentFocusable, FocusChangeDirection direction)
             => _inner.GetNextFocusable(currentFocusable, direction);
 
         private static void Install(IPanel? panel)
         {
-            if (panel?.focusController is { } controller
-                && s_ring?.GetValue(controller) is IFocusRing ring and not DelegatedFocusRing)
+            var controller = panel?.focusController;
+            if (controller == null)
             {
-                s_ring.SetValue(controller, new DelegatedFocusRing(controller, ring));
+                return;
             }
+            var ring = s_ring?.GetValue(controller) as IFocusRing;
+            if (ring is null or DelegatedFocusRing)
+            {
+                return;
+            }
+            s_ring!.SetValue(controller, new DelegatedFocusRing(controller, ring));
         }
 
         // A focus change made by a handler of the press is still pending here.
         private VisualElement? FocusAfterHandlers(Focusable? current)
-            => (s_pendingCount?.GetValue(_controller) is > 0 ? s_pending?.GetValue(_controller) : current) as VisualElement;
+        {
+            var pending = s_pendingCount?.GetValue(_controller) is > 0;
+            return (pending ? s_pending?.GetValue(_controller) : current) as VisualElement;
+        }
 
         private static bool KeepsFocus(VisualElement? pressed, VisualElement? focused)
-            => focused is { canGrabFocus: true }
-               && FocusableAt(pressed) is { } host
-               && s_declared.TryGetValue(host, out _)
-               && host.Contains(focused);
+        {
+            if (focused == null || !focused.canGrabFocus)
+            {
+                return false;
+            }
+            var host = FocusableAt(pressed);
+            return host != null && s_declared.TryGetValue(host, out _) && host.Contains(focused);
+        }
 
         private static VisualElement? FocusableAt(VisualElement? pressed)
         {

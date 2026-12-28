@@ -299,6 +299,21 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusRing to its own case.
         [UnityTest]
+        public IEnumerator Given_FocusInADelegatingCard_When_NothingFocusableIsPressed_Then_TheFocusIsCleared()
+        {
+            // Arrange
+            yield return Mount(_ => Delegating());
+            yield return Focus("second");
+
+            // Act
+            yield return PressBlankOf("root");
+
+            // Assert
+            Assert.That(Focused, Is.EqualTo("nothing"));
+        }
+
+        // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusRing to its own case.
+        [UnityTest]
         public IEnumerator Given_FocusInADelegatingCard_When_AnotherChildIsPressed_Then_ThatChildTakesFocus()
         {
             // Arrange
