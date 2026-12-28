@@ -3431,6 +3431,21 @@ namespace Velvet
             return null;
         }
 
+        // The state of the presence node was last expanded into, of the ones container is inside.
+        internal PresenceBoundaryState? PresenceShownOnSpine(
+            ComponentFiber boundary, VisualElement? container, long presenceKey, AnimatePresenceNode node)
+        {
+            for (var current = container; current != null; current = ChildListWrites.ParentOf(current))
+            {
+                if (PresenceStates.TryGetValue((boundary, current, presenceKey), out var state)
+                    && ReferenceEquals(state.Node, node))
+                {
+                    return state;
+                }
+            }
+            return null;
+        }
+
         // A null record is no fallback shown, which is what SuspenseRecordAt reads back for it.
         internal void SetSuspenseFallbackShown(ComponentFiber? boundary, VisualElement? container, VisualElement? portalScope,
             long positionKey, SuspenseFallbackRecord? record)
@@ -3648,35 +3663,8 @@ namespace Velvet
             // Keyed children currently in the DOM (in DOM order), including exiting ghosts.
             public readonly List<(string key, VNode node)> Committed = new();
 
-            // The node whose expansion last wrote Committed; null once the state is retired. Each node an expansion
-            // writes here names its state for FiberContextSpine (Of), which a node one expansion writes at two
-            // presences names neither of.
-            public AnimatePresenceNode? Node
-            {
-                get => _node;
-                set
-                {
-                    _node = value;
-                    if (value == null) return;
-                    if (!s_ofNode.TryGetValue(value, out var named)) s_ofNode.Add(value, this);
-                    else if (!ReferenceEquals(named, this) && !ReferenceEquals(named, s_placedTwice))
-                    {
-                        s_ofNode.Remove(value);
-                        s_ofNode.Add(value, named._node == null ? this : s_placedTwice);
-                    }
-                }
-            }
-
-            private AnimatePresenceNode? _node;
-
-            private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AnimatePresenceNode,
-                PresenceBoundaryState> s_ofNode = new();
-
-            private static readonly PresenceBoundaryState s_placedTwice = new();
-
-            // The state not retired whose expansion wrote node, where only one did.
-            internal static PresenceBoundaryState? Of(AnimatePresenceNode node)
-                => s_ofNode.TryGetValue(node, out var state) && state._node != null ? state : null;
+            // The node whose expansion last wrote Committed; null once the state is retired.
+            public AnimatePresenceNode? Node;
 
             // Keys present at the first render under initial: false and not removed since (see LiveEntrySite).
             public readonly HashSet<string> InitialBlocked = new();
@@ -3756,7 +3744,7 @@ namespace Velvet
                 };
                 var roots = new List<(List<VisualElement> Live, VisualElement[] Before)>(ChildRoots.Count);
                 foreach (var list in ChildRoots.Values) roots.Add((list, list.ToArray()));
-                var (node, enclosing, enclosingKey, propagate) = (_node, Enclosing, EnclosingKey, Propagate);
+                var (node, enclosing, enclosingKey, propagate) = (Node, Enclosing, EnclosingKey, Propagate);
                 var (exited, registration, portal) = (ExitedForEnclosing, Registration, OwningPortalPlaceholder);
                 return () =>
                 {
@@ -3768,7 +3756,7 @@ namespace Velvet
                         live.Clear();
                         live.AddRange(before);
                     }
-                    (_node, Enclosing, EnclosingKey, Propagate) = (node, enclosing, enclosingKey, propagate);
+                    (Node, Enclosing, EnclosingKey, Propagate) = (node, enclosing, enclosingKey, propagate);
                     (ExitedForEnclosing, Registration, OwningPortalPlaceholder) = (exited, registration, portal);
                     DeferredCompletions = null;
                 };

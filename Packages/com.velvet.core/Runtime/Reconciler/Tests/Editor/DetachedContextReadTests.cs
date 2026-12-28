@@ -348,6 +348,25 @@ namespace Velvet.Tests
             Assert.That(s_lastReading, Is.EqualTo("b"));
         }
 
+        // GREEN_ON_BASE(characterization): the base tells the two places apart by their elements as well.
+        // Having IsNextOnTheWay answer true for every element reddens it: the child then reads "a".
+        [Test]
+        public void Given_OneDeclarerNodePlacedUnderTwoProviders_When_TheSecondProviderChangesAndItsPortalChildRendersAlone_Then_ItReadsTheNewValue()
+        {
+            // Arrange — the second declarer's Portal mounts last, so its child is the last reader rendered.
+            using var mounted = V.Mount(_root, V.Component(OuterOverSharedNodeRender, SharedNode.Declarer, key: "root"));
+            s_setSecondValue.Invoke("b2");
+            mounted.FlushStateForTest();
+            s_lastReading = null;
+
+            // Act
+            s_setLastReader.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — null where the child did not render.
+            Assert.That(s_lastReading, Is.EqualTo("b2"));
+        }
+
         // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_OneDeclarerNodePlacedUnderTwoProviders_When_TheSecondChangesTheValueAroundItsPortal_Then_ItsChildRenderingAloneReadsTheNewValue()
@@ -466,7 +485,6 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base takes a row's own node without reading where it stands.
-        // Having MatchesInlineSpineChild read the container wherever another row holds the key reddens it.
         [Test]
         public void Given_AKeyedReorderParkedWithARowPatchedAndNotMoved_When_ThatRowsReaderRendersAlone_Then_ItReadsTheRowsNewValue()
         {
@@ -528,6 +546,37 @@ namespace Velvet.Tests
             // Assert — the row's own reader label, the other row's reader being free to render in the same flush; an
             // arrangement that fell short reads as what it missed.
             Assert.That(notArranged ?? _root.Q(row).Query<Label>().ToList()[1].text, Is.EqualTo(expected));
+        }
+
+        // GREEN_ON_BASE(characterization): the base discards the parked pass before the reader renders as well.
+        // Having IsNextOnTheWay answer true for every element reddens it: the reader then reads row A's value.
+        [Test]
+        public void Given_OneHoistedReaderNodeInUnkeyedRowsParkedMidPatch_When_ThePatchedSecondRowsReaderRendersAlone_Then_ItReadsItsRowsValue()
+        {
+            // Arrange — the pass parks once it has patched row B, with row C still to patch.
+            s_orderTurn = 0;
+            s_hoistedReader = V.Component(LastReaderRender);
+            s_patchedRows.Clear();
+            using var mounted = V.Mount(_root, V.Component(UnkeyedHoistedReaderRowsRender, key: "rows"));
+            s_orderTurn = 1;
+            s_orderedRowsFiber.ScheduleRerenderForTest(FiberUpdatePriority.Transition);
+            s_orderedRowsFiber.FlushStateWithTinyBudgetForTest();
+            for (var slice = 0; slice < 100 && !s_patchedRows.Contains("B1"); slice++)
+            {
+                FiberWorkLoop.ContinueReconcile(s_orderedRowsFiber);
+            }
+            var patched = string.Join(",", s_patchedRows);
+            var notArranged = !s_orderedRowsFiber.HasPendingReconcileWorkForTest() ? "the pass did not park"
+                : patched != "A0,B0,C0,A1,B1" ? "the rows patched were " + patched
+                : null;
+
+            // Act — an urgent render, which discards the parked pass and reads the committed rows.
+            s_readerSetters[1].Invoke(1);
+            mounted.GetSchedulerForTest().RaiseQueuedRendersToUrgentForTest();
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert — an arrangement that fell short reads as what it missed.
+            Assert.That(notArranged ?? _root.Q("rowB").Query<Label>().ToList()[1].text, Is.EqualTo("Bv01"));
         }
 
         // GREEN_ON_BASE(characterization): the base takes the first branch the key matches, which is this reader's own
@@ -1128,6 +1177,19 @@ namespace Velvet.Tests
                 });
             }
             return V.Fragment(rows);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode UnkeyedHoistedReaderRowsRender()
+        {
+            s_orderedRowsFiber = FiberAmbientStack.Current;
+            var turn = s_orderTurn;
+            return V.Fragment(Array.ConvertAll<string, VNode>(new[] { "A", "B", "C" }, id =>
+                V.Div(name: "row" + id, className: "ordered-row", children: new VNode[]
+                {
+                    V.Component(RowMarkerRender, id + turn),
+                    V.Provider(s_theme, id + "v" + turn, new[] { s_hoistedReader }),
+                })));
         }
 
         [Component(Compiler = false)]
