@@ -338,6 +338,32 @@ namespace Velvet.Tests
             }
         }
 
+        [TestCase(TransitionType.Tween)]
+        [TestCase(TransitionType.Spring)]
+        [TestCase(TransitionType.Bezier)]
+        public void Given_APoseWithAnImage_When_TheSwapToItIsInItsDelay_Then_TheImageShows(TransitionType type)
+        {
+            // Arrange
+            var delayed = new StyleTransitionConfig { Type = type, DurationSec = 0.6f, DelaySec = 0.3f };
+            var (images, image) = (AddressCache(), new Texture2D(4, 4));
+            images["at-once"] = image;
+            try
+            {
+                // Act
+                var (_, shows, mounted) = PlayThenLand(new Poses(delayed, "opacity-0", "opacity-100 bg-[addr:at-once]", ""),
+                    box => box.style.backgroundImage.value.texture == image ? 1f : 0f);
+                using var _ = mounted;
+
+                // Assert
+                Assert.That(shows, Is.EqualTo(1f));
+            }
+            finally
+            {
+                images.Remove("at-once");
+                Object.DestroyImmediate(image);
+            }
+        }
+
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
         public void Given_ADrivenSwapRunning_When_AZeroDurationPoseNamingTranslateFollows_Then_TheTranslateStaysAfterThePlayEnds(

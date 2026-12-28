@@ -7,7 +7,8 @@
 - A label change holds the `blur-*` and `backdrop-*` it changes where an unfinished `Tween` one had brought them, on a
   `Spring` or `Bezier` too, and leaves a value neither of its poses names to run on. Before, the first jumped and the
   second landed.
-- A `Spring` or `Bezier` play with no value to animate, such as one to `absolute`, waits its `DelaySec` and stagger, and a
-  `When = BeforeChildren` parent on one holds its children for that long. Before, it landed at once.
+- A `Spring` or `Bezier` play with no value to animate, such as one to `absolute`, completes after its
+  `DelaySec` and stagger, and a `When = BeforeChildren` parent on one holds its children for that long. Before, it
+  completed at once.
 - A `Spring` or `Bezier` exit that replaces an enter still waiting for its slot holds a `blur-[..]` it changes, or lets it
   head for rest. Before, it landed at the enter's value at once.

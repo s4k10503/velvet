@@ -9,9 +9,12 @@ namespace Velvet
         // play with no channel, and nothing for one that changes nothing.
         public static double HeldBy(StyleTransitionConfig config, string[]? fromClasses, string[]? toClasses,
             MotionSlotContext? context = null)
-            => config.Type is not (TransitionType.Bezier or TransitionType.Spring)
-                || !MotionSpringClassParser.Resolve(fromClasses, toClasses, context: context).IsEmpty
-                    ? config.DelaySec + Of(config, fromClasses, toClasses, context)
+            => HeldBy(config, fromClasses, toClasses, MotionSpringClassParser.Resolve(fromClasses, toClasses, context: context));
+
+        public static double HeldBy(StyleTransitionConfig config, string[]? fromClasses, string[]? toClasses,
+            MotionSpringClassParser.SpringPlan plan)
+            => config.Type is not (TransitionType.Bezier or TransitionType.Spring) || !plan.IsEmpty
+                    ? config.DelaySec + Of(config, plan)
                     : SameClasses(fromClasses, toClasses) ? 0.0
                     : System.Math.Max(0f, config.DelaySec
                         + StylePropertyTransition.EarliestAfterSec(config.PropertyOverrides, config.DelaySec));
@@ -34,11 +37,10 @@ namespace Velvet
             return end;
         }
 
-        private static double BezierEndSec(StyleTransitionConfig config, string[]? fromClasses, string[]? toClasses,
-            MotionSlotContext? context)
+        private static double BezierEndSec(StyleTransitionConfig config, MotionSpringClassParser.SpringPlan plan)
         {
             var state = BezierTweenDriver.WithOverrides(
-                BezierTweenDriver.Create(MotionSpringClassParser.Resolve(fromClasses, toClasses, context: context),
+                BezierTweenDriver.Create(plan,
                     config.BezierX1, config.BezierY1, config.BezierX2, config.BezierY2, config.DurationSec,
                     MotionRepeat.Of(config)),
                 config.PropertyOverrides, config.DelaySec);
@@ -49,6 +51,9 @@ namespace Velvet
         // the channels the play has.
         public static double Of(StyleTransitionConfig config, string[]? fromClasses, string[]? toClasses,
             MotionSlotContext? context = null)
+            => Of(config, MotionSpringClassParser.Resolve(fromClasses, toClasses, context: context));
+
+        private static double Of(StyleTransitionConfig config, MotionSpringClassParser.SpringPlan plan)
         {
             switch (config.Type)
             {
@@ -56,7 +61,7 @@ namespace Velvet
                     // A zero duration lands the pose at once, as a play with no channel does, so its repeat delay
                     // never runs. The built state measures an entry's default spring over the channel's own travel.
                     return config.DurationSec > 0f || config.DurationSec == 0f && StylePropertyTransition.AnyAnimates(config.PropertyOverrides)
-                        ? BezierEndSec(config, fromClasses, toClasses, context)
+                        ? BezierEndSec(config, plan)
                         : 0.0;
                 case TransitionType.Spring:
                     // An instant spring ends where its delay does, its entries aside.
@@ -69,7 +74,7 @@ namespace Velvet
                         ? StylePropertyTransition.EarliestAfterSec(config.PropertyOverrides, config.DelaySec)
                         + MotionSpringDriver.SpanSec(
                             MotionSpringDriver.WithOverrides(
-                                MotionSpringDriver.Create(MotionSpringClassParser.Resolve(fromClasses, toClasses, context: context),
+                                MotionSpringDriver.Create(plan,
                                     config.Stiffness, config.Damping, config.Mass, MotionRepeat.Of(config), config.SpringSettleSec,
                                     perValueDefaults: config.PerValueDefaults),
                                 config.PropertyOverrides, config.DelaySec),
