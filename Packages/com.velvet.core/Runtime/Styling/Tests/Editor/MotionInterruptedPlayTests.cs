@@ -2351,7 +2351,7 @@ namespace Velvet.Tests
         {
             (s_staggerSec, s_className, s_poses) = (0f, "rotate-12", Poses("rotate-12", "rotate-0", ""));
             s_poses["third"] = new MotionVariant("opacity-50", transition);
-            s_poses["fourth"] = new MotionVariant("opacity-75", transition);
+            s_poses["fourth"] = new MotionVariant("opacity-75 absolute", transition);
             MountAtRest(Toggler);
             if (Turned(Second) != 0f) Assert.Fail("The visible pose does not turn the child back.");
             SetLabel("third");
@@ -2383,10 +2383,10 @@ namespace Velvet.Tests
             Assert.That(Turned(Second), Is.EqualTo(6f).Within(1f));
         }
 
-        // GREEN_ON_BASE(characterization): the base never puts the class back. Have Cover answer for the pose a play heads for
-        // where it waits at another and this reddens: the child shows 12 degrees through the delay.
+        // GREEN_ON_BASE(characterization): the base never puts the class back. Drop covers: false from SetAtOnce's TakeOff
+        // call and this reddens: the child shows 12 degrees through the delay.
         [Test]
-        public void Given_AnOwnClassAPoseOverrode_When_APlayAwayFromThatPoseIsReplacedInItsDelay_Then_ThePoseHolds(
+        public void Given_AnOwnClassAPoseOverrode_When_APlayAwayFromThatPoseSetsAKeywordInItsDelay_Then_ThePoseHolds(
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
         {
             // Arrange
