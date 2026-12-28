@@ -19,13 +19,27 @@ namespace Velvet
         public LengthUnit TranslateXUnit;
         public LengthUnit TranslateYUnit;
         public (float Value, float Velocity)? Scale;
-        // The y factor, where the play draws one of its own; null where Scale is drawn on both axes.
+        // The y factor, where the play draws one of its own; null where Scale is drawn on both axes, or on x alone
+        // (_xScaleAlone).
         public (float Value, float Velocity)? ScaleY;
+        private bool _xScaleAlone;
         public (float Value, float Velocity)? Rotate;
         public (float Value, float Velocity)? SkewX;
         public (float Value, float Velocity)? SkewY;
         public List<(ArbitraryProperty Property, Color Color)>? Colors;
         public List<(ArbitraryProperty Property, LengthUnit Unit, float Value, float Velocity)>? Lengths;
+
+        public (float Value, float Velocity)? YScale
+            => ScaleY ?? (_xScaleAlone ? null : Scale);
+
+        // Takes out the axes the play leaves to another (MotionAxisShare).
+        public void Leave(ArbitraryProperty? translate, ArbitraryProperty? scale)
+        {
+            if (translate == ArbitraryProperty.TranslateX) TranslateX = null;
+            if (translate == ArbitraryProperty.TranslateY) TranslateY = null;
+            if (scale == ArbitraryProperty.ScaleX) (ScaleY, Scale) = (YScale, null);
+            if (scale == ArbitraryProperty.ScaleY) (ScaleY, _xScaleAlone) = (null, Scale != null);
+        }
 
         /// <summary>The value and velocity a driver draws on each of the transform quartet's channels, null where it has none.</summary>
         public readonly struct Channels
@@ -67,6 +81,45 @@ namespace Velvet
                 drawn.Lengths = lengths.ConvertAll(drawnLength.Invoke);
             }
             return drawn;
+        }
+
+        // These values, with what over draws in place of a value both have.
+        public MotionDrawnValues With(MotionDrawnValues? over)
+        {
+            if (over == null)
+            {
+                return this;
+            }
+            var (x, y, yScale) = (over.TranslateX != null ? over : this, over.TranslateY != null ? over : this, over.YScale ?? YScale);
+            var joined = new MotionDrawnValues
+            {
+                Opacity = over.Opacity ?? Opacity,
+                TranslateX = x.TranslateX, TranslateXUnit = x.TranslateXUnit,
+                TranslateY = y.TranslateY, TranslateYUnit = y.TranslateYUnit,
+                Scale = over.Scale ?? Scale, ScaleY = yScale, _xScaleAlone = yScale == null, Rotate = over.Rotate ?? Rotate,
+                SkewX = over.SkewX ?? SkewX, SkewY = over.SkewY ?? SkewY,
+                Colors = Colors?.FindAll(own => over.ColorOf(own.Property) == null),
+                Lengths = Lengths?.FindAll(own => over.LengthOf(own.Property, own.Unit) == null),
+            };
+            if (over.Colors != null) (joined.Colors ??= new()).AddRange(over.Colors);
+            if (over.Lengths != null) (joined.Lengths ??= new()).AddRange(over.Lengths);
+            return joined;
+        }
+
+        // Those of these values longhands name, a skew angle among none.
+        public MotionDrawnValues Only(StyleLonghandSet longhands)
+        {
+            var (translate, scale) = (longhands.Contains(StyleLonghand.Translate), longhands.Contains(StyleLonghand.Scale));
+            return new MotionDrawnValues
+            {
+                Opacity = longhands.Contains(StyleLonghand.Opacity) ? Opacity : null,
+                TranslateX = translate ? TranslateX : null, TranslateXUnit = TranslateXUnit,
+                TranslateY = translate ? TranslateY : null, TranslateYUnit = TranslateYUnit,
+                Scale = scale ? Scale : null, ScaleY = scale ? ScaleY : null, _xScaleAlone = _xScaleAlone,
+                Rotate = longhands.Contains(StyleLonghand.Rotate) ? Rotate : null,
+                Colors = Colors?.FindAll(color => StyleArbitraryLonghands.Of(color.Property).Overlaps(longhands)),
+                Lengths = Lengths?.FindAll(length => StyleArbitraryLonghands.Of(length.Property).Overlaps(longhands)),
+            };
         }
 
         // Replaces each channel of channels this draws a color for with continued(channel, color drawn).

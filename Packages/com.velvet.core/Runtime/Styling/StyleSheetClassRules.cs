@@ -1,0 +1,186 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using UnityEngine.UIElements;
+
+namespace Velvet
+{
+    // What a class writes through the stylesheets attached at or above an element, for one no bundled table lists, which
+    // leaves the bundled sheet itself out. A rule
+    // counts where the class is one of those its last compound selector requires and the element's ancestors, name and
+    // type meet the rest; the other classes that compound requires are taken to be there. A rule under a pseudo-class but
+    // :root is left out, as a class under a variant prefix is.
+    internal static class StyleSheetClassRules
+    {
+        private static readonly PropertyInfo? s_rules = EngineMember.StyleSheetRules.ResolveProperty();
+        private static readonly PropertyInfo? s_properties = EngineMember.StyleRuleProperties.ResolveProperty();
+        private static readonly PropertyInfo? s_name = EngineMember.StylePropertyName.ResolveProperty();
+        private static readonly PropertyInfo? s_complex = EngineMember.StyleRuleComplexSelectors.ResolveProperty();
+        private static readonly PropertyInfo? s_selectors = EngineMember.StyleComplexSelectorSelectors.ResolveProperty();
+        private static readonly PropertyInfo? s_relationship = EngineMember.StyleSelectorPreviousRelationship.ResolveProperty();
+        private static readonly PropertyInfo? s_parts = EngineMember.StyleSelectorParts.ResolveProperty();
+        private static readonly PropertyInfo? s_value = EngineMember.StyleSelectorPartValue.ResolveProperty();
+        private static readonly PropertyInfo? s_type = EngineMember.StyleSelectorPartType.ResolveProperty();
+
+        private sealed class Compound
+        {
+            // Whether the compound before it matches the parent alone.
+            public bool OfParent;
+            public readonly List<string> Classes = new();
+            public readonly List<string> Names = new();
+            public readonly List<string> Types = new();
+
+            public bool Matches(VisualElement element, bool classes)
+            {
+                return Names.TrueForAll(name => name == element.name)
+                    && Types.TrueForAll(type => type == element.GetType().Name)
+                    && (!classes || Classes.TrueForAll(element.ClassListContains));
+            }
+        }
+
+        internal readonly struct Writes
+        {
+            public Writes(StyleLonghandSet longhands, bool filter, bool variables)
+                => (Longhands, Filter, Variables) = (longhands, filter, variables);
+
+            public readonly StyleLonghandSet Longhands;
+            public readonly bool Filter;
+            // Custom properties, whose readers are not known.
+            public readonly bool Variables;
+
+            public Writes And(Writes other)
+                => new(Longhands.Union(other.Longhands), Filter || other.Filter, Variables || other.Variables);
+        }
+
+        private sealed class Scan
+        {
+            public int ContentHash;
+            // By each class the last compound selector requires.
+            public readonly Dictionary<string, List<(List<Compound> Selector, Writes Writes)>> Rules = new(StringComparer.Ordinal);
+        }
+
+        private static readonly ConditionalWeakTable<StyleSheet, Scan> s_scans = new();
+
+        // False where the engine's rules cannot be read.
+        internal static bool TryRead(VisualElement element, string cls, out Writes writes)
+        {
+            writes = default;
+            if (s_rules == null || s_properties == null || s_name == null || s_complex == null || s_selectors == null
+                || s_relationship == null || s_parts == null || s_value == null || s_type == null)
+            {
+                return false;
+            }
+            for (var holder = element; holder != null; holder = holder.hierarchy.parent)
+            {
+                for (var i = 0; i < holder.styleSheets.count; i++)
+                {
+                    writes = writes.And(Read(holder.styleSheets[i], element, cls));
+                }
+            }
+            return true;
+        }
+
+        private static Writes Read(StyleSheet sheet, VisualElement element, string cls)
+        {
+            var writes = default(Writes);
+            if (sheet == null || VelvetStyleUtilities.IsSheet(sheet) || MarkerSheets.IsMarker(sheet) || RadiusWatchSheets.IsWatch(sheet) || SnappedBorderSheets.IsSnapped(sheet))
+            {
+                return writes;
+            }
+            if (ScanOf(sheet).Rules.TryGetValue(cls, out var rules))
+            {
+                foreach (var (selector, written) in rules)
+                {
+                    if (Matches(selector, selector.Count - 1, element)) writes = writes.And(written);
+                }
+            }
+            foreach (var imported in VelvetStyleUtilities.ImportsOf(sheet))
+            {
+                writes = writes.And(Read(imported, element, cls));
+            }
+            return writes;
+        }
+
+        private static bool Matches(List<Compound> selector, int index, VisualElement element)
+        {
+            if (!selector[index].Matches(element, classes: index < selector.Count - 1))
+            {
+                return false;
+            }
+            if (index == 0)
+            {
+                return true;
+            }
+            for (var above = element.hierarchy.parent; above != null; above = above.hierarchy.parent)
+            {
+                if (Matches(selector, index - 1, above)) return true;
+                if (selector[index].OfParent) return false;
+            }
+            return false;
+        }
+
+        private static Scan ScanOf(StyleSheet sheet)
+        {
+            if (s_scans.TryGetValue(sheet, out var scan) && scan.ContentHash == sheet.contentHash)
+            {
+                return scan;
+            }
+            s_scans.Remove(sheet);
+            scan = new Scan { ContentHash = sheet.contentHash };
+            foreach (var rule in Items(s_rules!, sheet))
+            {
+                var writes = WritesOf(rule);
+                foreach (var complex in Items(s_complex!, rule))
+                {
+                    if (SelectorOf(complex) is not { } selector) continue;
+                    foreach (var cls in selector[^1].Classes)
+                    {
+                        if (!scan.Rules.TryGetValue(cls, out var rules)) scan.Rules[cls] = rules = new();
+                        rules.Add((selector, writes));
+                    }
+                }
+            }
+            s_scans.Add(sheet, scan);
+            return scan;
+        }
+
+        private static Array Items(PropertyInfo of, object owner) => (Array?)of.GetValue(owner) ?? Array.Empty<object>();
+
+        private static Writes WritesOf(object rule)
+        {
+            var writes = default(Writes);
+            foreach (var property in Items(s_properties!, rule))
+            {
+                if (s_name!.GetValue(property) is not string name) continue;
+                writes = writes.And(new Writes(MotionNativeTransitionGuard.LonghandsNamed(name), name == "filter",
+                    name.StartsWith("--", StringComparison.Ordinal)));
+            }
+            return writes;
+        }
+
+        // Null for a selector under a pseudo-class but :root.
+        private static List<Compound>? SelectorOf(object complex)
+        {
+            var selector = new List<Compound>();
+            foreach (var simple in Items(s_selectors!, complex))
+            {
+                var compound = new Compound { OfParent = s_relationship!.GetValue(simple)?.ToString() == "Child" };
+                foreach (var part in Items(s_parts!, simple))
+                {
+                    var value = s_value!.GetValue(part) as string ?? "";
+                    switch (s_type!.GetValue(part)?.ToString())
+                    {
+                        case "Class": compound.Classes.Add(value); break;
+                        case "ID": compound.Names.Add(value); break;
+                        case "Type": compound.Types.Add(value); break;
+                        case "PseudoClass" when value != "root": return null;
+                    }
+                }
+                selector.Add(compound);
+            }
+            return selector.Count > 0 ? selector : null;
+        }
+    }
+}
