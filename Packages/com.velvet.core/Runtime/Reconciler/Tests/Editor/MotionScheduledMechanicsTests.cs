@@ -435,7 +435,7 @@ namespace Velvet.Tests
             scheduler.PlayExit(element, LinearExit(0.6f), onComplete: null);
 
             // Act
-            scheduler.LandNamedProperties(element, new[] { "opacity-50" }, StyleTransitionConfig.None);
+            scheduler.LandNamedProperties(element, Array.Empty<string>(), new[] { "opacity-50" }, StyleTransitionConfig.None);
 
             // Assert — the exit's 600ms, with opacity's 1ms landing entry after it.
             var durations = element.style.transitionDuration.value;
