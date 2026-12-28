@@ -147,8 +147,10 @@ namespace Velvet
 
         // Whether a render at renderLane takes up a state update of updateLane, order being its HookUpdate.Order.
         internal static bool TakesUp(FiberUpdatePriority renderLane, FiberUpdatePriority updateLane, int order)
-            => TakesUp(renderLane, updateLane)
-                || (updateLane == FiberUpdatePriority.Transition && !TransitionsWaitForActions && order <= HiddenLanes.Transitions);
+        {
+            if (updateLane != FiberUpdatePriority.Transition) return TakesUp(renderLane, updateLane);
+            return !TransitionsWaitForActions && (FiberLane.Renders(renderLane, updateLane) || order <= HiddenLanes.Transitions);
+        }
 
         internal static FiberLaneSet RenderedLanes
             => FiberLane.RenderedBy(TakesUpATransition ? FiberUpdatePriority.Transition : RenderLane);
@@ -230,7 +232,8 @@ namespace Velvet
         private static void RetryTheSuspenseHiding(
             ComponentFiber fiber, FiberUpdatePriority priority, SuspendedPrimary onSuspend)
         {
-            if (fiber.HasCommitted && SuspenseHiding(fiber) is { } boundary) RequestSuspenseRetry(boundary, onSuspend, priority);
+            if (!fiber.HasCommitted) return;
+            if (SuspenseHiding(fiber) is { } boundary) RequestSuspenseRetry(boundary, onSuspend, priority);
         }
 
         // The component whose Suspense shows its fallback in place of fiber, null where fiber is on screen or in a fallback.
