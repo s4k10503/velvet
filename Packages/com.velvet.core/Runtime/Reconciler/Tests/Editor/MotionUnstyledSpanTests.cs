@@ -119,6 +119,34 @@ namespace Velvet.Tests
             Assert.That(frames, Is.EqualTo(expected));
         }
 
+        // GREEN_ON_BASE(characterization): the base plays such an enter once. Drop PlayOnceMeasured's look at IsEntering and
+        // this reddens: the enter completes twice.
+        [Test]
+        public void Given_AnEnterOfNoDurationBehindAChildsSlide_When_TheSlideIsMeasured_Then_TheEnterCompletesOnce(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type, [Values] bool inAPresence)
+        {
+            // Arrange
+            var completed = 0;
+            var slide = new Dictionary<string, MotionVariant>
+            {
+                ["from"] = "translate-x-[calc(100%+16px)]", ["to"] = "opacity-100",
+            };
+            var parent = V.Motion(key: "box", variants: s_fade, initial: "from", animate: "to",
+                transition: new StyleTransitionConfig { Type = type, DurationSec = 0f, When = TransitionWhen.AfterChildren },
+                onEnterComplete: () => completed++, children: new VNode[]
+                {
+                    V.Motion(className: "w-[100px]", variants: slide, transition: Spring(TransitionWhen.Together)),
+                });
+            s_render = _ => inAPresence ? V.AnimatePresence(children: new VNode[] { parent }) : parent;
+
+            // Act
+            _mounted = V.Mount(Root, V.Component(AppRender, key: "app"));
+            for (var frame = 0; frame < MaxFrames; frame++) Tick();
+
+            // Assert
+            Assert.That(completed, Is.EqualTo(1));
+        }
+
         private int FramesUntilItMoves(int missing)
         {
             for (var frame = 0; frame < MaxFrames; frame++)

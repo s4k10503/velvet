@@ -3667,6 +3667,8 @@ namespace Velvet
         // Whether the given element is currently exiting.
         public bool IsExiting(VisualElement element) => _pendingExits.ContainsKey(element);
 
+        internal bool IsEntering(VisualElement element) => _pendingEnters.ContainsKey(element);
+
         // Cancels every animation and removes the applied CSS classes and inline styles.
         public void CancelAll()
         {

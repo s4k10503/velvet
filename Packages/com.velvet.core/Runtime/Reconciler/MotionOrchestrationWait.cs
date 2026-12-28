@@ -52,7 +52,8 @@ namespace Velvet
 
         // Plays an enter from start on, which play is given, and again once the commit has laid out what it waits for,
         // where that is only then known and gives another start. fromShown: the second play goes on from the pose the first
-        // still shows, as PlayVariantEnter's; one that does not has the first taken back.
+        // still shows, as PlayVariantEnter's; one that does not has the first taken back. A play that lands at once has
+        // completed by then, and is not played again.
         public static void PlayOnceMeasured(ReconcilerContext context, VisualElement element, OrchestrationStart start,
             Action<OrchestrationStart> play, bool fromShown = false)
         {
@@ -64,6 +65,7 @@ namespace Velvet
             // No zero: an instant spring lands at once there and has nothing to take back.
             var estimatedSec = Math.Max(start.WaitSec, 0.001f - start.SlotSec);
             play(start with { WaitSec = OrchestrationSec.Of(estimatedSec) });
+            if (!context.StyleAnimationScheduler.IsEntering(element)) return;
             var serial = context.CleanupSerial;
             context.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(() =>
             {
