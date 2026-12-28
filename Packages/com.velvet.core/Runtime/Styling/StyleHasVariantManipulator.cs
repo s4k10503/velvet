@@ -109,6 +109,7 @@ namespace Velvet
             target.RegisterCallback<ChangeEvent<bool>>(OnDescendantChange);
             target.RegisterCallback<FocusInEvent>(OnFocusIn);
             target.RegisterCallback<FocusOutEvent>(OnFocusOut);
+            target.RegisterCallback<AttachToPanelEvent>(OnAttached);
 
             // ChangeEvent<bool> fires only on a change, so seed the checked state from a descendant that is
             // already on at attach time (a Toggle mounted with value == true).
@@ -130,6 +131,7 @@ namespace Velvet
             target.UnregisterCallback<ChangeEvent<bool>>(OnDescendantChange);
             target.UnregisterCallback<FocusInEvent>(OnFocusIn);
             target.UnregisterCallback<FocusOutEvent>(OnFocusOut);
+            target.UnregisterCallback<AttachToPanelEvent>(OnAttached);
         }
 
         private void OnDescendantChange(ChangeEvent<bool> evt)
@@ -223,6 +225,15 @@ namespace Velvet
         {
             if (element is INotifyValueChanged<bool> control) into.Add(control);
             CollectControls(element, into);
+        }
+
+        // An element that leaves its panel with the focus inside it is sent no FocusOut.
+        private void OnAttached(AttachToPanelEvent evt)
+        {
+            if (_focus.Length > 0)
+            {
+                RescanFocus();
+            }
         }
 
         private void OnFocusIn(FocusInEvent evt)
