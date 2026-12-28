@@ -32,6 +32,7 @@ namespace Velvet.Tests
         public override void TearDown()
         {
             s_setClass = default;
+            s_setShown = default;
             VelvetTheme.IsDark = false;
             try
             {
@@ -87,6 +88,7 @@ namespace Velvet.Tests
             "padding" => leaf.resolvedStyle.paddingLeft.ToString(),
             "padding-top" => leaf.resolvedStyle.paddingTop.ToString(),
             "radius" => leaf.resolvedStyle.borderBottomLeftRadius.ToString(),
+            "border-colour" => leaf.resolvedStyle.borderLeftColor == Color.red ? "red" : "other",
             "colour" => leaf.resolvedStyle.color == Color.red ? "red" : "inherited",
             _ => throw new ArgumentOutOfRangeException(nameof(property)),
         };
@@ -420,6 +422,415 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Shown(_window.rootVisualElement.Q<VisualElement>("still"), "colour"), Is.EqualTo("red"));
+        }
+
+        private Button MountGestures(string whileFocus = "", string whileHover = "", string whileTap = "")
+        {
+            _mounted = V.Mount(_window.rootVisualElement, V.Button(name: "leaf", className: "border-0",
+                whileFocusClass: whileFocus, whileHoverClass: whileHover, whileTapClass: whileTap));
+            Settle();
+            return _window.rootVisualElement.Q<Button>("leaf");
+        }
+
+        private static void Light(VisualElement leaf, string gesture)
+        {
+            switch (gesture)
+            {
+                case "focus":
+                    leaf.Focus();
+                    break;
+                case "hover":
+                    using (var over = PointerOverEvent.GetPooled())
+                    {
+                        leaf.SimulateEvent(over);
+                    }
+                    break;
+                default:
+                    using (var down = PointerDownEvent.GetPooled())
+                    {
+                        leaf.SimulateEvent(down);
+                    }
+                    break;
+            }
+        }
+
+        [TestCase("focus", "border", "0")]
+        [TestCase("focus", "border-colour", "red")]
+        [TestCase("hover", "border", "0")]
+        [TestCase("tap", "border", "0")]
+        public void Given_ALitGestureClass_When_ASheetGivesItAnotherMeaning_Then_TheElementShowsThatMeaning(
+            string gesture, string property, string expected)
+        {
+            // Arrange
+            var leaf = MountGestures(gesture == "focus" ? "border-2" : "", gesture == "hover" ? "border-2" : "",
+                gesture == "tap" ? "border-2" : "");
+            Light(leaf, gesture);
+            Settle();
+            var lit = Shown(leaf, "border");
+
+            // Act
+            Attach("--color-2: #ff0000;");
+            Settle();
+
+            // Assert
+            Assert.That(lit == "2" ? Shown(leaf, property) : "before: " + lit, Is.EqualTo(expected));
+        }
+
+        // What a focused element shows of property once a sheet gave its border-2 the other meaning and it blurred.
+        private string ShownAfterABlur(string property)
+        {
+            var leaf = MountGestures("border-2");
+            leaf.Focus();
+            Settle();
+            var lit = Shown(leaf, "border");
+            Attach("--color-2: #ff0000;");
+            Settle();
+            leaf.Blur();
+            Settle();
+            return lit == "2" ? Shown(leaf, property) : "before: " + lit;
+        }
+
+        [Test]
+        public void Given_AFocusClassASheetTurnedToAColourWhileLit_When_TheElementBlurs_Then_NoWidthIsLeft()
+        {
+            // Act
+            var shown = ShownAfterABlur("border");
+
+            // Assert
+            Assert.That(shown, Is.EqualTo("0"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base never shows the colour, so it leaves none.
+        [Test]
+        public void Given_AFocusClassASheetTurnedToAColourWhileLit_When_TheElementBlurs_Then_NoColourIsLeft()
+        {
+            // Act
+            var shown = ShownAfterABlur("border-colour");
+
+            // Assert
+            Assert.That(shown, Is.EqualTo("other"));
+        }
+
+        // A focused element whose border-2 read a key until its sheet was removed; null where it did not show the colour.
+        private Button UnthemedWhileLit()
+        {
+            Attach("--color-2: #ff0000;");
+            var leaf = MountGestures("border-2");
+            leaf.Focus();
+            Settle();
+            var lit = Shown(leaf, "border-colour");
+            _window.rootVisualElement.styleSheets.Remove(AssetDatabase.LoadAssetAtPath<StyleSheet>(SheetPath));
+            Settle();
+            return lit == "red" ? leaf : null;
+        }
+
+        [Test]
+        public void Given_ALitFocusClassReadingAKey_When_TheSheetIsRemoved_Then_TheElementShowsTheDefaultMeaning()
+        {
+            // Act
+            var leaf = UnthemedWhileLit();
+
+            // Assert
+            Assert.That(leaf?.resolvedStyle.borderLeftWidth, Is.EqualTo(2f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the colour off with its sheet and never shows the width.
+        [TestCase("border", "0")]
+        [TestCase("border-colour", "other")]
+        public void Given_AFocusClassWhoseSheetWasRemovedWhileLit_When_TheElementBlurs_Then_NothingOfItIsLeft(
+            string property, string expected)
+        {
+            // Arrange
+            var leaf = UnthemedWhileLit();
+
+            // Act
+            leaf?.Blur();
+            Settle();
+
+            // Assert
+            Assert.That(leaf == null ? null : Shown(leaf, property), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Given_ALitHoverClassOnAFieldsInputBox_When_ASheetGivesItAnotherMeaning_Then_TheBoxShowsThatMeaning()
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.TextField(name: "field", whileHoverClass: "p-4"));
+            var box = _window.rootVisualElement.Q(className: "unity-base-field__input");
+            Settle();
+            Light(box, "hover");
+            Settle();
+            var lit = Shown(box, "padding");
+
+            // Act
+            Attach("--spacing: 3px;");
+            Settle();
+
+            // Assert
+            Assert.That(lit == "16" ? Shown(box, "padding") : "before: " + lit, Is.EqualTo("12"));
+        }
+
+        // A sheet that takes a lit shadow's meaning away and gives the element's own classes one.
+        private const string UnderAShadow = "--shadow-*: initial; --text-lg--line-height: 60px; "
+            + "--animate-latetest: kf-latetest 2s linear infinite;";
+
+        // GREEN_ON_BASE(characterization): the text takes the line height on the base too, which taking the shadow off must keep.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_ALitShadow_When_ASheetClearsItAndGivesTheElementsSizeALineHeight_Then_TheTextTakesTheLineHeight(bool blurs)
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.Button(name: "leaf", className: "text-lg", text: "hi",
+                whileFocusClass: "shadow-lg"));
+            var leaf = _window.rootVisualElement.Q<Button>("leaf");
+            leaf.Focus();
+            Settle();
+            var lit = Shown(leaf, "shadow");
+
+            // Act
+            Attach(UnderAShadow);
+            Settle();
+            if (blurs)
+            {
+                leaf.Blur();
+                Settle();
+            }
+
+            // Assert
+            Assert.That(lit == "drawn" ? RenderedTextProbe.Of(leaf) : "before: " + lit, Does.Contain("line-height=60px"));
+        }
+
+        // GREEN_ON_BASE(characterization): the gap stands on the base too, which moving the lit class must keep.
+        [Test]
+        public void Given_AnImportantGapBesideALitHoverClass_When_ASheetGivesThatClassAnotherMeaning_Then_TheGapStands()
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "leaf", className: "flex flex-row !gap-4 gap-2",
+                whileHoverClass: "border-2", children: new VNode?[]
+                {
+                    V.Div(name: "first", className: "w-[10px] h-[10px]"), V.Div(name: "second", className: "w-[10px] h-[10px]"),
+                }));
+            var leaf = _window.rootVisualElement.Q<VisualElement>("leaf");
+            Settle();
+            Light(leaf, "hover");
+            Settle();
+            var lit = Shown(leaf, "border");
+
+            // Act
+            Attach("--color-2: #ff0000;");
+            Settle();
+
+            // Assert
+            var gap = leaf.Q<VisualElement>("second").layout.xMin - leaf.Q<VisualElement>("first").layout.xMax;
+            Assert.That(lit == "2" ? gap : float.NaN, Is.EqualTo(16f));
+        }
+
+        // Whether what light returns plays its animate-latetest once a sheet that clears the shadow it shows declares it;
+        // null where it showed none.
+        private bool? PlaysUnderAShadow(Func<VisualElement> light)
+        {
+            VelvetKeyframes.Register("kf-latetest", new[] { new KeyframeStop(0.5f) { RotateDeg = 10f } });
+            try
+            {
+                var shown = light();
+                var lit = Shown(shown, "shadow");
+                Attach(UnderAShadow);
+                Settle();
+                return lit == "drawn" ? _mounted.Root.Reconciler.Context.AnimationBindings.ContainsKey(shown) : null;
+            }
+            finally
+            {
+                VelvetKeyframes.Unregister("kf-latetest");
+            }
+        }
+
+        [Test]
+        public void Given_AShadowAFocusShows_When_ASheetClearsItAndDeclaresTheElementsAnimation_Then_TheElementPlaysIt()
+        {
+            // Act
+            var plays = PlaysUnderAShadow(() =>
+            {
+                _mounted = V.Mount(_window.rootVisualElement, V.Button(name: "leaf", className: "animate-latetest",
+                    whileFocusClass: "shadow-lg"));
+                var leaf = _window.rootVisualElement.Q<Button>("leaf");
+                leaf.Focus();
+                Settle();
+                return leaf;
+            });
+
+            // Assert
+            Assert.That(plays, Is.EqualTo((bool?)true));
+        }
+
+        // GREEN_ON_BASE(characterization): the element plays it on the base too, which taking the shadow off must keep.
+        [TestCase("dragging")]
+        [TestCase("over")]
+        [TestCase("active")]
+        public void Given_AShadowADragShows_When_ASheetClearsItAndDeclaresTheElementsAnimation_Then_TheElementPlaysIt(string channel)
+        {
+            // Act
+            var plays = PlaysUnderAShadow(() => DragOverTheSlot(channel, "shadow-lg", "animate-latetest"));
+
+            // Assert
+            Assert.That(plays, Is.EqualTo((bool?)true));
+        }
+
+        private static StateUpdater<bool> s_setShown;
+
+        [Component]
+        private static VNode RenderRemovable()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(children: new VNode?[]
+            {
+                shown ? V.Button(key: "leaf", name: "leaf", className: "border-0", whileFocusClass: "border-2") : null,
+            });
+        }
+
+        // GREEN_ON_BASE(characterization): nothing is left on the base either, which moving the lit classes must keep.
+        [Test]
+        public void Given_AGestureLitWhileItsMeaningMoved_When_TheElementUnmountsAndOneIsMountedAgain_Then_NothingOfItIsLeft()
+        {
+            // Arrange
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderRemovable, key: "removable"));
+            _window.rootVisualElement.Q<Button>("leaf").Focus();
+            Settle();
+            var lit = Shown(_window.rootVisualElement.Q<Button>("leaf"), "border");
+            Attach("--color-2: #ff0000;");
+            Settle();
+
+            // Act
+            s_setShown.Invoke(false);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Settle();
+            s_setShown.Invoke(true);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Settle();
+
+            // Assert
+            var leaf = _window.rootVisualElement.Q<Button>("leaf");
+            Assert.That(lit == "2" ? Shown(leaf, "border") + " " + Shown(leaf, "border-colour") : "before: " + lit,
+                Is.EqualTo("0 other"));
+        }
+
+        private static VNode DragScene(string channel, string shows, string own) => V.DndContext(
+            activation: new DragActivation(Distance: 4f), className: "w-[300px] h-[300px]", children: new VNode?[]
+            {
+                V.Draggable("item", key: "item", name: "dragging", whileDraggingClass: channel == "dragging" ? shows : null,
+                    className: "absolute left-[0px] top-[0px] w-[50px] h-[50px] " + own),
+                V.Droppable("slot", key: "slot", name: "slot", whileOverClass: channel == "over" ? shows : null,
+                    whileDragActiveClass: channel == "active" ? shows : null,
+                    className: "absolute left-[150px] top-[0px] w-[100px] h-[100px] " + own),
+            });
+
+        // The element channel shows on, while the drag is over the slot.
+        private VisualElement DragOverTheSlot(string channel, string shows = "border-2", string own = "")
+        {
+            _mounted = V.Mount(_window.rootVisualElement, DragScene(channel, shows, own));
+            Settle();
+            var item = _window.rootVisualElement.Q<VisualElement>("dragging");
+            item.SendPointerDownEvent(new Vector2(10, 10));
+            item.SendPointerMoveEvent(new Vector2(20, 10));
+            item.SendPointerMoveEvent(new Vector2(190, 30));
+            Settle();
+            return channel == "dragging" ? item : _window.rootVisualElement.Q<VisualElement>("slot");
+        }
+
+        [TestCase("dragging")]
+        [TestCase("over")]
+        [TestCase("active")]
+        public void Given_ADragsClass_When_ASheetGivesItAnotherMeaningMidDrag_Then_TheElementShowsThatMeaning(string channel)
+        {
+            // Arrange
+            var shown = DragOverTheSlot(channel);
+            var lit = Shown(shown, "border");
+
+            // Act
+            Attach("--color-2: #ff0000;");
+            Settle();
+
+            // Assert
+            Assert.That(lit == "2" ? Shown(shown, "border") + " " + Shown(shown, "border-colour") : "before: " + lit,
+                Is.EqualTo("0 red"));
+        }
+
+        [TestCase("dragging")]
+        [TestCase("over")]
+        [TestCase("active")]
+        public void Given_ADragsClassReadingAKey_When_TheSheetIsRemovedMidDrag_Then_TheElementShowsTheDefaultMeaning(string channel)
+        {
+            // Arrange
+            Attach("--color-2: #ff0000;");
+            var shown = DragOverTheSlot(channel);
+            var lit = Shown(shown, "border-colour");
+
+            // Act
+            _window.rootVisualElement.styleSheets.Remove(AssetDatabase.LoadAssetAtPath<StyleSheet>(SheetPath));
+            Settle();
+
+            // Assert
+            Assert.That(lit == "red" ? Shown(shown, "border") : "before: " + lit, Is.EqualTo("2"));
+        }
+
+        [TestCase("dragging")]
+        [TestCase("over")]
+        [TestCase("active")]
+        public void Given_ADragsClassASheetTurnedToAColourMidDrag_When_TheDragEnds_Then_NoWidthIsLeft(string channel)
+        {
+            // Arrange
+            var shown = DragOverTheSlot(channel);
+            var lit = Shown(shown, "border");
+            Attach("--color-2: #ff0000;");
+            Settle();
+
+            // Act
+            _window.rootVisualElement.Q<VisualElement>("dragging").SendPointerUpEvent(new Vector2(190, 30));
+            Settle();
+
+            // Assert
+            Assert.That(lit == "2" ? Shown(shown, "border") : "before: " + lit, Is.EqualTo("0"));
+        }
+
+        // An error the engine logs for a value read out of the sheet as it was fails the case.
+        [Test]
+        public void Given_ASheetEditedAgainAfterThePollFoundIt_When_TheStylesRun_Then_TheClassTakesTheLastKeyWithoutAnError()
+        {
+            // Arrange
+            Attach(Neutral);
+            var leaf = Mount("text-center");
+            Settle();
+            Sheet("--color-center: #0000ff;");
+            System.Threading.Thread.Sleep(110);
+            EditorPanelTestHelpers.DriveSchedulerOnce(leaf.panel);
+            ForcePanelUpdate(leaf.panel);
+            Sheet("--color-center: #ff0000;");
+
+            // Act
+            EditorPanelTestHelpers.DriveSchedulerOnce(leaf.panel);
+            Settle();
+
+            // Assert
+            Assert.That(Shown(leaf, "colour"), Is.EqualTo("red"));
+        }
+
+        [Test]
+        public void Given_AMountOffEveryPanel_When_ItsSheetIsEditedBeforeARender_Then_TheRenderReadsTheEdit()
+        {
+            // Arrange
+            var root = new VisualElement();
+            root.styleSheets.Add(Sheet(Neutral));
+            _mounted = V.Mount(root, V.Component(RenderSwitchable, key: "switchable"));
+            var leaf = root.Q<VisualElement>("leaf");
+            var before = leaf.ClassListContains("border-2");
+            Sheet("--color-2: #ff0000;");
+
+            // Act
+            s_setClass.Invoke("border-2 p-6");
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(before ? leaf.ClassListContains("border-2") : (bool?)null, Is.EqualTo((bool?)false));
         }
 
         // GREEN_ON_BASE(characterization): the base decides a class list in the parse step, before it knows the theme.
