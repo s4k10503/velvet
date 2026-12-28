@@ -105,6 +105,7 @@ namespace Velvet
         private Vector2 _delta;
         private DragMovement _activeMovement;
         private string[] _activeDraggingClasses = System.Array.Empty<string>();
+        private bool _showsDragging;
         private string? _overId;
         private DndDroppableBinding? _overBinding;
         private VisualElement? _overElement;
@@ -595,19 +596,57 @@ namespace Velvet
         // source's whileDraggingClass is Framer's whileDrag, a gesture state, so it ranks in the gesture band
         // (StyleLayerPriority.Gesture).
         private void Toggle(VisualElement element, string[] classes, bool on)
-            => StyleVariantPayload.Apply(element, classes, on, ChannelPriority, _ctx, this);
+            => StyleVariantPayload.Apply(element, StyleThemeTokens.Decide(_ctx, classes), on, ChannelPriority, _ctx, this);
 
         private void ToggleDragging(bool on)
         {
-            StyleVariantPayload.Apply(_source, _activeDraggingClasses, on, DraggingPriority, _ctx, this);
+            var classes = StyleThemeTokens.Decide(_ctx, _activeDraggingClasses);
+            _showsDragging = on;
+            StyleVariantPayload.Apply(_source, classes, on, DraggingPriority, _ctx, this);
             if (on)
             {
-                _ctx.StyleAnimationScheduler.YieldToGesture(_source, _activeDraggingClasses);
+                _ctx.StyleAnimationScheduler.YieldToGesture(_source, classes);
             }
             else
             {
-                _ctx.StyleAnimationScheduler.ReturnFromGesture(_source, _activeDraggingClasses);
+                _ctx.StyleAnimationScheduler.ReturnFromGesture(_source, classes);
             }
+        }
+
+        // Brings the classes this session shows from the scope they were put on under to the one the mount reads now.
+        internal void FollowTheme(StyleThemeTokens.Scope before)
+        {
+            using var batch = StyleTransitionBehavior.Batch();
+            if (_showsDragging && Moved(_activeDraggingClasses, before))
+            {
+                StyleThemeTokens.Swap(before, _ctx, _source, ToggleDragging);
+            }
+            foreach (var (element, classes) in _appliedActiveClasses)
+            {
+                Retoggle(element, classes, before);
+            }
+            if (_overElement != null && _appliedOverClasses != null)
+            {
+                Retoggle(_overElement, _appliedOverClasses, before);
+            }
+        }
+
+        private void Retoggle(VisualElement element, string[] classes, StyleThemeTokens.Scope before)
+        {
+            if (Moved(classes, before))
+            {
+                StyleThemeTokens.Swap(before, _ctx, element, on => Toggle(element, classes, on));
+            }
+        }
+
+        private bool Moved(string[] classes, StyleThemeTokens.Scope before)
+        {
+            string[] shown;
+            using (StyleThemeTokens.Under(before, _ctx, _source))
+            {
+                shown = StyleThemeTokens.Decide(classes);
+            }
+            return !StyleThemeClass.SameAcross(shown, StyleThemeTokens.Decide(_ctx, classes), before, _ctx.ThemeScope!);
         }
 
         private static readonly long ChannelPriority = StyleLayerPriority.AfterEveryRule(StyleLayerPriority.Data);
