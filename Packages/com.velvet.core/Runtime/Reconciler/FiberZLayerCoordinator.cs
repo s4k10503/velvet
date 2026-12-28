@@ -543,8 +543,8 @@ namespace Velvet
             // Returning an element to its slot exchanges it with its placeholder by a sort of the live list, which writes
             // recorded behind it, or ops still to apply, would find changed. A settle asked for while a pass records or
             // applies is made where the pass has applied what it recorded (SettlePatched), or once the entry of another
-            // context's pass has ended, from the facts held then. The second is kept out of ctx's queue, which can be
-            // that of a pass parked with its writes still to apply.
+            // context's pass has ended, from the facts held then. The second is kept out of ctx's queue, which
+            // ctx's own passes alone empty.
             if (ChildListWrites.PassIsOpen && ctx.SharedReconcileDepth == 0 && !ctx.Pass.Recording && !ctx.Pass.Applying)
             {
                 FiberExecutionContext.Hold(FiberExecutionContext.Request.Arrange, real, ctx.BatchScheduler, (ctx, real), static held =>
