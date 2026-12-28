@@ -48,8 +48,7 @@ namespace Velvet
         private sealed class Press
         {
             public int Id;
-            public PressKinds Kinds;
-            public readonly List<VisualElement> Chain = new();
+            public readonly Dictionary<VisualElement, PressKinds> Held = new();
             public VisualElement? Captor;
         }
 
@@ -105,9 +104,9 @@ namespace Velvet
             var ended = s_presses[index];
             s_presses.RemoveAt(index);
             ReleaseCaptor(ended);
-            foreach (var element in ended.Chain)
+            foreach (var (element, kinds) in ended.Held)
             {
-                Release(element, ended.Kinds);
+                Release(element, kinds);
             }
         }
 
@@ -116,7 +115,7 @@ namespace Velvet
         {
             foreach (var press in s_presses)
             {
-                press.Chain.Remove(element);
+                press.Held.Remove(element);
             }
         }
 
@@ -139,6 +138,7 @@ namespace Velvet
             root.RegisterCallback(s_onPointerUp, TrickleDown.TrickleDown);
             root.RegisterCallback(s_onPointerCancel, TrickleDown.TrickleDown);
             root.RegisterCallback<PointerCaptureEvent>(OnCaptured, TrickleDown.TrickleDown);
+            root.RegisterCallback<PointerCaptureOutEvent>(OnCaptureLost, TrickleDown.TrickleDown);
             root.RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
             root.RegisterCallback<KeyUpEvent>(OnKeyUp, TrickleDown.TrickleDown);
             return panel;
@@ -191,14 +191,17 @@ namespace Velvet
             EndPress(EnterKey);
         }
 
-        private static void OnPointerDown(PointerDownEvent evt)
+        private static void OnPointerDown(PointerDownEvent evt) => PressOn((VisualElement)evt.target, evt);
+
+        // Moves the pointer's press to target, from whichever panel it was on.
+        public static void PressOn(VisualElement target, PointerDownEvent evt)
         {
             // A browser sends one pointerdown for the first of several buttons held together.
             if (evt.button >= 0 && (evt.pressedButtons & ~(1 << evt.button)) != 0)
             {
                 return;
             }
-            Begin(evt.pointerId, (VisualElement)evt.target, KindsOf(evt));
+            Begin(evt.pointerId, target, KindsOf(evt));
         }
 
         // The primary button, or the first touch, is what Framer Motion's isPrimaryPointer lets start a tap.
@@ -244,6 +247,25 @@ namespace Velvet
             press.Captor = captor;
             captor.RegisterCallback(s_onPointerUp, TrickleDown.TrickleDown);
             captor.RegisterCallback(s_onPointerCancel, TrickleDown.TrickleDown);
+        }
+
+        // The captor's own handler can stop the release ahead of s_onPointerUp.
+        private static void OnCaptureLost(PointerCaptureOutEvent evt)
+        {
+            if (s_presses.Exists(press => press.Id == evt.pointerId) && !IsDown(evt.pointerId))
+            {
+                EndPress(evt.pointerId);
+            }
+        }
+
+        // A capture event does not carry the pressed buttons, which a pointer event reads as it is made.
+        private static bool IsDown(int pointerId)
+        {
+            using var probe = PointerMoveEvent.GetPooled(new Touch
+            {
+                fingerId = pointerId - PointerId.touchPointerIdBase, phase = TouchPhase.Moved,
+            });
+            return probe.pressedButtons != 0;
         }
 
         private static void ReleaseCaptor(Press press)
@@ -306,23 +328,21 @@ namespace Velvet
         private static void Begin(int id, VisualElement target, PressKinds kinds, bool alone = false)
         {
             EndPress(id);
-            var press = new Press { Id = id, Kinds = kinds };
-            if (alone)
+            var press = new Press { Id = id };
+            for (var element = target; element != null; element = alone ? null : element.hierarchy.parent)
             {
-                press.Chain.Add(target);
+                press.Held.Add(element, KindsOn(element, kinds));
             }
-            else
-            {
-                ChainOf(target, press.Chain);
-            }
-            // A disabled element takes no press.
-            press.Chain.RemoveAll(element => !element.enabledInHierarchy);
             s_presses.Add(press);
-            foreach (var element in press.Chain.ToArray())
+            foreach (var (element, held) in new List<KeyValuePair<VisualElement, PressKinds>>(press.Held))
             {
-                Notify(element, kinds, true);
+                Notify(element, held, true);
             }
         }
+
+        // A browser makes a disabled control :active, and sends it no pointer event for a tap to start on.
+        private static PressKinds KindsOn(VisualElement element, PressKinds kinds)
+            => element.enabledInHierarchy ? kinds : kinds & PressKinds.Active;
 
         private static void Notify(VisualElement element, PressKinds kinds, bool on)
         {
@@ -351,21 +371,12 @@ namespace Velvet
             var kinds = PressKinds.None;
             foreach (var press in s_presses)
             {
-                if (press.Chain.Contains(element))
+                if (press.Held.TryGetValue(element, out var held))
                 {
-                    kinds |= press.Kinds;
+                    kinds |= held;
                 }
             }
             return kinds;
-        }
-
-        private static List<VisualElement> ChainOf(VisualElement target, List<VisualElement> chain)
-        {
-            for (var element = target; element != null; element = element.hierarchy.parent)
-            {
-                chain.Add(element);
-            }
-            return chain;
         }
     }
 }

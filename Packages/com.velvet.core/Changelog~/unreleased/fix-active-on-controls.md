@@ -10,4 +10,6 @@
   Motion. They went off when the pointer was dragged off the element. A touch that starts to scroll ends them.
 - `whileTapClass` answers the primary button and the first touch only, and Enter held on the focused element. Space held
   on a focused button or toggle lights its `active:`.
+- A pressed disabled element lights its `active:` and not its `whileTapClass`, as in a browser.
+- A press the main panel hands to a `V.Portal(layer:)` drawn over it lights `active:` on the layer's element.
 - A `group-active:` or `peer-active:` element that mounts while its source is pressed lights at once.

@@ -59,8 +59,8 @@ A press is read as a browser reads it for CSS's `:active`: with any pointer butt
 on each of its ancestors, until the release, wherever that is — dragging off the element does not end it, and a
 touch that starts to scroll a `ScrollView` does. Space held on a focused button or toggle lights that control's
 `active:` alone, and Enter lights none. `whileTapClass` follows Framer Motion instead: the primary button or the
-first touch only, and Enter held on the focused element, but not Space. A control or a handler that stops the
-event keeps no state from lighting.
+first touch only, and Enter held on the focused element, but not Space. A pressed disabled element is `active:`
+and starts no tap. A control or a handler that stops the event keeps no state from lighting.
 
 ```csharp
 // State: a hover background and an active scale, layered over the base utilities.

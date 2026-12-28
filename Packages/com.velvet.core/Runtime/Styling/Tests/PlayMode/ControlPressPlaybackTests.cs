@@ -220,6 +220,60 @@ namespace Velvet.Tests
         }
 
         [UnityTest]
+        [TestCase(TouchPhase.Ended, ExpectedResult = null)]
+        [TestCase(TouchPhase.Canceled, ExpectedResult = null)]
+        public IEnumerator Given_AnElementThatHoldsATouchAndStopsItsRelease_When_TheTouchEnds_Then_NothingStaysLit(
+            TouchPhase phase)
+        {
+            // Arrange
+            yield return Mount(V.Div(name: "holder", className: "active:lit w-[200px] h-[100px]"));
+            var holder = Root.Q("holder");
+            holder.RegisterCallback<PointerDownEvent>(evt => holder.CapturePointer(evt.pointerId));
+            holder.RegisterCallback<PointerUpEvent>(evt => evt.StopImmediatePropagation(), TrickleDown.TrickleDown);
+            holder.RegisterCallback<PointerCancelEvent>(evt => evt.StopImmediatePropagation(), TrickleDown.TrickleDown);
+            SendTouch(TouchPhase.Began, At("holder"));
+            var before = Lit();
+
+            // Act
+            SendTouch(phase, At("holder"));
+
+            // Assert
+            Assert.That(before == "ancestor:active ancestor:tap holder:active" ? Lit() : "not lit before", Is.Empty);
+        }
+
+        // GREEN_ON_BASE(characterization): only a press that ends with its capture could go off early here.
+        [UnityTest]
+        public IEnumerator Given_AnElementThatHoldsAPress_When_ItLetsThePointerGoBeforeTheRelease_Then_EverythingStaysLit()
+        {
+            // Arrange
+            yield return Mount(V.Div(name: "holder", className: "active:lit w-[200px] h-[100px]"));
+            var holder = Root.Q("holder");
+            holder.RegisterCallback<PointerDownEvent>(evt => holder.CapturePointer(evt.pointerId));
+            holder.RegisterCallback<PointerMoveEvent>(evt => holder.ReleasePointer(evt.pointerId));
+            Send(EventType.MouseDown, At("holder"), 0);
+
+            // Act
+            Send(EventType.MouseDrag, At("holder"), 0);
+
+            // Assert
+            Assert.That(Lit(), Is.EqualTo("ancestor:active ancestor:tap holder:active"));
+        }
+
+        [UnityTest]
+        public IEnumerator Given_ADisabledButton_When_ItIsPressed_Then_ItIsActiveAndNotTapped()
+        {
+            // Arrange
+            yield return Mount(V.Button(name: "button", className: "active:lit w-[200px] h-[100px]",
+                whileTapClass: "tapped", text: "Save", enabled: false));
+
+            // Act
+            Send(EventType.MouseDown, At("button"), 0);
+
+            // Assert
+            Assert.That(Lit(), Is.EqualTo("ancestor:active ancestor:tap button:active"));
+        }
+
+        [UnityTest]
         [TestCase("toggle", ExpectedResult = null)]
         [TestCase("slider", ExpectedResult = null)]
         [TestCase("field", ExpectedResult = null)]
