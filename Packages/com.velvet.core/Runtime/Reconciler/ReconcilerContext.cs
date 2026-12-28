@@ -3836,8 +3836,8 @@ namespace Velvet
         // PresenceAnchorMotion's stagger slot, and when the expansion plays its enter: in that slot, or where the create path
         // finds that the Motion waits for its children (TransitionWhen.AfterChildren), once their plays end. Same
         // set/restore discipline.
-        internal OrchestrationSec PresenceAnchorEnterDelaySec;
-        internal PresencePlayStart PresenceAnchorEnterStart;
+        internal float PresenceAnchorEnterDelaySec;
+        internal OrchestrationStart PresenceAnchorEnterStart;
 
         // The keyed child being emitted now and whether it is present: what a presence expanding inside that
         // child's subtree reads as its nearest enclosing presence. Same set/restore discipline as
@@ -3872,16 +3872,7 @@ namespace Velvet
         // One descendant Motion's exit: the element, the config PlayExit was handed, and whether that config's
         // from classes are the resting pose a cancel returns to.
         internal readonly record struct PresenceDescendantExit(
-            VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, PresencePlayStart Start = default);
-
-        // When a presence child's enter, or an exit, starts, given the slot its Motion claimed and the part of that slot a wait above makes up.
-        // WaitSec is the part of Sec a wait makes up (MotionOrchestrationFrame.WaitSec): the claim's, and an
-        // AfterChildren exit's for the exits below it.
-        internal readonly record struct PresencePlayStart(
-            OrchestrationSec Sec, OrchestrationSec ClaimSec, OrchestrationSec ClaimWaitSec)
-        {
-            internal float WaitSec => MotionOrchestrationWait.PartWaited(Sec, ClaimSec, ClaimWaitSec);
-        }
+            VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, OrchestrationStart Start = default);
 
         // Counts one exiting presence child's exits down and settles when the last has completed or left the
         // tree. A re-entry cancels the exits still playing and drops the wait from

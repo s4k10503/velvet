@@ -43,12 +43,10 @@ namespace Velvet
             internal Action? OnComplete { get; init; }
             internal Action? OnSwap { get; init; }
             internal float DelaySec { get; init; }
-            internal float AdditionalDelaySec { get; init; }
-            // The part of AdditionalDelaySec a BeforeChildren or AfterChildren wait makes up, which Framer sequences
-            // ahead of a play rather than handing it as the delay a value's own transition replaces.
+            // OrchestrationStart's two parts. An entry's own delay counts from the end of the wait, in place of the slot.
             internal float WaitSec { get; init; }
-            // The rest: delayChildren and the stagger, from which an entry's own delay counts.
-            internal float OrchestrationSec => AdditionalDelaySec - WaitSec;
+            internal float OrchestrationSec { get; init; }
+            internal float AdditionalDelaySec => WaitSec + OrchestrationSec;
             // Selects both the exit-shaped self-cancel and which bookkeeping map the play registers into — a
             // separate map field would only ever repeat that same choice.
             internal bool IsExit { get; init; }
@@ -197,7 +195,7 @@ namespace Velvet
                 RestingClasses = null,
                 OnComplete = onComplete,
                 DelaySec = config.DelaySec,
-                AdditionalDelaySec = additionalDelaySec,
+                OrchestrationSec = additionalDelaySec,
                 IsExit = false,
                 FromShown = fromShown,
                 Shown = shown,
@@ -226,7 +224,7 @@ namespace Velvet
         // pose's — where the caller knows it (see CancelSwapAhead); the to classes stand in for it elsewhere.
         // playback: the MotionPlayback the play runs on. A Tween handed one is driven (RunsDriven), as one that
         // repeats is, so UI Toolkit's own transition never meets it.
-        // waitSec: the part of additionalDelaySec a BeforeChildren or AfterChildren wait makes up (VariantPlay.WaitSec).
+        // additionalDelaySec, waitSec: the slot and the wait of the play's OrchestrationStart.
         public void PlayVariantEnter(VisualElement? element, string[]? fromClasses, string[]? toClasses,
             StyleTransitionConfig config, Action? onComplete = null, float additionalDelaySec = 0f,
             Action? onSwap = null, string[]? appliedClasses = null, MotionPlayback? playback = null, float waitSec = 0f,
@@ -235,7 +233,7 @@ namespace Velvet
             // A spring landing at once plays as the zero-duration tween its DurationSec already is. An instant one
             // with a delay still to wait plays as a spring that ends where it starts moving. Neither repeats
             // (PlayedRepeat).
-            var landsAtOnce = config.SpringLandsAtOnceAfter(additionalDelaySec);
+            var landsAtOnce = config.SpringLandsAtOnceAfter(waitSec + additionalDelaySec);
             PlayVariantEnter(element, fromClasses, toClasses, config.DurationSec, config.Easing, config.DelaySec,
                 onComplete, additionalDelaySec, config.PropertyOverrides,
                 landsAtOnce ? TransitionType.Tween : config.Type, config.Stiffness, config.Damping, config.Mass,
@@ -311,7 +309,7 @@ namespace Velvet
                 OnComplete = onComplete,
                 OnSwap = onSwap,
                 DelaySec = delaySec,
-                AdditionalDelaySec = additionalDelaySec,
+                OrchestrationSec = additionalDelaySec,
                 WaitSec = waitSec,
                 IsExit = false,
                 Playback = playback,
@@ -822,7 +820,7 @@ namespace Velvet
                 OnComplete = onComplete,
                 OnSwap = onSwap,
                 DelaySec = config.DelaySec,
-                AdditionalDelaySec = additionalDelaySec,
+                OrchestrationSec = additionalDelaySec,
                 WaitSec = waitSec,
                 IsExit = true,
                 Repeat = config.PlayedRepeat,
@@ -838,7 +836,7 @@ namespace Velvet
             };
 
             // A spring landing at once takes the zero-duration path below.
-            if (config.Type == TransitionType.Spring && !config.SpringLandsAtOnceAfter(additionalDelaySec))
+            if (config.Type == TransitionType.Spring && !config.SpringLandsAtOnceAfter(play.AdditionalDelaySec))
             {
                 // Deferred to attach when off-panel: a presence exit can start while its subtree is transiently
                 // detached by a keyed reorder (see the tween exit's own ScheduleOnHost below) and this exit must

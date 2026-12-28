@@ -1463,7 +1463,7 @@ namespace Velvet.Tests
                 },
             };
             _scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, config,
-                additionalDelaySec: 0.6f, waitSec: 0.6f);
+                waitSec: 0.6f);
             HeldTicks(10);
 
             // Act

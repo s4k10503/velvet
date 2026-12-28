@@ -10,15 +10,8 @@ namespace Velvet
     {
         // Seconds from render-commit time at which a Motion's own play starts. One handed an AfterChildren frame of
         // its own starts when the plays below it have ended, and never before the slot it claimed.
-        public static OrchestrationSec PlayStartSec(MotionOrchestrationFrame? ownFrame, OrchestrationSec claimedDelaySec)
-            => ownFrame is { WaitsForChildren: true }
-                ? OrchestrationSec.Later(claimedDelaySec, ownFrame.ChildrenEndSec)
-                : claimedDelaySec;
-
-        // The part of a play's start that waits make up: those behind the slot it claimed, and its own for its children. All
-        // of a start that never comes.
-        public static float PartWaited(float startSec, float claimedSec, float claimedWaitSec)
-            => float.IsPositiveInfinity(startSec) ? startSec : claimedWaitSec + startSec - claimedSec;
+        public static OrchestrationStart PlayStart(MotionOrchestrationFrame? ownFrame, OrchestrationStart claimed)
+            => ownFrame is { WaitsForChildren: true } ? claimed.NotBefore(ownFrame.ChildrenEndSec) : claimed;
 
         // How long a play on element holds back what waits for it (MotionPlaySpan.HeldBy). One that reads what no style pass
         // or layout has given element yet is measured where the number is read: ahead of the pass's ops, since a render
@@ -41,13 +34,13 @@ namespace Velvet
             var measured = false;
             if (element.panel != null)
             {
-                ChildListWrites.BeforeTheOps(() => Measure());
+                ChildListWrites.BeforeTheOps(() => Measure(measures: true));
             }
             return OrchestrationSec.Late(Measure);
 
-            double Measure()
+            double Measure(bool measures)
             {
-                if (!measured && FiberLayoutReflow.TryLayOut(element))
+                if (measures && !measured && FiberLayoutReflow.TryLayOut(element))
                 {
                     measured = true;
                     heldSec = MotionPlaySpan.HeldBy(transition, fromClasses, toClasses,
@@ -57,28 +50,28 @@ namespace Velvet
             }
         }
 
-        // Plays an enter that starts startSec on, which play is given, and again once the commit has laid out what it waits
-        // for, where that is only then known and gives another start.
-        public static void PlayOnceMeasured(ReconcilerContext context, VisualElement element, OrchestrationSec startSec,
-            Action<OrchestrationSec> play)
+        // Plays an enter from start on, which play is given, and again once the commit has laid out what it waits for,
+        // where that is only then known and gives another start. fromShown: the second play goes on from the pose the first
+        // still shows, as PlayVariantEnter's; one that does not has the first taken back.
+        public static void PlayOnceMeasured(ReconcilerContext context, VisualElement element, OrchestrationStart start,
+            Action<OrchestrationStart> play, bool fromShown = false)
         {
-            if (startSec.IsKnown)
+            if (start.WaitSec.IsKnown)
             {
-                play(startSec);
+                play(start);
                 return;
             }
             // No zero: an instant spring lands at once there and has nothing to take back.
-            var startedSec = Math.Max((float)startSec, 0.001f);
-            play(OrchestrationSec.Of(startedSec));
+            var estimatedSec = Math.Max(start.WaitSec, 0.001f - start.SlotSec);
+            play(start with { WaitSec = OrchestrationSec.Of(estimatedSec) });
             var serial = context.CleanupSerial;
             context.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(() =>
             {
-                if (context.CleanedSince(element, serial) || (float)startSec == startedSec)
-                {
-                    return;
-                }
-                context.StyleAnimationScheduler.TakeBackEnter(element);
-                play(OrchestrationSec.Of(startSec.Read()));
+                if (context.CleanedSince(element, serial)) return;
+                var measuredSec = start.WaitSec.Read();
+                if ((float)measuredSec == estimatedSec) return;
+                if (!fromShown) context.StyleAnimationScheduler.TakeBackEnter(element);
+                play(start with { WaitSec = OrchestrationSec.Of(measuredSec) });
             }, null, null));
         }
 

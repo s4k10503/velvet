@@ -2245,6 +2245,88 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.position, Is.EqualTo(Position.Relative));
         }
 
+        [Test]
+        public void Given_AValueWithItsOwnDelay_When_ThePlayItWaitsForNeverEnds_Then_ThePlayDoesNotStart(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            s_poses = Poses("opacity-0", "opacity-100", "");
+            s_other = new StyleTransitionConfig
+            {
+                DurationSec = 0.5f, When = TransitionWhen.BeforeChildren, Repeat = float.PositiveInfinity,
+            };
+            s_transition = new StyleTransitionConfig
+            {
+                Type = type, DurationSec = 0.5f, When = TransitionWhen.BeforeChildren,
+                PropertyOverrides = new[] { new StylePropertyTransition("opacity", durationSec: 0.5f, delaySec: 0.1f) },
+            };
+            Mount(BehindAnother);
+            ForcePanelUpdate(Panel);
+
+            // Act
+            Frame(900);
+            Frame(900);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(0f).Within(0.001f));
+        }
+
+        // b takes its label, behind the slide of a child that mounts with it.
+        [Component(Compiler = false)]
+        private static VNode BehindANewChild()
+        {
+            var (label, setLabel) = Hooks.UseState("hidden");
+            s_setLabel = setLabel;
+            var slide = new Dictionary<string, MotionVariant>
+            {
+                ["hidden"] = "translate-x-[calc(100%+16px)]", ["visible"] = "translate-x-0",
+            };
+            return V.Motion(name: "b", variants: s_poses, initial: "hidden", animate: label, transition: s_transition,
+                children: label == "hidden" ? Array.Empty<VNode>() : new VNode[]
+                {
+                    V.Motion(name: "new", className: "w-[100px]", variants: slide,
+                        transition: new StyleTransitionConfig
+                        {
+                            Type = TransitionType.Bezier, DurationSec = 0.5f, BezierX2 = 1f, BezierY2 = 1f,
+                        }),
+                });
+        }
+
+        private float OpacityBehindANewChild(params long[] frames)
+        {
+            s_poses = Poses("opacity-0", "opacity-100", "");
+            s_transition = new StyleTransitionConfig
+            {
+                DurationSec = 1f, Easing = EasingMode.Linear, When = TransitionWhen.AfterChildren,
+            };
+            MountAtRest(BehindANewChild);
+            SetLabel("visible");
+            foreach (var ms in frames) Frame(ms);
+            return Second.resolvedStyle.opacity;
+        }
+
+        // GREEN_ON_BASE(characterization): the base waits for no slide. Have OrchestrationSec's conversion to float measure and
+        // this reddens: the parent is styled at its new pose ahead of its play, and fades from there.
+        [Test]
+        public void Given_AParentBehindAChildThatMountsWithItsLabel_When_ItTakesTheLabel_Then_ItIsNotShownAtItsNewPose()
+        {
+            // Act
+            var opacity = OpacityBehindANewChild(FrameMs);
+
+            // Assert
+            Assert.That(opacity, Is.EqualTo(0f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AParentBehindAChildThatMountsWithItsLabel_When_TheChildsSlideHasEnded_Then_TheParentStarts()
+        {
+            // Act
+            var opacity = OpacityBehindANewChild(300, 200, 500);
+
+            // Assert
+            Assert.That(opacity, Is.EqualTo(0.5f).Within(0.05f));
+        }
+
         // The child, ms into a play from a distance in pixels to a share of a size that doubles as the play starts.
         private VisualElement Resized(Play play, TransitionType type, string own, string from, string to, Action<VisualElement> resize)
         {
@@ -2402,6 +2484,26 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(element.resolvedStyle.justifyContent, Is.EqualTo(Justify.FlexEnd));
+        }
+
+        [Test]
+        public void Given_AnOwnClassInPlace_When_APlayToAPoseThatOverridesItSetsAKeywordInItsDelay_Then_TheClassStillApplies()
+        {
+            // Arrange
+            (s_staggerSec, s_className, s_poses) = (0f, "w-[100px] origin-right", Poses("origin-right", "", ""));
+            s_poses["visible"] = new MotionVariant("origin-left absolute", Exit(TransitionType.Spring, delaySec: 0.5f));
+            s_poses["third"] = new MotionVariant("opacity-50", Exit(TransitionType.Spring));
+            MountAtRest(Toggler);
+            SetLabel("third");
+            Frame(2000);
+            Frame(2000);
+
+            // Act
+            SetLabel("visible");
+            Frame(200);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.transformOrigin.x, Is.EqualTo(100f).Within(0.01f));
         }
 
         private static IDisposable DarkScope()
