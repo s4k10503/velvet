@@ -191,6 +191,10 @@ namespace Velvet
         // A bang with no class behind it, which StyleVariantPayload.Apply passes over.
         private const string NoPayload = "!";
 
+        // Whether written is next and each of its classes means the same in both scopes.
+        internal static bool SameAcross(string[] written, string[] next, StyleThemeTokens.Scope a, StyleThemeTokens.Scope z)
+            => written.Length == next.Length && ReferenceEquals(KeptAcross(written, next, a, z), written);
+
         private static bool ReadsAlike(string token, StyleThemeTokens.Scope a, StyleThemeTokens.Scope z)
         {
             if (!MayBeFamilyShapedAsWritten(token))

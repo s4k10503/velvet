@@ -115,9 +115,9 @@ namespace Velvet.TestUtilities
         /// <summary>Throws where the journal holds no entry in a family the case names, so an act that changed nothing reads red.</summary>
         internal static void RequireRecorded(FiberPassJournal journal, JournalFamilies expect)
         {
-            RequireFamily(journal, expect, JournalFamilies.Slots, "_slots");
-            RequireFamily(journal, expect, JournalFamilies.Trees, "_trees");
-            RequireFamily(journal, expect, JournalFamilies.Boundary, "_boundaries");
+            RequireFamily(journal, expect, JournalFamilies.Slots, "Slots");
+            RequireFamily(journal, expect, JournalFamilies.Trees, "Trees");
+            RequireFamily(journal, expect, JournalFamilies.Boundary, "Boundaries");
         }
 
         private static void RequireFamily(FiberPassJournal journal, JournalFamilies expect, JournalFamilies family, string table)
@@ -129,14 +129,18 @@ namespace Velvet.TestUtilities
         }
 
         private static IDictionary Table(FiberPassJournal journal, string name)
-            => (IDictionary)(typeof(FiberPassJournal).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)
-                ?.GetValue(journal) ?? throw new MissingFieldException(typeof(FiberPassJournal).FullName, name));
+        {
+            var writes = typeof(FiberPassJournal).GetField("_writes", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.GetValue(journal) ?? throw new MissingFieldException(typeof(FiberPassJournal).FullName, "_writes");
+            return (IDictionary)(writes.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.GetValue(writes) ?? throw new MissingFieldException(writes.GetType().FullName, name));
+        }
 
         /// <summary>One write per journaled entry that puts back what the entry holds now.</summary>
         internal static List<Action> CaptureRedo(FiberPassJournal journal)
         {
             var redo = new List<Action>();
-            foreach (DictionaryEntry entry in Table(journal, "_slots"))
+            foreach (DictionaryEntry entry in Table(journal, "Slots"))
             {
                 var fiber = (ComponentFiber)entry.Key;
                 var (start, count) = (fiber.MountSlotStart, fiber.MountSlotCount);
@@ -146,19 +150,19 @@ namespace Velvet.TestUtilities
                     fiber.MountSlotCount = count;
                 });
             }
-            foreach (DictionaryEntry entry in Table(journal, "_shiftedRows"))
+            foreach (DictionaryEntry entry in Table(journal, "ShiftedRows"))
             {
                 var tenancy = (InlineTenancy)entry.Key;
                 var shifted = tenancy.ShiftedRows;
                 redo.Add(() => tenancy.ShiftedRows = shifted);
             }
-            foreach (DictionaryEntry entry in Table(journal, "_boundaries"))
+            foreach (DictionaryEntry entry in Table(journal, "Boundaries"))
             {
                 var fiber = (ComponentFiber)entry.Key;
                 var state = FiberBoundaryState.Of(fiber);
                 redo.Add(() => state.WriteTo(fiber));
             }
-            foreach (DictionaryEntry entry in Table(journal, "_trees"))
+            foreach (DictionaryEntry entry in Table(journal, "Trees"))
             {
                 var fiber = (ComponentFiber)entry.Key;
                 var (previous, pendingOld, owning) = (fiber.PreviousTree, fiber.PendingOldTree, fiber.OwningPortalPlaceholder);

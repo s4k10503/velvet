@@ -673,13 +673,12 @@ namespace Velvet
         {
             var ancestor = walk.Ancestor;
             var suspenseKey = FiberKeying.SuspenseKey(position.Scope, suspense.Key, nodeIndex);
-            var wasFallback = ancestor.Reconciler != null
-                && ancestor.Reconciler.Context.IsSuspenseFallbackShownOnSpine(
-                    ancestor, walk.Container, walk.PortalScope, FiberKeying.SuspenseAt(position, suspense.Key, nodeIndex),
-                    suspense);
+            var fallback = ancestor.Reconciler?.Context.SuspenseFallbackShownOnSpine(
+                ancestor, walk.Container, walk.PortalScope, FiberKeying.SuspenseAt(position, suspense.Key, nodeIndex),
+                suspense);
             // A primary its boundary had committed stays behind the fallback, hidden with its fibers
             // (GeneralPathReconciler.ExpandSuspenseInline), so a fiber the fallback does not hold is looked for there.
-            if (wasFallback && suspense.Fallback != null
+            if (fallback != null && suspense.Fallback != null
                 && PushEnclosingProviders(
                     new[] { suspense.Fallback },
                     FiberKeying.SuspenseSubtree(position, suspenseKey, suspense.Key, nodeIndex, isFallback: true),
@@ -687,9 +686,9 @@ namespace Velvet
             {
                 return true;
             }
-            if (suspense.Children is not { Length: > 0 }) return false;
+            if ((fallback?.Primary ?? suspense.Children) is not { Length: > 0 } children) return false;
             return PushEnclosingProviders(
-                suspense.Children,
+                children,
                 FiberKeying.SuspenseSubtree(position, suspenseKey, suspense.Key, nodeIndex, isFallback: false),
                 in walk);
         }

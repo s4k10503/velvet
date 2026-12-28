@@ -3,9 +3,8 @@ using System.Collections.Generic;
 
 namespace Velvet
 {
-    // One fiber's render under a Suspense primary that retains what it had committed. Its hook state is committed
-    // only if the Suspense shows the primary, so the two counts are the lengths of the fiber's pending-effect lists
-    // before the render, which a render the Suspense discards is cut back to.
+    // One fiber's render whose hook state is committed only if the pass keeps it (FiberPassJournal). The two counts are
+    // the lengths of the fiber's pending-effect lists before the render, which one given up is cut back to.
     internal readonly record struct SuspenseRender(
         ComponentFiber Fiber, int InsertionBefore, int PassiveBefore, bool Transition);
 
@@ -16,20 +15,11 @@ namespace Velvet
     // handles after subtree commit).
     internal static class FiberHookCommit
     {
-        // The settle of a render the Suspense shows.
+        // The settle of a render the pass keeps.
         internal static void CommitSuspenseRender(SuspenseRender render)
         {
             FiberBeginWork.CommitSettledEffects(render.Fiber);
             DetachedHost.SettleCapturesOf(render.Fiber, kept: true);
-        }
-
-        // A render the Suspense does not show queues no effect and promotes no deps, so the next render compares
-        // against what was last committed, and that next render is owed. The fiber is marked dirty with no lane
-        // queued, so no flush renders it on its own and the walk that reveals the primary does.
-        internal static void DiscardSuspenseRender(SuspenseRender render)
-        {
-            DiscardRenderedWork(render);
-            render.Fiber.IsDirty = true;
         }
 
         // The effects a render queued, cut back to the lengths they had before it.

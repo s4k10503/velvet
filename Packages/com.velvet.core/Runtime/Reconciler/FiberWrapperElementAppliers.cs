@@ -154,6 +154,8 @@ namespace Velvet
         internal void ApplyGestureManipulator(VisualElement element, string? whileHoverClass, string? whileTapClass, string? whileFocusClass)
             => _gesture.ApplyGestureManipulator(element, whileHoverClass, whileTapClass, whileFocusClass);
 
+        internal void FollowThemeOfGestures(StyleThemeTokens.Scope before) => _gesture.FollowTheme(before);
+
         #region Element bindings (SceneView / Particles)
 
         // Binds / re-binds / releases a SceneView element's camera-output machinery — the mount paths
