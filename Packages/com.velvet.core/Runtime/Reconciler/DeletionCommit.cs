@@ -56,6 +56,9 @@ namespace Velvet
         private bool _deferred;
         private bool _queued;
         private bool _executed;
+        // How many of _cleanups have been cleaned up, and the first exception that threw.
+        private int _cleaned;
+        private System.Runtime.ExceptionServices.ExceptionDispatchInfo? _failedRow;
         private bool _walkOver;
         private bool _recorded;
         private bool _inPool;
@@ -256,9 +259,9 @@ namespace Velvet
             else if (_executed && !_recorded) End();
         }
 
-        // What the recorded writes up to this one made room for: the plan's take-downs, the cleanup of each registered
-        // row, then the fibers' disposal, which waits for DrainDeferredDisposals where this runs while the writes
-        // apply. A throw out of the take-downs or a row's cleanup leaves what follows to run, and the first exception
+        // What the recorded writes up to this one made room for: the plan's take-downs, with the cleanup of each registered
+        // row as they leave it (Leave), then the disposal of the fibers those cleanups did not reach, which waits for
+        // DrainDeferredDisposals where this runs while the writes apply. A throw out of the take-downs or a row's cleanup leaves what follows to run, and the first exception
         // is rethrown after them. An error a cleanup throws is captured for its boundary (CommitErrors.Capture), as one
         // thrown in the layout commit is, which TeardownDepth selects.
         internal void Teardown()
@@ -287,21 +290,8 @@ namespace Velvet
                 {
                     first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                 }
-                foreach (var (_, element, poolable, discardedRoot, owner) in _cleanups)
-                {
-                    try
-                    {
-                        // The owner of what this cleanup removes: the removals it records, as a V.VirtualList inside the
-                        // row clears its rows, and a relocated element it retires, which leaves after the pass
-                        // (FiberElementCleaner.ReleaseRetiredZLayerReals).
-                        using var removing = new ChildListWrites.RemovalOwnerScope(owner);
-                        _cleaner.CleanupRemovedRow(element, poolable, discardedRoot, _deletion);
-                    }
-                    catch (System.Exception exception)
-                    {
-                        first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
-                    }
-                }
+                // The rows an exception out of a take-down left the plan short of.
+                while (_cleaned < _cleanups.Count) CleanUpTheNextRow(observed: false);
                 if (_releasedPortal != null)
                 {
                     try
@@ -313,11 +303,7 @@ namespace Velvet
                         first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
                     }
                 }
-                foreach (var (_, element, _, _, _) in _cleanups) ChildListWrites.TornDown(element);
-                foreach (var portal in _portalRows.Values)
-                {
-                    foreach (var row in portal.Rows) ChildListWrites.TornDown(row);
-                }
+                first ??= _failedRow;
                 // The fibers the rows' cleanups did not reach are disposed too, orphans first, since a hidden fiber nothing
                 // disposes is registered nowhere and leaks its subscriptions.
                 DisposeAll(_fibers, ref first);
@@ -328,6 +314,51 @@ namespace Velvet
                 if (_walkOver) End();
             }
             first?.Throw();
+        }
+
+        // React removes a deleted host child once it has taken down what is in it, ahead of the next one's cleanups. The
+        // plan leaves the rows in the order they were registered, passing over one that was not.
+        protected override void Leave(VisualElement row, VisualElement? portal, bool observed)
+        {
+            if (!_deferred) return;
+            if (portal != null) CleanUpPortalRow(portal, row, observed);
+            else if (_cleaned < _cleanups.Count && ReferenceEquals(_cleanups[_cleaned].Element, row)) CleanUpTheNextRow(observed);
+        }
+
+        private void CleanUpTheNextRow(bool observed)
+        {
+            var (_, element, poolable, discardedRoot, owner) = _cleanups[_cleaned++];
+            CleanUp(element, poolable, discardedRoot, owner, observed);
+        }
+
+        private void CleanUpPortalRow(VisualElement placeholder, VisualElement row, bool observed)
+        {
+            if (!_portalRows.TryGetValue(placeholder, out var portal) || !_deletion.CleanedRows.Add(row)) return;
+            CleanUp(row, _deletion.PoolableOf(row) ?? _cleaner.PoolableOccupantOf(row), discardedRoot: null, portal.Owner, observed);
+        }
+
+        private void CleanUp(VisualElement row, VisualElement poolable, VisualElement? discardedRoot, ComponentFiber? owner,
+            bool observed)
+        {
+            // The owner of what this cleanup removes: the removals it records, as a V.VirtualList inside the row clears its
+            // rows, and a relocated element it retires.
+            using var removing = new ChildListWrites.RemovalOwnerScope(owner);
+            try
+            {
+                _cleaner.CleanupRemovedRow(row, poolable, discardedRoot, _deletion);
+            }
+            catch (System.Exception exception)
+            {
+                _failedRow ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+            }
+            try
+            {
+                _cleaner.TakeOutTornDown(row, observed);
+            }
+            catch (System.Exception exception)
+            {
+                _failedRow ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+            }
         }
 
         private void DisposeAll(List<ComponentFiber> fibers, ref System.Runtime.ExceptionServices.ExceptionDispatchInfo? first)
@@ -389,6 +420,7 @@ namespace Velvet
                 }
                 if (walksRows) VisitRow(row);
                 else TakeDownStartingAt(row);
+                Steps.Add(new Step { Left = row });
             }
             for (; next < _orphanRows.Count; next++) TakeDownStartingAt(_orphanRows[next].Start);
             TakeDownTheRest();
@@ -646,6 +678,8 @@ namespace Velvet
             ClearAndTrim(_collected);
             _fibers.Clear();
             _cleanups.Clear();
+            _cleaned = 0;
+            _failedRow = null;
             // MUTANT_SURVIVES(equivalent): Run assigns the flag before anything reads it.
             _deferred = false;
             _queued = false;

@@ -28,6 +28,7 @@ namespace Velvet
             Reconcile,
             Mount,
             Unmount,
+            Arrange,
         }
 
         private readonly struct Held

@@ -346,17 +346,14 @@ namespace Velvet
             pending.Clear();
         }
 
-        // React places each child of a Portal at its own turn. Moves the staged rows up to the end of the component's,
-        // for the effects that run from its turn on (ChildListWrites.EndTurn). What a target's host throws is left to
-        // PlacePortalMounts, which reports it.
-        internal void PlaceAtTheTurnOf(ComponentFiber fiber)
+        // React places each child of a Portal at its own turn. Moves the staged rows ahead of the staged slot end, for what runs
+        // behind them (TurnPlacements). What a target's host throws is left to PlacePortalMounts, which reports it.
+        internal void PlaceStagedAheadOf(PortalStaging staging, int end)
         {
-            if (fiber.MountPoint is not PortalStaging staging || fiber.MountSlotCount < 0) return;
-            if (!ReadyToPlace(staging)) return;
-            MoveStaged(staging, fiber.MountSlotStart + fiber.MountSlotCount, _ctx.Pass);
+            if (end > staging.Placed && ReadyToPlace(staging)) MoveStaged(staging, end, _ctx.Pass);
         }
 
-        // As PlaceAtTheTurnOf, for the rest of the Portal's children, where its walk ended.
+        // As PlaceStagedAheadOf, for the rest of the Portal's children, where its walk ended.
         internal void PlaceAtTheEndOf(VisualElement placeholder)
         {
             if (StagingOf(placeholder) is { } staging && ReadyToPlace(staging)) FinishStaged(placeholder, staging, _ctx.Pass);
