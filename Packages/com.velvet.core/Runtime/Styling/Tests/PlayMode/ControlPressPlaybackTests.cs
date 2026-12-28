@@ -38,12 +38,14 @@ namespace Velvet.Tests
             yield return null;
         }
 
-        // The engine keeps the pressed buttons across panels, so a press left held would join the next case's.
+        // The pressed buttons and the held keys outlast the panel, so a press left held would join the next case's.
         [UnityTearDown]
         public IEnumerator UnityTearDown()
         {
             Send(EventType.MouseUp, Vector2.zero, 0);
             Send(EventType.MouseUp, Vector2.zero, 1);
+            SendKey(false, KeyCode.Space);
+            SendKey(false, KeyCode.Return);
             _mounted?.Dispose();
             _mounted = null;
             if (_panelGo != null) Object.Destroy(_panelGo);
@@ -290,6 +292,24 @@ namespace Velvet.Tests
         }
 
         [UnityTest]
+        public IEnumerator Given_AButtonUnmountedWithEnterHeld_When_EnterGoesDownOnAnotherElement_Then_TheTapLights()
+        {
+            // Arrange
+            yield return MountButton();
+            Root.Q("button").Focus();
+            SendKey(true, KeyCode.Return);
+            _mounted.Dispose();
+            yield return Mount(V.Div(name: "card", className: "w-[200px] h-[100px]", whileTapClass: "tapped"));
+            Root.Q("card").Focus();
+
+            // Act
+            SendKey(true, KeyCode.Return);
+
+            // Assert
+            Assert.That(Lit(), Is.EqualTo("ancestor:tap card:tap"));
+        }
+
+        [UnityTest]
         [TestCase("toggle", ExpectedResult = null)]
         [TestCase("slider", ExpectedResult = null)]
         [TestCase("field", ExpectedResult = null)]
@@ -317,8 +337,8 @@ namespace Velvet.Tests
             // Arrange
             yield return Mount(V.ScrollView(name: "scroll", className: "w-[200px] h-[100px]", children: new VNode?[]
             {
-                V.Button(name: "button", className: "active:lit h-[80px] shrink-0", whileTapClass: "tapped", text: "Row"),
-                V.Div(className: "h-[600px] shrink-0"),
+                V.Button(name: "button", className: "active:lit h-[80px] shrink-[0]", whileTapClass: "tapped", text: "Row"),
+                V.Div(className: "h-[600px] shrink-[0]"),
             }));
             var from = At("button");
             SendTouch(TouchPhase.Began, from);
@@ -331,7 +351,8 @@ namespace Velvet.Tests
             SendTouch(TouchPhase.Ended, from + new Vector2(0f, -60f));
 
             // Assert
-            Assert.That(before == "ancestor:active ancestor:tap button:active button:tap" ? after : "not lit before", Is.Empty);
+            var lit = before == "ancestor:active ancestor:tap button:active button:tap" ? after : "not lit before";
+            Assert.That(Root.Q<ScrollView>("scroll").scrollOffset.y > 0f ? lit : "not scrolled", Is.Empty);
         }
 
         [UnityTest]

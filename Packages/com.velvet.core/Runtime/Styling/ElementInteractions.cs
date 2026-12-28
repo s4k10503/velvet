@@ -281,11 +281,12 @@ namespace Velvet
             {
                 return;
             }
-            if (s_presses.Exists(press => press.Id == key))
+            var control = FocusedControl((VisualElement)evt.target);
+            // The key repeats on the control it holds. A press left by a control that is gone holds nothing back.
+            if (s_presses.Exists(press => press.Id == key && press.Held.ContainsKey(control)))
             {
                 return;
             }
-            var control = FocusedControl((VisualElement)evt.target);
             if (key == EnterKey)
             {
                 var followers = s_followed.TryGetValue(control, out var followed)
