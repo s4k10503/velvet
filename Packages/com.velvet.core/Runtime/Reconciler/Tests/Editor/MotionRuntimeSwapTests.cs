@@ -357,26 +357,27 @@ namespace Velvet.Tests
             };
         }
 
+        // GREEN_ON_BASE(characterization): the base moves the same child and its swap fires there too.
         [Test]
         public void Given_AnOrchestratedSwapParkedBehindItsStagger_When_AKeyedReorderTransientlyDetachesTheChild_Then_TheSwapStillReachesTheTargetVariant()
         {
-            // Arrange — flip the label so c2 (index 2) parks the largest stagger slot (600ms); its
-            // swap has not fired yet when the rotation below transiently detaches it.
-            _reconciler.Reconcile(Root, Array.Empty<VNode>(), StaggerTree("hidden", "c0", "c1", "c2"));
-            _reconciler.Reconcile(Root, StaggerTree("hidden", "c0", "c1", "c2"), StaggerTree("visible", "c0", "c1", "c2"));
-            var c2Detached = false;
-            Root.Q<VisualElement>("c2").RegisterCallback<DetachFromPanelEvent>(_ => c2Detached = true);
+            // Arrange — flip the label so c1 (index 1) parks a stagger slot (300ms); its
+            // swap has not fired yet when the reorder below transiently detaches it.
+            _reconciler.Reconcile(Root, Array.Empty<VNode>(), StaggerTree("hidden", "c0", "c1", "c2", "c3"));
+            _reconciler.Reconcile(Root, StaggerTree("hidden", "c0", "c1", "c2", "c3"), StaggerTree("visible", "c0", "c1", "c2", "c3"));
+            var detached = false;
+            Root.Q<VisualElement>("c1").RegisterCallback<DetachFromPanelEvent>(_ => detached = true);
 
-            // Act — a keyed rotation inside the parked window, then time advances past the whole
+            // Act — a keyed reorder inside the parked window, then time advances past the whole
             // stagger + duration span.
-            _reconciler.Reconcile(Root, StaggerTree("visible", "c0", "c1", "c2"), StaggerTree("visible", "c2", "c0", "c1"));
-            Assume.That(c2Detached, Is.True, "Precondition: the rotation transiently detached the delayed child");
+            _reconciler.Reconcile(Root, StaggerTree("visible", "c0", "c1", "c2", "c3"), StaggerTree("visible", "c0", "c2", "c3", "c1"));
+            Assume.That(detached, Is.True, "Precondition: the reorder transiently detached the delayed child");
             AdvancePast(0.6f + 0.15f + 0.5f);
 
             // Assert — the deferred swap still fired: a swap timer parked on the detached element
             // itself (rather than the panel-root host) would be silently dropped, freezing the child
             // at its stale variant forever.
-            Assert.That(Root.Q<VisualElement>("c2").ClassListContains("opacity-100"), Is.True);
+            Assert.That(Root.Q<VisualElement>("c1").ClassListContains("opacity-100"), Is.True);
         }
 
         // A coordinator whose label flip orchestrates ONE inheriting presence child: the child both

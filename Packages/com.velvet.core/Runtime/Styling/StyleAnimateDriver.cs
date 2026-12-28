@@ -386,7 +386,7 @@ namespace Velvet
 
         // Attaches a motion to an element whose gradient (the pan modes) is already applied. Sets the
         // once-per-attach background sizing for pan modes, takes the transition suspension, then schedules the
-        // recurring tick on the panel root (deferred to attach when the element is off-panel). Returns the
+        // recurring tick on the top of the tree (deferred to attach when the element is off-panel). Returns the
         // binding to store.
         public static StyleAnimateBinding Attach(VisualElement element, AnimateSpec spec, bool panVertical,
             MotionClock? clock = null)
@@ -967,7 +967,7 @@ namespace Velvet
             }
         }
 
-        // Schedules the recurring tick on the panel root, or defers to AttachToPanelEvent when the element is
+        // Schedules the recurring tick on the top of the tree (PanelHostContent.TreeOf), or defers to AttachToPanelEvent when the element is
         // off-panel at attach (mirrors the exit scheduler: a host only exists once attached).
         private static void ScheduleOrDefer(VisualElement element, StyleAnimateBinding binding)
         {
@@ -990,7 +990,7 @@ namespace Velvet
 
         private static void StartTick(VisualElement element, StyleAnimateBinding binding)
         {
-            var host = element.panel.visualTree;
+            var host = PanelHostContent.TreeOf(element)!;
             binding.Scheduled = host.schedule.Execute(() =>
             {
                 ApplyCurrentFrame(element, binding, MotionTransitionSlots.None);

@@ -23,7 +23,7 @@ namespace Velvet
     // for its children.
     // The registry's key narrows the reconstruction to the positions this fiber could occupy; it does
     // not on its own name which one, since it answers at every container holding that position.
-    // MatchesInlineSpineChild owns what separates them. Both walkers derive every key through
+    // IsNextOnTheWay owns what separates them. Both walkers derive every key through
     // FiberKeying so the two stay in lockstep by construction.
     internal readonly struct FiberContextSpine
     {
@@ -62,9 +62,7 @@ namespace Velvet
             // from the registry rather than derived here — ComponentRegistry.TryGetInlineKey owns why.
             // Both are therefore constants of one edge rather than readings of where the descent has
             // got to, so the key resolves SpineChild at a branch of the walk holding its position whichever
-            // container that branch is in.
-            // Where another child of Ancestor holds that key in another container, MatchesInlineSpineChild
-            // separates the branches.
+            // container that branch is in. ElementTrail.Way keeps the walk to the branch that holds it.
             internal VisualElement? PortalScope { get; init; }
             internal VisualElement? Container { get; init; }
 
@@ -86,23 +84,33 @@ namespace Velvet
             internal bool StampStandsIn { get; init; }
         }
 
-        // The element nodes the walk is inside, outermost first. Expanded says whether the reconcile of the array a
-        // node sits in expanded it, in which case the node's element is found by the position
-        // ReconcilerContext.WalkPlaces holds for it, and otherwise by the node (IsElementOf).
+        // How far the walk is down the elements SpineChild is in. Expanded says whether the reconcile of the array a node
+        // sits in expanded it, in which case the node's element is found by the position ReconcilerContext.WalkPlaces
+        // holds for it, and otherwise by the node (IsElementOf).
         private sealed class ElementTrail
         {
-            internal readonly List<(long SlotPath, int NodeIndex, bool Expanded, VNode Node, VNode?[] Siblings)>
-                Elements = new();
+            // Each element SpineChild's container is inside, innermost first, with the row that stands for it and the
+            // container that row is in.
+            internal readonly List<(VisualElement Element, VisualElement Row, VisualElement In)> Way = new();
+            // Whether Way goes up to the container the walked array's own rows go into.
+            internal bool Reaches;
+            internal int Depth;
             internal bool Expanded;
             // The array holding the node the walk is at.
             internal VNode?[] Siblings = System.Array.Empty<VNode>();
-            // Set for the second walk of an array, which takes the first branch the key matches.
-            internal bool FirstMatch;
+            // Whether the walk enters only the elements of Way.
+            internal bool KeepsToWay;
 
             internal void Reset(VNode?[]? walked)
             {
-                Elements.Clear();
-                FirstMatch = false;
+                Way.Clear();
+                Reaches = false;
+                Start(walked);
+            }
+
+            internal void Start(VNode?[]? walked)
+            {
+                Depth = 0;
                 Expanded = walked != null && GeneralPathReconciler.NeedsExpansion(walked);
             }
         }
@@ -323,15 +331,19 @@ namespace Velvet
             return PushFromArray(walked, detached.RootProviderChildrenStartAtWalkRoot, in walk);
         }
 
-        // Where no branch is placed and no stamp stands in, the array is walked again for the first branch the key
-        // matches. singleRenderedNode is a row's item node, which no array's reconcile expanded.
+        // Down the elements the spine child is in first, and where that does not find it, through the whole array for a
+        // branch the key matches. singleRenderedNode is a row's item node, which no array's reconcile expanded.
         private static bool PushFromArray(VNode?[] walked, bool singleRenderedNode, in SpineWalk walk)
         {
-            walk.Trail.Reset(singleRenderedNode ? null : walked);
-            if (PushEnclosingProviders(walked, FiberKeying.WalkRoot, in walk, singleRenderedNode)) return true;
-            if (walk.StampStandsIn) return false;
+            var trail = walk.Trail;
+            var array = singleRenderedNode ? null : walked;
+            trail.Reset(array);
+            FindWay(in walk);
+            trail.KeepsToWay = true;
+            if (trail.Reaches && PushEnclosingProviders(walked, FiberKeying.WalkRoot, in walk, singleRenderedNode)) return true;
             walk.Claims.Clear();
-            walk.Trail.FirstMatch = true;
+            trail.Start(array);
+            trail.KeepsToWay = false;
             return PushEnclosingProviders(walked, FiberKeying.WalkRoot, in walk, singleRenderedNode);
         }
 
@@ -553,49 +565,47 @@ namespace Velvet
             var resolved = registry.TryGetFiberForInlineKey(
                 walk.Ancestor, slotKey, identity, walk.PortalScope, walk.Container);
             if (!ReferenceEquals(resolved, walk.SpineChild)) return false;
-            // The container is read only where the node leaves the branch open.
+            if (walk.Trail.KeepsToWay) return walk.Trail.Depth == walk.Trail.Way.Count;
             var own = ReferenceEquals(component, walk.SpineChild.SourceNode);
-            return walk.Trail.FirstMatch
-                || !registry.SharesInlineKeyElsewhere(walk.SpineChild, own ? component : null)
-                || IsInSpineChildContainer(in walk);
+            return !walk.StampStandsIn || !registry.SharesInlineKeyElsewhere(walk.SpineChild, own ? component : null);
         }
 
-        // Whether the elements the walk is inside are the ones SpineChild's container is inside. Read outwards from the
-        // container, one element to a level, up to the container the walked array's own rows go into.
-        private static bool IsInSpineChildContainer(in SpineWalk walk)
+        // Read outwards from the spine child's container, one element to a level.
+        private static void FindWay(in SpineWalk walk)
+        {
+            var trail = walk.Trail;
+            for (var container = walk.Container; container != null;)
+            {
+                if (ReferenceEquals(container, walk.RootContainer))
+                {
+                    trail.Reaches = true;
+                    return;
+                }
+                var element = ElementPuttingChildrenIn(container);
+                var row = RowOf(walk.Context, element);
+                container = ChildListWrites.ContainerOf(row);
+                if (container != null) trail.Way.Add((element, row, container));
+            }
+        }
+
+        // Whether node is the one the next element of the way was placed or written from.
+        private static bool IsNextOnTheWay(VNode node, WalkPosition position, int nodeIndex, in SpineWalk walk)
         {
             var ctx = walk.Context;
-            var container = walk.Container;
-            var elements = walk.Trail.Elements;
-            for (var i = elements.Count - 1; i >= 0; i--)
+            var trail = walk.Trail;
+            var next = trail.Way.Count - 1 - trail.Depth;
+            if (next < 0) return false;
+            var (element, row, parent) = trail.Way[next];
+            if (trail.Expanded)
             {
-                if (container == null) return false;
-                var element = ElementPuttingChildrenIn(container);
-                var row = RowOf(ctx, element);
-                var parent = ChildListWrites.ContainerOf(row);
-                if (parent == null) return false;
-                var (slotPath, nodeIndex, expanded, node, siblings) = elements[i];
-                if (expanded)
-                {
-                    if (!ctx.WalkPlaces.TryGetValue(element, out var place) || place != (slotPath, nodeIndex))
-                    {
-                        return false;
-                    }
-                }
-                else if (i > 0 || !walk.RootSlotUnknown)
-                {
-                    if (!IsElementOf(ctx, element, node)) return false;
-                    // The slot is read only where a sibling is indistinguishable by node.
-                    if (IsRepeated(node, siblings)
-                        && LogicalChildSlots.ToLogical(parent, ChildListWrites.PhysicalIndexOf(parent, row))
-                            != nodeIndex + (i == 0 ? walk.RootSlot : 0))
-                    {
-                        return false;
-                    }
-                }
-                container = parent;
+                return ctx.WalkPlaces.TryGetValue(element, out var place) && place == (position.SlotPath, nodeIndex);
             }
-            return ReferenceEquals(container, walk.RootContainer);
+            if (trail.Depth == 0 && walk.RootSlotUnknown) return true;
+            if (!IsElementOf(ctx, element, node)) return false;
+            // The slot is read only where a sibling is indistinguishable by node.
+            return !IsRepeated(node, trail.Siblings)
+                || ChildListWrites.ToLogical(parent, ChildListWrites.PhysicalIndexOf(parent, row))
+                    == nodeIndex + (trail.Depth == 0 ? walk.RootSlot : 0);
         }
 
         // By instance for a node a walk is handed again, and by key for one rendered anew: the walked array can be a
@@ -770,7 +780,9 @@ namespace Velvet
 
             // A child that is exiting is not among the children the presence is given: the expansion emits it from
             // the presence's state, under the key it holds there.
-            if (ReconcilerContext.PresenceBoundaryState.Of(presence) is not { } state) return false;
+            var state = walk.Context.PresenceShownOnSpine(
+                walk.Ancestor, walk.Container, presencePosition.SlotPath, presence);
+            if (state == null) return false;
             foreach (var (key, node) in state.Committed)
             {
                 if (!state.IsLeaving(key)) continue;
@@ -788,9 +800,10 @@ namespace Velvet
             VNode node, VNode?[] children, WalkPosition position, int nodeIndex, in SpineWalk walk)
         {
             var trail = walk.Trail;
+            if (trail.KeepsToWay && !IsNextOnTheWay(node, position, nodeIndex, in walk)) return false;
             var expanded = trail.Expanded;
             var nodes = FiberKeying.UnwrapLoneFragment(children);
-            trail.Elements.Add((position.SlotPath, nodeIndex, expanded, node, trail.Siblings));
+            trail.Depth++;
             trail.Expanded = GeneralPathReconciler.NeedsExpansion(nodes);
             walk.Claims.PushScope();
             try
@@ -800,7 +813,7 @@ namespace Velvet
             finally
             {
                 walk.Claims.PopScope();
-                trail.Elements.RemoveAt(trail.Elements.Count - 1);
+                trail.Depth--;
                 trail.Expanded = expanded;
             }
         }

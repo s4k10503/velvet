@@ -12,7 +12,8 @@ namespace Velvet
     /// <remarks>
     /// A struct (no allocation) wrapping the two cached closures built once at slot creation. The wrapped
     /// closures are reference-stable across renders, so a captured <see cref="StateUpdater{T}"/> stays valid.
-    /// An update equal to the current value does not request a re-render. Equality is <c>Object.is</c>-style:
+    /// An update equal to the current value does not request a re-render, except one the component makes as it renders,
+    /// which has it render again whatever the value. Equality is <c>Object.is</c>-style:
     /// <c>float</c> and <c>double</c> by raw bit pattern, so <c>NaN</c> equals itself and <c>+0</c> does not
     /// equal <c>-0</c>; <c>string</c> by ordinal content, so a rebuilt-but-equal string bails; every other
     /// value type through <c>EqualityComparer&lt;T&gt;.Default</c> — a <c>record struct</c> included, where
@@ -38,7 +39,7 @@ namespace Velvet
         /// <summary>
         /// Computes the next state from the state the updates written before this one produce
         /// (<c>setValue(prev =&gt; next)</c>), so it is safe to call from a stale closure. It runs at the call
-        /// while no update is queued, and otherwise in the render that applies it.
+        /// while no update is queued and the component is not rendering, and otherwise in the render that applies it.
         /// </summary>
         /// <param name="updater">Function receiving the latest value and returning the next value. Must not be null.</param>
         public void Invoke(Func<T, T> updater) => _updateValue?.Invoke(updater);
