@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using UnityEngine.UIElements;
 
 namespace Velvet
@@ -8,6 +10,9 @@ namespace Velvet
     internal sealed class FiberSkewApplier
     {
         private readonly ReconcilerContext _ctx;
+        // The angles each play drives, the latest to start last: two run at once where one goes on with an axis the other
+        // does not move.
+        private readonly ConditionalWeakTable<VisualElement, List<(object Play, float? X, float? Y)>> _drives = new();
 
         public FiberSkewApplier(ReconcilerContext ctx)
         {
@@ -78,8 +83,19 @@ namespace Velvet
         // Draws a motion play's frame: the angle on each axis, null for an axis the play does not move, which shows
         // the angle the element's classes resolve to. An element that rests unskewed takes the transform for the
         // length of the play, which EndDrive gives back.
-        internal void Drive(VisualElement element, float? xDeg, float? yDeg)
+        internal void Drive(VisualElement element, float? xDeg, float? yDeg, object? play = null)
         {
+            var drives = _drives.GetOrCreateValue(element);
+            if (!_ctx.SkewDriven.ContainsKey(element)) drives.Clear();
+            var at = IndexOf(drives, play ?? this);
+            if (at < 0)
+            {
+                drives.Add((play ?? this, xDeg, yDeg));
+            }
+            else
+            {
+                drives[at] = (play ?? this, xDeg, yDeg);
+            }
             if (!_ctx.SkewDriven.TryGetValue(element, out var resting))
             {
                 AuthoredTransform.TryGetSkew(element, out var restingX, out var restingY);
@@ -87,19 +103,52 @@ namespace Velvet
                 _ctx.SkewDriven[element] = resting;
                 _ctx.SkewTransformed.TryAdd(element, (null, null));
             }
-            AuthoredTransform.Engage(element, xDeg ?? resting.X, yDeg ?? resting.Y);
+            Show(element, drives, resting);
+        }
+
+        private static int IndexOf(List<(object Play, float? X, float? Y)> drives, object play)
+        {
+            for (var i = 0; i < drives.Count; i++)
+            {
+                if (ReferenceEquals(drives[i].Play, play)) return i;
+            }
+            return -1;
+        }
+
+        private static void Show(VisualElement element, List<(object Play, float? X, float? Y)> drives, (float X, float Y) resting)
+        {
+            var (x, y) = resting;
+            foreach (var drive in drives)
+            {
+                x = drive.X ?? x;
+                y = drive.Y ?? y;
+            }
+            AuthoredTransform.Engage(element, x, y);
         }
 
         // Ends the play's hold on the angles. A play that landed on its own target passes it, null for an axis it
         // does not move; one cut short passes none and the element shows what its classes resolve to.
-        internal void EndDrive(VisualElement element, float? landedXDeg, float? landedYDeg)
+        internal void EndDrive(VisualElement element, float? landedXDeg, float? landedYDeg, object? play = null)
         {
-            if (!_ctx.SkewDriven.Remove(element, out var resting))
+            if (_drives.TryGetValue(element, out var drives))
+            {
+                var at = IndexOf(drives, play ?? this);
+                if (at >= 0) drives.RemoveAt(at);
+                if (drives.Count == 0) _drives.Remove(element);
+            }
+            if (!_ctx.SkewDriven.TryGetValue(element, out var resting))
             {
                 return;
             }
             var x = landedXDeg ?? resting.X;
             var y = landedYDeg ?? resting.Y;
+            if (drives is { Count: > 0 })
+            {
+                _ctx.SkewDriven[element] = (x, y);
+                Show(element, drives, (x, y));
+                return;
+            }
+            _ctx.SkewDriven.Remove(element);
             if (x == 0f && y == 0f)
             {
                 ClearTransform(element);

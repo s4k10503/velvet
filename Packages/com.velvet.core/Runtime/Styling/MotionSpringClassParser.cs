@@ -203,8 +203,7 @@ namespace Velvet
             return false;
         }
 
-        private static bool ReadsAsTranslate(in ArbitraryStyle arbitrary)
-            => arbitrary.Unit == LengthUnit.Pixel || (arbitrary.Unit == LengthUnit.Percent && arbitrary.Expression == null);
+        private static bool ReadsAsTranslate(in ArbitraryStyle arbitrary) => arbitrary.Expression == null;
 
         private static bool TryParseBothTranslateAxes(string className, out float value, out LengthUnit unit)
         {
@@ -252,6 +251,21 @@ namespace Velvet
             PairScaleAxes(fromTokens, toTokens, context, reading, ref plan);
             PairSkew(fromClasses, toClasses, context, ref plan);
             return plan;
+        }
+
+        // Whether the plan of a swap has a number for where slot, a translate axis, the scale or the rotation, ends.
+        internal static bool ReadsEnd(string[] fromClasses, string[] toClasses, ArbitraryProperty slot, MotionSlotContext context)
+        {
+            using var themeScope = context.UseTheme();
+            var toTokens = Tokens(toClasses, context);
+            var to = Scan(toTokens, context, WrittenBy(Tokens(fromClasses, context)).Union(WrittenBy(toTokens)));
+            if (slot == ArbitraryProperty.Scale)
+            {
+                TryReadScale(toTokens, context, out var scale);
+                if (scale.PerAxis) return !scale.Rejected;
+            }
+            var rejected = slot != ArbitraryProperty.Rotate && slot != ArbitraryProperty.Scale && to.RejectedTranslate;
+            return !rejected && !to.HeldUnread(slot);
         }
 
         // The classes of one side as the element's theme reads them. The place each carries is the one in Tailwind's
@@ -323,8 +337,11 @@ namespace Velvet
 
         // `plan` with the channels that write none of `longhands` left out, or whole where that leaves nothing to play.
         internal static SpringPlan Only(SpringPlan plan, StyleLonghandSet longhands)
+            => Keeping(plan, longhands) is { IsEmpty: false } kept ? kept : plan;
+
+        // `plan` with the channels that write none of `longhands` left out; those of its skew and its paint layers stay.
+        internal static SpringPlan Keeping(SpringPlan plan, StyleLonghandSet longhands)
         {
-            var whole = plan;
             if (!longhands.Contains(StyleLonghand.Opacity)) plan.Opacity = null;
             if (!longhands.Contains(StyleLonghand.Translate)) (plan.TranslateX, plan.TranslateY) = (null, null);
             if (!longhands.Contains(StyleLonghand.Scale)) (plan.Scale, plan.ScaleY) = (null, null);
@@ -333,7 +350,7 @@ namespace Velvet
             plan.Lengths = plan.Lengths?.FindAll(length => longhands.Overlaps(StyleArbitraryLonghands.Of(length.Property)));
             if (plan.Colors is { Count: 0 }) plan.Colors = null;
             if (plan.Lengths is { Count: 0 }) plan.Lengths = null;
-            return plan.IsEmpty ? whole : plan;
+            return plan;
         }
 
         // `plan`, each channel `start` also holds starting from `start`'s value rather than its own from-side.
