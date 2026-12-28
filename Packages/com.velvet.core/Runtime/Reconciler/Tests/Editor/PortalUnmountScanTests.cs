@@ -303,7 +303,6 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
-        // GREEN_ON_BASE(refactor): the base removes these Portals at one cost each too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheirRecordsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
