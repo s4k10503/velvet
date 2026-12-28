@@ -37,6 +37,23 @@ namespace Velvet
             return true;
         }
 
+        // What a pin holds of the values a play can move.
+        internal static readonly StyleLonghandSet Longhands = StyleLonghandSet.Of(StyleLonghand.Left)
+            .Union(StyleLonghandSet.Of(StyleLonghand.Top)).Union(StyleLonghandSet.Of(StyleLonghand.Width))
+            .Union(StyleLonghandSet.Of(StyleLonghand.Height));
+
+        // The rect a presence child is pinned at, null where it is not: Pin is what writes an inline position on one.
+        internal static Rect? Of(VisualElement anchor)
+        {
+            var style = anchor.style;
+            return style.position.keyword == StyleKeyword.Undefined && style.position.value == Position.Absolute
+                && Holds(style.left) && Holds(style.top) && Holds(style.width) && Holds(style.height)
+                ? new Rect(style.left.value.value, style.top.value.value, style.width.value.value, style.height.value.value)
+                : null;
+
+            static bool Holds(StyleLength length) => length.keyword == StyleKeyword.Undefined;
+        }
+
         internal static void Pin(VisualElement anchor, Rect pinned)
         {
             anchor.style.position = Position.Absolute;
@@ -73,14 +90,8 @@ namespace Velvet
         // touches these five properties) running untouched while the geometry itself snaps.
         internal static void Restore(VisualElement anchor, string[]? classNames)
         {
-            var savedProperty = anchor.style.transitionProperty;
-            var savedDuration = anchor.style.transitionDuration;
-            var savedTimingFunction = anchor.style.transitionTimingFunction;
-            var savedDelay = anchor.style.transitionDelay;
-            anchor.style.transitionProperty = StyleKeyword.Null;
-            anchor.style.transitionDuration = StyleKeyword.Null;
-            anchor.style.transitionTimingFunction = StyleKeyword.Null;
-            anchor.style.transitionDelay = StyleKeyword.Null;
+            var inner = ClipPathLayoutBox.InnerOf(anchor);
+            var hold = new StyleRelativeLengths.TransitionHold(inner);
 
             anchor.style.position = StyleKeyword.Null;
             anchor.style.left = StyleKeyword.Null;
@@ -91,13 +102,10 @@ namespace Velvet
             // size it land back on the wrapper and the rest stay on the inner.
             if (classNames != null)
             {
-                FiberNodePatcher.ReapplyArbitraryValues(ClipPathLayoutBox.InnerOf(anchor), classNames);
+                FiberNodePatcher.ReapplyArbitraryValues(inner, classNames);
             }
 
-            anchor.style.transitionProperty = savedProperty;
-            anchor.style.transitionDuration = savedDuration;
-            anchor.style.transitionTimingFunction = savedTimingFunction;
-            anchor.style.transitionDelay = savedDelay;
+            hold.Release();
         }
     }
 }

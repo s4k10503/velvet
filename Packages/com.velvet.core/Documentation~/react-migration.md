@@ -1171,18 +1171,18 @@ when the boundary reveals them. Their elements are kept rather than created agai
 them keep their state. A query over the tree finds those hidden elements too. The commit that shows the
 fallback takes down their layout effects, imperative handles and element refs, as React 18 does, and blurs
 a focused element inside them; the commit that reveals them sets the effects, handles and refs up
-again. Their passive effects stay connected throughout, as React's do. A render of them while the fallback
-shows is an attempt, as React's attempt at a primary that suspends again is: the bodies run, and the
-effects they queue are not committed. It queues no insertion, layout or passive effect and moves none of the deps
+again. Their passive effects stay connected throughout, as React's do. A render of them that suspends, the one that
+brings the fallback up or a later one while it shows, is an attempt, as React's attempt at a primary that suspends again
+is: the bodies run and nothing is committed. The hidden children stay as they were last shown; what the attempt changed,
+removed or mounted among them, and an error a boundary among them caught in it, waits for the render that reveals them.
+It queues no insertion, layout or passive effect and moves none of the deps
 that `UseEffect`, `UseLayoutEffect`, `UseInsertionEffect` and `UseBlocker` compare against, which stay those of the
 last render a commit showed. A component it rendered renders again for the reveal, and the commit that reveals the
 children runs the insertion and passive effects whose deps differ from those, so one whose deps changed and then
 changed back while the fallback showed does not run. A component first mounted while the fallback shows runs its
 insertion and passive effects once, at the reveal.
-**Velvet deviation:** the attempt renders the children after the one that suspends too, where React's stops there, and
-`UseMemo`/`UseCallback` values computed in a discarded attempt stand. A
-`V.Portal` among the hidden children, one a render adds included, is hidden with them, its components along
-with its elements: their layout effects are taken down and set up again at the reveal, as React does for a
+**Velvet deviation:** the attempt renders the children after the one that suspends too, where React's stops there. A
+`V.Portal` among the hidden children is hidden with them, its components along with its elements: their layout effects are taken down and set up again at the reveal, as React does for a
 tree it hides, and their refs and state updates wait for the reveal too. A `V.Anchored`
 element among the hidden children stays hidden while it tracks its target. A boundary that has not
 shown its children yet discards what the suspended render built: a component whose render suspended keeps

@@ -39,7 +39,8 @@ package declares is referenced as the editor referenced it.
 
 `--project` names the checkout the editor has compiled, for a worktree whose `Library` holds no
 response files; the sources are still read from the tree the asmdefs are in. Response files and
-assemblies go to a directory made for the run under the sources' `Logs/`, which git ignores.
+assemblies go to a directory made for the run under the sources' `Logs/`, which git ignores, and it is
+removed where everything compiled; one named with `--out` is kept.
 `dotnet` is taken from PATH, as `Generators~` already requires.
 
 Exits 0 when every selected assembly compiled, 1 when one did not or could not be set up.
@@ -278,7 +279,7 @@ def main():
                         help="the checkout the editor has compiled, holding Library (default: the sources)")
     parser.add_argument("--out", type=Path,
                         help="where response files and assemblies go (default: a new directory under "
-                             "the sources' Logs)")
+                             "the sources' Logs, removed when everything compiled)")
     parser.add_argument("--csc", type=Path, help="the editor's csc.dll (default: the installed editor's, on macOS)")
     args = parser.parse_args()
 
@@ -355,7 +356,10 @@ def main():
     print(f"{'assembly':{width}}  result   sources  seconds")
     for name, result, count, elapsed in rows:
         print(f"{name:{width}}  {result:7}  {count:7}  {elapsed:7.1f}")
-    print(f"Response files and assemblies: {out}")
+    if args.out is None and not failed:
+        shutil.rmtree(out)
+    else:
+        print(f"Response files and assemblies: {out}")
     return 1 if failed else 0
 
 

@@ -5,15 +5,19 @@ namespace Velvet
     // Spring's slowest channel deciding, and infinity for a play that repeats without end.
     internal static class MotionPlaySpan
     {
-        // How long a BeforeChildren parent holds its children: its delay and the span of what plays, and nothing for
-        // a play with no channel, as Framer Motion's animation promise for a variant with no value to animate
-        // resolves at once, the delay included.
+        // How long a BeforeChildren parent holds its children: its delay and the span of what plays, which is none for a
+        // play with no channel, and nothing for one that changes nothing.
         public static double HeldBy(StyleTransitionConfig config, string[]? fromClasses, string[]? toClasses,
             MotionSlotContext? context = null)
-            => config.Type is TransitionType.Bezier or TransitionType.Spring
-                && MotionSpringClassParser.Resolve(fromClasses, toClasses, context: context).IsEmpty
-                    ? 0.0
-                    : config.DelaySec + Of(config, fromClasses, toClasses, context);
+            => config.Type is not (TransitionType.Bezier or TransitionType.Spring)
+                || !MotionSpringClassParser.Resolve(fromClasses, toClasses, context: context).IsEmpty
+                    ? config.DelaySec + Of(config, fromClasses, toClasses, context)
+                    : SameClasses(fromClasses, toClasses) ? 0.0
+                    : System.Math.Max(0f, config.DelaySec
+                        + StylePropertyTransition.EarliestAfterSec(config.PropertyOverrides, config.DelaySec));
+
+        internal static bool SameClasses(string[]? a, string[]? b)
+            => new System.Collections.Generic.HashSet<string>(a ?? System.Array.Empty<string>()).SetEquals(b ?? System.Array.Empty<string>());
 
         // A Bezier play's passes, or where its slowest PropertyOverrides entry ends where that is later.
         internal static double BezierSpanSec(StyleTransitionConfig config)

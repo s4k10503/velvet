@@ -197,7 +197,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AHiddenPrimary_When_APortalWhoseElementItsZClassRelocatesMountsInIt_Then_TheElementIsHidden()
+        public void Given_AHiddenPrimary_When_ARenderAddsAPortalWhoseElementItsZClassRelocates_Then_TheElementDoesNotMount()
         {
             // Arrange
             var target = new VisualElement();
@@ -211,9 +211,8 @@ namespace Velvet.Tests
             page.Show.Invoke(true);
             mounted.DrainForTest();
 
-            // Assert — a portal that never mounted its element reads as no display at all
-            var relocated = target.Q(name: "relocated");
-            Assert.That(relocated == null ? (DisplayStyle?)null : relocated.style.display.value, Is.EqualTo(DisplayStyle.None));
+            // Assert
+            Assert.That(target.Q(name: "relocated"), Is.Null);
         }
 
         // GREEN_ON_BASE(characterization): the base hides each element before the layout cleanups of what it hides.

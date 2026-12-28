@@ -606,8 +606,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base renders a store's change on the immediate tier too.
-        // Having FiberBatchScheduler.DrainDelayedTierWork drain no immediate work, ahead of its own or behind it, reddens
-        // it.
+        // Having FiberWorkLoop.RequestExternalStoreRender request nothing reddens it.
         [Test]
         public void Given_AncestorImmediateAndDescendantDelayed_When_AChangeInsideATransitionLandsBetweenDrains_Then_TheDelayedDrainCommitsItToBoth()
         {

@@ -770,15 +770,12 @@ namespace Velvet
             ChildListWrites.RecordTurnEnd(fiber, placed: !fiber.IsInlineMounted && fiber.Parent != null);
         }
 
-        // Commits the hook state a settled render staged, except where the render may be one nothing shows. Under a
-        // Suspense primary that retains what it had committed that is a render the Suspense gives up, as React's
-        // attempt at a primary that suspends again is; in a pass that a suspend nothing catches can abandon, it is
-        // every inline render, a first one included, and the render of the fiber the pass started from. The commit
-        // of their effect deps and state is held back until the Suspense or the pass decides
-        // (ReconcilerContext.ResolveSuspenseRenders, FiberPassJournal), so a render nothing commits queues no
-        // effect, leaves the deps the next render compares its effects against as they were, and leaves the updates
-        // it folded queued for the render that retries. A first render under a Suspense primary has no earlier
-        // commit for the Suspense to keep. A render that is neither inline nor the pass's own commits as it settles.
+        // Commits the hook state a settled render staged, except where the render may be one nothing shows: in a pass
+        // that a suspend can abandon, or give up a part of (PassSpan), every inline render, a first one included, and
+        // the render of the fiber the pass started from. The commit of their effect deps and state is held back until
+        // the pass ends (FiberPassJournal), so a render nothing commits queues no effect, leaves the deps the next
+        // render compares its effects against as they were, and leaves the updates it folded queued for the render
+        // that retries. A render that is neither inline nor the pass's own commits as it settles.
         private static void SettleHooks(
             ComponentFiber fiber, int insertionBefore, int passiveBefore, bool deferReconcile, bool ownsJournal)
         {
@@ -788,19 +785,11 @@ namespace Velvet
                 FiberBeginWork.CommitSettledHookDeps(fiber);
                 return;
             }
-            var render = new SuspenseRender(
-                fiber, insertionBefore, passiveBefore, FiberWorkLoop.IsRenderingTransitionLane);
-            if (fiber.RenderCount == 0 && context.IsUnderRetainingSuspensePrimary) context.RecordSuspenseMount(fiber);
-            if (fiber.RenderCount > 0 && context.IsInRetainingSuspensePrimary)
+            if ((deferReconcile || ownsJournal || context.Pass.Discardable) && context.Pass.Journal.Records)
             {
                 FiberBeginWork.CommitSettledValues(fiber);
-                context.RecordSuspenseRender(render);
-                fiber.RenderUndecided = true;
-            }
-            else if ((deferReconcile || ownsJournal || context.Pass.Discardable) && context.Pass.Journal.Records)
-            {
-                FiberBeginWork.CommitSettledValues(fiber);
-                context.Pass.Journal.RecordHooks(render);
+                context.Pass.Journal.RecordHooks(new SuspenseRender(
+                    fiber, insertionBefore, passiveBefore, FiberWorkLoop.IsRenderingTransitionLane));
                 fiber.RenderUndecided = true;
             }
             else

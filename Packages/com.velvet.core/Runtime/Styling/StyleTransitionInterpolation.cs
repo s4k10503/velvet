@@ -76,6 +76,21 @@ namespace Velvet
             }
         }
 
+        /// <summary>The seconds that transition takes from its start time, null where <see cref="Running"/> gives null.</summary>
+        internal static float? DurationOf(VisualElement element, StylePropertyName property)
+        {
+            try
+            {
+                return Locate(element, property) is { } entry && entry.TryLocate(out var running, out var index)
+                    ? (float)entry.Set.Duration.GetValue(((Array)entry.Set.Timings.GetValue(running)!).GetValue(index)!)!
+                    : null;
+            }
+            catch (Exception exception) when (IsUnresolved(exception))
+            {
+                return null;
+            }
+        }
+
         /// <summary>
         /// Has the transition UI Toolkit runs of the element's property, one <see cref="Interpolates"/> or
         /// <see cref="StyleFontTransition.Handles"/> names, show CSS's value from the frame on screen on. A transition a member that does not resolve keeps from being read runs as it
