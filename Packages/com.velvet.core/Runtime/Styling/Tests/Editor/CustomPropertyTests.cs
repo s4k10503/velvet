@@ -534,7 +534,7 @@ namespace Velvet.Tests
             Assert.That(order, Is.EqualTo("lit,inner"));
         }
 
-        private const int SlicedRowCount = 60;
+        private const int SlicedRowCount = 4;
 
         private static ComponentFiber s_slicedRows;
         private static StateUpdater<bool> s_raiseRow;
@@ -570,15 +570,13 @@ namespace Velvet.Tests
             return V.Div(name: "outer", className: outer, refCallback: s_mountsSlicedRowsInside);
         }
 
-        // Returns whether the render parked, with the first rows patched.
-        private static bool ParkARaiseOfTheRow()
+        // Returns whether the render parked, which it does behind the first row, the one it raises.
+        private static bool ParkARaiseOfTheRow(MountedTree inside)
         {
             s_startRows.Invoke(static () => s_raiseRow.Invoke(true));
+            // The transition's pending flag renders ahead of it, in a lane that is not sliced.
+            inside.GetSchedulerForTest().DrainImmediateForTest();
             s_slicedRows.FlushStateWithTinyBudgetForTest();
-            for (var slices = 1; slices < SlicedRowCount / 2 && s_slicedRows.HasPendingReconcileWorkForTest(); slices++)
-            {
-                FiberWorkLoop.ContinueReconcile(s_slicedRows);
-            }
             return s_slicedRows.HasPendingReconcileWorkForTest();
         }
 
@@ -596,7 +594,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(_window.rootVisualElement, V.Component(RenderAroundSlicedRows));
             using var inside = s_mountedInside;
             inside.FlushEffectsForTest();
-            var parked = ParkARaiseOfTheRow();
+            var parked = ParkARaiseOfTheRow(inside);
 
             // Act
             s_setOuter.Invoke("[--z:15]");
