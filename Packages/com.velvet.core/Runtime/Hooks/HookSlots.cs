@@ -662,6 +662,9 @@ namespace Velvet
     {
         public abstract void Commit();
 
+        // A render that throws or suspends leaves what its last attempt wrote as it rendered, which no later one takes up.
+        public abstract void DropRenderPhaseUpdates();
+
         // Whether a render at lane would skip an update still queued here that asked for a render.
         public abstract bool HoldsUpdateBeyond(FiberUpdatePriority lane);
 
@@ -710,8 +713,9 @@ namespace Velvet
         private List<HookUpdate<TState, TAction>>? _baseQueue;
         private List<HookUpdate<TState, TAction>>? _pending;
 
-        // What the attempt in progress wrote as it rendered, which the next attempt of the same render folds over what
-        // this one showed. A render that is given up takes them with it: they stand in neither queue.
+        // What the render in progress wrote as it rendered and the hook has yet to fold: this attempt folds what was
+        // written ahead of the hook's call, and the next one what came behind it. A render that is given up takes them
+        // with it: they stand in neither queue.
         private List<TAction>? _renderPhase;
 
         // What the last Process computed, adopted by Commit. A render that never commits leaves the committed
@@ -748,14 +752,16 @@ namespace Velvet
             return update.Scheduled;
         }
 
+        public override void DropRenderPhaseUpdates() => _renderPhase?.Clear();
+
         internal void EnqueueInRenderPhase(TAction action) => (_renderPhase ??= new List<TAction>()).Add(action);
 
         // The state a render at renderLane shows. A skipped update asks the fiber for a render at its own lane,
         // so the render that reaches it is owed whichever path ran this one.
         internal TState Process(ComponentFiber fiber, FiberUpdatePriority renderLane)
         {
-            if (fiber.RenderPhaseSetStateCounter > 0 || fiber.IsStrictDiagnosticPass) return ProcessAgain();
-            _renderPhase?.Clear();
+            // An attempt after the first of one render, StrictMode's included, folds no queue again.
+            if (fiber.RenderPhaseSetStateCounter > 0 || fiber.IsStrictDiagnosticPass) return FoldRenderPhase();
             if (_pending != null)
             {
                 (_baseQueue ??= new List<HookUpdate<TState, TAction>>()).AddRange(_pending);
@@ -766,7 +772,7 @@ namespace Velvet
                 _nextValue = Value;
                 _nextBaseState = _baseState;
                 _nextBaseQueue = _baseQueue;
-                return Value;
+                return FoldRenderPhase();
             }
 
             var state = _baseState;
@@ -797,12 +803,23 @@ namespace Velvet
             _nextValue = state;
             _nextBaseState = newBaseState;
             _nextBaseQueue = newBaseQueue;
-            return state;
+            if (newBaseQueue != null) ReplayRenderPhaseIn(newBaseQueue);
+            return FoldRenderPhase();
         }
 
-        // An attempt after the first of one render, StrictMode's included, folds no queue again. As in React, what the
-        // render wrote reaches the base state only where the render skipped no update.
-        private TState ProcessAgain()
+        // As in React, a write made ahead of its hook's first call in a render is one of the hook's updates, and a later
+        // attempt's is not.
+        private void ReplayRenderPhaseIn(List<HookUpdate<TState, TAction>> baseQueue)
+        {
+            if (_renderPhase == null) return;
+            foreach (var action in _renderPhase)
+            {
+                baseQueue.Add(new() { Action = action, Lane = FiberUpdatePriority.Urgent, Scheduled = true, Replayed = true });
+            }
+        }
+
+        // As in React, what the render wrote reaches the base state only where the render skipped no update.
+        private TState FoldRenderPhase()
         {
             if (_renderPhase == null || _renderPhase.Count == 0) return _nextValue;
             foreach (var action in _renderPhase) _nextValue = Reducer(_nextValue, action);
