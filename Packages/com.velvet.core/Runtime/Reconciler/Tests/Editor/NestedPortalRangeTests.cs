@@ -72,11 +72,51 @@ namespace Velvet.Tests
             ["two swap places"] = updated => updated
                 ? new[] { Portal("second", Row("C")), Portal("first", Row("A")) }
                 : new[] { Portal("first", Row("A")), Portal("second", Row("C")) },
+            ["first of two reversed"] = updated => new[]
+            {
+                updated ? Portal("first", Row("B"), Row("A")) : Portal("first", Row("A"), Row("B")),
+                Portal("second", Row("C")),
+            },
+            ["last of the first of two goes ahead"] = updated => new[]
+            {
+                updated ? Portal("first", Row("C"), Row("A"), Row("B")) : Portal("first", Row("A"), Row("B"), Row("C")),
+                Portal("second", Row("D")),
+            },
+            ["last goes ahead of the inner"] = updated => new[]
+            {
+                updated ? Portal("outer", Row("C"), Row("A"), InnerB()) : Portal("outer", Row("A"), InnerB(), Row("C")),
+            },
+            ["component with no rows goes ahead"] = updated => new[]
+            {
+                updated ? Portal("first", Rows("e", ""), Row("A")) : Portal("first", Row("A"), Rows("e", "")),
+                Portal("second", Row("C")),
+            },
+            ["Fragment with no rows goes ahead"] = updated => new[]
+            {
+                updated ? Portal("first", V.Fragment(Array.Empty<VNode>(), key: "e"), Row("A")) : Portal("first", Row("A"), V.Fragment(Array.Empty<VNode>(), key: "e")),
+                Portal("second", Row("C")),
+            },
+            ["component whose rows are all new goes ahead"] = updated => new[]
+            {
+                updated ? Portal("first", Rows("e", "N"), Row("A")) : Portal("first", Row("A"), Rows("e", "O")),
+                Portal("second", Row("C")),
+            },
+            ["component goes behind and reverses"] = updated => new[]
+            {
+                updated ? Portal("first", Row("C"), Rows("e", "BA")) : Portal("first", Rows("e", "AB"), Row("C")),
+                Portal("second", Row("D")),
+            },
             ["inner inside an element"] = updated => new VNode[]
             {
                 Portal("outer", V.Div(name: "A", key: "A", children: new[] { InnerB() })),
             },
         };
+
+        private static VNode Rows(string key, string names) => V.Component(RowsOf, names, key: key);
+
+        [Component]
+        private static VNode RowsOf(string names)
+            => V.Fragment(children: names.Select(name => Row(name.ToString())).ToArray());
 
         [Component]
         private static VNode Shaped(string shape)
@@ -129,6 +169,43 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Names(), Is.EqualTo(expected));
+        }
+
+        // The orders are React's.
+        [TestCase("first of two reversed", "own B C A")]
+        [TestCase("last of the first of two goes ahead", "own C D A B")]
+        [TestCase("last goes ahead of the inner", "own B C A")]
+        [TestCase("component with no rows goes ahead", "own C A")]
+        [TestCase("Fragment with no rows goes ahead", "own C A")]
+        [TestCase("component whose rows are all new goes ahead", "own C N A")]
+        [TestCase("component goes behind and reverses", "own C D B A")]
+        public void Given_APortalAheadOfAnotherOnItsTarget_When_ItsRowsChangeOrder_Then_TheOnesReactMovesGoToTheEnd(
+            string shape, string expected)
+        {
+            // Arrange
+            using var mounted = V.Mount(new VisualElement(), V.Component(Shaped, shape, key: "host"));
+
+            // Act
+            Update(mounted, 1);
+
+            // Assert
+            Assert.That(Names(), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Given_ATargetEndingInABoundsSpacer_When_APortalAndTheOneInsideItGrow_Then_TheRowsGoInInTheOrderTheyWereWritten()
+        {
+            // Arrange
+            var spacer = new VisualElement();
+            spacer.AddToClassList(SilhouetteBoundsSpacer.MarkerClass);
+            s_target.Add(spacer);
+            using var mounted = V.Mount(new VisualElement(), V.Component(Shaped, "outer and inner grow", key: "host"));
+
+            // Act
+            Update(mounted, 1);
+
+            // Assert
+            Assert.That(Names(), Is.EqualTo("own A B N X"));
         }
 
         [TestCase("outer grows at the end", "own A B C")]

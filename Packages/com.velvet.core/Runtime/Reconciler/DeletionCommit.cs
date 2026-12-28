@@ -38,7 +38,6 @@ namespace Velvet
         // for a row kept, so that finding a Portal's owner costs the elements above its placeholder rather than every row
         // named before it.
         private readonly Dictionary<VisualElement, ComponentFiber?> _rowOwners = new();
-        // The ranges DetachPortals takes out, under their target.
         private readonly HashSet<ComponentFiber> _orphans = new();
         private readonly HashSet<ComponentFiber> _collected = new();
         private readonly List<ComponentFiber> _fibers = new();

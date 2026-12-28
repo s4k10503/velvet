@@ -190,8 +190,8 @@ namespace Velvet.Tests
             // Reaches ChildElementPlacement, which four fast paths in ReconcileKeyedSync otherwise skip — a
             // plain append exits at the pure-append path and never gets there. REPLACING the last key does:
             // Pass 1 stops before the old list ends, and the trailing keys differ so the suffix trim yields
-            // nothing. The created row is the only new-side entry that maps to -1, which ComputeLisAnchors
-            // never makes an anchor, so it is the single entry that consults afterRangeAnchor — read
+            // nothing. The created row is the only new-side entry that maps to -1, which FindStaying
+            // never leaves in place, so it is the single entry that consults afterRangeAnchor — read
             // physically that anchor is the range's OWN last element, and the new row lands before it.
             using var scope = new ReconcilerScope();
             var before = new VNode[]

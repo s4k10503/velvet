@@ -584,7 +584,7 @@ namespace Velvet.Tests
 
             // Act — reorder, then insert, then remove ordinary keyed siblings across successive re-renders
             // while the leading back band stays present the whole time: an insertion/removal shifts every
-            // subsequent index differently than a pure LIS reorder, so both need their own coverage here, not
+            // subsequent index differently than a pure reorder, so both need their own coverage here, not
             // just the reorder the original regression pinned.
             store.Set("cba");
             mounted.FlushStateForTest();

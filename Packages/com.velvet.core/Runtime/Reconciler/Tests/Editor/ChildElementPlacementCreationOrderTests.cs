@@ -68,10 +68,10 @@ namespace Velvet.Tests
             Assert.That(outOfCreationOrder, Is.False);
         }
 
-        // GREEN_ON_BASE(characterization): the base returns the row buffer an anchor scan rents to the pool.
-        // Drop `pool.ReturnRowRead(rows);` from ComputeLisAnchors and the next rent hands out a new list.
+        // GREEN_ON_BASE(characterization): the base returns the row buffer this scan rents to the pool.
+        // Drop `pool.ReturnRowRead(rows);` from ReadPlaces and the next rent hands out a new list.
         [Test]
-        public void Given_AnAnchorScan_When_ItFinishes_Then_TheRowBufferItRentedIsBackInThePool()
+        public void Given_AScanForTheRowsThatStay_When_ItFinishes_Then_TheRowBufferItRentedIsBackInThePool()
         {
             // Arrange
             var pool = new ReconcilerBufferPool();
@@ -84,7 +84,7 @@ namespace Velvet.Tests
             var range = new ChildElementPlacement.PlacementRange { SlotStart = 0, ScanStart = 0, OldLen = 1, LogicalNewLen = 1 };
 
             // Act
-            placement.ComputeLisAnchors(parent, newElements, in range, new HashSet<int>());
+            placement.FindStaying(parent, newElements, in range, new HashSet<int>());
 
             // Assert
             Assert.That(pool.RentRowRead(), Is.SameAs(rented));

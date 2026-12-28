@@ -41,6 +41,7 @@ namespace Velvet
         // past them first, so that the row put ahead of them does too.
         private void CarryPlaceholdersOn(VisualElement parent, int slot)
         {
+            if (!ChildListWrites.HoldsPortalRows(parent)) return;
             var behind = slot;
             while (HoldsAPlaceholder(parent, behind)) behind++;
             if (behind == slot) return;
@@ -96,14 +97,14 @@ namespace Velvet
             return owner ?? ChildListWrites.RemovalOwner ?? _ctx.FiberStack.Current;
         }
 
-        // Re-places the non-LIS elements so the slot range [slotStart, slotStart + count) ends up in
+        // Re-places the elements that do not stay so the slot range [slotStart, slotStart + count) ends up in
         // newElements order, walking RIGHT→LEFT and inserting each moved element immediately BEFORE the element
         // that newElements says is its right neighbour (newElements[i + 1], already placed by this point;
         // for the right-most element, the first sibling after the range). An absolute-index insert
-        // (parent.Insert(slotStart + i, e)) is only correct when the untouched LIS anchors already sit at their
-        // target slots; for a rotated list — where an anchor occupies the WRONG absolute slot — it drops a
+        // (parent.Insert(slotStart + i, e)) is only correct when the elements that stay already sit at their
+        // target slots; for a rotated list — where one occupies the WRONG absolute slot — it drops a
         // moved element at the wrong place and swaps a neighbouring pair. Anchoring on the actual neighbour
-        // element is order-faithful regardless of where the anchors physically are, so the element backing each
+        // element is order-faithful regardless of where those physically are, so the element backing each
         // key stays stable across renders — which a keyed AnimatePresence relies on (an exit animation is armed
         // against one element instance; churning the element under a ghost key strands its exit and leaks the
         // ghost).
@@ -117,18 +118,18 @@ namespace Velvet
         internal void Reorder(
             VisualElement parent,
             List<(VisualElement? element, bool isExisting)> newElements,
-            HashSet<int> lisIndices,
+            HashSet<int> staying,
             int slotStart,
             List<GeneralPathReconciler.CommittedLeaf>? rows = null)
         {
             using var queued = ChildListWrites.QueueWrite();
-            ReorderRecorded(parent, newElements, lisIndices, slotStart, rows);
+            ReorderRecorded(parent, newElements, staying, slotStart, rows);
         }
 
         private void ReorderRecorded(
             VisualElement parent,
             List<(VisualElement? element, bool isExisting)> newElements,
-            HashSet<int> lisIndices,
+            HashSet<int> staying,
             int slotStart,
             List<GeneralPathReconciler.CommittedLeaf>? rows)
         {
@@ -159,7 +160,7 @@ namespace Velvet
 
             for (var i = newElements.Count - 1; i >= 0; i--)
             {
-                if (lisIndices.Contains(i)) continue;
+                if (staying.Contains(i)) continue;
 
                 var (element, isExisting) = newElements[i];
                 if (element == null) continue;

@@ -27,7 +27,7 @@ namespace Velvet
         private readonly FiberNodeFactory _factory;
         private readonly FiberElementCleaner _cleaner;
         private readonly HostCommitQueue _host;
-        // LIS anchor computation + non-anchor re-placement for the keyed/general commit.
+        // Which elements of the keyed/general commit stay, and the re-placing of the rest.
         private readonly ChildElementPlacement _placement;
         // Identity-key resolution shared with the general path.
         private readonly ReconcileKeying _keying;
@@ -281,7 +281,7 @@ namespace Velvet
                     // General path: a single live-context walk commits each emitted leaf
                     // (CreateElement / PatchNode) while its ancestor Providers are still pushed, so
                     // element descendants render in-scope without a pre-captured snapshot. Orphan
-                    // effect-cleanup + sweep and the LIS reorder are performed inside.
+                    // effect-cleanup + sweep and the reorder are performed inside.
                     removals = _general.ReconcileGeneral(parent, oldNodes, newChildren, slotStart, in pairing)
                         ? ReconcilerContext.BoundaryRemovalOutcome.Ran
                         : ReconcilerContext.BoundaryRemovalOutcome.Skipped;
@@ -1231,15 +1231,15 @@ namespace Velvet
         // True when the whole remaining diff was committed here.
         // Symmetric counterpart to the linear head scan: match key-equal, patch-compatible pairs from the
         // TAIL inward (count only — no mutation yet). The win this targets is pure-prepend (and a leading
-        // change with an unchanged tail): the whole map build + LIS reorder is skipped when the
+        // change with an unchanged tail): the whole map build and reorder is skipped when the
         // middle that remains after trimming both ends collapses to a single contiguous insert OR remove.
-        // A reorder (both middles non-empty) genuinely needs the LIS, so it falls through to the remainder
+        // A reorder (both middles non-empty) genuinely needs them, so it falls through to the remainder
         // pass with NO mutation having happened here. Guards baked into the conditions:
         //   - unkeyed parity: ReconcileKey is Positional(index) for an unkeyed node, so an unkeyed tail
         //     matches only when its old and new indices coincide (length unchanged) — never across the
-        //     index shift a prepend introduces, where pure-LIS would remount by position.
+        //     index shift a prepend introduces, where the remainder would remount by position.
         //   - patch-in-place only: a CanPatch=false tail would need remove+insert (shifting absolute DOM
-        //     indices and stranding an AnimatePresence exit timer), so it stops the trim and defers to LIS.
+        //     indices and stranding an AnimatePresence exit timer), so it stops the trim and defers to the remainder.
         //   - the desync rebuild in the caller still runs first (this prepass never sees a short live range).
         private bool TrySuffixTrimFastPath(in KeyedSyncPass pass, int linearEnd)
         {
@@ -1382,9 +1382,6 @@ namespace Velvet
                     }
                 }
 
-                // After the removal phase the DOM holds only the retained isExisting elements (their
-                // element.parent == parent; created/replaced orphans have parent == null). Compute the
-                // LIS over their current positions — the anchors that stay put — then re-place the rest.
                 // The region starts at slotStart + linearEnd (the linear-prefix matches are in place).
                 var range = new ChildElementPlacement.PlacementRange
                 {
@@ -1393,7 +1390,7 @@ namespace Velvet
                     OldLen = oldNodes.Length,
                     LogicalNewLen = newNodes.Length,
                 };
-                if (_placement.ComputeAnchorsAndReorder(parent, newElements, in range) && parent != null)
+                if (_placement.Reorder(parent, newElements, in range) && parent != null)
                 {
                     _ctx.ComponentRegistry.CommitChildOrderToRows(parent, newElements, placements: null);
                 }
@@ -1698,10 +1695,8 @@ namespace Velvet
             return true;
         }
 
-        // The LIS is computed synchronously right after this pass finishes, not time-sliced alongside it:
-        // ComputeLisAnchors maps each retained element onto its post-removal live DOM position, so every
-        // removal in this pass must have already happened or the mapped indices would reflect elements
-        // still occupying slots they are about to vacate.
+        // FindStaying runs once this pass has finished rather than time-sliced alongside it: it reads each retained
+        // element's place among the rows the removals leave.
         private bool Pass2Remove(KeyedReconcileState state, double frameBudgetMs)
         {
             var parent = state.Parent!;
@@ -1723,19 +1718,18 @@ namespace Velvet
                 if (next < oldNodes.Length && TryYield(state, next, frameBudgetMs)) return false;
             }
 
-            // Remove completed → compute the LIS synchronously and store lisIndices in state.
-            ComputeLis(state);
+            FindStaying(state);
             state.Phase = KeyedReconcilePhase.Pass2Reorder;
             state.ResumeIndex = 0;
             return true;
         }
 
-        // Pass 2 Reorder: re-places only the non-LIS-anchor elements, in ONE indivisible slice, via the same
+        // Pass 2 Reorder: re-places only the elements that do not stay, in ONE indivisible slice, via the same
         // order-faithful right→left neighbour-anchored walk the synchronous paths use (ReorderToNewElementOrder).
         //
         // Anchoring each moved element on its already-placed right-neighbour ELEMENT (not an absolute slot) is
-        // what makes a fully ROTATED list reorder correctly: an LIS anchor block stranded at the wrong absolute
-        // slots no longer mis-slots a moved element among the anchors. The old time-sliced reorder used an
+        // what makes a fully ROTATED list reorder correctly: a block that stays, stranded at the wrong absolute
+        // slots, no longer mis-slots a moved element among its rows. The old time-sliced reorder used an
         // absolute parent.Insert(slotStart + LinearEnd + i, e) walk and reproduced that rotation bug under
         // frame pressure.
         //
@@ -1755,7 +1749,7 @@ namespace Velvet
             if (AbortIfCanceled(state)) return true;
 
             var regionStart = state.SlotStart + state.LinearEnd;
-            if (_placement.ReorderToNewElementOrder(state.Parent, state.NewElements!, state.LisIndices!, regionStart))
+            if (_placement.ReorderToNewElementOrder(state.Parent, state.NewElements!, state.StayingIndices!, regionStart))
             {
                 _ctx.ComponentRegistry.CommitChildOrderToRows(state.Parent!, state.NewElements!, placements: null);
             }
@@ -1768,19 +1762,15 @@ namespace Velvet
 
         #region Buffer Management
 
-        // Computes the LIS synchronously and stores it in state.LisIndices, the only buffer that
-        // outlives this call — it is retained until the Reorder phase and returned by
-        // ReleaseKeyedBuffers. The scan starts after the linear prefix (slotStart + LinearEnd).
-        // One-shot O(N log N) computation; the runtime is short relative to N, so per-VNode yields
-        // are unnecessary. Run as a single batch immediately after Pass2Remove completes to finalize
-        // the input to the Reorder phase.
-        private void ComputeLis(KeyedReconcileState state)
+        // state.StayingIndices outlives this call: it is retained until the Reorder phase and returned by
+        // ReleaseKeyedBuffers. The scan starts after the linear prefix (SlotStart + LinearEnd).
+        private void FindStaying(KeyedReconcileState state)
         {
             var parent = state.Parent;
             var slotStart = state.SlotStart;
 
-            var lisIndices = _ctx.BufferPool.RentIntSet();
-            state.LisIndices = lisIndices;
+            var staying = _ctx.BufferPool.RentIntSet();
+            state.StayingIndices = staying;
 
             var range = new ChildElementPlacement.PlacementRange
             {
@@ -1789,7 +1779,7 @@ namespace Velvet
                 OldLen = state.OldNodes!.Length,
                 LogicalNewLen = state.NewNodes!.Length,
             };
-            _placement.ComputeLisAnchors(parent!, state.NewElements!, in range, lisIndices);
+            _placement.FindStaying(parent!, state.NewElements!, in range, staying);
         }
 
 
@@ -1835,7 +1825,7 @@ namespace Velvet
             if (state.NewElements != null) ReleaseUnplacedElements(state.NewElements);
             if (state.NewElements != null) { pool.Return(state.NewElements); state.NewElements = null; }
             if (state.OrphanedOldIndices != null) { pool.ReturnOrphanedIndexSet(state.OrphanedOldIndices); state.OrphanedOldIndices = null; }
-            if (state.LisIndices != null) { pool.ReturnIntSet(state.LisIndices); state.LisIndices = null; }
+            if (state.StayingIndices != null) { pool.ReturnIntSet(state.StayingIndices); state.StayingIndices = null; }
             if (state.OldOccupants != null) { pool.ReturnOldSlotOccupants(state.OldOccupants); state.OldOccupants = null; }
         }
 

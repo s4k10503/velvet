@@ -116,6 +116,18 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_ThreeUpdatedComponents_When_TheLastMovesToTheFront_Then_ItStaysAndTheOthersMoveAtTheirTurns()
+        {
+            // Act
+            var log = LogOfTheUpdate(updated => (updated ? new[] { "C", "A", "B" } : new[] { "A", "B", "C" })
+                .Select(name => Look(name, updated)).ToArray());
+
+            // Assert
+            Assert.That(log, Is.EqualTo(
+                "ins:C[ABC] lay-x:C[ABC] ins:A[BCA] lay-x:A[BCA] ins:B[CAB] lay-x:B[CAB]"));
+        }
+
+        [Test]
         public void Given_AnElementMountedAheadOfEachUpdatedComponent_When_TheirTurnsRun_Then_EachFindsTheElementsAheadOfItAlone()
         {
             // Act

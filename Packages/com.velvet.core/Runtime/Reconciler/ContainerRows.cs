@@ -151,6 +151,8 @@ namespace Velvet
             }
         }
 
+        internal bool HoldsPortalRows => ShownCount > _rendered;
+
         internal VisualElement? LastShownRow
         {
             get

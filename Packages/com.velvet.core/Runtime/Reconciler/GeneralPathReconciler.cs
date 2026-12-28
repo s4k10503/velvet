@@ -10,7 +10,7 @@ namespace Velvet
     // rendering), the flat Indexed/Keyed fast path cannot apply: this collaborator walks the new tree once
     // under live context, expanding transparent nodes inline into the parent's slot range, rendering each
     // Component in-scope of its ancestor Providers, and committing each emitted host leaf (CreateElement /
-    // PatchNode) before the removals and the LIS reorder run in FinalizeGeneralCommit. The old side is
+    // PatchNode) before the removals and the reorder run in FinalizeGeneralCommit. The old side is
     // reproduced structurally (no render) so the diff matches the previously committed leaf order. Suspense
     // and AnimatePresence are expanded wrapper-less here, including their suspend/rollback and enter/exit
     // ghost machinery — the ghost-leak-sensitive core. Identity keys + patch-compatibility resolve through
@@ -22,7 +22,7 @@ namespace Velvet
         private readonly NodePatchWalk _patchWalk;
         private readonly FiberNodeFactory _factory;
         private readonly FiberElementCleaner _cleaner;
-        // Shared with the keyed/indexed fast path: LIS anchor computation + non-anchor re-placement.
+        // Shared with the keyed/indexed fast path.
         private readonly ChildElementPlacement _placement;
         // Shared identity-key resolution (same instance the fast path uses).
         private readonly ReconcileKeying _keying;
@@ -47,7 +47,7 @@ namespace Velvet
         // Providers are still pushed on the live ComponentContextStack — so an element
         // descendant (and any Component nested inside it) renders in-scope of its ancestor Providers
         // without a pre-captured snapshot. The committed VEs are recorded here in new order and the
-        // post-walk FinalizeGeneralCommit performs the removals and the LIS reorder
+        // post-walk FinalizeGeneralCommit performs the removals and the reorder
         // (neither needs live context). This is a depth-first descent that reconciles + renders
         // each node under live context, then places its host element on the way back up; the
         // flat fast path (pure-leaf containers) keeps the time-sliced Indexed/Keyed machinery.
@@ -93,7 +93,7 @@ namespace Velvet
             public bool RecordsTurns;
             // The construct each construct of the old side sat in, as the position it was walked at, zero for the fiber's own
             // root, so a deletion whose construct the new side dropped can climb to one it kept.
-            public Dictionary<TurnKey, long> OldTurnParents = null!;
+            public Dictionary<TurnKey, OldConstruct> OldTurnParents = null!;
             // The fibers a Suspense of this walk hid (true) or revealed (false), applied once FinalizeGeneralCommit
             // has placed what the walk emitted: React disconnects and reconnects them in its commit, and a walk
             // that rolls back or stops leaves on screen what was there.
@@ -135,6 +135,9 @@ namespace Velvet
                 => Apply = () => host.ApplyOffscreenChanges(display, changes);
         }
 
+        // A construct of the old side: the position of the one it sat in, and where its rows began among the old leaves.
+        internal readonly record struct OldConstruct(long Enclosing, int FirstRow);
+
         internal readonly record struct CommittedLeaf(int OldIndex, bool Linear, ChildKey Key);
 
         // The three tables whose contents are meaningful only within one Reconcile call: they are rented
@@ -150,7 +153,7 @@ namespace Velvet
             internal List<ComponentFiber?> OldOwners { get; init; }
             internal List<ChildKey> OldKeys { get; init; }
             internal List<long> OldTurns { get; init; }
-            internal Dictionary<TurnKey, long> OldTurnParents { get; init; }
+            internal Dictionary<TurnKey, OldConstruct> OldTurnParents { get; init; }
         }
 
         // Reconcile entry for a container whose new children require inline expansion (NeedsExpansion
@@ -160,7 +163,7 @@ namespace Velvet
         // is walked once under live context: Providers push (and stay pushed through the subtree),
         // Components render, and each emitted host leaf is matched against oldNodes
         // and committed via CommitLeaf while the live stack still reflects its ancestor
-        // Providers. Removals and the LIS reorder run afterwards in FinalizeGeneralCommit.
+        // Providers. Removals and the reorder run afterwards in FinalizeGeneralCommit.
         // Returns whether the removal pass ran, which an abort raised anywhere earlier in the pass skips.
         internal bool ReconcileGeneral(
             VisualElement? parent,
@@ -555,6 +558,10 @@ namespace Velvet
             commit.NewElements.RemoveRange(preCount, commit.NewElements.Count - preCount);
             commit.Committed.RemoveRange(preCount, commit.Committed.Count - preCount);
             commit.DisplayChanges?.RemoveAll(change => change.Row >= preCount);
+            // The units open now stand around the rolled-back span, and hold what the walk emits in its place.
+            var last = commit.LastUnit;
+            while (last != null && last.FirstRow >= preCount && !ReferenceEquals(last, _ctx.Pass.Around)) last = last.Earlier;
+            commit.LastUnit = last;
         }
 
         // A created container orphan (e.g. V.Div) reconciled its declared children during CreateElement, so
@@ -808,7 +815,7 @@ namespace Velvet
                 {
                     var key = new TurnKey(fiber, turn);
                     if (commit.Anchors.TryGetValue(key, out var kept)) return kept;
-                    turn = commit.OldTurnParents.TryGetValue(key, out var enclosing) ? enclosing : 0;
+                    turn = commit.OldTurnParents.TryGetValue(key, out var construct) ? construct.Enclosing : 0;
                     continue;
                 }
                 if (fiber == null || ReferenceEquals(fiber, containersOwner)) return commit.ContainerAnchor;
@@ -833,8 +840,7 @@ namespace Velvet
         }
 
         // Removes old leaves not reused by the walk, then re-places the committed elements into
-        // [slotStart, slotStart + NewElements.Count) with the minimum number of DOM moves via
-        // a patience-sort LIS (anchors stay put). Mirrors the removal + LIS reorder tail of
+        // [slotStart, slotStart + NewElements.Count) (ChildElementPlacement). Mirrors the removal and reorder tail of
         // ReconcileKeyedSync with linearEnd == 0: all matching happened in CommitLeaf, and the leaves it
         // matched linearly are placed with the rest rather than ahead of them.
         private void FinalizeGeneralCommit(GeneralCommitState commit, DeletionCommit? deletions)
@@ -861,7 +867,7 @@ namespace Velvet
             // The teardowns are queued ahead of the removals, which they clean up before they apply, as a cleanup runs ahead
             // of its removal where the deletion is immediate.
             for (var deletion = deletions; deletion != null; deletion = deletion.NextGroup) deletion.Queue();
-            // LIS reorder over the post-removal DOM positions, from slotStart for the reason above.
+            // Over the post-removal positions, from slotStart for the reason above.
             var range = new ChildElementPlacement.PlacementRange
             {
                 SlotStart = slotStart,
@@ -869,7 +875,7 @@ namespace Velvet
                 OldLen = oldNodes.Length,
                 LogicalNewLen = newElements.Count,
             };
-            var reordered = _placement.ComputeAnchorsAndReorder(parent, newElements, in range, commit.Committed, commit.LastUnit);
+            var reordered = _placement.Reorder(parent, newElements, in range, commit.Committed, commit.LastUnit);
 
             CommitComponentOrder(commit.Placements);
             if (reordered) _ctx.ComponentRegistry.CommitChildOrderToRows(parent, newElements, commit.Placements);
@@ -927,7 +933,7 @@ namespace Velvet
             public List<long>? TurnsOut;
             // The construct each construct of the old side sat in, and the position the walk is at, which it reads for that
             // (GeneralCommitState.OldTurnParents).
-            public Dictionary<TurnKey, long>? ParentsOut;
+            public Dictionary<TurnKey, OldConstruct>? ParentsOut;
             public long CurrentTurn;
             public ProviderPairTable? Providers;
             public ProviderPairTable? OldProvidersForPairing;
@@ -1098,7 +1104,7 @@ namespace Velvet
             List<ComponentFiber?>? owners = null,
             List<ChildKey>? keys = null,
             List<long>? turns = null,
-            Dictionary<TurnKey, long>? turnParents = null)
+            Dictionary<TurnKey, OldConstruct>? turnParents = null)
         {
             AssertProviderTableMatchesSide(isNewSide, providers, oldProvidersForPairing);
 
@@ -1220,12 +1226,13 @@ namespace Velvet
             if (turn == 0) return enclosing;
             if (!walk.IsNewSide)
             {
-                if (walk.ParentsOut != null) walk.ParentsOut[new TurnKey(_ctx.FiberStack.Current, turn)] = enclosing;
+                if (walk.ParentsOut != null) walk.ParentsOut[new TurnKey(_ctx.FiberStack.Current, turn)] = new OldConstruct(enclosing, walk.Result!.Count);
             }
             else if (isConstruct && walk.Commit != null)
             {
                 var owner = _ctx.FiberStack.Current;
-                unit = OpenUnit(walk, owner, isConstruct: true, isNew: mounts && !walk.Commit.OldTurnParents.ContainsKey(new TurnKey(owner, turn)));
+                var wasThere = walk.Commit.OldTurnParents.TryGetValue(new TurnKey(owner, turn), out var old);
+                unit = OpenUnit(walk, owner, isConstruct: true, isNew: mounts && !wasThere, oldFirstRow: wasThere ? old.FirstRow : -1);
                 RecordTurn(walk.Commit, owner, turn);
             }
             return enclosing;
@@ -1715,7 +1722,7 @@ namespace Velvet
                 ExpandBracketedFiberTree(walk, fiber, fiber.PreviousTree, component, position, nodeIndex);
                 return;
             }
-            var unit = OpenUnit(walk, fiber, isConstruct: false, isNew: false);
+            var unit = OpenUnit(walk, fiber, isConstruct: false, isNew: false, OldFirstRowOf(walk, fiber));
             try
             {
                 ExpandFiberTree(walk, fiber, fiber.PreviousTree, component, position, nodeIndex);
@@ -1727,7 +1734,7 @@ namespace Velvet
         }
 
         // The rows of a container the pass creates are in it already, which leaves no turn in it anything to place.
-        private PlacementUnit? OpenUnit(InlineWalk walk, ComponentFiber? fiber, bool isConstruct, bool isNew)
+        private PlacementUnit? OpenUnit(InlineWalk walk, ComponentFiber? fiber, bool isConstruct, bool isNew, int oldFirstRow)
         {
             if (walk.Commit is not { } commit || walk.Parent is not { } parent || !_ctx.WaveRecords || !ChildListWrites.IsRecording) return null;
             if (ChildListWrites.HostOf(parent) is { } host and not PortalContainer && ChildListWrites.IsCreatedByThePass(host)) return null;
@@ -1738,6 +1745,7 @@ namespace Velvet
             unit.Fiber = fiber;
             unit.IsNew = isNew;
             unit.IsConstruct = isConstruct;
+            unit.OldFirstRow = oldFirstRow;
             unit.FirstRow = commit.NewElements.Count;
             unit.Behind = unit.FirstRow > 0 ? commit.NewElements[unit.FirstRow - 1].element : null;
             unit.Earlier = commit.LastUnit;
@@ -1745,6 +1753,8 @@ namespace Velvet
             pass.Around = unit;
             return unit;
         }
+
+        private static int OldFirstRowOf(InlineWalk walk, ComponentFiber fiber) => fiber.MountSlotStart - walk.Commit.SlotStart;
 
         private void CloseUnit(InlineWalk walk, PlacementUnit? unit)
         {
@@ -1772,7 +1782,7 @@ namespace Velvet
                 ExpandFiberTree(walk, fiber, tree, component, position, nodeIndex);
                 return;
             }
-            var unit = OpenUnit(walk, fiber, isConstruct: false, isNew: !fiber.HasCommitted);
+            var unit = OpenUnit(walk, fiber, isConstruct: false, isNew: !fiber.HasCommitted, OldFirstRowOf(walk, fiber));
             try
             {
                 RecordTurn(walk.Commit, fiber, 0);

@@ -430,6 +430,9 @@ namespace Velvet
         internal static int HierarchyIndexOf(VisualElement container, VisualElement element)
             => SyncedIfAny(container, -1)?.PhysicalIndexOf(element) ?? -1;
 
+        internal static bool HoldsPortalRows(VisualElement container)
+            => SyncedIfAny(ContentOf(container), -1)?.HoldsPortalRows ?? false;
+
         // Whether a row that holds no slot of container's stands between its two physical indices.
         internal static bool RowStandsBetween(VisualElement container, int from, int to)
         {
@@ -1255,7 +1258,9 @@ namespace Velvet
         {
             if (pass.Placed.Count == 0) return index;
             var rows = Synced(container, -1);
-            if (index < rows.TotalCount && !pass.Placed.Contains(rows.ElementAt(index))) return index;
+            var behind = index;
+            while (behind < rows.TotalCount && rows.KindAt(behind) == RowKind.Invisible) behind++;
+            if (behind < rows.TotalCount && !pass.Placed.Contains(rows.ElementAt(behind))) return index;
             VisualElement holder = portal ?? container;
             var slot = -1;
             for (var i = index - 1; i >= 0; i--)
