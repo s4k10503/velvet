@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "e78b7cc9a0e97d6ec82a331dcfd00184ac2896e9618c0739cb3a97c33d4b33da",
+ "killers": [],
+ "measured_by": "52203159490",
+ "mutant": {
+  "after": ";",
+  "before": "i++;",
+  "column": 20,
+  "line": 445,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberErrorBoundary.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "verdict": "survived"
+}

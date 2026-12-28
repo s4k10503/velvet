@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed: Given_AnUpdateOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains",
+ "file": "6d69e970e83eee42169b4b974d82f6a06826584f1bcd8711c258fa9c92517b0d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.SuspendedRenderDiscardTests.Given_AnUpdateOfEveryKindOfRow_When_AReadBehindThemSuspendsIt_Then_NothingItDidRemains",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "d2e8924060fc5e35994ed421ffa8da9590b89ac96c5a341415bf02bde910b1d6",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SuspendedRenderDiscardTests.cs": "c87b6a05f2625bad1c666bae141ceacfff2ee4d091c9b77b097440da350a1855",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52203159490",
+ "mutant": {
+  "after": ";",
+  "before": "pass.Unfinished.Clear();",
+  "column": 12,
+  "line": 1093,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "verdict": "killed"
+}

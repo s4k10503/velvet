@@ -1,0 +1,42 @@
+{
+ "detail": "EditMode: 3 failed among the 43 case(s) that ran the site: Given_ASeededRunOfWritesShiftsAndRemovals_When_EachStepIsAppliedToTheStoreAndToEveryRangeInTurn_Then_BothAnswerAlike(1), Given_ASeededRunOfWritesShiftsAndRemovals_When_EachStepIsAppliedToTheStoreAndToEveryRangeInTurn_Then_BothAnswerAlike(2), Given_ASeededRunOfWritesShiftsAndRemovals_When_EachStepIsAppliedToTheStoreAndToEveryRangeInTurn_Then_BothAnswerAlike(3)",
+ "file": "ab9806fe8b3f5483ff640d41441aaf04cc1323700b51e86800ac14a9f8182949",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalRangeShiftTests.Given_ASeededRunOfWritesShiftsAndRemovals_When_EachStepIsAppliedToTheStoreAndToEveryRangeInTurn_Then_BothAnswerAlike(1)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalRangeShiftTests.cs": "6a65695c1c64a67fb703fe4501073f541611bc17a48d3ad93dd30a325dc29053"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PortalRangeShiftTests.Given_ASeededRunOfWritesShiftsAndRemovals_When_EachStepIsAppliedToTheStoreAndToEveryRangeInTurn_Then_BothAnswerAlike(2)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalRangeShiftTests.cs": "6a65695c1c64a67fb703fe4501073f541611bc17a48d3ad93dd30a325dc29053"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PortalRangeShiftTests.Given_ASeededRunOfWritesShiftsAndRemovals_When_EachStepIsAppliedToTheStoreAndToEveryRangeInTurn_Then_BothAnswerAlike(3)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalRangeShiftTests.cs": "6a65695c1c64a67fb703fe4501073f541611bc17a48d3ad93dd30a325dc29053"
+   }
+  }
+ ],
+ "measured_by": "52203159490",
+ "mutant": {
+  "after": "<=",
+  "before": "<",
+  "column": 22,
+  "line": 500,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": [
+   "guard removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "verdict": "killed"
+}

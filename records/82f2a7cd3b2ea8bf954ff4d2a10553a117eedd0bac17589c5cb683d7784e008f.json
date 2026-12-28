@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode: 1 failed: Given_AHundredLiveClassArrays_When_EachHasBeenRead_Then_TheTableStillHoldsMostOfThem",
+ "file": "6d69e970e83eee42169b4b974d82f6a06826584f1bcd8711c258fa9c92517b0d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.StyleClassFamiliesTests.Given_AHundredLiveClassArrays_When_EachHasBeenRead_Then_TheTableStillHoldsMostOfThem",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/StyleClassFamiliesTests.cs": "8e31ac1a5363ed7a420bb9085933cee65b08cc825da1ed9288d8e355e071c614",
+    "Packages/com.velvet.core/TestUtilities/StyleUtilityTableProbe.cs": "58593d5382fa23d3309ac2c37e52681c1ac9f00e9cc3f7b201711b900e539707"
+   }
+  }
+ ],
+ "measured_by": "52203159490",
+ "mutant": {
+  "after": "",
+  "before": "if (pass.Applying) return pass.ApplyingRoot;",
+  "column": 12,
+  "line": 1297,
+  "operator": "guard removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "verdict": "killed"
+}

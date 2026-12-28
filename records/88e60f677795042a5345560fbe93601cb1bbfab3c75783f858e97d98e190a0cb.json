@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 2 failed among the 31 case(s) that ran the site: Given_RangesBehindOneAnother_When_TheyLeaveInAnyOrder_Then_EachStartMovesAsTheirRemovalsInTurnMoveIt, Given_RangesThatMayOverlap_When_TheyLeaveInAnyOrder_Then_EachStartMovesAsTheirRemovalsInTurnMoveIt",
+ "file": "b2dbb6526ca7cdb015e470e7ebeb6f4e0c044c8d8e38ffca36d9afebad0a4c68",
+ "killers": [
+  {
+   "case": "Velvet.Tests.LeavingRangesTests.Given_RangesBehindOneAnother_When_TheyLeaveInAnyOrder_Then_EachStartMovesAsTheirRemovalsInTurnMoveIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/LeavingRangesTests.cs": "350ffdd731d4000ef12c2b03ad29dd47520dcadbcb607b0d3bf63c0d7af2f2d6"
+   }
+  },
+  {
+   "case": "Velvet.Tests.LeavingRangesTests.Given_RangesThatMayOverlap_When_TheyLeaveInAnyOrder_Then_EachStartMovesAsTheirRemovalsInTurnMoveIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/LeavingRangesTests.cs": "350ffdd731d4000ef12c2b03ad29dd47520dcadbcb607b0d3bf63c0d7af2f2d6"
+   }
+  }
+ ],
+ "measured_by": "52203159490",
+ "mutant": {
+  "after": "+",
+  "before": "-",
+  "column": 24,
+  "line": 52,
+  "operator": "arithmetic",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/LeavingRanges.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "verdict": "killed"
+}

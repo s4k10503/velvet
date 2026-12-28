@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "e1a6c0508855d621040b6a3f65c2abb46a67bce248df94929b9cb99e45a0a060",
+ "killers": [],
+ "measured_by": "52203159490",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 93,
+  "line": 159,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/MotionSpringDriver.cs",
+  "shadowed": [
+   "literal"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "verdict": "survived"
+}

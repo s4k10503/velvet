@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "d5d870469817ad14d1ca1417ec6df43e166daa76a0e5d385dccfb92b40b95c4b",
+ "killers": [],
+ "measured_by": "52203159490",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 64,
+  "line": 241,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleSpacingPrecedence.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "verdict": "survived"
+}

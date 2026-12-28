@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed: Given_ASkewPlayOnAnUnskewedElement_When_ItIsCancelled_Then_TheSkewIsGone",
+ "file": "9ed26bcee47c01bc7060ba51f1b43e738dfe89233396d346caad8e3a7d8f7d39",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MotionSpringDriverTests.Given_ASkewPlayOnAnUnskewedElement_When_ItIsCancelled_Then_TheSkewIsGone",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionSpringDriverTests.cs": "15c894839d00bc3133ca79c259f1bd4d443f19feb04474110c831baac56b1d14"
+   }
+  }
+ ],
+ "measured_by": "52203159490",
+ "mutant": {
+  "after": ">=",
+  "before": ">",
+  "column": 34,
+  "line": 145,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberSkewApplier.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "verdict": "killed"
+}

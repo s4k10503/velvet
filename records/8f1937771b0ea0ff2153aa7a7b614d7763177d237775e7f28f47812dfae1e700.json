@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 1 failed among the 295 case(s) that ran the site: Given_ATransitionWhoseCallbackThrew_When_ASiblingsReadHoldsIt_Then_TheErrorShowsWithTheSiblingsRead",
+ "file": "843416db5a4b0db207e7d1c32ab36cb48d8f9a61e35e795dd15c57fc08e7b47d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.HeldUpdateLaneTests.Given_ATransitionWhoseCallbackThrew_When_ASiblingsReadHoldsIt_Then_TheErrorShowsWithTheSiblingsRead",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldUpdateLaneTests.cs": "73ecbb5c074fcb16313eccff9340d7c2a1ba19df2574142e6db1434296e4fbaa",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52203159490",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 42,
+  "line": 1127,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": [
+   "clause removed",
+   "literal",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "verdict": "killed"
+}

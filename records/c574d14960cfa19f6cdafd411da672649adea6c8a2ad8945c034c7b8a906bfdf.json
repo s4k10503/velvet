@@ -1,8 +1,8 @@
 {
- "detail": "EditMode survived; PlayMode: -",
+ "detail": "EditMode survived; PlayMode: -; 1 other editor(s) were up",
  "file": "715e43b2d09aa4ce164e00ac1c4ea9ee43686011c07c0d7aec8b246f464690b9",
  "killers": [],
- "measured_by": "52140173971",
+ "measured_by": "52203159490",
  "mutant": {
   "after": "",
   "before": " && ReferenceEquals(made.Scope, scope)",
@@ -18,6 +18,6 @@
  "platform": "PlayMode",
  "schema": 3,
  "stood": null,
- "tests": "d6815f92552489807f99f989cf1fdb55798d920ab6df1c1761cf9f18dba8fc70",
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
  "verdict": "survived"
 }

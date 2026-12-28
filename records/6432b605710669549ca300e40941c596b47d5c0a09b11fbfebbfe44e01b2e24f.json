@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "d6a17954e960b5e5e22b293bc825c97543f3227099c7cb357b01a2f6ad32cb4d",
+ "killers": [],
+ "measured_by": "52203159490",
+ "mutant": {
+  "after": ";",
+  "before": "RefreshAfterStyles(ctx);",
+  "column": 20,
+  "line": 571,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleThemeTokens.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "verdict": "survived"
+}

@@ -1,0 +1,24 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "ce274de272736b682402ce63dd6850bdf57358bfe551c522fd23b1346453eb90",
+ "killers": [],
+ "measured_by": "52203159490",
+ "mutant": {
+  "after": "<=",
+  "before": "<",
+  "column": 33,
+  "line": 40,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleClassOrigin.cs",
+  "shadowed": [
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "verdict": "survived"
+}

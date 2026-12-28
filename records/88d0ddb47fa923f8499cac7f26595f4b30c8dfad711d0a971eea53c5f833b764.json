@@ -1,0 +1,38 @@
+{
+ "detail": "EditMode: 2 failed among the 9 case(s) that ran the site: Given_RowsThatDroppedEven_When_AScrollTakesTheFirstRowAwayAndTheRowsTakeEvenAgain_Then_TheNewSecondMatchesEven, Given_RowsThatDroppedNthLast2_When_ARangeTakesTheLastRowAwayAndTheRowsTakeItAgain_Then_TheNewFirstMatchesNthLast2",
+ "file": "48907323a9f3535cf4a50e5f61e9bede8727041469b087ec7819af683e1af5a5",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VirtualListStructuralRuleToggleTests.Given_RowsThatDroppedEven_When_AScrollTakesTheFirstRowAwayAndTheRowsTakeEvenAgain_Then_TheNewSecondMatchesEven",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListStructuralRuleToggleTests.cs": "7a96e2843902d90bd97d13cc03f5b7eec04599eebab89af3126bf2f686abb4b7",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.VirtualListStructuralRuleToggleTests.Given_RowsThatDroppedNthLast2_When_ARangeTakesTheLastRowAwayAndTheRowsTakeItAgain_Then_TheNewFirstMatchesNthLast2",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListStructuralRuleToggleTests.cs": "7a96e2843902d90bd97d13cc03f5b7eec04599eebab89af3126bf2f686abb4b7",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52203159490",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 23,
+  "line": 4302,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "verdict": "killed"
+}

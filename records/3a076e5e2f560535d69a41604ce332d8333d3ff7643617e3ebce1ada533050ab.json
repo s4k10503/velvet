@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "e492c2d042cbfb398bf9a12aaa02e88c48a5e27e2aa64b253be5ee3da605c9e3",
+ "killers": [],
+ "measured_by": "52203159490",
+ "mutant": {
+  "after": "+",
+  "before": "-",
+  "column": 30,
+  "line": 311,
+  "operator": "arithmetic",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleTransitionInterpolation.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "verdict": "survived"
+}

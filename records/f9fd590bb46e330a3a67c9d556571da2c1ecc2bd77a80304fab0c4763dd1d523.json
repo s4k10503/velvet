@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 466 case(s) that ran the site: Given_ComponentWithLayoutEffect_When_Mounted_Then_EffectRunsOnce",
+ "file": "6d69e970e83eee42169b4b974d82f6a06826584f1bcd8711c258fa9c92517b0d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.FunctionalComponentRegressionTests.Given_ComponentWithLayoutEffect_When_Mounted_Then_EffectRunsOnce",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/FunctionalComponentRegressionTests.cs": "c017641209aa40b92dc55b2fc41f2609307ba36dd9d5bd7dc1962f5090baca9f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52203159490",
+ "mutant": {
+  "after": ";",
+  "before": "pass.PlacementInserts.Add((op, -1));",
+  "column": 12,
+  "line": 1703,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "verdict": "killed"
+}
