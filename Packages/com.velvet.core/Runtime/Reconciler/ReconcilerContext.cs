@@ -2482,10 +2482,6 @@ namespace Velvet
         // transition (FiberWave.CommitDeferred).
         internal readonly List<(ComponentFiber Boundary, bool InTransition)> RetriesOwed = new();
 
-        // How many deferred renders the renders of this context have asked for. Only a difference between two readings
-        // means anything.
-        internal int DeferredRendersAsked;
-
         // Set while the children of a Suspense render that waited for the deferred render one of them asked for: one that
         // mounts takes the deferred value itself.
         internal bool MountsTheDeferredValue;
@@ -3581,7 +3577,7 @@ namespace Velvet
             internal bool InTransition { get; init; }
 
             // Whether the children asked for a deferred render.
-            internal bool Deferred { get; init; }
+            internal bool AsksForTheDeferred { get; init; }
         }
 
         internal readonly record struct BoundaryRecords(

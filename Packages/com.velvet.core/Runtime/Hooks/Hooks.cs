@@ -3931,7 +3931,7 @@ namespace Velvet
         // render its children in a transition (GeneralPathReconciler.OweARetry).
         private static void RequestDeferredRender(ComponentFiber fiber)
         {
-            fiber.Reconciler!.Context.DeferredRendersAsked++;
+            FiberWorkLoop.DeferredRendersAsked++;
             var pending = fiber.LaneQueue.Contains(FiberUpdatePriority.Transition);
             var dirty = fiber.IsDirty;
             FiberWorkLoop.RequestTransitionRerender(fiber);

@@ -132,6 +132,9 @@ namespace Velvet
         // Ambient for the reason IsRenderingTransitionLane is, and saved and restored beside it.
         internal static FiberUpdatePriority RenderLane = FiberUpdatePriority.Normal;
 
+        // How many deferred renders UseDeferredValue has asked for. A difference between two readings is what means anything.
+        internal static int DeferredRendersAsked;
+
         private static FiberUpdatePriority RenderLaneOf(FiberUpdatePriority flushingLane, bool drainsTransitionWork)
             => drainsTransitionWork ? FiberUpdatePriority.Transition : flushingLane;
 

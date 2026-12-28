@@ -1964,11 +1964,11 @@ namespace Velvet
             {
                 Primary = hides ? primary.Committed!.Value.Children : null,
                 InTransition = primary.Waited.InTransition || FiberWorkLoop.IsRenderingTransitionLane,
-                Deferred = primary.Waited.Deferred || AskedForADeferredRender(in primary),
+                AsksForTheDeferred = primary.Waited.AsksForTheDeferred || AskedForADeferredRender(in primary),
             };
 
         private bool AskedForADeferredRender(in OpenPrimary primary)
-            => _ctx.DeferredRendersAsked != primary.DeferredRendersAsked;
+            => FiberWorkLoop.DeferredRendersAsked != primary.DeferredRendersAsked;
 
         // The Suspense a walk is expanding, and where the walk stood ahead of its children. FibersBefore is the pool's.
         // Waited is what it recorded where it already shows its fallback.
@@ -1990,7 +1990,7 @@ namespace Velvet
                 Reports = ctx.PendingCaughtErrorReports.Count;
                 Ops = ChildListWrites.OpsRecorded;
                 RetriesOwed = ctx.RetriesOwed.Count;
-                DeferredRendersAsked = ctx.DeferredRendersAsked;
+                DeferredRendersAsked = FiberWorkLoop.DeferredRendersAsked;
             }
         }
 
@@ -2245,7 +2245,7 @@ namespace Velvet
             var enclosingMounts = _ctx.MountsTheDeferredValue;
             if (primary.Waited.InTransition) FiberWorkLoop.RenderLane = FiberUpdatePriority.Transition;
             _ctx.MountsTheDeferredValue = enclosingMounts
-                || (primary.Waited.Deferred && FiberWorkLoop.RenderLane == FiberUpdatePriority.Transition);
+                || (primary.Waited.AsksForTheDeferred && FiberWorkLoop.RenderLane == FiberUpdatePriority.Transition);
             stopped = false;
             bool suspended;
             try
