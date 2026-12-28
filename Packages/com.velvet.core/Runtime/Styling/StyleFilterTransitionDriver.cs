@@ -143,13 +143,16 @@ namespace Velvet
             return (float)(b.StartTime + b.DelaySec + b.DurationSec - now);
         }
 
-        // Has the element's running tween take the changes made until EndSwap as one, to the last value written.
-        internal static void BeginSwap(VisualElement element)
+        // Has the element's running tween take the changes made until EndSwap as one, to the last value written. False where
+        // none runs, or one takes them already.
+        internal static bool BeginSwap(VisualElement element)
         {
-            if (s_bindings.TryGetValue(element, out var b) && b.Scheduled != null)
+            if (!s_bindings.TryGetValue(element, out var b) || b.Scheduled == null || b.Swapping)
             {
-                (b.Swapping, b.Swapped) = (true, default);
+                return false;
             }
+            (b.Swapping, b.Swapped) = (true, default);
+            return true;
         }
 
         internal static void EndSwap(VisualElement element)
