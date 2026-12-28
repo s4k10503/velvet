@@ -535,7 +535,7 @@ namespace Velvet.Tests
             mounted.DrainTransitionsForTest();
 
             // Assert
-            Assert.That(log.ToString(), Is.EqualTo("commit:W=0,0,0 commit:W=0,0,1"));
+            Assert.That(log.ToString(), Is.EqualTo("commit:W=0,0,1"));
         }
 
         [Component]

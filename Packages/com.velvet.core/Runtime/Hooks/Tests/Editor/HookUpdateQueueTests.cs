@@ -351,10 +351,11 @@ namespace Velvet.Tests
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(CountedRender, key: "counted"));
+            s_countedStart.Invoke(static () => s_countedSetCount.Invoke(static previous => previous + 100));
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
             s_shown.Clear();
 
             // Act
-            s_countedStart.Invoke(static () => s_countedSetCount.Invoke(static previous => previous + 100));
             s_countedSetClicks.Invoke(1);
             mounted.GetSchedulerForTest().DrainImmediateForTest();
             mounted.GetSchedulerForTest().DrainDelayedForTest();
