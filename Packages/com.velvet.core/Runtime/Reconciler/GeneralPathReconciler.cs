@@ -2091,6 +2091,7 @@ namespace Velvet
             if (primary.Boundary is not { } boundary) return;
             var owed = _ctx.RetriesOwed;
             FiberWorkLoop.TakeBackFromTheActions(boundary);
+            FiberWorkLoop.TakeTheReadBehindTheTransitions(boundary);
             var held = FiberPendingWork.TakeHiddenTransitionBelow(boundary, LanesWith(in primary));
             stopped |= owed.Count > primary.RetriesOwed;
             owed.RemoveRange(primary.RetriesOwed, owed.Count - primary.RetriesOwed);
