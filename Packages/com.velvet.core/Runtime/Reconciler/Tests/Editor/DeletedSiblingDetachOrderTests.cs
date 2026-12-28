@@ -437,22 +437,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ThreeRowsOnAPanel_When_TheirRangeIsTakenBack_Then_TheyDetachFirstToLast()
-        {
-            // Arrange — a Portal's patch that unwinds takes back the rows it inserted through this host call, over
-            // exactly the range it inserted.
-            var before = Rows(keyed: false, "a", "b", "c");
-            _reconciler.Reconcile(_container, Array.Empty<VNode>(), before);
-            LogDetachOf(_container, "a", "b", "c");
-
-            // Act
-            ((IReconcilerHost)_reconciler).RemoveRows(_container, slotStart: 0, count: 3);
-
-            // Assert
-            Assert.That(Left(), Is.EqualTo("a b c"));
-        }
-
-        [Test]
         public void Given_ThreeRowsOnAPanel_When_TheirContainerIsClearedWhileAPassRecords_Then_TheyDetachFirstToLast()
         {
             // Arrange — a queue write the pass records into the container makes the pass hold it, so a clear of the

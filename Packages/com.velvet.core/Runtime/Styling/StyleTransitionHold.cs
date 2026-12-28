@@ -85,6 +85,7 @@ namespace Velvet
                 for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
                 {
                     var longhand = (StyleLonghand)i;
+                    if (MotionAtOnce.Longhands.Contains(longhand)) continue;
                     if (Changes(cls => cls._longhands.Contains(longhand)))
                     {
                         moved._longhands = moved._longhands.Union(StyleLonghandSet.Of(longhand));
@@ -108,13 +109,16 @@ namespace Velvet
                 return moved;
             }
 
-            // Skips a class under a variant prefix, such as hover:scale-105.
+            // Skips a class under a variant prefix, such as hover:scale-105, and one a play sets as it starts.
             private static List<Token> Read(VisualElement element, IEnumerable<string> classes, bool plain)
             {
                 var tokens = new List<Token>();
                 foreach (var cls in MotionPresetClasses.Expand(new List<string>(classes).ToArray()))
                 {
-                    if (cls.Length > 0 && !StyleVariantClass.IsVariant(cls)) tokens.Add(new Token(element, cls, plain));
+                    if (cls.Length > 0 && !StyleVariantClass.IsVariant(cls) && !MotionAtOnce.Lands(element, cls))
+                    {
+                        tokens.Add(new Token(element, cls, plain));
+                    }
                 }
                 return tokens;
             }
@@ -206,6 +210,11 @@ namespace Velvet
                 return false;
             }
 
+            // The longhands cls writes, null where it writes more than longhands.
+            internal static StyleLonghandSet? LonghandsAlone(VisualElement element, string cls)
+                => By(element, cls) is { _anything: false, _paint: false, Filter: false, Backdrop: false } writes
+                    ? writes._longhands : null;
+
             private static Moved By(VisualElement? element, string cls)
             {
                 var written = new Moved { _element = element };
@@ -288,6 +297,10 @@ namespace Velvet
                     return;
                 }
                 var core = StyleArbitraryValueResolver.StripImportant(cls, out _);
+                if (StyleZIndexClass.IsZIndexClass(core))
+                {
+                    return;
+                }
                 var longhands = FiberNodePatcher.LonghandsOf(new[] { cls });
                 _longhands = _longhands.Union(longhands);
                 if (StyleBackdropClass.IsBackdropClass(core))
@@ -350,7 +363,7 @@ namespace Velvet
             hold.HoldAfterThePass();
             element.RegisterCallback<AttachToPanelEvent>(hold.OnAttached);
             // A style pass starts one too, which UI Toolkit first moves at the animation update after this.
-            hold._tick = element.panel.visualTree.schedule.Execute(hold.Hold).Every(0);
+            hold._tick = PanelHostContent.TreeOf(element)!.schedule.Execute(hold.Hold).Every(0);
             return hold;
         }
 

@@ -10,14 +10,13 @@ namespace Velvet
     {
         // Seconds from render-commit time at which a Motion's own play starts. One handed an AfterChildren frame of
         // its own starts when the plays below it have ended, and never before the slot it claimed.
-        public static OrchestrationSec PlayStartSec(MotionOrchestrationFrame? ownFrame, OrchestrationSec claimedDelaySec)
-            => ownFrame is { WaitsForChildren: true }
-                ? OrchestrationSec.Later(claimedDelaySec, ownFrame.ChildrenEndSec)
-                : claimedDelaySec;
+        public static OrchestrationStart PlayStart(MotionOrchestrationFrame? ownFrame, OrchestrationStart claimed)
+            => ownFrame is { WaitsForChildren: true } ? claimed.NotBefore(ownFrame.ChildrenEndSec) : claimed;
 
-        // How long a play on element holds back what waits for it (MotionPlaySpan.HeldBy). On a panel, one
-        // that reads what no style pass has given element yet is measured ahead of the pass's ops, since a render that
-        // may still be given up runs no style pass: the tree is the last commit's there, as for one measured at once.
+        // How long a play on element holds back what waits for it (MotionPlaySpan.HeldBy). One that reads what no style pass
+        // or layout has given element yet is measured where the number is read: ahead of the pass's ops, since a render
+        // that may still be given up runs no pass of the panel's, or, for an element those ops put on the panel, once they
+        // have.
         public static OrchestrationSec HeldSec(StyleTransitionConfig transition, string[]? fromClasses, string[]? toClasses,
             VisualElement? element, StyleAnimationScheduler? scheduler)
         {
@@ -27,17 +26,55 @@ namespace Velvet
             }
             var context = scheduler.SlotContext(element, fromClasses, toClasses);
             var heldSec = MotionPlaySpan.HeldBy(transition, fromClasses, toClasses, context);
-            return ChildListWrites.IsRecording && scheduler.AwaitsStyles(element, context)
-                ? MeasuredAheadOfTheOps(heldSec, transition, fromClasses, toClasses, element, scheduler)
-                : OrchestrationSec.Of(heldSec);
+            if (transition.Type is not (TransitionType.Spring or TransitionType.Bezier)
+                || !(context.AwaitsStyles || context.AwaitsLayout || scheduler.AwaitsStyles(element, context)))
+            {
+                return OrchestrationSec.Of(heldSec);
+            }
+            var measured = false;
+            if (element.panel != null)
+            {
+                ChildListWrites.BeforeTheOps(() => Measure(measures: true));
+            }
+            return OrchestrationSec.Late(Measure);
+
+            double Measure(bool measures)
+            {
+                if (measures && !measured && FiberLayoutReflow.TryLayOut(element))
+                {
+                    measured = true;
+                    heldSec = MotionPlaySpan.HeldBy(transition, fromClasses, toClasses,
+                        scheduler.PlanNow(element, fromClasses, toClasses));
+                }
+                return heldSec;
+            }
         }
 
-        private static OrchestrationSec MeasuredAheadOfTheOps(double heldSec, StyleTransitionConfig transition,
-            string[]? fromClasses, string[]? toClasses, VisualElement element, StyleAnimationScheduler scheduler)
+        // Plays an enter from start on, which play is given, and again once the commit has laid out what it waits for,
+        // where that is only then known and gives another start. fromShown: the second play goes on from the pose the first
+        // still shows, as PlayVariantEnter's; one that does not has the first taken back. A play that lands at once has
+        // completed by then, and is not played again.
+        public static void PlayOnceMeasured(ReconcilerContext context, VisualElement element, OrchestrationStart start,
+            Action<OrchestrationStart> play, bool fromShown = false)
         {
-            ChildListWrites.BeforeTheOps(() => heldSec = MotionPlaySpan.HeldBy(transition, fromClasses, toClasses,
-                scheduler.SlotContext(element, fromClasses, toClasses)));
-            return OrchestrationSec.Late(() => heldSec);
+            if (start.WaitSec.IsKnown)
+            {
+                play(start);
+                return;
+            }
+            // No zero: an instant spring lands at once there and has nothing to take back.
+            var estimatedSec = Math.Max(start.WaitSec, 0.001f - start.SlotSec);
+            play(start with { WaitSec = OrchestrationSec.Of(estimatedSec) });
+            if (!context.StyleAnimationScheduler.IsEntering(element)) return;
+            var serial = context.CleanupSerial;
+            context.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(() =>
+            {
+                if (context.CleanedSince(element, serial)) return;
+                var measuredSec = start.WaitSec.Read();
+                if ((float)measuredSec == estimatedSec) return;
+                if (!fromShown) context.StyleAnimationScheduler.TakeBackEnter(element);
+                play(start with { WaitSec = OrchestrationSec.Of(measuredSec) });
+            }, null, null));
         }
 
         // A variant child's report to the frame it claimed from: the end of its own play or of anything below it,

@@ -28,12 +28,10 @@ namespace Velvet
     // a sibling's render put ahead of the range does not leave SlotStart pointing at somebody else's row.
     // SlotStart and SlotLength remain what a range with no rows to read — an empty one, or one whose rows
     // have left the target — is addressed by, which the shifts in PortalSlotTracker keep.
-    // ChildrenPending is set where the host root holding the children was replaced (PanelHostFactory.RenderPortalsInto):
-    // the patch that follows diffs them from nothing.
     internal readonly record struct PortalSlotInfo(
         VisualElement? Target, int SlotStart, int SlotLength,
         string? TargetId = null, ComponentFiber? DeclaringFiber = null,
-        VisualElement? First = null, VisualElement? Last = null, bool ChildrenPending = false);
+        VisualElement? First = null, VisualElement? Last = null);
 
     // What rows other code put ahead of a range, and inside it, add to the start and length it is recorded with.
     internal readonly record struct PortalRangeDrift(int Start, int Length);
@@ -1850,8 +1848,8 @@ namespace Velvet
         public Dictionary<VisualElement, LayoutIdPendingSettle> LayoutIdPendingSettles { get; } = new();
 
         // The layoutId Motions whose inline translate and scale MotionLayoutIdDriver currently writes, and
-        // the per-panel frame that steps and writes them, keyed by the panel's visual tree. An element's
-        // entry is removed by MotionLayoutIdDriver.CancelForTeardown; a frame pauses itself once its panel
+        // the frame that steps and writes them, keyed by the tree it runs on (PanelHostContent.TreeOf). An element's
+        // entry is removed by MotionLayoutIdDriver.CancelForTeardown; a frame pauses itself once its tree
         // has none left.
         public Dictionary<VisualElement, LayoutIdProjection> LayoutIdProjections { get; } = new();
         public Dictionary<VisualElement, IVisualElementScheduledItem> LayoutIdFrames { get; } = new();
@@ -3871,10 +3869,11 @@ namespace Velvet
         // live key remounted under its own key from one it patched. Same set/restore discipline.
         internal bool PresenceAnchorCreated;
 
-        // The delay the expansion plays PresenceAnchorMotion's enter in: its stagger slot, which the create path raises
-        // to the end of its children's plays once they have been created where the Motion waits for them
-        // (TransitionWhen.AfterChildren). Same set/restore discipline.
-        internal OrchestrationSec PresenceAnchorEnterDelaySec;
+        // PresenceAnchorMotion's stagger slot, and when the expansion plays its enter: in that slot, or where the create path
+        // finds that the Motion waits for its children (TransitionWhen.AfterChildren), once their plays end. Same
+        // set/restore discipline.
+        internal float PresenceAnchorEnterDelaySec;
+        internal OrchestrationStart PresenceAnchorEnterStart;
 
         // The keyed child being emitted now and whether it is present: what a presence expanding inside that
         // child's subtree reads as its nearest enclosing presence. Same set/restore discipline as
@@ -3909,16 +3908,7 @@ namespace Velvet
         // One descendant Motion's exit: the element, the config PlayExit was handed, and whether that config's
         // from classes are the resting pose a cancel returns to.
         internal readonly record struct PresenceDescendantExit(
-            VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, PresenceExitStart Start = default);
-
-        // When an exit starts, given the slot its Motion claimed and the part of that slot a wait above makes up.
-        // WaitSec is the part of Sec a wait makes up (MotionOrchestrationFrame.WaitSec): the claim's, and an
-        // AfterChildren exit's for the exits below it.
-        internal readonly record struct PresenceExitStart(
-            OrchestrationSec Sec, OrchestrationSec ClaimSec, OrchestrationSec ClaimWaitSec)
-        {
-            internal float WaitSec => ClaimWaitSec + (float)Sec - ClaimSec;
-        }
+            VisualElement Element, StyleTransitionConfig Config, bool RestoresResting, OrchestrationStart Start = default);
 
         // Counts one exiting presence child's exits down and settles when the last has completed or left the
         // tree. A re-entry cancels the exits still playing and drops the wait from

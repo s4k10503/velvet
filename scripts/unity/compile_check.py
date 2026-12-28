@@ -37,6 +37,12 @@ assembly compiled against it was red for nothing. For the same reason an assembl
 failed in this run is not compiled against that stale copy; it is reported skipped. An assembly a
 package declares is referenced as the editor referenced it.
 
+An assembly a player gets is then compiled a second time without the defines `EDITOR_ONLY_DEFINE`
+names, so a source reading a member that exists only under `#if UNITY_EDITOR` is refused. One for the
+editor platform alone, or behind `UNITY_INCLUDE_TESTS`, is not compiled again. The second compile
+still references the editor's engine and package DLLs, so a call to an editor-only Unity API gets
+past it.
+
 `--project` names the checkout the editor has compiled, for a worktree whose `Library` holds no
 response files; the sources are still read from the tree the asmdefs are in. Response files and
 assemblies go to a directory made for the run under the sources' `Logs/`, which git ignores, and it is
@@ -73,9 +79,13 @@ CSC_IN_EDITOR = Path("Unity.app/Contents/Resources/Scripting/DotNetSdkRoslyn/csc
 
 # Option names as `option_of` lowercases them, without their `-` or `/`.
 REFERENCE_OPTIONS = {"r", "reference"}
+DEFINE_OPTIONS = {"d", "define"}
 PATH_OPTIONS = {"analyzer", "additionalfile"}
 # The run's own output replaces the first two; the asmdef's `allowUnsafeCode` replaces the rest.
 REPLACED_OPTIONS = {"out", "refout", "unsafe", "unsafe+", "unsafe-"}
+
+EDITOR_ONLY_DEFINE = re.compile(r"UNITY_EDITOR\w*|DEBUG|UNITY_ASSERTIONS")
+TESTS_CONSTRAINT = "UNITY_INCLUDE_TESTS"
 
 ERROR_LINE = re.compile(r"\berror [A-Z]+\d+\b")
 
@@ -115,6 +125,12 @@ def references_of(asmdef):
 
 def allows_unsafe(asmdef):
     return bool(definition_of(asmdef).get("allowUnsafeCode", False))
+
+
+def in_a_player(asmdef):
+    definition = definition_of(asmdef)
+    platforms = definition.get("includePlatforms") or []
+    return platforms != ["Editor"] and TESTS_CONSTRAINT not in (definition.get("defineConstraints") or [])
 
 
 def sources_of(asmdef, asmdefs):
@@ -198,6 +214,20 @@ def option_of(line):
     return name.lower(), value
 
 
+def without_editor_defines(editor_lines):
+    """The editor's lines with every `EDITOR_ONLY_DEFINE` taken out."""
+    kept = []
+    for line in editor_lines:
+        kind, value = option_of(line.strip()) or (None, "")
+        if kind not in DEFINE_OPTIONS:
+            kept.append(line)
+            continue
+        defines = [name for name in re.split("[;,]", value) if not EDITOR_ONLY_DEFINE.fullmatch(name)]
+        if defines:
+            kept.append("-define:" + ";".join(defines))
+    return kept
+
+
 def assembly_name(path):
     """`Velvet` for `.../Velvet.dll` and for the editor's `.../Velvet.ref.dll` alike."""
     name = Path(path).name
@@ -259,6 +289,20 @@ def response_lines(name, asmdef, editor_lines, own_names, sources, out, project,
     return lines
 
 
+def run_compiler(command, name, lines, out):
+    """(whether csc accepted `lines`, the seconds it took), with its errors printed."""
+    response = out / f"{name}.rsp"
+    response.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    started = time.monotonic()
+    run = subprocess.run([*command, "-noconfig", f"@{response}"], capture_output=True, text=True)
+    elapsed = time.monotonic() - started
+    if run.returncode != 0:
+        errors = [line for line in run.stdout.splitlines() if ERROR_LINE.search(line)]
+        for line in errors or run.stdout.splitlines()[-20:] or [run.stderr.strip()]:
+            print(line)
+    return run.returncode == 0, elapsed
+
+
 def default_csc(sources_root):
     """The installed editor's compiler, on macOS; None elsewhere, where `--csc` names it."""
     if platform.system() != "Darwin":
@@ -269,7 +313,10 @@ def default_csc(sources_root):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0],
+        epilog="An assembly a player gets is compiled again without the UNITY_EDITOR*, DEBUG and UNITY_ASSERTIONS defines. That pass "
+               "still references the editor's engine DLLs, so a call to an editor-only Unity API gets past it.")
     parser.add_argument("assemblies", nargs="*",
                         help="asmdef paths or assembly names; every asmdef under the sources by default")
     parser.add_argument("--sources", type=Path,
@@ -320,8 +367,10 @@ def main():
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
 
-    rows, failed = [], set()
-    for name in (n for n in compile_order(asmdefs) if n in selected):
+    order = [name for name in compile_order(asmdefs) if name in selected]
+    command = [dotnet, str(csc)]
+    rows, failed, editor_lines = [], set(), {}
+    for name in order:
         asmdef = by_name[name]
         blocked = blocked_by(asmdef, failed)
         if blocked:
@@ -337,20 +386,34 @@ def main():
             failed.add(name)
             rows.append((name, "no rsp", 0, 0.0))
             continue
+        editor_lines[name] = editor.read_text(encoding="utf-8").splitlines()
         sources = sources_of(asmdef, asmdefs)
-        lines = response_lines(name, asmdef, editor.read_text(encoding="utf-8").splitlines(), set(by_name),
-                               sources, out, project, sources_root)
-        response = out / f"{name}.rsp"
-        response.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        started = time.monotonic()
-        run = subprocess.run([dotnet, str(csc), "-noconfig", f"@{response}"], capture_output=True, text=True)
-        elapsed = time.monotonic() - started
-        errors = [line for line in run.stdout.splitlines() if ERROR_LINE.search(line)]
-        if run.returncode != 0:
+        lines = response_lines(name, asmdef, editor_lines[name], set(by_name), sources, out, project, sources_root)
+        compiled, elapsed = run_compiler(command, name, lines, out)
+        if not compiled:
             failed.add(name)
-            for line in errors or run.stdout.splitlines()[-20:] or [run.stderr.strip()]:
-                print(line)
-        rows.append((name, "ok" if run.returncode == 0 else "FAILED", len(sources), elapsed))
+        rows.append((name, "ok" if compiled else "FAILED", len(sources), elapsed))
+
+    player_out = out / "player"
+    player_out.mkdir(exist_ok=True)
+    for name in (name for name in order if in_a_player(by_name[name])):
+        asmdef = by_name[name]
+        label = f"{name} (player)"
+        # One the editor's defines already refused has its errors printed above.
+        blocked = [name] if name in failed else blocked_by(asmdef, failed)
+        if blocked:
+            print(f"{label}: not compiled, since {', '.join(blocked)} failed.", file=sys.stderr)
+            failed.add(name)
+            rows.append((label, "skipped", 0, 0.0))
+            continue
+        sources = sources_of(asmdef, asmdefs)
+        lines = response_lines(name, asmdef, without_editor_defines(editor_lines[name]), set(by_name), sources,
+                               player_out, project, sources_root)
+        compiled, elapsed = run_compiler(command, name, lines, player_out)
+        if not compiled:
+            print(f"{label}: the errors above are with a player's defines.")
+            failed.add(name)
+        rows.append((label, "ok" if compiled else "FAILED", len(sources), elapsed))
 
     width = max([len("assembly")] + [len(row[0]) for row in rows])
     print(f"{'assembly':{width}}  result   sources  seconds")

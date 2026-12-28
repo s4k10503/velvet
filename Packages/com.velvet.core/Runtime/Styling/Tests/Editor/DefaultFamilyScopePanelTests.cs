@@ -197,6 +197,7 @@ namespace Velvet.Tests
             Assert.That(ResolvedFont(HostRootHolding("overlaid"), "overlaid"), Is.SameAs(_sans));
         }
 
+        // GREEN_ON_BASE(refactor): the element holding the panel's children is asked, which the base's root was itself.
         [Test]
         public void Given_ADefaultFamily_When_AWorldSpacePanelMounts_Then_ItsRootCarriesTheDefaultFamily()
         {
@@ -207,7 +208,7 @@ namespace Velvet.Tests
             _mounted = V.Mount(_host.Root, V.WorldSpace(Vector3.zero, children: new[] { Plain("in-world") }));
 
             // Assert — the root's own value, which the layer case above follows into a label.
-            Assert.That(HostRootHolding("in-world").style.unityFontDefinition.value.fontAsset, Is.SameAs(_sans));
+            Assert.That(HostRootHolding("in-world").Q("in-world").parent.style.unityFontDefinition.value.fontAsset, Is.SameAs(_sans));
         }
 
         // GREEN_ON_BASE(characterization): nothing of the default family stays on a root once its tree is gone.

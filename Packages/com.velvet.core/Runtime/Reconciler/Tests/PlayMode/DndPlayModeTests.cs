@@ -453,27 +453,11 @@ namespace Velvet.Tests
                 }),
             });
 
-        private static VisualElement FindPositioner(VisualElement root)
-        {
-            // The positioner is the overlay host child carrying PickingMode.Ignore + absolute position
-            // (forced at Attach) — resolved structurally so the test does not depend on internal names.
-            var count = root.hierarchy.childCount;
-            for (var i = 0; i < count; i++)
-            {
-                var child = root.hierarchy[i];
-                if (child.pickingMode == PickingMode.Ignore)
-                {
-                    return child;
-                }
-                var nested = FindPositioner(child);
-                if (nested != null)
-                {
-                    return nested;
-                }
-            }
-            return null;
-        }
+        private VisualElement OverlayPositioner() => _mounted.Root.Reconciler.Context.LayerHosts[UILayer.Overlay]
+            .Document.rootVisualElement.Q<Label>("ghost").parent;
 
+        // GREEN_ON_BASE(refactor): the positioner is reached from the ghost it holds, where the first element ignoring
+        // picking was taken.
         [UnityTest]
         public IEnumerator Given_AnActiveDragWithADragOverlay_When_ThePointerMoves_Then_TheOverlayPositionerTracksItOnTheOverlayPanel()
         {
@@ -493,8 +477,7 @@ namespace Velvet.Tests
 
             // Assert — the positioner sits on the source rect at (0,0) moved by the drag's translate, (110,50)
             // from the press at (10,10), in the (identically-scaled) overlay panel space.
-            var positioner = FindPositioner(
-                _mounted.Root.Reconciler.Context.LayerHosts[UILayer.Overlay].Document.rootVisualElement);
+            var positioner = OverlayPositioner();
             Assert.That((positioner.style.left.value.value, positioner.style.top.value.value),
                 Is.EqualTo((110f, 50f)));
         }
@@ -832,6 +815,8 @@ namespace Velvet.Tests
                 Is.EqualTo((true, DisplayStyle.Flex, 30f, 20f)));
         }
 
+        // GREEN_ON_BASE(refactor): the positioner is reached from the ghost it holds, where the first element ignoring
+        // picking was taken.
         [UnityTest]
         public IEnumerator Given_ADragOverlay_When_ItMounts_Then_ItsPositionerNeverInterceptsPicking()
         {
@@ -842,8 +827,7 @@ namespace Velvet.Tests
             yield return null;
 
             // Assert
-            var positioner = FindPositioner(
-                _mounted.Root.Reconciler.Context.LayerHosts[UILayer.Overlay].Document.rootVisualElement);
+            var positioner = OverlayPositioner();
             Assert.That(positioner.pickingMode, Is.EqualTo(PickingMode.Ignore));
         }
 

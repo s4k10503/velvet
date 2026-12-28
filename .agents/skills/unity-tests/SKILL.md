@@ -41,7 +41,7 @@ Read the `fullname` roster in the XML, not only the count, before trusting a fil
 
 ## Compiling before a push
 
-A compile error that first shows in CI costs the round that found it, so compile first. `scripts/unity/compile_check.py` runs the editor's own Roslyn with the response file the editor last wrote for each assembly, over the sources its asmdef owns now, with no editor running; its docstring owns which of the editor's lines are reused and which the sources have moved past. It proves that those sources compile and nothing more: the IL post-processor is not run, no test is, and a source no asmdef owns (`Assets/Editor` holds this project's) is left to CI.
+A compile error that first shows in CI costs the round that found it, so compile first. `scripts/unity/compile_check.py` runs the editor's own Roslyn with the response file the editor last wrote for each assembly, over the sources its asmdef owns now, with no editor running; its docstring owns which of the editor's lines are reused and which the sources have moved past. An assembly a player gets is compiled a second time with a player's defines, so a read of an `#if UNITY_EDITOR` member outside the `#if` is refused; the docstring says what that pass cannot see. It proves that those sources compile and nothing more: the IL post-processor is not run, no test is, and a source no asmdef owns (`Assets/Editor` holds this project's) is left to CI.
 
 ```bash
 python3 scripts/unity/compile_check.py                                  # every asmdef assembly

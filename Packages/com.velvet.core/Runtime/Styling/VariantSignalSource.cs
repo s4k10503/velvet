@@ -138,6 +138,9 @@ namespace Velvet
         // Whether this element's ring follows InputModality.Announced, which it does while it holds focus.
         private bool _following;
 
+        // The panel the states were read on.
+        private IPanel? _panel;
+
         public ElementLocalVariantSignals(Action<VariantSignal, bool> emit) => _emit = emit;
 
         // Registers the detection callbacks on target. When registerChecked is false the ChangeEvent path is
@@ -154,7 +157,9 @@ namespace Velvet
             _registerChecked = registerChecked;
             _pointerFocus = false;
             _reportedChecked = false;
+            _panel = target.panel;
 
+            target.RegisterCallback<AttachToPanelEvent>(OnAttached);
             target.RegisterCallback<PointerOverEvent>(OnPointerOver);
             target.RegisterCallback<PointerOutEvent>(OnPointerOut);
             target.RegisterCallback<PointerDownEvent>(OnPointerDown);
@@ -221,6 +226,7 @@ namespace Velvet
                 return;
             }
 
+            _target.UnregisterCallback<AttachToPanelEvent>(OnAttached);
             _target.UnregisterCallback<PointerOverEvent>(OnPointerOver);
             _target.UnregisterCallback<PointerOutEvent>(OnPointerOut);
             _target.UnregisterCallback<PointerDownEvent>(OnPointerDown);
@@ -243,7 +249,23 @@ namespace Velvet
 
             Unfollow();
             _target = null;
+            _panel = null;
             _pointerFocus = false;
+        }
+
+        // Neither the pointer nor the focus of the panel left follows the element, and that panel sends no event that settles
+        // the states. A move within one panel keeps them.
+        private void OnAttached(AttachToPanelEvent evt)
+        {
+            var left = _panel;
+            _panel = evt.destinationPanel;
+            if (left == null || ReferenceEquals(left, _panel))
+            {
+                return;
+            }
+            _emit(VariantSignal.Hover, false);
+            ReleasePress();
+            SettleFocusLoss();
         }
 
         private void OnPointerOver(PointerOverEvent evt) => _emit(VariantSignal.Hover, true);
