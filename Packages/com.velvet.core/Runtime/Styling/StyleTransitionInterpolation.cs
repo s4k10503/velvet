@@ -667,6 +667,7 @@ namespace Velvet
             private readonly VisualElement _element;
             private readonly HashSet<object> _ids = new();
             private readonly Dictionary<object, Record> _records = new();
+            private readonly HashSet<object> _fromTheStart = new();
             private bool _seeded;
 
             // What a transition had before it was held, with the time its elapsed part ends at, and what it was given.
@@ -767,7 +768,12 @@ namespace Velvet
                 record.Timing = timing;
                 record.Style = style;
                 _records[entry.Id] = record;
+                if (!started) _fromTheStart.Add(entry.Id);
             }
+
+            /// <summary>Whether a transition of the property was running as the first call to <see cref="Hold"/> held it.</summary>
+            public bool HoldsFromTheStart(StylePropertyName property)
+                => s_propertyId?.GetValue(property) is { } id && _fromTheStart.Contains(id);
 
             /// <summary>
             /// Puts back the held transitions the element's leaving the panel ended, now that it is on it again, and

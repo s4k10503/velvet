@@ -215,7 +215,7 @@ namespace Velvet
                 => By(element, cls) is { _anything: false, _paint: false, Filter: false, Backdrop: false } writes
                     ? writes._longhands : null;
 
-            internal static StyleLonghandSet WrittenBy(VisualElement element, string[] classes)
+            internal static StyleLonghandSet WrittenBy(VisualElement element, IEnumerable<string> classes)
             {
                 var written = new Moved();
                 foreach (var cls in classes) written.Add(By(element, cls));
@@ -398,7 +398,19 @@ namespace Velvet
             }, null, null));
         }
 
-        internal StyleLonghandSet Longhands => _moved.Longhands;
+        // The longhands of the transitions the interrupted play had running.
+        internal StyleLonghandSet Interrupted()
+        {
+            var held = StyleLonghandSet.Empty;
+            for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
+            {
+                if (_transitions.HoldsFromTheStart(new StylePropertyName(StyleUtilityProperties.UssName((StyleLonghand)i))))
+                {
+                    held = held.Union(StyleLonghandSet.Of((StyleLonghand)i));
+                }
+            }
+            return held;
+        }
 
         private void Hold()
         {

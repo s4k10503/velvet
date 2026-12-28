@@ -2626,7 +2626,12 @@ namespace Velvet.Tests
         public void Given_ATweenOnItsWayToAColour_When_TheThemeMakesTheClassAWidth_Then_TheColourGoesBackOnItsTransition()
         {
             // Arrange
-            var element = Rethemed(Play.LabelChange, TransitionType.Tween, Theme.Goes, "", "border-2", 1000);
+            var element = Rethemed(Theme.Goes, () =>
+            {
+                var child = Waiting(Play.LabelChange, Exit(TransitionType.Tween), "", "border-2");
+                PassSlot(500);
+                return child;
+            }, 100);
             var before = Redness(element);
 
             // Act

@@ -1241,13 +1241,15 @@ namespace Velvet
             bool Moved(string cls) => !StyleThemeClass.SameAcross(new[] { cls }, new[] { cls }, before, now);
             string[] Changed(string[] classes, string[] over)
                 => Array.FindAll(classes, cls => Array.IndexOf(over, cls) < 0 || Moved(cls));
+            // Those of the element's own, and of its resting pose that an exit leaves on it, with the pose's.
+            var resting = Array.FindAll(RestingClassesOf(element).ToArray(), Moved);
             StyleLonghandSet changes;
             using (StyleThemeTokens.Under(before, Context, element))
             {
                 shownBefore = PoseShown(element, pending).Shown;
-                changes = StyleTransitionHold.Moved.WrittenBy(element, Changed(shownBefore, shown));
+                changes = StyleTransitionHold.Moved.WrittenBy(element, resting.Concat(Changed(shownBefore, shown)));
             }
-            changes = changes.Union(StyleTransitionHold.Moved.WrittenBy(element, Changed(shown, shownBefore)));
+            changes = changes.Union(StyleTransitionHold.Moved.WrittenBy(element, resting.Concat(Changed(shown, shownBefore))));
             var variant = pending.RestingClasses != null;
             using var batch = new StyleSwapBatch(element, Context);
             ShowAtOnce(element, pending, changes);
@@ -1298,7 +1300,7 @@ namespace Velvet
             {
                 return;
             }
-            if (pending.Hold is { } hold) changes = StyleTransitionHold.Moved.Except(changes, hold.Longhands);
+            if (pending.Hold is { } hold) changes = StyleTransitionHold.Moved.Except(changes, hold.Interrupted());
             if (changes.IsEmpty)
             {
                 return;
