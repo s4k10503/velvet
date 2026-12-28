@@ -22,8 +22,8 @@ namespace Velvet
         // element on, and an aborted pass would leave it out of the root for good.
         internal void MoveTo(VisualElement documentRoot) => documentRoot.Add(this);
 
-        // The top of the tree element stands in, null while it is on no panel. What outlives a frame is scheduled and
-        // keyed on this rather than on the panel's visual tree, which a host's children leave when its panel is replaced.
+        // The top of the tree element stands in, null while it is on no panel. What has to run on after a host's panel is
+        // replaced is scheduled and keyed on this: the host's children leave the panel's visual tree there.
         internal static VisualElement? TreeOf(VisualElement element)
         {
             if (element.panel == null) return null;
@@ -36,7 +36,7 @@ namespace Velvet
     }
 
     // A framework-owned host panel backing a layer portal or a world-space node. The UIDocument is
-    // the one stored handle — the GameObject and PanelSettings derive from it. BaseOrder is the
+    // the stored handle the GameObject derives from; Settings outlives a document its scene took. BaseOrder is the
     // sorting base the host was anchored to, recorded so a portal declared INSIDE this host anchors
     // to the SAME base instead of compounding this host's own layer offset on top.
     // DeclaringResolved is false while the host was configured from defaults because no declaring
@@ -68,7 +68,7 @@ namespace Velvet
         public System.Action? ReleaseContent;
 
         public GameObject? Host => Document != null ? Document.gameObject : null;
-        public PanelSettings? Settings => Document != null ? Document.panelSettings : null;
+        public PanelSettings? Settings;
     }
 
     // Creates and destroys the framework-owned host panels behind V.Portal(layer:) and
@@ -270,7 +270,10 @@ namespace Velvet
                 // empty one — default styling, quiet creation.
                 settings.themeStyleSheet = SharedEmptyTheme;
             }
+            // The settings of a document a scene unload killed are in no scene.
+            if (record.Settings != null) VelvetObjectUtil.Destroy(record.Settings);
             record.Document = document;
+            record.Settings = settings;
             return settings;
         }
 
@@ -419,9 +422,8 @@ namespace Velvet
         }
 
         // Destroys everything a record owns: the host GameObject (detaching the document from its
-        // panel) and the runtime-created assets. The settings are captured BEFORE the GameObject
-        // dies — they derive from the document, which reads as dead afterwards. Null-tolerant so a
-        // partially dead record (scene unload) still releases the rest.
+        // panel) and the runtime-created assets. Null-tolerant so a partially dead record
+        // (scene unload) still releases the rest.
         public static void Destroy(PanelHostRecord record)
         {
             // Cleared once released, so the record gives up its holds at most once and never one a portal on
@@ -430,15 +432,14 @@ namespace Velvet
             record.ReleaseBridge = null;
             record.ReleaseContent?.Invoke();
             record.ReleaseContent = null;
-            var settings = record.Settings;
             var host = record.Host;
             if (host != null)
             {
                 VelvetObjectUtil.Destroy(host);
             }
-            if (settings != null)
+            if (record.Settings != null)
             {
-                VelvetObjectUtil.Destroy(settings);
+                VelvetObjectUtil.Destroy(record.Settings);
             }
         }
     }

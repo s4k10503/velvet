@@ -395,7 +395,7 @@ namespace Velvet
 
         private static void StartTick(VisualElement element, StyleFilterTransitionBinding b)
         {
-            var host = element.panel.visualTree;
+            var host = PanelHostContent.TreeOf(element)!;
             b.Scheduled = host.schedule.Execute(() =>
             {
                 var progress = Progress(b);

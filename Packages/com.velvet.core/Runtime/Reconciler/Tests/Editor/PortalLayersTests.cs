@@ -947,6 +947,21 @@ namespace Velvet.Tests
             Assert.That(TextIn(document, "offset"), Is.EqualTo("2"));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_AHostKilledExternally_When_ItIsPatched_Then_OnlyTheNewHostsPanelSettingsRemain(bool worldSpace)
+        {
+            // Arrange
+            Object.DestroyImmediate(MountCounterAtOne(worldSpace).gameObject);
+
+            // Act
+            s_setOffset.Invoke(1);
+            FlushAndLayout();
+
+            // Assert
+            Assert.That(NewSettings(), Is.EqualTo(new[] { NewDocs()[0].panelSettings }));
+        }
+
         [Test]
         public void Given_AComponentInAHost_When_TheHostIsKilledExternallyAndPatched_Then_ItsMountEffectDoesNotRunAgain()
         {

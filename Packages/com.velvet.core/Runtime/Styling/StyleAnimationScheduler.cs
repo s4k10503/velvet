@@ -428,7 +428,7 @@ namespace Velvet
             RingCoFadeCoordinator.BindRing(element, pending, 0f);
             _pendingEnters[element] = pending;
 
-            // Schedules the deferred swap (and its own completion timeout) on the PANEL-ROOT host, not the
+            // Schedules the deferred swap (and its own completion timeout) on a STABLE host (PanelHostContent.TreeOf), not the
             // entering element itself — mirrors PlayExit's identical ScheduleOnHost: a keyed reorder can
             // transiently detach an already-attached element (RemoveFromHierarchy + re-Insert), and a one-shot
             // scheduled item's delay restarts in full on every re-attach — repeated reorders would keep
@@ -450,7 +450,7 @@ namespace Velvet
                 {
                     return;
                 }
-                var host = panel.visualTree;
+                var host = PanelHostContent.TreeOf(element)!;
                 if (moved != null)
                 {
                     pending.Hold = StyleTransitionHold.Begin(element, moved, Context);
@@ -931,13 +931,12 @@ namespace Velvet
             _pendingExits[element] = pending;
             HoldValuesAfterThePass(element, pending);
 
-            // Schedule the exit's frame callbacks on a STABLE host (the panel root), not on the exiting
+            // Schedule the exit's frame callbacks on a STABLE host (PanelHostContent.TreeOf), not on the exiting
             // element itself. An element-bound scheduled item pauses while its element is off the panel and
             // its delay RESTARTS in full on re-attach, and a reconcile reorder briefly detaches a
             // still-exiting ghost (RemoveFromHierarchy + re-Insert) to move it — repeated moves would keep
             // restarting the startAction/timeout, stall the exit, and leak the
-            // ghost (it never completes, so the diff never removes it). The panel root never detaches during
-            // the presence's life, so its scheduled items always fire; the exiting child only needs to stay
+            // ghost (it never completes, so the diff never removes it). A reorder never detaches that host; the exiting child only needs to stay
             // attached for its CSS opacity tween (it does — a committed ghost stays in the DOM). Exit
             // completion is driven from a global frame loop rather than a per-node timer.
             void ScheduleOnHost()
@@ -963,7 +962,7 @@ namespace Velvet
                 {
                     return;
                 }
-                var host = panel.visualTree;
+                var host = PanelHostContent.TreeOf(element)!;
                 var startAction = new Action(() => RunExitStartAction(pending, host, onComplete));
 
                 // Delayed by the stagger offset, so each removed child fades on its turn.
@@ -1003,7 +1002,7 @@ namespace Velvet
             LandPose(element, pending, host, StyleLayerPriority.Exit, realiseInline: pending.RestingClasses == null);
             // The CSS opacity fade-out is now firing — sample the caster's opacity each frame on the
             // stable host so its ring band fades out in lockstep (and keeps ticking through any
-            // reconcile-reorder detach of the exiting ghost, which is why the host is the panel root).
+            // reconcile-reorder detach of the exiting ghost, which is why the host is not the ghost).
             RingCoFadeCoordinator.StartRingCoFadeTick(pending);
             if (pending.Beside is { } beside) StartBezierTick(element, beside);
 
@@ -1258,8 +1257,8 @@ namespace Velvet
             }
         }
 
-        // Lands the pose of a driven play whose start it was left to, under the values its channels hold. host: the panel's
-        // root.
+        // Lands the pose of a driven play whose start it was left to, under the values its channels hold. host: the top
+        // of its tree (PanelHostContent.TreeOf).
         private void LandAtStart(VisualElement element, PendingAnimation pending, VisualElement? host)
         {
             if (!pending.SwapsAtStart)
@@ -1613,7 +1612,7 @@ namespace Velvet
 
         // Defers an action until the element attaches to a panel — shared by any animation that can start
         // while its element is off-panel (freshly created but not yet inserted, or transiently detached by a
-        // keyed reorder) and therefore has no working schedule / panel-root host to run on yet. The callback
+        // keyed reorder) and therefore has no working schedule / stable host to run on yet. The callback
         // registers Once; pending.PendingAttach is tracked so a cancel-before-attach (see CancelPending) can
         // remove the still-dangling registration instead of leaking it — and the closure pinning the caller's
         // PendingAnimation — on the element across pool reuse.
@@ -1780,14 +1779,14 @@ namespace Velvet
                     return;
                 }
 
-                // A delayed start is parked on the panel-root host, not element.schedule: ScheduleStart only
+                // A delayed start is parked on the stable host, not element.schedule: ScheduleStart only
                 // ever runs once attached (called directly below, or from DeferUntilAttached's onAttach), but
                 // a keyed reorder can transiently detach the element again during the delay window itself, and
                 // a one-shot scheduled item's delay restarts in full on every re-attach (mirrors PlayExit's
                 // ScheduleOnHost rationale). The host should therefore always be available here; the null
                 // guard is defensive (mirrors StartSpringTick's own should-not-happen bail) rather than an
                 // expected path.
-                var host = element.panel?.visualTree;
+                var host = PanelHostContent.TreeOf(element);
                 if (host == null)
                 {
                     return;
@@ -2473,9 +2472,9 @@ namespace Velvet
                     return;
                 }
 
-                // See StartSpringVariant for why a delayed start parks on the panel-root host (survives a
+                // See StartSpringVariant for why a delayed start parks on the stable host (survives a
                 // transient reorder detach) rather than element.schedule.
-                var host = element.panel?.visualTree;
+                var host = PanelHostContent.TreeOf(element);
                 if (host == null)
                 {
                     return;
@@ -2506,9 +2505,9 @@ namespace Velvet
             Start(element, pending, startsBehind: startDelaySec < 0f, ScheduleStart);
         }
 
-        // Starts the recurring spring tick on the panel root — the stable host, mirroring the shadow co-fade
+        // Starts the recurring spring tick on the top of the tree (PanelHostContent.TreeOf) — the stable host, mirroring the shadow co-fade
         // tick's own rationale: a recurring item survives a keyed reorder's detach/re-attach of the animating
-        // element on its own (UI Toolkit pauses and reschedules it automatically), but the panel root is
+        // element on its own (UI Toolkit pauses and reschedules it automatically), but that host is
         // already where the co-fade sampling and the rest of this pending animation's bookkeeping run, so this
         // tick shares that same stable host rather than tracking a second one. Under MotionClock.Realtime each
         // tick reads the elapsed time from the SAME clock the scheduler itself used to decide when to fire this
@@ -2525,7 +2524,7 @@ namespace Velvet
             {
                 return;
             }
-            var host = element.panel?.visualTree;
+            var host = PanelHostContent.TreeOf(element);
             if (host == null)
             {
                 return;
@@ -2631,7 +2630,7 @@ namespace Velvet
             state.OnSettled?.Invoke();
         }
 
-        // The bezier sibling of StartSpringTick: identical panel-root recurring-tick shape (same stable-host and
+        // The bezier sibling of StartSpringTick: identical recurring-tick shape (same stable-host and
         // same-clock deltaTime rationale — see StartSpringTick), stepping the fixed-duration bezier tween instead
         // of the spring's physics and finalizing once BezierTweenDriver.Step reports elapsed has reached the
         // duration rather than a dynamic settle. No-op if there is no host (guards rather than throws).
@@ -2642,7 +2641,7 @@ namespace Velvet
             {
                 return;
             }
-            var host = element.panel?.visualTree;
+            var host = PanelHostContent.TreeOf(element);
             if (host == null)
             {
                 return;
@@ -2760,7 +2759,7 @@ namespace Velvet
         private bool SeekOnPlayback(VisualElement element, PendingAnimation pending)
         {
             var inDelay = pending.PlayTimeSec < 0f;
-            if (!inDelay) LandAtStart(element, pending, element.panel?.visualTree);
+            if (!inDelay) LandAtStart(element, pending, PanelHostContent.TreeOf(element));
             var timeSec = Math.Max(0f, pending.PlayTimeSec);
             var done = pending.Spring != null
                 ? MotionSpringDriver.SeekTo(element, pending.Spring, timeSec, pending.Playback!.Scale(1f))
@@ -2771,7 +2770,7 @@ namespace Velvet
         private void Finish(VisualElement element, PendingAnimation pending)
         {
             // A waiting play whose plan turns out to move nothing ends with its delay still to run.
-            LandAtStart(element, pending, element.panel?.visualTree);
+            LandAtStart(element, pending, PanelHostContent.TreeOf(element));
             // A play ending on its from-values stays registered holding them (FinishBezier, FinishSpring), so it
             // stays listed for the cancel or the reseed that releases them.
             var holdsFromValues = pending.Spring != null
@@ -2810,7 +2809,7 @@ namespace Velvet
             // An element holds one play: an earlier held one, which this play took the channels it names from,
             // gives up the rest too rather than staying on with no entry to release it by.
             ReleaseHeld(element);
-            LandAtStart(element, pending, element.panel?.visualTree);
+            LandAtStart(element, pending, PanelHostContent.TreeOf(element));
             SeekToStart(element, pending);
             if (pending.Bezier != null)
             {
@@ -4421,7 +4420,7 @@ namespace Velvet
             // The element whose transition-interpolated opacity the co-fade tick samples each frame (the
             // animating subtree root). Stored so the tick reads it without recapturing.
             public VisualElement? AnimatingElement;
-            // The recurring ring co-fade tick (panel-root scheduled). Paused on completion / cancel. Null when
+            // The recurring ring co-fade tick. Paused on completion / cancel. Null when
             // the animating element carries no band.
             public IVisualElementScheduledItem? RingTick;
             // For an exit started while the element was off-panel: the AttachToPanelEvent callback that defers
@@ -4528,9 +4527,9 @@ namespace Velvet
             }
 
             // Starts the recurring co-fade tick: every frame, sample the animating element's current (transition-
-            // interpolated) opacity and push it to the band. Scheduled on the PANEL ROOT (not the animating
+            // interpolated) opacity and push it to the band. Scheduled on the top of the tree (not the animating
             // element): a recurring item survives a keyed reorder's detach/re-attach of the animating element on
-            // its own (UI Toolkit pauses and reschedules it automatically), but the panel root is already the one
+            // its own (UI Toolkit pauses and reschedules it automatically), but that is already the one
             // stable host every other piece of this animation's bookkeeping runs against, so the tick shares it
             // instead of tracking its own. No-op when the element carries no band (the common case), so a
             // ringless animation costs nothing. Paused by EndRingCoFade on completion / cancel.
@@ -4545,7 +4544,7 @@ namespace Velvet
                 {
                     return;
                 }
-                var host = animatingElement.panel?.visualTree;
+                var host = PanelHostContent.TreeOf(animatingElement);
                 if (host == null)
                 {
                     return;

@@ -1013,7 +1013,7 @@ namespace Velvet
         // element is the unmount path, which owns its own correction.
         private static void ScheduleRevertedLandingSettle(VisualElement reverted, ReconcilerContext ctx)
         {
-            var root = reverted.panel?.visualTree;
+            var root = PanelHostContent.TreeOf(reverted);
             if (root == null)
             {
                 return;
@@ -1070,7 +1070,7 @@ namespace Velvet
         {
             var fromOwnContent = ReferenceEquals(FindEnclosingContainScopeRoot(leaving, ctx, out _), containRoot);
             var fromScopePanel = leaving.panel == containRoot.panel;
-            var root = containRoot.panel?.visualTree;
+            var root = PanelHostContent.TreeOf(containRoot);
             if (root == null)
             {
                 return;

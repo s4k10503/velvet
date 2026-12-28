@@ -211,7 +211,7 @@ namespace Velvet
             {
                 return;
             }
-            var root = element.panel?.visualTree;
+            var root = PanelHostContent.TreeOf(element);
             if (root == null)
             {
                 return;
