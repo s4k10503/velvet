@@ -773,7 +773,10 @@ namespace Velvet
 
             /// <summary>Whether a transition of the property was running as the first call to <see cref="Hold"/> held it.</summary>
             public bool HoldsFromTheStart(StylePropertyName property)
-                => s_propertyId?.GetValue(property) is { } id && _fromTheStart.Contains(id);
+            {
+                var id = s_propertyId?.GetValue(property);
+                return id != null && _fromTheStart.Contains(id);
+            }
 
             /// <summary>
             /// Puts back the held transitions the element's leaving the panel ended, now that it is on it again, and

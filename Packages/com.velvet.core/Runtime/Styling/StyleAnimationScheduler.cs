@@ -1296,7 +1296,8 @@ namespace Velvet
         // The one that follows an edited sheet has moved the old meaning on them already.
         private static void ShowAtOnce(VisualElement element, PendingAnimation pending, StyleLonghandSet changes)
         {
-            if (!pending.ShowsFromClasses || pending.Timing is not { } timing)
+            var timing = pending.Timing;
+            if (!pending.ShowsFromClasses || timing == null)
             {
                 return;
             }
