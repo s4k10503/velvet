@@ -1,0 +1,77 @@
+{
+ "detail": "EditMode: 5 failed: Given_AnAsyncTransitionAction_When_ItWritesAfterAwaitingAnAlreadyCompletedTask_Then_ThatWriteTakesTheTransitionLane, Given_AnAsyncTransitionActionThatNeverSuspended_When_ItHasReturned_Then_IsPendingIsStillLit, Given_AnAsyncTransitionCallbackThatThrewBeforeReturningItsTask_When_ALaterSetterRuns_Then_ThatUpdateTakesTheNormalLane",
+ "file": "80efade174f8e2bf14347d8a2a6a39c8fc7c1ca90dc225dc821e43642dbc31d9",
+ "killers": [
+  {
+   "case": "Velvet.Tests.UseTransitionTests.Given_ATransitionCallbackThatThrew_When_ALaterSetterRuns_Then_ThatUpdateTakesTheNormalLane",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseTransitionTests.cs": "a262fefcced2e253a3e8680ef2de82932bb575cf1802731bb11e6074aae04699",
+    "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
+    "Packages/com.velvet.core/TestUtilities/BoundedAwait.cs": "ae178c714cee6e186879f5df772786a10a30eacb66dd88a93cf5762dc9c05c42",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.UseTransitionTests.Given_AnAsyncTransitionActionThatNeverSuspended_When_ItHasReturned_Then_IsPendingIsStillLit",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseTransitionTests.cs": "a262fefcced2e253a3e8680ef2de82932bb575cf1802731bb11e6074aae04699",
+    "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
+    "Packages/com.velvet.core/TestUtilities/BoundedAwait.cs": "ae178c714cee6e186879f5df772786a10a30eacb66dd88a93cf5762dc9c05c42",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.UseTransitionTests.Given_AnAsyncTransitionAction_When_ItWritesAfterAwaitingAnAlreadyCompletedTask_Then_ThatWriteTakesTheTransitionLane",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseTransitionTests.cs": "a262fefcced2e253a3e8680ef2de82932bb575cf1802731bb11e6074aae04699",
+    "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
+    "Packages/com.velvet.core/TestUtilities/BoundedAwait.cs": "ae178c714cee6e186879f5df772786a10a30eacb66dd88a93cf5762dc9c05c42",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.UseTransitionTests.Given_AnAsyncTransitionCallbackThatThrewBeforeReturningItsTask_When_ALaterSetterRuns_Then_ThatUpdateTakesTheNormalLane",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseTransitionTests.cs": "a262fefcced2e253a3e8680ef2de82932bb575cf1802731bb11e6074aae04699",
+    "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
+    "Packages/com.velvet.core/TestUtilities/BoundedAwait.cs": "ae178c714cee6e186879f5df772786a10a30eacb66dd88a93cf5762dc9c05c42",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.UseTransitionTests.Given_AnAwaitingAsyncTransition_When_AClickCompletesItsAwaitedTask_Then_TheResumedWriteCommitsAheadOfTheClearedFlag",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseTransitionTests.cs": "a262fefcced2e253a3e8680ef2de82932bb575cf1802731bb11e6074aae04699",
+    "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
+    "Packages/com.velvet.core/TestUtilities/BoundedAwait.cs": "ae178c714cee6e186879f5df772786a10a30eacb66dd88a93cf5762dc9c05c42",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  }
+ ],
+ "measured_by": "52285354797",
+ "mutant": {
+  "after": ";",
+  "before": "SetTransitionsAside();",
+  "column": 12,
+  "line": 78,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed: Given_TheHolderExcluded_When_ATreeIsMountedOnAPanelWithoutTheSheet_Then_OnlyALaterMountIsReported",
+ "file": "7ec989c732cba0f5b52469bb84800e05c9f1fe6cd47c3e095dc90868d203e7a5",
+ "killers": [
+  {
+   "case": "Velvet.Tests.BuildInclusionOptOutTests.Given_TheHolderExcluded_When_ATreeIsMountedOnAPanelWithoutTheSheet_Then_OnlyALaterMountIsReported",
+   "files": {
+    "Packages/com.velvet.core/Editor/PlayerBuild/Tests/Editor/BuildInclusionOptOutTests.cs": "c6f00c522e2d483c3f0812fb0359c1b01cb82c793bc59c96919dda249ee324d9",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  }
+ ],
+ "measured_by": "52285354797",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 23,
+  "line": 1456,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

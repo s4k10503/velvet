@@ -1,8 +1,42 @@
 {
- "detail": "EditMode survived; PlayMode: -",
+ "detail": "EditMode survived; PlayMode: 3 failed: Append_1000RowsTo1000, Remove_OneOf1000Rows, Replace_AllOf1000Rows",
  "file": "e41186c1a5ad2875394cd6d1188a3b623abfa571bed0550b0b5f0f0d8062655e",
- "killers": [],
- "measured_by": "52203159490",
+ "killers": [
+  {
+   "case": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Append_1000RowsTo1000",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/JsFrameworkKeyedBenchmarks.cs": "c874cd7aed608456570817c981f89edde62fdf1d27f3de634f1c5655e41ecb0f",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/KeyedBenchmarkApp.cs": "c964e71f181cbc9179d2e8837044f9ff624d3ffee68aff72e51d4c5d4258281a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/WindowCost.cs": "0bcd4bd4f16b3438dc5047433af4f37b555043f7886530b801458cecf04d2110",
+    "Packages/com.velvet.core/TestUtilities/BenchmarkRun.cs": "0cb1adf68af9899d22786a5df0229c034581a01266ea1b590313a74cf8749ba8",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Remove_OneOf1000Rows",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/JsFrameworkKeyedBenchmarks.cs": "c874cd7aed608456570817c981f89edde62fdf1d27f3de634f1c5655e41ecb0f",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/KeyedBenchmarkApp.cs": "c964e71f181cbc9179d2e8837044f9ff624d3ffee68aff72e51d4c5d4258281a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/WindowCost.cs": "0bcd4bd4f16b3438dc5047433af4f37b555043f7886530b801458cecf04d2110",
+    "Packages/com.velvet.core/TestUtilities/BenchmarkRun.cs": "0cb1adf68af9899d22786a5df0229c034581a01266ea1b590313a74cf8749ba8",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Replace_AllOf1000Rows",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/JsFrameworkKeyedBenchmarks.cs": "c874cd7aed608456570817c981f89edde62fdf1d27f3de634f1c5655e41ecb0f",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/KeyedBenchmarkApp.cs": "c964e71f181cbc9179d2e8837044f9ff624d3ffee68aff72e51d4c5d4258281a",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/WindowCost.cs": "0bcd4bd4f16b3438dc5047433af4f37b555043f7886530b801458cecf04d2110",
+    "Packages/com.velvet.core/TestUtilities/BenchmarkRun.cs": "0cb1adf68af9899d22786a5df0229c034581a01266ea1b590313a74cf8749ba8",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52285354797",
  "mutant": {
   "after": ";",
   "before": "at += block.Length;",
@@ -16,6 +50,6 @@
  "platform": "PlayMode",
  "schema": 3,
  "stood": null,
- "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
- "verdict": "survived"
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
 }

@@ -1,11 +1,11 @@
 {
- "detail": "EditMode: 2 failed among the 348 case(s) that ran the site: Given_AnEnterPartWay_When_ADelayedExitReplacesIt_Then_TheNextFrameHoldsTheValueReached, Given_AnEnterPartWay_When_AnExitWhoseWaitNeverEndsReplacesIt_Then_ItHoldsTheValueReached",
+ "detail": "EditMode: 2 failed among the 351 case(s) that ran the site: Given_AnEnterPartWay_When_ADelayedExitReplacesIt_Then_TheNextFrameHoldsTheValueReached, Given_AnEnterPartWay_When_AnExitWhoseWaitNeverEndsReplacesIt_Then_ItHoldsTheValueReached",
  "file": "e492c2d042cbfb398bf9a12aaa02e88c48a5e27e2aa64b253be5ee3da605c9e3",
  "killers": [
   {
    "case": "Velvet.Tests.MotionEnterStartFrameTests.Given_AnEnterPartWay_When_ADelayedExitReplacesIt_Then_TheNextFrameHoldsTheValueReached",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionEnterStartFrameTests.cs": "03d2982290ecf7d53b07e72e90ce1a926cea547dc48c68b3dea90b39a88470f2",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionEnterStartFrameTests.cs": "333807bacc8cf89354930ceff6a1a723527e11a7598f200ee94a729000f20abd",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -18,7 +18,7 @@
   {
    "case": "Velvet.Tests.MotionEnterStartFrameTests.Given_AnEnterPartWay_When_AnExitWhoseWaitNeverEndsReplacesIt_Then_ItHoldsTheValueReached",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionEnterStartFrameTests.cs": "03d2982290ecf7d53b07e72e90ce1a926cea547dc48c68b3dea90b39a88470f2",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionEnterStartFrameTests.cs": "333807bacc8cf89354930ceff6a1a723527e11a7598f200ee94a729000f20abd",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -29,7 +29,7 @@
    }
   }
  ],
- "measured_by": "52203159490",
+ "measured_by": "52285354797",
  "mutant": {
   "after": "!=",
   "before": "==",
@@ -46,6 +46,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
  "verdict": "killed"
 }

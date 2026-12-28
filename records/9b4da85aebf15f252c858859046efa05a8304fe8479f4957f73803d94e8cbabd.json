@@ -1,0 +1,49 @@
+{
+ "detail": "EditMode: 3 failed among the 161 case(s) that ran the site: Given_MemoizedBoundary_When_ChildSuspends_Then_DisplaysFallback, Given_MemoizedBoundary_When_ChildSuspends_Then_DoesNotDisplayChild, Given_MemoizedBoundary_When_ResourceResolves_Then_ChildDisplaysResolvedValue",
+ "file": "7ec989c732cba0f5b52469bb84800e05c9f1fe6cd47c3e095dc90868d203e7a5",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MemoizePropsBailInteractionTests.Given_MemoizedBoundary_When_ChildSuspends_Then_DisplaysFallback",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/MemoizePropsBailInteractionTests.cs": "e349f878fe1a8c7c127e8dd20112613cafb2ec2c6bab6ba094fabb747abbf48c",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MemoizePropsBailInteractionTests.Given_MemoizedBoundary_When_ChildSuspends_Then_DoesNotDisplayChild",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/MemoizePropsBailInteractionTests.cs": "e349f878fe1a8c7c127e8dd20112613cafb2ec2c6bab6ba094fabb747abbf48c",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MemoizePropsBailInteractionTests.Given_MemoizedBoundary_When_ResourceResolves_Then_ChildDisplaysResolvedValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/MemoizePropsBailInteractionTests.cs": "e349f878fe1a8c7c127e8dd20112613cafb2ec2c6bab6ba094fabb747abbf48c",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52285354797",
+ "mutant": {
+  "after": "<=",
+  "before": "<",
+  "column": 32,
+  "line": 1330,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

@@ -1,0 +1,62 @@
+{
+ "detail": "EditMode: 5 failed among the 6 case(s) that ran the site: Given_APayloadTheControlDecides_When_TheFieldIsUnmountedWithItOn_Then_ItsInputBoxLetsGoOfIt(\"data-[state=open]:bg-[#ff0000]\",False), Given_APayloadTheControlDecides_When_TheFieldIsUnmountedWithItOn_Then_ItsInputBoxLetsGoOfIt(\"aria-[busy=true]:bg-[#ff0000]\",False), Given_APayloadTheControlDecides_When_TheFieldIsUnmountedWithItOn_Then_ItsInputBoxLetsGoOfIt(\"data-[state=open]:bg-red-500\",False)",
+ "file": "5a0a5cf98b943bc347a4c187f3c24362dd2f789b612ca84f7b21fef85a3da4b8",
+ "killers": [
+  {
+   "case": "Velvet.Tests.InputBoxSurfaceTests.Given_APayloadTheControlDecides_When_TheFieldIsUnmountedWithItOn_Then_ItsInputBoxLetsGoOfIt(\"aria-[busy=true]:bg-[#ff0000]\",False)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InputBoxSurfaceTests.cs": "731894c93d1d6edebaf223beb336f3546f9723fea35a10ca643f362d61bea358",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.InputBoxSurfaceTests.Given_APayloadTheControlDecides_When_TheFieldIsUnmountedWithItOn_Then_ItsInputBoxLetsGoOfIt(\"data-[state=open]:bg-[#ff0000]\",False)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InputBoxSurfaceTests.cs": "731894c93d1d6edebaf223beb336f3546f9723fea35a10ca643f362d61bea358",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.InputBoxSurfaceTests.Given_APayloadTheControlDecides_When_TheFieldIsUnmountedWithItOn_Then_ItsInputBoxLetsGoOfIt(\"data-[state=open]:bg-[#ff0000]\",True)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InputBoxSurfaceTests.cs": "731894c93d1d6edebaf223beb336f3546f9723fea35a10ca643f362d61bea358",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.InputBoxSurfaceTests.Given_APayloadTheControlDecides_When_TheFieldIsUnmountedWithItOn_Then_ItsInputBoxLetsGoOfIt(\"data-[state=open]:bg-red-500\",False)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InputBoxSurfaceTests.cs": "731894c93d1d6edebaf223beb336f3546f9723fea35a10ca643f362d61bea358",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.InputBoxSurfaceTests.Given_APayloadTheControlDecides_When_TheFieldIsUnmountedWithItOn_Then_ItsInputBoxLetsGoOfIt(\"data-[state=open]:text-ellipsis\",False)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InputBoxSurfaceTests.cs": "731894c93d1d6edebaf223beb336f3546f9723fea35a10ca643f362d61bea358",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  }
+ ],
+ "measured_by": "52285354797",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 66,
+  "line": 3554,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

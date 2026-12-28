@@ -1,11 +1,11 @@
 {
- "detail": "EditMode: 2 failed among the 982 case(s) that ran the site: Given_AParkedRenderThatPatchedAndAddedRows_When_ItIsDiscarded_Then_NothingItDidRemains, Given_AParkedRenderThatRemovedAComponent_When_ItIsDiscarded_Then_NothingItDidRemains",
+ "detail": "EditMode: 2 failed among the 1000 case(s) that ran the site: Given_AParkedRenderThatPatchedAndAddedRows_When_ItIsDiscarded_Then_NothingItDidRemains, Given_AParkedRenderThatRemovedAComponent_When_ItIsDiscarded_Then_NothingItDidRemains",
  "file": "8b84570f88c4df84b76f7694ca3064483c40050fee4e1daf9c809620c69fedf2",
  "killers": [
   {
    "case": "Velvet.Tests.ParkedRenderDiscardTests.Given_AParkedRenderThatPatchedAndAddedRows_When_ItIsDiscarded_Then_NothingItDidRemains",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "d2e8924060fc5e35994ed421ffa8da9590b89ac96c5a341415bf02bde910b1d6",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "fdec43da371f2d541b24c08d2cc70af0f48ad24962c44b01248f61a4c35bc08f",
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ParkedRenderDiscardTests.cs": "9b95d55f53e9e95e762f3514ac27157c9338419564979c13a218dd65d6d4c513",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
@@ -14,14 +14,14 @@
   {
    "case": "Velvet.Tests.ParkedRenderDiscardTests.Given_AParkedRenderThatRemovedAComponent_When_ItIsDiscarded_Then_NothingItDidRemains",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "d2e8924060fc5e35994ed421ffa8da9590b89ac96c5a341415bf02bde910b1d6",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ContextSnapshot.cs": "fdec43da371f2d541b24c08d2cc70af0f48ad24962c44b01248f61a4c35bc08f",
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ParkedRenderDiscardTests.cs": "9b95d55f53e9e95e762f3514ac27157c9338419564979c13a218dd65d6d4c513",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
    }
   }
  ],
- "measured_by": "52203159490",
+ "measured_by": "52285354797",
  "mutant": {
   "after": ";",
   "before": "_journal.RecordShiftedRows(this);",
@@ -35,6 +35,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "4da1381f60806b215fd5286afea1ef59c871db3a5a2c7520739206a116b3e1cf",
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
  "verdict": "killed"
 }

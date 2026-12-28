@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "53f90fe13d4aaba38ae0237f98c840208896bb3b0a7a15ac0209f431e03db1c9",
+ "killers": [],
+ "measured_by": "52285354797",
+ "mutant": {
+  "after": ";",
+  "before": "CleanupElement(element, element.panel, IsDiscardedAfterCleanup(element, poolable) ? element : null, plan);",
+  "column": 12,
+  "line": 40,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberElementCleaner.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

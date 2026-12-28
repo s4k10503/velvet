@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed: Given_ADeletedComponentWhoseUnsubscribeThrows_When_TheParentStopsRenderingIt_Then_TheFallbackFollowsTheLayoutEffects",
+ "file": "f607cf1ccd1562975793b382b69f9fbb8981c683fb0e2278da15c1870a35869f",
+ "killers": [
+  {
+   "case": "Velvet.Tests.DeletionTeardownAtApplyTests(UIToolkit).Given_ADeletedComponentWhoseUnsubscribeThrows_When_TheParentStopsRenderingIt_Then_TheFallbackFollowsTheLayoutEffects",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DeletionTeardownAtApplyTests.cs": "d118caa8971f9fbd7a2b86f65b2598a6474ca65589fe41598ca4de40e43b7328",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52285354797",
+ "mutant": {
+  "after": ";",
+  "before": "ctx.TeardownDepth++;",
+  "column": 12,
+  "line": 282,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DeletionCommit.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}
