@@ -26,6 +26,8 @@ namespace Velvet.Tests
             s_started.Clear();
             s_reads["a"] = new VelvetTaskCompletionSource<int>();
             s_reads["b"] = new VelvetTaskCompletionSource<int>();
+            s_reads["settled"] = new VelvetTaskCompletionSource<int>();
+            s_reads["settled"].TrySetResult(1);
         }
 
         [Component]
@@ -61,6 +63,23 @@ namespace Velvet.Tests
             return V.Div(children: new[]
             {
                 s_sameEachTime,
+                V.Div(children: new VNode[]
+                {
+                    V.Suspense(fallback: V.Div(), children: new[] { key == "" ? null : V.Component(Reader, key, key: key) }),
+                }),
+            });
+        }
+
+        private static readonly VNode s_sameReaderEachTime = V.Div(children: new VNode[] { V.Component(Reader, "settled") });
+
+        [Component(Compiler = false)]
+        private static VNode HostOfAReaderBesideOneItHandsBack()
+        {
+            var (key, setKey) = Hooks.UseState("a");
+            s_setKey = setKey;
+            return V.Div(children: new[]
+            {
+                s_sameReaderEachTime,
                 V.Div(children: new VNode[]
                 {
                     V.Suspense(fallback: V.Div(), children: new[] { key == "" ? null : V.Component(Reader, key, key: key) }),
@@ -156,6 +175,22 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(string.Join(" ", s_started), Is.EqualTo("a a"));
+        }
+
+        [Test]
+        public void Given_AReaderNeverShownBesideAnotherReaderHandedBack_When_ItIsTakenAwayAndComesBack_Then_ItReadsAgain()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(HostOfAReaderBesideOneItHandsBack));
+            mounted.DrainForTest();
+            s_started.Clear();
+            Show(mounted, "");
+
+            // Act
+            Show(mounted, "a");
+
+            // Assert
+            Assert.That(string.Join(" ", s_started), Is.EqualTo("a"));
         }
     }
 }

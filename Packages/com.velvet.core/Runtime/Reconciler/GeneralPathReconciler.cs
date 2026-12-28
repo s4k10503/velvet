@@ -1919,17 +1919,20 @@ namespace Velvet
             // Suspense's own primary children (the fibers newly added during its expansion).
             var fibersBefore = _ctx.BufferPool.RentFiberSet();
             fibersBefore.UnionWith(walk.NewFibers);
-            var primary = new OpenPrimary(_ctx, walk, boundaryFiber, committed, fibersBefore);
+            var primary = new OpenPrimary(_ctx, walk, boundaryFiber, committed, fibersBefore)
+            {
+                Waited = _ctx.SuspenseRecordAt(boundaryFiber, walk.Parent, portalScope, suspenseAt) ?? default,
+            };
             var attempt = retains || (!declines && CanGiveUpAMount(commit, boundaryFiber)) ? new PrimaryAttempt(_ctx, walk) : null;
             bool suspended;
             bool hides;
             try
             {
                 suspended = ExpandSuspensePrimary(
-                    walk, suspense.Children, retains, givesUp: attempt != null, primaryPosition, out var stopped);
+                    in primary, suspense.Children, retains, givesUp: attempt != null, primaryPosition, out var stopped);
                 if (suspended && declines) DeclineRevealedSuspense(in primary);
                 suspended = suspended || AnyStillPending(in primary);
-                if (suspended) OweTheSiblings(in primary, stopped);
+                if (stopped) _ctx.CarriedReads.KeepUnreached(boundaryFiber);
                 // Where the walk has been aborted, its end takes everything back, this primary with it.
                 hides = suspended && retains && !_ctx.IsAborted;
                 if (suspended && attempt != null && !_ctx.IsAborted)
@@ -1943,6 +1946,7 @@ namespace Velvet
                 {
                     TakeRenderedPrimary(in primary, suspended);
                 }
+                if (suspended) OweARetry(in primary, stopped);
                 if (suspended && suspense.Fallback != null) ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
             }
             finally
@@ -1951,28 +1955,42 @@ namespace Velvet
                 _ctx.BufferPool.ReturnFiberSet(fibersBefore);
             }
             RecordSuspenseDecision(walk, boundaryFiber, portalScope, suspenseAt,
-                suspended
-                    ? new ReconcilerContext.SuspenseFallbackRecord(suspense, hides) { Primary = hides ? committed!.Value.Children : null }
-                    : null);
+                suspended ? FallbackRecordOf(suspense, in primary, hides) : null);
         }
 
+        private ReconcilerContext.SuspenseFallbackRecord FallbackRecordOf(
+            SuspenseNode suspense, in OpenPrimary primary, bool hides)
+            => new(suspense, hides)
+            {
+                Primary = hides ? primary.Committed!.Value.Children : null,
+                InTransition = primary.Waited.InTransition || FiberWorkLoop.IsRenderingTransitionLane,
+                Deferred = primary.Waited.Deferred || AskedForADeferredRender(in primary),
+            };
+
+        private bool AskedForADeferredRender(in OpenPrimary primary)
+            => _ctx.DeferredRendersAsked != primary.DeferredRendersAsked;
+
         // The Suspense a walk is expanding, and where the walk stood ahead of its children. FibersBefore is the pool's.
+        // Waited is what it recorded where it already shows its fallback.
         private readonly struct OpenPrimary
         {
             internal readonly InlineWalk Walk;
             internal readonly ComponentFiber? Boundary;
             internal readonly ReconcilerContext.CommittedPrimary? Committed;
             internal readonly HashSet<ComponentFiber> FibersBefore;
-            internal readonly int Rows, Reports, Ops, SiblingsOwed;
+            internal ReconcilerContext.SuspenseFallbackRecord Waited { get; init; }
+            internal readonly int Rows, Reports, Ops, RetriesOwed, DeferredRendersAsked;
 
             internal OpenPrimary(ReconcilerContext ctx, InlineWalk walk, ComponentFiber? boundary,
                 ReconcilerContext.CommittedPrimary? committed, HashSet<ComponentFiber> fibersBefore)
             {
                 (Walk, Boundary, Committed, FibersBefore) = (walk, boundary, committed, fibersBefore);
+                Waited = default;
                 Rows = RowsOf(walk);
                 Reports = ctx.PendingCaughtErrorReports.Count;
                 Ops = ChildListWrites.OpsRecorded;
-                SiblingsOwed = ctx.SiblingsOwed.Count;
+                RetriesOwed = ctx.RetriesOwed.Count;
+                DeferredRendersAsked = ctx.DeferredRendersAsked;
             }
         }
 
@@ -2013,18 +2031,20 @@ namespace Velvet
             }
         }
 
-        // A Suspense inside this one's children is rendered again with them, so what it was owed is this one's.
-        private void OweTheSiblings(in OpenPrimary primary, bool stopped)
+        // Behind the attempt's give-up, which hands the children back the lanes it took. A Suspense inside this one's
+        // children is rendered again with them, so what it was owed is this one's.
+        private void OweARetry(in OpenPrimary primary, bool stopped)
         {
             if (primary.Boundary is not { } boundary) return;
-            var owedBefore = primary.SiblingsOwed;
-            if (stopped) _ctx.CarriedReads.KeepUnreached(boundary);
-            var owed = _ctx.SiblingsOwed;
-            stopped |= owed.Count > owedBefore;
-            owed.RemoveRange(owedBefore, owed.Count - owedBefore);
-            if (!stopped || _ctx.SuspendedPrimaryHere != SuspendedPrimary.StopsThenRendersOn) return;
-            if (_ctx.DeferDrainLayoutEffects) owed.Add(boundary);
-            else FiberWorkLoop.RequestSuspendedSiblings(boundary);
+            var owed = _ctx.RetriesOwed;
+            var inTransition = AskedForADeferredRender(in primary)
+                || (!primary.Waited.InTransition && !FiberWorkLoop.IsRenderingTransitionLane
+                    && FiberPendingWork.HidesATransitionBelow(boundary));
+            stopped |= owed.Count > primary.RetriesOwed;
+            owed.RemoveRange(primary.RetriesOwed, owed.Count - primary.RetriesOwed);
+            if (!inTransition && (!stopped || _ctx.SuspendedPrimaryHere != SuspendedPrimary.StopsThenRendersOn)) return;
+            if (_ctx.DeferDrainLayoutEffects) owed.Add((boundary, inTransition));
+            else FiberWorkLoop.RequestOwedRetry(boundary, inTransition);
         }
 
         private void DiscardPrimary(in OpenPrimary primary)
@@ -2217,14 +2237,20 @@ namespace Velvet
 
         // Returns whether the primary suspended: at this expansion, which stopped it, or where HoldSuspendInPrimary held it.
         private bool ExpandSuspensePrimary(
-            InlineWalk walk, VNode?[]? children, bool retains, bool givesUp, WalkPosition primaryPosition, out bool stopped)
+            in OpenPrimary primary, VNode?[]? children, bool retains, bool givesUp, WalkPosition primaryPosition,
+            out bool stopped)
         {
             _ctx.OpenSuspensePrimary(retains, givesUp, _ctx.FiberStack.Current);
+            var enclosingLane = FiberWorkLoop.RenderLane;
+            var enclosingMounts = _ctx.MountsTheDeferredValue;
+            if (primary.Waited.InTransition) FiberWorkLoop.RenderLane = FiberUpdatePriority.Transition;
+            _ctx.MountsTheDeferredValue = enclosingMounts
+                || (primary.Waited.Deferred && FiberWorkLoop.RenderLane == FiberUpdatePriority.Transition);
             stopped = false;
             bool suspended;
             try
             {
-                ExpandInlineRecursive(walk, children ?? Array.Empty<VNode>(), primaryPosition);
+                ExpandInlineRecursive(primary.Walk, children ?? Array.Empty<VNode>(), primaryPosition);
             }
             catch (FiberSuspendSignal)
             {
@@ -2233,6 +2259,8 @@ namespace Velvet
             }
             finally
             {
+                FiberWorkLoop.RenderLane = enclosingLane;
+                _ctx.MountsTheDeferredValue = enclosingMounts;
                 suspended = _ctx.CloseSuspensePrimary();
             }
             return suspended;

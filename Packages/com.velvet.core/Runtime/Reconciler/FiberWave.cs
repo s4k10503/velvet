@@ -114,15 +114,15 @@ namespace Velvet
             }
             finally
             {
-                RequestSuspendedSiblings(ctx);
+                RequestOwedRetries(ctx);
                 ctx.ActiveDrag?.JoinOverlaysAfterCommit();
             }
         }
 
-        private static void RequestSuspendedSiblings(ReconcilerContext ctx)
+        private static void RequestOwedRetries(ReconcilerContext ctx)
         {
-            foreach (var boundary in ctx.SiblingsOwed) FiberWorkLoop.RequestSuspendedSiblings(boundary);
-            ctx.SiblingsOwed.Clear();
+            foreach (var (boundary, inTransition) in ctx.RetriesOwed) FiberWorkLoop.RequestOwedRetry(boundary, inTransition);
+            ctx.RetriesOwed.Clear();
         }
 
         // A flush the wave renders has its has- region refreshed once the wave's writes have applied, ahead of the

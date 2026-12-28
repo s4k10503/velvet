@@ -2478,9 +2478,17 @@ namespace Velvet
         internal SuspendedPrimary SuspendedPrimaryHere
             => FiberWorkLoop.IsRenderingTransitionLane ? SuspendedPrimary.Stops : SuspendedPrimary;
 
-        // The boundaries whose children stopped rendering at a suspend, for the end of the commit that shows their
-        // fallbacks to ask for the rest (FiberWave.CommitDeferred).
-        internal readonly List<ComponentFiber> SiblingsOwed = new();
+        // The boundaries whose children are to render again behind the commit that shows their fallbacks, and whether in a
+        // transition (FiberWave.CommitDeferred).
+        internal readonly List<(ComponentFiber Boundary, bool InTransition)> RetriesOwed = new();
+
+        // How many deferred renders the renders of this context have asked for. Only a difference between two readings
+        // means anything.
+        internal int DeferredRendersAsked;
+
+        // Set while the children of a Suspense render that waited for the deferred render one of them asked for: one that
+        // mounts takes the deferred value itself.
+        internal bool MountsTheDeferredValue;
 
         // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; givesUp
         // whether it can take the whole of an attempt back, which holding a suspend relies on; boundary is the fiber
@@ -3567,6 +3575,13 @@ namespace Velvet
             // The children the hidden primary was committed from, where those of Node are what the attempt that suspended
             // rendered. Null where none is hidden.
             internal VNode?[]? Primary { get; init; }
+
+            // Whether a transition's render of the children suspended. Every later one renders the transition's updates too,
+            // as React adds the lanes a hidden tree was last rendered in to those of the render that would show it.
+            internal bool InTransition { get; init; }
+
+            // Whether the children asked for a deferred render.
+            internal bool Deferred { get; init; }
         }
 
         internal readonly record struct BoundaryRecords(

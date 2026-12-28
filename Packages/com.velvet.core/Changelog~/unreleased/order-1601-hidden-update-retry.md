@@ -2,7 +2,8 @@
 
 - An update of a component a `V.Suspense` is hiding, from its own state, a store or a context, has the Suspense render its
   children again, as in React. It waited for the read the children had suspended on, so a component that no longer read it
-  left the fallback up, for good where that read never settled.
+  left the fallback up, for good where that read never settled. So does a transition a component holds as it is hidden, and
+  a `Hooks.UseDeferredValue` that waits behind the value the children suspended on.
 - A `V.Suspense` whose children suspend in an update commits its fallback before it renders the children behind the one that
   suspended, as in React, and then renders them all, so that their reads start as well. Children it had shown were rendered
   past the suspend ahead of the fallback, and ones it had not shown yet started each read only once the one before it had

@@ -832,7 +832,7 @@ namespace Velvet
             {
                 FiberBeginWork.CommitSettledValues(fiber);
                 context.Pass.Journal.RecordHooks(new SuspenseRender(
-                    fiber, insertionBefore, passiveBefore, FiberWorkLoop.IsRenderingTransitionLane));
+                    fiber, insertionBefore, passiveBefore, FiberWorkLoop.RenderLane == FiberUpdatePriority.Transition));
                 fiber.RenderUndecided = true;
             }
             else

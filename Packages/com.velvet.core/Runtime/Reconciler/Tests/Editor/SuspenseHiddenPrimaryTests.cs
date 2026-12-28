@@ -388,7 +388,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base renders the component behind the suspended one in the same pass.
-        // FiberWorkLoop.RequestSuspendedSiblings asking for nothing reddens it.
+        // FiberWorkLoop.RequestOwedRetry asking for nothing reddens it.
         [Test]
         public void Given_ABoundaryAboveASuspenseOwnerCatchingAnElementCallbackErrorInAPrimaryItHides_When_ThatRenderCommits_Then_TheCatchIsReported()
         {

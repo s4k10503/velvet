@@ -127,7 +127,8 @@ namespace Velvet
 
         // The lane the render in progress renders: a hook folds in the queued updates that lane renders
         // (FiberLane.Renders) and leaves the rest queued. Transition exactly where IsRenderingTransitionLane is
-        // true, so a render outside a flush, such as the retry of a resolved resource, is not a transition's.
+        // true, so a render outside a flush, such as the retry of a resolved resource, is not a transition's, but for the
+        // children of a Suspense a transition's render has left hidden (GeneralPathReconciler.ExpandSuspensePrimary).
         // Ambient for the reason IsRenderingTransitionLane is, and saved and restored beside it.
         internal static FiberUpdatePriority RenderLane = FiberUpdatePriority.Normal;
 
@@ -164,6 +165,11 @@ namespace Velvet
         {
             if (boundary.IsDisposed || !boundary.IsMounted) return;
             RetryWhatASuspendHolds(boundary, priority, onSuspend);
+            EnrolRetry(boundary, onSuspend, priority);
+        }
+
+        private static void EnrolRetry(ComponentFiber boundary, SuspendedPrimary onSuspend, FiberUpdatePriority priority)
+        {
             // Dirty with no lane, the boundary has a context change to render for in whichever lane renders it next.
             var rendersBody = boundary.IsDirty && boundary.LaneQueue.Count == 0
                 || boundary.LaneQueue.Contains(priority) && !boundary.RetryLanes.Contains(priority)
@@ -175,11 +181,18 @@ namespace Velvet
             boundary.RetriedPrimary = onSuspend;
         }
 
-        // The render of a boundary's children that goes on past the one that suspended, asked for as the commit that shows
-        // the fallback ends. It is no update, so it leaves what waits for a read waiting (ScheduleRerender).
-        internal static void RequestSuspendedSiblings(ComponentFiber boundary)
+        // The render a boundary's children are owed as the commit that shows the fallback ends: the one of the transition
+        // they hold, or one that goes on past the child that suspended. It is no update, so it leaves what waits for a
+        // read waiting (ScheduleRerender).
+        internal static void RequestOwedRetry(ComponentFiber boundary, bool inTransition)
         {
-            if (boundary.IsDisposed || !boundary.IsMounted || boundary.IsDirty) return;
+            if (boundary.IsDisposed || !boundary.IsMounted) return;
+            if (inTransition)
+            {
+                EnrolRetry(boundary, SuspendedPrimary.Stops, FiberUpdatePriority.Transition);
+                return;
+            }
+            if (boundary.IsDirty) return;
             Enrol(boundary, FiberUpdatePriority.Normal);
             boundary.RetryLanes.Add(FiberUpdatePriority.Normal);
             boundary.RetriedPrimary = SuspendedPrimary.RendersOn;
@@ -622,8 +635,9 @@ namespace Velvet
 
             // Offscreen guard: a fiber inside a wrapper-less Suspense boundary that is currently showing its
             // fallback must not flush independently: a discarded primary's host slot is occupied by the fallback, and a
-            // primary the boundary keeps hidden is shown by the render of the boundary alone. That one, asked for by the
-            // update (RetryTheSuspenseHiding) or by the read that resolved, renders this fiber through its expansion,
+            // primary the boundary keeps hidden is shown by the render of the boundary alone. That one is asked for by an
+            // update (RetryTheSuspenseHiding), by the read that resolved, or, for a transition the fiber held as it was
+            // hidden, by the commit that hid it (FiberWave.CommitDeferred), and renders this fiber through its expansion,
             // since IsDirty stays set. A visible fallback-subtree fiber carries no offscreen mark and flushes normally.
             if (SuspenseHiding(fiber) != null) return;
             var context = fiber.Reconciler?.Context;
@@ -1120,7 +1134,7 @@ namespace Velvet
             context.TreeRestyleSeeds.Clear();
             context.PendingPortalMounts.Clear();
             context.PendingSettles.Clear();
-            context.SiblingsOwed.Clear();
+            context.RetriesOwed.Clear();
             context.DropBoundaryReproductions();
             context.CleanedElements.Clear();
             // Ahead of the release below, which returns to the pools what the pass created.

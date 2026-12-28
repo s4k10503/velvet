@@ -14,6 +14,9 @@ namespace Velvet
         {
             internal object? PositionKey;
             internal object Identity = null!;
+            // Where the node it was mounted from stands in the output of the component above it, by key or, of a child
+            // with none, by index. Null where that output does not hold it, as it holds no row of a list or inner of a memo.
+            internal List<(string? Key, int Index)>? Place;
             internal bool InTransition;
             // The pass that carried it (FiberPassJournal.PassesEnded).
             internal int CarriedIn;
@@ -80,6 +83,7 @@ namespace Velvet
                 }
                 if (mounts.ContainsKey(fiber.Parent) || !Prune(mount)) continue;
                 if (!_below.TryGetValue(fiber.Parent, out var kept)) _below[fiber.Parent] = kept = new List<Mount>();
+                mount.Place = PlaceOf(fiber);
                 kept.Add(mount);
             }
         }
@@ -110,9 +114,9 @@ namespace Velvet
         }
 
         // A walk that stopped at a suspend reached none of the places behind it, so none of them is unclaimed by it.
-        internal void KeepUnreached(ComponentFiber boundary)
+        internal void KeepUnreached(ComponentFiber? boundary)
         {
-            if (!_below.TryGetValue(boundary, out var mounts)) return;
+            if (boundary == null || !_below.TryGetValue(boundary, out var mounts)) return;
             foreach (var mount in mounts) mount.CarriedIn = _ctx.Pass.Journal.PassesEnded;
         }
 
@@ -123,7 +127,7 @@ namespace Velvet
             if (!_below.TryGetValue(rendered, out var mounts)) return;
             foreach (var mount in mounts)
             {
-                if (MayMount(node, mount.Identity)) mount.CarriedIn = _ctx.Pass.Journal.PassesEnded;
+                if (MayMount(node, mount.Identity) && StandsIn(_ctx.CurrentFiberTree, mount)) mount.CarriedIn = _ctx.Pass.Journal.PassesEnded;
             }
         }
 
@@ -132,15 +136,59 @@ namespace Velvet
         {
             VirtualListNode or MemoNode => true,
             ComponentNode component => Equals(component.ResolvedIdentity, identity),
-            BaseElementNode element => AnyMayMount(element.Children, identity),
-            FragmentNode fragment => AnyMayMount(fragment.Children, identity),
-            ContextProviderNode provider => AnyMayMount(provider.Children, identity),
-            PortalNode portal => AnyMayMount(portal.Children, identity),
-            WorldSpaceNode panel => AnyMayMount(panel.Children, identity),
-            AnimatePresenceNode presence => AnyMayMount(presence.Children, identity),
-            SuspenseNode suspense => AnyMayMount(suspense.Children, identity) || MayMount(suspense.Fallback, identity),
-            _ => false,
+            _ => AnyMayMount(ChildrenOf(node), identity),
         };
+
+        private static VNode?[]? ChildrenOf(VNode? node) => node switch
+        {
+            BaseElementNode element => element.Children,
+            FragmentNode fragment => fragment.Children,
+            ContextProviderNode provider => provider.Children,
+            PortalNode portal => portal.Children,
+            WorldSpaceNode panel => panel.Children,
+            AnimatePresenceNode presence => presence.Children,
+            SuspenseNode suspense => new[] { suspense.Fallback, V.Fragment(suspense.Children ?? Array.Empty<VNode?>()) },
+            _ => null,
+        };
+
+        private static List<(string? Key, int Index)>? PlaceOf(ComponentFiber fiber)
+        {
+            var place = new List<(string? Key, int Index)>();
+            return fiber.SourceNode != null && FindPlace(fiber.SourceTree, fiber.SourceNode, place) ? place : null;
+        }
+
+        private static bool FindPlace(VNode?[]? nodes, VNode sought, List<(string? Key, int Index)> place)
+        {
+            for (var i = 0; i < (nodes?.Length ?? 0); i++)
+            {
+                place.Add((nodes![i]?.Key, i));
+                if (ReferenceEquals(nodes[i], sought) || FindPlace(ChildrenOf(nodes[i]), sought, place)) return true;
+                place.RemoveAt(place.Count - 1);
+            }
+            return false;
+        }
+
+        private static VNode? ChildAt(VNode?[] nodes, string? key, int index)
+        {
+            if (key != null) return Array.Find(nodes, child => child?.Key == key);
+            if (index >= nodes.Length) return null;
+            return nodes[index]?.Key == null ? nodes[index] : null;
+        }
+
+        // Whether output still mounts what was mounted from place in an earlier one.
+        private static bool StandsIn(VNode?[]? output, Mount mount)
+        {
+            if (mount.Place == null) return true;
+            VNode? node = null;
+            var nodes = output;
+            foreach (var (key, index) in mount.Place)
+            {
+                node = ChildAt(nodes ?? Array.Empty<VNode?>(), key, index);
+                if (node == null) return false;
+                nodes = ChildrenOf(node);
+            }
+            return node is ComponentNode component && Equals(component.ResolvedIdentity, mount.Identity);
+        }
 
         private static bool AnyMayMount(VNode?[]? nodes, object identity)
         {

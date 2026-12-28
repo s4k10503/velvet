@@ -46,6 +46,18 @@ namespace Velvet
             return false;
         }
 
+        // Whether a hidden fiber below root that has been shown holds a transition's work.
+        internal static bool HidesATransitionBelow(ComponentFiber root)
+        {
+            var node = root.PendingWorkBelow ? root.Child : null;
+            while (node != null)
+            {
+                if (node.IsOffscreen && node.HasCommitted && node.LaneQueue.Contains(FiberUpdatePriority.Transition)) return true;
+                node = node.PendingWorkBelow && node.Child != null ? node.Child : NextOutside(node, root);
+            }
+            return false;
+        }
+
         // Descends only through marked fibers, so a clean subtree costs one read. When nothing is found, the marks
         // walked are stale and cleared.
         private static bool PendingAtOrBelow(ComponentFiber top)
