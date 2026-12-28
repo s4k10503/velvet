@@ -122,7 +122,7 @@ namespace Velvet
             s_focusableDefaults.Remove(element);
             s_tabIndexDefaults.Remove(element);
             s_delegatesFocusDefaults.Remove(element);
-            DelegatedFocusPress.Declare(element, false);
+            DelegatedFocusRing.Declare(element, false);
             if (element is TextField textField)
             {
                 // MUTANT_SURVIVES(equivalent, line removed): a callback left behind writes only what a later
@@ -162,7 +162,7 @@ namespace Velvet
 
         public static void ApplyDelegatesFocus(VisualElement element, bool? delegatesFocus)
         {
-            DelegatedFocusPress.Declare(element, delegatesFocus == true);
+            DelegatedFocusRing.Declare(element, delegatesFocus == true);
             if (delegatesFocus.HasValue)
             {
                 RecordDelegatesFocusDefault(element);

@@ -71,7 +71,8 @@ namespace Velvet.Tests
             yield return null;
         }
 
-        private static VNode Child(string name) => V.Button(name: name, className: "w-[100px] h-[40px]");
+        private static VNode Child(string name, bool enabled = true)
+            => V.Button(name: name, className: "w-[100px] h-[40px]", enabled: enabled);
 
         private static VNode Text() => V.Label(name: "text", className: "w-[100px] h-[40px]", text: "Text");
 
@@ -80,8 +81,14 @@ namespace Velvet.Tests
                 children: children);
 
         private static VNode Delegating(bool delegates = true)
+            => DelegatingWith(Child("second"), delegates);
+
+        private static VNode DelegatingWith(VNode? second, bool delegates = true)
             => Card(new FiberElementProps { Focusable = true, DelegatesFocus = delegates ? true : null }, null,
-                Child("first"), Child("second"), Text());
+                Child("first"), second, Text());
+
+        private static FiberEventBinding[] OnPress(Action handler)
+            => new FiberEventBinding[] { new PointerDownBinding { Handler = _ => handler() } };
 
         private IEnumerator Press(Vector2 position)
         {
@@ -216,7 +223,81 @@ namespace Velvet.Tests
             Assert.That(Focused, Is.EqualTo("second"));
         }
 
-        // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusPress to its own case.
+        [UnityTest]
+        public IEnumerator Given_AMountedCardThatStartsDelegating_When_ItsBlankPartIsPressed_Then_TheFocusStays()
+        {
+            // Arrange
+            yield return Mount(step => Delegating(step == 1));
+            yield return Step(1);
+            yield return Focus("second");
+
+            // Act
+            yield return PressBlankOf("card");
+
+            // Assert
+            Assert.That(Focused, Is.EqualTo("second"));
+        }
+
+        [UnityTest]
+        public IEnumerator Given_FocusOutsideADelegatingCard_When_APressHandlerFocusesAChild_Then_ThatChildKeepsIt()
+        {
+            // Arrange
+            yield return Mount(_ => Delegating(), OnPress(() => Root.Q("second").Focus()));
+            yield return Focus("elsewhere");
+
+            // Act
+            yield return PressBlankOf("card");
+
+            // Assert
+            Assert.That(Focused, Is.EqualTo("second"));
+        }
+
+        // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusRing to its own case.
+        [UnityTest]
+        public IEnumerator Given_FocusInADelegatingCard_When_APressHandlerUnmountsItsHolder_Then_TheFirstChildTakesFocus()
+        {
+            // Arrange
+            yield return Mount(step => DelegatingWith(step == 0 ? Child("second") : null), OnPress(() => s_setStep.Invoke(1)));
+            yield return Focus("second");
+
+            // Act
+            yield return PressBlankOf("card");
+
+            // Assert
+            Assert.That(Root.Q("second") == null ? Focused : "still mounted", Is.EqualTo("first"));
+        }
+
+        // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusRing to its own case.
+        [UnityTest]
+        public IEnumerator Given_FocusInADelegatingCard_When_APressHandlerDisablesItsHolder_Then_TheFirstChildTakesFocus()
+        {
+            // Arrange
+            yield return Mount(step => DelegatingWith(Child("second", step == 0)), OnPress(() => s_setStep.Invoke(1)));
+            yield return Focus("second");
+
+            // Act
+            yield return PressBlankOf("card");
+
+            // Assert
+            Assert.That(Root.Q("second").enabledSelf ? "still enabled" : Focused, Is.EqualTo("first"));
+        }
+
+        // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusRing to its own case.
+        [UnityTest]
+        public IEnumerator Given_FocusInADelegatingCard_When_APressHandlerBlursItsHolder_Then_TheFirstChildTakesFocus()
+        {
+            // Arrange
+            yield return Mount(_ => Delegating(), OnPress(() => Root.Q("second").Blur()));
+            yield return Focus("second");
+
+            // Act
+            yield return PressBlankOf("card");
+
+            // Assert
+            Assert.That(Focused, Is.EqualTo("first"));
+        }
+
+        // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusRing to its own case.
         [UnityTest]
         public IEnumerator Given_FocusInADelegatingCard_When_AnotherChildIsPressed_Then_ThatChildTakesFocus()
         {
@@ -231,7 +312,7 @@ namespace Velvet.Tests
             Assert.That(Focused, Is.EqualTo("first"));
         }
 
-        // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusPress to its own case.
+        // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusRing to its own case.
         [UnityTest]
         public IEnumerator Given_FocusOutsideADelegatingCard_When_TheCardsBlankPartIsPressed_Then_ItsFirstChildTakesFocus()
         {
@@ -246,7 +327,7 @@ namespace Velvet.Tests
             Assert.That(Focused, Is.EqualTo("first"));
         }
 
-        // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusPress to its own case.
+        // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusRing to its own case.
         [UnityTest]
         public IEnumerator Given_ACardThatNoLongerDelegates_When_ItsBlankPartIsPressed_Then_ItTakesFocus()
         {
@@ -262,7 +343,7 @@ namespace Velvet.Tests
             Assert.That(Focused, Is.EqualTo("card"));
         }
 
-        // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusPress to its own case.
+        // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusRing to its own case.
         [UnityTest]
         public IEnumerator Given_APooledButtonThatDelegated_When_ItsNextUseIsPressed_Then_ItTakesFocus()
         {

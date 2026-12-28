@@ -22,7 +22,7 @@ namespace Velvet
         // Whether Enter on the element, while it holds focus, starts a tap.
         bool TakesTap { get; }
 
-        // A pointer over, out or down, or a focus event, on the element or below it.
+        // A pointer over or out, or a focus event, on the element or below it.
         void OnInteraction(EventBase evt);
 
         void OnPress(PressKinds kinds, bool on);
@@ -133,7 +133,6 @@ namespace Velvet
             root.RegisterCallback<BlurEvent>(OnBlur, TrickleDown.TrickleDown);
             root.RegisterCallback<FocusInEvent>(Relay, TrickleDown.TrickleDown);
             root.RegisterCallback<FocusOutEvent>(Relay, TrickleDown.TrickleDown);
-            root.RegisterCallback<PointerDownEvent>(Relay, TrickleDown.TrickleDown);
             root.RegisterCallback<PointerDownEvent>(OnPointerDown, TrickleDown.TrickleDown);
             root.RegisterCallback<PointerMoveEvent>(OnPointerMove, TrickleDown.TrickleDown);
             root.RegisterCallback(s_onPointerUp, TrickleDown.TrickleDown);
