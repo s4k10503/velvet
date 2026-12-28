@@ -99,6 +99,23 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_APollWithAnInterval_When_ThePanelsClockIsSetBack_Then_ItStillRuns()
+        {
+            // Arrange
+            PanelTicker.Start(_host.Panel, () => _runs++, everyMs: 15, onChange: false);
+            _seconds = 100;
+            Tick(passes: 1, everyMs: 10);
+            _runs = 0;
+            EditorPanelTestHelpers.SetPanelTimeFunction(_host.Panel, () => _seconds - 99);
+
+            // Act
+            Tick(passes: 1, everyMs: 10);
+
+            // Assert
+            Assert.That(_runs, Is.EqualTo(1));
+        }
+
+        [Test]
         public void Given_APollAnEarlierOneStops_When_ThePanelTicks_Then_ItDoesNotRun()
         {
             // Arrange

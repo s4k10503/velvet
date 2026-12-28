@@ -47,7 +47,7 @@ namespace Velvet
 
             internal void Tick(long now, Func<uint>? version)
             {
-                if (now - _ranAt < _everyMs || (_onChange && Rests(now, version)))
+                if (RanWithin(_everyMs, now) || (_onChange && Rests(now, version)))
                 {
                     return;
                 }
@@ -57,6 +57,9 @@ namespace Velvet
                 _seen = version?.Invoke();
             }
 
+            // A clock set back leaves the last run ahead of it, which then counts as no run.
+            private bool RanWithin(long ms, long now) => now >= _ranAt && now - _ranAt < ms;
+
             // A change is run for twice: a style pass that follows the first run moves the rules an element matched
             // without moving the version again.
             private bool Rests(long now, Func<uint>? version)
@@ -64,7 +67,7 @@ namespace Velvet
                 var still = version != null && _seen == version();
                 if (still && _settled)
                 {
-                    return now - _ranAt < RecheckMs;
+                    return RanWithin(RecheckMs, now);
                 }
                 _settled = still;
                 return false;
