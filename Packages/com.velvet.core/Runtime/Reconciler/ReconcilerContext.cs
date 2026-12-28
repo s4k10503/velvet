@@ -3880,7 +3880,7 @@ namespace Velvet
         internal readonly record struct PresencePlayStart(
             OrchestrationSec Sec, OrchestrationSec ClaimSec, OrchestrationSec ClaimWaitSec)
         {
-            internal float WaitSec => ClaimWaitSec + (float)Sec - ClaimSec;
+            internal float WaitSec => MotionOrchestrationWait.PartWaited(Sec, ClaimSec, ClaimWaitSec);
         }
 
         // Counts one exiting presence child's exits down and settles when the last has completed or left the

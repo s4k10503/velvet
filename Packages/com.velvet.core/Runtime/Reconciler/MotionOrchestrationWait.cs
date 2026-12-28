@@ -15,6 +15,11 @@ namespace Velvet
                 ? OrchestrationSec.Later(claimedDelaySec, ownFrame.ChildrenEndSec)
                 : claimedDelaySec;
 
+        // The part of a play's start that waits make up: those behind the slot it claimed, and its own for its children. All
+        // of a start that never comes.
+        public static float PartWaited(float startSec, float claimedSec, float claimedWaitSec)
+            => float.IsPositiveInfinity(startSec) ? startSec : claimedWaitSec + startSec - claimedSec;
+
         // How long a play on element holds back what waits for it (MotionPlaySpan.HeldBy). One that reads what no style pass
         // or layout has given element yet is measured where the number is read: ahead of the pass's ops, since a render
         // that may still be given up runs no pass of the panel's, or, for an element those ops put on the panel, once they

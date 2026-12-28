@@ -454,7 +454,7 @@ namespace Velvet
             float delaySec = startSec;
             _ctx.StyleAnimationScheduler.PlayVariantEnter(element, enter.From, enter.To, enter.Transition!,
                 _ctx.EnterCompletion(motionNode, owner), delaySec, onSwap, playback: playback,
-                waitSec: enter.WaitSec + delaySec - enter.DelaySec);
+                waitSec: MotionOrchestrationWait.PartWaited(delaySec, enter.DelaySec, enter.WaitSec));
         }
 
         // Behind the measurements the frames above have recorded, and ahead of the op that puts the element in the tree.
