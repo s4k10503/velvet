@@ -11,6 +11,9 @@ namespace Velvet.Tests
     /// Specifies the commit-phase ordering contract for layout and insertion effects, and the teardown contract
     /// for a mounted tree.
     /// <list type="bullet">
+    /// <item>Layout effects commit bottom-up through three levels of single-child nesting.</item>
+    /// <item>On a parent's own update flushed outside any drain, sibling layout effects commit left-to-right, and
+    /// a child's before its parent's.</item>
     /// <item>Disposing a mounted tree marks the root fiber disposed, so disposed-gated closures short-circuit.</item>
     /// <item>A parent re-render that changes an inline child's props runs the prior setup's cleanup then the new
     /// setup (deps changed) for layout, insertion, and passive effects; a parent re-render that leaves the
@@ -53,14 +56,6 @@ namespace Velvet.Tests
             // reset FiberStrictMode.Enabled in their own SetUp, so leaving it true here would double-invoke their
             // renders and produce false failures.
             FiberStrictMode.Enabled = false;
-        }
-
-        [Component]
-        private static VNode RenderChildWithLayoutLog()
-        {
-            Hooks.UseLayoutEffect(() => { s_log.Add("layout:Child"); return (Action)null; }, System.Array.Empty<object>());
-            Hooks.UseInsertionEffect(() => { s_log.Add("insertion:Child"); return (Action)null; }, System.Array.Empty<object>());
-            return V.Label(name: "child-label", text: "child");
         }
 
         #region Deep nesting (single-child chain)
@@ -196,11 +191,16 @@ namespace Velvet.Tests
 
         #region Mounted tree teardown
 
+        [Component]
+        private static VNode RenderLabel() => V.Label(text: "root");
+
+        // GREEN_ON_BASE(refactor): the base already runs this case; only the component it mounts changed, to one
+        // without effects.
         [Test]
         public void Given_MountedTree_When_Disposed_Then_RootFiberIsMarkedDisposed()
         {
             // Arrange
-            var mounted = V.Mount(_root, V.Component(RenderChildWithLayoutLog, key: "root"));
+            var mounted = V.Mount(_root, V.Component(RenderLabel, key: "root"));
             Assume.That(mounted.Root.IsDisposed, Is.False, "Precondition: the root fiber starts not-disposed");
 
             // Act
