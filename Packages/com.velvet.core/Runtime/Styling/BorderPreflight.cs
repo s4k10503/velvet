@@ -479,15 +479,16 @@ namespace Velvet
         {
             public readonly System.Collections.Generic.List<Ancestor> Ancestors = new();
             public readonly ConditionalWeakTable<VisualElement, Ancestor> Known = new();
-            public IVisualElementScheduledItem Item = null!;
+            public PanelTicker.Poll? Poll;
         }
 
         private static readonly ConditionalWeakTable<IPanel, SheetWatch> s_sheetWatches = new();
 
-        // One scheduled item per panel compares the stylesheets of the ancestors of the elements that attached on it, and
-        // asks the elements under an ancestor again once its stylesheets change. It runs only while such an ancestor
-        // is alive on the panel. It also has RadiusWatchSheets attach the watch sheets of an ancestor again once its stylesheets
-        // change, for CornerRadiusFit.
+        // One poll per panel (PanelTicker) compares the stylesheets of the ancestors of the elements that attached on it,
+        // and asks the elements under an ancestor again once its stylesheets change. It runs only while such an ancestor
+        // is alive on the panel, and until the last mount on the panel is disposed (StopWatchingSheets). It also has
+        // RadiusWatchSheets attach the watch sheets of an ancestor again once its stylesheets change, for
+        // CornerRadiusFit.
         internal static void WatchSheets(VisualElement element, bool self = false)
         {
             var panel = element.panel;
@@ -498,9 +499,7 @@ namespace Velvet
             if (!s_sheetWatches.TryGetValue(panel, out var watch))
             {
                 watch = new SheetWatch();
-                var created = watch;
-                created.Item = panel.visualTree.schedule.Execute(() => TickSheets(panel, created)).Every(SheetTickMs);
-                s_sheetWatches.Add(panel, created);
+                s_sheetWatches.Add(panel, watch);
             }
             for (var ancestor = self ? element : element.hierarchy.parent; ancestor != null && !watch.Known.TryGetValue(ancestor, out _);
                  ancestor = ancestor.hierarchy.parent)
@@ -509,9 +508,23 @@ namespace Velvet
                 watch.Known.Add(ancestor, entry);
                 watch.Ancestors.Add(entry);
             }
-            if (!watch.Item.isActive)
+            if (watch.Poll == null)
             {
-                watch.Item.Resume();
+                StartPoll(panel, watch);
+            }
+        }
+
+        // Kept out of WatchSheets for the reason StyleRelativeLengths.StartPoll is kept out of SyncPoll.
+        private static void StartPoll(IPanel panel, SheetWatch watch)
+            => watch.Poll = PanelTicker.Start(panel, () => TickSheets(panel, watch), SheetTickMs, onChange: true);
+
+        // Forgets the ancestors watched on panel. An element that attaches there later has them watched again.
+        internal static void StopWatchingSheets(IPanel panel)
+        {
+            if (s_sheetWatches.TryGetValue(panel, out var watch))
+            {
+                watch.Poll?.Stop();
+                s_sheetWatches.Remove(panel);
             }
         }
 
@@ -560,7 +573,8 @@ namespace Velvet
             }
             if (watch.Ancestors.Count == 0)
             {
-                watch.Item.Pause();
+                watch.Poll?.Stop();
+                watch.Poll = null;
             }
             if (changed != null)
             {

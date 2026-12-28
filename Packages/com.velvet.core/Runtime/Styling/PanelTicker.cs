@@ -1,0 +1,105 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using UnityEngine.UIElements;
+
+namespace Velvet
+{
+    // The polls Velvet keeps on a panel, run by one item of the panel's scheduler. The item runs only while a poll is
+    // started.
+    internal sealed class PanelTicker
+    {
+        // How long a poll that waits for a change goes unrun on a panel that reports none. An edit of a stylesheet in
+        // place moves its content hash and not the panel's version.
+        internal const long RecheckMs = 250;
+
+        private static readonly ConditionalWeakTable<IPanel, PanelTicker> s_tickers = new();
+
+        private readonly VisualElement _root;
+        private readonly List<Poll> _polls = new();
+
+        // Null where the panel's version cannot be read, and then every poll runs at its interval.
+        private readonly Func<uint>? _version;
+        private IVisualElementScheduledItem? _item;
+
+        private PanelTicker(IPanel panel)
+        {
+            _root = panel.visualTree;
+            _version = EngineMember.PanelVersion.ResolveGetterOn<Func<uint>>(panel);
+        }
+
+        internal sealed class Poll
+        {
+            private readonly Action _run;
+            private readonly long _everyMs;
+            private readonly bool _onChange;
+            private long? _ranAt;
+            private uint? _seen;
+            private bool _settled;
+
+            internal bool Stopped { get; private set; }
+
+            internal Poll(Action run, long everyMs, bool onChange)
+                => (_run, _everyMs, _onChange) = (run, everyMs, onChange);
+
+            internal void Stop() => Stopped = true;
+
+            internal void Tick(long now, Func<uint>? version)
+            {
+                if (now - _ranAt < _everyMs || (_onChange && Rests(now, version)))
+                {
+                    return;
+                }
+                _ranAt = now;
+                _run();
+                // Read after the run, whose own writes move the version.
+                _seen = version?.Invoke();
+            }
+
+            // A change is run for twice: a style pass that follows the first run moves the rules an element matched
+            // without moving the version again.
+            private bool Rests(long now, Func<uint>? version)
+            {
+                var still = version != null && _seen == version();
+                if (still && _settled)
+                {
+                    return now - _ranAt < RecheckMs;
+                }
+                _settled = still;
+                return false;
+            }
+        }
+
+        // Runs run on panel's scheduler at most once in everyMs, from its next pass on, until the poll is stopped. With
+        // onChange, only while the panel changes, and every RecheckMs besides.
+        internal static Poll Start(IPanel panel, Action run, long everyMs, bool onChange)
+        {
+            var ticker = s_tickers.GetValue(panel, static key => new PanelTicker(key));
+            var poll = new Poll(run, everyMs, onChange);
+            ticker._polls.Add(poll);
+            ticker._item ??= ticker._root.schedule.Execute(ticker.Tick).Every(0);
+            ticker._item.Resume();
+            return poll;
+        }
+
+        private void Tick(TimerState state)
+        {
+            _polls.RemoveAll(static poll => poll.Stopped);
+            if (_polls.Count == 0)
+            {
+                _item!.Pause();
+                return;
+            }
+            // A poll started by one of these runs from the next pass on, as an item scheduled during a pass does.
+            var count = _polls.Count;
+            for (var i = 0; i < count; i++)
+            {
+                if (!_polls[i].Stopped)
+                {
+                    _polls[i].Tick(state.now, _version);
+                }
+            }
+        }
+    }
+}

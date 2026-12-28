@@ -214,6 +214,8 @@ namespace Velvet
             {
                 FiberRenderer.DisposeWork(state.Tree.Root);
                 StyleThemeTokens.Release(state.Context);
+                // After the unmount, which releases what the tree itself holds on the panel.
+                DefaultFamilyRoots.StopSheetWatchWithoutRoots(state.Context?.MainPanelRoot?.panel);
                 if (state.Context != null) FiberErrorBoundary.ReportErrorsDuringDisposal(state.Context);
             });
         }
