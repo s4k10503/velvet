@@ -81,6 +81,14 @@ namespace Velvet
             public List<(ComponentFiber Fiber, int FirstRow, int Rows)> Placements = null!;
             // The last unit this walk opened, for ChildElementPlacement to say which of them it moves.
             public PlacementUnit? LastUnit;
+
+            // For a span of rows taken back from row on. The units open now stand around it, and hold what the walk emits
+            // in its place.
+            public void ForgetUnitsFrom(int row, PlacementUnit? around)
+            {
+                while (LastUnit != null && LastUnit.FirstRow >= row && !ReferenceEquals(LastUnit, around)) LastUnit = LastUnit.Earlier;
+            }
+
             // The fibers of the component nodes this walk met after an abort and did not render.
             public HashSet<ComponentFiber>? SkippedByAbort;
             // Where the fibers and constructs this container's walk reached begin among the pass's recorded writes, which the
@@ -558,10 +566,7 @@ namespace Velvet
             commit.NewElements.RemoveRange(preCount, commit.NewElements.Count - preCount);
             commit.Committed.RemoveRange(preCount, commit.Committed.Count - preCount);
             commit.DisplayChanges?.RemoveAll(change => change.Row >= preCount);
-            // The units open now stand around the rolled-back span, and hold what the walk emits in its place.
-            var last = commit.LastUnit;
-            while (last != null && last.FirstRow >= preCount && !ReferenceEquals(last, _ctx.Pass.Around)) last = last.Earlier;
-            commit.LastUnit = last;
+            commit.ForgetUnitsFrom(preCount, _ctx.Pass.Around);
         }
 
         // A created container orphan (e.g. V.Div) reconciled its declared children during CreateElement, so
@@ -2154,6 +2159,7 @@ namespace Velvet
                 }
                 CutTo(_commit.NewElements, _rows);
                 CutTo(_commit.Committed, _rows);
+                _commit.ForgetUnitsFrom(_rows, _ctx.Pass.Around);
                 return created;
             }
 
