@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine.UIElements;
@@ -14,11 +15,13 @@ namespace Velvet.Tests
     internal sealed class OtherCodeRowTests
     {
         private static StateUpdater<string> s_set;
+        private static readonly Dictionary<string, StateUpdater<int>> s_grow = new();
 
         [SetUp]
         public void SetUp()
         {
             s_set = default;
+            s_grow.Clear();
             FiberStrictMode.Enabled = false;
         }
 
@@ -96,6 +99,37 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Names(container), Is.EqualTo("m|a|b"));
+        }
+
+        [Component]
+        private static VNode Growing(string name)
+        {
+            var (count, set) = Hooks.UseState(name == "c" ? 0 : 1);
+            s_grow[name] = set;
+            return V.Fragment(Enumerable.Range(0, count).Select(i => V.Div(name: name + i, key: i.ToString())).ToArray());
+        }
+
+        [Test]
+        public void Given_AChildOtherCodePutBetweenTheRowsOfAPortal_When_TheComponentsOnEitherSideGrowInTurn_Then_EachRowStandsWithItsOwn()
+        {
+            // Arrange
+            var target = new VisualElement();
+            using var mounted = V.Mount(new VisualElement(), V.Portal(target, new VNode[]
+            {
+                V.Component(Growing, "a", key: "a"), V.Component(Growing, "b", key: "b"), V.Component(Growing, "c", key: "c"),
+            }));
+            mounted.DrainForTest();
+            target.Insert(1, new VisualElement { name = "m" });
+
+            // Act
+            foreach (var (name, count) in new[] { ("b", 2), ("c", 1), ("a", 2) })
+            {
+                s_grow[name].Invoke(count);
+                mounted.DrainForTest();
+            }
+
+            // Assert
+            Assert.That(Names(target), Is.EqualTo("a0|m|a1|b0|b1|c0"));
         }
     }
 }
