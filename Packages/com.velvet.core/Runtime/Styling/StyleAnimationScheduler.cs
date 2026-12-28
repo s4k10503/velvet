@@ -1241,7 +1241,7 @@ namespace Velvet
             bool Moved(string cls) => !StyleThemeClass.SameAcross(new[] { cls }, new[] { cls }, before, now);
             string[] Changed(string[] classes, string[] over)
                 => Array.FindAll(classes, cls => Array.IndexOf(over, cls) < 0 || Moved(cls));
-            // Those of the element's own, and of its resting pose that an exit leaves on it, with the pose's.
+            // The element's own and those it rests at show what they mean now with the pose.
             var resting = Array.FindAll(RestingClassesOf(element).ToArray(), Moved);
             StyleLonghandSet changes;
             using (StyleThemeTokens.Under(before, Context, element))
