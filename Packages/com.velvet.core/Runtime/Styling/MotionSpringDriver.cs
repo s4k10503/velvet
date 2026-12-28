@@ -136,8 +136,35 @@ namespace Velvet
 
         IGestureMaskable? IGestureMaskableState.ScaleY => ScaleY;
 
+        bool IGestureMaskableState.DrawsSkew => SkewX != null || SkewY != null;
+        FiberSkewApplier IGestureMaskableState.SkewApplier => Skew;
+        void IGestureMaskableState.DropSkew(bool x, bool y) => (SkewX, SkewY) = (x ? null : SkewX, y ? null : SkewY);
+
         IReadOnlyList<IPropertyChannel>? IGestureMaskableState.ColorChannels => Colors;
         IReadOnlyList<IPropertyChannel>? IGestureMaskableState.LengthChannels => Lengths;
+
+        public ArbitraryProperty? LeavesTranslate { get; set; }
+        public ArbitraryProperty? LeavesScale { get; set; }
+
+        bool IGestureMaskableState.MovesAxis(ArbitraryProperty axis)
+            => LeavesTranslate != axis && LeavesScale != axis
+                && (axis == ArbitraryProperty.TranslateX ? TranslateX
+                    : axis == ArbitraryProperty.TranslateY ? TranslateY
+                    : axis == ArbitraryProperty.ScaleX ? Scale
+                    : ScaleY ?? Scale) is { } channel && channel.Origin != channel.Target;
+
+        void IGestureMaskableState.HoldAxis(ArbitraryProperty axis, float value, LengthUnit unit)
+        {
+            var masked = axis is ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY ? TranslateX : Scale;
+            var held = new SpringChannel(value, value) { Unit = unit, Masked = masked?.Masked == true };
+            switch (axis)
+            {
+                case ArbitraryProperty.TranslateX: (TranslateX, LeavesTranslate) = (held, null); break;
+                case ArbitraryProperty.TranslateY: (TranslateY, LeavesTranslate) = (held, null); break;
+                case ArbitraryProperty.ScaleX: (ScaleY, Scale, LeavesScale) = (ScaleY ?? Scale, held, null); break;
+                default: (ScaleY, LeavesScale) = (held, null); break;
+            }
+        }
 
         // Whether an exit plays this, whose driven writes outrank a gesture channel (StyleLayerPriority.Exit).
         public bool Exit;
@@ -456,7 +483,7 @@ namespace Velvet
         /// </remarks>
         public static void ApplyCurrentValues(VisualElement element, MotionSpringState state)
         {
-            MotionNativeTransitionGuard.NarrowIfIntercepted(element, state, DrivenSlots(state),
+            MotionNativeTransitionGuard.NarrowIfIntercepted(element, state, GestureChannelMask.WrittenSlots(state),
                 MotionNativeTransitionGuard.LengthLonghands(element, element, state.Lengths, static channel => channel.Property));
             StyleAnimateDriver.HoldAgainstLoop(element, state, DrivenSlots(state));
             WriteChannelValues(element, state);
@@ -481,14 +508,14 @@ namespace Velvet
             }
             if ((state.TranslateX != null || state.TranslateY != null) && state.TranslateX?.Masked != true)
             {
-                element.style.translate = new Translate(
+                MotionAxisShare.WriteTranslate(element, state,
                     new Length(state.TranslateX?.Integrator.Value ?? 0f, state.TranslateX?.Unit ?? LengthUnit.Pixel),
                     new Length(state.TranslateY?.Integrator.Value ?? 0f, state.TranslateY?.Unit ?? LengthUnit.Pixel));
             }
             if (state.Scale is { Masked: false })
             {
                 var v = state.Scale.Integrator.Value;
-                AuthoredTransform.SetScale(element, new Scale(new Vector2(v, state.ScaleY?.Integrator.Value ?? v)));
+                MotionAxisShare.WriteScale(element, state, v, state.ScaleY?.Integrator.Value ?? v);
             }
             if (state.Rotate is { Masked: false })
             {
@@ -497,7 +524,7 @@ namespace Velvet
             state.Paint?.Apply(state.PaintProgress!.Integrator.Value);
             if (state.SkewX != null || state.SkewY != null)
             {
-                state.Skew?.Drive(element, state.SkewX?.Integrator.Value, state.SkewY?.Integrator.Value);
+                state.Skew?.Drive(element, state.SkewX?.Integrator.Value, state.SkewY?.Integrator.Value, state);
             }
             if (state.Colors != null)
             {
@@ -736,6 +763,7 @@ namespace Velvet
                 state.Lengths,
                 l => (l.Property, l.Unit, l.Value.Integrator.Value, l.Value.Integrator.Velocity));
             drawn.ScaleY = Of(state.ScaleY);
+            drawn.Leave(state.LeavesTranslate, state.LeavesScale);
             drawn.TranslateXUnit = state.TranslateX?.Unit ?? LengthUnit.Pixel;
             drawn.TranslateYUnit = state.TranslateY?.Unit ?? LengthUnit.Pixel;
             drawn.SkewX = Of(state.SkewX);
@@ -764,7 +792,7 @@ namespace Velvet
             Continue(next, next.TranslateY, interrupted.TranslateYUnit == next.TranslateY?.Unit ? interrupted.TranslateY : null,
                 fromDrawn, keepsRest);
             Continue(next, next.Scale, interrupted.Scale, fromDrawn, keepsRest);
-            Continue(next, next.ScaleY, interrupted.ScaleY ?? interrupted.Scale, fromDrawn, keepsRest);
+            Continue(next, next.ScaleY, interrupted.YScale, fromDrawn, keepsRest);
             Continue(next, next.Rotate, interrupted.Rotate, fromDrawn, keepsRest);
             Continue(next, next.SkewX, interrupted.SkewX, fromDrawn, keepsRest);
             Continue(next, next.SkewY, interrupted.SkewY, fromDrawn, keepsRest);
@@ -863,7 +891,7 @@ namespace Velvet
             }
             var x = landed ? EndValue(state, state.SkewX) : null;
             var y = landed ? EndValue(state, state.SkewY) : null;
-            state.Skew?.EndDrive(element, x, y);
+            state.Skew?.EndDrive(element, x, y, state);
         }
 
         private static float? EndValue(MotionSpringState state, SpringChannel? channel)

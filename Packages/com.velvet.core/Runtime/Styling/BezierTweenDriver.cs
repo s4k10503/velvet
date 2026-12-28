@@ -98,8 +98,35 @@ namespace Velvet
 
         IGestureMaskable? IGestureMaskableState.ScaleY => ScaleY;
 
+        bool IGestureMaskableState.DrawsSkew => SkewX != null || SkewY != null;
+        FiberSkewApplier IGestureMaskableState.SkewApplier => Skew;
+        void IGestureMaskableState.DropSkew(bool x, bool y) => (SkewX, SkewY) = (x ? null : SkewX, y ? null : SkewY);
+
         IReadOnlyList<IPropertyChannel>? IGestureMaskableState.ColorChannels => Colors;
         IReadOnlyList<IPropertyChannel>? IGestureMaskableState.LengthChannels => Lengths;
+
+        public ArbitraryProperty? LeavesTranslate { get; set; }
+        public ArbitraryProperty? LeavesScale { get; set; }
+
+        bool IGestureMaskableState.MovesAxis(ArbitraryProperty axis)
+            => LeavesTranslate != axis && LeavesScale != axis
+                && (axis == ArbitraryProperty.TranslateX ? TranslateX
+                    : axis == ArbitraryProperty.TranslateY ? TranslateY
+                    : axis == ArbitraryProperty.ScaleX ? Scale
+                    : ScaleY ?? Scale) is { } channel && channel.From != channel.To;
+
+        void IGestureMaskableState.HoldAxis(ArbitraryProperty axis, float value, LengthUnit unit)
+        {
+            var masked = axis is ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY ? TranslateX : Scale;
+            var held = new BezierTweenChannel(value, value) { Unit = unit, Masked = masked?.Masked == true };
+            switch (axis)
+            {
+                case ArbitraryProperty.TranslateX: (TranslateX, LeavesTranslate) = (held, null); break;
+                case ArbitraryProperty.TranslateY: (TranslateY, LeavesTranslate) = (held, null); break;
+                case ArbitraryProperty.ScaleX: (ScaleY, Scale, LeavesScale) = (ScaleY ?? Scale, held, null); break;
+                default: (ScaleY, LeavesScale) = (held, null); break;
+            }
+        }
 
         // As MotionSpringState.Exit.
         public bool Exit;
@@ -138,7 +165,7 @@ namespace Velvet
         // Set for a Tween a mount's clock drives (StyleAnimationScheduler.StartDrivenTween): the easing its transition
         // names, on MotionEasing's curve for it, which takes the control points' place.
         public EasingMode? Easing;
-        // For such a Tween in place of an enter whose transitions run on: it takes out of the element's transitions what it
+        // For such a Tween beside transitions of the element's that run on, an exit's own among them: it takes out of the element's transitions what it
         // writes and no more.
         public bool LeavesTransitions;
         // Retarget's fromWait.
@@ -313,7 +340,7 @@ namespace Velvet
             }
             else
             {
-                MotionNativeTransitionGuard.NarrowIfIntercepted(element, state, DrivenSlots(state),
+                MotionNativeTransitionGuard.NarrowIfIntercepted(element, state, GestureChannelMask.WrittenSlots(state),
                     MotionNativeTransitionGuard.LengthLonghands(element, element, state.Lengths, static channel => channel.Property));
             }
             StyleAnimateDriver.HoldAgainstLoop(element, state, DrivenSlots(state));
@@ -332,7 +359,7 @@ namespace Velvet
                 return;
             }
             MotionNativeTransitionGuard.Release(element, state);
-            MotionNativeTransitionGuard.NarrowIfIntercepted(element, state, DrivenSlots(state),
+            MotionNativeTransitionGuard.NarrowIfIntercepted(element, state, GestureChannelMask.WrittenSlots(state),
                 MotionNativeTransitionGuard.LengthLonghands(element, element, state.Lengths, static channel => channel.Property));
         }
 
@@ -374,7 +401,7 @@ namespace Velvet
             if (state.SkewX != null || state.SkewY != null)
             {
                 state.Skew?.EndDrive(element, landed ? EndValue(state, state.SkewX) : null,
-                    landed ? EndValue(state, state.SkewY) : null);
+                    landed ? EndValue(state, state.SkewY) : null, state);
             }
         }
 
@@ -473,7 +500,7 @@ namespace Velvet
             StyleAnimateDriver.HoldAgainstLoop(element, state, DrivenSlots(state));
             StyleAnimateDriver.ReassertLoop(element, DrivenSlots(state));
             SyncLayoutOwner(element, state);
-            if (!state.Easing.HasValue) GestureChannelMask.ResyncNarrowing(element, state);
+            if (!state.Easing.HasValue || state.LeavesTransitions) GestureChannelMask.ResyncNarrowing(element, state);
         }
 
         /// <summary>
@@ -514,7 +541,7 @@ namespace Velvet
             }
             if (returned)
             {
-                if (!state.Easing.HasValue) GestureChannelMask.ResyncNarrowing(element, state);
+                if (!state.Easing.HasValue || state.LeavesTransitions) GestureChannelMask.ResyncNarrowing(element, state);
                 ApplyEased(element, state);
             }
         }
@@ -599,6 +626,7 @@ namespace Velvet
                     return (l.Property, l.Unit, value, velocity);
                 });
             drawn.ScaleY = Of(state.ScaleY);
+            drawn.Leave(state.LeavesTranslate, state.LeavesScale);
             drawn.TranslateXUnit = state.TranslateX?.Unit ?? LengthUnit.Pixel;
             drawn.TranslateYUnit = state.TranslateY?.Unit ?? LengthUnit.Pixel;
             drawn.SkewX = Of(state.SkewX);
@@ -640,7 +668,7 @@ namespace Velvet
             Continue(next.TranslateY, interrupted.TranslateYUnit == next.TranslateY?.Unit ? interrupted.TranslateY : null,
                 fromDrawn);
             Continue(next.Scale, interrupted.Scale, fromDrawn);
-            Continue(next.ScaleY, interrupted.ScaleY ?? interrupted.Scale, fromDrawn);
+            Continue(next.ScaleY, interrupted.YScale, fromDrawn);
             Continue(next.Rotate, interrupted.Rotate, fromDrawn);
             Continue(next.SkewX, interrupted.SkewX, fromDrawn);
             Continue(next.SkewY, interrupted.SkewY, fromDrawn);
@@ -930,14 +958,14 @@ namespace Velvet
             {
                 var x = state.TranslateX != null ? Value(state, state.TranslateX, shared) : 0f;
                 var y = state.TranslateY != null ? Value(state, state.TranslateY, shared) : 0f;
-                element.style.translate = new Translate(
+                MotionAxisShare.WriteTranslate(element, state,
                     new Length(x, state.TranslateX?.Unit ?? LengthUnit.Pixel),
                     new Length(y, state.TranslateY?.Unit ?? LengthUnit.Pixel));
             }
             if (state.Scale is { Masked: false })
             {
                 var v = Value(state, state.Scale, shared);
-                AuthoredTransform.SetScale(element, new Scale(new Vector2(v, state.ScaleY != null ? Value(state, state.ScaleY, shared) : v)));
+                MotionAxisShare.WriteScale(element, state, v, state.ScaleY != null ? Value(state, state.ScaleY, shared) : v);
             }
             if (state.Rotate is { Masked: false })
             {
@@ -948,7 +976,7 @@ namespace Velvet
             if (state.SkewX != null || state.SkewY != null)
             {
                 state.Skew?.Drive(element, state.SkewX != null ? Value(state, state.SkewX, shared) : null,
-                    state.SkewY != null ? Value(state, state.SkewY, shared) : null);
+                    state.SkewY != null ? Value(state, state.SkewY, shared) : null, state);
             }
             ApplyEasedLists(element, state, shared);
             StyleAnimateDriver.ReassertLoop(element, DrivenSlots(state));

@@ -7,24 +7,25 @@ namespace Velvet
     /// <summary>
     /// A play's change of classes, taken by the filter tween and the backdrop's transition as one change of value: the
     /// play takes the old pose's classes off before it puts the new pose's on, and a reversal is told by the value the
-    /// change ends at.
+    /// change ends at. One begun inside another is part of it.
     /// </summary>
     internal readonly ref struct StyleSwapBatch
     {
         private readonly VisualElement _element;
         private readonly BackdropBinding? _backdrop;
+        private readonly bool _filters;
 
-        internal StyleSwapBatch(VisualElement element, ReconcilerContext? context)
+        internal StyleSwapBatch(VisualElement element, ReconcilerContext? context, bool takes = true)
         {
             _element = element;
-            _backdrop = context?.BackdropBindings.GetValueOrDefault(element);
-            StyleFilterTransitionDriver.BeginSwap(element);
-            _backdrop?.Layer.BeginSwap();
+            var backdrop = takes ? context?.BackdropBindings.GetValueOrDefault(element) : null;
+            _backdrop = backdrop?.Layer.BeginSwap() == true ? backdrop : null;
+            _filters = takes && StyleFilterTransitionDriver.BeginSwap(element);
         }
 
         public void Dispose()
         {
-            StyleFilterTransitionDriver.EndSwap(_element);
+            if (_filters) StyleFilterTransitionDriver.EndSwap(_element);
             if (_backdrop != null) BackdropFilterLayer.EndSwap(_backdrop);
         }
     }
