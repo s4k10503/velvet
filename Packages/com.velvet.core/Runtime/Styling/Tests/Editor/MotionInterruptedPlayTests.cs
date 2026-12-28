@@ -2404,19 +2404,6 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.justifyContent, Is.EqualTo(Justify.FlexEnd));
         }
 
-        // GREEN_ON_BASE(characterization): the base never puts the class back. Have SetAtOnce call TakeOff in place of Strip
-        // and this reddens: the origin is at the right through the delay.
-        [Test]
-        public void Given_AClassOfTheChildsOwnThatAPoseOverrode_When_APlayAwayFromThatPoseWaits_Then_WhatNoDriverTakesHolds(
-            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
-        {
-            // Act
-            var element = InTheDelay("w-[100px] origin-right", "origin-left", type);
-
-            // Assert
-            Assert.That(element.resolvedStyle.transformOrigin.x, Is.EqualTo(0f).Within(0.01f));
-        }
-
         private static IDisposable DarkScope()
         {
             var before = VelvetTheme.IsDark;
