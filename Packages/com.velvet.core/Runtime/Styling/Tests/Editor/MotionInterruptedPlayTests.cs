@@ -2573,7 +2573,6 @@ namespace Velvet.Tests
             Assert.That(Border(element), Is.EqualTo("0 plain"));
         }
 
-        // A driver holds what it moves where the play started, beside what the class writes from now on.
         [Test]
         public void Given_APoseWithAThemedClass_When_TheThemeChangesWhileAPlayFromItWaits_Then_TheChildShowsTheNewMeaning(
             [Values] Play play, [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
@@ -2583,7 +2582,7 @@ namespace Velvet.Tests
             var element = Rethemed(play, type, change, "border-2", "", 100);
 
             // Assert
-            Assert.That(Border(element), Is.EqualTo(type == TransitionType.Tween ? BorderUnder(change) : "2 red"));
+            Assert.That(Border(element), Is.EqualTo(BorderUnder(change)));
         }
 
         [Test]
