@@ -394,8 +394,7 @@ namespace Velvet
             ReportEnterEnd(element, motionNode, in enter, childOrchestration);
             if (isAnchor)
             {
-                _ctx.PresenceAnchorEnterDelaySec = MotionOrchestrationWait.PlayStartSec(childOrchestration,
-                    enter.DelaySec);
+                _ctx.PresenceAnchorEnterStart = MotionOrchestrationWait.PlayStart(childOrchestration, enter.Claimed);
             }
             if (!isAnchor || motionNode.Animate == null)
             {
@@ -410,12 +409,12 @@ namespace Velvet
                     }
                     else
                     {
-                        var startSec = MotionOrchestrationWait.PlayStartSec(childOrchestration, enter.DelaySec);
+                        var start = MotionOrchestrationWait.PlayStart(childOrchestration, enter.Claimed);
                         var playback = MotionVariantResolver.PlaybackForChildren(motionNode,
                             _ctx.ComponentContextStack.Get(MotionContext.Playback));
                         var owner = _ctx.FiberStack.Current;
-                        if (startSec.IsKnown) PlayMountEnter(element, motionNode, enter, startSec, playback, owner);
-                        else PlayMountEnterOnceMeasured(element, motionNode, enter, startSec, playback, owner);
+                        if (start.WaitSec.IsKnown) PlayMountEnter(element, motionNode, enter, start, playback, owner);
+                        else PlayMountEnterOnceMeasured(element, motionNode, enter, start, playback, owner);
                     }
                 }
                 else if (motionNode.Initial != null && motionNode.Animate != null)
@@ -447,23 +446,25 @@ namespace Velvet
         }
 
         private void PlayMountEnter(VisualElement element, MotionNode motionNode, in MountEnter enter,
-            OrchestrationSec startSec, MotionPlayback? playback, ComponentFiber? owner)
+            OrchestrationStart start, MotionPlayback? playback, ComponentFiber? owner)
         {
+            _patcher.LandInlineHold(element);
             var onSwap = _patcher.HoldInlineForEnter(element, motionNode.ClassNames, enter.From!, enter.Transition!);
-            float delaySec = startSec;
             _ctx.StyleAnimationScheduler.PlayVariantEnter(element, enter.From, enter.To, enter.Transition!,
-                _ctx.EnterCompletion(motionNode, owner), delaySec, onSwap, playback: playback,
-                waitSec: enter.WaitSec + delaySec - enter.DelaySec);
+                _ctx.EnterCompletion(motionNode, owner), start.SlotSec, onSwap, playback: playback,
+                waitSec: start.WaitSec);
         }
 
         // Behind the measurements the frames above have recorded, and ahead of the op that puts the element in the tree.
         private void PlayMountEnterOnceMeasured(VisualElement element, MotionNode motionNode, MountEnter enter,
-            OrchestrationSec startSec, MotionPlayback? playback, ComponentFiber? owner)
+            OrchestrationStart start, MotionPlayback? playback, ComponentFiber? owner)
         {
             var serial = _ctx.CleanupSerial;
             ChildListWrites.BeforeTheOps(() =>
             {
-                if (!_ctx.CleanedSince(element, serial)) PlayMountEnter(element, motionNode, enter, startSec, playback, owner);
+                if (_ctx.CleanedSince(element, serial)) return;
+                MotionOrchestrationWait.PlayOnceMeasured(_ctx, element, start,
+                    measured => PlayMountEnter(element, motionNode, enter, measured, playback, owner));
             });
         }
 
@@ -492,7 +493,7 @@ namespace Velvet
             return _ctx.LayoutIdMotionDepth > 0 || MotionLayoutIdDriver.HasLayoutIdAncestor(parent, _ctx);
         }
 
-        // The variant enter a Motion plays as it mounts, from its own labels or inherited ones. DelaySec is the
+        // The variant enter a Motion plays as it mounts, from its own labels or inherited ones. Claimed is the
         // slot a variant child claims from an ancestor's entering orchestration, plus, for the presence's anchor
         // Motion, the slot the presence enters its keyed child in.
         private MountEnter ResolveMountEnter(MotionNode motionNode, string? motionAmbient)
@@ -504,15 +505,15 @@ namespace Velvet
                 MotionVariantResolver.LabelForChildren(motionNode, motionAmbient), out var from, out var to,
                 out var transition);
             var claims = MotionVariantResolver.IsVariantChild(motionNode) && ambient != null;
-            var delaySec = claims ? ambient!.ClaimNextChildDelaySec() : default;
+            var claimed = claims ? ambient!.ClaimNextChildDelaySec() : default;
             if (ReferenceEquals(motionNode, _ctx.PresenceAnchorMotion))
             {
-                delaySec += _ctx.PresenceAnchorEnterDelaySec;
+                claimed = claimed with { SlotSec = claimed.SlotSec + _ctx.PresenceAnchorEnterDelaySec };
             }
             return new MountEnter
             {
                 From = from, To = to, Transition = transition, InitialLabel = initialLabel, Ambient = ambient,
-                Resolved = resolved, DelaySec = delaySec, WaitSec = claims ? ambient!.WaitSec : default,
+                Resolved = resolved, Claimed = claimed,
             };
         }
 
@@ -527,7 +528,7 @@ namespace Velvet
                     Playback = MotionVariantResolver.PlaybackForChildren(motionNode,
                         _ctx.ComponentContextStack.Get(MotionContext.Playback)),
                     Transition = enter.Transition, Resolved = enter.Resolved, Ambient = enter.Ambient,
-                    DelaySec = enter.DelaySec, From = enter.From, To = enter.To, WaitSec = enter.WaitSec,
+                    Claimed = enter.Claimed, From = enter.From, To = enter.To,
                 },
                 (factory: this, element, children: motionNode.Children, holdsId: motionNode.LayoutId != null,
                     classes: writtenClasses),
@@ -547,7 +548,7 @@ namespace Velvet
             MotionOrchestrationFrame? ownFrame)
             => _patcher.ReportPlayEnd(element, motionNode, enter.Ambient, ownFrame,
                 enter.Resolved && !EntersBlocked && motionNode.EnterOnMount ? enter.Transition : null,
-                MotionOrchestrationWait.PlayStartSec(ownFrame, enter.DelaySec), enter.From, enter.To);
+                MotionOrchestrationWait.PlayStart(ownFrame, enter.Claimed).Sec, enter.From, enter.To);
 
         private bool EntersBlocked
             => _ctx.ComponentContextStack.Get(MotionContext.EntersWithheld)
@@ -562,9 +563,7 @@ namespace Velvet
             internal string? InitialLabel { get; init; }
             internal MotionOrchestrationFrame? Ambient { get; init; }
             internal bool Resolved { get; init; }
-            internal OrchestrationSec DelaySec { get; init; }
-            // The part of DelaySec a wait above makes up (MotionOrchestrationFrame.WaitSec).
-            internal OrchestrationSec WaitSec { get; init; }
+            internal OrchestrationStart Claimed { get; init; }
         }
 
         // Exit plays only when an AnimatePresence removal defers the unmount, so it is inert outside one.

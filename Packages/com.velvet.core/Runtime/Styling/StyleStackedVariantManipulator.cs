@@ -249,6 +249,7 @@ namespace Velvet
                 VariantSignal.Focus => _innerKind == StyleVariantKind.Focus,
                 VariantSignal.FocusVisible => _innerKind == StyleVariantKind.FocusVisible,
                 VariantSignal.Active => _innerKind == StyleVariantKind.Active,
+                VariantSignal.Tap => false,
                 VariantSignal.Checked => _innerKind == StyleVariantKind.Checked,
             };
 #pragma warning restore CS8524

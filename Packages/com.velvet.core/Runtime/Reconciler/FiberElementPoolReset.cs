@@ -156,6 +156,7 @@ namespace Velvet
             StyleCustomProperties.ForgetContext(element);
             InlineFontLedger.Forget(element);
             SuspenseHiddenElements.Release(element);
+            ElementInteractions.Forget(element);
 
             element.userData = null;
             element.name = string.Empty;

@@ -104,9 +104,8 @@ The boundary behaves the same in all four forms:
   too.
 - **Physical-walk styling does not cross, anywhere.** Relational `group-`/`peer-` variants and
   focus-within variants (`has-[:focus]:`, `group-focus-within:`) resolve against the physical
-  tree in every portal form, including `V.Portal(layer:)`/`V.WorldSpace` — they register their
-  own native focus/pointer callbacks directly rather than going through `events:`, so the
-  synthetic cross-panel bridging above does not extend to them.
+  tree in every portal form, including `V.Portal(layer:)`/`V.WorldSpace` — they do not go through
+  `events:`, so the synthetic cross-panel bridging above does not extend to them.
 - **Responsive breakpoints follow the declaring panel.** Unscoped `sm:`…`2xl:` in a
   `V.Portal(layer:)` or `V.WorldSpace` evaluate against the width of the panel the portal was
   declared on, the way a page's portals answer its one viewport. A layer host serves every portal

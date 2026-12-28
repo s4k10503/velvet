@@ -90,9 +90,8 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   driver runs goes on to wait that slot, and what UI Toolkit's transition runs starts from the moment of the exit. That
   holds value by value, so an exit that changes the left padding of a `p-16` leaves the other three sides to go on, one
   that moves a translate or a scale along x leaves it to go on along y, and an application's class counts for what its
-  stylesheet rules write. An exit to a translate the element has to measure, such as `translate-x-[calc(100%+16px)]`, or
-  to a translate, scale or rotation an application's class writes, takes both axes of it from the enter, and ends a skew
-  the enter was still drawing where it is the scale or the rotation.
+  stylesheet rules write. An exit to a translate, scale or rotation an application's class writes takes both axes of it
+  from the enter, and ends a skew the enter was still drawing where it is the scale or the rotation.
   A label change, or the enter replayed for a child re-added mid-exit, holds the opacity, translate, scale,
   rotation, size, color, filter and backdrop it changes the same way, and leaves a value neither of its poses names to run
   on; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled
@@ -247,10 +246,13 @@ its rect, as a positioned element paints over in-flow ones: it moves into its pa
 the slot if its key comes back. A ghost that carries a `z-*` of its own stays where that puts it. Exits inside a pinned
 ghost run on the driver rather than UI Toolkit's transition, so they carry on through that move.
 
-A positive `StyleTransitionConfig.DelaySec` holds the pose a play starts from: a class the play cannot animate, such as
-`absolute`, changes as the first of its values starts, which is once the delay has passed or, where a `PropertyOverrides`
-entry names a shorter one, once that has. A `Spring` or
-`Bezier` play with no value to animate waits the delay as well, and lands then.
+A positive `StyleTransitionConfig.DelaySec` holds the pose a play starts from until the first of its values starts, which
+is once the delay has passed or, where a `PropertyOverrides` entry names a shorter one, once that has. As in Framer
+Motion, a keyword (`absolute`, `justify-end`, `overflow-hidden`, `italic`), a `z-*` and a `bg-[url]` are set as the play
+starts, ahead of the delay, and the play completes after it; one held back by a `BeforeChildren` or `AfterChildren`
+wait starts when that ends. A class of your own is set then only where its rules write
+nothing else. `invisible` and `hidden` wait with the values that animate. A class a pose shares with the Motion's own
+`className` stays on the element when that pose is left, unless the next pose writes the same property.
 
 A negative `StyleTransitionConfig.DelaySec` starts the animation partway through its run. For
 example, `DurationSec = 1f` and `DelaySec = -0.5f` start a linear tween halfway to its target.
@@ -456,12 +458,12 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   `--text-lg`, …) is read as the value it resolves to on the element, so `p-4` and `p-gutter` animate to what they show
   at rest. The value is read when the play starts: a theme changed during the play leaves its target alone, and the
   element shows the new value once the play ends, as in Framer Motion.
-- **The to-side must name a color or length.** A swapped-out value in the target's unit supplies
+- **The to-side must name a color or length.** A swapped-out value supplies
   the start unless a running Spring or Bezier play, or a native transition, is moving the slot; otherwise a mounted
   element supplies its current inline or displayed value. Width and height (min/max forms included), the
   `top`/`right`/`bottom`/`left` offsets, padding and margin can convert between pixels and percentages through
-  the parent's content box. Other mixed-unit pairs, or an off-panel target with no matching-unit start, land
-  instantly. A color or length with no
+  the parent's content box, and a play between the two moves in pixels (see *Percentage translate* below). Other
+  mixed-unit pairs land instantly. A color or length with no
   compatible effective to-side target lands instantly; classes left in place can provide that target when
   the swap removes a from-side class.
   A slot only the from-side names, or one the to-side leaves to a `-auto` length, heads for what the element shows on
@@ -531,9 +533,12 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
 - **Percentage translate** (`translate-x-1/2`, `translate-x-full`, `translate-1/2`, `translate-full`, `translate-x-[50%]`)
   is a translate channel in percent of the element's own box, so `-translate-x-full` → `translate-x-0` slides
   an element in by its own width whether or not it has been laid out yet. A zero end takes the unit of the
-  other end. Two nonzero ends in different units (`translate-x-1/2` → `translate-x-[20px]`) share no space to
-  move through, and that axis lands with the swap. A play that interrupts one running in another unit starts
-  from its own start rather than from the value drawn.
+  other end. Two nonzero ends in different units (`translate-x-1/2` → `translate-x-[20px]`) both turn into pixels as the
+  play starts, by the element's size then, so an element resized while it plays goes on to where it was heading and takes
+  the target's own unit at the end. A width, a height, an inset, a padding or a margin does the same by its parent's size.
+- **A translate that depends on the element** (`translate-x-[calc(100%+16px)]`, `translate-y-[2em]`) is a translate channel
+  in the pixels it comes to as the play starts. A child that has no size yet is measured in its first layout, ahead of its
+  first frame.
 - **Per-axis scale.** `scale-x-*` and `scale-y-*` (presets and brackets) are scale channels of their own, the
   scale being read per axis as the element draws it: an axis layer takes its axis over the sheet's `scale-<n>`,
   which the other axis falls back on (`scale-50 scale-x-75` is 0.75 by 0.5), and a `scale-[…]` at or above every
