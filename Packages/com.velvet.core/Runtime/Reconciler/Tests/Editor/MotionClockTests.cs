@@ -1447,6 +1447,8 @@ namespace Velvet.Tests
             Assert.That(pending?.GetType().GetField("Bezier")?.GetValue(pending), Is.Not.Null);
         }
 
+        // GREEN_ON_BASE(refactor): the wait is no longer counted into the slot handed beside it. Leave WaitSec out of
+        // AdditionalDelaySec and this reddens: the entry's delay runs out during the wait.
         [Test]
         public void Given_APlayHandedABeforeChildrenWait_When_ItsOpacityEntryDelayHasRunAfterIt_Then_OpacityHasMovedATenth()
         {

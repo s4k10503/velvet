@@ -69,7 +69,8 @@ namespace Velvet.Tests
 
         private static IEnumerable<string> Scenes() => s_scenes.Keys;
 
-        // GREEN_ON_BASE(characterization): the base applies the panel's styles before it measures the spring.
+        // GREEN_ON_BASE(characterization): the base measures such a spring before the play behind it starts. Never take the
+        // branch of HeldSec's Measure that lays the panel out and this reddens.
         [Test]
         public void Given_ASpringNoStylePassHasReached_When_APlayWaitsForIt_Then_ItWaitsOutTheDistanceTheClassAboveGivesIt(
             [ValueSource(nameof(Scenes))] string scene)

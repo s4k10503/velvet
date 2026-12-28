@@ -1896,8 +1896,8 @@ namespace Velvet.Tests
             Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(over ? Visibility.Hidden : Visibility.Visible));
         }
 
-        // GREEN_ON_BASE(characterization): the base lands the class with the play. Drop FinishesOnLanding's Finish call and
-        // this reddens.
+        // GREEN_ON_BASE(characterization): the base changes this class as the delay ends too. Drop
+        // FinishesOnLanding's Finish call and this reddens.
         [Test]
         public void Given_ADrivenEnterWithNothingToAnimate_When_ItsDelayPasses_Then_ItsClassHasChanged(
             [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] bool over)
