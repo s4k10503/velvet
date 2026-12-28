@@ -2,26 +2,45 @@ using System;
 
 namespace Velvet
 {
+    // When a play of child orchestration starts, in seconds from render-commit time: the BeforeChildren and AfterChildren
+    // waits that hold it back, which Framer sequences ahead of a play, and the slot behind them (delayChildren and the
+    // stagger), which it hands the play as its delay. Held apart, since the slot cannot be told from the sum of the two
+    // where a wait never ends.
+    internal readonly record struct OrchestrationStart(OrchestrationSec WaitSec, float SlotSec = 0f)
+    {
+        public OrchestrationSec Sec => WaitSec + OrchestrationSec.Of(SlotSec);
+
+        public bool IsZero => WaitSec.IsZero && SlotSec == 0f;
+
+        // Held back until endSec where that is later.
+        public OrchestrationStart NotBefore(OrchestrationSec endSec)
+            => this with { WaitSec = OrchestrationSec.Later(WaitSec, endSec + OrchestrationSec.Of(-SlotSec)) };
+
+        public static implicit operator float(OrchestrationStart start) => start.Sec;
+    }
+
     // Seconds of child orchestration, part of which a render under way may not be able to measure yet
-    // (MotionOrchestrationWait.HeldSec). Read as a number only where a play starts.
+    // (MotionOrchestrationWait.HeldSec). Converted to a number they are an estimate, since measuring lays the panel out:
+    // Read does, once the pass's ops have run.
     internal readonly struct OrchestrationSec
     {
         private readonly double _known;
-        private readonly Func<double>? _late;
+        // Given whether to measure.
+        private readonly Func<bool, double>? _late;
 
-        private OrchestrationSec(double known, Func<double>? late) => (_known, _late) = (known, late);
+        private OrchestrationSec(double known, Func<bool, double>? late) => (_known, _late) = (known, late);
 
         public static OrchestrationSec Of(double known) => new(known, null);
 
-        public static OrchestrationSec Late(Func<double> read) => new(0.0, read);
+        public static OrchestrationSec Late(Func<bool, double> read) => new(0.0, read);
 
         public bool IsKnown => _late == null;
 
         public bool IsZero => _late == null && _known == 0.0;
 
-        public double Read() => _late == null ? _known : _late();
+        public double Read(bool measures = true) => _late == null ? _known : _late(measures);
 
-        public static implicit operator float(OrchestrationSec seconds) => (float)seconds.Read();
+        public static implicit operator float(OrchestrationSec seconds) => (float)seconds.Read(measures: false);
 
         public static OrchestrationSec operator +(OrchestrationSec a, OrchestrationSec b)
             => a.IsKnown && b.IsKnown ? Of(a._known + b._known) : LateSum(a, b);
@@ -29,9 +48,9 @@ namespace Velvet
         public static OrchestrationSec Later(OrchestrationSec a, OrchestrationSec b)
             => a.IsKnown && b.IsKnown ? Of(Math.Max(a._known, b._known)) : LateMax(a, b);
 
-        private static OrchestrationSec LateSum(OrchestrationSec a, OrchestrationSec b) => Late(() => a.Read() + b.Read());
+        private static OrchestrationSec LateSum(OrchestrationSec a, OrchestrationSec b) => Late(measures => a.Read(measures) + b.Read(measures));
 
         private static OrchestrationSec LateMax(OrchestrationSec a, OrchestrationSec b)
-            => Late(() => Math.Max(a.Read(), b.Read()));
+            => Late(measures => Math.Max(a.Read(measures), b.Read(measures)));
     }
 }

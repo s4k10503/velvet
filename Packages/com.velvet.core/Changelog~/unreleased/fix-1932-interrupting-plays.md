@@ -8,9 +8,9 @@
   shown.
 - A `Spring` or `Bezier` exit, and any exit under `PopLayout`, leaves a value it does not name running to where the
   `Tween` enter it replaces was taking it. Before, the value jumped there or stopped for the exit's delay.
-- A `Spring` or `Bezier` enter, label change or exit changes `blur-*`, `backdrop-*` and the classes it cannot animate as
-  the first of its values starts rather than as its delay begins. The `DelaySec` of a `Tween` holds the classes no
-  transition moves as a stagger does, up to the shortest delay its `PropertyOverrides` name.
+- A `Spring` or `Bezier` enter, label change or exit changes `blur-*` and `backdrop-*` as the first of its
+  values starts rather than as its delay begins. The `DelaySec` of a `Tween` holds the pose the play starts from as a
+  stagger does, up to the shortest delay its `PropertyOverrides` name.
 - A `Spring` or `Bezier` exit cancelled during its delay leaves the values of the unfinished enter it replaced to go on
   to rest from where they were. Before, they jumped there.
 - A `Spring` or `Bezier` exit that replaced an unfinished `Tween` enter and is cancelled under way returns to the resting
