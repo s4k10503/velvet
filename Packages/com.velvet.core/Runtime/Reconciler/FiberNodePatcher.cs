@@ -3312,24 +3312,16 @@ namespace Velvet
             using var batch = StyleTransitionBehavior.Batch();
             using var themeScope = StyleThemeTokens.Use(_ctx, element);
             var declared = _ctx.MotionNodes.TryGetValue(element, out var motion)
-                ? MotionClassesUnder(element, motion, before, now)
+                ? MotionClassesUnder(element, motion, before)
                 : before.Declared;
             var written = AsWritten(element, declared);
             var kept = StyleThemeClass.KeptAcross(before.Written, written, before.Scope, now);
             if (!ReferenceEquals(kept, before.Written))
             {
-                _ctx.ThemeScope = before.Scope;
-                try
-                {
-                    using var leaving = StyleThemeTokens.Use(_ctx, element);
-                    DiffClassList(element, before.Written, kept);
-                    ApplyVariantManipulators(element, kept);
-                    ApplyChildVariantManipulator(element, kept);
-                }
-                finally
-                {
-                    _ctx.ThemeScope = now;
-                }
+                using var leaving = StyleThemeTokens.Under(before.Scope, _ctx, element);
+                DiffClassList(element, before.Written, kept);
+                ApplyVariantManipulators(element, kept);
+                ApplyChildVariantManipulator(element, kept);
             }
             DiffClassList(element, kept, written);
             ApplyVariantManipulators(element, declared);
@@ -3345,22 +3337,16 @@ namespace Velvet
         // The class list a Motion's node gives under the mount's new scope, and its record of the pose. The list it was
         // last written with where the pose at rest is not the one its label names, as while it leaves or a swap is pending.
         private string[] MotionClassesUnder(VisualElement element, MotionNode node,
-            in StyleThemeTokens.ThemedClassList before, StyleThemeTokens.Scope now)
+            in StyleThemeTokens.ThemedClassList before)
         {
             var label = _ctx.MotionChildLabel.TryGetValue(element, out var active) ? active : node.Initial;
-            _ctx.ThemeScope = before.Scope;
             bool atRest;
             MotionAppliedClassSet resting;
-            try
+            using (StyleThemeTokens.Under(before.Scope, _ctx, element))
             {
-                using var leaving = StyleThemeTokens.Use(_ctx, element);
                 resting = RestingClassSet(element, node.ClassNames);
                 atRest = !_ctx.MotionHeldInline.ContainsKey(element)
                     && SequenceEqual(MotionVariantResolver.ResolveAppliedAt(node, label, out _, out _), resting.Merged);
-            }
-            finally
-            {
-                _ctx.ThemeScope = now;
             }
             if (!atRest)
             {
