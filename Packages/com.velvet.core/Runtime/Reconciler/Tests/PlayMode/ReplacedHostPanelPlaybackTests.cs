@@ -132,8 +132,6 @@ namespace Velvet.Tests
             Assert.That(underWay && Replaced && s_entered, Is.True);
         }
 
-        // GREEN_ON_BASE(characterization): the base mounts the presence again, without the child that left.
-        // Schedule on `element.panel.visualTree` in StyleAnimationScheduler.PlayExit and the child stays.
         [UnityTest]
         public IEnumerator Given_AChildExitingInAHost_When_TheEngineReplacesTheHostsPanel_Then_TheChildIsRemoved()
         {
@@ -175,8 +173,6 @@ namespace Velvet.Tests
             Assert.That(Replaced ? spinning.style.rotate.value.angle.value : before, Is.Not.EqualTo(before));
         }
 
-        // GREEN_ON_BASE(characterization): the base mounts another element, which no pointer or focus reached.
-        // Drop the AttachToPanelEvent registration from ElementLocalVariantSignals.Hook and each stays lit.
         [UnityTest]
         [TestCase("hover", ExpectedResult = null)]
         [TestCase("active", ExpectedResult = null)]
