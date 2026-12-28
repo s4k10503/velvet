@@ -394,6 +394,8 @@ namespace Velvet
                 // A higher-priority host panel actually has content at this screen position — it wins.
                 // The main panel's own dispatch for THIS event must not also process it (StopImmediate,
                 // not just Stop, so no sibling TrickleDown listener on this same element runs either).
+                // ElementInteractions heard a press above this listener, on the element under the layer.
+                if (evt is PointerDownEvent down) ElementInteractions.PressOn(hit, down);
                 FiberCrossPanelEventDispatcher.DispatchRerouted(hit, evt, ctx);
                 evt.StopImmediatePropagation();
                 return;
