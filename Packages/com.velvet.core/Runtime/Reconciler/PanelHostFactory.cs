@@ -18,6 +18,10 @@ namespace Velvet
             AddToClassList("unity-ui-document__root");
         }
 
+        // Not through ChildListWrites, which records a write made during a walk: the caller reads the panel this puts the
+        // element on, and an aborted pass would leave it out of the root for good.
+        internal void MoveTo(VisualElement documentRoot) => documentRoot.Add(this);
+
         // The top of the tree element stands in, null while it is on no panel. What outlives a frame is scheduled and
         // keyed on this rather than on the panel's visual tree, which a host's children leave when its panel is replaced.
         internal static VisualElement? TreeOf(VisualElement element)
@@ -193,7 +197,7 @@ namespace Velvet
             }
             VelvetStyleUtilities.PinBox(root);
             // After the setup above, which what the move attaches to the new panel reads.
-            root.Add(record.Content);
+            record.Content.MoveTo(root);
             if (previousRoot == null) return;
             ctx.RelationalTreeWatch.Watch(root.panel);
             // It holds the root its panel had, which no pointer event reaches any more.
