@@ -2678,7 +2678,7 @@ namespace Velvet
                 // MUTANT_SURVIVES(equivalent): each boundary in these fixtures records one fallback row per position key.
                 if (entry.Key.Position != positionKey || !ReferenceEquals(entry.Key.PortalScope, portalScope)
                     || !ReferenceEquals(entry.Value.Node, node)) continue;
-                for (var current = container; current != null; current = ChildListWrites.ParentOf(current))
+                for (var current = container; current != null; current = ChildListWrites.ContainerOf(current))
                     if (ReferenceEquals(current, entry.Key.Container)) return entry.Value;
             }
             return null;
@@ -2688,7 +2688,7 @@ namespace Velvet
         internal PresenceBoundaryState? PresenceShownOnSpine(
             ComponentFiber boundary, VisualElement? container, long presenceKey, AnimatePresenceNode node)
         {
-            for (var current = container; current != null; current = ChildListWrites.ParentOf(current))
+            for (var current = container; current != null; current = ChildListWrites.ContainerOf(current))
             {
                 if (PresenceStates.TryGetValue((boundary, current, presenceKey), out var state)
                     && state.WasExpandedFrom(node))

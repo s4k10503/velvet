@@ -192,20 +192,22 @@ namespace Velvet.Tests
             Assert.That(Names(), Is.EqualTo(expected));
         }
 
-        [Test]
-        public void Given_ATargetEndingInABoundsSpacer_When_APortalAndTheOneInsideItGrow_Then_TheRowsGoInInTheOrderTheyWereWritten()
+        [TestCase("outer and inner grow", "own A B N X")]
+        [TestCase("inner added with a row behind it", "own A B C")]
+        public void Given_ATargetEndingInABoundsSpacer_When_APortalAndTheOneInsideItGrow_Then_TheRowsGoInInTheOrderTheyWereWritten(
+            string shape, string expected)
         {
             // Arrange
             var spacer = new VisualElement();
             spacer.AddToClassList(SilhouetteBoundsSpacer.MarkerClass);
             s_target.Add(spacer);
-            using var mounted = V.Mount(new VisualElement(), V.Component(Shaped, "outer and inner grow", key: "host"));
+            using var mounted = V.Mount(new VisualElement(), V.Component(Shaped, shape, key: "host"));
 
             // Act
             Update(mounted, 1);
 
             // Assert
-            Assert.That(Names(), Is.EqualTo("own A B N X"));
+            Assert.That(Names(), Is.EqualTo(expected));
         }
 
         [TestCase("outer grows at the end", "own A B C")]

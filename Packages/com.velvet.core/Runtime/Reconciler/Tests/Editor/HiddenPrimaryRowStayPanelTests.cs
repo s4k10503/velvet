@@ -6,8 +6,8 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Pins that a render of the children of a <c>V.Suspense</c> that is given up leaves nothing behind for the placement
-    /// of the rows around it to read.
+    /// Pins that the rows a <c>V.Suspense</c> keeps, hidden, where the render of its children is given up are placed by
+    /// where they stood and not by what that render had put in their place.
     /// </summary>
     [TestFixture]
     internal sealed class HiddenPrimaryRowStayPanelTests : PanelTestBase
