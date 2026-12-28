@@ -474,8 +474,8 @@ namespace Velvet.Tests
             return V.Div();
         }
 
-        // GREEN_ON_BASE(characterization): no action holds a transition's updates on the base. HookUpdate.IsTakenUpAt
-        // asking FiberWorkLoop.TakesUp of an update made in the render phase as well reddens it.
+        // GREEN_ON_BASE(characterization): no action holds a transition's updates on the base. HookSetterFactory.Dispatch
+        // queueing an update made in the render phase on the lane that renders reddens it.
         [Test]
         public void Given_AnActionInFlight_When_ADeferredRenderSetsStateAsItRenders_Then_ThatRenderCommitsTheState()
         {
@@ -496,6 +496,46 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("commit:D=1,0,0,0 commit:D=1,1,1,1"));
+        }
+
+        [Component]
+        private static VNode ReadsWhatItsStateNames(Func<VelvetTask<int>> read)
+        {
+            EventLog.UseTransition("W");
+            var (written, _) = EventLog.UseState("W", 0);
+            var (urgent, _) = EventLog.UseState("U", 0);
+            var deferred = Hooks.UseDeferredValue(urgent);
+            var (previous, setPrevious) = Hooks.UseState(0);
+            if (written > previous) setPrevious.Invoke(written);
+            EventLog.UseCommit("W", written + "," + previous + "," + deferred);
+            Hooks.Use(() => written == 0 ? VelvetTask.FromResult(0) : read(), written);
+            return V.Div();
+        }
+
+        [Test]
+        public void Given_ATransitionGivenUpAfterItSetStateAsItRendered_When_ADeferredRenderFollowsDuringAnAction_Then_ItShowsNoneOfThatState()
+        {
+            // Arrange
+            var log = new EventLog();
+            var read = new VelvetTaskCompletionSource<int>();
+            Func<VelvetTask<int>> reads = () => read.Task;
+            using var mounted = Mount(log, V.Fragment(children: new VNode[]
+            {
+                V.Component(Cell, "A", key: "a"),
+                V.Suspense(V.Div(), new VNode[] { V.Component(ReadsWhatItsStateNames, reads, key: "w") }, key: "s"),
+            }));
+            log.Transition("W").Invoke(() => log.Setter<int>("W").Invoke(1));
+            mounted.DrainTransitionsForTest();
+            Start(log, "A");
+            mounted.DrainTransitionsForTest();
+            log.Clear();
+
+            // Act
+            log.Setter<int>("U").Invoke(1);
+            mounted.DrainTransitionsForTest();
+
+            // Assert
+            Assert.That(log.ToString(), Is.EqualTo("commit:W=0,0,0 commit:W=0,0,1"));
         }
 
         [Component]

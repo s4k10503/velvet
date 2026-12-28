@@ -8,3 +8,7 @@
 - A layout effect without dependencies that starts a transition which writes nothing no longer throws "Maximum update
   depth exceeded": a call whose `isPending` is on screen already asks for no render that shows it, as React bails out of
   that one.
+- A state a component sets as it renders belongs to that render, as in React. Before, it was replayed behind a transition's
+  update of the same state, which could end on another value, and a render that was given up left it for a later one.
+- Setting a state to the value it holds while the component renders makes it render again, as in React, so one that always
+  does so throws "Too many re-renders". Before, such a call did nothing.

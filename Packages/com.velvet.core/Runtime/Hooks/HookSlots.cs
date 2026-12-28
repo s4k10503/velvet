@@ -683,11 +683,6 @@ namespace Velvet
         public TState EagerState = default!;
         public bool Scheduled;
         public bool Replayed;
-        // Made by the component's own render, whose rerun is owed it.
-        public bool InRenderPhase;
-
-        internal bool IsTakenUpAt(FiberUpdatePriority renderLane)
-            => InRenderPhase ? FiberLane.Renders(renderLane, Lane) : FiberWorkLoop.TakesUp(renderLane, Lane);
 
         // The copy a rebase keeps of an update that was applied after one that was skipped. Urgent is never
         // skipped by a render, so the update is never taken back out of the state.
@@ -715,10 +710,12 @@ namespace Velvet
         private List<HookUpdate<TState, TAction>>? _baseQueue;
         private List<HookUpdate<TState, TAction>>? _pending;
 
+        // What the attempt in progress wrote as it rendered, which the next attempt of the same render folds over what
+        // this one showed. A render that is given up takes them with it: they stand in neither queue.
+        private List<TAction>? _renderPhase;
+
         // What the last Process computed, adopted by Commit. A render that never commits leaves the committed
-        // fields as they were, so the next render folds the same updates again. Process only moves these away
-        // from the committed fields while updates are queued, which only Commit empties, so a Commit with no
-        // Process before it adopts what is already committed.
+        // fields as they were, so the next render folds the same updates again.
         private TState _nextValue;
         private TState _nextBaseState;
         private List<HookUpdate<TState, TAction>>? _nextBaseQueue;
@@ -735,9 +732,9 @@ namespace Velvet
         }
 
         // Queues action at lane and returns whether a render has to run for it.
-        internal bool Enqueue(TAction action, FiberUpdatePriority lane, bool inRenderPhase)
+        internal bool Enqueue(TAction action, FiberUpdatePriority lane)
         {
-            var update = new HookUpdate<TState, TAction> { Action = action, Lane = lane, Scheduled = true, InRenderPhase = inRenderPhase };
+            var update = new HookUpdate<TState, TAction> { Action = action, Lane = lane, Scheduled = true };
             if (_computesAtTheCall && !HoldsScheduledUpdate())
             {
                 update.EagerState = Reducer(Value, action);
@@ -751,16 +748,26 @@ namespace Velvet
             return update.Scheduled;
         }
 
+        internal void EnqueueInRenderPhase(TAction action) => (_renderPhase ??= new List<TAction>()).Add(action);
+
         // The state a render at renderLane shows. A skipped update asks the fiber for a render at its own lane,
         // so the render that reaches it is owed whichever path ran this one.
         internal TState Process(ComponentFiber fiber, FiberUpdatePriority renderLane)
         {
+            if (fiber.RenderPhaseSetStateCounter > 0 || fiber.IsStrictDiagnosticPass) return ProcessAgain();
+            _renderPhase?.Clear();
             if (_pending != null)
             {
                 (_baseQueue ??= new List<HookUpdate<TState, TAction>>()).AddRange(_pending);
                 _pending.Clear();
             }
-            if (_baseQueue == null || _baseQueue.Count == 0) return Value;
+            if (_baseQueue == null || _baseQueue.Count == 0)
+            {
+                _nextValue = Value;
+                _nextBaseState = _baseState;
+                _nextBaseQueue = _baseQueue;
+                return Value;
+            }
 
             var state = _baseState;
             var newBaseState = state;
@@ -769,7 +776,7 @@ namespace Velvet
             foreach (var update in _baseQueue)
             {
                 // A replayed update is in the state already, whatever its lane.
-                if (!update.IsTakenUpAt(renderLane)
+                if (!FiberWorkLoop.TakesUp(renderLane, update.Lane)
                     || leavesHeld && !update.Replayed && update.Lane != FiberUpdatePriority.Transition)
                 {
                     if (newBaseQueue == null)
@@ -791,6 +798,17 @@ namespace Velvet
             _nextBaseState = newBaseState;
             _nextBaseQueue = newBaseQueue;
             return state;
+        }
+
+        // An attempt after the first of one render, StrictMode's included, folds no queue again. As in React, what the
+        // render wrote reaches the base state only where the render skipped no update.
+        private TState ProcessAgain()
+        {
+            if (_renderPhase == null || _renderPhase.Count == 0) return _nextValue;
+            foreach (var action in _renderPhase) _nextValue = Reducer(_nextValue, action);
+            _renderPhase.Clear();
+            if (_nextBaseQueue == null || _nextBaseQueue.Count == 0) _nextBaseState = _nextValue;
+            return _nextValue;
         }
 
         public override void Commit()
@@ -837,7 +855,7 @@ namespace Velvet
             if (updates == null) return false;
             foreach (var update in updates)
             {
-                if (update.Scheduled && !update.IsTakenUpAt(lane)) return true;
+                if (update.Scheduled && !FiberWorkLoop.TakesUp(lane, update.Lane)) return true;
             }
             return false;
         }

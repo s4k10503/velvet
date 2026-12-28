@@ -3968,7 +3968,8 @@ namespace Velvet
         /// entries out of that render, and a component holding them that the drain did not render that way is
         /// rendered without them before that commit's layout effects run. An entry no
         /// render has shown when its owner settles is shown once first. An entry nothing owns is discarded by
-        /// the component's next Transition-lane render.
+        /// the component's next render that takes up the updates of transitions, which a render of a
+        /// <c>UseDeferredValue</c> does not while an async action is in flight.
         /// </summary>
         /// <typeparam name="TState">Optimistic state type.</typeparam>
         /// <typeparam name="TAction">Action / payload type passed to <paramref name="applyOptimistic"/>.</typeparam>

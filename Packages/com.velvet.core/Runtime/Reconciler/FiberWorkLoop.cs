@@ -134,11 +134,12 @@ namespace Velvet
         private static FiberUpdatePriority RenderLaneOf(FiberUpdatePriority flushingLane, bool drainsTransitionWork)
             => drainsTransitionWork ? FiberUpdatePriority.Transition : flushingLane;
 
-        // The lane a state update written now is queued on: the one RequestRenderFromHook schedules its render on,
-        // except during its own component's render, where the rerun that write asks for renders the lane in progress.
-        internal static FiberUpdatePriority HookUpdateLane(ComponentFiber fiber)
-            => fiber.IsInRenderPhase ? RenderLane
-                : OpenTransitionScopes.Count > 0 ? FiberUpdatePriority.Transition
+        internal static bool RendersItsBodyNow(ComponentFiber fiber)
+            => fiber.IsInRenderPhase && ReferenceEquals(FiberAmbientStack.Current, fiber);
+
+        // The lane a state update written now is queued on: the one RequestRenderFromHook schedules its render on.
+        internal static FiberUpdatePriority HookUpdateLane()
+            => OpenTransitionScopes.Count > 0 ? FiberUpdatePriority.Transition
                 : IsInDiscreteEvent ? FiberUpdatePriority.Urgent
                 : FiberUpdatePriority.Normal;
 
@@ -326,7 +327,7 @@ namespace Velvet
         private static void ThrowIfNestedUpdateLimitPassed(ComponentFiber fiber, bool syncLane)
         {
             if (fiber.IsDisposed || !fiber.IsMounted) return;
-            if (fiber.IsInRenderPhase && ReferenceEquals(FiberAmbientStack.Current, fiber)) return;
+            if (RendersItsBodyNow(fiber)) return;
             var context = fiber.Reconciler?.Context;
             if (context == null || (!syncLane && context.PassiveDrainDepth > 0)) return;
             context.BatchScheduler.ThrowIfNestedUpdateLimitPassed();
@@ -343,14 +344,14 @@ namespace Velvet
             // fiber's BODY is on the stack. Such updates are processed synchronously (discard the
             // in-progress output and re-run Render() before committing) instead of scheduling a
             // next-frame re-render. Flag the fiber and let the render loop in RenderAndReconcile
-            // re-run; the update is already queued on the render's own lane by the time this is called. The
+            // re-run, which folds the update over what this attempt showed. The
             // gate is the render-phase window, NOT IsRendering: a write landing later in the same
             // flush (a callback ref invoked during the patch, an event dispatched from a detach) is
             // a commit-phase update that falls through to the regular schedule below (a state update
             // issued during commit schedules a follow-up pass) — where the flag would be consumed
             // by nobody and cleared, silently dropping the write. A setter for a *different* fiber
             // that fires during this fiber's render also falls through.
-            if (fiber.IsInRenderPhase && ReferenceEquals(FiberAmbientStack.Current, fiber))
+            if (RendersItsBodyNow(fiber))
             {
                 fiber.HasRenderPhaseUpdate = true;
                 return;
