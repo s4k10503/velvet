@@ -126,7 +126,7 @@ namespace Velvet.Tests
             };
             return V.Motion(variants: parent, initial: initial, animate: label, transition: orchestration,
                 enterOnMount: initial != null,
-                children: new VNode[] { V.Motion(name: "b", variants: s_poses, transition: s_transition) });
+                children: new VNode[] { V.Motion(name: "b", className: s_className, variants: s_poses, transition: s_transition) });
         }
 
         // A Motion created, and its enter with it, ahead of its insertion into the tree.
@@ -2194,8 +2194,11 @@ namespace Velvet.Tests
 
         // b, which waits half a second for another's play, and then as long again for its own delay, ms after they mount.
         private VisualElement Behind(TransitionWhen when, Runs runs, float repeat, params long[] frames)
+            => Behind("absolute", when, runs, repeat, frames);
+
+        private VisualElement Behind(string visible, TransitionWhen when, Runs runs, float repeat, params long[] frames)
         {
-            (s_poses, s_other) = (Poses("opacity-0", "opacity-100 absolute", ""), new StyleTransitionConfig
+            (s_poses, s_other) = (Poses("opacity-0", "opacity-100 " + visible, ""), new StyleTransitionConfig
             {
                 DurationSec = 0.5f, Easing = EasingMode.Linear, When = when, Repeat = repeat,
             });
@@ -2610,13 +2613,45 @@ namespace Velvet.Tests
 
         // text-center is a keyword, which a play sets ahead of its delay, until a sheet declares the colour center.
         [Test]
-        public void Given_AKeywordSetAheadOfTheDelay_When_AThemeMakesItAColour_Then_ItsAlignmentIsGone([Values] Play play)
+        public void Given_AKeywordSetAheadOfTheDelay_When_TheThemeChanges_Then_ItIsSetWhereItStandsForOne(
+            [Values] Play play, [Values] Theme change)
         {
             // Act
-            var element = Rethemed(Theme.Comes, () => Waiting(play, Exit(TransitionType.Tween), "", "text-center"), 100, "center");
+            var element = Rethemed(change, () => Waiting(play, Exit(TransitionType.Tween), "", "text-center"), 100, "center");
+
+            // Assert
+            Assert.That(element.resolvedStyle.unityTextAlign,
+                Is.EqualTo(change == Theme.Comes ? UnityEngine.TextAnchor.UpperLeft : UnityEngine.TextAnchor.MiddleCenter));
+        }
+
+        // GREEN_ON_BASE(characterization): the base brings no pose to a changed theme. Drop PoseShown's look at AtOnceWaits
+        // and this reddens: the alignment is set while the play waits.
+        [Test]
+        public void Given_APoseWithAColourBehindAnotherPlay_When_TheThemeMakesItAKeyword_Then_TheKeywordIsNotSet([Values] Runs runs)
+        {
+            // Act
+            var element = Rethemed(Theme.Goes,
+                () => Behind("text-center", TransitionWhen.BeforeChildren, runs, 0f, 100), 100, "center");
 
             // Assert
             Assert.That(element.resolvedStyle.unityTextAlign, Is.EqualTo(UnityEngine.TextAnchor.UpperLeft));
+        }
+
+        // The child shows a pose of another border colour, beside a class of its own that the pose it left names too.
+        [Test]
+        public void Given_AnOwnThemedClassUnderAPoseThatWritesItsColour_When_TheThemeChanges_Then_ThePoseCoversOnlyTheColour(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] Theme change)
+        {
+            // Arrange
+            s_className = "border-2";
+
+            // Act
+            var element = Rethemed(Play.LabelChange, type, change, "border-2", "border-blue-500", 1000);
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo(change == Theme.Comes ? "0 plain" : "2 plain"));
         }
 
         // A driver goes on to a colour it was already moving to.

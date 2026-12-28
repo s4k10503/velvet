@@ -1236,16 +1236,18 @@ namespace Velvet
             var now = Context!.ThemeScope!;
             var (shown, other) = PoseShown(element, pending);
             string[] shownBefore;
+            StyleLonghandSet writtenBefore;
             using (StyleThemeTokens.Under(before, Context, element))
             {
                 shownBefore = PoseShown(element, pending).Shown;
+                writtenBefore = FiberNodePatcher.LonghandsOf(shownBefore);
             }
             bool Moved(string cls) => !StyleThemeClass.SameAcross(new[] { cls }, new[] { cls }, before, now);
             string[] Changed(string[] classes, string[] over)
                 => Array.FindAll(classes, cls => Array.IndexOf(over, cls) < 0 || Moved(cls));
             var variant = pending.RestingClasses != null;
             using var batch = new StyleSwapBatch(element, Context);
-            var transitions = SuspendAtFromPose(element, pending);
+            var transitions = SuspendAtFromPose(element, pending, writtenBefore.Union(FiberNodePatcher.LonghandsOf(shown)));
             StyleThemeTokens.Swap(before, Context, element, on =>
             {
                 if (!on)
@@ -1286,10 +1288,23 @@ namespace Velvet
         }
 
         // Has an element waiting at a pose under its play's own transitions show another meaning of it at once. Returns what to
-        // give transition-property back, null where nothing is suspended.
-        private static StyleList<StylePropertyName>? SuspendAtFromPose(VisualElement element, PendingAnimation pending)
+        // give transition-property back, null where nothing is suspended. written is what the pose sets under either meaning,
+        // which the style pass that follows an edited sheet moves on those transitions before the pose is brought to it.
+        private static StyleList<StylePropertyName>? SuspendAtFromPose(VisualElement element, PendingAnimation pending,
+            StyleLonghandSet written)
         {
-            if (!pending.ShowsFromClasses || pending.Timing == null || !StylesAfresh(element))
+            if (!pending.ShowsFromClasses || pending.Timing == null)
+            {
+                return null;
+            }
+            for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
+            {
+                if (written.Contains((StyleLonghand)i))
+                {
+                    MotionSlotContext.CancelNativeTransition(element, (StyleLonghand)i);
+                }
+            }
+            if (!StylesAfresh(element))
             {
                 return null;
             }
