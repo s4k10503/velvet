@@ -24,6 +24,7 @@ from repository import git, project_tree  # noqa: E402
 
 DEFAULT_BRANCH_LIMIT = 20
 DEFAULT_CLONE_LIMIT = 3
+DEFAULT_WORKTREE_LIMIT = 10
 
 GUIDANCE = """
 A branch whose pull request merged is litter; one with commits that never landed is not, and the
@@ -39,6 +40,21 @@ holds anything main does not — which is 0 for a maintenance line cut from main
 spent branch. `gh pr list --base <branch> --state all` separates them: a branch other pull requests
 target is somebody's base, and the default open-only listing empties the moment the last of them
 merges. A verification branch counts as spent once its finding is pinned by a guard on main.
+
+A worktree is spent once its HEAD is a merged pull request's and nothing in it is uncommitted. This
+lists those, leaving out one that holds another worktree, which removing it would take along:
+
+  heads=$(gh pr list --state merged --limit 400 --json headRefOid --jq '.[].headRefOid')
+  git worktree list --porcelain | sed -n 's/^worktree //p' | while IFS= read -r w; do
+    head=$(git -C "$w" rev-parse HEAD 2>/dev/null) || continue
+    printf '%s\\n' "$heads" | grep -qxF "$head" || continue
+    [ -z "$(git -C "$w" status --porcelain)" ] || continue
+    git worktree list --porcelain | grep -qF "worktree $w/" || printf '%s\\n' "$w"
+  done
+
+Remove each that no running agent is using with `git worktree remove <path>`, never with --force: what
+it refuses is locked or holds work. Its ignored files, Logs among them, go with it. Then list again, since a
+worktree that held one of these may now be listed itself.
 
   git worktree prune
   git for-each-ref --format='%(refname)' 'refs/remotes/pr/*' | xargs -n1 git update-ref -d
@@ -89,14 +105,18 @@ def main():
         return 0
 
     branches = [b for b in lines(git(["branch", "--format=%(refname:short)"], tree)) if b != "main"]
-    prunable = [w for w in lines(git(["worktree", "list", "--porcelain"], tree))
-                if w.startswith("prunable")]
+    listed = lines(git(["worktree", "list", "--porcelain"], tree))
+    prunable = [w for w in listed if w.startswith("prunable")]
+    # The first one listed is the main checkout.
+    worktrees = len([w for w in listed if w.startswith("worktree ")][1:]) - len(prunable)
     refs = lines(git(["for-each-ref", "--format=%(refname)", "refs/remotes/pr/*"], tree))
     clones = clone_count()
 
     found = []
     if len(branches) > limit("VELVET_LITTER_BRANCHES", DEFAULT_BRANCH_LIMIT):
         found.append(f"  {len(branches)} local branches besides main")
+    if worktrees > limit("VELVET_LITTER_WORKTREES", DEFAULT_WORKTREE_LIMIT):
+        found.append(f"  {worktrees} worktrees besides the main checkout")
     if prunable:
         found.append(f"  {len(prunable)} worktree(s) whose directory is gone")
     if refs:
