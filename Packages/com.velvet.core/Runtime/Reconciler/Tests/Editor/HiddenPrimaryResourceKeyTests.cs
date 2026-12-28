@@ -52,7 +52,7 @@ namespace Velvet.Tests
 
         private static readonly VNode s_sameEachTime = V.Div(children: new VNode[] { V.Component(Beside) });
 
-        // A reader for each key, beside a node the host hands back by instance.
+        // A reader for each key but the empty one, beside a node the host hands back by instance.
         [Component(Compiler = false)]
         private static VNode HostOfAReaderForEachKey()
         {
@@ -63,7 +63,7 @@ namespace Velvet.Tests
                 s_sameEachTime,
                 V.Div(children: new VNode[]
                 {
-                    V.Suspense(fallback: V.Div(), children: new VNode[] { V.Component(Reader, key, key: key) }),
+                    V.Suspense(fallback: V.Div(), children: new[] { key == "" ? null : V.Component(Reader, key, key: key) }),
                 }),
             });
         }
@@ -128,8 +128,6 @@ namespace Velvet.Tests
             Assert.That(string.Join(" ", s_started), Is.EqualTo("a b a"));
         }
 
-        // GREEN_ON_BASE(characterization): the base lets go of what a reader no longer rendered was reading too.
-        // CarriedReads.KeepSkipped keeping what every component under the host was reading reddens it.
         [Test]
         public void Given_AReaderNeverShownBesideANodeRenderedAlike_When_AnotherTakesItsPlaceAndItComesBack_Then_ItReadsAgain()
         {
@@ -143,6 +141,21 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(string.Join(" ", s_started), Is.EqualTo("a b a"));
+        }
+
+        [Test]
+        public void Given_AReaderNeverShownBesideANodeRenderedAlike_When_ItIsTakenAwayAndComesBack_Then_ItReadsAgain()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(HostOfAReaderForEachKey));
+            mounted.DrainForTest();
+            Show(mounted, "");
+
+            // Act
+            Show(mounted, "a");
+
+            // Assert
+            Assert.That(string.Join(" ", s_started), Is.EqualTo("a a"));
         }
     }
 }
