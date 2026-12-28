@@ -21,7 +21,7 @@ namespace Velvet
 
         private static readonly ConditionalWeakTable<VisualElement, object> s_declared = new();
 
-        private static readonly EventCallback<AttachToPanelEvent> s_onAttached = evt => Install(evt.destinationPanel);
+        private static readonly EventCallback<AttachToPanelEvent> s_onAttached = evt => Install(evt.destinationPanel.focusController);
 
         private readonly FocusController _controller;
         private readonly IFocusRing _inner;
@@ -42,7 +42,7 @@ namespace Velvet
             {
                 s_declared.Add(element, s_declared);
                 element.RegisterCallback(s_onAttached);
-                Install(element.panel);
+                Install(element.focusController);
                 return;
             }
             s_declared.Remove(element);
@@ -62,9 +62,8 @@ namespace Velvet
         public Focusable GetNextFocusable(Focusable currentFocusable, FocusChangeDirection direction)
             => _inner.GetNextFocusable(currentFocusable, direction);
 
-        private static void Install(IPanel? panel)
+        private static void Install(FocusController? controller)
         {
-            var controller = panel?.focusController;
             if (controller == null)
             {
                 return;

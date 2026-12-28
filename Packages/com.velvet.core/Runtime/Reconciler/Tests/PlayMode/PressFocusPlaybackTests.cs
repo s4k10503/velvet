@@ -21,6 +21,7 @@ namespace Velvet.Tests
         private GameObject _panelGo;
         private PanelSettings _settings;
         private MountedTree _mounted;
+        private MountedTree _row;
 
         private VisualElement Root => _panelGo.GetComponent<UIDocument>().rootVisualElement;
 
@@ -40,6 +41,8 @@ namespace Velvet.Tests
         [UnityTearDown]
         public IEnumerator UnityTearDown()
         {
+            _row?.Dispose();
+            _row = null;
             _mounted?.Dispose();
             _mounted = null;
             if (_panelGo != null) Object.Destroy(_panelGo);
@@ -86,6 +89,17 @@ namespace Velvet.Tests
         private static VNode DelegatingWith(VNode? second, bool delegates = true)
             => Card(new FiberElementProps { Focusable = true, DelegatesFocus = delegates ? true : null }, null,
                 Child("first"), second, Text());
+
+        private VNode ListOfOneCard()
+            => V.ListView(name: "list", key: "list", className: "w-[300px] h-[300px]", refCallback: element =>
+            {
+                var list = (ListView)element;
+                list.fixedItemHeight = 220f;
+                list.makeItem = () => new VisualElement();
+                list.bindItem = (row, _) => _row ??= V.Mount(row, Delegating());
+                list.itemsSource = new[] { 0 };
+                return () => { };
+            });
 
         private static FiberEventBinding[] OnPress(Action handler)
             => new FiberEventBinding[] { new PointerDownBinding { Handler = _ => handler() } };
@@ -250,6 +264,21 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Focused, Is.EqualTo("second"));
+        }
+
+        [UnityTest]
+        public IEnumerator Given_ADelegatingCardInAListRow_When_ItsBlankPartIsPressed_Then_TheFocusStays()
+        {
+            // Arrange
+            yield return Mount(_ => ListOfOneCard());
+            yield return Focus("second");
+
+            // Act
+            yield return PressBlankOf("card");
+
+            // Assert
+            var focused = Root.Query<Button>().Where(button => button.hasFocusPseudoState).First();
+            Assert.That(focused?.name, Is.EqualTo("second"));
         }
 
         // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusRing to its own case.
