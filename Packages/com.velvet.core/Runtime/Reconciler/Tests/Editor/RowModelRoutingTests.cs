@@ -148,12 +148,13 @@ namespace Velvet.Tests
             Assert.That(offenders, Has.Count.EqualTo(2));
         }
 
+        // GREEN_ON_BASE(refactor): the base has no type of the name this leaves out.
         [Test]
         public void Given_TheRuntimeAssembly_When_ItsCallsAreRead_Then_OnlyChildListWritesWritesAChildList()
         {
-            // Arrange
+            // Arrange — a host's content puts itself into its document's root, which no walk addresses by slot.
             using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
-            var exempt = new HashSet<string>(PrivateSubtrees) { typeof(ChildListWrites).FullName! };
+            var exempt = new HashSet<string>(PrivateSubtrees) { typeof(ChildListWrites).FullName!, "Velvet.PanelHostContent" };
 
             // Act
             var offenders = OffendersIn(runtime, type => !exempt.Contains(OuterName(type)!));

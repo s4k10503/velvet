@@ -28,7 +28,7 @@ namespace Velvet
 
     // Bridges a native UI Toolkit event crossing a Portal/WorldSpace boundary to the logical ancestor
     // chain OUTSIDE that boundary. AttachBridge is called from two different kinds of place:
-    //   - PanelHostFactory.CreateLayerHost/CreateWorldSpaceHost, ONCE per framework-owned host panel,
+    //   - PanelHostFactory.ApplyRootSetup, ONCE per root of a framework-owned host panel,
     //     on that host's rootVisualElement. A host panel has no physical parent for native bubbling to
     //     continue into (a wholly separate Panel/PanelSettings/UIDocument), so this is the only way
     //     further bubbling can happen at all. The returned Action is invoked by PanelHostFactory.Destroy.
@@ -101,7 +101,7 @@ namespace Velvet
             registrations.Undo.Add(() => anchor.UnregisterCallback(bubble));
         }
 
-        // Registers the listeners above on bridgeAnchor — either a newly created host panel's root (called
+        // Registers the listeners above on bridgeAnchor — either a host panel's new root (called
         // once, from PanelHostFactory) or a resolved same-panel target (once per target, from
         // ReconcilerContext.BindPortalTarget, which owns the attach-once guard and which element it listens
         // on). Returns the delegate that releases this hold on the anchor.
