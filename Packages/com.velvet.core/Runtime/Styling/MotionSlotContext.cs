@@ -72,7 +72,7 @@ namespace Velvet
             return carried;
         }
 
-        // The classes that can be told by the class list, which a theme class (StyleThemeClass) never enters.
+        // The classes the class list carries: StyleThemeClass.OwnsPlainToken names the theme classes it does not.
         private static IEnumerable<string> ClassNames(string[]? classes)
         {
             foreach (var cls in classes ?? Array.Empty<string>())
@@ -131,14 +131,14 @@ namespace Velvet
         {
             var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
             AwaitsStyles |= _unstyled && ReadsTheme(core);
-            if (!StyleCustomProperties.TryResolveThemeClass(_context, _element, core, out var second, out var first))
-            {
-                into.Add(new MotionPoseToken(cls, ReadsAs(cls, core), place));
-                return;
-            }
+            var replaced = StyleCustomProperties.TryResolveThemeClass(_context, _element, core, out var second, out var first);
             foreach (var payload in second)
             {
                 Add(payload, general);
+            }
+            if (!replaced)
+            {
+                into.Add(new MotionPoseToken(cls, ReadsAs(cls, core), place));
             }
             foreach (var payload in first)
             {

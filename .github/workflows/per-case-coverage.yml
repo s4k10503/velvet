@@ -18,6 +18,9 @@ on:
       group:
         description: "Optional LABEL=REGEX: the tests whose Class::Method REGEX finds, reported as one unit"
         required: false
+      filter:
+        description: "Optional REGEX: record only the cases whose full name it finds; the report is then scoped to them"
+        required: false
 
 permissions:
   contents: read
@@ -121,6 +124,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           PLATFORM: ${{ matrix.testMode }}
           SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
+          FILTER: ${{ inputs.filter }}
         run: |
           version=$(sed -n 's/^m_EditorVersion: //p' ProjectSettings/ProjectVersion.txt)
           docker run --rm --init --workdir /github/workspace \
@@ -129,7 +133,8 @@ jobs:
             --env UNITY_LICENSE --env UNITY_EMAIL --env UNITY_PASSWORD \
             --env PYTHONDONTWRITEBYTECODE=1 \
             "unityci/editor:ubuntu-$version-linux-il2cpp-3" \
-            python3 -u scripts/ci/per_case_coverage.py --platform "$PLATFORM" --shard "$SHARD" --output Logs/per-case-coverage
+            python3 -u scripts/ci/per_case_coverage.py --platform "$PLATFORM" --shard "$SHARD" --output Logs/per-case-coverage \
+              ${FILTER:+"--filter=$FILTER"}
 
       # The two readings test.yml's unity-tests job takes of its results, for the reasons it gives there.
       - name: Assert no inconclusive results

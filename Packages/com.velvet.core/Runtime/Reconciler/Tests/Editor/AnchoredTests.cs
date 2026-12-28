@@ -58,6 +58,21 @@ namespace Velvet.Tests
             Assert.That(element.style.position.value, Is.EqualTo(Position.Absolute));
         }
 
+        // GREEN_ON_BASE(characterization): the base splits the z-* classes off without remembering what the rest was made from.
+        [Test]
+        public void Given_AnAnchoredElementWithNothingButAZIndex_When_AnotherWithAnotherZIndexIsMounted_Then_BothStandInTheTree()
+        {
+            // Arrange
+            var first = V.Anchored(_targetGo.transform, camera: _camera, key: "a", name: "first", className: "z-10");
+
+            // Act
+            _reconciler.Reconcile(Root, Array.Empty<VNode>(),
+                new[] { first, V.Anchored(_targetGo.transform, camera: _camera, key: "b", name: "second", className: "z-20") });
+
+            // Assert
+            Assert.That(Root.Query<VisualElement>().Where(element => element.name is "first" or "second").ToList(), Has.Count.EqualTo(2));
+        }
+
         [Test]
         public void Given_ATargetBehindTheCamera_When_Ticked_Then_TheElementIsHidden()
         {

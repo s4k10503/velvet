@@ -17,8 +17,10 @@ most `--cases-per-launch` cases each:
 
 1. One plain run of the suite, whose results file names every case: `OUTPUT/results`, where the
    workflow's provenance checks read it, and where a run that fails stops here.
+   With `--filter REGEX`, only the names the pattern finds are kept, and the pattern is left among the
+   records under the reader's `SCOPE`. A suite it finds none in records nothing and passes.
 2. `--shard I/N` takes the I-th of N contiguous blocks of those names, and each launch takes a slice of
-   the block through a `-testFilter` of anchored names, with a coverage folder, results file and log of
+   the block through a `-testFilter` of one anchored term naming them, with a coverage folder, results file and log of
    its own under `OUTPUT/coverage` and `OUTPUT/launches`. A launch killed with SIGKILL runs again as two
    halves, since the files it finished stay, and its newest file, which the package may have been
    writing, is not compressed; a launch of one case that is killed fails the run.
@@ -44,7 +46,7 @@ run left, and be passed over.
 Exits with the first failing editor's status; 1 where every editor passed and compressing failed, where
 the plain run named no case, or where a launch selected fewer cases than it was given; 2, before any
 editor starts, where the project resolves a Code Coverage version other than `PINNED_PACKAGE`, declares
-no package assembly to measure, `--shard` is not I/N, or `OUTPUT` already holds something.
+no package assembly to measure, `--shard` is not I/N, `--filter` is not a pattern, or `OUTPUT` already holds something.
 
 Run: python3 scripts/ci/test_per_case_coverage.py
 """
@@ -141,11 +143,11 @@ def editor_command(platform, project, coverage, results, assemblies, names=None,
 def filter_for(names):
     """A `-testFilter` value selecting the cases with these full names.
 
-    The value is a regex per `;`-separated term, so a name is escaped and anchored, and the split does
-    not trim. A name carrying `;` would split a term, so that character is matched as any character
+    The value is a regex per `;`-separated term, and the runner's filter builds each term's `Regex` again
+    for every test it asks, so the names share one term. Each is escaped, and the whole is anchored. A name carrying `;` would split a term, so that character is matched as any character
     and the term can select a neighbour too, whose second record names the same test to the reader.
     """
-    return ";".join("^" + re.escape(name).replace(";", ".") + "$" for name in names)
+    return "^(?:" + "|".join(re.escape(name).replace(";", ".") for name in names) + ")$"
 
 
 def roster_of(results_xml):
@@ -179,11 +181,12 @@ def shard_of(text):
     return (int(found.group(1)), int(found.group(2))) if found and int(found.group(1)) <= int(found.group(2)) else None
 
 
-def measuring_command(platform, output, project, shard, per_launch):
+def measuring_command(platform, output, project, shard, per_launch, wanted=None):
     """What the licence is held around: this script's own measuring run."""
     return [sys.executable, "-u", str(Path(__file__).resolve()), "--measure",
             "--platform", platform, "--output", str(output), "--project", str(project),
-            "--shard", "{}/{}".format(*shard), "--cases-per-launch", str(per_launch)]
+            "--shard", "{}/{}".format(*shard), "--cases-per-launch", str(per_launch),
+            *(["--filter=" + wanted] if wanted else [])]
 
 
 def block_of(names, shard, shards):
@@ -298,14 +301,17 @@ def write_manifest(per_case, platform, shard, roster, mine, problems, status):
          "problems": problems, "status": status}, indent=1) + "\n")
 
 
-def measure(platform, project, output, shard, per_launch, assemblies, launch=subprocess.call, poll=POLL):
+def measure(platform, project, output, shard, per_launch, assemblies, launch=subprocess.call, poll=POLL,
+            wanted=None):
     """Run the plain suite, then this shard's cases in launches of at most `per_launch`, and return the
-    status the run ends with."""
+    status the run ends with. `wanted` keeps the cases whose full name it finds, where it is given."""
     coverage, per_case = output / "coverage", output / "per-case"
     results, launches = output / "results", output / "launches"
     for directory in (results, per_case, launches):
         directory.mkdir(parents=True, exist_ok=True)
     (per_case / unique_coverage.ASKED).write_text("".join(name + "\n" for name in assemblies))
+    if wanted:
+        (per_case / unique_coverage.SCOPE).write_text(wanted + "\n")
 
     licensed_editor.say("running the {} suite".format(platform))
     status = launch(suite_command(platform, project, results))
@@ -316,6 +322,8 @@ def measure(platform, project, output, shard, per_launch, assemblies, launch=sub
         write_manifest(per_case, platform, shard, len(names), 0,
                        ["the plain run ended with status {}".format(status or 1)], status or 1)
         return status or 1
+    if wanted:
+        names = [name for name in names if re.search(wanted, name)]
     mine = block_of(names, *shard)
     licensed_editor.say("{} case(s), {} of them this shard's, in launches of at most {}".format(
         len(names), len(mine), per_launch))
@@ -364,6 +372,7 @@ def main(argv, run=licensed_editor.run_licensed, poll=POLL):
     parser.add_argument("--project", default=".")
     parser.add_argument("--shard", default="1/1", help="I/N: the I-th of N blocks of the suite's cases")
     parser.add_argument("--cases-per-launch", type=int, default=CASES_PER_LAUNCH)
+    parser.add_argument("--filter", metavar="REGEX", help="record only the cases whose full name REGEX finds")
     parser.add_argument("--measure", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
@@ -378,6 +387,11 @@ def main(argv, run=licensed_editor.run_licensed, poll=POLL):
         refusal = "--shard {} is not I/N with I at most N".format(args.shard)
     if not refusal and args.cases_per_launch < 1:
         refusal = "--cases-per-launch {} is not a case count".format(args.cases_per_launch)
+    if not refusal and args.filter:
+        try:
+            re.compile(args.filter)
+        except re.error as error:
+            refusal = "--filter {}: {}".format(args.filter, error)
     if not refusal and not args.measure and output.exists() and any(output.iterdir()):
         refusal = "{} already holds a run; name an output that does not exist yet".format(output)
     if refusal:
@@ -386,10 +400,10 @@ def main(argv, run=licensed_editor.run_licensed, poll=POLL):
 
     if args.measure:
         return measure(args.platform, project, output, shard, args.cases_per_launch, assemblies,
-                       poll=poll)
+                       poll=poll, wanted=args.filter)
     # The licence is held around this script's own measuring run, so that one activation serves every
     # launch.
-    return run(measuring_command(args.platform, output, project, shard, args.cases_per_launch),
+    return run(measuring_command(args.platform, output, project, shard, args.cases_per_launch, args.filter),
                "the {} suite".format(args.platform))
 
 

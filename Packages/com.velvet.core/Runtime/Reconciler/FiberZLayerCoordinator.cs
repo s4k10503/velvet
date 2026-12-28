@@ -528,11 +528,7 @@ namespace Velvet
                 Arrange(ctx);
                 return;
             }
-            FiberExecutionContext.Hold(FiberExecutionContext.Request.Arrange, ctx, ctx.BatchScheduler, ctx, static held =>
-            {
-                SettlePatched(held);
-                Arrange(held);
-            });
+            FiberExecutionContext.Hold(FiberExecutionContext.Request.Arrange, ctx, ctx.BatchScheduler, ctx, static held => Arrange(held));
         }
 
         private static void Arrange(ReconcilerContext ctx)
@@ -546,8 +542,17 @@ namespace Velvet
             // Returning an element to its slot exchanges it with its placeholder by a sort of the live list, which writes
             // recorded behind it, or ops still to apply, would find changed. A settle asked for while a pass records or
             // applies is made where the pass has applied what it recorded (SettlePatched), or once the entry of another
-            // context's pass has ended (ArrangeUnlessAPassWill), from the facts held then, and from the queue of the
-            // context that asked for it.
+            // context's pass has ended, from the facts held then. The second is kept out of ctx's queue, which can be
+            // that of a pass parked with its writes still to apply.
+            if (ChildListWrites.PassIsOpen && ctx.SharedReconcileDepth == 0 && !ctx.Pass.Recording && !ctx.Pass.Applying)
+            {
+                FiberExecutionContext.Hold(FiberExecutionContext.Request.Arrange, real, ctx.BatchScheduler, (ctx, real), static held =>
+                {
+                    Settle(held.ctx, held.real, held.ctx.StackingFacts.TryGetValue(held.real, out var now) ? now : null);
+                    ArrangeUnlessAPassWill(held.ctx);
+                });
+                return;
+            }
             if (ChildListWrites.PassIsOpen)
             {
                 // MUTANT_SURVIVES(equivalent, literal): an entry with no patcher is settled from the facts held for its

@@ -244,6 +244,7 @@ namespace Velvet
                 patch.OldChildren = oldNode.Children ?? Array.Empty<VNode>();
                 patch.NewChildren = newNode.Children ?? Array.Empty<VNode>();
                 patch.HostsChildVariant = StyleChildVariantClass.HasChildVariantClass(newNode.ClassNames);
+                using var themeScope = StyleThemeTokens.Use(_ctx);
                 var (written, now) = (AsWritten(element, appliedOldClasses ?? Array.Empty<string>()),
                     AsWritten(element, appliedNewClasses ?? Array.Empty<string>()));
                 if (!ReferenceEquals(written, now) && !SequenceEqual(written, now))
@@ -357,12 +358,18 @@ namespace Velvet
             using var batch = StyleTransitionBehavior.Batch();
             // A swap's onSwap gets here outside any pass, and only a scope tells a theme class from a plain one.
             using var themeScope = StyleThemeTokens.Use(_ctx);
+            var (declaredBefore, declared) = (oldClasses, newClasses);
             (oldClasses, newClasses) = (AsWritten(element, oldClasses), AsWritten(element, newClasses));
             var changed = DiffClassList(element, oldClasses, newClasses);
             if (changed)
             {
-                ApplyVariantManipulators(element, newClasses);
+                ApplyVariantManipulators(element, declared);
                 StyleResponsiveScope.OnClassesChanged(oldClasses ?? Array.Empty<string>(), newClasses ?? Array.Empty<string>());
+            }
+            else if (!ReferenceEquals(declaredBefore, declared))
+            {
+                // Two lists decided alike under this theme may be decided apart under the next.
+                TrackThemed(element, declared);
             }
             StyleResponsiveScope.ObserveMarkers(element);
             // The font layer reads the COMPOSED source, so the class diff answers only half of whether its
@@ -378,11 +385,22 @@ namespace Velvet
             }
         }
 
-        // A field control's class list as written onto it: a field Motion's pose classes are merged in unrouted, and
+        // The class list as written onto element under the mount's theme, asked with the mount's scope in progress. For
+        // a field control it is also routed: a field Motion's pose classes are merged in unrouted, and
         // routed here rather than in the merged set, whose callers look its classes up by name
         // (RemoveStaleInlineTokens). A list a field factory already routed comes back as it is.
         internal static string[] AsWritten(VisualElement element, string[] classes)
-            => classes != null && StyleInputBoxSurface.IsControl(element) ? StyleInputBoxSurface.Route(classes) : classes!;
+        {
+            classes = StyleThemeTokens.Decide(classes);
+            return classes != null && StyleInputBoxSurface.IsControl(element) ? StyleInputBoxSurface.RouteThemed(classes) : classes!;
+        }
+
+        // AsWritten for a caller that may run outside a pass.
+        internal string[] WrittenClasses(VisualElement element, string[] classes)
+        {
+            using var themeScope = StyleThemeTokens.Use(_ctx);
+            return AsWritten(element, classes);
+        }
 
         // The condition under which ResolveGateClasses hands back something other than the reconciled
         // array, which is what the class diff cannot answer for.
@@ -613,6 +631,7 @@ namespace Velvet
         private void RunPostChildrenClassPasses(VisualElement element, string[] oldClassNames,
             string[] newClassNames, bool clipActive)
         {
+            using var themeScope = StyleThemeTokens.Use(_ctx);
             (oldClassNames, newClassNames) = (AsWritten(element, oldClassNames), AsWritten(element, newClassNames));
             // Before gap / divide / grid: on a SHARED style property ([&>*]:ml-[2px] alongside gap-x-4) those
             // three own the edge and must win, exactly as they already win over a child's own explicit margin
@@ -661,6 +680,7 @@ namespace Velvet
         private void ApplyResolvedClassPasses(VisualElement element, string[] classNames, bool classesChanged,
             bool clipActive)
         {
+            using var themeScope = StyleThemeTokens.Use(_ctx);
             if (classesChanged)
             {
                 // A rule can match a descendant by this element's classes, so the loops beneath read theirs again.
@@ -763,6 +783,7 @@ namespace Velvet
         {
             RebindEvents(scrollView, newNode.Events);
             SyncClassDrivenStyling(scrollView, oldNode.ClassNames, newNode.ClassNames);
+            ApplyPointerEventsOfList(scrollView, WrittenClasses(scrollView, newNode.ClassNames));
         }
 
         // The writes a recorded PatchPost makes where the pass applies its ops: a VirtualList's ScrollView, or the element
@@ -810,7 +831,7 @@ namespace Velvet
                 return;
             }
             var classElement = entry.ClassElement ?? entry.Real;
-            var resolved = ResolveGateClasses(classElement, entry.Declared!);
+            var resolved = ResolveGateClasses(classElement, StyleThemeTokens.Decide(_ctx, entry.Declared!));
             if (NoteHeldZ(classElement, resolved))
             {
                 return;
@@ -1252,7 +1273,8 @@ namespace Velvet
         internal MotionAppliedClassSet RestingClassSet(VisualElement element, string[]? baseClasses)
             => _ctx.MotionAppliedClasses.TryGetValue(element, out var resting)
                 ? resting
-                : new MotionAppliedClassSet(baseClasses ?? Array.Empty<string>(), Array.Empty<string>());
+                : new MotionAppliedClassSet(StyleThemeTokens.Decide(_ctx, baseClasses ?? Array.Empty<string>()),
+                    Array.Empty<string>());
 
         // A variant enter's counterpart of ResolveInlineHold: the element rests at animate, so the enter's
         // initial pose is written now, before the play puts the enter's transition on the element, and
@@ -1338,10 +1360,11 @@ namespace Velvet
             return tokens?.ToArray() ?? Array.Empty<string>();
         }
 
-        // Whether the class sync writes cls as inline style rather than putting it on the class list: a value the
-        // resolver parses, or a theme class (StyleThemeClass), which its custom-property reader writes.
+        // Whether the class sync writes cls as inline style, in place of its class or beside it: a value the resolver
+        // parses, or a theme class (StyleThemeClass), which its custom-property reader writes.
         private static bool IsWrittenInline(string cls)
-            => TryGetInlineResolvedCore(cls, out var core, out _) || StyleThemeClass.OwnsPlainToken(core);
+            => TryGetInlineResolvedCore(cls, out var core, out _) || StyleThemeClass.IsRead(core)
+                || StyleThemeClass.IsClearedBundled(core);
 
         private static bool SameTokens(string[] a, string[] b)
             => ContainsAll(a, b) && ContainsAll(b, a);
@@ -1372,7 +1395,8 @@ namespace Velvet
             string[] heldTokens)
         {
             var composed = new List<string>();
-            composed.AddRange(StyleSpacingPrecedence.WithoutOverriddenBase(baseClasses, variantClasses, heldTokens));
+            composed.AddRange(StyleSpacingPrecedence.WithoutOverriddenBase(StyleThemeTokens.Decide(baseClasses),
+                variantClasses, heldTokens));
             foreach (var cls in variantClasses)
             {
                 if (!IsWrittenInline(cls))
@@ -2060,13 +2084,15 @@ namespace Velvet
             var longhands = StyleLonghandSet.Empty;
             foreach (var rawCls in classes)
             {
-                if (TryGetInlineResolvedCore(rawCls, out var core, out _))
+                var inline = TryGetInlineResolvedCore(rawCls, out var core, out _);
+                longhands = longhands.Union(ReaderLonghands(StyleThemeClass.General(core)));
+                if (inline)
                 {
                     longhands = longhands.Union(InlineLonghandsOf(core));
                 }
                 else if (StyleThemeClass.Normalize(core) is { } themed)
                 {
-                    longhands = longhands.Union(ReaderLonghands(themed)).Union(ReaderLonghands(StyleThemeClass.General(core)));
+                    longhands = longhands.Union(ReaderLonghands(themed));
                 }
                 else if (StyleUtilityProperties.TryGet(core, out var rule) && rule.Gate == StyleUtilityGate.None)
                 {
@@ -2963,7 +2989,7 @@ namespace Velvet
                 if (StyleVariantClass.TryParseFor(classNames[i], kind, out var k, out _, out var payload) && k == kind)
                 {
                     (payloads ??= new List<string>()).Add(payload ?? string.Empty);
-                    (positions ??= new List<int>()).Add(StyleRuleOrder.OrdinalOf(classNames, i));
+                    (positions ??= new List<int>()).Add(StyleRuleOrder.DeclarationOf(classNames, i));
                 }
             }
 
@@ -3032,7 +3058,7 @@ namespace Velvet
                     bySpelling[spelling] = entry;
                 }
                 entry.Payloads.Add(payload);
-                entry.Positions.Add(StyleRuleOrder.OrdinalOf(classNames, i));
+                entry.Positions.Add(StyleRuleOrder.DeclarationOf(classNames, i));
             }
 
             if (bySpelling == null)
@@ -3110,7 +3136,7 @@ namespace Velvet
                 }
                 var slot = (int)relational.State;
                 (states[slot] ??= new List<string>()).Add(payload ?? string.Empty);
-                (positions![key][slot] ??= new List<int>()).Add(StyleRuleOrder.OrdinalOf(classNames, i));
+                (positions![key][slot] ??= new List<int>()).Add(StyleRuleOrder.DeclarationOf(classNames, i));
             }
 
             if (map == null)
@@ -3149,26 +3175,95 @@ namespace Velvet
         private static string[] ToPayloadArray(List<string> payloads)
             => payloads?.ToArray() ?? Array.Empty<string>();
 
-        // Remembers the element when a class of its list has the shape of one a theme variable makes, which
-        // StyleThemeTokens configures again once the sheets declare other variables.
+        // Remembers the element when a class of its list has the shape of one a theme variable can reach, which
+        // FollowTheme writes again once the sheets declare other variables.
         private void TrackThemed(VisualElement element, string[] classNames)
         {
-            foreach (var className in classNames ?? Array.Empty<string>())
+            using var themeScope = StyleThemeTokens.Use(_ctx);
+            if (StyleThemeTokens.Current is { } scope)
             {
-                if (!string.IsNullOrEmpty(className) && StyleThemeClass.MayBeFamilyShapedAsWritten(className)
-                    && StyleThemeClass.MayBecomeThemeClass(StyleArbitraryValueResolver.StripImportant(className, out _)))
+                foreach (var className in classNames ?? Array.Empty<string>())
                 {
-                    StyleThemeTokens.Track(_ctx, element, classNames!);
-                    return;
+                    if (!string.IsNullOrEmpty(className) && StyleThemeClass.MayBeFamilyShapedAsWritten(className))
+                    {
+                        _ctx.ThemedClasses[element] = new StyleThemeTokens.ThemedClassList(classNames!,
+                            AsWritten(element, classNames!), scope);
+                        return;
+                    }
                 }
             }
-            StyleThemeTokens.Untrack(element);
+            _ctx.ThemedClasses.Remove(element);
         }
 
-        // Withdraws the element's custom-property tokens, so a configure that follows binds them again against the
-        // variables the sheets declare now.
-        internal void ReleaseCustomPropertyTokens(VisualElement element)
-            => ApplyCustomPropertyConfig(element, Array.Empty<string>());
+        // Brings element from the scope its class list was last written under to the one the mount reads now. The classes
+        // whose meaning moved leave under the scope that gave them it, which alone knows what they wrote, and the list
+        // the new scope decides is written over what is left.
+        internal void FollowTheme(VisualElement element)
+        {
+            // An earlier element's passes can have dropped this one's record.
+            if (!_ctx.ThemedClasses.TryGetValue(element, out var before) || _ctx.ThemeScope is not { } now)
+            {
+                return;
+            }
+            if (ReferenceEquals(before.Scope, now))
+            {
+                return;
+            }
+            if (!before.Scope.DecidesClasses && !now.DecidesClasses)
+            {
+                _ctx.ThemedClasses[element] = new StyleThemeTokens.ThemedClassList(before.Declared, before.Written, now);
+                return;
+            }
+            using var batch = StyleTransitionBehavior.Batch();
+            using var themeScope = StyleThemeTokens.Use(_ctx, element);
+            var declared = _ctx.MotionNodes.TryGetValue(element, out var motion)
+                ? MotionClassesUnder(element, motion, before)
+                : before.Declared;
+            var written = AsWritten(element, declared);
+            var kept = StyleThemeClass.KeptAcross(before.Written, written, before.Scope, now);
+            if (!ReferenceEquals(kept, before.Written))
+            {
+                using var leaving = StyleThemeTokens.Under(before.Scope, _ctx, element);
+                DiffClassList(element, before.Written, kept);
+                ApplyVariantManipulators(element, kept);
+                ApplyChildVariantManipulator(element, kept);
+            }
+            DiffClassList(element, kept, written);
+            ApplyVariantManipulators(element, declared);
+            ApplyFontLayer(element, before.Written, written);
+            // A list's ScrollView gets none of them where it is created and patched (CommitVirtualList).
+            if (!_ctx.VirtualListControllers.ContainsKey(element))
+            {
+                RunPostChildrenClassPasses(element, before.Written, written,
+                    StyleClipPathClass.WantsClipWrapper(ResolveGateClasses(element, written)));
+            }
+        }
+
+        // The class list a Motion's node gives under the mount's new scope, and its record of the pose. The list it was
+        // last written with where the pose at rest is not the one its label names, as while it leaves or a swap is pending.
+        private string[] MotionClassesUnder(VisualElement element, MotionNode node,
+            in StyleThemeTokens.ThemedClassList before)
+        {
+            var label = _ctx.MotionChildLabel.TryGetValue(element, out var active) ? active : node.Initial;
+            bool atRest;
+            MotionAppliedClassSet resting;
+            using (StyleThemeTokens.Under(before.Scope, _ctx, element))
+            {
+                resting = RestingClassSet(element, node.ClassNames);
+                atRest = !_ctx.MotionHeldInline.ContainsKey(element)
+                    && SequenceEqual(MotionVariantResolver.ResolveAppliedAt(node, label, out _, out _), resting.Merged);
+            }
+            if (!atRest)
+            {
+                return before.Written;
+            }
+            var applied = MotionVariantResolver.ResolveAppliedAt(node, label, out var variantClasses, out _);
+            if (variantClasses.Length > 0)
+            {
+                _ctx.MotionAppliedClasses[element] = new MotionAppliedClassSet(applied, variantClasses, resting.Carried);
+            }
+            return applied;
+        }
 
         // Applies the className-driven variant manipulators (pseudo-class hover:/focus:/
         // active:, conditional dark:/sm:…, container @md:…, relational group-/peer-) in one
@@ -3177,6 +3272,7 @@ namespace Velvet
         {
             using var themeScope = StyleThemeTokens.Use(_ctx);
             TrackThemed(element, classNames);
+            classNames = AsWritten(element, classNames);
             RecordVariantGateSource(element, classNames);
             if (!MayDeclareVariantState(classNames) && !HoldsVariantState(element))
             {
@@ -3207,7 +3303,7 @@ namespace Velvet
             {
                 if (className != null && (className.IndexOfAny(s_variantStateChars) >= 0
                     || (StyleThemeClass.MayBeFamilyShapedAsWritten(className)
-                        && StyleThemeClass.Normalize(StyleArbitraryValueResolver.StripImportant(className, out _)) != null)))
+                        && StyleThemeClass.IsRead(StyleArbitraryValueResolver.StripImportant(className, out _)))))
                 {
                     return true;
                 }
@@ -3251,7 +3347,7 @@ namespace Velvet
                         continue;
                     }
                     var core = StyleArbitraryValueResolver.StripImportant(cls, out var important);
-                    if (!string.IsNullOrEmpty(core) && StyleCustomPropertyClass.IsCustomPropertyToken(core))
+                    if (StyleCustomPropertyClass.IsBound(core))
                     {
                         // A reader takes the layer the literal base utilities share, where its rule place ranks it
                         // against them (StyleCustomProperties.Settle); a declaration ranks only against declarations,
@@ -3363,7 +3459,7 @@ namespace Velvet
                     && !StyleSupportsVariantClass.IsSupports(payload))
                 {
                     (payloads ??= new List<string>()).Add(payload ?? string.Empty);
-                    (positions ??= new List<int>()).Add(StyleRuleOrder.OrdinalOf(classNames, i));
+                    (positions ??= new List<int>()).Add(StyleRuleOrder.DeclarationOf(classNames, i));
                 }
             }
 
@@ -3452,7 +3548,7 @@ namespace Velvet
                         && !StyleSupportsVariantClass.IsSupports(payload))
                     {
                         (rules ??= new List<HasClassRule>())
-                            .Add(new HasClassRule(className!, new[] { payload }, new[] { StyleRuleOrder.OrdinalOf(classNames, i) }));
+                            .Add(new HasClassRule(className!, new[] { payload }, new[] { StyleRuleOrder.DeclarationOf(classNames, i) }));
                     }
                 }
             }
@@ -3820,7 +3916,7 @@ namespace Velvet
                         if (payload == null) continue;
                         (rules ??= new List<(StyleAttributeNamespace, string, string?, string[], int[])>())
                             .Add((ns, key ?? string.Empty, value, new[] { payload },
-                                new[] { StyleRuleOrder.OrdinalOf(classNames, i) }));
+                                new[] { StyleRuleOrder.DeclarationOf(classNames, i) }));
                     }
                 }
             }
@@ -3940,7 +4036,7 @@ namespace Velvet
                         && !StyleSupportsVariantClass.IsSupports(payload))
                     {
                         (rules ??= new List<(string[], int[])>())
-                            .Add((new string[] { payload ?? string.Empty }, new[] { StyleRuleOrder.OrdinalOf(classNames, i) }));
+                            .Add((new string[] { payload ?? string.Empty }, new[] { StyleRuleOrder.DeclarationOf(classNames, i) }));
                     }
                 }
             }
@@ -3987,7 +4083,7 @@ namespace Velvet
                     {
                         (rules ??= new List<(StyleStructuralKind Kind, int N, string[] Payloads,
                                 int[] Declarations, long Priority)>())
-                            .Add((kind, n, new string[] { payload ?? string.Empty }, new[] { StyleRuleOrder.OrdinalOf(classNames, i) },
+                            .Add((kind, n, new string[] { payload ?? string.Empty }, new[] { StyleRuleOrder.DeclarationOf(classNames, i) },
                                 StyleStructuralVariantClass.PriorityOf(cls, kind)));
                     }
                 }
@@ -4299,7 +4395,15 @@ namespace Velvet
                 // No pass boundary follows a variant toggle, so the inheritors it queued are settled here.
                 _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor);
             }
-            ApplyResolvedLayoutManipulators(element, resolved);
+            // As ApplyPointerEventsOfList.
+            if (_ctx.VirtualListControllers.ContainsKey(element))
+            {
+                ApplyPointerEvents(element, resolved);
+            }
+            else
+            {
+                ApplyResolvedLayoutManipulators(element, resolved);
+            }
             if (reconciled != null)
             {
                 StyleTextEffectResolver.Apply(_ctx, element, resolved);
@@ -4323,16 +4427,20 @@ namespace Velvet
         // did not change leaves an equivalent array already recorded.
         private void RecordVariantGateSource(VisualElement element, string[] classNames)
         {
+            using var themeScope = StyleThemeTokens.Use(_ctx);
             if (_ctx.VariantGateClasses.TryGetValue(element, out var state))
             {
                 state.Reconciled = classNames;
+                state.ReadReplaced(classNames);
                 return;
             }
             // A child of a [&>*]: container declares nothing itself, yet the container's payload reaches it, so
             // the array is put aside for the re-sync that payload raises.
             if (_ctx.ChildVariantHostDepth > 0 || StyleVariantPayload.DeclaresGatePayload(classNames))
             {
-                _ctx.VariantGateClasses[element] = new VariantGateState { Reconciled = classNames };
+                state = new VariantGateState { Reconciled = classNames };
+                state.ReadReplaced(classNames);
+                _ctx.VariantGateClasses[element] = state;
             }
         }
 
@@ -4428,6 +4536,11 @@ namespace Velvet
                 return newClassNames;
             }
 
+            // An array the record has not seen: ExpectGatePayload's state is made with none.
+            if (!ReferenceEquals(state.Reconciled, newClassNames))
+            {
+                RecordVariantGateSource(element, newClassNames);
+            }
             // An element that DECLARES a gated payload but has none applied right now reads its reconciled
             // array unchanged — there is no token to append — so the common `hover:shadow-lg` element pays
             // the composition only while it is actually hovered, and a dictionary probe the rest of the time.
@@ -4483,12 +4596,12 @@ namespace Velvet
         // matches the cached one builds no array. This runs on every patch of every element a variant has a gate
         // token applied to.
         //
-        // A token a play withheld (VariantGateState.Withheld) is left out of the head.
+        // A token a play withheld or the theme replaced (VariantGateState.LeftOut) is left out of the head.
         private static string[] ComposeVariantClasses(VisualElement element, string[] classNames, VariantGateState state,
             string[]? reuse)
         {
             var tokens = state.Tokens;
-            var withheld = state.Withheld;
+            var withheld = state.LeftOut;
             if (tokens.Count == 0 && withheld.Count == 0)
             {
                 return classNames;
@@ -4732,6 +4845,11 @@ namespace Velvet
             Configure<GridOp, StyleGridManipulator>(element, hasGrid,
                 new GridOp(new GridSpec(columns, columnGap, rowGap, space, columnMeasured, rowMeasured)));
         }
+
+        // The one layout gate a V.VirtualList's ScrollView takes: its children are its spacer and its row container, which
+        // no gap, grid or divider is for.
+        internal void ApplyPointerEventsOfList(VisualElement scrollView, string[] classNames)
+            => ApplyPointerEvents(scrollView, ResolveGateClasses(scrollView, classNames));
 
         // A scope whose mode moved, or that came or went, can change what an enclosing scope's walk reaches, so
         // every scope is walked again rather than this one alone.

@@ -60,6 +60,11 @@ namespace Velvet
                     && (IsArbitraryProperty(core, out _, out _) || Consumer(core) != null))
                 || StyleThemeClass.Normalize(core) != null || StyleThemeClass.IsClearedBundled(core));
 
+        // Whether StyleCustomProperties binds something for core: a token it owns, or a class a theme variable gives a
+        // utility beside its own rule (StyleThemeClass.General), which stays on the class list.
+        public static bool IsBound(string core)
+            => !string.IsNullOrEmpty(core) && (IsCustomPropertyToken(core) || StyleThemeClass.General(core) != null);
+
         // Whether core, with its important bang removed, is a token Consumer reads. A reader names its custom property as
         // `var(` or as the parenthesised shorthand's `--`, so a token holding neither is none and costs no normalizing.
         internal static bool IsConsumer(string core)

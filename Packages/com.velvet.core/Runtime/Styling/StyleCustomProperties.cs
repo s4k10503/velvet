@@ -110,6 +110,8 @@ namespace Velvet
             public bool Resolved;
             public string[]? Applied;
             public bool Unset;
+            // The longhands the stylesheet classes emitted after the utility write, which it leaves to them.
+            public StyleLonghandSet Covered;
             // The parent's value an inherited unset writes, once the element's own stylesheets are seen to give it
             // another (TrackInherited); null while no inline value stands for it.
             public ArbitraryStyle? Inherited;
@@ -165,7 +167,7 @@ namespace Velvet
             public bool Placed => Applied != null && OnBaseLayer && ((Priority & StyleLayerPriority.Important) == 0 || KeepsBang);
         }
 
-        // Applies (on) or withdraws one token StyleCustomPropertyClass.IsCustomPropertyToken accepts, at the
+        // Applies (on) or withdraws one token StyleCustomPropertyClass.IsBound accepts, at the
         // priority and rule place a payload carries (StyleVariantPayload.Apply). order is the token's place among
         // the element's rules, for a token on the base layer.
         public static void Toggle(VisualElement target, string core, bool on, long priority, int declaration,
@@ -194,27 +196,18 @@ namespace Velvet
                 Unbind(target, core, priority, declaration);
                 return;
             }
-            if (StyleCustomPropertyClass.Consumer(core) is not { } utility)
-            {
-                return;
-            }
             // MUTANT_SURVIVES(equivalent, boundary): themed gates only a shadow utility. A core opening with `[` is an arbitrary property, whose utility no entry of s_propertyUtilities writes as a shadow; one opening with `(` is never bound, as WithShorthandsExpanded refuses a parenthesis at index 0.
             var themed = core.IndexOf('[') < 0 && core.IndexOf('(') < 0;
             if (StyleThemeClass.General(core) is { } general)
             {
-                Bind(target, new Consumer(general, priority, GeneralDeclaration(target, declaration, context), order,
+                Bind(target, new Consumer(general, priority, StyleRuleOrder.GeneralPlaceIn(declaration), order,
                     context, themed) { Token = core, General = true, TokenDeclaration = declaration });
             }
-            Bind(target, new Consumer(utility, priority, declaration, order, context, themed: themed) { Token = core });
+            if (StyleCustomPropertyClass.Consumer(core) is { } utility)
+            {
+                Bind(target, new Consumer(utility, priority, declaration, order, context, themed: themed) { Token = core });
+            }
         }
-
-        // The rule place of the second utility of a variant's theme class, read off target's own class list, which a
-        // payload another element's class put here ([&>*]:) is looked up in too.
-        private static int GeneralDeclaration(VisualElement target, int declaration, ReconcilerContext? context)
-            => declaration != StyleVariantPayload.NoDeclaration && context != null
-                && context.VariantGateClasses.TryGetValue(target, out var source) && source.Reconciled is { } classes
-                ? StyleRuleOrder.GeneralOrdinalOf(classes, declaration)
-                : declaration;
 
         // The consumer's place among the element's rules: Order, or for a second utility its own place in the class
         // list Order was read from.
@@ -370,22 +363,8 @@ namespace Velvet
                 return;
             }
             var entries = consumers.Entries;
-            var at = entries.FindLastIndex(consumer => consumer.Token == token && !consumer.General
-                && consumer.Priority == priority && consumer.TokenDeclaration == declaration);
-            if (at < 0)
-            {
-                return;
-            }
-            var leaving = entries[at];
-            // Toggle binds a token's second utility right before its first.
-            var second = at > 0 && entries[at - 1].General ? entries[at - 1] : null;
-            entries.Remove(leaving);
-            Withdraw(target, leaving);
-            if (second != null)
-            {
-                entries.Remove(second);
-                Withdraw(target, second);
-            }
+            UnbindOne(target, entries, token, priority, declaration, general: false);
+            UnbindOne(target, entries, token, priority, declaration, general: true);
             if (entries.Count == 0)
             {
                 if (consumers.Poll != null)
@@ -394,6 +373,20 @@ namespace Velvet
                 }
                 s_consumers.Remove(target);
             }
+        }
+
+        private static void UnbindOne(VisualElement target, List<Consumer> entries, string token, long priority, int declaration,
+            bool general)
+        {
+            var at = entries.FindLastIndex(consumer => consumer.Token == token && consumer.General == general
+                && consumer.Priority == priority && consumer.TokenDeclaration == declaration);
+            if (at < 0)
+            {
+                return;
+            }
+            var leaving = entries[at];
+            entries.RemoveAt(at);
+            Withdraw(target, leaving);
         }
 
         // Attaching to a panel is when the element first has the ancestors its declarations come from. A
@@ -599,7 +592,7 @@ namespace Velvet
             if (consumer.Property is { } property)
             {
                 unset = payloads == null || !AllWrite(payloads, consumer.Sides == null || split!.Length == 1 ? property : null);
-                payloads = unset ? null : payloads;
+                payloads = LeftByClasses(target, consumer, property, payloads, ref unset);
             }
             else if (payloads == null)
             {
@@ -906,6 +899,54 @@ namespace Velvet
             return kept.ToArray();
         }
 
+        // What consumer, writing property, applies once the stylesheet classes Tailwind emits after it have theirs: null
+        // for the unset value.
+        private static string[]? LeftByClasses(VisualElement target, Consumer consumer, ArbitraryProperty property,
+            string[]? payloads, ref bool unset)
+        {
+            var covered = consumer.Covered = LaterClassLonghands(target, consumer);
+            var written = StyleArbitraryLonghands.Of(property);
+            if (!written.IsEmpty && covered.Union(written) == covered)
+            {
+                unset = false;
+                return Array.Empty<string>();
+            }
+            if (unset || covered.IsEmpty)
+            {
+                return unset ? null : payloads;
+            }
+            var left = new List<string>(payloads!.Length);
+            foreach (var payload in payloads)
+            {
+                left.AddRange(StyleInlineSheetOrder.LeftOf(payload, covered));
+            }
+            return left.ToArray();
+        }
+
+        // What the stylesheet classes of target's list that Tailwind ranks above consumer write: an inline value would
+        // outrank them wherever they stand.
+        private static StyleLonghandSet LaterClassLonghands(VisualElement target, Consumer consumer)
+        {
+            var later = StyleLonghandSet.Empty;
+            if (!consumer.OnBaseLayer || !s_classes.TryGetValue(target, out var classes))
+            {
+                return later;
+            }
+            var own = OrderOf(target, consumer);
+            var ownImportant = (consumer.Priority & StyleLayerPriority.Important) != 0;
+            for (var i = 0; i < classes.Length; i++)
+            {
+                var core = StyleArbitraryValueResolver.StripImportant(classes[i], out var important);
+                if (StyleUtilityProperties.TryGet(core, out var rule) && rule.Gate == StyleUtilityGate.None
+                    && (important == ownImportant ? StyleRuleOrder.OrdinalOf(classes, i) > own : important)
+                    && !StyleThemeClass.OwnsPlainToken(core))
+                {
+                    later = later.Union(rule.Properties);
+                }
+            }
+            return later;
+        }
+
         private static StyleLonghandSet LaterLonghands(VisualElement target, Consumer consumer)
         {
             var later = StyleLonghandSet.Empty;
@@ -941,8 +982,8 @@ namespace Velvet
             return later;
         }
 
-        // Resolves element's split shorthands again once a reconcile has applied its class list, which may have
-        // added a utility Tailwind emits after one of them (Outranked).
+        // Resolves again, once a reconcile has applied element's class list, the consumers a class Tailwind emits after
+        // them can take part of a value from: the split shorthands (Outranked), and one whose later classes moved.
         public static void RerankSplit(VisualElement element)
         {
             if (!s_consumers.TryGetValue(element, out var consumers))
@@ -951,7 +992,9 @@ namespace Velvet
             }
             foreach (var consumer in consumers.Entries.ToArray())
             {
-                if (consumer.Sides != null && consumer.OnBaseLayer)
+                using var themeScope = StyleThemeTokens.Use(consumer.Context, element);
+                if (consumer.OnBaseLayer && (consumer.Sides != null
+                    || (consumer.Property != null && LaterClassLonghands(element, consumer) != consumer.Covered)))
                 {
                     consumer.Resolved = false;
                     Reresolve(element, consumer);

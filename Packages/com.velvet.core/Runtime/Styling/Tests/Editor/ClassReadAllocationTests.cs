@@ -70,56 +70,59 @@ namespace Velvet.Tests
             Assert.That(blocks, Is.GreaterThan(0));
         }
 
+        // GREEN_ON_BASE(characterization): the base reads the shape without a copy too.
         [Test]
-        public void Given_ADashedClassNoThemeFamilyOpens_When_AskedWhetherItMayBecomeAThemeClass_Then_NothingIsAllocated()
+        public void Given_ADashedClassNoThemeFamilyOpens_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated()
         {
             // Act
-            var blocks = WarmBlocks(() => StyleThemeClass.MayBecomeThemeClass("flex-row"));
+            var blocks = WarmBlocks(() => StyleThemeClass.MayBeFamilyShapedAsWritten("flex-row"));
 
             // Assert
             Assert.That(blocks, Is.Zero);
         }
 
+        // GREEN_ON_BASE(characterization): the base reads the shape without a copy too.
         [Test]
-        public void Given_ANegativeThemeFamilyClass_When_AskedWhetherItMayBecomeAThemeClass_Then_NothingIsAllocated()
+        public void Given_ANegativeThemeFamilyClass_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated()
         {
             // Act
-            var blocks = WarmBlocks(() => StyleThemeClass.MayBecomeThemeClass("-mt-2"));
+            var blocks = WarmBlocks(() => StyleThemeClass.MayBeFamilyShapedAsWritten("-mt-2"));
 
             // Assert
             Assert.That(blocks, Is.Zero);
         }
 
-        // GREEN_ON_BASE(characterization): the base turns a bracketed class away before it reads anything else, and allocates nothing there.
+        // GREEN_ON_BASE(characterization): the base reads the shape without a copy too.
         [Test]
-        public void Given_AnArbitraryVariantOverAThemeFamilyClass_When_AskedWhetherItMayBecomeAThemeClass_Then_NothingIsAllocated()
+        public void Given_AnArbitraryVariantOverAThemeFamilyClass_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated()
         {
             // Act
-            var blocks = WarmBlocks(() => StyleThemeClass.MayBecomeThemeClass("[&>*]:mt-2"));
+            var blocks = WarmBlocks(() => StyleThemeClass.MayBeFamilyShapedAsWritten("[&>*]:mt-2"));
 
             // Assert
             Assert.That(blocks, Is.Zero);
         }
 
+        // GREEN_ON_BASE(characterization): the base reads the shape without a copy too.
         [Test]
-        public void Given_AVariantOverAClassNoThemeFamilyOpens_When_AskedWhetherItMayBecomeAThemeClass_Then_NothingIsAllocated()
+        public void Given_AVariantOverAClassNoThemeFamilyOpens_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated()
         {
             // Act
-            var blocks = WarmBlocks(() => StyleThemeClass.MayBecomeThemeClass("hover:flex-row"));
+            var blocks = WarmBlocks(() => StyleThemeClass.MayBeFamilyShapedAsWritten("hover:flex-row"));
 
             // Assert
             Assert.That(blocks, Is.Zero);
         }
 
-        // The utility after the variant is looked up by name, which takes it as a string once.
+        // GREEN_ON_BASE(characterization): the base reads the shape without a copy too.
         [Test]
-        public void Given_AVariantOverAThemeFamilyClass_When_AskedWhetherItMayBecomeAThemeClass_Then_OneBlockIsAllocated()
+        public void Given_AVariantOverAThemeFamilyClass_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated()
         {
             // Act
-            var blocks = WarmBlocks(() => StyleThemeClass.MayBecomeThemeClass("hover:text-red-500"));
+            var blocks = WarmBlocks(() => StyleThemeClass.MayBeFamilyShapedAsWritten("hover:text-red-500"));
 
             // Assert
-            Assert.That(blocks, Is.EqualTo(1));
+            Assert.That(blocks, Is.Zero);
         }
 
         [Test]

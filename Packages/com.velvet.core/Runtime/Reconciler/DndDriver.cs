@@ -36,7 +36,7 @@ namespace Velvet
         public DndDraggableBinding(DraggableSettings settings)
         {
             Settings = settings;
-            DraggingClasses = V.ParseClassNames(settings.WhileDraggingClass);
+            DraggingClasses = V.NodeClassNames(settings.WhileDraggingClass);
         }
     }
 
@@ -54,14 +54,14 @@ namespace Velvet
         {
             Settings = settings;
             Order = order;
-            OverClasses = V.ParseClassNames(settings.WhileOverClass);
-            ActiveClasses = V.ParseClassNames(settings.WhileDragActiveClass);
+            OverClasses = V.NodeClassNames(settings.WhileOverClass);
+            ActiveClasses = V.NodeClassNames(settings.WhileDragActiveClass);
         }
 
         public void Reparse()
         {
-            OverClasses = V.ParseClassNames(Settings.WhileOverClass);
-            ActiveClasses = V.ParseClassNames(Settings.WhileDragActiveClass);
+            OverClasses = V.NodeClassNames(Settings.WhileOverClass);
+            ActiveClasses = V.NodeClassNames(Settings.WhileDragActiveClass);
         }
     }
 
@@ -128,7 +128,7 @@ namespace Velvet
             binding.Settings = settings;
             if (!string.Equals(oldClass, settings.WhileDraggingClass, System.StringComparison.Ordinal))
             {
-                binding.DraggingClasses = V.ParseClassNames(settings.WhileDraggingClass);
+                binding.DraggingClasses = V.NodeClassNames(settings.WhileDraggingClass);
             }
             // Disabling the active source mid-drag cancels its session; the Update runs mid-flush, so the
             // teardown-flavored path (deferred user callback) is the safe one.

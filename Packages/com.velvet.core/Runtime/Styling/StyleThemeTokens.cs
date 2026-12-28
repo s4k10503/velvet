@@ -31,12 +31,17 @@ namespace Velvet
             public readonly HashSet<string> Bundled = new(StringComparer.Ordinal);
             // Namespaces a project sheet sets to initial (`--color-*: initial`, as "color-"; `--*: initial` as "all-").
             public readonly HashSet<string> Cleared = new(StringComparer.Ordinal);
-            // The classes StyleThemeClass has read against these names, dropped with them.
-            public readonly Dictionary<string, (string? Utility, string? General)> Classes = new(StringComparer.Ordinal);
+            // The classes StyleThemeClass has read against these names.
+            public readonly Dictionary<string, (string? Utility, string? General)> ReadClasses = new(StringComparer.Ordinal);
             public int Signature = int.MinValue;
-            // Moves whenever a rebuild finds the sheets changed.
-            public int Version;
-            public bool Polling;
+            // The sheets read, each with its content hash then.
+            public readonly List<(StyleSheet Sheet, int ContentHash)> SheetsRead = new();
+            // Whether the project declares a variable or clears a namespace that can change what a class means.
+            public bool DecidesClasses;
+            // The class lists Decide settled here, each going with the array it was asked for.
+            public readonly ConditionalWeakTable<string[], string[]> Decided = new();
+            // The field class lists StyleInputBoxSurface.RouteThemed routed here.
+            public readonly ConditionalWeakTable<string[], string[]> Routed = new();
             public IVisualElementScheduledItem? PollItem;
 
             // The last value a project sheet declares for each --breakpoint-*, --container-* and --animate-* name,
@@ -108,9 +113,24 @@ namespace Velvet
             // Whether name in the namespace (such as "color-") is a token of the bundled sheets that its namespace's
             // initial removes: not one the project declares itself.
             public bool ClearsBundled(string ns, string name)
-                => ClearsNamespace(ns) && !Project.Contains("--" + ns + name)
+                => ClearsNamespace(ns) && !Project.Contains("--" + ns + name) && !StyleThemeClass.IsStaticName(ns, name)
                     && (Bundled.Contains("--" + ns + name) || (ns == "color-" && name is "white" or "black")
                         || StyleThemeClass.IsBuiltInName(ns, name));
+        }
+
+        // A class list as its node holds it, the list the scope decided it to, which is the one written, and that scope.
+        internal readonly struct ThemedClassList
+        {
+            public readonly string[] Declared;
+            public readonly string[] Written;
+            public readonly Scope Scope;
+
+            public ThemedClassList(string[] declared, string[] written, Scope scope)
+            {
+                Declared = declared;
+                Written = written;
+                Scope = scope;
+            }
         }
 
         private sealed class Read
@@ -124,7 +144,6 @@ namespace Velvet
         }
 
         private static readonly ConditionalWeakTable<StyleSheet, Read> s_reads = new();
-        private static readonly ConditionalWeakTable<ReconcilerContext, Scope> s_scopes = new();
         private static Scope? s_current;
         private static VisualElement? s_element;
 
@@ -132,7 +151,7 @@ namespace Velvet
         // element's custom styles resolving (a theme class toggled above it changes what it reads).
         internal static bool ReadsValues(ReconcilerContext ctx)
         {
-            if (!s_scopes.TryGetValue(ctx, out var scope))
+            if (ctx.ThemeScope is not { } scope)
             {
                 return false;
             }
@@ -255,92 +274,60 @@ namespace Velvet
 
         private const long PollMs = 100;
 
-        private sealed class Themed
-        {
-            public readonly List<WeakReference<VisualElement>> Elements = new();
-            public readonly ConditionalWeakTable<VisualElement, string[]> Classes = new();
-            public int PruneAt = 64;
-            public readonly ConditionalWeakTable<VisualElement, object> Listed = new();
-        }
-
-        private static readonly ConditionalWeakTable<ReconcilerContext, Themed> s_themed = new();
-
-        // The context an element is tracked under, so its record goes with the element (Untrack).
-        private static readonly ConditionalWeakTable<VisualElement, ReconcilerContext> s_trackedBy = new();
-
-        // Remembers an element whose class list holds a class a theme variable could make, so it is configured again
-        // when the sheets change what the variables declare.
-        internal static void Track(ReconcilerContext ctx, VisualElement element, string[] classNames)
-        {
-            var themed = s_themed.GetValue(ctx, static _ => new Themed());
-            if (!themed.Listed.TryGetValue(element, out _))
-            {
-                if (themed.Elements.Count >= themed.PruneAt)
-                {
-                    themed.Elements.RemoveAll(static reference => !reference.TryGetTarget(out _));
-                    themed.PruneAt = Math.Max(64, themed.Elements.Count * 2);
-                }
-                themed.Elements.Add(new WeakReference<VisualElement>(element));
-                themed.Listed.Add(element, element);
-            }
-            themed.Classes.Remove(element);
-            themed.Classes.Add(element, classNames);
-            s_trackedBy.Remove(element);
-            s_trackedBy.Add(element, ctx);
-        }
-
-        // Forgets the class list remembered for element, for an element whose list no longer names a class a theme
-        // variable could make and for one cleaned up or returned to a pool.
-        internal static void Untrack(VisualElement element)
-        {
-            if (s_trackedBy.TryGetValue(element, out var ctx))
-            {
-                s_trackedBy.Remove(element);
-                if (s_themed.TryGetValue(ctx, out var themed))
-                {
-                    themed.Classes.Remove(element);
-                }
-            }
-        }
-
-        // Ends what a mount holds here: its poll, its scope and the class lists it remembered.
+        // Ends what a mount holds here: its poll and its scope.
         internal static void Release(ReconcilerContext? ctx)
         {
             if (ctx == null)
             {
                 return;
             }
-            if (s_scopes.TryGetValue(ctx, out var scope))
-            {
-                scope.PollItem?.Pause();
-                s_scopes.Remove(ctx);
-            }
-            s_themed.Remove(ctx);
+            ctx.ThemeScope?.PollItem?.Pause();
+            ctx.ThemeScope = null;
             if (ctx.ThemeRoot != null && s_mounts.TryGetValue(ctx.ThemeRoot, out var registered) && ReferenceEquals(registered, ctx))
             {
                 s_mounts.Remove(ctx.ThemeRoot);
             }
         }
 
-        private static void Reapply(ReconcilerContext ctx)
+        // Brings every element whose classes a theme variable can reach to the sheets ctx reads now.
+        private static void Reread(ReconcilerContext ctx, Scope before)
         {
-            if (!s_themed.TryGetValue(ctx, out var themed))
-            {
-                return;
-            }
             var patcher = new FiberNodePatcher(ctx);
-            themed.Elements.RemoveAll(static reference => !reference.TryGetTarget(out _));
-            foreach (var reference in themed.Elements.ToArray())
+            var elements = new VisualElement[ctx.ThemedClasses.Count];
+            ctx.ThemedClasses.Keys.CopyTo(elements, 0);
+            foreach (var element in elements)
             {
-                if (reference.TryGetTarget(out var element) && themed.Classes.TryGetValue(element, out var classes))
-                {
-                    using (Use(ctx, element))
-                    {
-                        patcher.ReleaseCustomPropertyTokens(element);
-                        patcher.ApplyVariantManipulators(element, classes);
-                    }
-                }
+                patcher.FollowTheme(element);
             }
+            if (before.DecidesClasses || ctx.ThemeScope?.DecidesClasses == true)
+            {
+                patcher.Appliers.FollowThemeOfGestures(before);
+                ctx.ActiveDrag?.FollowTheme(before);
+            }
+        }
+
+        // The class list the scope in progress gives a parsed one: classNames itself where the project's theme leaves its
+        // decision as the parse made it, else one array per scope for as long as classNames is held, which Decide gives
+        // back unchanged. The class diff and the memoization read that identity.
+        internal static string[] Decide(string[] classNames)
+        {
+            if (s_current is not { DecidesClasses: true } scope || classNames == null)
+            {
+                return classNames!;
+            }
+            if (!scope.Decided.TryGetValue(classNames, out var decided))
+            {
+                decided = StyleClassOrigin.DecideAgain(classNames);
+                scope.Decided.Add(classNames, decided);
+            }
+            return decided;
+        }
+
+        // Decide for a caller that may run outside a pass of ctx.
+        internal static string[] Decide(ReconcilerContext ctx, string[] classNames)
+        {
+            using var scope = Use(ctx);
+            return Decide(classNames);
         }
 
         // The mount each element a mount was made on belongs to, so a reader holding only an element finds its scope.
@@ -368,6 +355,17 @@ namespace Velvet
         // The scope the reading in progress asks, null outside a pass of a mount and outside Use.
         internal static Scope? Current => s_current;
 
+        // The element the reading in progress holds, null where it holds none.
+        internal static VisualElement? Element => s_element;
+
+        // Makes no scope the one asked until the returned handle is disposed, for a reading every mount shares.
+        internal static Restore UseNone()
+        {
+            var restore = new Restore(s_current, s_element);
+            (s_current, s_element) = (null, null);
+            return restore;
+        }
+
         // Makes ctx's scope the one asked until the returned handle is disposed. A reader that runs outside a render
         // pass (a variant turning on, a custom property resolving again) sets it for itself, with the names the last
         // pass read.
@@ -382,6 +380,61 @@ namespace Velvet
             return restore;
         }
 
+        // Makes an earlier scope of ctx the one its readers ask about element, to take off what was written under it. The
+        // handle gives ctx back the scope it has now.
+        internal static AsOf Under(Scope earlier, ReconcilerContext ctx, VisualElement element)
+        {
+            var now = ctx.ThemeScope;
+            ctx.ThemeScope = earlier;
+            return new AsOf(ctx, now, Use(ctx, element));
+        }
+
+        internal readonly struct AsOf : IDisposable
+        {
+            private readonly ReconcilerContext _ctx;
+            private readonly Scope? _now;
+            private readonly Restore _reading;
+
+            public AsOf(ReconcilerContext ctx, Scope? now, Restore reading)
+            {
+                _ctx = ctx;
+                _now = now;
+                _reading = reading;
+            }
+
+            public void Dispose()
+            {
+                _reading.Dispose();
+                _ctx.ThemeScope = _now;
+            }
+        }
+
+        // Takes a payload of element off under the scope it was put on under, and puts it on under the one ctx has now.
+        // toggle does either. The passes a gate token asks for (ReconcilerContext.VariantGatedReSync) wait for the end:
+        // run while the earlier scope is asked, they would write what the element's other classes meant in it.
+        internal static void Swap(Scope before, ReconcilerContext ctx, VisualElement element, Action<bool> toggle)
+        {
+            var reSync = ctx.VariantGatedReSync;
+            var asked = new HashSet<VisualElement>();
+            ctx.VariantGatedReSync = waiting => asked.Add(waiting);
+            try
+            {
+                using (Under(before, ctx, element))
+                {
+                    toggle(false);
+                }
+                toggle(true);
+            }
+            finally
+            {
+                ctx.VariantGatedReSync = reSync;
+            }
+            foreach (var waiting in asked)
+            {
+                reSync?.Invoke(waiting);
+            }
+        }
+
         // As Use, reading the sheets again first: a pass of the mount does, so a sheet attached since the last one
         // declares its tokens to it.
         internal static Restore Pass(ReconcilerContext? ctx) => Enter(ctx, true);
@@ -393,7 +446,7 @@ namespace Velvet
             if (ctx != null)
             {
                 // A pass nested in a pass of the same mount reads what the outer one did.
-                var held = s_scopes.TryGetValue(ctx, out var known) ? known : null;
+                var held = ctx.ThemeScope;
                 s_current = held == null || (reread && !ReferenceEquals(held, restore.Scope)) ? Refresh(ctx) : held;
             }
             return restore;
@@ -421,69 +474,121 @@ namespace Velvet
 
         // Rebuilds ctx's names when a sheet at or above its theme root was attached, removed or edited since the last
         // reading, and returns the scope.
-        internal static Scope? Refresh(ReconcilerContext? ctx)
+        // stylesRan is false for a caller that can come between an edit and the style pass that follows it.
+        internal static Scope? Refresh(ReconcilerContext? ctx, bool stylesRan = false)
         {
             if (ctx?.ThemeRoot == null)
             {
                 return null;
             }
-            var scope = s_scopes.GetValue(ctx, static _ => new Scope());
-            if (!scope.Polling)
+            var signature = SignatureAbove(ctx.ThemeRoot);
+            var held = ctx.ThemeScope;
+            // While a pass records, the elements cannot be brought to a new scope, so the next reading finds the change.
+            if (held != null && (signature == held.Signature || ChildListWrites.IsRecording))
             {
-                scope.Polling = true;
-                var weak = new WeakReference<ReconcilerContext>(ctx);
-                scope.PollItem = ctx.ThemeRoot.schedule.Execute(() =>
+                return held;
+            }
+            // Until the style pass, the values an element holds are handles into the sheet as it was before the edit, so
+            // the poll takes the edit up after it. A theme root off its panel has neither.
+            if (held != null && !stylesRan && ctx.ThemeRoot.panel != null && HoldsAnEditedSheet(held))
+            {
+                return held;
+            }
+            return Rebuild(ctx, held, signature);
+        }
+
+        // Apart from Refresh, which every pass asks: the closure below is allocated where a method holding it starts.
+        private static Scope Rebuild(ReconcilerContext ctx, Scope? held, int signature)
+        {
+            var weak = new WeakReference<ReconcilerContext>(ctx);
+            RadiusWatchSheets.EnsureAbove(ctx.ThemeRoot);
+            // A scope is not written again once it is read, so an element's record of the one its classes were written
+            // under (ThemedClassList) still says what each of them meant.
+            var scope = new Scope
+            {
+                Signature = signature,
+                PollItem = held?.PollItem ?? ctx.ThemeRoot.schedule.Execute(() =>
                 {
                     if (weak.TryGetTarget(out var live))
                     {
-                        Refresh(live);
+                        RefreshAfterStyles(live);
                     }
-                }).Every(PollMs);
-            }
-            var signature = SignatureAbove(ctx.ThemeRoot);
-            if (signature != scope.Signature)
+                }).Every(PollMs),
+            };
+            for (var element = ctx.ThemeRoot; element != null; element = element.hierarchy.parent)
             {
-                RadiusWatchSheets.EnsureAbove(ctx.ThemeRoot);
-                var first = scope.Signature == int.MinValue;
-                scope.Signature = signature;
-                scope.Version++;
-                scope.Project.Clear();
-                scope.Bundled.Clear();
-                scope.Classes.Clear();
-                scope.Cleared.Clear();
-                scope.Values.Clear();
-                scope.LineHeightClasses.Clear();
-                scope.Counts.Clear();
-                scope.RootCounts.Clear();
-                for (var element = ctx.ThemeRoot; element != null; element = element.hierarchy.parent)
+                for (var i = 0; i < element.styleSheets.count; i++)
                 {
-                    for (var i = 0; i < element.styleSheets.count; i++)
+                    var sheet = element.styleSheets[i];
+                    if (sheet != null && !IsVelvetsOwn(sheet))
                     {
-                        Observe(scope, element.styleSheets[i], false);
+                        scope.SheetsRead.Add((sheet, sheet.contentHash));
                     }
+                    Observe(scope, sheet, false);
                 }
-                foreach (var name in scope.Values.Keys)
+            }
+            foreach (var name in scope.Values.Keys)
+            {
+                if (StyleNamedTextSize.LineHeightClassOf(name) is { } lineHeightClass)
                 {
-                    if (StyleNamedTextSize.LineHeightClassOf(name) is { } lineHeightClass)
-                    {
-                        scope.LineHeightClasses.Add(lineHeightClass);
-                    }
+                    scope.LineHeightClasses.Add(lineHeightClass);
                 }
-                if (!first)
-                {
-                    ScopeChanged?.Invoke(ctx);
-                    var weak = new WeakReference<ReconcilerContext>(ctx);
-                    ctx.ThemeRoot.schedule.Execute(() =>
-                    {
-                        if (weak.TryGetTarget(out var live))
-                        {
-                            Reapply(live);
-                        }
-                    });
-                }
+            }
+            scope.DecidesClasses = scope.Cleared.Count > 0;
+            foreach (var name in scope.Project)
+            {
+                scope.DecidesClasses |= StyleThemeClass.IsClassVariable(name.Substring(2));
+            }
+            ctx.ThemeScope = scope;
+            if (held != null)
+            {
+                ScopeChanged?.Invoke(ctx);
+                // Before anything else runs under the new scope: a render diffs each class list against the one it last
+                // wrote, and only the scope that one was written under knows what to take off.
+                Reread(ctx, held);
             }
             return scope;
         }
+
+        // Refreshes a tick after the sheets are found changed, once their style pass has run: until then an element still
+        // holds the values they gave it before.
+        private static void RefreshAfterStyles(ReconcilerContext ctx)
+        {
+            var found = SignatureAbove(ctx.ThemeRoot!);
+            if (ctx.ThemeScope == null || found == ctx.ThemeScope.Signature)
+            {
+                return;
+            }
+            ctx.ThemeRoot!.schedule.Execute(() =>
+            {
+                if (ctx.ThemeScope == null)
+                {
+                    return;
+                }
+                // Changed again since, so the style pass between was the earlier change's.
+                if (SignatureAbove(ctx.ThemeRoot!) != found)
+                {
+                    RefreshAfterStyles(ctx);
+                    return;
+                }
+                Refresh(ctx, stylesRan: true);
+            });
+        }
+
+        private static bool HoldsAnEditedSheet(Scope held)
+        {
+            foreach (var (sheet, contentHash) in held.SheetsRead)
+            {
+                if (sheet != null && sheet.contentHash != contentHash)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // A sheet Velvet attaches for its own reading, which declares nothing of the theme.
+        private static bool IsVelvetsOwn(StyleSheet sheet) => RadiusWatchSheets.IsWatch(sheet) || MarkerSheets.IsMarker(sheet);
 
         private static int SignatureAbove(VisualElement root)
         {
@@ -493,11 +598,7 @@ namespace Velvet
                 for (var i = 0; i < element.styleSheets.count; i++)
                 {
                     var sheet = element.styleSheets[i];
-                    if (sheet != null && RadiusWatchSheets.IsWatch(sheet))
-                    {
-                        continue;
-                    }
-                    if (MarkerSheets.IsMarker(sheet))
+                    if (sheet != null && IsVelvetsOwn(sheet))
                     {
                         continue;
                     }
@@ -564,6 +665,7 @@ namespace Velvet
                 && !name.StartsWith("--container-", StringComparison.Ordinal)
                 && !name.StartsWith("--animate-", StringComparison.Ordinal)
                 && !name.StartsWith("--ease-", StringComparison.Ordinal)
+                && !name.StartsWith("--leading-", StringComparison.Ordinal)
                 && name != "--spacing" && !name.StartsWith("--spacing-", StringComparison.Ordinal)
                 && !(name.StartsWith("--text-", StringComparison.Ordinal) && name.EndsWith("--line-height", StringComparison.Ordinal)))
             {
