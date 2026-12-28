@@ -20,22 +20,31 @@ namespace Velvet
     // (world-space, behind its placeholder) and the reconciler dispose sweep.
     internal sealed class PanelHostRecord
     {
-        public readonly UIDocument Document;
+        // What the host's portals render into, a child of the document's root. The document builds a new root where
+        // the engine drops the panel, and dies with its scene; this element is moved to the root that follows, so what
+        // stands in it stays mounted.
+        public readonly VisualElement Content = new() { name = "velvet-host-content", pickingMode = PickingMode.Ignore };
+
+        public PanelHostRecord() => Content.AddToClassList("unity-ui-document__root");
+
+        // Replaced where a scene unload killed the one before it.
+        public UIDocument Document = null!;
+
+        // The document root holding Content.
+        public VisualElement? Root;
         public float BaseOrder;
         public bool DeclaringResolved;
         public IPanel? DeclaringPanel;
 
-        // Lets go of the holds the host's root takes: on FiberCrossPanelEventDispatcher's listeners, which
-        // the event manager keeps for as long as its reconciler lives, and on DefaultFamilyRoots.
+        // Lets go of the hold Root takes on FiberCrossPanelEventDispatcher's listeners, which the event manager keeps
+        // for as long as its reconciler lives.
         public System.Action? ReleaseBridge;
+
+        // The holds Content takes.
+        public System.Action? ReleaseContent;
 
         public GameObject? Host => Document != null ? Document.gameObject : null;
         public PanelSettings? Settings => Document != null ? Document.panelSettings : null;
-
-        public PanelHostRecord(UIDocument document)
-        {
-            Document = document;
-        }
     }
 
     // Creates and destroys the framework-owned host panels behind V.Portal(layer:) and
@@ -81,56 +90,39 @@ namespace Velvet
             }
         }
 
-        // One screen-space host panel for a UILayer, sorted around the resolved base order.
-        public static PanelHostRecord CreateLayerHost(UILayer layer, IPanel? declaringPanel, ReconcilerContext ctx)
+        // One screen-space host panel for a UILayer, sorted around the resolved base order: the one the layer has, or
+        // a new one. A record whose GameObject a scene unload killed takes the new document, so the portals already in
+        // it stay mounted.
+        public static PanelHostRecord RaiseLayerHost(UILayer layer, IPanel? declaringPanel, ReconcilerContext ctx)
         {
-            // Ahead of the parts it is applied to: a layer naming no offset throws here, and the caller
-            // puts the record in ReconcilerContext.LayerHosts only once this returns.
+            // Ahead of the parts it is applied to: a layer naming no offset throws here, and the record
+            // goes into ReconcilerContext.LayerHosts only at the end.
             var offset = SortingOffset(layer);
+            if (!ctx.LayerHosts.TryGetValue(layer, out var record)) record = new PanelHostRecord();
             var (declaring, baseOrder) = ResolveDeclaring(declaringPanel, ctx);
-            var (record, settings) = CreateHostParts($"VelvetLayer-{layer}", declaring);
+            var settings = CreateHostParts(record, $"VelvetLayer-{layer}", declaring);
             if (declaring != null)
             {
                 CopyTargetTexture(declaring, settings);
             }
-            record.BaseOrder = baseOrder;
-            record.DeclaringResolved = declaring != null;
             settings.sortingOrder = baseOrder + offset;
-            AttachDocument(record.Document, settings);
-            record.DeclaringPanel = declaringPanel;
-            ApplyRootSetup(record, null, ctx);
-            PanelHostRootWatch.Watch(record, ctx);
-            return record;
-        }
-
-        // Stores a fresh host for layer in place of the record there, which a scene unload left holding a dead
-        // GameObject: the stale record is released first, so the bridge it holds on its root is let go.
-        public static PanelHostRecord ReplaceLayerHost(UILayer layer, IPanel? declaringPanel, ReconcilerContext ctx)
-        {
-            if (ctx.LayerHosts.TryGetValue(layer, out var stale))
-            {
-                Destroy(stale);
-            }
-            var record = CreateLayerHost(layer, declaringPanel, ctx);
+            Open(record, settings, declaringPanel, declaring != null, baseOrder, ctx);
             ctx.LayerHosts[layer] = record;
             return record;
         }
 
         // One world-space host panel for a V.WorldSpace instance: render mode WorldSpace, a fixed
         // virtual panel resolution, and the node's transform on the host GameObject (a root
-        // world-space document follows its GameObject transform).
-        public static PanelHostRecord CreateWorldSpaceHost(WorldSpaceNode node, IPanel? declaringPanel, ReconcilerContext ctx)
+        // world-space document follows its GameObject transform). record is a new one, or one whose GameObject a scene
+        // unload killed.
+        public static void RaiseWorldSpaceHost(
+            PanelHostRecord record, WorldSpaceNode node, IPanel? declaringPanel, ReconcilerContext ctx)
         {
             var (declaring, baseOrder) = ResolveDeclaring(declaringPanel, ctx);
-            var (record, settings) = CreateHostParts("VelvetWorldSpace", declaring);
-            record.BaseOrder = baseOrder;
-            record.DeclaringResolved = declaring != null;
+            var settings = CreateHostParts(record, "VelvetWorldSpace", declaring);
             settings.renderMode = PanelRenderMode.WorldSpace;
             record.Document.transform.SetPositionAndRotation(node.Position, node.Rotation);
-            AttachDocument(record.Document, settings);
-            record.DeclaringPanel = declaringPanel;
-            ApplyRootSetup(record, null, ctx);
-            PanelHostRootWatch.Watch(record, ctx);
+            Open(record, settings, declaringPanel, declaring != null, baseOrder, ctx);
             // The document derives its root sizing from (settings, size mode, size) but only
             // re-derives on a VALUE change, and the attach itself never re-runs it — so both size
             // settings are driven after the attach, with the mode round-tripped so the fixed
@@ -139,7 +131,30 @@ namespace Velvet
             record.Document.worldSpaceSizeMode = WorldSpaceSizeMode.Dynamic;
             record.Document.worldSpaceSize = node.PanelSize;
             record.Document.worldSpaceSizeMode = WorldSpaceSizeMode.Fixed;
-            return record;
+        }
+
+        private static void Open(PanelHostRecord record, PanelSettings settings, IPanel? declaringPanel,
+            bool declaringResolved, float baseOrder, ReconcilerContext ctx)
+        {
+            record.BaseOrder = baseOrder;
+            record.DeclaringResolved = declaringResolved;
+            AttachDocument(record.Document, settings);
+            record.DeclaringPanel = declaringPanel;
+            ApplyRootSetup(record, record.Root, ctx);
+            if (record.ReleaseContent == null)
+            {
+                record.ReleaseContent = DefaultFamilyRoots.Hold(record.Content).Dispose;
+                record.ReleaseContent += StyleTransitionBehavior.Hold(record.Content).Dispose;
+            }
+            PanelHostRootWatch.Watch(record, ctx);
+        }
+
+        // Moves the host onto the root its document has now, where that is another one than Root and is on a panel.
+        internal static void FollowRoot(PanelHostRecord record, ReconcilerContext ctx)
+        {
+            var root = record.Document != null ? record.Document.rootVisualElement : null;
+            if (root?.panel == null) return;
+            if (!ReferenceEquals(root, record.Root)) ApplyRootSetup(record, record.Root, ctx);
         }
 
         // What a host's root carries, applied to the first root and again to each root the document builds after it,
@@ -147,55 +162,27 @@ namespace Velvet
         internal static void ApplyRootSetup(PanelHostRecord record, VisualElement? previousRoot, ReconcilerContext ctx)
         {
             var root = record.Document.rootVisualElement;
+            record.Root = root;
             RecordDeclaringRoot(record, record.DeclaringPanel);
             record.ReleaseBridge?.Invoke();
             record.ReleaseBridge = FiberCrossPanelEventDispatcher.AttachBridge(root, ctx);
-            record.ReleaseBridge += DefaultFamilyRoots.Hold(root).Dispose;
-            record.ReleaseBridge += StyleTransitionBehavior.Hold(root).Dispose;
             FiberFocusNavigator.EnsureAttached(root, ctx);
             if (previousRoot != null)
             {
                 FiberFocusNavigator.RekeyChainedHost(previousRoot, root, ctx);
-                RenderPortalsInto(previousRoot, ctx);
             }
-        }
-
-        // The children of a layer or world-space portal into the replaced root stand on that dead root. Its declaring
-        // component renders again, as ReconcilerContext.OnPortalTargetRegistered asks for a registered element, and
-        // where the render returns the portal, the patch puts it onto the host's current root: PortalRetargetOwed
-        // keeps the identity skip off, and ChildrenPending makes the patch mount the children from nothing. A portal
-        // naming a registry id is left out.
-        private static void RenderPortalsInto(VisualElement previousRoot, ReconcilerContext ctx)
-        {
-            List<VisualElement>? placeholders = null;
-            foreach (var entry in ctx.PortalState.Stored)
-            {
-                if (ReferenceEquals(entry.Value.Target, previousRoot) && entry.Value.TargetId == null
-                    && entry.Value.DeclaringFiber != null)
-                {
-                    (placeholders ??= new List<VisualElement>()).Add(entry.Key);
-                }
-            }
-            if (placeholders == null)
-            {
-                return;
-            }
-            foreach (var placeholder in placeholders)
-            {
-                var info = ctx.PortalState.Stored[placeholder];
-                ctx.PortalState.Stored[placeholder] = info with { ChildrenPending = true };
-                info.DeclaringFiber!.PortalRetargetOwed = true;
-                info.DeclaringFiber.InvalidateMemoCache();
-                FiberWorkLoop.RequestRenderFromHook(info.DeclaringFiber);
-            }
+            VelvetStyleUtilities.PinBox(root);
+            // Last, since what the move attaches to the new panel reads what is set up above.
+            root.Add(record.Content);
         }
 
         // The host's breakpoints answer the declaring panel's width: StyleResponsiveScope owns why.
         private static void RecordDeclaringRoot(PanelHostRecord record, IPanel? declaringPanel)
         {
-            if (declaringPanel != null)
+            var panel = record.Root?.panel;
+            if (declaringPanel != null && panel != null)
             {
-                StyleResponsiveScope.RecordDeclaringRoot(record.Document.rootVisualElement.panel.visualTree, declaringPanel.visualTree);
+                StyleResponsiveScope.RecordDeclaringRoot(panel.visualTree, declaringPanel.visualTree);
             }
         }
 
@@ -209,6 +196,7 @@ namespace Velvet
         public static void SyncDeclaring(PanelHostRecord record, UILayer? layer, IPanel? declaringPanel, ReconcilerContext ctx)
         {
             record.DeclaringPanel = declaringPanel ?? record.DeclaringPanel;
+            FollowRoot(record, ctx);
             RecordDeclaringRoot(record, declaringPanel);
             var (declaring, baseOrder) = ResolveDeclaring(declaringPanel, ctx);
             var settings = record.Settings;
@@ -236,7 +224,7 @@ namespace Velvet
         // the declaring panel's base configuration. The settings are returned unattached — callers
         // finish configuring them first, then AttachDocument assigns them (the assignment is what
         // creates the backing panel, so it must see the final configuration).
-        private static (PanelHostRecord Record, PanelSettings Settings) CreateHostParts(string name, PanelSettings? declaring)
+        private static PanelSettings CreateHostParts(PanelHostRecord record, string name, PanelSettings? declaring)
         {
             var hostObject = new GameObject(name);
             VelvetObjectUtil.HideFrameworkSceneObject(hostObject);
@@ -253,7 +241,8 @@ namespace Velvet
                 // empty one — default styling, quiet creation.
                 settings.themeStyleSheet = SharedEmptyTheme;
             }
-            return (new PanelHostRecord(document), settings);
+            record.Document = document;
+            return settings;
         }
 
         // Assigning panelSettings is the attach: it inserts the document's root into the settings'
@@ -410,6 +399,8 @@ namespace Velvet
             // the same root holds.
             record.ReleaseBridge?.Invoke();
             record.ReleaseBridge = null;
+            record.ReleaseContent?.Invoke();
+            record.ReleaseContent = null;
             var settings = record.Settings;
             var host = record.Host;
             if (host != null)

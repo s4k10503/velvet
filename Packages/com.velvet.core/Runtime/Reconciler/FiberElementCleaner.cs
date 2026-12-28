@@ -656,8 +656,7 @@ namespace Velvet
             // host (removal from ChainedPlaceholders first, so the departing one cannot re-elect itself).
             if (_ctx.ChainedPlaceholders.Remove(element, out var chainedRecord))
             {
-                var chainedHostRoot = chainedRecord.Document != null ? chainedRecord.Document.rootVisualElement : null;
-                FiberFocusNavigator.ReleaseChainedOwnership(element, chainedHostRoot, _ctx);
+                FiberFocusNavigator.ReleaseChainedOwnership(element, chainedRecord.Root, _ctx);
             }
             if (_ctx.AppendedPlaceholders.Count > 0)
             {

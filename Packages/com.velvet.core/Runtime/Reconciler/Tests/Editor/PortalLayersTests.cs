@@ -177,7 +177,7 @@ namespace Velvet.Tests
                 Is.EqualTo((true, true)));
         }
 
-        // CreateLayerHost's ordering constraint, from the far side: a host whose record never reached
+        // RaiseLayerHost's ordering constraint, from the far side: a host whose record never reached
         // ReconcilerContext.LayerHosts is one no destroy sweep iterates to.
         // GREEN_ON_BASE(refactor): the host-parts accounting this case pins is the base's own. What changed
         // is the route to it: V.Portal now refuses the layer at construction, so the node is assembled directly.
@@ -651,8 +651,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base mounts a world-space host's children into the root its document built again.
-        // The retarget block of PatchWorldSpacePre does not redden it: a replaced root's Portal is patched with its children pending,
-        // so they mount afresh into the new root whether or not the block runs. TheChildLeavesTheOldRoot is the case that observes it.
+        // Drop `FollowRoot(record, ctx);` from PanelHostFactory.SyncDeclaring and the child stays in the old root.
         [Test]
         public void Given_AWorldSpaceHostWhoseDocumentBuiltANewRoot_When_Repatched_Then_TheChildStandsInTheNewRoot()
         {
@@ -672,7 +671,8 @@ namespace Velvet.Tests
             Assert.That(ReferenceEquals(oldRoot, newRoot) ? null : newRoot.Q<VisualElement>("ws1"), Is.Not.Null);
         }
 
-        // GREEN_ON_BASE(characterization): the base takes a world-space host's children out of the root its document replaced. Change `recorded.Target != null` to `== null`, or remove `_host.ReleasePortalRangeForRetarget(placeholder);`, in PatchWorldSpacePre and the child stays in the old root, which reddens it.
+        // GREEN_ON_BASE(characterization): the base takes a world-space host's children out of the root its document replaced.
+        // Drop `FollowRoot(record, ctx);` from PanelHostFactory.SyncDeclaring and the child stays there.
         [Test]
         public void Given_AWorldSpaceHostWhoseDocumentBuiltANewRoot_When_Repatched_Then_TheChildLeavesTheOldRoot()
         {
@@ -842,6 +842,123 @@ namespace Velvet.Tests
             var live = NewDocs();
             Assert.That((live.Count, live.Count == 1 ? live[0].rootVisualElement.Query<VisualElement>("layer-live").ToList().Count : -1),
                 Is.EqualTo((1, 1)));
+        }
+
+        #endregion
+
+        #region State across a host's replacement
+
+        private static StateUpdater<int> s_setCount;
+        private static StateUpdater<int> s_setOffset;
+        private static int s_counterMounts;
+
+        [Component]
+        private static VNode HostedCounter()
+        {
+            var (count, setCount) = Hooks.UseState(0);
+            s_setCount = setCount;
+            Hooks.UseEffect(() =>
+            {
+                s_counterMounts++;
+                return () => { };
+            }, System.Array.Empty<object>());
+            return V.Label(name: "counter", text: count.ToString());
+        }
+
+        [Component]
+        private static VNode CounterInAHost(bool worldSpace)
+        {
+            var (offset, setOffset) = Hooks.UseState(0);
+            s_setOffset = setOffset;
+            var children = new VNode[] { V.Component(HostedCounter, key: "counter"), V.Label(name: "offset", text: offset.ToString()) };
+            return V.Div(children: new VNode[]
+            {
+                worldSpace
+                    ? V.WorldSpace(new Vector3(offset, 0f, 0f), key: "host", children: children)
+                    : V.Portal(UILayer.Overlay, key: "host", children: children),
+            });
+        }
+
+        private UIDocument MountCounterAtOne(bool worldSpace)
+        {
+            s_counterMounts = 0;
+            MountAndLayout(V.Component(CounterInAHost, worldSpace, key: "root"));
+            s_setCount.Invoke(1);
+            FlushAndLayout();
+            return NewDocs()[0];
+        }
+
+        private static string TextIn(UIDocument document, string name)
+            => document.rootVisualElement?.Q<Label>(name)?.text;
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_AStatefulComponentInAHost_When_TheHostsDocumentBuildsANewRootAndTheHostIsPatched_Then_ItKeepsItsState(
+            bool worldSpace)
+        {
+            // Arrange
+            var document = MountCounterAtOne(worldSpace);
+            var oldRoot = document.rootVisualElement;
+
+            // Act
+            document.enabled = false;
+            document.enabled = true;
+            s_setOffset.Invoke(1);
+            FlushAndLayout();
+
+            // Assert — null where the document kept its root.
+            Assert.That(ReferenceEquals(oldRoot, document.rootVisualElement) ? null : TextIn(document, "counter"),
+                Is.EqualTo("1"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_AStatefulComponentInAHost_When_TheHostIsKilledExternallyAndPatched_Then_ItKeepsItsState(
+            bool worldSpace)
+        {
+            // Arrange — a scene unload can destroy the host GameObject while the owning fiber tree survives.
+            Object.DestroyImmediate(MountCounterAtOne(worldSpace).gameObject);
+
+            // Act
+            s_setOffset.Invoke(1);
+            FlushAndLayout();
+
+            // Assert
+            Assert.That(TextIn(NewDocs()[0], "counter"), Is.EqualTo("1"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_AHostWhoseDocumentIsDisabled_When_ItIsPatchedAndTheDocumentComesBack_Then_ItShowsThePatch(
+            bool worldSpace)
+        {
+            // Arrange — a disabled document has no root.
+            var document = MountCounterAtOne(worldSpace);
+            document.enabled = false;
+
+            // Act — the second patch is what follows the document to its new root, with no frame to do it here.
+            s_setOffset.Invoke(1);
+            FlushAndLayout();
+            document.enabled = true;
+            s_setOffset.Invoke(2);
+            FlushAndLayout();
+
+            // Assert
+            Assert.That(TextIn(document, "offset"), Is.EqualTo("2"));
+        }
+
+        [Test]
+        public void Given_AComponentInAHost_When_TheHostIsKilledExternallyAndPatched_Then_ItsMountEffectDoesNotRunAgain()
+        {
+            // Arrange
+            Object.DestroyImmediate(MountCounterAtOne(worldSpace: false).gameObject);
+
+            // Act
+            s_setOffset.Invoke(1);
+            FlushAndLayout();
+
+            // Assert
+            Assert.That(s_counterMounts, Is.EqualTo(1));
         }
 
         #endregion

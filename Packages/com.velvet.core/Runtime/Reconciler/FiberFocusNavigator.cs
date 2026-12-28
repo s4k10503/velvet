@@ -225,7 +225,7 @@ namespace Velvet
         internal static void ConfigurePortalFocusOrder(
             VisualElement placeholder, PanelHostRecord record, PanelFocusOrder order, ReconcilerContext ctx)
         {
-            var hostRoot = record.Document != null ? record.Document.rootVisualElement : null;
+            var hostRoot = record.Root;
             ReleaseAppended(placeholder, ctx);
             if (order == PanelFocusOrder.Chained && hostRoot != null)
             {
@@ -310,8 +310,7 @@ namespace Velvet
             ctx.ChainedHostRoots.Remove(hostRoot);
             foreach (var (candidate, record) in ctx.ChainedPlaceholders)
             {
-                var candidateRoot = record.Document != null ? record.Document.rootVisualElement : null;
-                if (ReferenceEquals(candidateRoot, hostRoot))
+                if (ReferenceEquals(record.Root, hostRoot))
                 {
                     ctx.ChainedHostRoots[hostRoot] = candidate;
                     return;

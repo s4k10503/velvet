@@ -233,11 +233,6 @@ namespace Velvet
 
         private bool _pendingWorkBelow;
 
-        // Set on a fiber that declares a Portal standing on a host root the engine replaced. While a Portal it declares
-        // has children pending, its reconciles patch every node that may hold a Portal, identical to the last render's
-        // or not (ChildReconciler.OwesPortalRetarget, which clears it once none has).
-        internal bool PortalRetargetOwed { get; set; }
-
         /// <summary>
         /// True while this fiber is a primary (hidden) child of a wrapper-less Suspense that is currently
         /// showing its fallback. Written by <c>GeneralPathReconciler.ExpandSuspenseInline</c> over the
