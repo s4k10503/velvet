@@ -1620,11 +1620,16 @@ namespace Velvet
         }
 
         // Records where a fiber's turn ends among the ops, behind everything its walk recorded, for a pass whose wave runs
-        // turn ends to run its insertion effects and layout cleanups at (FiberEffects.RunTurnEnd).
+        // turn ends to run its insertion effects and layout cleanups at (FiberEffects.RunTurnEnd). Where no pass is recording
+        // the walk's writes have been made, so its turn is now.
         internal static void RecordTurnEnd(ComponentFiber fiber)
         {
-            if (s_current is not { Recording: true, Applying: false } pass) return;
-            if (!FiberEffects.HasTurnEndWork(fiber)) return;
+            if (!FiberEffects.HasTurnEndWork(fiber) && !FiberEffects.HoldsACleanup(fiber.PendingEffects)) return;
+            if (s_current is not { Recording: true, Applying: false } pass)
+            {
+                FiberEffects.ReachTurn(fiber);
+                return;
+            }
             pass.Ops.Add(new ReconcilePass.Op { Fiber = fiber, Unit = pass.Around, Kind = ReconcilePass.OpKind.FiberEnd });
         }
 
@@ -1755,6 +1760,7 @@ namespace Velvet
             }
             if (op.Kind == ReconcilePass.OpKind.FiberEnd)
             {
+                FiberEffects.ReachTurn(op.Fiber!);
                 if (pass.RunsTurnEnds) FiberEffects.RunTurnEnd(op.Fiber!);
                 return;
             }

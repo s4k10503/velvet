@@ -15,8 +15,6 @@ namespace Velvet
 
         private FiberElementCleaner _cleaner = null!;
         private VisualElement? _container;
-        // The placeholder of the Portal whose children the reconcile that began the deletion is of, if it is one's.
-        private VisualElement? _portal;
         private int _slotStart;
         private OldSlotOccupants? _occupants;
         // Each with the component whose output held it (ChildListWrites.RemovalOwner).
@@ -73,7 +71,6 @@ namespace Velvet
             commit.Ctx = ctx;
             commit._cleaner = cleaner;
             commit._container = container;
-            commit._portal = ctx.CurrentPortalPlaceholder;
             commit._slotStart = slotStart;
             commit._occupants = occupants;
             commit._anchor = anchor;
@@ -592,7 +589,7 @@ namespace Velvet
         {
             if (!_executed)
             {
-                FiberEffects.CleanUpDeleted(fiber, _container, _portal);
+                FiberEffects.CleanUpDeleted(fiber);
                 return;
             }
             Ctx.EffectCommitDepth++;
@@ -605,7 +602,7 @@ namespace Velvet
             {
                 Ctx.EffectCommitDepth--;
             }
-            FiberEffects.StageDeletedPassiveCleanups(fiber, _container, _portal);
+            FiberEffects.StageDeletedPassiveCleanups(fiber);
         }
 
         protected override void TakeDown(VisualElement element) => _cleaner.DetachRef(element);
@@ -622,8 +619,6 @@ namespace Velvet
             _cleaner = null!;
             // MUTANT_SURVIVES(equivalent): Begin assigns the container before any read.
             _container = null;
-            // MUTANT_SURVIVES(equivalent, line removed): Begin assigns the placeholder before any read.
-            _portal = null;
             // MUTANT_SURVIVES(equivalent): Begin assigns the occupants before any read.
             _occupants = null;
             _anchor = null;
