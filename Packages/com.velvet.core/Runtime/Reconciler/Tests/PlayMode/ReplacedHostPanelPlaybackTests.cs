@@ -206,17 +206,65 @@ namespace Velvet.Tests
             MountInLayer(V.Div(name: "consumer", className: "group-hover:bg-red-500"));
             yield return null;
             yield return null;
-            var pending = typeof(RelationalTreeWatch).GetField("_scheduled", BindingFlags.NonPublic | BindingFlags.Instance);
-            var group = new VisualElement();
-            group.AddToClassList("group");
-            _oldRoot.Q("consumer").parent.Add(group);
-            var asked = (bool)pending.GetValue(Context.RelationalTreeWatch);
+            AddGroup(_oldRoot.Q("consumer").parent);
+            var asked = RetargetPends;
 
             // Act
             yield return ReplacePanel();
 
             // Assert — true where the group asked for none or the host kept its panel.
-            Assert.That(asked && Replaced ? pending.GetValue(Context.RelationalTreeWatch) : true, Is.False);
+            Assert.That(asked && Replaced ? RetargetPends : true, Is.False);
+        }
+
+        private bool RetargetPends => typeof(RelationalTreeWatch)
+            .GetField("_scheduled", BindingFlags.NonPublic | BindingFlags.Instance)
+            .GetValue(Context.RelationalTreeWatch) is true or VisualElement;
+
+        private static void AddGroup(VisualElement parent)
+        {
+            var group = new VisualElement();
+            group.AddToClassList("group");
+            parent.Add(group);
+        }
+
+        [UnityTest]
+        public IEnumerator Given_ADisabledHostHoldingARetargetBack_When_AGroupIsAddedOutsideIt_Then_ARetargetRuns()
+        {
+            // Arrange
+            MountInLayer(V.Div(name: "consumer", className: "group-hover:bg-red-500"));
+            yield return null;
+            yield return null;
+            AddGroup(_oldRoot.Q("consumer").parent);
+            var asked = RetargetPends;
+            Document.enabled = false;
+            yield return null;
+
+            // Act
+            AddGroup(_panelGo.GetComponent<UIDocument>().rootVisualElement);
+            yield return null;
+            yield return null;
+
+            // Assert — true where the host's own group asked for none.
+            Assert.That(asked ? RetargetPends : true, Is.False);
+        }
+
+        // GREEN_ON_BASE(characterization): the base mounts other elements, which no focus reached.
+        // Drop the AttachToPanelEvent registration from StyleHasVariantManipulator and the container stays lit.
+        [UnityTest]
+        public IEnumerator Given_AContainerLitByTheFocusInsideIt_When_TheEngineReplacesTheHostsPanel_Then_ItIsOff()
+        {
+            // Arrange
+            MountInLayer(V.Div(name: "container", className: "has-[:focus]:bg-red-500", children: new VNode[] { V.Button(name: "inside") }));
+            yield return null;
+            yield return null;
+            _oldRoot.Q("inside").Focus();
+            var lit = _oldRoot.Q("container").ClassListContains("bg-red-500");
+
+            // Act
+            yield return ReplacePanel();
+
+            // Assert — true where it was not lit or the host kept its panel.
+            Assert.That(lit && Replaced ? Document.rootVisualElement.Q("container").ClassListContains("bg-red-500") : true, Is.False);
         }
 
         [UnityTest]

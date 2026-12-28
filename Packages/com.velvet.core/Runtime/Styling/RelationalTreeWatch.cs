@@ -43,7 +43,8 @@ namespace Velvet
         private IPanel? _sweeping;
         private bool _moved;
         private readonly EventCallback<AttachToPanelEvent> _onAttached;
-        private bool _scheduled;
+        // The tree a retarget is scheduled on. One on no panel holds its item back, so it does not stand in for the next.
+        private VisualElement? _scheduled;
 
         public RelationalTreeWatch(ReconcilerContext ctx)
         {
@@ -203,7 +204,7 @@ namespace Velvet
             {
                 watched.Containers.Add(container);
             }
-            if (_scheduled || _ctx.SharedReconcileDepth > 0 || _ctx.PointerEventsWalkHeld > 0)
+            if (_scheduled?.panel != null || _ctx.SharedReconcileDepth > 0 || _ctx.PointerEventsWalkHeld > 0)
             {
                 return;
             }
@@ -216,13 +217,13 @@ namespace Velvet
             {
                 return;
             }
-            _scheduled = true;
+            _scheduled = root;
             root.schedule.Execute(Retarget);
         }
 
         private void Retarget()
         {
-            _scheduled = false;
+            _scheduled = null;
             StyleRelationalVariantManipulator.RetargetAll(_ctx);
         }
 
