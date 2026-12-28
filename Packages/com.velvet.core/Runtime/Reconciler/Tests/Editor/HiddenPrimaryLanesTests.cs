@@ -194,6 +194,21 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_ASuspenseHidingItsChildren_When_ATransitionUpdatesTheOneBehindTheReadThatWaits_Then_ThatOneIsNotRendered()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(TwoReadersBesideADeferredOne));
+            Drain(mounted);
+            Play(mounted, "a=p");
+
+            // Act
+            Play(mounted, "Tb=q");
+
+            // Assert
+            Assert.That(s_reads.Keys, Is.EquivalentTo(new[] { "p" }));
+        }
+
+        [Test]
         public void Given_ASuspenseShownInATransitionWhoseFallbackDefers_When_TheReadSettles_Then_TheChildBehindItMountsWithItsInitialValue()
         {
             // Arrange

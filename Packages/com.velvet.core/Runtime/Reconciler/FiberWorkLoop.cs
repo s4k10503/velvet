@@ -1029,6 +1029,12 @@ namespace Velvet
             => fiber.Lanes is not { TransitionIsAnUpdate: false }
                 && (!TransitionsWaitForActions || fiber.RetryLanes.Contains(FiberUpdatePriority.Transition));
 
+        // Whether an ancestor's render of the transition took fiber's own work, and UseDeferredValue put off a value in it:
+        // that value is a render behind this one.
+        internal static bool HoldsOnlyWhatThisPassDeferred(ComponentFiber fiber)
+            => fiber.Lanes is { TransitionIsAnUpdate: false, Queue: { Count: > 0, Min: FiberUpdatePriority.Transition } }
+                && fiber.Reconciler?.Context.Pass.Journal.HoldsTransitionRender(fiber) == true;
+
         private static bool ShouldSettleBeforeReconcile(ComponentFiber fiber, bool drainsTransitionWork)
             => !drainsTransitionWork
                 && !fiber.LaneQueue.Contains(FiberUpdatePriority.Transition);

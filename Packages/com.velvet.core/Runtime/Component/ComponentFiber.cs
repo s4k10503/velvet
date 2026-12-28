@@ -33,7 +33,7 @@ namespace Velvet
         RendersOn,
 
         /// <summary>That of a value <c>UseDeferredValue</c> put off.</summary>
-        Deferred,
+        DeferredValue,
 
         /// <summary>That of a transition's update.</summary>
         Transition,

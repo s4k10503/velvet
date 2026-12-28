@@ -2095,12 +2095,18 @@ namespace Velvet
             stopped |= owed.Count > primary.RetriesOwed;
             owed.RemoveRange(primary.RetriesOwed, owed.Count - primary.RetriesOwed);
             var retry = held.IsAnUpdate ? OwedRetry.Transition
-                : held.Held || FiberWorkLoop.DeferredRendersAsked != primary.DeferredRendersAsked ? OwedRetry.Deferred
+                : held.Held || FiberWorkLoop.DeferredRendersAsked != primary.DeferredRendersAsked ? OwedRetry.DeferredValue
                 : OwedRetry.RendersOn;
-            if (retry == OwedRetry.RendersOn && (!stopped || _ctx.SuspendedPrimaryHere != SuspendedPrimary.StopsThenRendersOn)) return;
+            if (retry == OwedRetry.RendersOn && !(stopped && RendersOnBehindTheFallback(in primary))) return;
             if (_ctx.DeferDrainLayoutEffects) owed.Add((boundary, retry));
             else FiberWorkLoop.RequestOwedRetry(boundary, retry);
         }
+
+        // As in React, a transition that finds the children hidden and leaves them so renders none behind the one that
+        // suspended.
+        private bool RendersOnBehindTheFallback(in OpenPrimary primary)
+            => _ctx.SuspendedPrimaryHere == SuspendedPrimary.StopsThenRendersOn
+                && !(FiberWorkLoop.IsRenderingTransitionLane && primary.Committed is { Hidden: true });
 
         private void DiscardPrimary(in OpenPrimary primary)
         {
