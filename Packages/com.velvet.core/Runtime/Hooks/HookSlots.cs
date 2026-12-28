@@ -177,6 +177,8 @@ namespace Velvet
         // Null for an entry no transition owns (FiberWorkLoop.CurrentOptimisticOwner read null), which the
         // component's next render that takes up the updates of transitions drops.
         public HookTransitionSlot? Owner;
+        // For one disowned, where the update that clears its transition's flag stands (HookTransitionSlot.LeaveOwner).
+        public int ClearOrder = int.MaxValue;
         // An entry its transition settles before any render folded it is disowned rather than dropped, so the
         // render addOptimistic requested still shows it once.
         public bool Rendered;
@@ -215,6 +217,9 @@ namespace Velvet
 
         internal void DropUnownedEntries() => Entries.RemoveAll(static entry => entry.Owner == null);
 
+        internal void DropEntriesClearedWhileHidden()
+            => Entries.RemoveAll(static entry => entry.Owner == null && FiberWorkLoop.HiddenChildrenTookUp(entry.ClearOrder));
+
         internal override void Retire(HookTransitionSlot owner)
         {
             for (var i = Entries.Count - 1; i >= 0; i--)
@@ -230,7 +235,7 @@ namespace Velvet
                 }
                 else
                 {
-                    entry.Owner = null;
+                    (entry.Owner, entry.ClearOrder) = (null, owner.ClearOrder);
                 }
             }
         }
@@ -429,17 +434,17 @@ namespace Velvet
         public bool HasActiveOwner => OwnerDepth > 0;
 
         // The place of the update that clears the flag among the transitions' (FiberWorkLoop.TransitionUpdates).
-        private int _clearOrder = int.MaxValue;
+        internal int ClearOrder { get; private set; } = int.MaxValue;
 
         internal void LeaveOwner()
         {
             OwnerDepth--;
-            if (!HasActiveOwner) _clearOrder = ++FiberWorkLoop.TransitionUpdates;
+            if (!HasActiveOwner) ClearOrder = ++FiberWorkLoop.TransitionUpdates;
         }
 
         // Whether this render is an attempt at hidden children behind one that took up the clear.
         internal bool ClearsWithTheHiddenChildren
-            => !HasActiveOwner && !IsAsyncInFlight && FiberWorkLoop.HiddenChildrenTookUp(_clearOrder);
+            => !HasActiveOwner && !IsAsyncInFlight && FiberWorkLoop.HiddenChildrenTookUp(ClearOrder);
 
         // drainingFiber: see SettlesWithCommitOf, null outside a Transition-lane drain.
         internal bool ClearsIn(ComponentFiber? drainingFiber)

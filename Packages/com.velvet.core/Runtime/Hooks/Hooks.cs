@@ -4011,6 +4011,10 @@ namespace Velvet
                 {
                     slot.DropUnownedEntries();
                 }
+                else
+                {
+                    slot.DropEntriesClearedWhileHidden();
+                }
             }
             else
             {
