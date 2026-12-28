@@ -741,7 +741,7 @@ namespace Velvet
             }
             if (patch.NewNode is PortalNode newPortal)
             {
-                SyncLayerHost(patch.Element, (PortalNode)patch.OldNode!, newPortal, moved: false);
+                SyncLayerHost(patch.Element, (PortalNode)patch.OldNode!, newPortal);
                 return;
             }
             if (patch.NewNode is WorldSpaceNode newSpace)
@@ -1600,7 +1600,7 @@ namespace Velvet
             {
                 describe = layer.ToString();
                 // A layer whose host was never created is one whose mount failed, which repeats here: only a
-                // record whose GameObject died is replaced.
+                // record whose GameObject died is given a new one.
                 if (!_ctx.LayerHosts.ContainsKey(layer))
                 {
                     FiberLogger.LogWarning("Portal", $"Layer host for \"{describe}\" is missing. Children will not be rendered.");
@@ -1654,40 +1654,31 @@ namespace Velvet
             return RebaseOnto(placeholder, resolvedTarget);
         }
 
-        // A layer portal's host is looked up in the table, and replaced as ChildReconciler.ResolveLayerTarget
-        // replaces one at mount when a scene unload killed its GameObject. Children that mounted into the dead
-        // host unmount and mount again into the replacement, as they do when an id names another element.
+        // A layer portal's host is looked up in the table, and given a new document as ChildReconciler.ResolveLayerTarget
+        // gives one at mount where a scene unload killed its GameObject.
         private VisualElement ResolveLayerTarget(
             VisualElement placeholder, PortalNode oldNode, PortalNode newNode, UILayer layer)
         {
-            var known = _ctx.LayerHosts.TryGetValue(layer, out var held);
-            var alive = known && held!.Document != null;
-            var layerHost = alive ? held! : PanelHostFactory.ReplaceLayerHost(layer, placeholder.panel, _ctx);
-            var target = layerHost.Document.rootVisualElement;
-            // Another portal on the layer may have replaced the host already, which leaves this one's rows on the
-            // dead root.
-            var leftDeadHost = _ctx.PortalState.TryGetValue(placeholder, out var recorded)
-                && recorded.Target != null && !ReferenceEquals(recorded.Target, target);
-            if (leftDeadHost)
-            {
-                _host.ReleasePortalRangeForRetarget(placeholder);
-                MoveOnto(placeholder, target);
-            }
-            // A host this patch replaced, or rows it moves, is configured at once; a host that stays takes its
-            // writes where the pass applies them.
-            var pending = new PendingPatch(this, placeholder, oldNode, newNode, _ctx.CleanupSerial);
-            if (alive && !leftDeadHost && ChildListWrites.StagesPatch(placeholder))
+            var layerHost = _ctx.LayerHosts[layer];
+            if (layerHost.Document == null) PanelHostFactory.RaiseLayerHost(layer, placeholder.panel, _ctx);
+            CommitHostPatch(new PendingPatch(this, placeholder, oldNode, newNode, _ctx.CleanupSerial));
+            return layerHost.Content;
+        }
+
+        // The host's own writes, where the pass applies them.
+        private void CommitHostPatch(in PendingPatch pending)
+        {
+            if (ChildListWrites.StagesPatch(pending.Element))
             {
                 ChildListWrites.RecordPatchPre(pending);
-                return target;
+                return;
             }
-            _ctx.HeldPatches.Land(placeholder);
-            SyncLayerHost(placeholder, oldNode, newNode, !alive || leftDeadHost);
-            return target;
+            _ctx.HeldPatches.Land(pending.Element);
+            CommitPre(pending);
         }
 
         // The re-sync for late declaring resolution and runtime drift, and the focus order the node declares.
-        private void SyncLayerHost(VisualElement placeholder, PortalNode oldNode, PortalNode newNode, bool moved)
+        private void SyncLayerHost(VisualElement placeholder, PortalNode oldNode, PortalNode newNode)
         {
             var layer = newNode.Layer!.Value;
             if (!_ctx.LayerHosts.TryGetValue(layer, out var layerHost) || layerHost.Document == null)
@@ -1695,8 +1686,8 @@ namespace Velvet
                 return;
             }
             PanelHostFactory.SyncDeclaring(layerHost, layer, placeholder.panel, _ctx);
-            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, layerHost.Document.rootVisualElement);
-            if (moved || oldNode.FocusOrder != newNode.FocusOrder)
+            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, layerHost.Content);
+            if (oldNode.FocusOrder != newNode.FocusOrder)
             {
                 FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, layerHost, newNode.FocusOrder, _ctx);
             }
@@ -1757,17 +1748,6 @@ namespace Velvet
             }
         }
 
-        private PanelHostRecord ReplaceWorldSpaceHost(VisualElement placeholder, PanelHostRecord dead, WorldSpaceNode node)
-        {
-            _host.ReleasePortalRangeForRetarget(placeholder);
-            PanelHostFactory.Destroy(dead);
-            var fresh = PanelHostFactory.CreateWorldSpaceHost(node, placeholder.panel, _ctx);
-            _ctx.WorldSpaceBindings[placeholder] = fresh;
-            MoveOnto(placeholder, fresh.Document.rootVisualElement);
-            FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, fresh, node.FocusOrder, _ctx);
-            return fresh;
-        }
-
         // The host panel's placement, size and focus order as the node declares them, and the re-sync for late declaring
         // resolution and runtime drift (null layer: world-space panels depth-sort in the scene, not by sorting order).
         private void PlaceWorldSpaceHost(VisualElement placeholder, WorldSpaceNode oldNode, WorldSpaceNode newNode)
@@ -1777,7 +1757,7 @@ namespace Velvet
                 return;
             }
             PanelHostFactory.SyncDeclaring(record, null, placeholder.panel, _ctx);
-            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, record.Document.rootVisualElement);
+            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, record.Content);
             if (oldNode.Position != newNode.Position || oldNode.Rotation != newNode.Rotation)
             {
                 record.Document.transform.SetPositionAndRotation(newNode.Position, newNode.Rotation);
@@ -1801,32 +1781,13 @@ namespace Velvet
                 FiberLogger.LogError("WorldSpace", "Host record missing for a world-space placeholder. Patch skipped.");
                 return;
             }
-            var replaced = record.Document == null;
-            if (replaced)
+            // A scene unload can kill the host GameObject while the owning fiber tree survives (a persistent root
+            // anchoring per-scene world-space UI).
+            if (record.Document == null)
             {
-                // A scene unload can kill the host GameObject while the owning fiber tree survives (a
-                // persistent root anchoring per-scene world-space UI). The children that mounted into it unmount
-                // and mount again into a fresh host, as they do when an id names another element.
-                record = ReplaceWorldSpaceHost(placeholder, record, newNode);
+                PanelHostFactory.RaiseWorldSpaceHost(record, newNode, placeholder.panel, _ctx);
             }
-            // A replaced host is synced at once, as ResolveLayerTarget's is: the walk mounts into it.
-            var pending = new PendingPatch(this, placeholder, oldNode, newNode, _ctx.CleanupSerial);
-            if (!replaced && ChildListWrites.StagesPatch(placeholder))
-            {
-                ChildListWrites.RecordPatchPre(pending);
-            }
-            else
-            {
-                _ctx.HeldPatches.Land(placeholder);
-                CommitPre(pending);
-            }
-            var target = record.Document.rootVisualElement;
-            if (_ctx.PortalState.TryGetValue(placeholder, out var recorded)
-                && recorded.Target != null && !ReferenceEquals(recorded.Target, target))
-            {
-                _host.ReleasePortalRangeForRetarget(placeholder);
-                MoveOnto(placeholder, target);
-            }
+            CommitHostPatch(new PendingPatch(this, placeholder, oldNode, newNode, _ctx.CleanupSerial));
 
             PatchPortalChildrenPre(ref patch, oldNode.Children, newNode.Children,
                 "world-space");
@@ -1845,10 +1806,7 @@ namespace Velvet
 
             patch.Kind = SelfPatchKind.Portal;
             patch.Container = record.Container;
-            // The rows on a replaced host's dead root were released, so there is nothing to diff the children from.
-            patch.OldChildren = record.ChildrenPending
-                ? Array.Empty<VNode>()
-                : oldChildrenRaw ?? Array.Empty<VNode>();
+            patch.OldChildren = oldChildrenRaw ?? Array.Empty<VNode>();
             patch.NewChildren = newChildrenRaw ?? Array.Empty<VNode>();
             patch.Portal.StampedChildren = newChildrenRaw;
         }
@@ -1908,13 +1866,6 @@ namespace Velvet
             var portal = patch.Portal;
             try
             {
-                var record = _ctx.PortalState[placeholder];
-                if (record.ChildrenPending)
-                {
-                    // The next patch diffs from nothing again, so a row left here would be created twice.
-                    if (mounted) _ctx.PortalState[placeholder] = record with { ChildrenPending = false };
-                    else _host.RemoveRows(patch.Container!, 0, LogicalChildSlots.Count(patch.Container!));
-                }
                 if (mounted && portal.DeclaringFiber != null)
                 {
                     StampNewTopLevelChildren(

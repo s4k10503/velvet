@@ -101,6 +101,29 @@ namespace Velvet.Tests
             Assert.That((hostedBefore, RingOverlayIn(btn.parent) != null), Is.EqualTo((false, true)));
         }
 
+        // GREEN_ON_BASE(characterization): the base hosts it on the document's root, which held the portal's children.
+        // Drop `candidate is PanelHostContent` from OutlineHosting.Host and it stays on that root when the host leaves it.
+        [Test]
+        public void Given_AnOutlinedChildOfALayerPortal_When_LaidOut_Then_ItsOutlineIsHostedBesideIt()
+        {
+            // Arrange
+            VisualElement card = null;
+            _mounted = V.Mount(_window.rootVisualElement, V.Portal(UILayer.Overlay, children: new VNode[]
+            {
+                V.Div(className: "w-[80px] h-[30px] outline-2", refCallback: created =>
+                {
+                    card = created;
+                    return () => { };
+                }),
+            }));
+
+            // Act
+            ForcePanelUpdate(card.panel);
+
+            // Assert
+            Assert.That(RingOverlay.TryGet(card)?.OutlineHost, Is.SameAs(card.parent));
+        }
+
         [Test]
         public void Given_AFocusedRingVariant_When_TheElementIsBlurred_Then_TheBandIsRemoved()
         {

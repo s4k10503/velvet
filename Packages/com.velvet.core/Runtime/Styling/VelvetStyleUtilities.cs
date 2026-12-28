@@ -204,6 +204,7 @@ namespace Velvet
                 PinBox(hostRoot);
                 s_hostCarries.Add(hostRoot, carry);
                 follow.Add(carry);
+                hostRoot.RegisterCallback<AttachToPanelEvent>(_ => follow.Resume(carry));
             }
 
             Sync(carry);
@@ -280,7 +281,7 @@ namespace Velvet
         // The host root is a panel of its own, drawn over the app or placed in the scene, where html and body sit
         // beneath a page. So a carried :root rule or a document class may hand custom and inherited properties to
         // the portal's children but may not paint, move or size the root: an inline value outranks every sheet.
-        private static void PinBox(VisualElement hostRoot)
+        internal static void PinBox(VisualElement hostRoot)
         {
             var style = hostRoot.style;
             style.backgroundColor = Color.clear;
@@ -567,6 +568,13 @@ namespace Velvet
             }
 
             internal void Add(HostCarry carry) => _hosts.Add(carry);
+
+            // A host that was off every panel at a tick was dropped by it, and comes back where its document does.
+            internal void Resume(HostCarry carry)
+            {
+                if (!_hosts.Contains(carry)) _hosts.Add(carry);
+                Sync(carry);
+            }
 
             private void Tick()
             {

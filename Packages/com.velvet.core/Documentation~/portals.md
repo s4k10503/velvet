@@ -154,6 +154,8 @@ instead.
 
 The host stands in for `body`, where a DOM portal's children sit. They match every stylesheet of the
 document and the classes of `html` and `body`, but not the classes of the component that rendered them.
+Below, the host's root is the element that holds those children: one Velvet keeps for as long as the host,
+directly under the root of the host's `UIDocument`.
 - **Stylesheets.** The host's root carries the stylesheets on the element the tree was mounted on and on its
   ancestors, in the order the declaring panel's cascade meets them. It leaves out any the host's panel
   already holds, such as the theme the settings copy put there. In an `EditorWindow` the carried sheets
@@ -197,8 +199,9 @@ Layer order anchors to the **declaring panel's** `sortingOrder` (base −100 / +
 two mounted trees whose main panels share a `sortingOrder` produce layers that tie across the
 apps — give each main panel its own base when several run side by side. A host panel killed
 externally (a scene unload tearing down framework objects) is replaced by the next portal on that layer to
-mount or patch. The portals that were mounted into the dead host unmount and mount again into the
-replacement, so their children's state does not survive it, as when an id names another element.
+mount or patch. The children of the portals that were in it move to the replacement still mounted, with their
+state, refs and effects, as they do where the engine rebuilds the panel of a host whose `UIDocument` was
+disabled and enabled again.
 
 A `layer:` naming no `UILayer` member is refused at construction: `V.Portal` throws
 `ArgumentOutOfRangeException` from the call itself, naming the parameter.
@@ -218,8 +221,8 @@ resolution in pixels. The host carries the `BoxCollider` described under "Cross-
 routing" above, which is what lets Unity's own runtime input system route pointer input into it.
 
 A world-space host follows the same declaring-panel sync and stylesheet carry as the layers,
-and a host destroyed externally (a scene unload) is rebuilt by the node's next patch, which mounts the
-children into the new host again; their state does not survive it.
+and a host destroyed externally (a scene unload) is rebuilt by the node's next patch, which moves the
+children to the new host with their state.
 
 ## Cross-panel Tab order: `PanelFocusOrder`
 

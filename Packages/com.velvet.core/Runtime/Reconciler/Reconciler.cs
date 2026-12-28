@@ -963,8 +963,6 @@ namespace Velvet
         void IReconcilerHost.ReleasePortalRangeForRetarget(VisualElement placeholder)
             => ElementCleaner.ReleasePortalRangeForRetarget(placeholder);
 
-        void IReconcilerHost.RemoveRows(VisualElement target, int slotStart, int count)
-            => ChildPass.RemoveRows(target, slotStart, count);
 
         void IReconcilerHost.ReconcileChildren(VisualElement parent, VNode?[] oldChildren, VNode?[] newChildren, int slotStart)
             => ChildPass.Reconcile(

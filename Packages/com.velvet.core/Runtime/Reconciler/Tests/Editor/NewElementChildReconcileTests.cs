@@ -24,8 +24,6 @@ namespace Velvet.Tests
             public void ReleasePortalRangeForRetarget(VisualElement placeholder)
                 => _inner.ReleasePortalRangeForRetarget(placeholder);
 
-            public void RemoveRows(VisualElement target, int slotStart, int count)
-                => _inner.RemoveRows(target, slotStart, count);
 
             public void NotifyContextValueChange(ContextProviderNode newProvider)
                 => _inner.NotifyContextValueChange(newProvider);

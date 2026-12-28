@@ -88,7 +88,7 @@ namespace Velvet
                 return false;
             }
             return host.parent == null || host.parent == panel.visualTree || host == mountRoot
-                || IsStackingRoot(host, binding.Context);
+                || host is PanelHostContent || IsStackingRoot(host, binding.Context);
         }
 
         // Whether the ancestors between the element and its host are the ones the placement read: no new stacking root,
@@ -265,14 +265,15 @@ namespace Velvet
 
         // The stacking context's root: the nearest ancestor that composites, transforms, hides or z-stacks what it
         // holds; failing one, the topmost ancestor under the panel's root, or the mount container where the tree
-        // has one, whose overlays go with it when the tree is taken out of the panel.
+        // has one or the content element of a host panel, whose overlays go with it when it is taken out of the panel.
         internal static VisualElement? Host(VisualElement element, ReconcilerContext? context, VisualElement? mountRoot = null)
         {
             var candidate = element.parent;
             while (candidate != null)
             {
                 var up = candidate.parent;
-                if (up == null || up == candidate.panel?.visualTree || candidate == mountRoot || IsStackingRoot(candidate, context))
+                if (up == null || up == candidate.panel?.visualTree || candidate == mountRoot
+                    || candidate is PanelHostContent || IsStackingRoot(candidate, context))
                 {
                     return candidate;
                 }
