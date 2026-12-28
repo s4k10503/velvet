@@ -194,7 +194,7 @@ namespace Velvet
         }
 
         // Called as the value at a key changes, the default standing for none, but for Drop and Clear.
-        protected virtual void Changed(TValue before, TValue after)
+        protected virtual void ValueChanged(TValue before, TValue after)
         {
         }
 
@@ -202,7 +202,7 @@ namespace Velvet
         {
             var had = _map.TryGetValue(key, out var before);
             _map[key] = value;
-            Changed(before!, value);
+            ValueChanged(before!, value);
             if (!had) Added(key);
         }
 
@@ -229,7 +229,7 @@ namespace Velvet
             }
             Writing(key);
             _map.Remove(key, out value!);
-            Changed(value, default!);
+            ValueChanged(value, default!);
             Removed(key);
             _log?.Wrote(key);
             return true;
@@ -260,7 +260,7 @@ namespace Velvet
             if (has) Put(key, value);
             else if (_map.Remove(key, out var before))
             {
-                Changed(before, default!);
+                ValueChanged(before, default!);
                 Removed(key);
             }
         }

@@ -344,7 +344,6 @@ namespace Velvet
                 else if (ChildListWrites.ParentOf(placeholder) != null) PlaceRelocated(placeholder, relocated, wave, relocated.Owner);
             }
             pending.Clear();
-            _ctx.Pass.Placed.Clear();
         }
 
         // React places each child of a Portal at its own turn. Moves the staged rows ahead of the staged slot end, for what runs

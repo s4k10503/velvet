@@ -44,7 +44,7 @@ namespace Velvet
             return false;
         }
 
-        protected override void Changed(PortalRecord before, PortalRecord after)
+        protected override void ValueChanged(PortalRecord before, PortalRecord after)
         {
             if (ReferenceEquals(before.Target, after.Target)) return;
             if (before.Target != null && --_on[before.Target] == 0) _on.Remove(before.Target);

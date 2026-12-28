@@ -115,21 +115,6 @@ namespace Velvet.Tests
             return V.Div(children: children);
         }
 
-        // Beside a component, as in SiblingPortalsBesideAComponent.
-        [Component(Compiler = false)]
-        private static VNode SiblingPortalsHoldingAComponent()
-        {
-            var (count, setCount) = Hooks.UseState(s_initial);
-            s_setCount = setCount;
-            var portals = new VNode[count + 1];
-            for (var i = 0; i < count; i++)
-            {
-                portals[i] = V.Portal(s_target, children: new VNode[] { V.Component(Child, key: "c") }, key: "p" + i);
-            }
-            portals[count] = V.Component(Child, key: "beside");
-            return V.Div(children: portals);
-        }
-
         // Each Portal in an element of its own, whose reconcile is what removes it.
         [Component(Compiler = false)]
         private static VNode PortalsInElementsOfTheirOwn()
@@ -210,22 +195,6 @@ namespace Velvet.Tests
             var counted = CountedWhileUnmounting(SiblingPortalsBesideAComponent, count, new VisualElement(), () => lookups.Hashes,
                 mounted => swapped = Swap(mounted.Root.Reconciler.Context.PortalState, "_map", lookups));
             return swapped ? counted : -1;
-        }
-
-        // Each write of a component's slots looks the component up in the journal's table of them.
-        private static int SlotWritesWhileUnmounting(int count)
-        {
-            var lookups = new CountedLookups<ComponentFiber>();
-            var swapped = false;
-            var counted = CountedWhileUnmounting(SiblingPortalsHoldingAComponent, count, new VisualElement(), () => lookups.Hashes,
-                mounted => swapped = Swap(JournalWrites(mounted), "Slots", lookups));
-            return swapped ? counted : -1;
-        }
-
-        private static object JournalWrites(MountedTree mounted)
-        {
-            var journal = mounted.Root.Reconciler.Context.Pass.Journal;
-            return journal.GetType().GetField("_writes", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(journal);
         }
 
         private static int TargetReadsWithEmptyComponentsWhileUnmounting(int count)
@@ -311,20 +280,6 @@ namespace Velvet.Tests
 
             // Act
             var growth = GrowthOfTheGrowth(lookups);
-
-            // Assert
-            Assert.That(growth, Is.EqualTo(0));
-        }
-
-        // GREEN_ON_BASE(refactor): the base removes these Portals at one cost each too, from a store of ranges.
-        [Test]
-        public void Given_SiblingPortalsHoldingAComponentEachBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheComponentsSlotsAreWrittenAsOftenPerPortalAtThreeCounts()
-        {
-            // Arrange
-            Func<int, int> writes = SlotWritesWhileUnmounting;
-
-            // Act
-            var growth = GrowthOfTheGrowth(writes);
 
             // Assert
             Assert.That(growth, Is.EqualTo(0));

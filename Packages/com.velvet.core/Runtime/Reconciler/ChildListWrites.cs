@@ -85,11 +85,14 @@ namespace Velvet
 
         private static void NamePortal(VisualElement row, PortalContainer? portal)
         {
-            var had = s_portalOf.TryGetValue(row, out var before);
+            s_portalOf.TryGetValue(row, out var before);
             if (ReferenceEquals(before, portal)) return;
-            if (Undoable) OnDiscard(() => SetPortal(row, had ? before : null));
+            if (Undoable) KeepPortal(row, before);
             SetPortal(row, portal);
         }
+
+        // Apart from NamePortal, which would allocate the closure's captures for a row of no Portal too.
+        private static void KeepPortal(VisualElement row, PortalContainer? before) => OnDiscard(() => SetPortal(row, before));
 
         private static void SetPortal(VisualElement row, PortalContainer? portal)
         {
@@ -820,7 +823,6 @@ namespace Velvet
             UnityEngine.Debug.Assert(s_current == null, "A pass began while another was recording or applying.");
             // MUTANT_SURVIVES(equivalent, line removed): EndRecording clears the set as every pass ends, so it is empty when the next one begins.
             pass.Created.Clear();
-            pass.Placed.Clear();
             pass.Recording = true;
             // A suspend can give up any pass, so every one records what its discard would take back.
             pass.Discardable = true;
@@ -1427,6 +1429,7 @@ namespace Velvet
             {
                 pass.Recording = false;
                 pass.Created.Clear();
+                pass.Placed.Clear();
                 pass.ReleaseAnchors();
                 s_current = null;
             }

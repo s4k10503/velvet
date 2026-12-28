@@ -587,7 +587,7 @@ namespace Velvet
                     if (!IsElementOf(ctx, element, node)) return false;
                     // The slot is read only where a sibling is indistinguishable by node.
                     if (IsRepeated(node, siblings)
-                        && ChildListWrites.ToLogical(parent, ChildListWrites.PhysicalIndexOf(parent, row))
+                        && LogicalChildSlots.ToLogical(parent, ChildListWrites.PhysicalIndexOf(parent, row))
                             != nodeIndex + (i == 0 ? walk.RootSlot : 0))
                     {
                         return false;

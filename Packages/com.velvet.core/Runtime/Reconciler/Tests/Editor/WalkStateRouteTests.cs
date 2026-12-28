@@ -142,7 +142,8 @@ namespace Velvet.Tests
             => typeof(IWalkLog).IsAssignableFrom(type) || typeof(IElementSideTable).IsAssignableFrom(type)
                 || IsA(type, typeof(WalkTable<,>)) || FieldsOf(type).Any(field => typeof(IWalkLog).IsAssignableFrom(field.FieldType));
 
-        private static bool IsA(Type type, Type open) => type.IsGenericType && type.GetGenericTypeDefinition() == open;
+        private static bool IsA(Type? type, Type open)
+            => type != null && (type.IsGenericType && type.GetGenericTypeDefinition() == open || IsA(type.BaseType, open));
 
         private static object CopiedBy(object copy)
             => copy.GetType().GetField("_live", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(copy);

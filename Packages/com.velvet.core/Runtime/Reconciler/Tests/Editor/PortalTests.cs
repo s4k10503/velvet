@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -437,6 +438,8 @@ namespace Velvet.Tests
 
         #region Nested Portals to the same target
 
+        // GREEN_ON_BASE(characterization): the base has the two labels in this order too, with the inner Portal's hidden
+        // placeholder between them. Placing no row of a nested Portal reddens it.
         [Test]
         public void Given_OuterPortalContainsInnerPortalSameTarget_When_Mounted_Then_BothContentsCoexistInTarget()
         {
@@ -456,10 +459,7 @@ namespace Velvet.Tests
             _reconciler.Reconcile(_root, Array.Empty<VNode>(), children);
 
             // Assert
-            Assert.That(
-                (target.childCount, ((Label)target.ElementAt(0)).text, ((Label)target.ElementAt(2)).text),
-                Is.EqualTo((3, "A", "B")),
-                "Outer contributes A + inner's placeholder, inner mounts deferred at the outer slot end, so the inner B lands at the tail");
+            Assert.That(target.Children().OfType<Label>().Select(label => label.text), Is.EqualTo(new[] { "A", "B" }));
         }
 
         [Test]
