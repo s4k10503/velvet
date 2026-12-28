@@ -96,7 +96,7 @@ namespace Velvet.Tests.Performance
         public IEnumerator RestyleFrames_1000ButtonsUnderTheEngineThemeWithoutWatchSheets() => Run(watched: false, buttons: true);
 
         // Frames in which nothing changes, over the same Divs, with the panel's watch over the stylesheets of its ancestors
-        // running as it does and with its scheduled item paused: the idle cost of the watch the radius fit asks for.
+        // running as it does and with nothing left for it to watch: the idle cost of the watch the radius fit asks for.
         // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; this change loads the theme the Button cases read.
         [UnityTest, Performance]
         public IEnumerator IdleFrames_1000DivsWithTheSheetWatch() => Run(watched: false, idle: true);
@@ -207,7 +207,7 @@ namespace Velvet.Tests.Performance
             }
         }
 
-        // Pauses the scheduled item of the panel's watch, which BorderPreflight keeps.
+        // Empties the panel's watch, which BorderPreflight keeps and stops at the next run that finds nothing in it.
         private static void PauseSheetWatch(IPanel panel)
         {
             var statics = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
@@ -217,8 +217,7 @@ namespace Velvet.Tests.Performance
             {
                 throw new InvalidOperationException("the panel has no sheet watch: nothing asked for one");
             }
-            var item = args[1].GetType().GetField("Item")!.GetValue(args[1]) as IVisualElementScheduledItem;
-            item!.Pause();
+            ((IList)args[1].GetType().GetField("Ancestors")!.GetValue(args[1])!).Clear();
         }
 
         private static void TakeOffWatchSheets(VisualElement element)
