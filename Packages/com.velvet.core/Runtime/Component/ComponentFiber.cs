@@ -1354,6 +1354,9 @@ namespace Velvet
 
         internal QueuedErrorBoundaryReset QueuedReset { get; set; }
 
+        // Where one queued on the Transition lane stands among the transitions' updates (FiberWorkLoop.TransitionUpdates).
+        internal int QueuedResetOrder { get; set; }
+
         // A boundary the framework renders for its own purposes (RouteErrorBoundary, an Await's), which
         // Hooks.UseErrorBoundary passes over as react-error-boundary's context passes over React Router's.
         internal bool IsFrameworkErrorBoundary { get; set; }

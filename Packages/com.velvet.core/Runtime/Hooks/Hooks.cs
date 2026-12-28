@@ -2430,7 +2430,7 @@ namespace Velvet
             {
                 return;
             }
-            if (!FiberWorkLoop.IsRenderingTransitionUpdates)
+            if (!FiberWorkLoop.IsRenderingTransitionUpdates && !slot.ClearsWithTheHiddenChildren)
             {
                 FiberWorkLoop.RequestRenderOfTransition(fiber);
                 return;

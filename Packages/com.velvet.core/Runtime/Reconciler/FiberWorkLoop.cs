@@ -149,6 +149,10 @@ namespace Velvet
         internal static bool TakesUp(FiberUpdatePriority renderLane, FiberUpdatePriority updateLane, int order)
             => TakesUp(renderLane, updateLane) || (updateLane == FiberUpdatePriority.Transition && order <= HiddenLanes.Transitions);
 
+        // Whether this attempt at a Suspense's hidden children follows one that rendered the transitions' update numbered
+        // order.
+        internal static bool HiddenChildrenTookUp(int order) => order <= HiddenLanes.Transitions;
+
         internal static FiberLaneSet RenderedLanes
             => FiberLane.RenderedBy(TakesUpATransition ? FiberUpdatePriority.Transition : RenderLane);
 
@@ -1595,7 +1599,7 @@ namespace Velvet
                 if (slot.OwnerGeneration == ownerGeneration)
                 {
                     RecordOutcome(fiber, slot, Dispatch(slot), failure);
-                    slot.OwnerDepth--;
+                    slot.LeaveOwner();
                     if (!slot.HasActiveOwner && !slot.HasQueuedWork) QueueTheClear(fiber, slot);
                     if (opensTransition) RequestPendingRender(fiber, slot);
                 }
@@ -1793,7 +1797,7 @@ namespace Velvet
                 {
                     RecordOutcome(fiber, slot, sequence, failure);
                     slot.AsyncOwnerDepth--;
-                    slot.OwnerDepth--;
+                    slot.LeaveOwner();
                     // A render while the action ran showed the flag lit without asking for the one that clears it.
                     if (slot.LastRenderedPending && !slot.HasActiveOwner && slot.HasQueuedWork) RequestRenderOfTransition(fiber);
                     if (!slot.HasActiveOwner && !slot.HasQueuedWork) QueueTheClear(fiber, slot);

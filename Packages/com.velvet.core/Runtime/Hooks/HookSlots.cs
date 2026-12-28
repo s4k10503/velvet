@@ -201,7 +201,7 @@ namespace Velvet
             foreach (var entry in Entries)
             {
                 entry.Rendered = true;
-                if (drainingFiber != null && entry.Owner?.SettlesWithCommitOf(drainingFiber) == true)
+                if (entry.Owner?.ClearsIn(drainingFiber) == true)
                 {
                     continue;
                 }
@@ -427,6 +427,24 @@ namespace Velvet
         // transition, not a nested one, and owns its own pending flag.
         public int OwnerDepth;
         public bool HasActiveOwner => OwnerDepth > 0;
+
+        // The place of the update that clears the flag among the transitions' (FiberWorkLoop.TransitionUpdates).
+        private int _clearOrder = int.MaxValue;
+
+        internal void LeaveOwner()
+        {
+            OwnerDepth--;
+            if (!HasActiveOwner) _clearOrder = ++FiberWorkLoop.TransitionUpdates;
+        }
+
+        // Whether this render is an attempt at hidden children behind one that took up the clear.
+        internal bool ClearsWithTheHiddenChildren
+            => !HasActiveOwner && !IsAsyncInFlight && FiberWorkLoop.HiddenChildrenTookUp(_clearOrder);
+
+        // drainingFiber: see SettlesWithCommitOf, null outside a Transition-lane drain.
+        internal bool ClearsIn(ComponentFiber? drainingFiber)
+            => ClearsWithTheHiddenChildren || (drainingFiber != null && SettlesWithCommitOf(drainingFiber));
+
         // The fibers a write scheduled under THIS slot's open scope enrolled the Transition lane on, each
         // removed by the drain that commits it. Recorded per fiber rather than as a flag on this slot,
         // because the component owning the state a callback writes need not be the one the hook was
@@ -483,7 +501,8 @@ namespace Velvet
         {
             if (IsPending && !ShownCleared && !HasActiveOwner && !IsAsyncInFlight)
             {
-                if (FiberWorkLoop.IsRenderingTransitionUpdates && !HoldsAWriteForALaterRender()) ShownCleared = true;
+                if (ClearsWithTheHiddenChildren) ShownCleared = true;
+                else if (FiberWorkLoop.IsRenderingTransitionUpdates && !HoldsAWriteForALaterRender()) ShownCleared = true;
                 else FiberWorkLoop.RequestRenderOfTransition(DeclaringFiber);
             }
             LastRenderedPending = IsPending && !ShownCleared;
