@@ -215,6 +215,7 @@ namespace Velvet
         // one included (see StyleLayerPriority.Stack), and no payload the child declares does.
         private void ApplyPayloads(VisualElement child, bool on)
         {
+            using var themeScope = StyleThemeTokens.Use(_ctx);
             if (HoldsOnlyParts)
             {
                 ApplyToPart(child, on);

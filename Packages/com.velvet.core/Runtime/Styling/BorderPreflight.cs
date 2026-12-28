@@ -1216,7 +1216,9 @@ namespace Velvet
                 return StyleArbitraryValueResolver.TryParseLayer(core.ToString(), out var style) ? IsWidth(style.Property)
                     : rest.Length > 1 && (char.IsDigit(rest[1]) || rest[1] == '.');
             }
-            return IsNonZeroNumber(rest);
+            // A theme colour named by the number takes the class over: border-2 beside --color-2 is no width.
+            return IsNonZeroNumber(rest)
+                && !(StyleThemeTokens.Current is { DecidesClasses: true } && StyleThemeClass.OwnsPlainToken(core.ToString()));
         }
 
         // The length of the side suffix rest begins with (x y t r b l, or the logical s e bs be), or 0.

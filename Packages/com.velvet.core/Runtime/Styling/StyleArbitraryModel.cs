@@ -106,7 +106,7 @@ namespace Velvet
         // rules at one rank hold separate slots and order as Tailwind orders them. A place past the field's range
         // shares its top.
         public static long WithRule(long priority, int declaration)
-            => priority | System.Math.Min(System.Math.Max(declaration + 1, 0), RuleMask);
+            => priority | System.Math.Min(System.Math.Max(StyleRuleOrder.PlaceIn(declaration) + 1, 0), RuleMask);
 
         // The rank a layer's key carries, without the rule's place.
         public static long RankOf(long key) => key & ~RuleMask;

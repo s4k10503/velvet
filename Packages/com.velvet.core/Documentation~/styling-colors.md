@@ -146,10 +146,19 @@ colour, and a background or border colour repainted in the engine's place under 
 and one a Motion's tween writes runs on the curve [motion.md](motion.md#named-eases) gives that keyword. A name is a
 token of its namespace only where a sheet declares it.
 
+A token can share its name with a utility that has a default meaning, as in Tailwind. Where the token fills the same
+value it replaces it: with `--color-2` declared `border-2` is a colour and no width, and with `--color-lg` `text-lg` is
+a colour and no size. Where the utility's prefix is a longer one, or its whole name is a keyword, both apply: with
+`--color-x-2` `border-x-2` is a width and a colour, with `--color-center` `text-center` aligns and colours, and with
+`--radius-t-lg` `rounded-t-lg` rounds the top by `--radius-lg` and the other corners by the token. A namespace
+Tailwind asks first keeps its default name: `shadow-sm` is the shadow with `--color-sm` declared. A utility Tailwind
+emits later still wins the property: `text-center text-red-500` is red.
+
 A namespace is set to initial as Tailwind sets it, `--color-*: initial;` (`--*: initial;` for every one). The bundled
 utilities of that namespace (`bg-red-500`, `bg-primary`, `text-white`, `bg-red-500/50`, `border-b-primary`,
 `shadow-md`, `font-bold`, `sm:`, `@md:`, `animate-spin`, …) then do nothing, and the tokens the project declares itself
-still generate theirs.
+still generate theirs. A utility Tailwind writes without a variable stays: `rounded-none`, `rounded-full`,
+`shadow-none`, `leading-none`, `p-px`.
 
 A length in a token's value is read as Tailwind v4 reads it: `rem` is 16px (`--spacing: 0.25rem`,
 `--breakpoint-3xl: 120rem`), and `calc()`, `min()`, `max()` and `clamp()` are evaluated. UI Toolkit's own importer fails
@@ -184,7 +193,8 @@ cannot be written to.
 
 Each mount reads the sheets attached to its mount target or one of its ancestors, and the sheets they `@import`, at
 the start of every render pass of the mount and every tenth of a second. A sheet attached, edited or removed moves
-what the mount's classes resolve to: the elements whose class lists name a theme class are configured again. A reader
+what the mount's classes resolve to: the elements whose class lists name a class a theme variable can reach are
+written again. A reader
 outside a pass finds the scope of the mount its element sits in.
 
 ## Where Velvet differs from CSS
