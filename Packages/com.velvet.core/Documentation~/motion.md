@@ -458,8 +458,10 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   `--text-lg`, …) is read as the value it resolves to on the element, so `p-4` and `p-gutter` animate to what they show
   at rest. The value is read when the play starts: a theme changed during the play leaves its target alone, and the
   element shows the new value once the play ends, as in Framer Motion. A sheet that changes what a class of a pose writes,
-  as `border-2` is a width until a sheet declares `--color-2`, changes it at once in the pose shown; a driver goes on with
-  what it was already moving until its play ends.
+  as `border-2` is a width until a sheet declares `--color-2`, changes it at once in a pose that waits its delay. A `Tween`
+  past its delay goes to the new value from the one shown, on its own transition, as CSS transitions a value whose rule
+  changes. A driver goes on with what it was already moving until its play ends, and a play a playback has cancelled goes on
+  holding that at its start.
 - **The to-side must name a color or length.** A swapped-out value supplies
   the start unless a running Spring or Bezier play, or a native transition, is moving the slot; otherwise a mounted
   element supplies its current inline or displayed value. Width and height (min/max forms included), the

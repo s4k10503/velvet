@@ -745,6 +745,7 @@ namespace Velvet
 
             pending.SwapAhead = false;
             pending.ShowsFromClasses = false;
+            PutTimingBack(pending);
             using (new StyleSwapBatch(element, Context))
             {
                 TakeOff(element, pending.FromClasses, toClasses);
@@ -1012,6 +1013,7 @@ namespace Velvet
             }
 
             pending.ShowsFromClasses = false;
+            PutTimingBack(pending);
             LandPose(element, pending, host, StyleLayerPriority.Exit, realiseInline: pending.RestingClasses == null);
             // The CSS opacity fade-out is now firing — sample the caster's opacity each frame on the
             // stable host so its ring band fades out in lockstep (and keeps ticking through any
@@ -1209,7 +1211,7 @@ namespace Velvet
         }
 
         // The elements whose play shows a pose.
-        internal IEnumerable<VisualElement> ElementsInPlay => _pendingExits.Keys.Concat(_pendingEnters.Keys);
+        internal IEnumerable<VisualElement> ElementsInPlay => _pendingExits.Keys.Concat(_pendingEnters.Keys).Union(_held.Keys);
 
         // The poses of a Motion's own a play takes element between, and whether it still shows the first; null where none does.
         internal (string[] From, string[] To, bool ShowsFrom, bool IsExit)? PosesOf(VisualElement element)
@@ -1218,7 +1220,7 @@ namespace Velvet
                 : null;
 
         private PendingAnimation? InPlay(VisualElement element)
-            => (_pendingExits.GetValueOrDefault(element) ?? _pendingEnters.GetValueOrDefault(element))
+            => (_pendingExits.GetValueOrDefault(element) ?? _pendingEnters.GetValueOrDefault(element) ?? _held.GetValueOrDefault(element))
                 is { FromClasses: not null, ToClasses: not null } pending ? pending : null;
 
         // Has a play yet to swap write another inline pose then (FiberNodePatcher.FollowTheme).
@@ -1236,18 +1238,19 @@ namespace Velvet
             var now = Context!.ThemeScope!;
             var (shown, other) = PoseShown(element, pending);
             string[] shownBefore;
-            StyleLonghandSet writtenBefore;
-            using (StyleThemeTokens.Under(before, Context, element))
-            {
-                shownBefore = PoseShown(element, pending).Shown;
-                writtenBefore = FiberNodePatcher.LonghandsOf(shownBefore);
-            }
             bool Moved(string cls) => !StyleThemeClass.SameAcross(new[] { cls }, new[] { cls }, before, now);
             string[] Changed(string[] classes, string[] over)
                 => Array.FindAll(classes, cls => Array.IndexOf(over, cls) < 0 || Moved(cls));
+            StyleLonghandSet changes;
+            using (StyleThemeTokens.Under(before, Context, element))
+            {
+                shownBefore = PoseShown(element, pending).Shown;
+                changes = StyleTransitionHold.Moved.WrittenBy(element, Changed(shownBefore, shown));
+            }
+            changes = changes.Union(StyleTransitionHold.Moved.WrittenBy(element, Changed(shown, shownBefore)));
             var variant = pending.RestingClasses != null;
             using var batch = new StyleSwapBatch(element, Context);
-            var transitions = SuspendAtFromPose(element, pending, writtenBefore.Union(FiberNodePatcher.LonghandsOf(shown)));
+            ShowAtOnce(element, pending, changes);
             StyleThemeTokens.Swap(before, Context, element, on =>
             {
                 if (!on)
@@ -1263,7 +1266,6 @@ namespace Velvet
                 StyleAnimationClassUtils.AddClasses(element, Changed(shown, shownBefore),
                     StyleLayerPriority.PlayOf(_pendingExits.ContainsKey(element)), Context, realiseInline: !variant);
             });
-            if (transitions is { } held) element.style.transitionProperty = held;
             pending.HeldValues?.Write(element);
             DrawOver(element, pending);
             ReassertRunning(element);
@@ -1287,31 +1289,40 @@ namespace Velvet
             return (shown.ToArray(), to);
         }
 
-        // Has an element waiting at a pose under its play's own transitions show another meaning of it at once. Returns what to
-        // give transition-property back, null where nothing is suspended. written is what the pose sets under either meaning,
-        // which the style pass that follows an edited sheet moves on those transitions before the pose is brought to it.
-        private static StyleList<StylePropertyName>? SuspendAtFromPose(VisualElement element, PendingAnimation pending,
-            StyleLonghandSet written)
+        // Has an element waiting at a pose under its play's own transitions show another meaning of what changes writes at once,
+        // leaving the transitions of the rest: until the swap (PutTimingBack), since the style pass that shows it is to come.
+        // The one that follows an edited sheet has moved the old meaning on them already.
+        private static void ShowAtOnce(VisualElement element, PendingAnimation pending, StyleLonghandSet changes)
         {
-            if (!pending.ShowsFromClasses || pending.Timing == null)
+            if (!pending.ShowsFromClasses || pending.Timing is not { } timing)
             {
-                return null;
+                return;
+            }
+            if (pending.Hold is { } hold) changes = StyleTransitionHold.Moved.Except(changes, hold.Longhands);
+            if (changes.IsEmpty)
+            {
+                return;
             }
             for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
             {
-                if (written.Contains((StyleLonghand)i))
+                if (changes.Contains((StyleLonghand)i))
                 {
                     MotionSlotContext.CancelNativeTransition(element, (StyleLonghand)i);
                 }
             }
-            if (!StylesAfresh(element))
+            var names = MotionTweenTiming.Copy(element.style.transitionProperty);
+            if (names.value == null)
             {
-                return null;
+                element.style.transitionProperty = new List<StylePropertyName>(element.resolvedStyle.transitionProperty);
             }
-            StyleFromPoseAfresh(element, fromShown: false, changesClasses: true);
-            var held = element.style.transitionProperty;
-            element.style.transitionProperty = new List<StylePropertyName> { new("none") };
-            return held;
+            pending.PutTimingBack ??= MotionTweenTiming.PutBack(element, timing, names);
+            MotionNativeTransitionGuard.ExcludeFromHeldList(element, changes);
+        }
+
+        private static void PutTimingBack(PendingAnimation pending)
+        {
+            pending.PutTimingBack?.Invoke();
+            pending.PutTimingBack = null;
         }
 
         // Brings an element shown at a pose to what a variant play sets as it starts (MotionAtOnce), unless it waits first
@@ -4093,6 +4104,7 @@ namespace Velvet
                 pending.TimeoutItem?.Pause();
                 pending.HeldLeftMs = pending.Hold?.End() ?? 0f;
                 pending.Hold = null;
+                PutTimingBack(pending);
                 if (pending.SwapsAtStart) LetKeptRunOut(element, pending.HeldLeftMs);
                 (pending.SwapsAtStart, pending.ShowsFromClasses) = (false, false);
                 // Remove the off-panel deferred-attach callback if it never fired (cancel-before-attach), else it
@@ -4709,6 +4721,8 @@ namespace Velvet
             public List<TimeValue>? DelayList;
             // The tween timing this play wrote, which a reversal it hands on to carries.
             public MotionTweenTiming.Play? Timing;
+            // Gives the play the transitions ShowAtOnce took from it.
+            public Action? PutTimingBack;
             // The element whose transition-interpolated opacity the co-fade tick samples each frame (the
             // animating subtree root). Stored so the tick reads it without recapturing.
             public VisualElement? AnimatingElement;

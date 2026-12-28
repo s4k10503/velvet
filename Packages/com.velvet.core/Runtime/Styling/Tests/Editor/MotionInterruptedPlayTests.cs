@@ -2528,9 +2528,10 @@ namespace Velvet.Tests
         private VisualElement Rethemed(Play play, TransitionType type, Theme change, string from, string to, long ms)
             => Rethemed(change, () => Waiting(play, Exit(type), from, to), ms);
 
-        private VisualElement Rethemed(Theme change, Func<VisualElement> waiting, long ms, string token = "2")
+        private VisualElement Rethemed(Theme change, Func<VisualElement> waiting, long ms, string token = "2",
+            string rules = "")
         {
-            AttachSheet(":root { --color-" + token + ": #ff0000; }");
+            AttachSheet(":root { --color-" + token + ": #ff0000; }" + rules);
             if (change == Theme.Comes) Panel.visualTree.styleSheets.Remove(_applicationSheet);
             var element = waiting();
             if (ms > 100) Frame(ms - 100);
@@ -2571,6 +2572,117 @@ namespace Velvet.Tests
                 ForcePanelUpdate(Panel);
                 Frame(100);
                 return Second;
+            }, 100);
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo(BorderUnder(change)));
+        }
+
+        [Test]
+        public void Given_AWaitingPoseWithAThemedClass_When_TheSheetTransitionsAnotherValueToo_Then_TheChildShowsTheNewMeaning(
+            [Values] Play play, [Values] Theme change)
+        {
+            // Arrange
+            s_className = "app-tinted";
+
+            // Act
+            var element = Rethemed(change, () => Waiting(play, Exit(TransitionType.Tween), "border-2", ""), 100,
+                rules: " .app-tinted { background-color: #0000ff; }");
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo(BorderUnder(change)));
+        }
+
+        public enum Interrupting { Exit, Label }
+
+        [Test]
+        public void Given_AWaitHoldingAnInterruptedPlay_When_TheThemeChangesNoClassOfIt_Then_TheValueIsStillHeld(
+            [Values] Interrupting by, [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            var waits = new MotionVariant("opacity-0", Exit(type, delaySec: 0.5f));
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100", "", Exit(type)));
+            (s_poses["gone"], s_poses["third"]) = (waits, waits);
+
+            // Act
+            var element = Rethemed(Theme.Comes, () =>
+            {
+                Mount(Toggler);
+                ForcePanelUpdate(Panel);
+                Frame(FrameMs);
+                Frame(500);
+                var child = Second;
+                if (by == Interrupting.Exit) Remove();
+                else SetLabel("third");
+                return child;
+            }, 100);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(0.1f));
+        }
+
+        // As CSS transitions a value whose rule changes: from the one shown, over the whole duration.
+        [Test]
+        public void Given_ATweenOnItsWayToAColour_When_TheThemeMakesTheClassAWidth_Then_TheColourGoesBackOnItsTransition()
+        {
+            // Arrange
+            var element = Rethemed(Play.LabelChange, TransitionType.Tween, Theme.Goes, "", "border-2", 1000);
+            var before = Redness(element);
+
+            // Act
+            Frame(200);
+
+            // Assert
+            Assert.That(Redness(element), Is.GreaterThan(0.05f).And.LessThan(before));
+        }
+
+        // GREEN_ON_BASE(characterization): the base brings the element to its label's pose as the play ends. Drop the
+        // AddClasses of FollowTheme and this reddens: the class is never written as what it means now.
+        [Test]
+        public void Given_APoseWithAThemedClass_When_TheThemeChangesOnTheWayToIt_Then_TheChildRestsAtTheClasssNewMeaning(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] Theme change)
+        {
+            // Arrange
+            var element = Rethemed(Play.LabelChange, type, change, "", "border-2", 800);
+
+            // Act
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo(BorderUnder(change)));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the pose off as it was put on. Drop the RemoveClasses of
+        // FollowTheme and this reddens: what the class wrote before is left.
+        [Test]
+        public void Given_APoseWithAThemedClass_When_TheThemeChangesWhileAPlayFromItWaits_Then_NeitherMeaningIsLeft(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] Theme change)
+        {
+            // Arrange
+            var element = Rethemed(Play.LabelChange, type, change, "border-2", "", 100);
+
+            // Act
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo("0 plain"));
+        }
+
+        // A cancelled play holds what it moved at the start, over the classes of the pose it was to.
+        [Test]
+        public void Given_APlayHeldWhereItStarted_When_TheThemeChanges_Then_ItsClassTakesTheNewMeaning(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] Theme change)
+        {
+            // Act
+            var element = Rethemed(change, () =>
+            {
+                var playback = new MotionPlayback();
+                var child = Waiting(Play.LabelChange, Exit(type).WithPlayback(playback), "", "border-2");
+                Frame(600);
+                playback.CancelPlays();
+                return child;
             }, 100);
 
             // Assert

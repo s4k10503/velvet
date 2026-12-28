@@ -215,6 +215,13 @@ namespace Velvet
                 => By(element, cls) is { _anything: false, _paint: false, Filter: false, Backdrop: false } writes
                     ? writes._longhands : null;
 
+            internal static StyleLonghandSet WrittenBy(VisualElement element, string[] classes)
+            {
+                var written = new Moved();
+                foreach (var cls in classes) written.Add(By(element, cls));
+                return written.Longhands;
+            }
+
             private static Moved By(VisualElement? element, string cls)
             {
                 var written = new Moved { _element = element };
@@ -390,6 +397,8 @@ namespace Velvet
                 carried.Resume();
             }, null, null));
         }
+
+        internal StyleLonghandSet Longhands => _moved.Longhands;
 
         private void Hold()
         {
