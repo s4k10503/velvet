@@ -219,6 +219,44 @@ namespace Velvet.Tests
             Assert.That(NamedChildren(container), Is.EqualTo("a|q1|b|q2"));
         }
 
+        private static Action<string>? s_setWritten;
+
+        // A container whose children are the letters in order, "#" and "%" a Portal each into the container itself.
+        [Component]
+        private static VNode WrittenRowsRender()
+        {
+            var (written, setWritten) = Hooks.UseState("a#%");
+            s_setWritten = setWritten;
+            return V.Div(name: "container", refCallback: static element => Register("self", element),
+                children: written.Select(static row => row switch
+                {
+                    '#' => V.Portal("self", key: "#", children: new VNode?[] { V.Div(name: "p") }),
+                    '%' => V.Portal("self", key: "%", children: new VNode?[] { V.Div(name: "r") }),
+                    _ => (VNode?)V.Div(name: row.ToString(), key: row.ToString()),
+                }).ToArray());
+        }
+
+        [TestCase("ab#%", "a|p|r|b")]
+        [TestCase("a#c%d ab#c%d", "a|p|r|b|c|d")]
+        [TestCase("a#c%d ad#c%", "a|p|r|d|c")]
+        public void Given_PortalsInTheContainerTheyTarget_When_RowsArePutAheadOfThemThere_Then_EachGoesAheadOfTheRowBehindThemOrToTheEnd(
+            string renders, string expected)
+        {
+            // Arrange
+            _mounted = V.Mount(_root, V.Component(WrittenRowsRender, key: "host"));
+            Flush();
+
+            // Act
+            foreach (var written in renders.Split(' '))
+            {
+                s_setWritten!.Invoke(written);
+                Flush();
+            }
+
+            // Assert
+            Assert.That(NamedChildren(_root.Q<VisualElement>("container")), Is.EqualTo(expected));
+        }
+
         [Component]
         private static VNode TwoTargetsRender()
         {
@@ -337,7 +375,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AChildAppendedBehindThePortal_When_TheContainerGainsAChildAndThePortalPatches_Then_TheContainersGoesBehindTheAppendedChild()
+        public void Given_AChildAppendedBehindThePortal_When_TheContainerGainsAChildAndThePortalPatches_Then_TheContainersGoesBehindThePortalsAlone()
         {
             // Arrange — the appended child sits behind the portal's before the container's own rows grow.
             s_initialOwn = new[] { "a" };
@@ -351,7 +389,7 @@ namespace Velvet.Tests
             Flush();
 
             // Assert
-            Assert.That(Names(container), Is.EqualTo("a|q|m|b"));
+            Assert.That(Names(container), Is.EqualTo("a|q|b|m"));
         }
 
         [Test]

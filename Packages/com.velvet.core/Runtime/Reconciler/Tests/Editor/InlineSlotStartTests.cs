@@ -696,8 +696,8 @@ namespace Velvet.Tests
             mounted.FlushStateForTest();
 
             // Assert — parked is folded in: a g that never parked leaves no drain to ask about.
-            var rows = string.Join(",", Enumerable.Range(0, 20).Select(i => "g" + i));
-            Assert.That((parked, Names(s_portalTarget)), Is.EqualTo((true, "p-1," + rows + ",b-1")));
+            var added = string.Join(",", Enumerable.Range(1, 19).Select(i => "g" + i));
+            Assert.That(parked ? Names(s_portalTarget) : "never parked", Is.EqualTo("p-1,g0,b-1," + added));
         }
 
         #endregion

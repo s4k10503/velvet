@@ -227,9 +227,17 @@ namespace Velvet
         private static bool Holds(PortalContainer portal, VisualElement row)
             => ReferenceEquals(row.hierarchy.parent, ContentOf(portal));
 
+        private static void DropRowsTakenOut(PortalContainer portal)
+        {
+            for (var i = portal.Rows.Count - 1; i >= 0; i--)
+            {
+                if (!Holds(portal, portal.Rows[i])) portal.Rows.RemoveAt(i);
+            }
+        }
+
         private static void Fill(ContainerRows rows, VisualElement container)
         {
-            if (AsPlaced(container) is { } portal) portal.Rows.RemoveAll(row => !Holds(portal, row));
+            if (AsPlaced(container) is { } portal) DropRowsTakenOut(portal);
             var count = LiveCount(container);
             rows.Reserve(count);
             for (var i = 0; i < count; i++)
@@ -421,6 +429,17 @@ namespace Velvet
         // whose model is keyed on container itself where PhysicalIndexOf reads the one its content element holds.
         internal static int HierarchyIndexOf(VisualElement container, VisualElement element)
             => SyncedIfAny(container, -1)?.PhysicalIndexOf(element) ?? -1;
+
+        // Whether a row that holds no slot of container's stands between its two physical indices.
+        internal static bool RowStandsBetween(VisualElement container, int from, int to)
+        {
+            var rows = Synced(ContentOf(container), -1);
+            for (var i = from + 1; i < to; i++)
+            {
+                if (rows.KindAt(i) is RowKind.Rendered or RowKind.Portal) return true;
+            }
+            return false;
+        }
 
         // Appends the rendered children at slots [slotStart, end) to into, as OldSlotOccupants reads them.
         internal static void Rows(VisualElement container, int slotStart, int end, List<VisualElement?> into)

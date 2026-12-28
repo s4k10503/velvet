@@ -330,6 +330,29 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_APortalInsideAnotherToTheSameTarget_When_ARowIsAddedAheadOfIt_Then_TheRowGoesToTheEndOfTheTarget()
+        {
+            // Arrange
+            var target = new VisualElement();
+            FiberPortalRegistry.Register("shared", target);
+            VNode[] Outer(params string[] rows) => new VNode[]
+            {
+                V.Portal("shared", key: "outer", children: rows
+                    .Select(row => (VNode)V.Div(key: row, name: row))
+                    .Append(V.Portal("shared", key: "inner", children: new VNode[] { V.Div(name: "i") })).ToArray()),
+            };
+            var oldChildren = Outer("a");
+            _reconciler.Reconcile(_root, Array.Empty<VNode>(), oldChildren);
+
+            // Act
+            _reconciler.Reconcile(_root, oldChildren, Outer("a", "b"));
+
+            // Assert
+            Assert.That(string.Join("|", target.Children().Where(row => !string.IsNullOrEmpty(row.name)).Select(row => row.name)),
+                Is.EqualTo("a|i|b"));
+        }
+
+        [Test]
         public void Given_TwoPortalsToOneTarget_When_FirstPortalGrows_Then_ItsNewRowsGoToTheEndOfTheTarget()
         {
             // Arrange
