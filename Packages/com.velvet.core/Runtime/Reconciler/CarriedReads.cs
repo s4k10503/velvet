@@ -119,7 +119,8 @@ namespace Velvet
         // The same for a walk that skipped node, for the places a component of it can be mounted at.
         internal void KeepSkipped(ComponentFiber? rendered, VNode? node)
         {
-            if (rendered == null || !_below.TryGetValue(rendered, out var mounts)) return;
+            if (rendered == null) return;
+            if (!_below.TryGetValue(rendered, out var mounts)) return;
             foreach (var mount in mounts)
             {
                 if (MayMount(node, mount.Identity)) mount.CarriedIn = _ctx.Pass.Journal.PassesEnded;
