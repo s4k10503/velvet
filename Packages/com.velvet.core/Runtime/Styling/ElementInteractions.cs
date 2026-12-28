@@ -28,8 +28,8 @@ namespace Velvet
         void OnPress(PressKinds kinds, bool on);
     }
 
-    // Reports hover, focus and presses on an element from the panel's root on the way down, ahead of every handler
-    // and control that could stop the event: a state in a browser follows the pointer, the keys and the focus, and
+    // Reports hover, focus and presses on an element from the panel's root on the way down, ahead of the handlers
+    // and controls below it that could stop the event: a state in a browser follows the pointer, the keys and the focus, and
     // no listener keeps it from being entered or left. ControlPressPlaybackTests holds it against the controls.
     //
     // A press is on the element it landed on and the ones above it until its pointer is released, wherever that is.
@@ -315,7 +315,7 @@ namespace Velvet
             {
                 ChainOf(target, press.Chain);
             }
-            // UI Toolkit runs no pointer or key callback on a disabled element.
+            // A disabled element takes no press.
             press.Chain.RemoveAll(element => !element.enabledInHierarchy);
             s_presses.Add(press);
             foreach (var element in press.Chain.ToArray())

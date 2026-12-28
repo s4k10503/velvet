@@ -1,7 +1,8 @@
 ### Fixed
 
 - `active:`, `whileTapClass`, `group-active:` and `peer-active:` light when a `V.Button`, or anything inside one, is
-  pressed. The button's own click handling stops the press, and no state on the button or above it was ever lit.
+  pressed with the primary button. The button's own click handling stops that press, so it lit nothing on the button
+  or above it.
   Fields such as `V.Toggle`, `V.Slider` and `V.TextField` light their ancestors too.
 - A handler that stops a pointer or focus event no longer keeps `hover:`, `active:`, `focus:`, their `group-`, `peer-`
   and `has-` forms or the `while*` classes from lighting or going off, as no listener does in a browser.
