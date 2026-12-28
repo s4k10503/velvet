@@ -65,8 +65,9 @@ namespace Velvet.Tests
             V.Div(name: "peered", className: "peer-active:lit w-[50px] h-[50px]"),
             V.Div(name: "grouped", className: "group-active:lit w-[50px] h-[50px]"));
 
-        // The elements lit, each with what lit it.
-        private string Lit() => string.Join(" ", Root.Query<VisualElement>().ToList()
+        // The elements lit, each with what lit it. StyleUserClassProperties' probe, which has no name, carries the
+        // classes for a frame.
+        private string Lit() => string.Join(" ", Root.Query<VisualElement>().Where(element => element.name != "").ToList()
             .SelectMany(element => new[]
             {
                 element.ClassListContains("lit") ? element.name + ":active" : null,
@@ -299,6 +300,9 @@ namespace Velvet.Tests
                 V.Toggle(name: "toggle", className: "active:lit w-[200px] h-[40px]"),
                 V.Slider(name: "slider", className: "active:lit w-[200px] h-[40px]"),
                 V.TextField(name: "field", className: "active:lit w-[200px] h-[40px]", value: "text"));
+            // The part of a slider that takes the press gets its height from the theme, which this panel is without.
+            Root.Q("unity-drag-container").style.height = 40f;
+            yield return null;
 
             // Act
             Send(EventType.MouseDown, At(control), 0);
