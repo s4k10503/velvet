@@ -274,6 +274,21 @@ namespace Velvet.Tests
         }
 
         [UnityTest]
+        public IEnumerator Given_AnElementWithAWhileTapClass_When_EnterGoesDownWhileItIsFocused_Then_TheTapLights()
+        {
+            // Arrange
+            yield return Mount(V.Div(name: "card", className: "w-[200px] h-[100px]", whileTapClass: "tapped"));
+            Root.Q("card").Focus();
+            yield return null;
+
+            // Act
+            SendKey(true, KeyCode.Return);
+
+            // Assert
+            Assert.That(Lit(), Is.EqualTo("ancestor:tap card:tap"));
+        }
+
+        [UnityTest]
         [TestCase("toggle", ExpectedResult = null)]
         [TestCase("slider", ExpectedResult = null)]
         [TestCase("field", ExpectedResult = null)]

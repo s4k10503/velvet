@@ -9,8 +9,8 @@ namespace Velvet
     // PointerOut worldBound check, the hover/active/focus edge bookkeeping, the single-pointer assumption)
     // is owned by ElementLocalVariantSignals so this manipulator and StyleVariantManipulator cannot drift on
     // that detection logic; this class only maps each signal edge to its gesture class array.
-    // whileFocus uses the element's own Focus signal (backed by FocusEvent / BlurEvent — only focusable
-    // elements — buttons, fields — ever trigger it). whileTap maps to the Tap signal.
+    // whileFocus uses the element's own Focus signal (backed by FocusEvent / BlurEvent, which only a
+    // focusable element triggers). whileTap maps to the Tap signal.
     // Each class array is applied as a variant payload in the gesture band (StyleLayerPriority.Gesture), ordered
     // among the three as focus, hover and tap, so it outranks every rule of the element's own short
     // of an important one, and a play's classes, and the element's own value comes back on release.

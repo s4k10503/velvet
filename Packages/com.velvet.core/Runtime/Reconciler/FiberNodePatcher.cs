@@ -272,6 +272,7 @@ namespace Velvet
         {
             SyncClassDrivenStyling(element, appliedOldClasses, appliedNewClasses);
             DiffProps(element, oldNode.Props, newNode.Props);
+            DiffFocusTaking(element, oldNode, newNode);
             // Track an element's own Text prop as raw so the text-effect pass (run post-children) transforms the
             // current value rather than an already-transformed one. When the Text prop is removed, drop the raw
             // entry so the effect pass does not re-apply a stale value over the just-cleared text.
@@ -2492,12 +2493,32 @@ namespace Velvet
             StyleArbitraryValueResolver.ClearClassToken(element, core, priority);
         }
 
+        private void DiffFocusTaking(VisualElement element, BaseElementNode oldNode, BaseElementNode newNode)
+        {
+            var focusable = FiberPropApplier.FocusableOf(newNode);
+            if (FiberPropApplier.FocusableOf(oldNode) != focusable)
+            {
+                FiberPropApplier.ApplyFocusable(element, focusable);
+                // Ownership of the flag moves with the declaration, in both directions — the branch also
+                // fires when the prop goes away, which is the moment the anchor has to take it back.
+                // Ordering: after the applier, whose write is what the session reads.
+                _ctx.ActiveDrag?.OnSourceFocusableDeclarationChanged(element, focusable.HasValue);
+            }
+
+            var tabIndex = FiberPropApplier.TabIndexOf(newNode);
+            if (FiberPropApplier.TabIndexOf(oldNode) != tabIndex)
+            {
+                FiberPropApplier.ApplyTabIndex(element, tabIndex);
+            }
+        }
+
         // Applies the diff of element props between renders.
         // Maintenance note: this method (with DiffBindingProps) diffs each property of FiberElementProps
         // individually, so any new property added to FiberElementProps must also receive a matching
         // branch in one of the two. Missing the addition causes the new property's diff to be silently
         // ignored (the prop applies on the initial mount but never updates on a re-render) without a
         // compile error.
+        // Exception: Focusable and TabIndex, which whileTapClass also decides, are diffed by DiffFocusTaking.
         // Exception: the Data / Aria attribute props are NOT diffed here — they drive the data-/aria- variant
         // side-table (no direct VisualElement property to set), so PatchBaseElement re-syncs them via
         // ApplyAttributes right after this call (which rebuilds the store unconditionally, so a change is
@@ -2525,20 +2546,6 @@ namespace Velvet
             if (oldProps.Visible != newProps.Visible)
             {
                 FiberPropApplier.ApplyVisible(element, newProps.Visible);
-            }
-
-            if (oldProps.Focusable != newProps.Focusable)
-            {
-                FiberPropApplier.ApplyFocusable(element, newProps.Focusable);
-                // Ownership of the flag moves with the declaration, in both directions — the branch also
-                // fires when the prop goes away, which is the moment the anchor has to take it back.
-                // Ordering: after the applier, whose write is what the session reads.
-                _ctx.ActiveDrag?.OnSourceFocusableDeclarationChanged(element, newProps.Focusable.HasValue);
-            }
-
-            if (oldProps.TabIndex != newProps.TabIndex)
-            {
-                FiberPropApplier.ApplyTabIndex(element, newProps.TabIndex);
             }
 
             if (oldProps.DelegatesFocus != newProps.DelegatesFocus)

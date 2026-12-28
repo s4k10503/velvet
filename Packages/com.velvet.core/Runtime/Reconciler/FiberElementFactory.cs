@@ -20,6 +20,8 @@ namespace Velvet
             ApplyName(element, node.Name);
             ApplyClassNames(element, node.ClassNames);
             ApplyProps(element, node.Props);
+            FiberPropApplier.ApplyFocusable(element, FiberPropApplier.FocusableOf(node));
+            FiberPropApplier.ApplyTabIndex(element, FiberPropApplier.TabIndexOf(node));
             ApplyStyles(element, node.Styles);
             ApplyEvents(element, node.Events);
             StyleTextInputColors.Track(element);
@@ -40,6 +42,8 @@ namespace Velvet
             ApplyName(element, node.Name);
             ApplyClassNames(element, appliedClasses);
             ApplyProps(element, node.Props);
+            FiberPropApplier.ApplyFocusable(element, FiberPropApplier.FocusableOf(node));
+            FiberPropApplier.ApplyTabIndex(element, FiberPropApplier.TabIndexOf(node));
             ApplyEvents(element, node.Events);
             StyleTextInputColors.Track(element);
             CornerRadiusFit.Observe(element);
@@ -302,16 +306,6 @@ namespace Velvet
             if (props.Visible.HasValue)
             {
                 FiberPropApplier.ApplyVisible(element, props.Visible);
-            }
-
-            if (props.Focusable.HasValue)
-            {
-                FiberPropApplier.ApplyFocusable(element, props.Focusable);
-            }
-
-            if (props.TabIndex.HasValue)
-            {
-                FiberPropApplier.ApplyTabIndex(element, props.TabIndex);
             }
 
             if (props.DelegatesFocus.HasValue)
