@@ -173,6 +173,8 @@ namespace Velvet.Tests
             Assert.That(Replaced ? spinning.style.rotate.value.angle.value : before, Is.Not.EqualTo(before));
         }
 
+        // GREEN_ON_BASE(characterization): the base mounts another element, which no pointer or focus reached.
+        // Drop the AttachToPanelEvent registration from ElementLocalVariantSignals.Hook and each stays lit.
         [UnityTest]
         [TestCase("hover", ExpectedResult = null)]
         [TestCase("active", ExpectedResult = null)]
@@ -180,14 +182,15 @@ namespace Velvet.Tests
         public IEnumerator Given_AStateVariantLitInAHost_When_TheEngineReplacesTheHostsPanel_Then_ItIsOff(string state)
         {
             // Arrange
-            MountInLayer(V.Button(name: "lit", className: $"w-[100px] h-[100px] {state}:bg-red-500"));
+            var className = $"w-[100px] h-[100px] {state}:bg-red-500";
+            MountInLayer(state == "focus" ? V.Button(name: "lit", className: className) : V.Div(name: "lit", className: className));
             yield return null;
             yield return null;
-            var button = _oldRoot.Q("lit");
-            if (state == "hover") _oldPanel.SendPointerMoveUntargeted(button.worldBound.center);
-            if (state == "active") button.SendPointerDownEvent(button.worldBound.center);
-            if (state == "focus") button.Focus();
-            var lit = button.ClassListContains("bg-red-500");
+            var target = _oldRoot.Q("lit");
+            if (state == "hover") _oldPanel.SendPointerMoveUntargeted(target.worldBound.center);
+            if (state == "active") target.SendPointerDownEvent(target.worldBound.center);
+            if (state == "focus") target.Focus();
+            var lit = target.ClassListContains("bg-red-500");
 
             // Act
             yield return ReplacePanel();
