@@ -33,7 +33,7 @@ namespace Velvet
         RendersOn,
 
         /// <summary>That of a value <c>UseDeferredValue</c> put off.</summary>
-        Deferred,
+        DeferredValue,
 
         /// <summary>That of a transition's update.</summary>
         Transition,
@@ -169,6 +169,8 @@ namespace Velvet
         // Whether updates of transitions, and not a value UseDeferredValue defers or a retry, are all the queued
         // Transition lane is for.
         public bool TransitionHoldsOnlyUpdates;
+        // Whether the retry of a settled read is all the queued Urgent and Normal lanes are for.
+        public bool ImmediateLaneIsARead;
 
         public void Clear()
         {
@@ -177,6 +179,7 @@ namespace Velvet
             TransitionPendingSince = 0;
             WaitsForActions = false;
             TransitionHoldsOnlyUpdates = false;
+            ImmediateLaneIsARead = false;
         }
     }
 
@@ -281,11 +284,6 @@ namespace Velvet
         }
 
         private bool _pendingWorkBelow;
-
-        // Set on a fiber that declares a Portal standing on a host root the engine replaced. While a Portal it declares
-        // has children pending, its reconciles patch every node that may hold a Portal, identical to the last render's
-        // or not (ChildReconciler.OwesPortalRetarget, which clears it once none has).
-        internal bool PortalRetargetOwed { get; set; }
 
         /// <summary>
         /// True while this fiber is a primary (hidden) child of a wrapper-less Suspense that is currently

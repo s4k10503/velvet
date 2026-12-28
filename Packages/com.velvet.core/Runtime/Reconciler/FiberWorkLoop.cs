@@ -192,6 +192,33 @@ namespace Velvet
             EnrolRetry(boundary, onSuspend, priority);
         }
 
+        // The retry a settled read asks for.
+        internal static void RetryForASettledRead(ComponentFiber boundary)
+        {
+            if (boundary.IsDisposed || !boundary.IsMounted) return;
+            var lanes = boundary.EnsureLanes();
+            var alone = !boundary.IsDirty || lanes.Queue is { Count: > 0, Min: FiberUpdatePriority.Transition }
+                || lanes.ImmediateLaneIsARead;
+            RequestSuspenseRetry(boundary, SuspendedPrimary.Stops);
+            lanes.ImmediateLaneIsARead = alone;
+        }
+
+        // React's retry lanes rank below its transition lanes: the children are rendered for the transition first, which
+        // reads what settled as well.
+        private static bool LeavesTheReadToTheTransition(ComponentFiber boundary)
+        {
+            if (boundary.Lanes is not { ImmediateLaneIsARead: true, TransitionIsAnUpdate: true } lanes) return false;
+            lanes.ImmediateLaneIsARead = false;
+            if (!boundary.RetryLanes.Contains(FiberUpdatePriority.Transition)) return false;
+            for (var lane = FiberUpdatePriority.Urgent; lane < FiberUpdatePriority.Transition; lane++)
+            {
+                lanes.Queue.Remove(lane);
+                boundary.RetryLanes.Remove(lane);
+            }
+            ScheduleFlush(boundary, FiberUpdatePriority.Transition);
+            return true;
+        }
+
         private static void EnrolRetry(ComponentFiber boundary, SuspendedPrimary onSuspend, FiberUpdatePriority priority)
         {
             // Dirty with no lane, the boundary has a context change to render for in whichever lane renders it next.
@@ -293,7 +320,22 @@ namespace Velvet
         // its isPending going false, and the components they are for wait here, to render in one commit.
         internal static bool TransitionsWaitForActions => s_asyncActionsInFlight > 0;
         private static readonly List<ComponentFiber> s_waitingForActions = new();
-        internal static IReadOnlyList<ComponentFiber> WaitingForActions => s_waitingForActions;
+
+        // The components whose Suspense shows its fallback because its hidden children took up an update made during the
+        // actions.
+        private static readonly HashSet<ComponentFiber> s_suspendedOnActions = new();
+
+        // TransitionUpdates as the first of the actions in flight began: the updates behind it are made during them.
+        private static int s_updatesBeforeTheActions;
+
+        internal static bool WasMadeDuringTheActions(int order) => TransitionsWaitForActions && order > s_updatesBeforeTheActions;
+
+        // As in React, a render of hidden children suspends where one of those updates changes what the hook holds. The end
+        // of the last action is to them what a read settling is.
+        internal static void SuspendOnTheActions(ComponentFiber fiber)
+        {
+            if (fiber.Reconciler?.Context.SuspendOpenPrimary() is { } boundary) s_suspendedOnActions.Add(boundary);
+        }
 
         // How often TransitionsWaitForActions has changed.
         internal static int TransitionHoldChanges { get; private set; }
@@ -312,7 +354,7 @@ namespace Velvet
         {
             if (fiber.IsDisposed || !fiber.IsMounted) return;
             var lanes = fiber.EnsureLanes();
-            if (!TransitionsWaitForActions)
+            if (!TransitionsWaitForActions || SuspenseHiding(fiber) != null)
             {
                 var alone = lanes.TransitionHoldsOnlyUpdates || !lanes.Queue.Contains(FiberUpdatePriority.Transition);
                 ScheduleRerender(fiber, FiberUpdatePriority.Transition);
@@ -329,14 +371,36 @@ namespace Velvet
             s_waitingForActions.Add(fiber);
         }
 
+        // What waited for the actions as boundary's Suspense hid it is rendered with its hidden children instead.
+        internal static void TakeBackFromTheActions(ComponentFiber boundary)
+        {
+            for (var i = s_waitingForActions.Count - 1; i >= 0; i--)
+            {
+                var fiber = s_waitingForActions[i];
+                if (!fiber.IsOffscreen || !IsBelow(fiber, boundary)) continue;
+                s_waitingForActions.RemoveAt(i);
+                fiber.Lanes!.WaitsForActions = false;
+                EnrolWithItsBody(fiber, FiberUpdatePriority.Transition, isAnUpdate: true);
+                fiber.Lanes.TransitionHoldsOnlyUpdates = true;
+            }
+        }
+
+        private static bool IsBelow(ComponentFiber fiber, ComponentFiber ancestor)
+        {
+            var parent = fiber.Parent;
+            while (parent != null && !ReferenceEquals(parent, ancestor)) parent = parent.Parent;
+            return parent != null;
+        }
+
         // An action that never ends would otherwise keep every component that waited for it.
         internal static void ForgetWaitForActions(ComponentFiber unmounted)
         {
+            s_suspendedOnActions.Remove(unmounted);
             if (unmounted.Lanes is { WaitsForActions: true }) s_waitingForActions.Remove(unmounted);
         }
 
         // A transition queued before the first of the actions began waits with those queued after it.
-        internal static bool LeavesTheTransitionToTheActions(ComponentFiber fiber)
+        private static bool LeavesTheTransitionToTheActions(ComponentFiber fiber)
         {
             if (!TransitionsWaitForActions || fiber.Lanes is not { TransitionHoldsOnlyUpdates: true } lanes) return false;
             if (lanes.Queue.Count == 0 || lanes.Queue.Min != FiberUpdatePriority.Transition) return false;
@@ -358,14 +422,25 @@ namespace Velvet
                 if (fiber.Lanes != null) fiber.Lanes.WaitsForActions = false;
                 RequestRenderOfTransition(fiber);
             }
+            var suspended = new List<ComponentFiber>(s_suspendedOnActions);
+            s_suspendedOnActions.Clear();
+            foreach (var boundary in suspended)
+            {
+                if (boundary.Reconciler?.Context.IsBoundaryShowingFallback(boundary) == true) RetryForASettledRead(boundary);
+            }
         }
+
         // Bumped by the reset below, so an action counted in before it cannot count itself out of the new count.
         private static int s_asyncActionsEpoch;
 
         // Returns the epoch the action was counted in, which its completion hands back to CountAsyncActionOut.
         internal static int CountAsyncActionIn()
         {
-            if (s_asyncActionsInFlight++ == 0) TransitionHoldChanges++;
+            if (s_asyncActionsInFlight++ == 0)
+            {
+                TransitionHoldChanges++;
+                s_updatesBeforeTheActions = TransitionUpdates;
+            }
             AsyncActionsInFlight.IsPending = true;
             return s_asyncActionsEpoch;
         }
@@ -565,6 +640,7 @@ namespace Velvet
             // LaneState.Queue field in place to enroll for real.
             var lanes = fiber.EnsureLanes();
             var enrolled = lanes.Queue.Add(priority);
+            if (priority != FiberUpdatePriority.Transition) lanes.ImmediateLaneIsARead = false;
             // Records the request whether or not it changed the queue. Only a caller that resets this first
             // reads it (FiberRenderer.SubsumeFiberIntoThisPass, FiberRenderer.NotifyAsyncResourceCompleted), so it is
             // otherwise inert history.
@@ -752,8 +828,6 @@ namespace Velvet
                 return;
             }
 
-            if (LeavesTheTransitionToTheActions(fiber)) return;
-
             // Offscreen guard: a fiber inside a wrapper-less Suspense boundary that is currently showing its
             // fallback must not flush independently: a discarded primary's host slot is occupied by the fallback, and a
             // primary the boundary keeps hidden is shown by the render of the boundary alone. That one is asked for by an
@@ -761,6 +835,7 @@ namespace Velvet
             // hidden, by the commit that hid it (FiberWave.CommitDeferred), and renders this fiber through its expansion,
             // since IsDirty stays set. A visible fallback-subtree fiber carries no offscreen mark and flushes normally.
             if (SuspenseHiding(fiber) != null) return;
+            if (LeavesTheTransitionToTheActions(fiber) || LeavesTheReadToTheTransition(fiber)) return;
             var context = fiber.Reconciler?.Context;
 
             // Detached-host guard: an inline-mounted fiber commits its body into a slot RANGE of a MountPoint it
@@ -953,7 +1028,14 @@ namespace Velvet
         }
 
         private static bool HoldsATransitionUpdateToRender(ComponentFiber fiber)
-            => !TransitionsWaitForActions && fiber.Lanes is not { TransitionIsAnUpdate: false };
+            => fiber.Lanes is not { TransitionIsAnUpdate: false }
+                && (!TransitionsWaitForActions || fiber.RetryLanes.Contains(FiberUpdatePriority.Transition));
+
+        // Whether an ancestor's render of the transition took fiber's own work, and UseDeferredValue put off a value in it:
+        // that value is a render behind this one.
+        internal static bool HoldsOnlyWhatThisPassDeferred(ComponentFiber fiber)
+            => fiber.Lanes is { TransitionIsAnUpdate: false, Queue: { Count: > 0, Min: FiberUpdatePriority.Transition } }
+                && fiber.Reconciler?.Context.Pass.Journal.HoldsTransitionRender(fiber) == true;
 
         private static bool ShouldSettleBeforeReconcile(ComponentFiber fiber, bool drainsTransitionWork)
             => !drainsTransitionWork

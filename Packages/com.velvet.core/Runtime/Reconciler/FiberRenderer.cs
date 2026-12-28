@@ -1107,7 +1107,7 @@ namespace Velvet
                 || HasErrorBoundaryBetween(fiber, boundary))
             {
                 FiberWorkLoop.Enrol(fiber, FiberUpdatePriority.Normal);
-                FiberWorkLoop.RequestSuspenseRetry(boundary, SuspendedPrimary.Stops);
+                FiberWorkLoop.RetryForASettledRead(boundary);
                 DisposeAbandonedMount(fiber);
                 return;
             }
@@ -1141,7 +1141,7 @@ namespace Velvet
             // retry that renders the faulted child again has it caught and reported a second time.
             if (context.NextCaughtErrorSequence == catchesBeforeTheRender)
             {
-                FiberWorkLoop.RequestSuspenseRetry(boundary!, SuspendedPrimary.Stops);
+                FiberWorkLoop.RetryForASettledRead(boundary!);
                 // A render whose output was not retained satisfied nothing.
                 if (settles && retainedOutput) SettleSubsumedFiber(fiber);
             }

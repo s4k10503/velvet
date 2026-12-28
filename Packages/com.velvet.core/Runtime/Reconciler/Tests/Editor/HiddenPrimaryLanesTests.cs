@@ -120,18 +120,23 @@ namespace Velvet.Tests
         }
 
         // One event for each part of steps: "a=q" sets a's state, "Ta=q" does in a transition, "!q" settles that
-        // read, and "act" starts an async action.
+        // read, and "act" starts an async action and "end" ends it.
         private static void Play(MountedTree mounted, string steps)
         {
             using var starter = V.Mount(new VisualElement(), V.Component(Starter));
             foreach (var step in steps.Split('>'))
             {
                 foreach (var part in step.Split(' ')) Do(part);
-                for (var i = 0; i < DrainsPerEvent; i++)
-                {
-                    mounted.DrainForTest();
-                    mounted.GetSchedulerForTest().DrainDelayedForTest();
-                }
+                Drain(mounted);
+            }
+        }
+
+        private static void Drain(MountedTree mounted)
+        {
+            for (var i = 0; i < DrainsPerEvent; i++)
+            {
+                mounted.DrainForTest();
+                mounted.GetSchedulerForTest().DrainDelayedForTest();
             }
         }
 
@@ -148,6 +153,11 @@ namespace Velvet.Tests
                 s_start.Invoke(async () => { await s_action.Task; });
                 return;
             }
+            if (part == "end")
+            {
+                s_action!.TrySetResult(1);
+                return;
+            }
             var inTransition = part[0] == 'T';
             var (name, value) = (part.Substring(inTransition ? 1 : 0).Split('=')[0], part.Split('=')[1]);
             if (inTransition) s_start.Invoke(() => s_set[name].Invoke(value));
@@ -162,17 +172,40 @@ namespace Velvet.Tests
             TestName = "Given_ATransitionRenderedWhileHiddenBeforeAnAsyncAction_When_AnUpdateComesDuringTheAction_Then_TheTransitionIsShown")]
         [TestCase("a=p>act>Tb=ready1>a=none", "-",
             TestName = "Given_ATransitionOfAHiddenChildDuringAnAsyncAction_When_AnUpdateComesBeforeTheActionEnds_Then_TheFallbackStays")]
+        [TestCase("a=p>act>a=none Tb=ready1", "none,none a:none b:none",
+            TestName = "Given_ASuspenseHidingItsChildrenDuringAnAsyncAction_When_AnUpdateComesWithATransition_Then_TheChildrenAreShownWithoutTheTransition")]
+        [TestCase("a=p>act>Ta=none", "none,none a:none b:none",
+            TestName = "Given_ASuspenseHidingItsChildrenDuringAnAsyncAction_When_ATransitionPutsBackTheStateTheyWereShownWith_Then_TheyAreShown")]
+        [TestCase("a=p v=heavy>act>Tb=ready1>!p>end", "-",
+            TestName = "Given_ADeferredValueThatSuspendsWhileHidden_When_TheChildrenRenderAgainAsTheLastActionEnds_Then_TheFallbackStays")]
+        [TestCase("a=p>!p Tv=heavy", "heavy,ready0 a:p b:none",
+            TestName = "Given_ASuspenseHidingItsChildren_When_TheirReadSettlesWithATransition_Then_TheTransitionRendersFirst")]
         public void WhatTheLastOfTheEventsShows(string events, string shown)
         {
             // Arrange
             using var mounted = V.Mount(_root, V.Component(TwoReadersBesideADeferredOne));
-            mounted.DrainForTest();
+            Drain(mounted);
 
             // Act
             Play(mounted, events);
 
             // Assert
             Assert.That(_root.DisplayedLabelTexts(" "), Is.EqualTo(shown));
+        }
+
+        [Test]
+        public void Given_ASuspenseHidingItsChildren_When_ATransitionUpdatesTheOneBehindTheReadThatWaits_Then_ThatOneIsNotRendered()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(TwoReadersBesideADeferredOne));
+            Drain(mounted);
+            Play(mounted, "a=p");
+
+            // Act
+            Play(mounted, "Tb=q");
+
+            // Assert
+            Assert.That(s_reads.Keys, Is.EquivalentTo(new[] { "p" }));
         }
 
         [Test]

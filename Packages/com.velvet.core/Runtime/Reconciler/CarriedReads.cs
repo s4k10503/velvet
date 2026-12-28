@@ -300,7 +300,7 @@ namespace Velvet
             {
                 FiberWorkLoop.CompleteParkedPass(settled.Ctx);
                 settled.Ctx.HeldUpdates.ReleaseSettled();
-                if (settled.Retries is { IsDisposed: false, IsMounted: true } boundary) FiberWorkLoop.RequestSuspenseRetry(boundary, SuspendedPrimary.Stops);
+                if (settled.Retries is { IsDisposed: false, IsMounted: true } boundary) FiberWorkLoop.RetryForASettledRead(boundary);
             });
         }
     }

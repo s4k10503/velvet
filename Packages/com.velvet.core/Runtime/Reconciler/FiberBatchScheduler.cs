@@ -908,6 +908,11 @@ namespace Velvet
                         _held.Add(fiber);
                         continue;
                     }
+                    if (!immediateTier && FiberWorkLoop.HoldsOnlyWhatThisPassDeferred(fiber))
+                    {
+                        FiberWorkLoop.ScheduleFlush(fiber, fiber.LaneQueue.Min);
+                        continue;
+                    }
                     _settleRenders.Remove(fiber);
                     FiberWorkLoop.FlushStateWork(fiber);
                 }

@@ -75,7 +75,7 @@ namespace Velvet.Tests
 
         // The framework hosts are hidden objects, which FindObjectsOfTypeAll still sees.
         private static VisualElement HostRootHolding(string name) => Resources.FindObjectsOfTypeAll<UIDocument>()
-            .Select(document => document.rootVisualElement)
+            .Select(document => document.rootVisualElement?.Children().FirstOrDefault())
             .First(root => root?.Q<VisualElement>(name) != null);
 
         private static VisualElement Rendered(string name) => HostRootHolding(name).Q<VisualElement>(name);
@@ -492,8 +492,8 @@ namespace Velvet.Tests
             style.opacity, style.display, style.rotate, style.scale,
             style.minWidth, style.minHeight, style.maxWidth, style.maxHeight);
 
-        // GREEN_ON_BASE(characterization): the base's world-space host root keeps the size UIDocument writes and
-        // the document-root class it is created with.
+        // GREEN_ON_BASE(refactor): the size and the class are read off the document's root, which held the children
+        // itself on the base.
         [Test]
         public void Given_ACarriedSheetWhoseRootRuleSetsAWidth_When_AWorldSpacePanelMounts_Then_ItsHostRootKeepsItsPanelSizeAndTakesTheDocumentRootClass()
         {
@@ -506,7 +506,7 @@ namespace Velvet.Tests
                 children: new VNode[] { V.Div(name: "in-world") }));
 
             // Assert
-            var hostRoot = HostRootHolding("in-world");
+            var hostRoot = _mounted.Root.Reconciler.Context.WorldSpaceBindings.Values.Single().Document.rootVisualElement;
             Assert.That(
                 (hostRoot.style.width.keyword, hostRoot.style.width.value.value,
                     hostRoot.ClassListContains("unity-ui-document__root")),

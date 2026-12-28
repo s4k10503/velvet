@@ -524,35 +524,12 @@ namespace Velvet
             }
         }
 
-        // The rows of one range, taken back first to last, as React commits a list's deletions in tree order:
-        // the patch of a Portal's pending children reaches the range's rows and no further, since the ranges
-        // of other Portals on the same target can follow it.
-        internal void RemoveRows(VisualElement target, int slotStart, int count)
-        {
-            var rows = _ctx.BufferPool.RentOldSlotOccupants();
-            try
-            {
-                rows.Resolve(target, slotStart, count, int.MaxValue, _patcher);
-                for (var i = 0; i < count; i++)
-                {
-                    var row = rows.Occupant(i);
-                    if (row != null) _host.Remove(target, row, turn: rows.TurnPlace);
-                }
-            }
-            finally
-            {
-                _ctx.BufferPool.ReturnOldSlotOccupants(rows);
-            }
-        }
-
         private VisualElement ResolveLayerTarget(VisualElement placeholder, IPanel? panel, PortalNode layerPortal, UILayer layer)
         {
             if (!_ctx.LayerHosts.TryGetValue(layer, out var layerHost)
                 || layerHost.Document == null)
             {
-                // Also lands here when a scene unload killed a previously created host:
-                // the dead record is replaced so new portals mount into a live panel.
-                layerHost = PanelHostFactory.ReplaceLayerHost(layer, panel, _ctx);
+                layerHost = PanelHostFactory.RaiseLayerHost(layer, panel, _ctx);
             }
             else
             {
@@ -560,7 +537,7 @@ namespace Velvet
                 // drift (see SyncDeclaring).
                 PanelHostFactory.SyncDeclaring(layerHost, layer, panel, _ctx);
             }
-            var target = layerHost.Document.rootVisualElement;
+            var target = layerHost.Content;
             VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, target);
             FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, layerHost,
                 layerPortal.FocusOrder, _ctx);
@@ -569,9 +546,10 @@ namespace Velvet
 
         private VisualElement ResolveWorldSpaceTarget(VisualElement placeholder, IPanel? panel, WorldSpaceNode worldSpaceNode)
         {
-            var record = PanelHostFactory.CreateWorldSpaceHost(worldSpaceNode, panel, _ctx);
+            var record = new PanelHostRecord();
+            PanelHostFactory.RaiseWorldSpaceHost(record, worldSpaceNode, panel, _ctx);
             _ctx.WorldSpaceBindings[placeholder] = record;
-            var target = record.Document.rootVisualElement;
+            var target = record.Content;
             VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, target);
             FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, record,
                 worldSpaceNode.FocusOrder, _ctx);
@@ -931,7 +909,7 @@ namespace Velvet
 
         // Skipping a node the parent handed back by instance leaves every component in its subtree unreached, which
         // drops the render this pass owes one with work pending. Where the reconciling fiber is marked
-        // (FiberPendingWork), or owes a Portal its retarget (OwesPortalRetarget), this reconcile skips
+        // (FiberPendingWork), this reconcile skips
         // only a node nothing below can be rendered by a fiber, and patches every other. Where a Provider of this walk,
         // or of one around it, has changed value, it patches a node holding a Portal or a list too, whose capture
         // (DetachedHost.Capture) is taken only where a walk reaches it.
@@ -944,21 +922,7 @@ namespace Velvet
         }
 
         internal bool NothingOwedBelow()
-            => _ctx.FiberStack.Current is not { PendingWorkBelow: true } && !OwesPortalRetarget(_ctx.FiberStack.Current);
-
-        // Read from the Portal entries, which clear ChildrenPending where the patch that mounts the children completes,
-        // so a parked, aborted or subsumed reconcile of the fiber keeps patching until then. A fiber none of whose
-        // Portals is pending any longer, a Portal it stopped returning included, drops the mark here.
-        private bool OwesPortalRetarget(ComponentFiber? fiber)
-        {
-            if (fiber is not { PortalRetargetOwed: true }) return false;
-            foreach (var entry in _ctx.PortalState.Stored.Values)
-            {
-                if (entry.ChildrenPending && ReferenceEquals(entry.DeclaringFiber, fiber)) return true;
-            }
-            fiber.PortalRetargetOwed = false;
-            return false;
-        }
+            => _ctx.FiberStack.Current is not { PendingWorkBelow: true };
 
         // Returns false only on a yield (this phase parked its resume point); true when the phase is done
         // with the range — including when an abort cut it short, which the dispatcher detects separately.

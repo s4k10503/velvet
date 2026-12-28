@@ -28,12 +28,10 @@ namespace Velvet
     // a sibling's render put ahead of the range does not leave SlotStart pointing at somebody else's row.
     // SlotStart and SlotLength remain what a range with no rows to read — an empty one, or one whose rows
     // have left the target — is addressed by, which the shifts in PortalSlotTracker keep.
-    // ChildrenPending is set where the host root holding the children was replaced (PanelHostFactory.RenderPortalsInto):
-    // the patch that follows diffs them from nothing.
     internal readonly record struct PortalSlotInfo(
         VisualElement? Target, int SlotStart, int SlotLength,
         string? TargetId = null, ComponentFiber? DeclaringFiber = null,
-        VisualElement? First = null, VisualElement? Last = null, bool ChildrenPending = false);
+        VisualElement? First = null, VisualElement? Last = null);
 
     // What rows other code put ahead of a range, and inside it, add to the start and length it is recorded with.
     internal readonly record struct PortalRangeDrift(int Start, int Length);
@@ -1850,8 +1848,8 @@ namespace Velvet
         public Dictionary<VisualElement, LayoutIdPendingSettle> LayoutIdPendingSettles { get; } = new();
 
         // The layoutId Motions whose inline translate and scale MotionLayoutIdDriver currently writes, and
-        // the per-panel frame that steps and writes them, keyed by the panel's visual tree. An element's
-        // entry is removed by MotionLayoutIdDriver.CancelForTeardown; a frame pauses itself once its panel
+        // the frame that steps and writes them, keyed by the tree it runs on (PanelHostContent.TreeOf). An element's
+        // entry is removed by MotionLayoutIdDriver.CancelForTeardown; a frame pauses itself once its tree
         // has none left.
         public Dictionary<VisualElement, LayoutIdProjection> LayoutIdProjections { get; } = new();
         public Dictionary<VisualElement, IVisualElementScheduledItem> LayoutIdFrames { get; } = new();
@@ -2488,7 +2486,7 @@ namespace Velvet
         // deferred render took up while it was hidden, but in no update's.
         internal bool RendersDeferredWork
             => SuspendedPrimary != SuspendedPrimary.StopsThenRendersOn
-                && (FiberWorkLoop.IsRenderingTransitionLane || FiberWorkLoop.HiddenLanes.Deferred);
+                && (FiberWorkLoop.IsRenderingTransitionLane || FiberWorkLoop.HiddenLanes.DeferredWork);
 
         // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; givesUp
         // whether it can take the whole of an attempt back, which holding a suspend relies on; boundary is the fiber
@@ -2614,6 +2612,14 @@ namespace Velvet
         {
             _suspensePrimaries[^1].Suspended = true;
             SuspendDeclinedByRevealedBoundary = false;
+        }
+
+        // The component of the innermost primary open on the walk, which is left suspended; null where none is open.
+        internal ComponentFiber? SuspendOpenPrimary()
+        {
+            if (_suspensePrimaries.Count == 0) return null;
+            MarkSuspensePrimarySuspended();
+            return _suspensePrimaries[^1].Boundary;
         }
 
         private sealed class SuspensePrimaryFrame
