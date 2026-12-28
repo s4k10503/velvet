@@ -243,6 +243,8 @@ namespace Velvet.Tests
             Assert.That(_root.DisplayedLabelTexts(" "), Is.EqualTo(shown));
         }
 
+        // GREEN_ON_BASE(characterization): the base renders hidden children for no update.
+        // GeneralPathReconciler.RendersOnBehindTheFallback taking a transition for another update reddens it.
         [Test]
         public void Given_ASuspenseHidingItsChildren_When_ATransitionUpdatesTheOneBehindTheReadThatWaits_Then_ThatOneIsNotRendered()
         {
@@ -280,6 +282,8 @@ namespace Velvet.Tests
             Assert.That(_root.DisplayedLabelTexts(" "), Is.EqualTo(shown));
         }
 
+        // GREEN_ON_BASE(characterization): the base renders hidden children for no update. FiberWorkLoop.SuspendOnTheActions
+        // letting the body run on reddens it.
         [Test]
         public void Given_ATransitionOfAHiddenChildDuringAnAsyncAction_When_AnUpdateReachesThatChild_Then_TheReadBehindItsStateIsNotStarted()
         {
@@ -295,6 +299,8 @@ namespace Velvet.Tests
             Assert.That(s_reads.Keys, Is.EquivalentTo(new[] { "p" }));
         }
 
+        // GREEN_ON_BASE(characterization): the base mounts it with that value too.
+        // ReconcilerContext.RendersDeferredWork taking an update's render for a deferred one reddens it.
         [Test]
         public void Given_ASuspenseShownInATransitionWhoseFallbackDefers_When_TheReadSettles_Then_TheChildBehindItMountsWithItsInitialValue()
         {
