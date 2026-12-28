@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed: Given_AnInlineSiblingBehindABoundaryWhoseOwnUpdateInsertedARowBeforeFailing_When_TheSiblingUpdates_Then_ItRewritesOnlyItsOwnRow",
+ "file": "9da6c4127bc442fa12980792a65c46e6a3b939276b2b82d0cba464768fa3f630",
+ "killers": [
+  {
+   "case": "Velvet.Tests.BoundaryCatchScopeTests.Given_AnInlineSiblingBehindABoundaryWhoseOwnUpdateInsertedARowBeforeFailing_When_TheSiblingUpdates_Then_ItRewritesOnlyItsOwnRow",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/BoundaryCatchScopeTests.cs": "10371fb48cd2abce9d6d1a795ed6feedd00486abfc028c1ba9fe87a6f243aae4",
+    "Packages/com.velvet.core/TestUtilities/AbortingElement.cs": "b03b4f0316adef64dcf94be502de10588f40c799ad7429a5776c1d75819e50a2",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52140173971",
+ "mutant": {
+  "after": ";",
+  "before": "FiberCommitWork.PropagateInlineSlotShift(fiber, delta, rows.PortalDrift);",
+  "column": 12,
+  "line": 300,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/HostCommitQueue.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "d6815f92552489807f99f989cf1fdb55798d920ab6df1c1761cf9f18dba8fc70",
+ "verdict": "killed"
+}

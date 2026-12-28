@@ -1,0 +1,36 @@
+{
+ "detail": "EditMode: 1 failed among the 12 case(s) that ran the site: Given_ARootWithAStoreRenderQueuedWhoseFlushTheBoundRefused_When_ThePassEnds_Then_ItOwesNoStoreFlush",
+ "file": "05202b6e42c140a5c9362daa713e25249cf96b626e90ef03fbdaad04b91591ea",
+ "killers": [
+  {
+   "case": "Velvet.Tests.HeldWorkReleaseTests.Given_ARootWithAStoreRenderQueuedWhoseFlushTheBoundRefused_When_ThePassEnds_Then_ItOwesNoStoreFlush",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldWorkReleaseTests.cs": "194f1558a325f9ae2bb8672f35ff392605053c1a26ddf89ba6ba576e968ef615",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+   }
+  }
+ ],
+ "measured_by": "52140173971",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 41,
+  "line": 723,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberBatchScheduler.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "d6815f92552489807f99f989cf1fdb55798d920ab6df1c1761cf9f18dba8fc70",
+ "verdict": "killed"
+}

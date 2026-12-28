@@ -1,0 +1,44 @@
+{
+ "detail": "EditMode: 2 failed among the 16 case(s) that ran the site: Given_AnAwaitingAsyncTransitionThatQueuedNothing_When_AnotherSlotsCallbackQueuesWork_Then_ItStillClearsOnItsOwnCompletion, Given_TwoAsyncTransitionsInFlight_When_OneContinuationSetsState_Then_TheOtherSlotClearsOnItsOwnCompletion",
+ "file": "774ca04c13a451f0bf85c244e8a08ed84887b3ea63cdada770163c6794c31879",
+ "killers": [
+  {
+   "case": "Velvet.Tests.UseTransitionTests.Given_AnAwaitingAsyncTransitionThatQueuedNothing_When_AnotherSlotsCallbackQueuesWork_Then_ItStillClearsOnItsOwnCompletion",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseTransitionTests.cs": "a04fd5e6157010ab0c367725024dc78e0d76caac51164180bf4493736dcaf7b9",
+    "Packages/com.velvet.core/TestUtilities/BoundedAwait.cs": "ae178c714cee6e186879f5df772786a10a30eacb66dd88a93cf5762dc9c05c42",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+   }
+  },
+  {
+   "case": "Velvet.Tests.UseTransitionTests.Given_TwoAsyncTransitionsInFlight_When_OneContinuationSetsState_Then_TheOtherSlotClearsOnItsOwnCompletion",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseTransitionTests.cs": "a04fd5e6157010ab0c367725024dc78e0d76caac51164180bf4493736dcaf7b9",
+    "Packages/com.velvet.core/TestUtilities/BoundedAwait.cs": "ae178c714cee6e186879f5df772786a10a30eacb66dd88a93cf5762dc9c05c42",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+   }
+  }
+ ],
+ "measured_by": "52140173971",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 29,
+  "line": 1327,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "d6815f92552489807f99f989cf1fdb55798d920ab6df1c1761cf9f18dba8fc70",
+ "verdict": "killed"
+}

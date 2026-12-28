@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 1 failed among the 119 case(s) that ran the site: Given_AStackedComponentMountedIntoAMountedElement_When_ItsInsertionEffectRuns_Then_ItFindsItsElement",
+ "file": "836f3f684ea702ae25b53942403e381f14c214b85415572afab9079cee916177",
+ "killers": [
+  {
+   "case": "Velvet.Tests.CommitOrderEventLogTests(UIToolkit).Given_AStackedComponentMountedIntoAMountedElement_When_ItsInsertionEffectRuns_Then_ItFindsItsElement",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/CommitOrderEventLogTests.cs": "96119c15b3676af11a236d4126987d41c00828717ff79b837df0dd02561766b8",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52140173971",
+ "mutant": {
+  "after": "-",
+  "before": "+",
+  "column": 61,
+  "line": 1514,
+  "operator": "arithmetic",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": [
+   "arithmetic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "d6815f92552489807f99f989cf1fdb55798d920ab6df1c1761cf9f18dba8fc70",
+ "verdict": "killed"
+}

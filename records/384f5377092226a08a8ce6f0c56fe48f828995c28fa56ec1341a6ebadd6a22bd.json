@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "9641cb49a611f92d05542987adbbe98dd91a8d1113fdad66d734e2c85c2569d6",
+ "killers": [],
+ "measured_by": "52140173971",
+ "mutant": {
+  "after": ";",
+  "before": "_cleaner.ReleasePortalRangeForRetarget(placeholder);",
+  "column": 16,
+  "line": 484,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildReconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "d6815f92552489807f99f989cf1fdb55798d920ab6df1c1761cf9f18dba8fc70",
+ "verdict": "survived"
+}

@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "9da6c4127bc442fa12980792a65c46e6a3b939276b2b82d0cba464768fa3f630",
+ "killers": [],
+ "measured_by": "52140173971",
+ "mutant": {
+  "after": ";",
+  "before": "if (!newFibers.Contains(fiber)) (orphans ??= new List<ComponentFiber>()).Add(fiber);",
+  "column": 16,
+  "line": 326,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/HostCommitQueue.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "d6815f92552489807f99f989cf1fdb55798d920ab6df1c1761cf9f18dba8fc70",
+ "verdict": "survived"
+}

@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 1 case(s) that ran the site: Given_AHasClassElementMatchingAPlacedRelocatedChild_When_ARenderOfTheElementRemovesTheChild_Then_ItStopsMatching",
+ "file": "5fceed0a1159f0eeb905a2a3281f8d5800fe02bfbffb6376f9849adffe0c389c",
+ "killers": [
+  {
+   "case": "Velvet.Tests.HasVariantTreeChangeTests.Given_AHasClassElementMatchingAPlacedRelocatedChild_When_ARenderOfTheElementRemovesTheChild_Then_ItStopsMatching",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HasVariantTreeChangeTests.cs": "85f749f7a38b9fd2967e594f034ad2804c81e94a3c271d3dee286c27adc402e4",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52140173971",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 62,
+  "line": 102,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberZLayerCoordinator.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "d6815f92552489807f99f989cf1fdb55798d920ab6df1c1761cf9f18dba8fc70",
+ "verdict": "killed"
+}

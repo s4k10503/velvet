@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "eb38a88b4abc134bcc55171deeb79927cf6831dbf083c1d400ef0c7e97165675",
+ "killers": [],
+ "measured_by": "52140173971",
+ "mutant": {
+  "after": ";",
+  "before": "Continue(next.SkewX, interrupted.SkewX, fromDrawn);",
+  "column": 12,
+  "line": 645,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/BezierTweenDriver.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "d6815f92552489807f99f989cf1fdb55798d920ab6df1c1761cf9f18dba8fc70",
+ "verdict": "survived"
+}

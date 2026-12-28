@@ -7,7 +7,7 @@
    "files": {
     "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseQueryHookTests.cs": "ff6981733a1e16d29a64a49e4f8dde10e09fdeeee21d6793942337d8c34d4a37",
     "Packages/com.velvet.core/TestUtilities/ContainedFailureLog.cs": "623706a4b6e77e60fac7e83f93a59bf4d7050a549fd238f0de705adb0795fbae",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
    }
   },
@@ -16,7 +16,7 @@
    "files": {
     "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseQueryHookTests.cs": "ff6981733a1e16d29a64a49e4f8dde10e09fdeeee21d6793942337d8c34d4a37",
     "Packages/com.velvet.core/TestUtilities/ContainedFailureLog.cs": "623706a4b6e77e60fac7e83f93a59bf4d7050a549fd238f0de705adb0795fbae",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
    }
   },
@@ -25,12 +25,12 @@
    "files": {
     "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseQueryHookTests.cs": "ff6981733a1e16d29a64a49e4f8dde10e09fdeeee21d6793942337d8c34d4a37",
     "Packages/com.velvet.core/TestUtilities/ContainedFailureLog.cs": "623706a4b6e77e60fac7e83f93a59bf4d7050a549fd238f0de705adb0795fbae",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
    }
   }
  ],
- "measured_by": "51625595742",
+ "measured_by": "52140173971",
  "mutant": {
   "after": ">",
   "before": ">=",
@@ -46,6 +46,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "1e7e68a92af89d318fd92650d155d95fdaaf353baf735d7b2307557a0caea49a",
+ "tests": "d6815f92552489807f99f989cf1fdb55798d920ab6df1c1761cf9f18dba8fc70",
  "verdict": "killed"
 }

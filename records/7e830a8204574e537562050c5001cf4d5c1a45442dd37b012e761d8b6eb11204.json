@@ -1,0 +1,35 @@
+{
+ "detail": "EditMode: 1 failed among the 38 case(s) that ran the site: Given_ABangInATokenTailwindParsesNoUtilityFrom_When_Stripped_Then_TheTokenIsLeftWhole(\":!w-[50px]\")",
+ "file": "1e71d506854325ec8dbf0f1097d335522097f83ac9740afeb788175f896e309e",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ImportantModifierBehaviorTests.Given_ABangInATokenTailwindParsesNoUtilityFrom_When_Stripped_Then_TheTokenIsLeftWhole(\":!w-[50px]\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/ImportantModifierBehaviorTests.cs": "e76933a007b9620643dea8261501690332842a0e24f3cf9cc35663420b41252d",
+    "Packages/com.velvet.core/TestUtilities/RenderedTextProbe.cs": "1eb2072fc3aef248a139379b3ca65d395e5e267af058df5603edf70feaab20f8",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+   }
+  }
+ ],
+ "measured_by": "52140173971",
+ "mutant": {
+  "after": ">=",
+  "before": ">",
+  "column": 27,
+  "line": 88,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleArbitraryValueResolver.cs",
+  "shadowed": [
+   "boundary",
+   "clause removed",
+   "equality",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "d6815f92552489807f99f989cf1fdb55798d920ab6df1c1761cf9f18dba8fc70",
+ "verdict": "killed"
+}

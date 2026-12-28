@@ -1,0 +1,33 @@
+{
+ "detail": "EditMode: 1 failed among the 1 case(s) that ran the site: Given_AnEffectPendingAsAParkedPassResumes_When_ItStartsATransition_Then_ItsPendingRenderRunsBeforeTheListRenders",
+ "file": "b1ba21fd257fc57bc9d1bb5d38bcf41e2839c01fa9abe77b03d8459acc726850",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PassiveEffectFlushBeforeRenderTests.Given_AnEffectPendingAsAParkedPassResumes_When_ItStartsATransition_Then_ItsPendingRenderRunsBeforeTheListRenders",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassiveEffectFlushBeforeRenderTests.cs": "0f0e2236f57f11be7275e62ab6f9561f46de1861293ec0edbc7f724dd9530c32",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+   }
+  }
+ ],
+ "measured_by": "52140173971",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 60,
+  "line": 299,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/WaveOrder.cs",
+  "shadowed": [
+   "arithmetic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "d6815f92552489807f99f989cf1fdb55798d920ab6df1c1761cf9f18dba8fc70",
+ "verdict": "killed"
+}

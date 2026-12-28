@@ -1,0 +1,40 @@
+{
+ "detail": "EditMode: 2 failed among the 150 case(s) that ran the site: Given_ADrivenSwapRunning_When_AZeroDurationPoseNamingItsPropertyFollows_Then_ThePropertyLandsOnTheNextFrame(Channel { Type = Spring, From = bg-black, To = bg-white, Land = bg-black, Property = color, FromValue = 0, ToValue = 1, LandValue = 0 }), Given_ADrivenSwapRunning_When_AZeroDurationPoseNamingItsPropertyFollows_Then_ThePropertyLandsOnTheNextFrame(Channel { Type = Bezier, From = bg-black, To = bg-white, Land = bg-black, Property = color, FromValue = 0, ToValue = 1, LandValue = 0 })",
+ "file": "1e71d506854325ec8dbf0f1097d335522097f83ac9740afeb788175f896e309e",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MotionZeroDurationLandingTests.Given_ADrivenSwapRunning_When_AZeroDurationPoseNamingItsPropertyFollows_Then_ThePropertyLandsOnTheNextFrame(Channel { Type = Bezier, From = bg-black, To = bg-white, Land = bg-black, Property = color, FromValue = 0, ToValue = 1, LandValue = 0 })",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionZeroDurationLandingTests.cs": "1fe1b3e59c364ab4424cbfc8d260617683c0fbdc8bf4d1a576490241d446791d",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MotionZeroDurationLandingTests.Given_ADrivenSwapRunning_When_AZeroDurationPoseNamingItsPropertyFollows_Then_ThePropertyLandsOnTheNextFrame(Channel { Type = Spring, From = bg-black, To = bg-white, Land = bg-black, Property = color, FromValue = 0, ToValue = 1, LandValue = 0 })",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionZeroDurationLandingTests.cs": "1fe1b3e59c364ab4424cbfc8d260617683c0fbdc8bf4d1a576490241d446791d",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52140173971",
+ "mutant": {
+  "after": ";",
+  "before": "ClearInline(element, property);",
+  "column": 16,
+  "line": 2714,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleArbitraryValueResolver.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "d6815f92552489807f99f989cf1fdb55798d920ab6df1c1761cf9f18dba8fc70",
+ "verdict": "killed"
+}

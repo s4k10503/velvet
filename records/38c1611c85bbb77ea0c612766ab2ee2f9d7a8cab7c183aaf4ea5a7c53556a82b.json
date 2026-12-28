@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed: Given_AnElementsOnlyEntry_When_ItsTableIsCleared_Then_TheElementIsNoLongerRecorded",
+ "file": "cf16fe79683b0d768156193dbd7d321864f1054d42d4edd64c38447304e252be",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ElementSideTableSweepTests.Given_AnElementsOnlyEntry_When_ItsTableIsCleared_Then_TheElementIsNoLongerRecorded",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ElementSideTableSweepTests.cs": "94e042d2f858e6e3643d942a622ee19d3288b1bef6adcad3471211269a4d99a7"
+   }
+  }
+ ],
+ "measured_by": "52140173971",
+ "mutant": {
+  "after": ";",
+  "before": "foreach (var element in Keys) _owner.Unmark(element, _bit);",
+  "column": 16,
+  "line": 84,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ElementSideTable.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "d6815f92552489807f99f989cf1fdb55798d920ab6df1c1761cf9f18dba8fc70",
+ "verdict": "killed"
+}
