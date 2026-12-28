@@ -761,7 +761,7 @@ namespace Velvet
         internal TState Process(ComponentFiber fiber, FiberUpdatePriority renderLane)
         {
             // An attempt after the first of one render, StrictMode's included, folds no queue again.
-            if (fiber.RenderPhaseSetStateCounter > 0 || fiber.IsStrictDiagnosticPass) return FoldRenderPhase();
+            if (fiber.RenderPhaseSetStateCounter > 0 || Hooks.IsStrictDiagnosticPass(fiber)) return FoldRenderPhase();
             if (_pending != null)
             {
                 (_baseQueue ??= new List<HookUpdate<TState, TAction>>()).AddRange(_pending);
