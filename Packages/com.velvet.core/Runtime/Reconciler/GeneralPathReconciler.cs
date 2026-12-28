@@ -2055,7 +2055,35 @@ namespace Velvet
 
         private bool AnyStillPending(in OpenPrimary primary)
             => AnyPrimaryChildStillPending(primary.Walk, primary.FibersBefore)
-                || AnyRowStillPending(primary.Walk, primary.Walk.Commit!, primary.Rows, RowsOf(primary.Walk));
+                || AnyRowStillPending(primary.Walk, primary.Walk.Commit!, primary.Rows, RowsOf(primary.Walk))
+                || (primary.Committed is { Hidden: true } && AnyHiddenChildWaitsForActions(in primary));
+
+        // As in React, a transition's update made while an async action is in flight is in what a render of the hidden
+        // children takes up, and such a render suspends until the last of the actions ends.
+        private bool AnyHiddenChildWaitsForActions(in OpenPrimary primary)
+        {
+            HashSet<VisualElement>? roots = null;
+            foreach (var fiber in FiberWorkLoop.WaitingForActions)
+            {
+                if (!ReferenceEquals(FiberWorkLoop.SuspenseHiding(fiber), primary.Boundary)) continue;
+                roots ??= ElementsIn(primary.Walk.Commit!, primary.Rows, RowsOf(primary.Walk));
+                if (IsRenderedIn(in primary, roots, fiber)) return true;
+            }
+            return false;
+        }
+
+        // Whether fiber sits in these children rather than in those of another Suspense the same component renders.
+        private static bool IsRenderedIn(in OpenPrimary primary, HashSet<VisualElement> roots, ComponentFiber fiber)
+        {
+            var top = fiber;
+            while (top.Parent != null && !ReferenceEquals(top.Parent, primary.Boundary)) top = top.Parent;
+            if (primary.Walk.NewFibers.Contains(top)) return !primary.FibersBefore.Contains(top);
+            for (var ve = top.MountPoint; ve != null; ve = ChildListWrites.ParentOf(ve))
+            {
+                if (roots.Contains(ve)) return true;
+            }
+            return false;
+        }
 
         private void HideCommittedPrimary(in OpenPrimary primary)
         {

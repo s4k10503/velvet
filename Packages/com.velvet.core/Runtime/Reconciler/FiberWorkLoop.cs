@@ -147,10 +147,7 @@ namespace Velvet
 
         // Whether a render at renderLane takes up a state update of updateLane, order being its HookUpdate.Order.
         internal static bool TakesUp(FiberUpdatePriority renderLane, FiberUpdatePriority updateLane, int order)
-        {
-            if (updateLane != FiberUpdatePriority.Transition) return TakesUp(renderLane, updateLane);
-            return !TransitionsWaitForActions && (FiberLane.Renders(renderLane, updateLane) || order <= HiddenLanes.Transitions);
-        }
+            => TakesUp(renderLane, updateLane) || (updateLane == FiberUpdatePriority.Transition && order <= HiddenLanes.Transitions);
 
         internal static FiberLaneSet RenderedLanes
             => FiberLane.RenderedBy(TakesUpATransition ? FiberUpdatePriority.Transition : RenderLane);
@@ -296,6 +293,7 @@ namespace Velvet
         // its isPending going false, and the components they are for wait here, to render in one commit.
         internal static bool TransitionsWaitForActions => s_asyncActionsInFlight > 0;
         private static readonly List<ComponentFiber> s_waitingForActions = new();
+        internal static IReadOnlyList<ComponentFiber> WaitingForActions => s_waitingForActions;
 
         // How often TransitionsWaitForActions has changed.
         internal static int TransitionHoldChanges { get; private set; }

@@ -54,12 +54,13 @@ namespace Velvet
             var node = root.PendingWorkBelow ? root.Child : null;
             while (node != null)
             {
-                if (node.IsOffscreen && node.HasCommitted && node.LaneQueue.Contains(FiberUpdatePriority.Transition)
-                    && !FiberWorkLoop.LeavesTheTransitionToTheActions(node))
+                if (node.IsOffscreen && node.HasCommitted && node.LaneQueue.Contains(FiberUpdatePriority.Transition))
                 {
-                    var isAnUpdate = node.Lanes!.TransitionIsAnUpdate && !FiberWorkLoop.TransitionsWaitForActions;
-                    if (isAnUpdate && (rendered.Transitions == 0 || node.QueuedTransitions().Last > rendered.Transitions)) return (true, true);
-                    held |= !isAnUpdate && !rendered.Deferred;
+                    var isAnUpdate = node.Lanes!.TransitionIsAnUpdate;
+                    var isBeyond = isAnUpdate && (rendered.Transitions == 0 || node.QueuedTransitions().Last > rendered.Transitions);
+                    if (isBeyond && !FiberWorkLoop.TransitionsWaitForActions) return (true, true);
+                    var holdsADeferral = isBeyond ? !FiberWorkLoop.LeavesTheTransitionToTheActions(node) : !isAnUpdate;
+                    held |= holdsADeferral && !rendered.Deferred;
                 }
                 node = node.PendingWorkBelow && node.Child != null ? node.Child : NextOutside(node, root);
             }

@@ -935,7 +935,8 @@ namespace Velvet
 
         private bool HoldsASkippedClear()
         {
-            if (FiberWorkLoop.TakesUpATransition && !FiberWorkLoop.TransitionsWaitForActions || EnrolledTransitionSlots == null) return false;
+            if (EnrolledTransitionSlots == null || FiberWorkLoop.HiddenLanes.Transitions > 0) return false;
+            if (FiberWorkLoop.TakesUp(FiberWorkLoop.RenderLane, FiberUpdatePriority.Transition)) return false;
             foreach (var slot in EnrolledTransitionSlots)
             {
                 if (ReferenceEquals(slot.DeclaringFiber, this)) return true;

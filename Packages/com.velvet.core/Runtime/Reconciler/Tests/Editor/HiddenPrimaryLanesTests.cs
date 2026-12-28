@@ -20,6 +20,7 @@ namespace Velvet.Tests
         private static readonly Dictionary<string, StateUpdater<string>> s_set = new();
         private static readonly List<string> s_rendered = new();
         private static TransitionStarter s_start;
+        private static VelvetTaskCompletionSource<int>? s_action;
 
         private VisualElement _root = null!;
 
@@ -30,6 +31,14 @@ namespace Velvet.Tests
             s_reads.Clear();
             s_set.Clear();
             s_rendered.Clear();
+        }
+
+        // An action left in flight would hold back the transitions of the tests behind this one.
+        [TearDown]
+        public void TearDown()
+        {
+            s_action?.TrySetResult(1);
+            s_action = null;
         }
 
         // A key that starts with "ready", or is "none", is read at once.
@@ -110,7 +119,8 @@ namespace Velvet.Tests
             return V.Label(text: deferred);
         }
 
-        // One event for each part of steps: "a=q" sets a's state, "Ta=q" does in a transition, and "!q" settles that read.
+        // One event for each part of steps: "a=q" sets a's state, "Ta=q" does in a transition, "!q" settles that
+        // read, and "act" starts an async action.
         private static void Play(MountedTree mounted, string steps)
         {
             using var starter = V.Mount(new VisualElement(), V.Component(Starter));
@@ -132,6 +142,12 @@ namespace Velvet.Tests
                 s_reads[part.Substring(1)].TrySetResult(1);
                 return;
             }
+            if (part == "act")
+            {
+                s_action = new VelvetTaskCompletionSource<int>();
+                s_start.Invoke(async () => { await s_action.Task; });
+                return;
+            }
             var inTransition = part[0] == 'T';
             var (name, value) = (part.Substring(inTransition ? 1 : 0).Split('=')[0], part.Split('=')[1]);
             if (inTransition) s_start.Invoke(() => s_set[name].Invoke(value));
@@ -142,6 +158,10 @@ namespace Velvet.Tests
             TestName = "Given_ADeferredValueThatSuspendsWhileHidden_When_AnUpdateShowsTheChildren_Then_ItIsTheInitialValue")]
         [TestCase("a=p Tb=ready1>a=none Tb=q", "none,none a:none b:ready1",
             TestName = "Given_ATransitionRenderedWhileHidden_When_AnUpdateComesWithAnotherTransition_Then_OnlyTheRenderedOneIsShown")]
+        [TestCase("a=p Tb=ready1>act>a=none", "none,none a:none b:ready1",
+            TestName = "Given_ATransitionRenderedWhileHiddenBeforeAnAsyncAction_When_AnUpdateComesDuringTheAction_Then_TheTransitionIsShown")]
+        [TestCase("a=p>act>Tb=ready1>a=none", "-",
+            TestName = "Given_ATransitionOfAHiddenChildDuringAnAsyncAction_When_AnUpdateComesBeforeTheActionEnds_Then_TheFallbackStays")]
         public void WhatTheLastOfTheEventsShows(string events, string shown)
         {
             // Arrange
