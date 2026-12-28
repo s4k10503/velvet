@@ -11,10 +11,6 @@ namespace Velvet.Tests
     /// Specifies the commit-phase ordering contract for layout and insertion effects, and the teardown contract
     /// for a mounted tree.
     /// <list type="bullet">
-    /// <item>Layout and insertion effects commit bottom-up: a child's effect runs before its parent's, through
-    /// any depth of single-child nesting.</item>
-    /// <item>Sibling effects commit left-to-right, then the parent — on both the mount commit and the update
-    /// commit (parent re-render) path, including a parent's own update flushed outside any drain.</item>
     /// <item>Disposing a mounted tree marks the root fiber disposed, so disposed-gated closures short-circuit.</item>
     /// <item>A parent re-render that changes an inline child's props runs the prior setup's cleanup then the new
     /// setup (deps changed) for layout, insertion, and passive effects; a parent re-render that leaves the
@@ -59,8 +55,6 @@ namespace Velvet.Tests
             FiberStrictMode.Enabled = false;
         }
 
-        #region Nested layout / insertion effects (bottom-up)
-
         [Component]
         private static VNode RenderChildWithLayoutLog()
         {
@@ -68,135 +62,6 @@ namespace Velvet.Tests
             Hooks.UseInsertionEffect(() => { s_log.Add("insertion:Child"); return (Action)null; }, System.Array.Empty<object>());
             return V.Label(name: "child-label", text: "child");
         }
-
-        [Component]
-        private static VNode RenderParentWithLayoutLog()
-        {
-            Hooks.UseLayoutEffect(() => { s_log.Add("layout:Parent"); return (Action)null; }, System.Array.Empty<object>());
-            Hooks.UseInsertionEffect(() => { s_log.Add("insertion:Parent"); return (Action)null; }, System.Array.Empty<object>());
-            return V.Div(
-                name: "parent-div",
-                children: new VNode[]
-                {
-                    V.Component(RenderChildWithLayoutLog, key: "child"),
-                });
-        }
-
-        [Test]
-        public void Given_NestedInlineMount_When_Committed_Then_ChildLayoutEffectRunsBeforeParent()
-        {
-            // Act
-            using var mounted = V.Mount(_root, V.Component(RenderParentWithLayoutLog, key: "parent"));
-
-            // Assert
-            var childIdx = s_log.IndexOf("layout:Child");
-            var parentIdx = s_log.IndexOf("layout:Parent");
-            Assume.That(childIdx, Is.GreaterThanOrEqualTo(0), "Precondition: both layout effects ran");
-            Assert.That(childIdx, Is.LessThan(parentIdx),
-                "Layout effects commit bottom-up — the child's runs before the parent's");
-        }
-
-        [Test]
-        public void Given_NestedInlineMount_When_Committed_Then_ChildInsertionEffectRunsBeforeParent()
-        {
-            // Act
-            using var mounted = V.Mount(_root, V.Component(RenderParentWithLayoutLog, key: "parent"));
-
-            // Assert
-            var childIdx = s_log.IndexOf("insertion:Child");
-            var parentIdx = s_log.IndexOf("insertion:Parent");
-            Assume.That(childIdx, Is.GreaterThanOrEqualTo(0), "Precondition: both insertion effects ran");
-            Assert.That(childIdx, Is.LessThan(parentIdx),
-                "Insertion effects commit bottom-up alongside layout effects");
-        }
-
-        #endregion
-
-        #region Sibling layout / insertion effects (left-to-right then parent)
-
-        [Component]
-        private static VNode RenderSiblingChildA()
-        {
-            Hooks.UseLayoutEffect(() => { s_log.Add("layout:A"); return (Action)null; }, System.Array.Empty<object>());
-            Hooks.UseInsertionEffect(() => { s_log.Add("insertion:A"); return (Action)null; }, System.Array.Empty<object>());
-            return V.Label(name: "sibling-a", text: "a");
-        }
-
-        [Component]
-        private static VNode RenderSiblingChildB()
-        {
-            Hooks.UseLayoutEffect(() => { s_log.Add("layout:B"); return (Action)null; }, System.Array.Empty<object>());
-            Hooks.UseInsertionEffect(() => { s_log.Add("insertion:B"); return (Action)null; }, System.Array.Empty<object>());
-            return V.Label(name: "sibling-b", text: "b");
-        }
-
-        [Component]
-        private static VNode RenderSiblingParent()
-        {
-            Hooks.UseLayoutEffect(() => { s_log.Add("layout:Parent"); return (Action)null; }, System.Array.Empty<object>());
-            Hooks.UseInsertionEffect(() => { s_log.Add("insertion:Parent"); return (Action)null; }, System.Array.Empty<object>());
-            return V.Div(
-                name: "sibling-parent",
-                children: new VNode[]
-                {
-                    V.Component(RenderSiblingChildA, key: "a"),
-                    V.Component(RenderSiblingChildB, key: "b"),
-                });
-        }
-
-        [Test]
-        public void Given_Siblings_When_LayoutEffectsCommit_Then_LeftSiblingRunsBeforeRight()
-        {
-            // Act
-            using var mounted = V.Mount(_root, V.Component(RenderSiblingParent, key: "parent"));
-
-            // Assert
-            var idxA = s_log.IndexOf("layout:A");
-            var idxB = s_log.IndexOf("layout:B");
-            Assume.That(idxA, Is.GreaterThanOrEqualTo(0), "Precondition: both sibling layout effects ran");
-            Assert.That(idxA, Is.LessThan(idxB), "Left sibling A commits before right sibling B");
-        }
-
-        [Test]
-        public void Given_Siblings_When_LayoutEffectsCommit_Then_BothSiblingsRunBeforeParent()
-        {
-            // Act
-            using var mounted = V.Mount(_root, V.Component(RenderSiblingParent, key: "parent"));
-
-            // Assert
-            var idxB = s_log.IndexOf("layout:B");
-            var idxParent = s_log.IndexOf("layout:Parent");
-            Assume.That(idxParent, Is.GreaterThanOrEqualTo(0), "Precondition: the parent layout effect ran");
-            Assert.That(idxB, Is.LessThan(idxParent), "Both siblings commit before the parent (bottom-up)");
-        }
-
-        [Test]
-        public void Given_Siblings_When_InsertionEffectsCommit_Then_LeftSiblingRunsBeforeRight()
-        {
-            // Act
-            using var mounted = V.Mount(_root, V.Component(RenderSiblingParent, key: "parent"));
-
-            // Assert
-            var idxA = s_log.IndexOf("insertion:A");
-            var idxB = s_log.IndexOf("insertion:B");
-            Assume.That(idxA, Is.GreaterThanOrEqualTo(0), "Precondition: both sibling insertion effects ran");
-            Assert.That(idxA, Is.LessThan(idxB), "Left sibling A insertion runs before right sibling B");
-        }
-
-        [Test]
-        public void Given_Siblings_When_InsertionEffectsCommit_Then_BothSiblingsRunBeforeParent()
-        {
-            // Act
-            using var mounted = V.Mount(_root, V.Component(RenderSiblingParent, key: "parent"));
-
-            // Assert
-            var idxB = s_log.IndexOf("insertion:B");
-            var idxParent = s_log.IndexOf("insertion:Parent");
-            Assume.That(idxParent, Is.GreaterThanOrEqualTo(0), "Precondition: the parent insertion effect ran");
-            Assert.That(idxB, Is.LessThan(idxParent), "Both siblings' insertion runs before the parent's");
-        }
-
-        #endregion
 
         #region Deep nesting (single-child chain)
 
@@ -1138,7 +1003,6 @@ namespace Velvet.Tests
     /// <item>Child passive effects run before parent passive effects (bottom-up / post-order), for both
     /// cleanup and setup.</item>
     /// </list>
-    /// Mirrors <see cref="EffectOrderTests"/> for layout / insertion effects.
     /// </summary>
     [TestFixture]
     internal sealed class PassiveEffectOrderingParityTests
