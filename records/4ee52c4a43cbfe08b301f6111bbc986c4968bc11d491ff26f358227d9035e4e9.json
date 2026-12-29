@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode: 1 failed among the 380 case(s) that ran the site: Given_AScaleOfTheElementsOwnBesideAnotherClass_When_TheOrderTheyWereAddedInIsReversed_Then_AnExitOmittingItsPosesScaleMovesItBothWays",
+ "file": "0a926c5a967266a40f856d7a8d32c5e20f4ab3770186e6367d60eee088c7f248",
+ "killers": [
+  {
+   "case": "Velvet.Tests.LiveClassListOrderTests.Given_AScaleOfTheElementsOwnBesideAnotherClass_When_TheOrderTheyWereAddedInIsReversed_Then_AnExitOmittingItsPosesScaleMovesItBothWays",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/LiveClassListOrderTests.cs": "257423a6337b879d546a2c58332e9a2c4030014f17348e1a03cdf4089f067cfb",
+    "Packages/com.velvet.core/TestUtilities/StyleUtilityTableProbe.cs": "58593d5382fa23d3309ac2c37e52681c1ac9f00e9cc3f7b201711b900e539707"
+   }
+  }
+ ],
+ "measured_by": "52385456895",
+ "mutant": {
+  "after": ";",
+  "before": "moved._longhands = moved._longhands.Union(StyleLonghandSet.Of(longhand));",
+  "column": 24,
+  "line": 91,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleTransitionHold.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

@@ -1,5 +1,5 @@
 {
- "detail": "EditMode: 7 failed among the 59 case(s) that ran the site: Given_ABezierFollowerHeldByADescendantsExit_When_ItReturnsAsItsInheritedLabelChanges_Then_ItsPoseTranslateIsWritten, Given_AChildReAddedMidItsOwnExitAtANewLabel_When_ALaterSpringPoseLeavesTranslateUnnamed_Then_NoTranslateComesBack, Given_AChildWithAnInitialPoseWhoseExitCompleted_When_ItReturnsAtALabelWhoseTranslateThatPoseShares_Then_ItRestsAtThatTranslate",
+ "detail": "EditMode: 7 failed among the 61 case(s) that ran the site: Given_ABezierFollowerHeldByADescendantsExit_When_ItReturnsAsItsInheritedLabelChanges_Then_ItsPoseTranslateIsWritten, Given_AChildReAddedMidItsOwnExitAtANewLabel_When_ALaterSpringPoseLeavesTranslateUnnamed_Then_NoTranslateComesBack, Given_AChildWithAnInitialPoseWhoseExitCompleted_When_ItReturnsAtALabelWhoseTranslateThatPoseShares_Then_ItRestsAtThatTranslate",
  "file": "5389a41f9acc0c4e4968a3c432174bb79d8ccda8eb5119dad300301d4102e171",
  "killers": [
   {
@@ -7,7 +7,7 @@
    "files": {
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PresenceReversalLabelChangeTests.cs": "beb71383de083c8a35931027d546d98243679a57fbe7cc86ae21e0751355c22c",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
    }
   },
@@ -16,7 +16,7 @@
    "files": {
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PresenceReversalLabelChangeTests.cs": "beb71383de083c8a35931027d546d98243679a57fbe7cc86ae21e0751355c22c",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
    }
   },
@@ -25,7 +25,7 @@
    "files": {
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PresenceReversalLabelChangeTests.cs": "beb71383de083c8a35931027d546d98243679a57fbe7cc86ae21e0751355c22c",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
    }
   },
@@ -34,7 +34,7 @@
    "files": {
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PresenceReversalLabelChangeTests.cs": "beb71383de083c8a35931027d546d98243679a57fbe7cc86ae21e0751355c22c",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
    }
   },
@@ -43,7 +43,7 @@
    "files": {
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PresenceReversalLabelChangeTests.cs": "beb71383de083c8a35931027d546d98243679a57fbe7cc86ae21e0751355c22c",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
    }
   },
@@ -52,7 +52,7 @@
    "files": {
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PresenceReversalLabelChangeTests.cs": "beb71383de083c8a35931027d546d98243679a57fbe7cc86ae21e0751355c22c",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
    }
   },
@@ -61,12 +61,12 @@
    "files": {
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
     "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PresenceReversalLabelChangeTests.cs": "beb71383de083c8a35931027d546d98243679a57fbe7cc86ae21e0751355c22c",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
    }
   }
  ],
- "measured_by": "52065841283",
+ "measured_by": "52385456895",
  "mutant": {
   "after": "<=",
   "before": "<",
@@ -80,6 +80,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "b63884694fdbad488c8da2425b62243a720a2a8b6ab2395f5d6dfe7a9dc1c268",
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
  "verdict": "killed"
 }

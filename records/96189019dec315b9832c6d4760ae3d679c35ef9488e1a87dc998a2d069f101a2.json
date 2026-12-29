@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 1 failed among the 108 case(s) that ran the site: Given_AnEnterNoFrameHasStyledYet_When_ItsBoxIsRemoved_Then_TheExitStartsFromTheEntersFromPose(Bezier)",
+ "file": "18fc5f0e8b995e3fb92a8ee4c77a884b4511c34949c19e95cb84d14b09ff1b03",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MotionThemeSpacingTests.Given_AnEnterNoFrameHasStyledYet_When_ItsBoxIsRemoved_Then_TheExitStartsFromTheEntersFromPose(Bezier)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionThemeSpacingTests.cs": "30dbb40b906adef7924265b005bfbfae281d6390da8d0af39624b85eee3ae038",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/UseFrameFakeClockHost.cs": "832e6d1a29eac04e37d6f7a12601c3572a72772621452748e332bb8c2d3d1194"
+   }
+  }
+ ],
+ "measured_by": "52385456895",
+ "mutant": {
+  "after": ";",
+  "before": "BezierTweenDriver.ContinueFrom(state, interrupted, fromDrawn: !play.ReplacesEnter);",
+  "column": 16,
+  "line": 2210,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleAnimationScheduler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

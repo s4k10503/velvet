@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 1 failed among the 137 case(s) that ran the site: Given_ATransitionQueuedBeforeAnActionStarted_When_TheTransitionsAreDrained_Then_ItsComponentsRenderOnlyOnceTheActionEnds",
+ "file": "35e15ad08cbbe140785272435a81d30ee0a4c249b8d8b2fff78c4e413a845c00",
+ "killers": [
+  {
+   "case": "Velvet.Tests.AsyncActionsInFlightEventLogTests(UIToolkit).Given_ATransitionQueuedBeforeAnActionStarted_When_TheTransitionsAreDrained_Then_ItsComponentsRenderOnlyOnceTheActionEnds",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/AsyncActionsInFlightEventLogTests.cs": "5bffe14746dc6edf76ca0ac410e74697f357144dfa702694c8ca23adb3386b96",
+    "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
+    "Packages/com.velvet.core/TestUtilities/BoundedAwait.cs": "ae178c714cee6e186879f5df772786a10a30eacb66dd88a93cf5762dc9c05c42",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52385456895",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 35,
+  "line": 794,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Hooks/HookSlots.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

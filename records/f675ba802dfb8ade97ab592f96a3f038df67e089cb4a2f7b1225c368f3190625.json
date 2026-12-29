@@ -1,18 +1,15 @@
 {
- "detail": "EditMode: 1 failed among the 17 case(s) that ran the site: Given_ABoundaryShowingAnAnimatePresence_When_ItsFallbackSuspendsInATransition_Then_ThePresenceKeepsItsState",
+ "detail": "EditMode: 1 failed: Given_TheShippedAssemblies_When_TheirCallGraphIsRead_Then_NoAssemblyVisibleMethodIsUnreachable",
  "file": "0f2754a1d1f3d70b5fd897ad9b52f3594d4c3c3719c9a4003be08ce915afd083",
  "killers": [
   {
-   "case": "Velvet.Tests.ErrorBoundaryRemountRouteTests.Given_ABoundaryShowingAnAnimatePresence_When_ItsFallbackSuspendsInATransition_Then_ThePresenceKeepsItsState",
+   "case": "Velvet.Tests.UncalledRuntimeMemberTests.Given_TheShippedAssemblies_When_TheirCallGraphIsRead_Then_NoAssemblyVisibleMethodIsUnreachable",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ErrorBoundaryRemountRouteTests.cs": "4b3d037a1dc8836633d272c00cead8d794614a12f6c21eb2247e6cb57298ea76",
-    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
-    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/UncalledRuntimeMemberTests.cs": "60bd57285e73ac27e4ef7dc25ca75ad041d9a148e352a1e585eb23e774bb9665"
    }
   }
  ],
- "measured_by": "51047649338",
+ "measured_by": "52385456895",
  "mutant": {
   "after": ";",
   "before": "_ctx.PutBackRecordsOf(boundary, remount.Records);",
@@ -26,6 +23,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "2ed142c300e53e906e23b1ee8d855c53f74c3408daf18060ac0642cd8a3b2a56",
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
  "verdict": "killed"
 }

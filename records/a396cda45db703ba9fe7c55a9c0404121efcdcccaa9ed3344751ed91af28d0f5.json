@@ -1,0 +1,113 @@
+{
+ "detail": "EditMode: 10 failed in Velvet.Tests.Reconciler.Editor: Given_AConstructMountedWithTwoComponents_When_TheirInsertionEffectsRun_Then_NeitherIsPlacedAheadOfTheTurnBehindTheConstruct(\"fragment\"), Given_AConstructMountedWithTwoComponents_When_TheirInsertionEffectsRun_Then_NeitherIsPlacedAheadOfTheTurnBehindTheConstruct(\"provider\"), Given_AConstructMountedWithTwoComponents_When_TheirInsertionEffectsRun_Then_NeitherIsPlacedAheadOfTheTurnBehindTheConstruct(\"suspense\")",
+ "file": "4b3a2200301b5bbcaabcc0ce8294400e97db001160e3b9215b11c6388ccbbc25",
+ "killers": [
+  {
+   "case": "Velvet.Tests.RowPlacementTurnTests.Given_AConstructMountedWithTwoComponents_When_TheirInsertionEffectsRun_Then_NeitherIsPlacedAheadOfTheTurnBehindTheConstruct(\"fragment\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowPlacementTurnTests.cs": "540f5337f7b44128964b7d29ebce99028c1d33f2dac06b6c4f951bf4fb470edc",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RowPlacementTurnTests.Given_AConstructMountedWithTwoComponents_When_TheirInsertionEffectsRun_Then_NeitherIsPlacedAheadOfTheTurnBehindTheConstruct(\"provider\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowPlacementTurnTests.cs": "540f5337f7b44128964b7d29ebce99028c1d33f2dac06b6c4f951bf4fb470edc",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RowPlacementTurnTests.Given_AConstructMountedWithTwoComponents_When_TheirInsertionEffectsRun_Then_NeitherIsPlacedAheadOfTheTurnBehindTheConstruct(\"suspense\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowPlacementTurnTests.cs": "540f5337f7b44128964b7d29ebce99028c1d33f2dac06b6c4f951bf4fb470edc",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RowPlacementTurnTests.Given_AnElementMountedAheadOfAComponentThatDropsARefOnItsOwn_When_TheRefsCleanupRuns_Then_ItFindsTheElement",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowPlacementTurnTests.cs": "540f5337f7b44128964b7d29ebce99028c1d33f2dac06b6c4f951bf4fb470edc",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RowPlacementTurnTests.Given_AnElementMountedAheadOfAComponentThatDropsItsOnlyRowOnItsOwn_When_TheRowsCleanupRuns_Then_ItFindsTheElement",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowPlacementTurnTests.cs": "540f5337f7b44128964b7d29ebce99028c1d33f2dac06b6c4f951bf4fb470edc",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RowPlacementTurnTests.Given_AnElementMountedAheadOfEachUpdatedComponent_When_TheirTurnsRun_Then_EachFindsTheElementsAheadOfItAlone",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowPlacementTurnTests.cs": "540f5337f7b44128964b7d29ebce99028c1d33f2dac06b6c4f951bf4fb470edc",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RowPlacementTurnTests.Given_ElementsMountedOnBothSidesOfAComponentThatDropsARowOnItsOwn_When_ItsTurnsRun_Then_EachFindsTheElementAheadAlone",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowPlacementTurnTests.cs": "540f5337f7b44128964b7d29ebce99028c1d33f2dac06b6c4f951bf4fb470edc",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RowPlacementTurnTests.Given_ElementsMountedOnBothSidesOfOneWhoseRefIsReplaced_When_TheRefsCleanupRuns_Then_ItFindsTheOneAheadAlone",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowPlacementTurnTests.cs": "540f5337f7b44128964b7d29ebce99028c1d33f2dac06b6c4f951bf4fb470edc",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RowPlacementTurnTests.Given_ThreeUpdatedComponents_When_TheFirstMovesToTheEnd_Then_ItsTurnRunsWithItInPlaceAndTheOthersAheadOfTheMove",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RowPlacementTurnTests.cs": "540f5337f7b44128964b7d29ebce99028c1d33f2dac06b6c4f951bf4fb470edc",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.TurnPlacementTests.Given_AListGivenTwoMoreRows_When_TheirInsertionEffectsRun_Then_EachFindsItselfPlacedAndNotTheNext",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/TurnPlacementTests.cs": "8a63f179f3615e18bd5cf90a9d864d6a5de620e676d6c534232f2a1ea0facdbf",
+    "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52385456895",
+ "mutant": {
+  "after": ";",
+  "before": "_containers.Add(ops[i].Container);",
+  "column": 16,
+  "line": 95,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/TurnPlacements.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

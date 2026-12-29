@@ -1,0 +1,42 @@
+{
+ "detail": "EditMode: 2 failed among the 1047 case(s) that ran the site: Given_AComponentWithTwoChildren_When_PlacedIntoAMountedElement_Then_TheChildrensInsertionEffectsRunAheadOfItsPlacement, Given_AMountWithAStackedChildBesideAnUpdate_When_TheUpdatedCleanupRuns_Then_TheMountIsNotYetPlaced",
+ "file": "4b3a2200301b5bbcaabcc0ce8294400e97db001160e3b9215b11c6388ccbbc25",
+ "killers": [
+  {
+   "case": "Velvet.Tests.CommitOrderEventLogTests(UIToolkit).Given_AComponentWithTwoChildren_When_PlacedIntoAMountedElement_Then_TheChildrensInsertionEffectsRunAheadOfItsPlacement",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/CommitOrderEventLogTests.cs": "96119c15b3676af11a236d4126987d41c00828717ff79b837df0dd02561766b8",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.CommitOrderEventLogTests(UIToolkit).Given_AMountWithAStackedChildBesideAnUpdate_When_TheUpdatedCleanupRuns_Then_TheMountIsNotYetPlaced",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/CommitOrderEventLogTests.cs": "96119c15b3676af11a236d4126987d41c00828717ff79b837df0dd02561766b8",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/EventLogRenderer.cs": "59fbaf33c955e917c5359940c3d0a0f090fefdc0d2a41b370a75eb6ce7304abe",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52385456895",
+ "mutant": {
+  "after": ">",
+  "before": ">=",
+  "column": 23,
+  "line": 353,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/TurnPlacements.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}
