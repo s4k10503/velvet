@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "c157df95cf598037743cd320e6f3b03e62231d849b3f7e9515ff483abc977a93",
+ "killers": [],
+ "measured_by": "52505658686",
+ "mutant": {
+  "after": ";",
+  "before": "fiber.EnclosingPresence = EnclosingPresence;",
+  "column": 12,
+  "line": 82,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberPassJournal.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

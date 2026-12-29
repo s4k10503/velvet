@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed: Given_LabelsWhoseTextChanges_When_TwiceAsManyArePatched_Then_NothingMoreIsAllocated",
+ "file": "5a0a5cf98b943bc347a4c187f3c24362dd2f789b612ca84f7b21fef85a3da4b8",
+ "killers": [
+  {
+   "case": "Velvet.Tests.RetextAllocationTests.Given_LabelsWhoseTextChanges_When_TwiceAsManyArePatched_Then_NothingMoreIsAllocated",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/RetextAllocationTests.cs": "f965a6fac7e60aa46cce98c2737345e04aa75dcd1343f6da8845688b811c39e9",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationCanary.cs": "fc61cead251d89e031e7591ac080a706d0568f2f3427cd7cda1ec3c93b965e58",
+    "Packages/com.velvet.core/TestUtilities/GCAllocationProbe.cs": "492823c099cf4f4de89da0da69c98d45cfc042070d93e2d0c0b95773310ebc2c"
+   }
+  }
+ ],
+ "measured_by": "52505658686",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 100,
+  "line": 822,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

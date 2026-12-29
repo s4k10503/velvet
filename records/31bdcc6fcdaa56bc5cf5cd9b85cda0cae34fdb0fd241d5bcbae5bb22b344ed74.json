@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode survived; PlayMode: 1 failed: Given_AButtonHeldBySpace_When_TheKeyOrTheFocusLeaves_Then_NothingStaysLit(\"blur\")",
+ "file": "b42162e96925ad21e4ee5d699c9deeeda0deebd1cddd29bdb14761b4297e5f5e",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ControlPressPlaybackTests.Given_AButtonHeldBySpace_When_TheKeyOrTheFocusLeaves_Then_NothingStaysLit(\"blur\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/PlayMode/ControlPressPlaybackTests.cs": "c85585e2a8aa2be3cb1d00d483999ce6a6fa88b618525988f9bd0d9f46f877bb",
+    "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29"
+   }
+  }
+ ],
+ "measured_by": "52505658686",
+ "mutant": {
+  "after": ";",
+  "before": "EndPress(SpaceKey);",
+  "column": 12,
+  "line": 190,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/ElementInteractions.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

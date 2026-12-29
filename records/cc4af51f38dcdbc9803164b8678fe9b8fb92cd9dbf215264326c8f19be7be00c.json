@@ -1,0 +1,42 @@
+{
+ "detail": "EditMode: 2 failed among the 316 case(s) that ran the site: Given_ABoundaryHoldingACarriedCatch_When_ItsFallbackThrowsOnceTheReadResolvesAndABoundaryAboveReplacesIt_Then_NothingEscapes, Given_AnEnterInAComponentsOwnUpdate_When_TheBoundaryAboveItsFallbackSuspendsAndTheReadResolves_Then_TheEntersCompletionNeverRuns",
+ "file": "c157df95cf598037743cd320e6f3b03e62231d849b3f7e9515ff483abc977a93",
+ "killers": [
+  {
+   "case": "Velvet.Tests.BoundaryCatchScopeTests.Given_ABoundaryHoldingACarriedCatch_When_ItsFallbackThrowsOnceTheReadResolvesAndABoundaryAboveReplacesIt_Then_NothingEscapes",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/BoundaryCatchScopeTests.cs": "c2e06a9e1d23801bb2d7c59fcda58722c24448e2fa37fc2fac37e8923dbe1bbe",
+    "Packages/com.velvet.core/TestUtilities/AbortingElement.cs": "b03b4f0316adef64dcf94be502de10588f40c799ad7429a5776c1d75819e50a2",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.BoundaryCatchScopeTests.Given_AnEnterInAComponentsOwnUpdate_When_TheBoundaryAboveItsFallbackSuspendsAndTheReadResolves_Then_TheEntersCompletionNeverRuns",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/BoundaryCatchScopeTests.cs": "c2e06a9e1d23801bb2d7c59fcda58722c24448e2fa37fc2fac37e8923dbe1bbe",
+    "Packages/com.velvet.core/TestUtilities/AbortingElement.cs": "b03b4f0316adef64dcf94be502de10588f40c799ad7429a5776c1d75819e50a2",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52505658686",
+ "mutant": {
+  "after": ";",
+  "before": "Rollback();",
+  "column": 12,
+  "line": 441,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberPassJournal.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

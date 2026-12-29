@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "a92ba1592dbe57a81115cbc364a72566ce0f914160ce9cf2231e32688dd8158a",
+ "killers": [],
+ "measured_by": "52505658686",
+ "mutant": {
+  "after": ";",
+  "before": "NoteHeldPassiveWork(context);",
+  "column": 16,
+  "line": 949,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberEffects.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

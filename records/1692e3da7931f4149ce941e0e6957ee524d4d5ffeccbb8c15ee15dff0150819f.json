@@ -1,0 +1,42 @@
+{
+ "detail": "EditMode: 2 failed among the 215 case(s) that ran the site: Given_ASpringExitCancelledBeforeItsDelayedTickEverStarted_When_TimeAdvances_Then_NoDeadRetargetLingersForever, Given_ASpringExitCancelledDuringItsDelay_When_TimeAdvances_Then_TheInlinePoseIsReleased",
+ "file": "18fc5f0e8b995e3fb92a8ee4c77a884b4511c34949c19e95cb84d14b09ff1b03",
+ "killers": [
+  {
+   "case": "Velvet.Tests.MotionTweenDriverLifecycleTests.Given_ASpringExitCancelledBeforeItsDelayedTickEverStarted_When_TimeAdvances_Then_NoDeadRetargetLingersForever",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ButtonChildPoolReuseTests.cs": "0531a5fe43bec4ffe1998b02b1fb81e990435f1ea72a803dd14610afcab1aa51",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionTweenDriverLifecycleTests.cs": "c6bb6271d8f172139e99dc79d1bc6736eb640fa4c4594b9d9ba9426c1a039f85",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MotionTweenDriverLifecycleTests.Given_ASpringExitCancelledDuringItsDelay_When_TimeAdvances_Then_TheInlinePoseIsReleased",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ButtonChildPoolReuseTests.cs": "0531a5fe43bec4ffe1998b02b1fb81e990435f1ea72a803dd14610afcab1aa51",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionTweenDriverLifecycleTests.cs": "c6bb6271d8f172139e99dc79d1bc6736eb640fa4c4594b9d9ba9426c1a039f85",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  }
+ ],
+ "measured_by": "52505658686",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 38,
+  "line": 4345,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleAnimationScheduler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

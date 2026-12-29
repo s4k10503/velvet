@@ -1,0 +1,36 @@
+{
+ "detail": "EditMode: 1 failed: Given_AFlushRemovingAComponentWhoseSettleOwesOneAheadOfItARender_When_BothCommit_Then_TheEarlierComponentsCleanupRunsFirst(True)",
+ "file": "9cd0aebbb4617ab3adc21ae72da95e57b731462affa582ee2febdf8767915502",
+ "killers": [
+  {
+   "case": "Velvet.Tests.TurnPlacementTests.Given_AFlushRemovingAComponentWhoseSettleOwesOneAheadOfItARender_When_BothCommit_Then_TheEarlierComponentsCleanupRunsFirst(True)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/TurnPlacementTests.cs": "8a63f179f3615e18bd5cf90a9d864d6a5de620e676d6c534232f2a1ea0facdbf",
+    "Packages/com.velvet.core/TestUtilities/AsyncActionsInFlightTestAccess.cs": "11111385db8b74b91d046342600e4a605fdce6c8f8ceb54e28adf8c204136034",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52505658686",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 55,
+  "line": 89,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/WaveOrder.cs",
+  "shadowed": [
+   "clause removed",
+   "equality",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

@@ -1,5 +1,5 @@
 {
- "detail": "EditMode: 1 failed among the 227 case(s) that ran the site: Given_TheBareShadowWithAnOpacityModifier_When_Reconciled_Then_ItsLayersTakeTheModifiersAlpha",
+ "detail": "EditMode: 1 failed among the 253 case(s) that ran the site: Given_TheBareShadowWithAnOpacityModifier_When_Reconciled_Then_ItsLayersTakeTheModifiersAlpha",
  "file": "6736c756ab2bd9913e7054181b88a12707864fb5f934f923c33cfc292a279854",
  "killers": [
   {
@@ -7,11 +7,11 @@
    "files": {
     "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/BoxShadowDiscardTests.cs": "ce84d0c14856ab92d407a6e3b3043381682b4e20efdc59649956c43054825770",
     "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
-    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "c7032a86f57ba5c12b8e1b6e49d52492b72253210eaf6aea4a224eaae9b4650c"
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
    }
   }
  ],
- "measured_by": "45276843260",
+ "measured_by": "52505658686",
  "mutant": {
   "after": "",
   "before": " || core.StartsWith(\"shadow/\".AsSpan(), StringComparison.Ordinal)",
@@ -27,6 +27,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "f6b301223c93d14082e1e896c480e62a901c380bf94fcf65b015f9d57b83b156",
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
  "verdict": "killed"
 }

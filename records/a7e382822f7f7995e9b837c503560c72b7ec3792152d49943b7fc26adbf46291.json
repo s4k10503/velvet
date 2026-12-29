@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed among the 102 case(s) that ran the site: Given_APortalIntoALayerHostsRootThatLeaves_When_APointerDownBubblesFromTheLayersChild_Then_TheAncestorStillRuns",
+ "file": "750aba930da5dcedb3ed7571794487b8b77d214f2410b117f2b4d73e898d2cc2",
+ "killers": [
+  {
+   "case": "Velvet.Tests.CrossPanelEventBubblingTests.Given_APortalIntoALayerHostsRootThatLeaves_When_APointerDownBubblesFromTheLayersChild_Then_TheAncestorStillRuns",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/CrossPanelEventBubblingTests.cs": "a06a490ddfbd0a48ecd01c8b91833ec90dc44387ef99b84c087eb4ca3896813e",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  }
+ ],
+ "measured_by": "52505658686",
+ "mutant": {
+  "after": ";",
+  "before": "record.Root = root;",
+  "column": 12,
+  "line": 189,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/PanelHostFactory.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

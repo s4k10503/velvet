@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "ddc89b8b622076df0efed80054a836bd6d7dd7e61003956b0ff023654f14177f",
+ "killers": [],
+ "measured_by": "52505658686",
+ "mutant": {
+  "after": ";",
+  "before": "general.CopyTo(utilities, 0);",
+  "column": 12,
+  "line": 274,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleAnimationClassUtils.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

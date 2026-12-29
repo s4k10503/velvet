@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 2 failed among the 154 case(s) that ran the site: Given_AMotionWithNothingToAnimate_When_ItMounts_Then_ItsCompletionReadsWhatTheLayoutEffectSet, Given_APresenceChildWithNothingToAnimate_When_ItEnters_Then_ItsCompletionReadsWhatTheLayoutEffectSet",
+ "file": "53f140153e63bd1ce42c89f32c740eaa7a3134458e1557c3771bfc6b55b27e74",
+ "killers": [
+  {
+   "case": "Velvet.Tests.EnterCompleteLayoutOrderTests.Given_AMotionWithNothingToAnimate_When_ItMounts_Then_ItsCompletionReadsWhatTheLayoutEffectSet",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/EnterCompleteLayoutOrderTests.cs": "af415f1dccfbb11cb970a1732ff02d64e22b9c2b82641c54ed53250854279d21"
+   }
+  },
+  {
+   "case": "Velvet.Tests.EnterCompleteLayoutOrderTests.Given_APresenceChildWithNothingToAnimate_When_ItEnters_Then_ItsCompletionReadsWhatTheLayoutEffectSet",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/EnterCompleteLayoutOrderTests.cs": "af415f1dccfbb11cb970a1732ff02d64e22b9c2b82641c54ed53250854279d21"
+   }
+  }
+ ],
+ "measured_by": "52505658686",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 43,
+  "line": 2699,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

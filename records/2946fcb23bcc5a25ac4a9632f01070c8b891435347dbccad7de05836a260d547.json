@@ -1,0 +1,40 @@
+{
+ "detail": "EditMode: 3 failed among the 71 case(s) that ran the site: Given_ASlashSizeBesideAPlainSize_When_TheTextEffectIsParsed_Then_TheLineHeightIsTheSlashTokens(\"text-[16px] text-[14px]/6\"), Given_ASlashSizeBesideAPlainSize_When_TheTextEffectIsParsed_Then_TheLineHeightIsTheSlashTokens(\"text-[14px]/6 text-[16px]\"), Given_ASlashSizeBesideAPlainSize_When_TheTextEffectIsParsed_Then_TheLineHeightIsTheSlashTokens(\"text-sm/6 text-[16px]\")",
+ "file": "770138807ffda48b791c95f8b57f0d629b751e67e13e0e8d8f8b69e22984c775",
+ "killers": [
+  {
+   "case": "Velvet.Tests.FamilyOrderTests.Given_ASlashSizeBesideAPlainSize_When_TheTextEffectIsParsed_Then_TheLineHeightIsTheSlashTokens(\"text-[14px]/6 text-[16px]\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FamilyOrderTests.cs": "b6d8a9d14208edbfbcd5fbd174674d3404086ea792f0c8974eb6e948545682fa"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FamilyOrderTests.Given_ASlashSizeBesideAPlainSize_When_TheTextEffectIsParsed_Then_TheLineHeightIsTheSlashTokens(\"text-[16px] text-[14px]/6\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FamilyOrderTests.cs": "b6d8a9d14208edbfbcd5fbd174674d3404086ea792f0c8974eb6e948545682fa"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FamilyOrderTests.Given_ASlashSizeBesideAPlainSize_When_TheTextEffectIsParsed_Then_TheLineHeightIsTheSlashTokens(\"text-sm/6 text-[16px]\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FamilyOrderTests.cs": "b6d8a9d14208edbfbcd5fbd174674d3404086ea792f0c8974eb6e948545682fa"
+   }
+  }
+ ],
+ "measured_by": "52505658686",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 22,
+  "line": 584,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleThemeClass.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

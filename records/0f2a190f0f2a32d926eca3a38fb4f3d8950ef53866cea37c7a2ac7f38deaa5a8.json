@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "3e6a50c2155e29507251c397c4773b76114af1a561ce34d510cf18a7e3ad975c",
+ "killers": [],
+ "measured_by": "52505658686",
+ "mutant": {
+  "after": ";",
+  "before": "RestoreSharedInlineSlot(element, detachedMode);",
+  "column": 24,
+  "line": 68,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberAnimateMotionApplier.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}
