@@ -1,0 +1,102 @@
+{
+ "detail": "EditMode: 42 failed: Given_AStaggeredChildMidwayOnABezier_When_ItsLabelChangesToAnInstantSpring_Then_ItHoldsTheValueDrawnThroughItsStagger, 0f), 0f)",
+ "file": "5aeed29818db712c378b5393b3bac4051dab1b50395f0cc8d81491a8dec061cc",
+ "killers": [
+  {
+   "case": "Velvet.Tests.InstantSpringStaggerTests.Given_AStaggeredChildMidwayOnABezier_When_ItsLabelChangesToAnInstantSpring_Then_ItHoldsTheValueDrawnThroughItsStagger",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/InstantSpringStaggerTests.cs": "c4e4f1a76802c72b5348b1cf5028ae5f0503c05cdde82bf90412aae00d6d5486",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MotionDriverInterruptionTests.Given_ADrivenMotionMidwayToItsLabel_When_TheLabelFlipsBack_Then_ItContinuesFromTheValueItWasDrawnAt(Bezier,\"opacity-0\",\"opacity-100\",\"opacity\",0.0f,1.0f)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionDriverInterruptionTests.cs": "84fbe3b6a7cb44f279c864069df3e7a078e3fc76e9b676d2c3bf3139a676d759",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MotionDriverInterruptionTests.Given_ADrivenMotionMidwayToItsLabel_When_TheLabelFlipsBack_Then_ItContinuesFromTheValueItWasDrawnAt(Bezier,\"scale-50\",\"scale-100\",\"scale\",0.5f,1.0f)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionDriverInterruptionTests.cs": "84fbe3b6a7cb44f279c864069df3e7a078e3fc76e9b676d2c3bf3139a676d759",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MotionDriverInterruptionTests.Given_ADrivenMotionMidwayToItsLabel_When_TheLabelFlipsBack_Then_ItContinuesFromTheValueItWasDrawnAt(Bezier,\"translate-x-[0px]\",\"translate-x-[100px]\",\"translate-x\",0.0f,100.0f)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionDriverInterruptionTests.cs": "84fbe3b6a7cb44f279c864069df3e7a078e3fc76e9b676d2c3bf3139a676d759",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MotionDriverInterruptionTests.Given_ADrivenMotionMidwayToItsLabel_When_TheLabelFlipsBack_Then_ItContinuesFromTheValueItWasDrawnAt(Bezier,\"translate-y-[0px]\",\"translate-y-[100px]\",\"translate-y\",0.0f,100.0f)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionDriverInterruptionTests.cs": "84fbe3b6a7cb44f279c864069df3e7a078e3fc76e9b676d2c3bf3139a676d759",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MotionDriverInterruptionTests.Given_ADrivenMotionMidwayToItsLabel_When_TheLabelFlipsBack_Then_ItContinuesFromTheValueItWasDrawnAt(Spring,\"opacity-0\",\"opacity-100\",\"opacity\",0.0f,1.0f)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionDriverInterruptionTests.cs": "84fbe3b6a7cb44f279c864069df3e7a078e3fc76e9b676d2c3bf3139a676d759",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MotionDriverInterruptionTests.Given_ADrivenMotionMidwayToItsLabel_When_TheLabelFlipsBack_Then_ItContinuesFromTheValueItWasDrawnAt(Spring,\"rotate-45\",\"rotate-n45\",\"rotate\",-45.0f,45.0f)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionDriverInterruptionTests.cs": "84fbe3b6a7cb44f279c864069df3e7a078e3fc76e9b676d2c3bf3139a676d759",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MotionDriverInterruptionTests.Given_ADrivenMotionMidwayToItsLabel_When_TheLabelFlipsBack_Then_ItContinuesFromTheValueItWasDrawnAt(Spring,\"scale-50\",\"scale-100\",\"scale\",0.5f,1.0f)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionDriverInterruptionTests.cs": "84fbe3b6a7cb44f279c864069df3e7a078e3fc76e9b676d2c3bf3139a676d759",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MotionDriverInterruptionTests.Given_ADrivenMotionMidwayToItsLabel_When_TheLabelFlipsBack_Then_ItContinuesFromTheValueItWasDrawnAt(Spring,\"translate-x-[0px]\",\"translate-x-[100px]\",\"translate-x\",0.0f,100.0f)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionDriverInterruptionTests.cs": "84fbe3b6a7cb44f279c864069df3e7a078e3fc76e9b676d2c3bf3139a676d759",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.MotionDriverInterruptionTests.Given_ADrivenMotionMidwayToItsLabel_When_TheLabelFlipsBack_Then_ItContinuesFromTheValueItWasDrawnAt(Spring,\"translate-y-[0px]\",\"translate-y-[100px]\",\"translate-y\",0.0f,100.0f)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionDriverInterruptionTests.cs": "84fbe3b6a7cb44f279c864069df3e7a078e3fc76e9b676d2c3bf3139a676d759",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": "||",
+  "before": "&&",
+  "column": 15,
+  "line": 443,
+  "operator": "logic",
+  "path": "Packages/com.velvet.core/Runtime/Styling/MotionSpringClassParser.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

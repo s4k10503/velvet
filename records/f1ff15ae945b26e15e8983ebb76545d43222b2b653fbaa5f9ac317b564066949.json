@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "4b3a2200301b5bbcaabcc0ce8294400e97db001160e3b9215b11c6388ccbbc25",
+ "killers": [],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": ";",
+  "before": "_earlierStill.Clear();",
+  "column": 12,
+  "line": 59,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/TurnPlacements.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

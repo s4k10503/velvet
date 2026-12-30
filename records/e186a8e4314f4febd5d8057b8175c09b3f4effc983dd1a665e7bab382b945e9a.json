@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed: Given_AnElementInEverySideTable_When_ItIsTornDown_Then_NoneStillHoldsIt",
+ "file": "53f140153e63bd1ce42c89f32c740eaa7a3134458e1557c3771bfc6b55b27e74",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ElementSideTableSweepTests.Given_AnElementInEverySideTable_When_ItIsTornDown_Then_NoneStillHoldsIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ElementSideTableSweepTests.cs": "94e042d2f858e6e3643d942a622ee19d3288b1bef6adcad3471211269a4d99a7"
+   }
+  }
+ ],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": ";",
+  "before": "_pureElementSideTables.Enroll(FontScope.Families);",
+  "column": 12,
+  "line": 4590,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ReconcilerContext.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

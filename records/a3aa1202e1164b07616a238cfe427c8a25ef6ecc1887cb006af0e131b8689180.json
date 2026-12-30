@@ -1,0 +1,52 @@
+{
+ "detail": "EditMode: 3 failed among the 37 case(s) that ran the site: Given_AField_When_TextIsFirstSelected_Then_TheInputKeepsTheHeightItsTextGaveIt(False), Given_AField_When_TextIsFirstSelected_Then_TheInputKeepsTheHeightItsTextGaveIt(True), Given_AnInputWithMarginAndPadding_When_TextIsSelected_Then_TheDrawingStartsAtTheInputsContentBox",
+ "file": "514c30542e12305c59495d55c98203dc463e7a84b22c44676630694710b065df",
+ "killers": [
+  {
+   "case": "Velvet.Tests.SelectionTextOverlayLayoutPanelTests.Given_AField_When_TextIsFirstSelected_Then_TheInputKeepsTheHeightItsTextGaveIt(False)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/SelectionTextOverlayLayoutPanelTests.cs": "529eb3b15ccc5d05bc36bc7e6f0902fbff6b23541f558e05de02c4c85815fab0",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.SelectionTextOverlayLayoutPanelTests.Given_AField_When_TextIsFirstSelected_Then_TheInputKeepsTheHeightItsTextGaveIt(True)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/SelectionTextOverlayLayoutPanelTests.cs": "529eb3b15ccc5d05bc36bc7e6f0902fbff6b23541f558e05de02c4c85815fab0",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.SelectionTextOverlayLayoutPanelTests.Given_AnInputWithMarginAndPadding_When_TextIsSelected_Then_TheDrawingStartsAtTheInputsContentBox",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/SelectionTextOverlayLayoutPanelTests.cs": "529eb3b15ccc5d05bc36bc7e6f0902fbff6b23541f558e05de02c4c85815fab0",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": ";",
+  "before": "ElementInteractions.Follow(input, this);",
+  "column": 12,
+  "line": 42,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/SelectionTextOverlay.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

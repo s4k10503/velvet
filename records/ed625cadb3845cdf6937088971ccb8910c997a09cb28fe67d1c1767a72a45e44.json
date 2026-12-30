@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode: 1 failed among the 2 case(s) that ran the site: Given_SupportsVariantApplied_When_VariantRemovedOnPatch_Then_PayloadCleared",
+ "file": "5a0a5cf98b943bc347a4c187f3c24362dd2f789b612ca84f7b21fef85a3da4b8",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VariantSelectorResolutionTests.Given_SupportsVariantApplied_When_VariantRemovedOnPatch_Then_PayloadCleared",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VariantSelectorResolutionTests.cs": "cce6c34e5d4378ccef5eb8c199c9c128267daa70a72fd9258662be8ecf14e6e2",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  }
+ ],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": "true",
+  "before": "false",
+  "column": 66,
+  "line": 3565,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

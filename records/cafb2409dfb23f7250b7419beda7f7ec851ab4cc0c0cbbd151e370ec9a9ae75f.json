@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "d5ef228ec4536826be1eb2a1edbdf5117236d72d1bb93f67ef77b103e27a6bff",
+ "killers": [],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 83,
+  "line": 99,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/MotionDrawnValues.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

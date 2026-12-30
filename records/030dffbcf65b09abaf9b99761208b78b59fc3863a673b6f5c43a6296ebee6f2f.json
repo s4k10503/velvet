@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed among the 252 case(s) that ran the site: Given_AToStepOnAnOpacitySpringRepeating19Times_When_ThePlayIsAboutToEndAndThenEnds_Then_TheCursorMovesOnWithIt",
+ "file": "5aeed29818db712c378b5393b3bac4051dab1b50395f0cc8d81491a8dec061cc",
+ "killers": [
+  {
+   "case": "Velvet.Tests.SequenceRepeatHoldTests.Given_AToStepOnAnOpacitySpringRepeating19Times_When_ThePlayIsAboutToEndAndThenEnds_Then_TheCursorMovesOnWithIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/SequenceRepeatHoldTests.cs": "944005287da9ce847f3dbe9ed2ea759618dd5d77f3efd0e0cd8303a7fe5c3509"
+   }
+  }
+ ],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": ";",
+  "before": "tokens.Add(new MotionPoseToken(classes[i], classes[i], places[i]));",
+  "column": 20,
+  "line": 296,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/MotionSpringClassParser.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

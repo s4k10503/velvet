@@ -1,0 +1,38 @@
+{
+ "detail": "EditMode: 2 failed among the 19 case(s) that ran the site: Given_ALabelThatHadAWhileTapClass_When_ThePoolHandsItOutAgain_Then_ItIsAsALabelIsBuilt, Given_AWhileTapClass_When_ARenderDropsIt_Then_TheElementIsAsItWasBuilt",
+ "file": "aeab59518152e1217498226ce3dc339734e92c8859f7dcc7bfb7ad4e6851f3f9",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PropsDiffTests.Given_ALabelThatHadAWhileTapClass_When_ThePoolHandsItOutAgain_Then_ItIsAsALabelIsBuilt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PropsDiffTests.cs": "15baafa4f9cf9c972ca8757dbb37a2d1d36ed29c807b4e3d2d26c82384dadabe",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  },
+  {
+   "case": "Velvet.Tests.PropsDiffTests.Given_AWhileTapClass_When_ARenderDropsIt_Then_TheElementIsAsItWasBuilt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PropsDiffTests.cs": "15baafa4f9cf9c972ca8757dbb37a2d1d36ed29c807b4e3d2d26c82384dadabe",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  }
+ ],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 58,
+  "line": 59,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberPropApplier.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

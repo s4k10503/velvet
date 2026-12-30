@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "0bcc4519f558d4d8644d185b3a2ca549b4807d33ce678dbd1535f664c831a9d8",
+ "killers": [],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": ">=",
+  "before": ">",
+  "column": 44,
+  "line": 1563,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentFiber.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 29 case(s) that ran the site: Given_TwoParkedTransitions_When_TheFirstCompletesWhileTheSecondIsStillParked_Then_TheFirstsRowShowsItsValue",
+ "file": "80efade174f8e2bf14347d8a2a6a39c8fc7c1ca90dc225dc821e43642dbc31d9",
+ "killers": [
+  {
+   "case": "Velvet.Tests.HeldPatchReleaseTests.Given_TwoParkedTransitions_When_TheFirstCompletesWhileTheSecondIsStillParked_Then_TheFirstsRowShowsItsValue",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HeldPatchReleaseTests.cs": "1b84d5a6bb4adcab71393fa14dddc97b574d02a761d4f3074d88997baf2a44ac",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": ";",
+  "before": "fiber.PendingReconcileBudgetMs = 0;",
+  "column": 24,
+  "line": 1047,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberWorkLoop.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

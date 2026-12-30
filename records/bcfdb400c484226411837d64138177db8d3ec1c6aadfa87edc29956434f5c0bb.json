@@ -1,0 +1,132 @@
+{
+ "detail": "EditMode: 40 failed: Given_ADurationInMilliseconds_When_TheTweenTicks_Then_ItRunsForThatManyMilliseconds, Given_AFilterChangeTheEngineWouldTimeOnAHeldClock_When_TheClockStepsAFrame_Then_TheTweenMovesItThatFrame, Given_AFilterTweenEndedByAnInstantWrite_When_ItsStartValueIsWrittenAgain_Then_TheChangeTakesTheFullDuration",
+ "file": "ebe9d62789e73177179cfd63916469e011a4deaad5051d6a7861f14f9de7b061",
+ "killers": [
+  {
+   "case": "Velvet.Tests.FilterTransitionPanelTests.Given_ADurationInMilliseconds_When_TheTweenTicks_Then_ItRunsForThatManyMilliseconds",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FilterTransitionPanelTests.cs": "128926564c2ee45a9d087ba33696d7a79c2b9951e9596e3b73c3acd0ff699793",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeldMotionClock.cs": "11626c318b9d7e0b38bbec25a5fde088de8f678ed082ad3efb3c88ff57186777",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FilterTransitionPanelTests.Given_AFilterChangeTheEngineWouldTimeOnAHeldClock_When_TheClockStepsAFrame_Then_TheTweenMovesItThatFrame",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FilterTransitionPanelTests.cs": "128926564c2ee45a9d087ba33696d7a79c2b9951e9596e3b73c3acd0ff699793",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeldMotionClock.cs": "11626c318b9d7e0b38bbec25a5fde088de8f678ed082ad3efb3c88ff57186777",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FilterTransitionPanelTests.Given_AFilterTweenEndedByAnInstantWrite_When_ItsStartValueIsWrittenAgain_Then_TheChangeTakesTheFullDuration",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FilterTransitionPanelTests.cs": "128926564c2ee45a9d087ba33696d7a79c2b9951e9596e3b73c3acd0ff699793",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeldMotionClock.cs": "11626c318b9d7e0b38bbec25a5fde088de8f678ed082ad3efb3c88ff57186777",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FilterTransitionPanelTests.Given_AFilterTweenHalfWay_When_ADifferentValueIsWritten_Then_TheChangeTakesTheFullDuration",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FilterTransitionPanelTests.cs": "128926564c2ee45a9d087ba33696d7a79c2b9951e9596e3b73c3acd0ff699793",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeldMotionClock.cs": "11626c318b9d7e0b38bbec25a5fde088de8f678ed082ad3efb3c88ff57186777",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FilterTransitionPanelTests.Given_AFilterTweenOnAHeldClockHalfWay_When_TheChangeIsUndone_Then_TheReversalTakesHalfTheDuration",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FilterTransitionPanelTests.cs": "128926564c2ee45a9d087ba33696d7a79c2b9951e9596e3b73c3acd0ff699793",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeldMotionClock.cs": "11626c318b9d7e0b38bbec25a5fde088de8f678ed082ad3efb3c88ff57186777",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FilterTransitionPanelTests.Given_AFilterTweenOnAHeldClock_When_ThePanelTicksAndThenTheClockStepsAFrame_Then_ItMovesOnlyThatFrame",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FilterTransitionPanelTests.cs": "128926564c2ee45a9d087ba33696d7a79c2b9951e9596e3b73c3acd0ff699793",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeldMotionClock.cs": "11626c318b9d7e0b38bbec25a5fde088de8f678ed082ad3efb3c88ff57186777",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FilterTransitionPanelTests.Given_AFilterTweenTheEngineWouldTimeOnAHeldClock_When_ItSettles_Then_NoEngineTransitionFollows",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FilterTransitionPanelTests.cs": "128926564c2ee45a9d087ba33696d7a79c2b9951e9596e3b73c3acd0ff699793",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeldMotionClock.cs": "11626c318b9d7e0b38bbec25a5fde088de8f678ed082ad3efb3c88ff57186777",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FilterTransitionPanelTests.Given_AFilterTweenWithANegativeDelayThreeQuartersRun_When_TheChangeIsUndone_Then_TheReversalSkipsTheShortenedDelay",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FilterTransitionPanelTests.cs": "128926564c2ee45a9d087ba33696d7a79c2b9951e9596e3b73c3acd0ff699793",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeldMotionClock.cs": "11626c318b9d7e0b38bbec25a5fde088de8f678ed082ad3efb3c88ff57186777",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FilterTransitionPanelTests.Given_AHueLoopOverARunningTween_When_TheTweenSettles_Then_TheLoopsHueRotateStands",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FilterTransitionPanelTests.cs": "128926564c2ee45a9d087ba33696d7a79c2b9951e9596e3b73c3acd0ff699793",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeldMotionClock.cs": "11626c318b9d7e0b38bbec25a5fde088de8f678ed082ad3efb3c88ff57186777",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FilterTransitionPanelTests.Given_ANegativeTransitionDelay_When_AFilterChanges_Then_TheStartFrameIsPartway",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FilterTransitionPanelTests.cs": "128926564c2ee45a9d087ba33696d7a79c2b9951e9596e3b73c3acd0ff699793",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeldMotionClock.cs": "11626c318b9d7e0b38bbec25a5fde088de8f678ed082ad3efb3c88ff57186777",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 37,
+  "line": 177,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleFilterTransitionDriver.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

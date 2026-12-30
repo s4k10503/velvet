@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed among the 12 case(s) that ran the site: Given_RangesThatOverlapAfterOtherCodesRowCameAndWent_When_TheirPortalsAreRemoved_Then_TheComponentBehindGrowsAtItsOwnRow",
+ "file": "413d8f84409061fab93b3233aef9ec00e17a63197e2f1d15ecae44cc730dba1d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalBatchRemovalSlotTests.Given_RangesThatOverlapAfterOtherCodesRowCameAndWent_When_TheirPortalsAreRemoved_Then_TheComponentBehindGrowsAtItsOwnRow",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalBatchRemovalSlotTests.cs": "4e8d5ef36489bf0e4a666b8accee0de37596f2b434d3cab1c7c2e0b2f2359d10",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 26,
+  "line": 215,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberCommitWork.cs",
+  "shadowed": [
+   "guard removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

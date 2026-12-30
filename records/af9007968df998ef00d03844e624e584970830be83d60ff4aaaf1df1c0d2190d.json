@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 107 case(s) that ran the site: Given_APortalWhoseChildChangedWhatStandsInASlot_When_ThePortalUnmounts_Then_OnlyTheRowsOfOthersAreLeft(IsNoLongerLifted)",
+ "file": "b12616c1eeb1a6c9065a7fac6aeebba674449ac4d3df8e677dcebf7b8477f924",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PortalRangeOwnRenderTests.Given_APortalWhoseChildChangedWhatStandsInASlot_When_ThePortalUnmounts_Then_OnlyTheRowsOfOthersAreLeft(IsNoLongerLifted)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PortalRangeOwnRenderTests.cs": "7b5d42102d630c5c0136e80583dd3c0f4b4a372efe152b4d6a9eac44d9c85bdd",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": ";",
+  "before": "ctx.PortalState.Stored.RenameEnds(parent, entry.Real, placeholder);",
+  "column": 16,
+  "line": 1164,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberZLayerCoordinator.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

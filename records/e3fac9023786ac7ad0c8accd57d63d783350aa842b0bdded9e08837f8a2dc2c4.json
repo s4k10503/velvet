@@ -1,0 +1,41 @@
+{
+ "detail": "EditMode survived; PlayMode: 2 failed: Given_AStateVariantLitInAHost_When_TheEngineReplacesTheHostsPanel_Then_ItIsOff(\"hover\"), Given_AStateVariantLitInAHost_When_TheEngineReplacesTheHostsPanel_Then_ItIsOff(\"focus\")",
+ "file": "2855b0688f49ff584e81181a06ddb676f0b1177cc27ec360a537a0c203b87b48",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ReplacedHostPanelPlaybackTests.Given_AStateVariantLitInAHost_When_TheEngineReplacesTheHostsPanel_Then_ItIsOff(\"focus\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "e6725aa1d240ec68cb9ee939b7208b7c4376a6d56baf9e935f92c5e5b02a2a0e",
+    "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ReplacedHostPanelPlaybackTests.Given_AStateVariantLitInAHost_When_TheEngineReplacesTheHostsPanel_Then_ItIsOff(\"hover\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/ReplacedHostPanelPlaybackTests.cs": "e6725aa1d240ec68cb9ee939b7208b7c4376a6d56baf9e935f92c5e5b02a2a0e",
+    "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  }
+ ],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 20,
+  "line": 241,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/VariantSignalSource.cs",
+  "shadowed": [
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

@@ -1,0 +1,106 @@
+{
+ "detail": "EditMode: 110 failed in Velvet.Tests.Reconciler.Editor: Given_AMemoizedChildThatOnceHeldTransitionWork_When_ItSuspendsWithAnUpdateQueuedAndItsResourceResolves_Then_ItRendersOnce, Given_ABoundaryInsideAPendingPrimaryCatchingAnElementCallbackError_When_TheReadResolvesWithTheChildNoLongerThrowing_Then_ItRendersItsChildrenAndNothingWasReported, Given_VirtualListRowsAndAParentSwappingTheMemoizedComponentsHoldingTheirListsInOneBatch_When_OneDrainRendersThem_Then_TheRowsRenderInTheParentsNewOrder",
+ "file": "9634c42b14134444ca629c167b42b8f56d8f85512ea69de331361c8ffc064298",
+ "killers": [
+  {
+   "case": "Velvet.Tests.AsyncResourceCompletionSettleTests.Given_AMemoizedChildThatOnceHeldTransitionWork_When_ItSuspendsWithAnUpdateQueuedAndItsResourceResolves_Then_ItRendersOnce",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/AsyncResourceCompletionSettleTests.cs": "b482ab3c738c3a1aec2a794eec6aa8ae5e6569a89a1440d53809e260a898b5de",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.BoundaryCatchScopeTests.Given_ABoundaryInsideAPendingPrimaryCatchingAnElementCallbackError_When_TheReadResolvesWithTheChildNoLongerThrowing_Then_ItRendersItsChildrenAndNothingWasReported",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/BoundaryCatchScopeTests.cs": "c2e06a9e1d23801bb2d7c59fcda58722c24448e2fa37fc2fac37e8923dbe1bbe",
+    "Packages/com.velvet.core/TestUtilities/AbortingElement.cs": "b03b4f0316adef64dcf94be502de10588f40c799ad7429a5776c1d75819e50a2",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DrainTreeOrderTests.Given_VirtualListRowsAndAParentSwappingTheMemoizedComponentsHoldingTheirListsInOneBatch_When_OneDrainRendersThem_Then_TheRowsRenderInTheParentsNewOrder",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DrainTreeOrderTests.cs": "8868c94779509f3adfe5556c2883ea3be26b15c60a24e343f249060b95133b23",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.HandedBackSubtreePendingWorkTests.Given_AFiberOwedARenderUnderAnElementTheOwnerHandsBack_When_TheOwnerRendersAgain_Then_TheFiberRenders",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HandedBackSubtreePendingWorkTests.cs": "c4601d566e4625056bffba97d8f258a35d52e2f72a0e2a82e99fde757f192ec0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.HandedBackSubtreePendingWorkTests.Given_AHostPanelInAMemoBailedComponentWithAWaitingReader_When_TheOwnerRendersAgain_Then_ThePanelIsNotEntered",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HandedBackSubtreePendingWorkTests.cs": "c4601d566e4625056bffba97d8f258a35d52e2f72a0e2a82e99fde757f192ec0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.HandedBackSubtreePendingWorkTests.Given_AKeyedRowHoldingAWaitingReader_When_TheOwnerReordersItUnderASuspense_Then_TheFallbackStays",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HandedBackSubtreePendingWorkTests.cs": "c4601d566e4625056bffba97d8f258a35d52e2f72a0e2a82e99fde757f192ec0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.HandedBackSubtreePendingWorkTests.Given_AnElementHandedBackOverManyFibers_When_TheOwnerRendersAgain_Then_NothingInItIsReached(200)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HandedBackSubtreePendingWorkTests.cs": "c4601d566e4625056bffba97d8f258a35d52e2f72a0e2a82e99fde757f192ec0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.HandedBackSubtreePendingWorkTests.Given_AnElementHandedBackOverManyFibers_When_TheOwnerRendersAgain_Then_NothingInItIsReached(400)",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HandedBackSubtreePendingWorkTests.cs": "c4601d566e4625056bffba97d8f258a35d52e2f72a0e2a82e99fde757f192ec0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.SelfScheduledResuspendTests.Given_ARevealedBoundaryWhoseChildsOwnUpdateSuspends_When_AnUnrelatedComponentUpdatesInTheNextDrain_Then_ItCommitsBesideTheFallback",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/SelfScheduledResuspendTests.cs": "51fe3f30601af175194bf265952d4275d66386dd8383a2aa89ce6c241f7b23f8",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  },
+  {
+   "case": "Velvet.Tests.StickyBoundaryTests.Given_ABoundaryInASuspensePrimaryThatSuspends_When_ItCaughtInThatRenderAndTheResourceResolves_Then_ItRendersItsChildren",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/StickyBoundaryTests.cs": "5917c0e71f7c1dba044af7cdbc153fbdec18381e49fec524b9030ba8cfcc781c",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52685155969",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 66,
+  "line": 921,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildReconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

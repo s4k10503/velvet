@@ -5,9 +5,9 @@
   {
    "case": "Velvet.Tests.TransitionInterpolationPanelTests.Given_AHorizontalRoundRepeatOfAnAutoHeight_When_TenPixelsFromTheTopBecomesTheBottomEdge_Then_TheHeightKeepsTheProportions",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionInterpolationPanelTests.cs": "b3673a61338a0a187a06382398caab7e00c309d206c80def118fb6e964265820",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionInterpolationPanelTests.cs": "b20ec628c337c0ff213feeeccf0a17bbd54854b58fb8ee6460087c900b57697c",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
     "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
@@ -18,9 +18,9 @@
   {
    "case": "Velvet.Tests.TransitionInterpolationPanelTests.Given_ARoundRepeat_When_TenPixelsFromTheLeftBecomesTheRightEdge_Then_AQuarterInItIsAQuarterOfTheWay",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionInterpolationPanelTests.cs": "b3673a61338a0a187a06382398caab7e00c309d206c80def118fb6e964265820",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionInterpolationPanelTests.cs": "b20ec628c337c0ff213feeeccf0a17bbd54854b58fb8ee6460087c900b57697c",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
     "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
@@ -31,9 +31,9 @@
   {
    "case": "Velvet.Tests.TransitionInterpolationPanelTests.Given_AVerticalRoundRepeatOfAnAutoWidth_When_TenPixelsFromTheLeftBecomesTheRightEdge_Then_TheWidthKeepsTheProportions",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionInterpolationPanelTests.cs": "b3673a61338a0a187a06382398caab7e00c309d206c80def118fb6e964265820",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/TransitionInterpolationPanelTests.cs": "b20ec628c337c0ff213feeeccf0a17bbd54854b58fb8ee6460087c900b57697c",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
     "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
     "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
@@ -42,7 +42,7 @@
    }
   }
  ],
- "measured_by": "45405988130",
+ "measured_by": "52685155969",
  "mutant": {
   "after": "-",
   "before": "+",
@@ -56,6 +56,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "d4a520e33507ade1d94cd4305baa010a19d5e5cd85566d56f233d7a122fa7a9c",
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
  "verdict": "killed"
 }
