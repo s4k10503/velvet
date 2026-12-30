@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 28 case(s) that ran the site: Given_AKeyedRowHoldingAWaitingReader_When_TheOwnerReordersItUnderASuspense_Then_TheFallbackStays",
+ "file": "7ec989c732cba0f5b52469bb84800e05c9f1fe6cd47c3e095dc90868d203e7a5",
+ "killers": [
+  {
+   "case": "Velvet.Tests.HandedBackSubtreePendingWorkTests.Given_AKeyedRowHoldingAWaitingReader_When_TheOwnerReordersItUnderASuspense_Then_TheFallbackStays",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HandedBackSubtreePendingWorkTests.cs": "c4601d566e4625056bffba97d8f258a35d52e2f72a0e2a82e99fde757f192ec0",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52602329743",
+ "mutant": {
+  "after": ";",
+  "before": "span.Keep(container, rows, pending ? marked : null);",
+  "column": 12,
+  "line": 695,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

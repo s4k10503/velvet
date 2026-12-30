@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "263b6fc54e6812095420a43c6dd2d70a84f92c45a9c337b165dc68cdf000a535",
+ "killers": [],
+ "measured_by": "52602329743",
+ "mutant": {
+  "after": ";",
+  "before": "DndPressVariantSettler.Settle(_pressChain, _pointerId, _ctx);",
+  "column": 12,
+  "line": 1015,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/DndActiveDrag.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

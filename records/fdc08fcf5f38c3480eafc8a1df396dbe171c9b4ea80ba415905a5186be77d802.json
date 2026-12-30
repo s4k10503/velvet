@@ -1,0 +1,24 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "b42162e96925ad21e4ee5d699c9deeeda0deebd1cddd29bdb14761b4297e5f5e",
+ "killers": [],
+ "measured_by": "52602329743",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 26,
+  "line": 326,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/ElementInteractions.cs",
+  "shadowed": [
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

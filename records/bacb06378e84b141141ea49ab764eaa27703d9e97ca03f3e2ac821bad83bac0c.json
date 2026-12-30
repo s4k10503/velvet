@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -; 1 other editor(s) were up",
+ "file": "7ec989c732cba0f5b52469bb84800e05c9f1fe6cd47c3e095dc90868d203e7a5",
+ "killers": [],
+ "measured_by": "52602329743",
+ "mutant": {
+  "after": ">=",
+  "before": ">",
+  "column": 43,
+  "line": 55,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

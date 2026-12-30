@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "e1a6c0508855d621040b6a3f65c2abb46a67bce248df94929b9cb99e45a0a060",
+ "killers": [],
+ "measured_by": "52602329743",
+ "mutant": {
+  "after": ";",
+  "before": "Continue(next, next.ScaleY, interrupted.YScale, fromDrawn, keepsRest);",
+  "column": 12,
+  "line": 795,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/MotionSpringDriver.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

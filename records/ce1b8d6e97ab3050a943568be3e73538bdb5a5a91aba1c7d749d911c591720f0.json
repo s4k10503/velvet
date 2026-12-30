@@ -1,0 +1,42 @@
+{
+ "detail": "EditMode: 2 failed among the 34 case(s) that ran the site: Given_ABangInATokenTailwindParsesNoUtilityFrom_When_Stripped_Then_TheTokenIsLeftWhole(\"hover::!w-[50px]\"), Given_AnImportantSideBesideAnImportantShorthandBehindTheirVariant_When_TheVariantHolds_Then_TheSideWins",
+ "file": "c3194ad4714d0690bc0f5685925ae5ecc5b9f4a96d0ec0842706ac4c30af218b",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ImportantModifierBehaviorTests.Given_ABangInATokenTailwindParsesNoUtilityFrom_When_Stripped_Then_TheTokenIsLeftWhole(\"hover::!w-[50px]\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/ImportantModifierBehaviorTests.cs": "e76933a007b9620643dea8261501690332842a0e24f3cf9cc35663420b41252d",
+    "Packages/com.velvet.core/TestUtilities/RenderedTextProbe.cs": "1eb2072fc3aef248a139379b3ca65d395e5e267af058df5603edf70feaab20f8",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.ImportantModifierBehaviorTests.Given_AnImportantSideBesideAnImportantShorthandBehindTheirVariant_When_TheVariantHolds_Then_TheSideWins",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/ImportantModifierBehaviorTests.cs": "e76933a007b9620643dea8261501690332842a0e24f3cf9cc35663420b41252d",
+    "Packages/com.velvet.core/TestUtilities/RenderedTextProbe.cs": "1eb2072fc3aef248a139379b3ca65d395e5e267af058df5603edf70feaab20f8",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  }
+ ],
+ "measured_by": "52602329743",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 42,
+  "line": 89,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleArbitraryValueResolver.cs",
+  "shadowed": [
+   "arithmetic",
+   "clause removed",
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

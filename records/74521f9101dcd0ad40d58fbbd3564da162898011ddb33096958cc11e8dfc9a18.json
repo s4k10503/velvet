@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "0ea92a9a976a083aecd0e62b9400af42c2ad3069a9782e67d2a006d4ab266d7f",
+ "killers": [],
+ "measured_by": "52602329743",
+ "mutant": {
+  "after": ";",
+  "before": "_liveFrom.Clear();",
+  "column": 12,
+  "line": 143,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/HeldPatches.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

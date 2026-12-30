@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed: Given_AnElementWhoseOnlyClassReadsAVariable_When_TheClassLeaves_Then_TheElementIsNoLongerWatched",
+ "file": "397c0987e734a6a7307995b4f847dea285841932910fdb331fc4919d9e731957",
+ "killers": [
+  {
+   "case": "Velvet.Tests.CustomPropertyConsumerWatchTests.Given_AnElementWhoseOnlyClassReadsAVariable_When_TheClassLeaves_Then_TheElementIsNoLongerWatched",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/CustomPropertyConsumerWatchTests.cs": "10c1c516d27dcf482902777622408a1b2682bab24fdec4c6dac3b32bde662080"
+   }
+  }
+ ],
+ "measured_by": "52602329743",
+ "mutant": {
+  "after": "<=",
+  "before": "<",
+  "column": 18,
+  "line": 383,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleCustomProperties.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

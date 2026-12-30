@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "b2e540ae59b92586a4777e3a7c8220664076799d4e0fe1c00c9fe1719aa7d1e2",
+ "killers": [],
+ "measured_by": "52602329743",
+ "mutant": {
+  "after": ";",
+  "before": "mount.Reads.Dispose();",
+  "column": 20,
+  "line": 75,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/CarriedReads.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "a4ea6fe27a750a5ed9df78cde58f2fdcc1dff8bbc09209e838275e9eedb46c8e",
+ "killers": [],
+ "measured_by": "52602329743",
+ "mutant": {
+  "after": ";",
+  "before": "StyleTransitionBehavior.Watch(binding.Wrapper);",
+  "column": 16,
+  "line": 218,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ClipPathLayoutBox.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

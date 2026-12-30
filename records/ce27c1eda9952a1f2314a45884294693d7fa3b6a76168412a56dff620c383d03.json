@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "414ae57b45c5b80136ef58a5bc366256b973229edd3518e20826b9cd44dec7c8",
+ "killers": [],
+ "measured_by": "52602329743",
+ "mutant": {
+  "after": "-",
+  "before": "+",
+  "column": 23,
+  "line": 20,
+  "operator": "arithmetic",
+  "path": "Packages/com.velvet.core/Runtime/Styling/MotionPlaySpan.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

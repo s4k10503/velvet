@@ -1,0 +1,35 @@
+{
+ "detail": "EditMode: 1 failed among the 53 case(s) that ran the site: Given_ACommitRemovingAButtonAndChangingTheDepsOfTheEffectThatCapturedIt_When_AButtonIsRentedBeforeTheDrain_Then_TheCleanupDoesNotWriteIntoIt",
+ "file": "a92ba1592dbe57a81115cbc364a72566ce0f914160ce9cf2231e32688dd8158a",
+ "killers": [
+  {
+   "case": "Velvet.Tests.PassiveDeletionCleanupTests.Given_ACommitRemovingAButtonAndChangingTheDepsOfTheEffectThatCapturedIt_When_AButtonIsRentedBeforeTheDrain_Then_TheCleanupDoesNotWriteIntoIt",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/PassiveDeletionCleanupTests.cs": "0928cbb7d59b30e9c71ded96a40e5e4854eb1403aa54dfd4da078370339e6a29",
+    "Packages/com.velvet.core/TestUtilities/EventLog.cs": "e191b8d91d56ab6eb1633a8f37e5282dd11f4cbfd649b59ab27deab3a1e4b490",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/VNodePoolTestAccess.cs": "0b34227c0501b0b06aafcc9acba0c02b9136f4cc2959498d5f22b3db63a22681"
+   }
+  }
+ ],
+ "measured_by": "52602329743",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 23,
+  "line": 1397,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberEffects.cs",
+  "shadowed": [
+   "guard removed",
+   "literal"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}
