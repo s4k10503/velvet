@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode survived; PlayMode: 1 failed: Given_TwoChainedPortalsSharingALayerHost_When_TheOwningPortalUnmounts_Then_TheSurvivorStillEscapesAtTheHostRingEdge",
+ "file": "53f90fe13d4aaba38ae0237f98c840208896bb3b0a7a15ac0209f431e03db1c9",
+ "killers": [
+  {
+   "case": "Velvet.Tests.FocusChainedPortalTests.Given_TwoChainedPortalsSharingALayerHost_When_TheOwningPortalUnmounts_Then_TheSurvivorStillEscapesAtTheHostRingEdge",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/PlayMode/FocusChainedPortalTests.cs": "efcde8e711999434e2b4dea4eaa4c34a32e2ca8b12e071e061642a58fd08d098",
+    "Packages/com.velvet.core/TestUtilities/FocusScopeElement.cs": "caee04a0e47cefaac0d9a6a30491bbf026426ccdbc1185e3ac842f7d698edb34",
+    "Packages/com.velvet.core/TestUtilities/RenderTexturePanelHost.cs": "194e0d5bc1138e5ae5cdeeae94298ce65a10fe077c4a75c73599e7abfa531bb6",
+    "Packages/com.velvet.core/TestUtilities/TargetFrameRateScope.cs": "2a2bdd5a934388428380fda4fcf82e2ec5df7d1ab86930011f6dbb3f772ae50c",
+    "Packages/com.velvet.core/TestUtilities/TestPanelSettings.cs": "c7a36f6a4acd48eb54e9b4c339d7caf0c56cbef64dacd018497182f9fadacc29"
+   }
+  }
+ ],
+ "measured_by": "52771831672",
+ "mutant": {
+  "after": ";",
+  "before": "FiberFocusNavigator.ReleaseChainedOwnership(element, chainedRecord.Root, _ctx);",
+  "column": 16,
+  "line": 674,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberElementCleaner.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

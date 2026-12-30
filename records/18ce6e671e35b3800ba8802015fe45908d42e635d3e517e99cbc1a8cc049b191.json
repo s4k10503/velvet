@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "97d82290ce60459697262c171adac87bc3fb2b4c7a91146d9c326e8b9e335bfb",
+ "killers": [],
+ "measured_by": "52771831672",
+ "mutant": {
+  "after": ";",
+  "before": "ctx.BatchScheduler.OweSyncLane();",
+  "column": 16,
+  "line": 612,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberErrorBoundary.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

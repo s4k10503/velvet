@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "31667d36caaff9343d4760066dad3d03e9d75629bf6aa4326e05e404bef34560",
+ "killers": [],
+ "measured_by": "52771831672",
+ "mutant": {
+  "after": "<=",
+  "before": "<",
+  "column": 36,
+  "line": 179,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleNamedTextSize.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

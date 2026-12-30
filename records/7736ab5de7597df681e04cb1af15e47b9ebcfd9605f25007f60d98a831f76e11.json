@@ -1,0 +1,33 @@
+{
+ "detail": "EditMode: 1 failed among the 207 case(s) that ran the site: Given_AFallbackWhoseContentThrowsUnderABoundaryOutsideThePass_When_TheBoundaryAboveTakesThatError_Then_ItReportsOneCatch",
+ "file": "d9223c3de77fcb0d0167b49a57b0b27a935aadbd5820ff6529d7e8b495e0bc18",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ErrorBoundaryRemountRouteTests.Given_AFallbackWhoseContentThrowsUnderABoundaryOutsideThePass_When_TheBoundaryAboveTakesThatError_Then_ItReportsOneCatch",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ErrorBoundaryRemountRouteTests.cs": "72fcd566e6feafcd2357297b6025657cc12a45239a329ba0ab0793da644e8f32",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52771831672",
+ "mutant": {
+  "after": "",
+  "before": " || boundary.IsBeingDeleted",
+  "column": 86,
+  "line": 1620,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/GeneralPathReconciler.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

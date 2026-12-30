@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "e76829d57068578275ce04e89988ed9ef5247ddb4514f58900e9e9dfc33f28c2",
+ "killers": [],
+ "measured_by": "52771831672",
+ "mutant": {
+  "after": ";",
+  "before": "FiberPropApplier.ApplyTabIndex(element, FiberPropApplier.TabIndexOf(node));",
+  "column": 12,
+  "line": 46,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberElementFactory.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

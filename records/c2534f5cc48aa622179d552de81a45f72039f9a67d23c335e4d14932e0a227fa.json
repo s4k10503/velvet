@@ -1,0 +1,42 @@
+{
+ "detail": "EditMode: 2 failed: Given_AUserSheetAboveAMount_When_TheTreeMounts_Then_EachRuleOfItsWatchSheetHoldsOnlyTheWatchPropertiesOfItsSourceRule, Given_AUserSheetAboveAMount_When_TheTreeMounts_Then_TheRootHoldsItsWatchSheetWithARulePerRadiusOrTimingRule",
+ "file": "9d7e6f472f19c2059d9590a7b0f9e1f044b322315130d0f51ac4ef9a28ed3ac4",
+ "killers": [
+  {
+   "case": "Velvet.Tests.RadiusWatchSheetsPanelTests.Given_AUserSheetAboveAMount_When_TheTreeMounts_Then_EachRuleOfItsWatchSheetHoldsOnlyTheWatchPropertiesOfItsSourceRule",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/RadiusWatchSheetsPanelTests.cs": "463b6a73efd00c6d55d52d7c25881b2472d8e7b6080b1dcdcd64dff6d8ab6a58",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RadiusWatchSheetsPanelTests.Given_AUserSheetAboveAMount_When_TheTreeMounts_Then_TheRootHoldsItsWatchSheetWithARulePerRadiusOrTimingRule",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/RadiusWatchSheetsPanelTests.cs": "463b6a73efd00c6d55d52d7c25881b2472d8e7b6080b1dcdcd64dff6d8ab6a58",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "52771831672",
+ "mutant": {
+  "after": ";",
+  "before": "timing |= IsTiming(name);",
+  "column": 20,
+  "line": 243,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/RadiusWatchSheets.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

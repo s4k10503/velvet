@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 198 case(s) that ran the site: Given_DeepProvider_When_ConsumerReRendersOnOwnSetState_Then_ReadsAncestorValueAcrossElementScopes",
+ "file": "ea8cac6b0a991cdbd554f0ecd99ba6f73318a00c0803ba11a1e8e742cfa3730a",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ContextReRenderTests.Given_DeepProvider_When_ConsumerReRendersOnOwnSetState_Then_ReadsAncestorValueAcrossElementScopes",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ContextReRenderTests.cs": "a8e592ad368aae851d9506384c141645bb3f1afd9cea8306375c0638cb055c8b",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52771831672",
+ "mutant": {
+  "after": ";",
+  "before": "container = ChildListWrites.ParentOf(row);",
+  "column": 16,
+  "line": 592,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberContextSpine.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

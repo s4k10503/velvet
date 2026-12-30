@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode: the build stopped in Packages/com.velvet.core/Runtime/Reconciler/OrchestrationSec.cs",
+ "file": "8903ee70941817560633490cc412ed10c42ba32876d061792526854bfa5bb500",
+ "killers": [],
+ "measured_by": "52771831672",
+ "mutant": {
+  "after": "-",
+  "before": "+",
+  "column": 75,
+  "line": 17,
+  "operator": "arithmetic",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/OrchestrationSec.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "uncompilable"
+}

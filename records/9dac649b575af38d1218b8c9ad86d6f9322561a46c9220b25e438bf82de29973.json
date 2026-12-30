@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed: Given_FinishPass_When_ItsCallsAreRead_Then_TheRecordedWritesAreAppliedBeforeTheWritersItNames",
+ "file": "ec2e027b91a1bf504bc7eaa5376a7ed214c024857aa49209b926e4f557fb5077",
+ "killers": [
+  {
+   "case": "Velvet.Tests.HostCommitRoutingTests.Given_FinishPass_When_ItsCallsAreRead_Then_TheRecordedWritesAreAppliedBeforeTheWritersItNames",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/HostCommitRoutingTests.cs": "76b1e9678134ad256e699cb503956af49aa33e49443cb2a40676ed62cc50725e"
+   }
+  }
+ ],
+ "measured_by": "52771831672",
+ "mutant": {
+  "after": ";",
+  "before": "FiberZLayerCoordinator.DrainTeardowns(_ctx);",
+  "column": 28,
+  "line": 510,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/Reconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

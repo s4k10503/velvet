@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 1 failed among the 214 case(s) that ran the site: Given_AScrollThatMountedARowUnderAProvider_When_AComponentOutsideThatProviderRendersAgain_Then_ItReadsTheContextsDefault",
+ "file": "ec2e027b91a1bf504bc7eaa5376a7ed214c024857aa49209b926e4f557fb5077",
+ "killers": [
+  {
+   "case": "Velvet.Tests.VirtualListRowScopeTests.Given_AScrollThatMountedARowUnderAProvider_When_AComponentOutsideThatProviderRendersAgain_Then_ItReadsTheContextsDefault",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/VirtualListRowScopeTests.cs": "c641a2b0b259181eadac126ceb574ed77c26e7bc14e5c005f0a9d8087baa710a",
+    "Packages/com.velvet.core/TestUtilities/AbortingElement.cs": "b03b4f0316adef64dcf94be502de10588f40c799ad7429a5776c1d75819e50a2",
+    "Packages/com.velvet.core/TestUtilities/CaughtErrors.cs": "ae6198d93a44820ec30b5f726991416087303ddf76be01d897a0dac625b249a9",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52771831672",
+ "mutant": {
+  "after": ">",
+  "before": ">=",
+  "column": 58,
+  "line": 948,
+  "operator": "boundary",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/Reconciler.cs",
+  "shadowed": [
+   "arithmetic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

@@ -1,0 +1,28 @@
+{
+ "detail": "EditMode: 1 failed: Given_AMountedTree_When_ASelectorNamesThePrimitivesTypes_Then_TheElementsTheFactoriesCreatedMatch",
+ "file": "ec2e027b91a1bf504bc7eaa5376a7ed214c024857aa49209b926e4f557fb5077",
+ "killers": [
+  {
+   "case": "Velvet.Tests.UseAnimateTests.Given_AMountedTree_When_ASelectorNamesThePrimitivesTypes_Then_TheElementsTheFactoriesCreatedMatch",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseAnimateTests.cs": "a4ca88c527af071c33c9ec4463154379e825e55e65e419327d52010d2e7c65d6"
+   }
+  }
+ ],
+ "measured_by": "52771831672",
+ "mutant": {
+  "after": ";",
+  "before": "_ctx.SuspendPass();",
+  "column": 20,
+  "line": 367,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/Reconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}
