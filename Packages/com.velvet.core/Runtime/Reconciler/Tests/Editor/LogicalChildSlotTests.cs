@@ -216,9 +216,8 @@ namespace Velvet.Tests
         [Test]
         public void Given_AMidListInvisibleChild_When_AChildIsAppendedOnTheGeneralPath_Then_ItLandsLast()
         {
-            // The general path has no fast paths at all — FinalizeGeneralCommit always ends in
-            // ComputeAnchorsAndReorder — so a plain append reaches the same anchor there. A single null child
-            // is enough to take that path, since RequiresInlineExpansion includes null.
+            // The general path has no fast paths at all, so a plain append reaches the same anchor there. A single
+            // null child is enough to take that path, since RequiresInlineExpansion includes null.
             using var scope = new ReconcilerScope();
             var before = new VNode?[] { null, V.Div(name: "a", key: "a"), V.Div(name: "b", key: "b") };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), before);
