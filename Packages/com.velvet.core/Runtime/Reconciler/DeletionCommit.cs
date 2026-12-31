@@ -295,7 +295,7 @@ namespace Velvet
                 {
                     try
                     {
-                        _cleaner.ReleaseDetachedPortalRows(_releasedPortal.Element(), _deletion);
+                        _cleaner.ReleaseDetachedPortalRows(_releasedPortal, _deletion);
                     }
                     catch (System.Exception exception)
                     {
@@ -639,7 +639,7 @@ namespace Velvet
             FiberEffects.StageDeletedPassiveCleanups(fiber, _container, _portal);
         }
 
-        protected override void TakeDown(HostInstance element) => _cleaner.DetachRef(element.Element());
+        protected override void TakeDown(HostInstance element) => _cleaner.DetachRef(element);
 
         protected override List<Step> Steps => _deletion.Steps;
 

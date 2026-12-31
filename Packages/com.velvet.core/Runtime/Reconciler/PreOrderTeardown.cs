@@ -213,17 +213,19 @@ namespace Velvet
                 for (var i = 0; i < count; i++) children.Add(ChildListWrites.HierarchyChild(host, i).AsInstance());
                 foreach (var child in children)
                 {
+                    var childElement = child.Element();
                     // Reached where it is declared instead: a relocated element at its placeholder, and a Portal's row,
                     // which the walk made a root of its own, at its Portal, relocated or not.
-                    if (IsRoot(child) || FiberZLayerCoordinator.PlaceholderOf(Ctx, child.Element()) != null) continue;
-                    if (Ctx.ZLayerPlaceholders.TryGetValue(child.Element(), out var real))
+                    if (IsRoot(child) || FiberZLayerCoordinator.PlaceholderOf(Ctx, childElement) != null) continue;
+                    if (Ctx.ZLayerPlaceholders.TryGetValue(childElement, out var realElement))
                     {
-                        if (IsRoot(real.AsInstance())) continue;
+                        var real = realElement.AsInstance();
+                        if (IsRoot(real)) continue;
                         // MUTANT_SURVIVES(equivalent): a z-layer placeholder takes nothing down when visited.
                         // It is created empty and holds no ref (FiberZLayerCoordinator.CreatePlaceholder), and a fiber
                         // starting at it is placed at the element it stands for (Place, DeletionCommit.PlaceDeleted).
                         Visit(child);
-                        Visit(real.AsInstance());
+                        Visit(real);
                         continue;
                     }
                     Visit(child);
