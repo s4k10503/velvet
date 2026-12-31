@@ -475,7 +475,7 @@ namespace Velvet
             if (!fiber.IsOffscreen) fiber.HasCommitted = true;
             // After every cleanup of the commit, so what the insertion effects and layout cleanups wrote is in the
             // layout the setups read, and per fiber, so what an earlier setup wrote is in it too.
-            if (FiberLayoutReflow.ReadsLayout(fiber)) FiberLayoutReflow.LayOutFor(ctx, fiber);
+            if (LayoutReads.Any(fiber)) LayoutReads.Prepare(ctx, fiber);
             HookEffectExecutor.RunFactoriesAndClear(fiber, fiber.PendingLayoutEffects, withImperativeHandles: true);
             DeliverCaughtErrors(ctx, fiber, reportCutoff);
         }

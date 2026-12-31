@@ -1,0 +1,116 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+
+namespace Velvet
+{
+    internal sealed class UIToolkitHost : HostConfig
+    {
+        private readonly ReconcilerContext _ctx;
+        private readonly FiberNodePatcher _patcher;
+        private readonly FiberElementCleaner _cleaner;
+        private readonly Stack<StyleThemeTokens.Restore> _themes = new();
+
+        internal UIToolkitHost(ReconcilerContext ctx, FiberNodePatcher patcher, FiberElementCleaner cleaner)
+        {
+            _ctx = ctx;
+            _patcher = patcher;
+            _cleaner = cleaner;
+        }
+
+        // Read before the walk so a stylesheet attached since the last one declares its tokens to this one.
+        internal override void EnterRender() => _themes.Push(StyleThemeTokens.Pass(_ctx));
+
+        internal override void ExitRender() => _themes.Pop().Dispose();
+
+        internal override void PrepareLayoutRead(HostInstance instance)
+            => FiberLayoutReflow.LayOutFor(_ctx, instance.ElementOrNull());
+
+        internal override void At(HostStep step, HostInstance at = default)
+        {
+            switch (step)
+            {
+                case HostStep.BeforeWrites:
+                    _ctx.PointerEventsWalkHeld++;
+                    break;
+                case HostStep.RevealsDone:
+                    FocusScopeDriver.FireDeferredAutoFocus(_ctx);
+                    break;
+                case HostStep.WritesApplied:
+                    FiberZLayerCoordinator.SettlePatched(_ctx);
+                    break;
+                case HostStep.PortalsPlaced:
+                    RestyleSeeds();
+                    break;
+                case HostStep.PlacementEnded:
+                    _cleaner.ReleaseRetiredZLayerReals();
+                    break;
+                case HostStep.DisposalsDone:
+                    FiberZLayerCoordinator.DrainTeardowns(_ctx);
+                    FiberZLayerCoordinator.ResortLayers(_ctx);
+                    break;
+                case HostStep.DisposalsEnded:
+                    // Behind the z-* release, which removes a relocated element a host's root still holds.
+                    _cleaner.ReleaseRetiredWorldSpaceHosts();
+                    break;
+                case HostStep.PassEnding:
+                    EndPass(at);
+                    break;
+                case HostStep.PassEnded:
+                    PlaceWhatWaited(at);
+                    break;
+                case HostStep.FlushApplied:
+                    FiberNodePatcher.RefreshHasVariants(_ctx, at.ElementOrNull());
+                    break;
+                case HostStep.LayoutEffectsNext:
+                    // Ahead of the layout effects, which read the tree the wave committed.
+                    PointerEventsScope.OnDrainEnd(_ctx);
+                    break;
+                case HostStep.LayoutEffectsDone:
+                    _ctx.ActiveDrag?.JoinOverlaysAfterCommit();
+                    break;
+                case HostStep.RenderCommitted:
+                    MotionLayoutIdDriver.EndRender(_ctx);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(step), step, null);
+            }
+        }
+
+        // After the Portals' children joined their targets, whose matches they can change.
+        private void RestyleSeeds()
+        {
+            foreach (var seed in _ctx.TreeRestyleSeeds)
+            {
+                _patcher.ApplyStructuralVariants(seed);
+            }
+            FiberNodePatcher.RefreshHasVariantsAbove(_ctx.TreeRestyleSeeds);
+        }
+
+        private void EndPass(HostInstance reconciledInto)
+        {
+            // After the placement of the Portals' children, which stand in their targets only then.
+            StyleRelationalVariantManipulator.RetargetAll(_ctx);
+            // For the same reason: a Portal's target can sit inside a scope. Every walk
+            // requested since the pass started was held for this one.
+            _ctx.PointerEventsWalkHeld--;
+            PointerEventsScope.OnPassEnd(_ctx, reconciledInto.ElementOrNull());
+        }
+
+        private void PlaceWhatWaited(HostInstance reconciledInto)
+        {
+            // A ring overlay is hosted beside the element it rings, so it can only be placed once that
+            // element is in its final parent. At create time it is not — the factory builds the element
+            // and the caller inserts it afterwards, and a z-* element is relocated again by the portal
+            // drain. Draining here, at the top-level boundary, is the first point where every
+            // element created in this pass has its final parent.
+            RingOverlay.DrainPendingPlacements(_ctx);
+            BackdropFilterLayer.DrainPendingPlacements(_ctx);
+            // Same reason: an inherited family is read off the final parent chain (FiberFontScope).
+            _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
+            _ctx.SyncPortalRowFamilies();
+            // After the placement of the Portals' rows, which puts them onto other panels.
+            _ctx.RelationalTreeWatch.SyncPanels(reconciledInto.ElementOrNull());
+        }
+    }
+}

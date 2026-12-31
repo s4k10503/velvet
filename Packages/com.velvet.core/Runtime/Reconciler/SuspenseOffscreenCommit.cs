@@ -89,7 +89,7 @@ namespace Velvet
                     SuspenseHiddenElements.Reveal(element.Element());
                     Ctx.AttachRefsHiddenUnder(element);
                 }
-                FocusScopeDriver.FireDeferredAutoFocus(Ctx);
+                Ctx.HostConfig.At(HostStep.RevealsDone);
             }
             foreach (var (fiber, hidden) in _afterTheWalk)
             {
