@@ -399,9 +399,10 @@ namespace Velvet
 
         internal static bool AnyHiddenByWaitsForActions(ComponentFiber? boundary)
         {
+            if (boundary == null) return false;
             foreach (var fiber in s_waitingForActions)
             {
-                if (SuspenseHiding(fiber) is { } hiding && ReferenceEquals(hiding, boundary)) return true;
+                if (ReferenceEquals(SuspenseHiding(fiber), boundary)) return true;
             }
             return false;
         }
