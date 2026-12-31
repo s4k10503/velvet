@@ -389,13 +389,14 @@ namespace Velvet
             LetInterruptedRunOn(in play);
             var left = Drawn(_pendingEnters.GetValueOrDefault(element));
             var drawn = play.FromShown ? DrawnByRunning(element, fromClasses, toClasses, left ?? play.Shown) : null;
-            GiveUpNamed(element, fromClasses, toClasses, transitions: true);
+            var delay = SplitNativeDelay(play.DelaySec, play.AdditionalDelaySec, variantMode ? propertyOverrides : null,
+                play.OrchestrationSec);
+            var (staggerDelayMs, delayOffsetSec, _) = delay;
+            var beside = DriveBesideEnter(in play, variantMode, delay, ref drawn, out var driven, out var unstyled);
             // The old pose comes off with the cancel and the pose this play starts from goes on below.
             using var shows = new StyleSwapBatch(element, Context, play.FromShown);
             CancelPending(_pendingEnters, element);
 
-            var (staggerDelayMs, delayOffsetSec, _) = SplitNativeDelay(play.DelaySec, play.AdditionalDelaySec,
-                variantMode ? propertyOverrides : null, play.OrchestrationSec);
             var neverStarts = NeverStarts(play.AdditionalDelaySec);
             StyleFromPoseAfresh(element, play.FromShown, fromClasses.Length > 0 || (variantMode && toClasses.Length > 0));
 
@@ -436,6 +437,7 @@ namespace Velvet
                 ShowsFromClasses = true,
                 OnComplete = onComplete,
                 Spec = spec,
+                Beside = beside,
             };
             // Seed the ring band at the from-value (0 = invisible) NOW (synchronously, before the deferred
             // swap) so there is no first-frame flash; the tick (started at the swap) then ramps it to follow
@@ -453,6 +455,7 @@ namespace Velvet
             // stay attached for its OWN CSS transition to keep tweening — it does, a reorder moves it, never
             // removes it.
             var started = play;
+            pending.PlanBeside = unstyled ? () => PlanBesideStyled(in started, pending, delay) : null;
             var firstTickMs = play.FromShown || staggerDelayMs > 0 ? staggerDelayMs : StyleAnimateDriver.TickMs;
             void ScheduleOnHost()
             {
@@ -470,7 +473,7 @@ namespace Velvet
                 var host = PanelHostContent.TreeOf(element)!;
                 if (moved != null)
                 {
-                    pending.Hold = StyleTransitionHold.Begin(element, moved, Context);
+                    pending.Hold = StyleTransitionHold.Begin(element, moved.Without(driven), Context);
                 }
 
                 if (neverStarts)
@@ -759,6 +762,7 @@ namespace Velvet
                 return;
             }
 
+            pending.PlanBeside?.Invoke();
             pending.SwapAhead = false;
             pending.ShowsFromClasses = false;
             PutTimingBack(pending);
@@ -777,6 +781,7 @@ namespace Velvet
             // The CSS opacity transition is now firing — start sampling the caster's opacity each frame so its
             // ring band fades in lockstep with it.
             RingCoFadeCoordinator.StartRingCoFadeTick(pending);
+            if (pending.Beside is { } beside) StartBezierTick(element, beside);
 
             // Step 3: after the duration, restore the element's transition timing. Classic enter also removes the
             // transient to-classes; variantMode KEEPS them (they are the persistent resting variant). Sized from the
@@ -804,6 +809,7 @@ namespace Velvet
                     RestoreTransitionStyles(element, completed.Timing);
                     _listPool.ReturnDurationList(completed.DurationList);
                     _listPool.ReturnDelayList(completed.DelayList);
+                    if (completed.Beside is { } landed) EndRunning(element, landed);
                     onComplete?.Invoke();
                 }
             });
@@ -909,8 +915,8 @@ namespace Velvet
             // swaps variant utility classes, so it needs transition-property: all to tween — the same condition that
             // gates reading PropertyOverrides (a preset exit's own USS-declared transition-property is untouched).
             var neverStarts = NeverStarts(play.AdditionalDelaySec);
-            var (staggerDelayMs, delayOffsetSec, waitedDelaySec) = SplitNativeDelay(play.DelaySec, play.AdditionalDelaySec,
-                play.PropertyOverrides, play.OrchestrationSec);
+            var delay = SplitNativeDelay(play.DelaySec, play.AdditionalDelaySec, play.PropertyOverrides, play.OrchestrationSec);
+            var (staggerDelayMs, delayOffsetSec, waitedDelaySec) = delay;
             var spec = new TweenSpec
             {
                 DurationSec = play.DurationSec, Easing = play.Easing, DelaySec = play.DelaySec,
@@ -924,7 +930,7 @@ namespace Velvet
             // What the exit moves is held where the enter left it until the swap, and the rest of the enter runs on.
             var moved = MovedFromEnter(in play);
             var runsOn = _runningOn.ContainsKey(element);
-            var beside = DriveBeside(in play, moved, delayOffsetSec, waitedDelaySec, out var driven);
+            var beside = DriveBeside(in play, moved, delay, null, out var driven, out _);
             var drawn = play.Replaced?.Drawn;
             if (beside != null || (moved != null && runsOn))
             {
@@ -2473,14 +2479,13 @@ namespace Velvet
 
         private bool DrivesTween(float durationSec) => !Clock.StepsOnPanelTime && IsPlayableDuration(durationSec);
 
-        // UI Toolkit's transition cannot move a skew angle, which no style slot holds, so a Tween enter that
-        // moves one runs on the driver that writes it, as a Tween on another clock does; an exit hands the driver
-        // what BeyondTransitions gives. A Tween on a playback
+        // UI Toolkit's transition cannot move a skew angle, which no style slot holds: DriveBeside hands the driver that
+        // and what else BeyondTransitions gives. A Tween on a playback
         // or with passes to repeat has no transition to hand either: the transition runs on the panel's time, once.
         // Nor can it run a value on a spring or an arbitrary cubic-bezier, which an entry naming no timing takes, or
         // animate an entry's value where the play's own duration of 0 lands the rest at once, nor land one behind a delay.
         private bool RunsDriven(in VariantPlay play, float durationSec)
-            => DrivesTween(durationSec) || (!play.IsExit && TweenDrivesSkew(in play, durationSec))
+            => DrivesTween(durationSec)
                 || (IsPlayableDuration(durationSec) && (play.Playback != null || play.Repeat.Count > 0f))
                 || StylePropertyTransition.AnyUndefined(play.PropertyOverrides)
                 || (durationSec == 0f && StylePropertyTransition.AnyAnimates(play.PropertyOverrides))
@@ -2513,8 +2518,9 @@ namespace Velvet
             return FiberPaintLeases.WithoutBlank(fromClasses, after.ToArray());
         }
 
-        // What of an exit UI Toolkit's transition cannot move, for the driver to: the box or the visibility it takes away; a skew
-        // angle and the scale and rotate it is composed into, an exit's own or that of an enter running on; a paint layer
+        // What of a play UI Toolkit's transition cannot move, for the driver to: a skew angle and the scale and rotate it is
+        // composed into, the play's own or that of an enter running on; and of an exit the box or the visibility it takes
+        // away, which KeepShownBeside has for an enter; a paint layer
         // such an enter draws; and the translate or the scale the exit moves along one axis (axes) while the enter takes it
         // along the other.
         private (StyleLonghandSet Longhands, MotionLoneAxes Axes, bool Paint) BeyondTransitions(in VariantPlay play,
@@ -2526,8 +2532,8 @@ namespace Velvet
             {
                 longhands = longhands.Union(StyleLonghandSet.Of(longhand));
             }
-            longhands = longhands.Union(MotionShownToEnd.TakenAway(play.Element, play.ToClasses));
             if (moved != null) longhands = longhands.Union(moved.Renewed);
+            if (play.IsExit) longhands = longhands.Union(MotionShownToEnd.TakenAway(play.Element, play.ToClasses));
             var skews = TweenDrivesSkew(in play, play.DurationSec);
             var running = RunningOn(play.Element);
             if (skews || (moved?.Longhands.Overlaps(s_transform) == true && running.Any(static on => State(on)!.DrawsSkew)))
@@ -2539,14 +2545,16 @@ namespace Velvet
                 && (paint.Draws(fromClasses) || paint.Draws(toClasses))));
         }
 
-        // Starts drawing what BeyondTransitions gives of an exit where the element shows it, beside the transition that moves
-        // the rest: its tick starts with the exit's swap (RunExitStartAction) and keeps that transition's time. Has the plays
-        // running on give up what the exit moves. driven: what the transition is to leave to it.
+        // Starts drawing what BeyondTransitions gives of a play where the element shows it, beside the transition that moves
+        // the rest: its tick starts with the swap and keeps that transition's time. Has the plays running on give up what the
+        // play moves. drawn: what an enter starts from, null for its from-pose. driven: what the transition is to leave to it.
+        // unstyled: the plan lacks what a style pass has yet to give the element.
         private PendingAnimation? DriveBeside(in VariantPlay play, StyleTransitionHold.Moved? moved,
-            float transitionOffsetSec, float waitedDelaySec, out StyleLonghandSet driven)
+            (long SwapMs, float OffsetSec, float WaitedSec) delay, MotionDrawnValues? drawn, out StyleLonghandSet driven,
+            out bool unstyled)
         {
             var element = play.Element;
-            driven = StyleLonghandSet.Empty;
+            (driven, unstyled) = (StyleLonghandSet.Empty, false);
             var endsSkew = moved != null && EndsSkew(in play, moved);
             if (endsSkew) GiveUp(element, StyleLonghandSet.Empty, skewX: true, skewY: true);
             var (longhands, axes, paints) = BeyondTransitions(in play, moved);
@@ -2566,7 +2574,8 @@ namespace Velvet
             var (planFrom, planTo) = (MotionPresetClasses.Expand(play.FromClasses), MotionPresetClasses.Expand(play.ToClasses));
             var (context, slots) = ReadPlanContext(in play, planFrom, planTo);
             var drawnFrom = DrawnFrom(in play, planFrom);
-            var lease = paints ? Context?.PaintLeases?.Open(element, drawnFrom, planTo, isExit: true) : null;
+            unstyled = slots.AwaitsStyles || slots.AwaitsLayout;
+            var lease = paints ? Context?.PaintLeases?.Open(element, drawnFrom, planTo, play.IsExit) : null;
             var plan = MotionSpringClassParser.Keeping(Plan(element, drawnFrom, planTo, slots, lease, play.Seen), longhands);
             if (plan.IsEmpty)
             {
@@ -2576,22 +2585,52 @@ namespace Velvet
             var timing = new DrivenTweenTiming(play.DelaySec, play.DurationSec, play.Easing, play.PropertyOverrides,
                 play.OrchestrationSec);
             var state = Skewing(BezierTweenDriver.CreateTween(plan, timing))!;
-            (state.ElapsedSec, state.AtStart) = (-(timing.StartDelaySec + transitionOffsetSec), true);
+            (state.ElapsedSec, state.AtStart) = (-(timing.StartDelaySec + delay.OffsetSec), true);
             // What the transition's own list says, and DelayReversal gives back to it.
-            state.DelayBaseSec += transitionOffsetSec + waitedDelaySec;
+            state.DelayBaseSec += delay.OffsetSec + delay.WaitedSec;
             state.LeavesTransitions = true;
-            GestureChannelMask.MarkExit(state, true);
-            ContinueBezier(in play, state, context, play.Shown);
+            GestureChannelMask.MarkExit(state, play.IsExit);
+            ContinueBezier(in play, state, context, drawn);
             GiveUp(element, driven, plan.SkewX != null, plan.SkewY != null, axes);
             MotionAxisShare.Share(state, axes, RunningOn(element).Select(static on => State(on)!));
             var beside = new PendingAnimation
             {
-                AnimatingElement = element, Bezier = state, StartsPartWay = play.ReplacesEnter,
+                AnimatingElement = element, Bezier = state, StartsPartWay = play.ReplacesEnter, IsExit = play.IsExit,
             };
             AddRunning(element, beside);
             // As RewriteAfterLanding.
             Context?.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(() => ReassertRunning(element), null, null));
             return beside;
+        }
+
+        // DriveBeside for an enter, and for a preset's what that does to the plays running on alone. drawn: leaves the transition
+        // what it is still to start.
+        private PendingAnimation? DriveBesideEnter(in VariantPlay play, bool variant,
+            (long SwapMs, float OffsetSec, float WaitedSec) delay, ref MotionDrawnValues? drawn, out StyleLonghandSet driven,
+            out bool unstyled)
+        {
+            if (!variant)
+            {
+                (driven, unstyled) = (StyleLonghandSet.Empty, false);
+                GiveUpNamed(play.Element, play.FromClasses, play.ToClasses, transitions: true);
+                return null;
+            }
+            var beside = DriveBeside(in play, null, delay, drawn, out driven, out unstyled);
+            if (beside != null) drawn = drawn?.Only(StyleTransitionHold.Moved.Except(null, driven));
+            return beside;
+        }
+
+        private void PlanBesideStyled(in VariantPlay play, PendingAnimation pending,
+            (long SwapMs, float OffsetSec, float WaitedSec) delay)
+        {
+            var drawn = play.FromShown ? Drawn(pending.Beside) : null;
+            var unstyled = pending.Beside;
+            var plays = _runningOn.GetValueOrDefault(play.Element);
+            if (unstyled != null && plays?.Contains(unstyled) == true)
+            {
+                StopRunning(play.Element, plays, unstyled, landed: false);
+            }
+            pending.Beside = DriveBeside(in play, null, delay, drawn, out _, out _);
         }
 
         // Has what the driver moved of a cancelled exit go back to where the element rests, beside the transition's own way
@@ -4610,7 +4649,12 @@ namespace Velvet
             bool animateReversal, bool forTeardown)
         {
             var reverses = !forTeardown && animateReversal && element.panel != null;
-            if (pending.Beside is { } beside) TurnBack(element, beside, reverses);
+            // An enter's goes on with what no play since moves, once it has started.
+            var beside = pending.Beside;
+            if (beside != null && (beside.IsExit || beside.Bezier!.Tick == null))
+            {
+                TurnBack(element, beside, reverses && beside.IsExit);
+            }
             if (reverses && pending.DurationList is { Count: > 0 })
             {
                 // A cancelled exit retargets a still-attached element back to its resting
@@ -4866,8 +4910,10 @@ namespace Velvet
             // exit's own delay its swap waited, for its reversal (DelayReversal).
             public TweenSpec? Spec;
             public float WaitedDelaySec;
-            // What a driver moves of an exit UI Toolkit's transition plays (DriveBeside).
+            // What a driver moves of a play UI Toolkit's transition runs (DriveBeside), and has that planned again on the styled
+            // element ahead of the swap; null where it was.
             public PendingAnimation? Beside;
+            public Action? PlanBeside;
             // The poses a cancelled exit's reversal takes the element from and back to.
             public (string[] From, string[] To)? Undoes;
             // A driven classic enter's (StartDrivenTween): its settle takes the transient to-classes off.

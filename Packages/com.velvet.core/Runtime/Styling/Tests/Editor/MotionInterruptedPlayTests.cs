@@ -1569,6 +1569,55 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.backgroundColor.a, Is.EqualTo(0.5f).Within(0.04f));
         }
 
+        [TestCase(Play.Enter)]
+        [TestCase(Play.LabelChange)]
+        public void Given_ATweenOutOfASkew_When_ItIsHalfWay_Then_AnApplicationsColorIsHalfWayToo(Play play)
+        {
+            // Arrange
+            AttachSheet(".app-gone { background-color: rgb(255, 0, 0); }");
+            var element = Waiting(play, Exit(TransitionType.Tween), "skew-x-6 app-gone", "");
+
+            // Act
+            PassSlot(500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.backgroundColor.a, Is.EqualTo(0.5f).Within(0.04f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base drives the whole enter, once the element is styled. Drop
+        // RunEnterStartAction's call of PlanBeside and this reddens: the scale has no start to be drawn from.
+        [Test]
+        public void Given_ATweenOutOfASkewAndAVariablesScale_When_ItIsHalfWay_Then_TheScaleIsHalfWay()
+        {
+            // Arrange
+            AttachSheet(":root { --small: 0.5; }");
+            var element = Waiting(Play.Enter, Exit(TransitionType.Tween), "skew-x-6 scale-[var(--small)]", "");
+
+            // Act
+            PassSlot(500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.scale.value.x, Is.EqualTo(0.75f).Within(0.02f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base's driven enter runs on too. Have CancelTweenPending turn back an enter's
+        // Beside that has started and this reddens: the skew is gone.
+        [Test]
+        public void Given_ATweenHalfWayOutOfASkew_When_ALabelWithoutOneInterruptsIt_Then_TheSkewRunsOn()
+        {
+            // Arrange
+            var element = Waiting(Play.LabelChange, Exit(TransitionType.Tween), "skew-x-[20deg]", "");
+            s_poses["third"] = new MotionVariant("opacity-50", Exit(TransitionType.Tween));
+            PassSlot(500);
+
+            // Act
+            SetLabel("third");
+            Frame(200);
+
+            // Assert
+            Assert.That(Shows(element, Painted.Skew), Is.EqualTo(5.7f).Within(0.7f));
+        }
+
         // GREEN_ON_BASE(characterization): the base leaves the exit whole to UI Toolkit's transition. Drop DriveBeside's
         // write to LeavesTransitions and this reddens: the color lands with the swap.
         [Test]
