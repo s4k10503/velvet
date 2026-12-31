@@ -18,9 +18,6 @@ namespace Velvet
         // Nesting of var() through fallbacks and declarations past this depth is declined rather than followed.
         private const int MaxDepth = 32;
 
-        // The tick RelativeLengthPoll polls at.
-        private const long TickMs = 16;
-
         private static readonly ConditionalWeakTable<VisualElement, Dictionary<string, SortedList<long, string>>> s_declared = new();
         private static readonly ConditionalWeakTable<VisualElement, Consumers> s_consumers = new();
         private static readonly EventCallback<AttachToPanelEvent> s_onAttach = OnAttach;
@@ -44,7 +41,7 @@ namespace Velvet
         private sealed class Consumers
         {
             public readonly List<Consumer> Entries = new();
-            public IVisualElementScheduledItem? Poll;
+            public ElementPoll? Poll;
             // The variable context the poll last resolved against. The engine hands an element a new context
             // whenever a variable in scope of it changes, so an unchanged one leaves nothing for the poll to do.
             public object? Context;
@@ -397,14 +394,15 @@ namespace Velvet
         {
             s_consumerElements++;
             target.RegisterCallback(s_onAttach);
-            consumers.Poll = target.schedule.Execute(() => Poll(target)).Every(TickMs);
+            consumers.Poll = new ElementPoll(target, () => Poll(target), everyMs: 0, onChange: true);
+            consumers.Poll.Start();
         }
 
         private static void Unwatch(VisualElement target, Consumers consumers)
         {
             s_consumerElements--;
             target.UnregisterCallback(s_onAttach);
-            consumers.Poll?.Pause();
+            consumers.Poll?.Stop();
             consumers.Poll = null;
         }
 

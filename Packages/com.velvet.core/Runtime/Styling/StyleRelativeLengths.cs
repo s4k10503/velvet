@@ -395,16 +395,13 @@ namespace Velvet
             ParentReading Parent, PanelReading Panel, float ContainerWidth);
     }
 
-    // Re-resolves an element's relative lengths on the panel's scheduler tick after anything they measure has
-    // moved, comparing a Capture each tick. Rejected: LeadingLengthProbe's style-resolved event, which needs the
+    // Re-resolves an element's relative lengths on the panel's ticker after anything they measure has moved, comparing
+    // a Capture while the panel changes. Rejected: LeadingLengthProbe's style-resolved event, which needs the
     // bundled sheet on the panel, and would still leave the parent's and the panel's sizes to listen for.
     internal sealed class RelativeLengthPoll
     {
-        // The tick StyleAnimateDriver and AnchoredDriver poll at.
-        private const long TickMs = 16;
-
         private readonly VisualElement _element;
-        private readonly IVisualElementScheduledItem _item;
+        private readonly ElementPoll _poll;
         private StyleRelativeLengths.Snapshot? _last;
         private readonly Func<int>? _extra;
         private int _lastExtra;
@@ -413,7 +410,8 @@ namespace Velvet
         {
             _element = element;
             _extra = extraReading;
-            _item = element.schedule.Execute(() => reresolve(element)).Every(TickMs);
+            _poll = new ElementPoll(element, () => reresolve(element), everyMs: 0, onChange: true);
+            _poll.Start();
         }
 
         // Whether what the element's relative lengths measure has changed since the last call; true on the first.
@@ -430,6 +428,6 @@ namespace Velvet
             return moved;
         }
 
-        public void Stop() => _item.Pause();
+        public void Stop() => _poll.Stop();
     }
 }
