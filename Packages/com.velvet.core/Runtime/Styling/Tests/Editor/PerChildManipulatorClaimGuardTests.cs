@@ -113,8 +113,8 @@ namespace Velvet.Tests
                         && reference.Name == ReleaseMethodName);
         }
 
-        // GREEN_ON_BASE(characterization): the base already passes this; the branch changed only the
-        // helper that builds a gap manipulator, so that it builds one whatever flags the constructor takes.
+        // GREEN_ON_BASE(refactor): the manipulators ask the same claims there. A divide manipulator that turns its
+        // values off without StyleChildOwnership.TryRelease reddens it.
         [Test]
         public void Given_EveryContextTrackedManipulatorHoldingChildren_When_ItsBodiesAreRead_Then_EachAsksTheClaimBeforeTurningAValueOff()
         {
