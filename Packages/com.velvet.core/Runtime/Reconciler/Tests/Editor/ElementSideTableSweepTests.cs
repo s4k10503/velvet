@@ -46,8 +46,9 @@ namespace Velvet.Tests
             return ((IDictionary)tables.GetType().GetField("_held", Instance)!.GetValue(tables)!).Count;
         }
 
-        // GREEN_ON_BASE(refactor): the base sweeps the same tables, all of them its context's own. Reading the
-        // context alone in SideTables reddens it through the count, and an Enroll left out of StylingState by name.
+        // GREEN_ON_BASE(refactor): the base sweeps the same tables and holds none of them on a host section.
+        // Reading the context alone in SideTables reddens it through the count, and an Enroll left out of
+        // StylingState by name.
         [Test]
         public void Given_AnElementInEverySideTable_When_ItIsTornDown_Then_NoneStillHoldsIt()
         {
