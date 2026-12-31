@@ -1692,7 +1692,7 @@ namespace Velvet
         /// <typeparam name="TProps">Props type. Use <c>sealed record</c> (reference type) to avoid boxing.</typeparam>
         /// <param name="body">Delegate of a static method annotated with <c>[Component]</c> taking a single <typeparamref name="TProps"/> parameter.</param>
         /// <param name="props">The props value to pass to <paramref name="body"/>.</param>
-        /// <param name="areEqual">Predicate comparing previous and next props; returns <c>true</c> to bail the re-render. Must not be null (use the propless <c>V.Component</c> overload when no props comparison is needed).</param>
+        /// <param name="areEqual">Predicate comparing previous and next props; returns <c>true</c> to bail the re-render. Not asked where the component has never been shown or the previous ones are not a <typeparamref name="TProps"/>, which renders, or where either props are null, which renders unless both are. Must not be null (use the propless <c>V.Component</c> overload when no props comparison is needed).</param>
         /// <param name="key">Key used to disambiguate siblings at the same position.</param>
         /// <returns>The created <see cref="ComponentNode"/> carrying the custom comparator.</returns>
         public static ComponentNode Memo<TProps>(
@@ -1704,12 +1704,10 @@ namespace Velvet
             if (body == null) throw new ArgumentNullException(nameof(body));
             if (areEqual == null) throw new ArgumentNullException(nameof(areEqual));
             Func<VNode> wrapped = () => body(props);
-            // Adapt the typed predicate to the object-based comparison the registry uses. Same-reference
-            // and null cases short-circuit before the cast so areEqual only sees real TProps instances.
+            // The same instance twice is still put to areEqual, as React asks its comparison about every element built anew.
             Func<object?, object?, bool> adapted = (prev, next) =>
             {
-                if (ReferenceEquals(prev, next)) return true;
-                if (prev is null || next is null) return false;
+                if (prev is not TProps || next is null) return ReferenceEquals(prev, next);
                 return areEqual((TProps)prev, (TProps)next);
             };
             // V.Memo carries an explicit comparator, so it is memoized by construction (forceMemoize); the

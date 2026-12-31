@@ -696,7 +696,7 @@ namespace Velvet
             // restore straight back into the detaching subtree. RestoreFocus itself must still run
             // BEFORE the scope's content physically leaves the tree (UI Toolkit clears the focused element
             // the moment it detaches — the same ordering RescueFocusFromWorldSpaceHost exists for).
-            if (focusScopeBinding.Settings.RestoreFocus && FiberFocusNavigator.IsFocusedWithinScope(scope))
+            if (focusScopeBinding.Settings.RestoreFocus && FiberFocusNavigator.OwnsTheFocus(scope, focusScopeBinding, _ctx))
             {
                 var restore = focusScopeBinding.RestoreTarget;
                 if (restore != null && restore.panel != null && restore.canGrabFocus)

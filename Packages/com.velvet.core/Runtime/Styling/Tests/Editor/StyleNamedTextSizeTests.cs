@@ -333,9 +333,12 @@ namespace Velvet.Tests
                 Is.EqualTo(("hi", "<line-height=1.5em>hi</line-height>", "hi")));
         }
 
-        // GREEN_ON_BASE(refactor): the shown string it reads through RenderedTextProbe is the leaf's text on the base.
-        [Test]
-        public void Given_ALabelWithATextSize_When_ItsSizeClassIsPatchedToAnother_Then_TheTextCarriesTheNewPair()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("text-5xl", "<line-height=1em>hi</line-height>",
+            TestName = "Given_ALabelWithATextSize_When_ItsSizeClassIsPatchedToAnother_Then_TheTextCarriesTheNewPair")]
+        [TestCase("p-1", "hi", TestName = "Given_ALabelWithATextSize_When_ItsSizeClassIsPatchedAway_Then_TheTextIsPlainAgain")]
+        public void Given_ALabelWithATextSize_When_ItsSizeClassIsPatched_Then_TheTextCarriesWhatTheNewClassPairs(
+            string nextClass, string expected)
         {
             // Arrange
             using var scope = new ReconcilerScope();
@@ -344,27 +347,10 @@ namespace Velvet.Tests
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, first,
-                new VNode[] { V.Label(className: "text-5xl", text: "hi", name: "label") });
+                new VNode[] { V.Label(className: nextClass, text: "hi", name: "label") });
 
             // Assert
-            Assert.That(RenderedTextProbe.Of(scope.Root.Q<Label>("label")), Is.EqualTo("<line-height=1em>hi</line-height>"));
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads no size class, so the shown string is plain before and after.
-        [Test]
-        public void Given_ALabelWithATextSize_When_ItsSizeClassIsPatchedAway_Then_TheTextIsPlainAgain()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-            var first = new VNode[] { V.Label(className: "text-base", text: "hi", name: "label") };
-            scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), first);
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, first,
-                new VNode[] { V.Label(className: "p-1", text: "hi", name: "label") });
-
-            // Assert
-            Assert.That(RenderedTextProbe.Of(scope.Root.Q<Label>("label")), Is.EqualTo("hi"));
+            Assert.That(RenderedTextProbe.Of(scope.Root.Q<Label>("label")), Is.EqualTo(expected));
         }
 
         // GREEN_ON_BASE(refactor): the shown string it reads through RenderedTextProbe is the leaf's text on the base.
@@ -384,34 +370,23 @@ namespace Velvet.Tests
             Assert.That(RenderedTextProbe.Of(scope.Root.Q<Label>("label")), Is.EqualTo("<line-height=1.5em>hi</line-height>"));
         }
 
-        // GREEN_ON_BASE(refactor): the shown string it reads through RenderedTextProbe is the leaf's text on the base.
-        [Test]
-        public void Given_ALabelWithATextSize_When_Mounted_Then_ItsTextCarriesThePairedLineHeight()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("text-base", "<line-height=1.5em>hi</line-height>",
+            TestName = "Given_ALabelWithATextSize_When_Mounted_Then_ItsTextCarriesThePairedLineHeight")]
+        [TestCase("text-sm/6", "<line-height=24px>hi</line-height>",
+            TestName = "Given_ALabelWithASlashTextSize_When_Mounted_Then_ItsTextCarriesTheSuffixLineHeight")]
+        public void Given_ALabelWithATextSize_When_Mounted_Then_ItsTextCarriesTheLineHeight(
+            string className, string expected)
         {
             // Arrange
             using var scope = new ReconcilerScope();
 
             // Act
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(),
-                new VNode[] { V.Label(className: "text-base", text: "hi", name: "label") });
+                new VNode[] { V.Label(className: className, text: "hi", name: "label") });
 
             // Assert
-            Assert.That(RenderedTextProbe.Of(scope.Root.Q<Label>("label")), Is.EqualTo("<line-height=1.5em>hi</line-height>"));
-        }
-
-        // GREEN_ON_BASE(refactor): the shown string it reads through RenderedTextProbe is the leaf's text on the base.
-        [Test]
-        public void Given_ALabelWithASlashTextSize_When_Mounted_Then_ItsTextCarriesTheSuffixLineHeight()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(),
-                new VNode[] { V.Label(className: "text-sm/6", text: "hi", name: "label") });
-
-            // Assert
-            Assert.That(RenderedTextProbe.Of(scope.Root.Q<Label>("label")), Is.EqualTo("<line-height=24px>hi</line-height>"));
+            Assert.That(RenderedTextProbe.Of(scope.Root.Q<Label>("label")), Is.EqualTo(expected));
         }
 
         [Test]

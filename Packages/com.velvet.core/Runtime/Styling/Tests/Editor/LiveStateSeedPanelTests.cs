@@ -69,29 +69,18 @@ namespace Velvet.Tests
             Assert.That(child.ClassListContains("bg-hot"), Is.True);
         }
 
-        [Test]
-        public void Given_AChildUnderThePointer_When_ItsParentGainsAChildHoverRule_Then_TheChildIsApplied()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(0x2, "[&>*]:hover:bg-hot", TestName = "Given_AChildUnderThePointer_When_ItsParentGainsAChildHoverRule_Then_TheChildIsApplied")]
+        [TestCase(0x40, "[&>*]:focus:bg-hot", TestName = "Given_AFocusedChild_When_ItsParentGainsAChildFocusRule_Then_TheChildIsApplied")]
+        public void Given_AChildInAState_When_ItsParentGainsAChildRuleOfThatState_Then_TheChildIsApplied(
+            int pseudoState, string parentClass)
         {
             // Arrange
             var child = MountChild();
-            SetPseudoState(child, 0x2);
+            SetPseudoState(child, pseudoState);
 
             // Act
-            GiveParent("[&>*]:hover:bg-hot");
-
-            // Assert
-            Assert.That(child.ClassListContains("bg-hot"), Is.True);
-        }
-
-        [Test]
-        public void Given_AFocusedChild_When_ItsParentGainsAChildFocusRule_Then_TheChildIsApplied()
-        {
-            // Arrange
-            var child = MountChild();
-            SetPseudoState(child, 0x40);
-
-            // Act
-            GiveParent("[&>*]:focus:bg-hot");
+            GiveParent(parentClass);
 
             // Assert
             Assert.That(child.ClassListContains("bg-hot"), Is.True);

@@ -188,7 +188,7 @@ namespace Velvet
         /// <summary>Brings a panel host Velvet creates for a portal in line with the document the portal's tree sits
         /// in: the host root carries the stylesheets on <paramref name="declaringRoot"/> and its ancestors, less the
         /// sheets the host's panel already holds, and the classes of that panel's root and of the root's child the
-        /// tree sits under. Asked now, and again at each tick of <paramref name="declaringRoot"/>'s panel while the
+        /// tree sits under. Asked now, and again as <paramref name="declaringRoot"/>'s panel changes while the
         /// host is on one, so a sheet or a class the app adds or removes there later is followed.</summary>
         /// <remarks>A DOM portal's children sit under <c>body</c>: every stylesheet of the document reaches them, and
         /// so do the classes of <c>html</c> and <c>body</c>, but not those of the component that rendered them. The
@@ -214,7 +214,7 @@ namespace Velvet
         // which of the two panels ticks first.
         private static readonly ConditionalWeakTable<VisualElement, HostCarry> s_hostCarries = new();
 
-        // One follow per root, so the root's chain is read once a tick however many hosts its tree has.
+        // One follow per root, so one read of the root's chain serves every host its tree has.
         private static readonly ConditionalWeakTable<VisualElement, RootFollow> s_rootFollows = new();
 
         private static void Sync(HostCarry carry)
@@ -376,7 +376,7 @@ namespace Velvet
         }
 
         // Which sheets the chain carries, what each and everything it imports holds, the document roots' classes and
-        // whether the chain is bound to the theme, in one number the follow can compare every tick without allocating.
+        // whether the chain is bound to the theme, in one number the follow can compare without allocating.
         private static int ChainStamp(VisualElement declaringRoot)
         {
             var stamp = 0;
@@ -560,19 +560,25 @@ namespace Velvet
         {
             private readonly VisualElement _root;
             private readonly List<HostCarry> _hosts = new();
+            private readonly ElementPoll _poll;
 
             internal RootFollow(VisualElement root)
             {
                 _root = root;
-                root.schedule.Execute(Tick).Every(0);
+                _poll = new ElementPoll(root, Tick, everyMs: 0, onChange: true);
             }
 
-            internal void Add(HostCarry carry) => _hosts.Add(carry);
+            internal void Add(HostCarry carry)
+            {
+                _hosts.Add(carry);
+                _poll.Start();
+            }
 
-            // A host that was off every panel at a tick was dropped by it, and comes back where its document does.
+            // A host that was off every panel at a run of the poll was dropped by it, and comes back where its document
+            // does.
             internal void Resume(HostCarry carry)
             {
-                if (!_hosts.Contains(carry)) _hosts.Add(carry);
+                if (!_hosts.Contains(carry)) Add(carry);
                 Sync(carry);
             }
 
@@ -580,9 +586,11 @@ namespace Velvet
             {
                 // Dropped here rather than kept, since the root outlives a world-space host and holds this follow.
                 _hosts.RemoveAll(carry => carry.HostRoot.panel == null);
-                // MUTANT_SURVIVES(equivalent): with no host the loop below does nothing, so reading the stamp anyway
-                // costs time and changes no result.
-                if (_hosts.Count == 0) return;
+                if (_hosts.Count == 0)
+                {
+                    _poll.Stop();
+                    return;
+                }
 
                 var stamp = ChainStamp(_root);
                 foreach (var carry in _hosts)

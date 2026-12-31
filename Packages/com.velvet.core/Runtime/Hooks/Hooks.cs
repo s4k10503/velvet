@@ -1586,6 +1586,7 @@ namespace Velvet
                     }
                 });
                 signals.Hook(element, seedChecked: false, registerChecked: false);
+                signals.ReadFocus();
                 return () =>
                 {
                     signals.Unhook();
@@ -1595,7 +1596,7 @@ namespace Velvet
                     // identity change or a host remount — never per patch — and a state write from
                     // the commit phase schedules an ordinary follow-up render, so the correction is
                     // a plain setter call; the setters are no-ops if the component itself unmounted.
-                    if (FiberFocusNavigator.IsFocusedElementWithin(element, out _))
+                    if (element.hasFocusPseudoState || FiberFocusNavigator.IsFocusedElementWithin(element, out _))
                     {
                         setFocused.Invoke(false);
                         setFocusVisible.Invoke(false);

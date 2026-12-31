@@ -98,8 +98,11 @@ namespace Velvet.Tests
             Assert.That(stops[1].Color.r, Is.EqualTo(0.5f).Within(1e-4f));
         }
 
-        [Test]
-        public void Given_GradientsOfDifferentStopCounts_When_JustBeforeHalf_Then_TheStartShows()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(0.49f, 2, TestName = "Given_GradientsOfDifferentStopCounts_When_JustBeforeHalf_Then_TheStartShows")]
+        [TestCase(0.5f, 3, TestName = "Given_GradientsOfDifferentStopCounts_When_AtHalf_Then_TheEndShows")]
+        public void Given_GradientsOfDifferentStopCounts_When_Interpolated_Then_TheEndShowsFromHalf(
+            float progress, int expected)
         {
             // Arrange
             var from = TwoStops(Color.black, Color.white);
@@ -110,28 +113,10 @@ namespace Velvet.Tests
             };
 
             // Act
-            var stops = MotionPaintInterpolation.Gradient(from, to, 0.49f).Stops;
+            var stops = MotionPaintInterpolation.Gradient(from, to, progress).Stops;
 
             // Assert
-            Assert.That(stops.Length, Is.EqualTo(2));
-        }
-
-        [Test]
-        public void Given_GradientsOfDifferentStopCounts_When_AtHalf_Then_TheEndShows()
-        {
-            // Arrange
-            var from = TwoStops(Color.black, Color.white);
-            var to = new GradientSpec
-            {
-                Type = GradientType.Linear,
-                Stops = new[] { new GradientStop(Color.red, 0f), new GradientStop(Color.green, 0.5f), new GradientStop(Color.blue, 1f) },
-            };
-
-            // Act
-            var stops = MotionPaintInterpolation.Gradient(from, to, 0.5f).Stops;
-
-            // Assert
-            Assert.That(stops.Length, Is.EqualTo(3));
+            Assert.That(stops.Length, Is.EqualTo(expected));
         }
     }
 }

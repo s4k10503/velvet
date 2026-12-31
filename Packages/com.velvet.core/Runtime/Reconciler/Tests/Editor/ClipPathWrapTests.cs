@@ -122,8 +122,10 @@ namespace Velvet.Tests
             Assert.That(scope.Reconciler.Context.ClipPathBindings.Count, Is.EqualTo(1));
         }
 
-        [Test]
-        public void Given_NoClipClass_When_Reconciled_Then_ElementIsNotWrapped()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("rounded-2xl", TestName = "Given_NoClipClass_When_Reconciled_Then_ElementIsNotWrapped")]
+        [TestCase("clip-path-none", TestName = "Given_ClipPathNone_When_Reconciled_Then_ElementIsNotWrapped")]
+        public void Given_NoClipPath_When_Reconciled_Then_ElementIsNotWrapped(string className)
         {
             // Arrange
             using var scope = new ReconcilerScope();
@@ -131,27 +133,7 @@ namespace Velvet.Tests
             // Act
             Mount(scope, new VNode[]
             {
-                V.Div(className: "rounded-2xl", name: "plain", key: "p"),
-                V.Div(className: Triangle, name: "clipped", key: "c"),
-            });
-
-            // Assert
-            Assert.That(
-                (IsClipWrapped(scope.Root.Q<VisualElement>("plain")),
-                    IsClipWrapped(scope.Root.Q<VisualElement>("clipped"))),
-                Is.EqualTo((false, true)));
-        }
-
-        [Test]
-        public void Given_ClipPathNone_When_Reconciled_Then_ElementIsNotWrapped()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-
-            // Act
-            Mount(scope, new VNode[]
-            {
-                V.Div(className: "clip-path-none", name: "plain", key: "p"),
+                V.Div(className: className, name: "plain", key: "p"),
                 V.Div(className: Triangle, name: "clipped", key: "c"),
             });
 

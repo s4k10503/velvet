@@ -1926,25 +1926,13 @@ namespace Velvet.Tests
             Assert.That(Values(ranked), Is.EqualTo("70.7107,101.4658"));
         }
 
-        [Test]
-        public void Given_APointerOnTheTopLeftCorner_When_PointerWithinRuns_Then_TheRectCollides()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(0, TestName = "Given_APointerOnTheTopLeftCorner_When_PointerWithinRuns_Then_TheRectCollides")]
+        [TestCase(10, TestName = "Given_APointerOnTheBottomRightCorner_When_PointerWithinRuns_Then_TheRectCollides")]
+        public void Given_APointerOnACorner_When_PointerWithinRuns_Then_TheRectCollides(int corner)
         {
             // Arrange
-            var query = Query(s_active, new Vector2(0, 0),
-                Candidate("a", new Rect(0, 0, 10, 10)));
-
-            // Act
-            var ranked = DndCollisions.PointerWithin(in query);
-
-            // Assert
-            Assert.That(Ids(ranked), Is.EqualTo("a"));
-        }
-
-        [Test]
-        public void Given_APointerOnTheBottomRightCorner_When_PointerWithinRuns_Then_TheRectCollides()
-        {
-            // Arrange
-            var query = Query(s_active, new Vector2(10, 10),
+            var query = Query(s_active, new Vector2(corner, corner),
                 Candidate("a", new Rect(0, 0, 10, 10)));
 
             // Act

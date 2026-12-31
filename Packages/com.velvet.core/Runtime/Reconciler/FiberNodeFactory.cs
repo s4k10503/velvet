@@ -449,7 +449,8 @@ namespace Velvet
             OrchestrationStart start, MotionPlayback? playback, ComponentFiber? owner)
         {
             _patcher.LandInlineHold(element);
-            var onSwap = _patcher.HoldInlineForEnter(element, motionNode.ClassNames, enter.From!, enter.Transition!);
+            var onSwap = _patcher.HoldInlineForEnter(element, motionNode.ClassNames, enter.From!, enter.Transition!,
+                start);
             _ctx.StyleAnimationScheduler.PlayVariantEnter(element, enter.From, enter.To, enter.Transition!,
                 _ctx.EnterCompletion(motionNode, owner), start.SlotSec, onSwap, playback: playback,
                 waitSec: start.WaitSec);

@@ -14,7 +14,7 @@ namespace Velvet.Tests
     /// <summary>
     /// Pins that a panel Velvet creates for a portal carries the stylesheets of the element its tree was mounted on
     /// and of that element's ancestors, and the classes of the document roots above it, rather than anything of the
-    /// portal's own position, and follows them at each tick of that element's panel.
+    /// portal's own position, and follows them as that element's panel changes.
     /// </summary>
     [TestFixture]
     internal sealed class PortalHostCarryTests
@@ -511,6 +511,66 @@ namespace Velvet.Tests
                 (hostRoot.style.width.keyword, hostRoot.style.width.value.value,
                     hostRoot.ClassListContains("unity-ui-document__root")),
                 Is.EqualTo((StyleKeyword.Undefined, 600f, true)));
+        }
+
+        [Test]
+        public void Given_AHostCarriedAndTicked_When_TheStillPanelTicksOn_Then_ItsPollDoesNotRunAgain()
+        {
+            // Arrange
+            using var other = new HeadlessEditorPanelHost();
+            var probe = new PanelPollProbe(_host.Panel);
+            VelvetStyleUtilities.CarryToHost(_host.Root, HostRootOn(other));
+            probe.Tick(passes: 5);
+            var before = probe.LastRun;
+
+            // Act
+            probe.Tick(passes: 5);
+
+            // Assert
+            Assert.That(probe.LastRun, Is.EqualTo(before > 0 ? before : -2));
+        }
+
+        [Test]
+        public void Given_TheOnlyCarriedHost_When_ItLeavesItsPanelAndTheDeclaringPanelTicks_Then_NoPollRunsThere()
+        {
+            // Arrange
+            using var other = new HeadlessEditorPanelHost();
+            var probe = new PanelPollProbe(_host.Panel);
+            var hostRoot = HostRootOn(other);
+            VelvetStyleUtilities.CarryToHost(_host.Root, hostRoot);
+            var before = probe.Running;
+
+            // Act
+            hostRoot.RemoveFromHierarchy();
+            probe.Tick(passes: 1);
+
+            // Assert
+            Assert.That(before == 1 ? probe.Running : -1, Is.Zero);
+        }
+
+        [Test]
+        public void Given_ACarriedHostDroppedOffItsPanel_When_ItReturns_Then_ThePollRunsAgain()
+        {
+            // Arrange
+            using var other = new HeadlessEditorPanelHost();
+            var probe = new PanelPollProbe(_host.Panel);
+            var hostRoot = HostRootOn(other);
+            VelvetStyleUtilities.CarryToHost(_host.Root, hostRoot);
+            hostRoot.RemoveFromHierarchy();
+            probe.Tick(passes: 1);
+
+            // Act
+            other.Root.Add(hostRoot);
+
+            // Assert
+            Assert.That(probe.Running, Is.EqualTo(1));
+        }
+
+        private static VisualElement HostRootOn(HeadlessEditorPanelHost host)
+        {
+            var hostRoot = new VisualElement();
+            host.Root.Add(hostRoot);
+            return hostRoot;
         }
 
         // GREEN_ON_BASE(characterization): the base keeps no host root once its tree is disposed.
