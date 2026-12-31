@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -31,14 +32,15 @@ namespace Velvet
 
         private sealed class Binding
         {
+            public readonly VisualElement Element;
             public readonly VisualElement Overlay;
             public Action<MeshGenerationContext, float, float>? FacePaint;
             public Action<MeshGenerationContext, float, float>? DividerPaint;
             public EventCallback<GeometryChangedEvent>? OnGeometry;
             public EventCallback<AttachToPanelEvent>? OnAttach;
-            public IVisualElementScheduledItem? StateTick;
+            public EventCallback<DetachFromPanelEvent>? OnDetach;
 
-            public Binding(VisualElement overlay) => Overlay = overlay;
+            public Binding(VisualElement element, VisualElement overlay) => (Element, Overlay) = (element, overlay);
 
             public bool Holds(Layer layer) => (layer == Layer.Face ? FacePaint : DividerPaint) != null;
 
@@ -54,6 +56,16 @@ namespace Velvet
                 }
             }
         }
+
+        // The overlays on one panel, repainted by one poll rather than one each: a repaint moves the panel's version, so
+        // each of several polls would take the others' repaints for a change and none would rest.
+        private sealed class PanelCheck
+        {
+            public readonly HashSet<Binding> Bindings = new();
+            public PanelTicker.Poll? Poll;
+        }
+
+        private static readonly ConditionalWeakTable<IPanel, PanelCheck> s_checks = new();
 
         private static readonly ConditionalWeakTable<VisualElement, Binding> s_byElement = new();
 
@@ -81,7 +93,7 @@ namespace Velvet
                 style = { position = Position.Absolute },
             };
             overlay.AddToClassList(MarkerClass);
-            var binding = new Binding(overlay);
+            var binding = new Binding(element, overlay);
             binding.Set(layer, paint);
             overlay.generateVisualContent += mgc =>
             {
@@ -95,16 +107,47 @@ namespace Velvet
             };
             binding.OnGeometry = _ => Place(element, binding);
             element.RegisterCallback(binding.OnGeometry);
-            binding.OnAttach = _ => Place(element, binding);
-            element.RegisterCallback(binding.OnAttach);
-            // Each frame, so an animated transform, opacity or face colour reaches the overlay.
-            binding.StateTick = element.schedule.Execute(() =>
+            binding.OnAttach = evt =>
             {
-                SyncElementState(element, binding);
-                binding.Overlay.MarkDirtyRepaint();
-            }).Every(StyleAnimateDriver.TickMs);
+                Follow(binding, evt.destinationPanel);
+                Place(element, binding);
+            };
+            element.RegisterCallback(binding.OnAttach);
+            binding.OnDetach = evt => Unfollow(binding, evt.originPanel);
+            element.RegisterCallback(binding.OnDetach);
+            if (element.panel != null)
+            {
+                Follow(binding, element.panel);
+            }
             s_byElement.AddOrUpdate(element, binding);
             Place(element, binding);
+        }
+
+        private static void Follow(Binding binding, IPanel panel)
+        {
+            var check = s_checks.GetValue(panel, static _ => new PanelCheck());
+            check.Bindings.Add(binding);
+            // Without the recheck, whose repaint would keep a still panel from resting.
+            check.Poll ??= PanelTicker.Start(panel, () => Repaint(check), StyleAnimateDriver.TickMs, onChange: true,
+                rechecks: false);
+        }
+
+        private static void Unfollow(Binding binding, IPanel panel)
+        {
+            if (s_checks.TryGetValue(panel, out var check) && check.Bindings.Remove(binding) && check.Bindings.Count == 0)
+            {
+                check.Poll?.Stop();
+                check.Poll = null;
+            }
+        }
+
+        private static void Repaint(PanelCheck check)
+        {
+            foreach (var binding in check.Bindings)
+            {
+                SyncElementState(binding.Element, binding);
+                binding.Overlay.MarkDirtyRepaint();
+            }
         }
 
         // Whether element clips its content, and, where that disagrees with whether it holds layer, queues settle once
@@ -163,7 +206,12 @@ namespace Velvet
             }
             element.UnregisterCallback(binding.OnGeometry);
             element.UnregisterCallback(binding.OnAttach);
-            binding.StateTick?.Pause();
+            // MUTANT_SURVIVES(equivalent, line removed): left registered, it only asks for a binding that is followed no more.
+            element.UnregisterCallback(binding.OnDetach);
+            if (element.panel != null)
+            {
+                Unfollow(binding, element.panel);
+            }
             s_byElement.Remove(element);
             var overlay = binding.Overlay;
             var host = overlay.parent;

@@ -51,6 +51,149 @@ namespace Velvet.Tests
             return null;
         }
 
+        // An overlaid element in _window, ticked until its overlay has nothing left to follow.
+        private VisualElement Settled(out PanelPollProbe panel, Action<MeshGenerationContext, float, float> paint = null)
+        {
+            var element = Mount(_window.rootVisualElement, 40f);
+            Overlay(element, paint ?? ((_, _, _) => { }));
+            ForcePanelUpdate(element.panel);
+            panel = new PanelPollProbe(element.panel);
+            panel.Tick(passes: 5);
+            return element;
+        }
+
+        private static uint VersionOf(IPanel panel) => EngineMember.PanelVersion.ResolveGetterOn<Func<uint>>(panel)!();
+
+        // Two overlays, since each would take the other's repaint for a change were they followed apart.
+        [Test]
+        public void Given_TwoOverlaidElements_When_TheStillPanelTicksOn_Then_ItsVersionStays()
+        {
+            // Arrange
+            Settled(out _);
+            var element = Settled(out var panel);
+            var version = VersionOf(element.panel);
+
+            // Act
+            panel.Tick(passes: 5);
+
+            // Assert
+            Assert.That(VersionOf(element.panel), Is.EqualTo(version));
+        }
+
+        [Test]
+        public void Given_AnOverlaidElement_When_TheStillPanelTicksPastTheRecheckInterval_Then_ItsVersionStays()
+        {
+            // Arrange
+            var element = Settled(out var panel);
+            var version = VersionOf(element.panel);
+
+            // Act
+            panel.Tick(passes: 1, everyMs: (int)PanelTicker.RecheckMs * 2);
+
+            // Assert
+            Assert.That(VersionOf(element.panel), Is.EqualTo(version));
+        }
+
+        // GREEN_ON_BASE(characterization): the base gives an overlay its element's translation at each tick.
+        [Test]
+        public void Given_AnOverlayOnAStillPanel_When_ItsElementIsTranslated_Then_TheNextTickTranslatesTheOverlay()
+        {
+            // Arrange
+            var element = Settled(out var panel);
+
+            // Act
+            element.style.translate = new Translate(5f, 7f);
+            panel.Tick(passes: 1);
+
+            // Assert
+            Assert.That(OverlayIn(_window.rootVisualElement).style.translate.value.x.value, Is.EqualTo(5f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base repaints an overlay at each tick.
+        [Test]
+        public void Given_AnOverlayOnAStillPanel_When_ItsElementChangesColour_Then_TheNextTicksUpdatePaintsItAgain()
+        {
+            // Arrange
+            var paints = 0;
+            var element = Settled(out var panel, (_, _, _) => paints++);
+            ForcePanelUpdate(element.panel);
+            paints = 0;
+
+            // Act
+            element.style.color = UnityEngine.Color.red;
+            panel.Tick(passes: 1);
+            ForcePanelUpdate(element.panel);
+
+            // Assert
+            Assert.That(paints, Is.GreaterThan(0));
+        }
+
+        // GREEN_ON_BASE(characterization): the base's own item for an overlay goes with its element to another panel.
+        [Test]
+        public void Given_AnOverlaidElementMovedToAnotherPanel_When_ItIsTranslatedThere_Then_TheNextTickTranslatesTheOverlay()
+        {
+            // Arrange
+            var element = Settled(out _);
+            using var other = new HeadlessEditorPanelHost();
+            other.Root.Add(element);
+            var panel = new PanelPollProbe(other.Panel);
+            panel.Tick(passes: 5);
+
+            // Act
+            element.style.translate = new Translate(5f, 7f);
+            ForcePanelUpdate(other.Panel);
+            panel.Tick(passes: 1);
+
+            // Assert
+            Assert.That(OverlayIn(other.Root).style.translate.value.x.value, Is.EqualTo(5f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base starts no poll of the panel's ticker for an overlay.
+        [Test]
+        public void Given_ThePanelsOnlyOverlay_When_ItIsRemoved_Then_NoPollRunsForIt()
+        {
+            // Arrange
+            var element = Settled(out var panel);
+
+            // Act
+            FaceBorderOverlay.Remove(element);
+
+            // Assert
+            Assert.That(panel.Running, Is.Zero);
+        }
+
+        // GREEN_ON_BASE(characterization): the base starts no poll of the panel's ticker for an overlay.
+        [Test]
+        public void Given_ThePanelsOnlyOverlaidElement_When_ItLeavesThePanel_Then_NoPollRunsThereForIt()
+        {
+            // Arrange
+            var element = Settled(out var panel);
+
+            // Act
+            element.RemoveFromHierarchy();
+
+            // Assert
+            Assert.That(panel.Running, Is.Zero);
+        }
+
+        // GREEN_ON_BASE(characterization): the base starts an item for each overlay.
+        [Test]
+        public void Given_AnElementOverlaidAgainAfterItsOverlayWasRemoved_When_ItIsTranslated_Then_TheNextTickTranslatesTheOverlay()
+        {
+            // Arrange
+            var element = Settled(out var panel);
+            FaceBorderOverlay.Remove(element);
+            Overlay(element, (_, _, _) => { });
+            panel.Tick(passes: 5);
+
+            // Act
+            element.style.translate = new Translate(5f, 7f);
+            panel.Tick(passes: 1);
+
+            // Assert
+            Assert.That(OverlayIn(_window.rootVisualElement).style.translate.value.x.value, Is.EqualTo(5f));
+        }
+
         // GREEN_ON_BASE(characterization): the base paints an overlay with the paint it was last ensured with.
         [Test]
         public void Given_AnOverlay_When_ItIsEnsuredAgainWithAnotherPaint_Then_ThatPaintIsAsked()
