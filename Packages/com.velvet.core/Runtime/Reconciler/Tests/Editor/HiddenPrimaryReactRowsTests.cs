@@ -13,7 +13,8 @@ namespace Velvet.Tests
     /// which event hides its children, what is made while they are hidden, and which event renders them again.
     /// </summary>
     /// <remarks>
-    /// A row is <c>mode|events|shown</c>. The rows are a sample of all combinations in which each two of the parts meet.
+    /// A row is <c>mode|events|shown</c>. The rows are a sample of the
+    /// combinations Velvet shows as React does: each two of the parts that meet in one of those meet in a row.
     /// </remarks>
     [TestFixture]
     internal sealed class HiddenPrimaryReactRowsTests
