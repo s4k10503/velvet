@@ -205,248 +205,108 @@ namespace Velvet.Tests
             Assert.AreEqual(1, CountByName(_root, "screen"), "one screen after mount");
         }
 
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_StoreUpdatesViaFrameDrain_Then_ScreenDoesNotStack()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("screen", 1, "Precondition: one screen after mount", "the keyed screen must not stack",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_StoreUpdatesViaFrameDrain_Then_ScreenDoesNotStack")]
+        [TestCase("menu", 1, "Precondition: one menu after mount", "the screen's V.List container must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_StoreUpdatesViaFrameDrain_Then_ListContainerDoesNotDuplicate")]
+        [TestCase("bar", 1, "Precondition: one bar after mount", "the screen's dynamic element must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_StoreUpdatesViaFrameDrain_Then_DynamicElementDoesNotDuplicate")]
+        [TestCase("lock-b", 1, "Precondition: one lock-b after mount", "a nested empty-fragment list item must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_StoreUpdatesViaFrameDrain_Then_NestedEmptyFragmentListItemDoesNotDuplicate")]
+        [TestCase("overlay", 0, "Precondition: no overlay after mount", "Busy=true shows exactly one overlay",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_BusyTrueViaFrameDrain_Then_ExactlyOneOverlayShows")]
+        public void Given_AncestorReExpandsKeyedChild_When_StoreUpdatesViaFrameDrain_Then_OneOfEachElementShows(
+            string elementName, int countAtMount, string precondition, string because)
         {
             // Arrange
-            Assume.That(CountByName(_root, "screen"), Is.EqualTo(1), "Precondition: one screen after mount");
+            Assume.That(CountByName(_root, elementName), Is.EqualTo(countAtMount), precondition);
             // Act
             DriveBusyTrueViaFrameDrain();
             // Assert
-            Assert.AreEqual(1, CountByName(_root, "screen"), "the keyed screen must not stack");
+            Assert.AreEqual(1, CountByName(_root, elementName), because);
         }
 
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_StoreUpdatesViaFrameDrain_Then_ListContainerDoesNotDuplicate()
-        {
-            // Arrange
-            Assume.That(CountByName(_root, "menu"), Is.EqualTo(1), "Precondition: one menu after mount");
-            // Act
-            DriveBusyTrueViaFrameDrain();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "menu"), "the screen's V.List container must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_StoreUpdatesViaFrameDrain_Then_DynamicElementDoesNotDuplicate()
-        {
-            // Arrange
-            Assume.That(CountByName(_root, "bar"), Is.EqualTo(1), "Precondition: one bar after mount");
-            // Act
-            DriveBusyTrueViaFrameDrain();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "bar"), "the screen's dynamic element must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_StoreUpdatesViaFrameDrain_Then_NestedEmptyFragmentListItemDoesNotDuplicate()
-        {
-            // Arrange
-            Assume.That(CountByName(_root, "lock-b"), Is.EqualTo(1), "Precondition: one lock-b after mount");
-            // Act
-            DriveBusyTrueViaFrameDrain();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "lock-b"), "a nested empty-fragment list item must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_BusyTrueViaFrameDrain_Then_ExactlyOneOverlayShows()
-        {
-            // Arrange
-            Assume.That(CountByName(_root, "overlay"), Is.EqualTo(0), "Precondition: no overlay after mount");
-            // Act
-            DriveBusyTrueViaFrameDrain();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "overlay"), "Busy=true shows exactly one overlay");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_BusyClearedWithMessage_Then_ScreenDoesNotStack()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(1, "screen", "the keyed screen must not stack",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_BusyClearedWithMessage_Then_ScreenDoesNotStack")]
+        [TestCase(1, "menu", "the screen's V.List container must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_BusyClearedWithMessage_Then_ListContainerDoesNotDuplicate")]
+        [TestCase(1, "bar", "the screen's dynamic element must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_BusyClearedWithMessage_Then_DynamicElementDoesNotDuplicate")]
+        [TestCase(1, "lock-b", "a nested empty-fragment list item must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_BusyClearedWithMessage_Then_NestedEmptyFragmentListItemDoesNotDuplicate")]
+        [TestCase(0, "overlay", "element -> empty fragment must remove the overlay",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_BusyClearedWithMessage_Then_OverlayIsRemoved")]
+        [TestCase(1, "toast", "the result toast appears exactly once",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_BusyClearedWithMessage_Then_ResultToastAppearsOnce")]
+        public void Given_AncestorReExpandsKeyedChild_When_BusyClearedWithMessage_Then_NoElementStacks(
+            int count, string elementName, string because)
         {
             // Arrange / Act
             DriveBusyClearedWithMessage();
             // Assert
-            Assert.AreEqual(1, CountByName(_root, "screen"), "the keyed screen must not stack");
+            Assert.AreEqual(count, CountByName(_root, elementName), because);
         }
 
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_BusyClearedWithMessage_Then_ListContainerDoesNotDuplicate()
-        {
-            // Arrange / Act
-            DriveBusyClearedWithMessage();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "menu"), "the screen's V.List container must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_BusyClearedWithMessage_Then_DynamicElementDoesNotDuplicate()
-        {
-            // Arrange / Act
-            DriveBusyClearedWithMessage();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "bar"), "the screen's dynamic element must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_BusyClearedWithMessage_Then_NestedEmptyFragmentListItemDoesNotDuplicate()
-        {
-            // Arrange / Act
-            DriveBusyClearedWithMessage();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "lock-b"), "a nested empty-fragment list item must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_BusyClearedWithMessage_Then_OverlayIsRemoved()
-        {
-            // Arrange / Act
-            DriveBusyClearedWithMessage();
-            // Assert
-            Assert.AreEqual(0, CountByName(_root, "overlay"), "element -> empty fragment must remove the overlay");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_BusyClearedWithMessage_Then_ResultToastAppearsOnce()
-        {
-            // Arrange / Act
-            DriveBusyClearedWithMessage();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "toast"), "the result toast appears exactly once");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_FullBusyMessageCycleCompletes_Then_ScreenDoesNotStack()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(1, "screen", "the keyed screen must not stack",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_FullBusyMessageCycleCompletes_Then_ScreenDoesNotStack")]
+        [TestCase(1, "menu", "the screen's V.List container must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_FullBusyMessageCycleCompletes_Then_ListContainerDoesNotDuplicate")]
+        [TestCase(1, "bar", "the screen's dynamic element must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_FullBusyMessageCycleCompletes_Then_DynamicElementDoesNotDuplicate")]
+        [TestCase(1, "lock-b", "a nested empty-fragment list item must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_FullBusyMessageCycleCompletes_Then_NestedEmptyFragmentListItemDoesNotDuplicate")]
+        [TestCase(0, "toast", "clearing Message must remove the toast",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_MessageCleared_Then_ToastIsRemoved")]
+        public void Given_AncestorReExpandsKeyedChild_When_FullBusyMessageCycleCompletes_Then_NoElementStacks(
+            int count, string elementName, string because)
         {
             // Arrange / Act
             DriveFullBusyMessageCycle();
             // Assert
-            Assert.AreEqual(1, CountByName(_root, "screen"), "the keyed screen must not stack");
+            Assert.AreEqual(count, CountByName(_root, elementName), because);
         }
 
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_FullBusyMessageCycleCompletes_Then_ListContainerDoesNotDuplicate()
-        {
-            // Arrange / Act
-            DriveFullBusyMessageCycle();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "menu"), "the screen's V.List container must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_FullBusyMessageCycleCompletes_Then_DynamicElementDoesNotDuplicate()
-        {
-            // Arrange / Act
-            DriveFullBusyMessageCycle();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "bar"), "the screen's dynamic element must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_FullBusyMessageCycleCompletes_Then_NestedEmptyFragmentListItemDoesNotDuplicate()
-        {
-            // Arrange / Act
-            DriveFullBusyMessageCycle();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "lock-b"), "a nested empty-fragment list item must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_MessageCleared_Then_ToastIsRemoved()
-        {
-            // Arrange / Act
-            DriveFullBusyMessageCycle();
-            // Assert
-            Assert.AreEqual(0, CountByName(_root, "toast"), "clearing Message must remove the toast");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_FirstToggleRunsInADiscreteEvent_Then_ScreenDoesNotStack()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("screen", "the keyed screen must not stack",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_FirstToggleRunsInADiscreteEvent_Then_ScreenDoesNotStack")]
+        [TestCase("menu", "the screen's V.List container must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_FirstToggleRunsInADiscreteEvent_Then_ListContainerDoesNotDuplicate")]
+        [TestCase("bar", "the screen's dynamic element must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_FirstToggleRunsInADiscreteEvent_Then_DynamicElementDoesNotDuplicate")]
+        [TestCase("lock-b", "a nested empty-fragment list item must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_FirstToggleRunsInADiscreteEvent_Then_NestedEmptyFragmentListItemDoesNotDuplicate")]
+        public void Given_AncestorReExpandsKeyedChild_When_FirstToggleRunsInADiscreteEvent_Then_NoElementStacks(
+            string elementName, string because)
         {
             // Arrange / Act
             DriveBusyTrueInDiscreteEvent();
             // Assert
-            Assert.AreEqual(1, CountByName(_root, "screen"), "the keyed screen must not stack");
+            Assert.AreEqual(1, CountByName(_root, elementName), because);
         }
 
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_FirstToggleRunsInADiscreteEvent_Then_ListContainerDoesNotDuplicate()
-        {
-            // Arrange / Act
-            DriveBusyTrueInDiscreteEvent();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "menu"), "the screen's V.List container must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_FirstToggleRunsInADiscreteEvent_Then_DynamicElementDoesNotDuplicate()
-        {
-            // Arrange / Act
-            DriveBusyTrueInDiscreteEvent();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "bar"), "the screen's dynamic element must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_FirstToggleRunsInADiscreteEvent_Then_NestedEmptyFragmentListItemDoesNotDuplicate()
-        {
-            // Arrange / Act
-            DriveBusyTrueInDiscreteEvent();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "lock-b"), "a nested empty-fragment list item must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_TheClickResultCycleRepeats_Then_ScreenDoesNotStack()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(1, "screen", "the keyed screen must not stack",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_TheClickResultCycleRepeats_Then_ScreenDoesNotStack")]
+        [TestCase(1, "menu", "the screen's V.List container must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_TheClickResultCycleRepeats_Then_ListContainerDoesNotDuplicate")]
+        [TestCase(1, "bar", "the screen's dynamic element must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_TheClickResultCycleRepeats_Then_DynamicElementDoesNotDuplicate")]
+        [TestCase(1, "lock-b", "a nested empty-fragment list item must not duplicate",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_TheClickResultCycleRepeats_Then_NestedEmptyFragmentListItemDoesNotDuplicate")]
+        [TestCase(0, "overlay", "no residual overlays may stack",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_TheClickResultCycleRepeats_Then_NoResidualOverlayStacks")]
+        [TestCase(0, "toast", "no residual toasts may stack",
+            TestName = "Given_AncestorReExpandsKeyedChild_When_TheClickResultCycleRepeats_Then_NoResidualToastStacks")]
+        public void Given_AncestorReExpandsKeyedChild_When_TheClickResultCycleRepeats_Then_NoElementStacks(
+            int count, string elementName, string because)
         {
             // Arrange / Act
             DriveRepeatedClickResultCycles();
             // Assert
-            Assert.AreEqual(1, CountByName(_root, "screen"), "the keyed screen must not stack");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_TheClickResultCycleRepeats_Then_ListContainerDoesNotDuplicate()
-        {
-            // Arrange / Act
-            DriveRepeatedClickResultCycles();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "menu"), "the screen's V.List container must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_TheClickResultCycleRepeats_Then_DynamicElementDoesNotDuplicate()
-        {
-            // Arrange / Act
-            DriveRepeatedClickResultCycles();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "bar"), "the screen's dynamic element must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_TheClickResultCycleRepeats_Then_NestedEmptyFragmentListItemDoesNotDuplicate()
-        {
-            // Arrange / Act
-            DriveRepeatedClickResultCycles();
-            // Assert
-            Assert.AreEqual(1, CountByName(_root, "lock-b"), "a nested empty-fragment list item must not duplicate");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_TheClickResultCycleRepeats_Then_NoResidualOverlayStacks()
-        {
-            // Arrange / Act
-            DriveRepeatedClickResultCycles();
-            // Assert
-            Assert.AreEqual(0, CountByName(_root, "overlay"), "no residual overlays may stack");
-        }
-
-        [Test]
-        public void Given_AncestorReExpandsKeyedChild_When_TheClickResultCycleRepeats_Then_NoResidualToastStacks()
-        {
-            // Arrange / Act
-            DriveRepeatedClickResultCycles();
-            // Assert
-            Assert.AreEqual(0, CountByName(_root, "toast"), "no residual toasts may stack");
+            Assert.AreEqual(count, CountByName(_root, elementName), because);
         }
     }
 

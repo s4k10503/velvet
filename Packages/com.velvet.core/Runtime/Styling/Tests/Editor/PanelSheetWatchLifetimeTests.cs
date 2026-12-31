@@ -14,14 +14,13 @@ namespace Velvet.Tests
     internal sealed class PanelSheetWatchLifetimeTests
     {
         private HeadlessEditorPanelHost _host;
-        private double _seconds;
+        private PanelPollProbe _probe;
 
         [SetUp]
         public void SetUp()
         {
             _host = new HeadlessEditorPanelHost();
-            _seconds = 1;
-            EditorPanelTestHelpers.SetPanelTimeFunction(_host.Panel, () => _seconds);
+            _probe = new PanelPollProbe(_host.Panel);
         }
 
         [TearDown]
@@ -45,19 +44,6 @@ namespace Velvet.Tests
         }
 
         private static T Read<T>(object watch, string field) => (T)watch.GetType().GetField(field).GetValue(watch);
-
-        private void TickFiveTimes()
-        {
-            for (var i = 0; i < 5; i++)
-            {
-                _seconds += 0.02;
-                EditorPanelTestHelpers.DriveSchedulerOnce(_host.Panel);
-            }
-        }
-
-        private static long? RanAt(PanelTicker.Poll poll)
-            => (long?)typeof(PanelTicker.Poll).GetField("_ranAt", BindingFlags.NonPublic | BindingFlags.Instance)
-                .GetValue(poll);
 
         // -1 before the panel has had a watch.
         private static int AncestorsWatched(IPanel panel) => Watch(panel) is { } watch ? Read<ICollection>(watch, "Ancestors").Count : -1;
@@ -90,20 +76,21 @@ namespace Velvet.Tests
             Assert.That(poll.Stopped, Is.True);
         }
 
+        // GREEN_ON_BASE(refactor): the base rests this poll too; only how the case reads it moved.
         [Test]
         public void Given_AMountedTree_When_TheStillPanelTicksOn_Then_ThePollDoesNotRunAgain()
         {
             // Arrange
             using var mounted = MountOnAnElementOfItsOwn();
             var poll = Read<PanelTicker.Poll>(Watch(_host.Panel), "Poll");
-            TickFiveTimes();
-            var ranAt = RanAt(poll);
+            _probe.Tick(passes: 5);
+            var before = PanelPollProbe.LastRunOf(poll);
 
             // Act
-            TickFiveTimes();
+            _probe.Tick(passes: 5);
 
             // Assert
-            Assert.That(RanAt(poll), Is.EqualTo(ranAt ?? -1));
+            Assert.That(PanelPollProbe.LastRunOf(poll), Is.EqualTo(before > 0 ? before : -2));
         }
 
         [Test]

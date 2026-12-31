@@ -1,7 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TextCore.Text;
@@ -22,7 +19,7 @@ namespace Velvet.Tests
         private HeadlessEditorPanelHost _host;
         private VisualElement _element;
         private IDisposable _hold;
-        private double _seconds;
+        private PanelPollProbe _probe;
 
         [SetUp]
         public void SetUp()
@@ -35,8 +32,7 @@ namespace Velvet.Tests
                 new VelvetFontWeightEntry { weight = VelvetFontWeight.Normal, upright = s_sans }));
             VelvetFonts.DefaultFamily = "sans";
             _host = new HeadlessEditorPanelHost();
-            _seconds = 1;
-            EditorPanelTestHelpers.SetPanelTimeFunction(_host.Panel, () => _seconds);
+            _probe = new PanelPollProbe(_host.Panel);
             _element = new VisualElement();
             _host.Root.Add(_element);
         }
@@ -50,50 +46,23 @@ namespace Velvet.Tests
             _host.Dispose();
         }
 
-        // Empty before anything has been polled on the panel.
-        private PanelTicker.Poll[] PollsRunning()
-        {
-            var tickers = typeof(PanelTicker).GetField("s_tickers", BindingFlags.NonPublic | BindingFlags.Static)
-                .GetValue(null);
-            var args = new object[] { _host.Panel, null };
-            if (!(bool)tickers.GetType().GetMethod("TryGetValue").Invoke(tickers, args))
-            {
-                return Array.Empty<PanelTicker.Poll>();
-            }
-            var polls = (IEnumerable<PanelTicker.Poll>)typeof(PanelTicker)
-                .GetField("_polls", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(args[1]);
-            return polls.Where(poll => !poll.Stopped).ToArray();
-        }
-
-        private void TickFiveTimes()
-        {
-            for (var i = 0; i < 5; i++)
-            {
-                _seconds += 0.02;
-                EditorPanelTestHelpers.DriveSchedulerOnce(_host.Panel);
-            }
-        }
-
-        private static long? RanAt(PanelTicker.Poll poll)
-            => (long?)typeof(PanelTicker.Poll).GetField("_ranAt", BindingFlags.NonPublic | BindingFlags.Instance)
-                .GetValue(poll);
-
+        // GREEN_ON_BASE(refactor): the base starts and stops this poll the same way, from code of its own.
         [Test]
         public void Given_AHeldElement_When_TheStillPanelTicksOn_Then_ThePollDoesNotRunAgain()
         {
             // Arrange
             _hold = DefaultFamilyRoots.Hold(_element);
-            var poll = PollsRunning().Single();
-            TickFiveTimes();
-            var ranAt = RanAt(poll);
+            _probe.Tick(passes: 5);
+            var before = _probe.LastRun;
 
             // Act
-            TickFiveTimes();
+            _probe.Tick(passes: 5);
 
             // Assert
-            Assert.That(RanAt(poll), Is.EqualTo(ranAt ?? -1));
+            Assert.That(_probe.LastRun, Is.EqualTo(before > 0 ? before : -2));
         }
 
+        // GREEN_ON_BASE(refactor): the base starts and stops this poll the same way, from code of its own.
         [Test]
         public void Given_AHeldElement_When_ItIsDecidedAgain_Then_OnePollRuns()
         {
@@ -104,9 +73,10 @@ namespace Velvet.Tests
             DefaultFamilyRoots.Overwritten(_element);
 
             // Assert
-            Assert.That(PollsRunning().Length, Is.EqualTo(1));
+            Assert.That(_probe.Running, Is.EqualTo(1));
         }
 
+        // GREEN_ON_BASE(refactor): the base starts and stops this poll the same way, from code of its own.
         [Test]
         public void Given_AnElementAttachingWithItsParent_When_TheParentsHandlerHoldsIt_Then_OnePollRuns()
         {
@@ -119,23 +89,25 @@ namespace Velvet.Tests
             _host.Root.Add(parent);
 
             // Assert
-            Assert.That(PollsRunning().Length, Is.EqualTo(1));
+            Assert.That(_probe.Running, Is.EqualTo(1));
         }
 
+        // GREEN_ON_BASE(refactor): the base starts and stops this poll the same way, from code of its own.
         [Test]
         public void Given_AHeldElement_When_ItLeavesThePanel_Then_ItsPollHasStopped()
         {
             // Arrange
             _hold = DefaultFamilyRoots.Hold(_element);
-            var poll = PollsRunning().Single();
+            var before = _probe.Running;
 
             // Act
             _element.RemoveFromHierarchy();
 
             // Assert
-            Assert.That(poll.Stopped, Is.True);
+            Assert.That(before == 1 ? _probe.Running : -1, Is.Zero);
         }
 
+        // GREEN_ON_BASE(refactor): the base starts and stops this poll the same way, from code of its own.
         [Test]
         public void Given_AHeldElementWhoseDefaultFamilyWasTakenAway_When_ItIsSetAgain_Then_OnePollRuns()
         {
@@ -147,7 +119,7 @@ namespace Velvet.Tests
             VelvetFonts.DefaultFamily = "sans";
 
             // Assert
-            Assert.That(PollsRunning().Length, Is.EqualTo(1));
+            Assert.That(_probe.Running, Is.EqualTo(1));
         }
 
         [Test]
