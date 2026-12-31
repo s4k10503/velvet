@@ -27,20 +27,17 @@ namespace Velvet.Tests
         private static VNode HoldsTheReader(bool waits) => V.Component(Reader, waits);
 
         [Component(Compiler = false)]
-        private static VNode ASuspenseAheadOfTwoRows()
+        private static VNode ASuspenseBehindARowThatComes()
         {
             var (flipped, setFlipped) = Hooks.UseState(false);
             s_setFlipped = setFlipped;
             var still = V.Label(key: "still", name: "still");
             var reader = V.Component(HoldsTheReader, flipped, key: "reader");
-            var a = V.Label(key: "a");
-            var b = V.Label(key: "b");
-            return V.Div(children: new VNode[]
+            return V.Div(children: new VNode?[]
             {
+                flipped ? V.Label(key: "comes") : null,
                 V.Suspense(key: "s", fallback: V.Label(text: "-"),
                     children: flipped ? new VNode[] { reader, still } : new VNode[] { still, reader }),
-                flipped ? b : a,
-                flipped ? a : b,
             });
         }
 
@@ -50,7 +47,7 @@ namespace Velvet.Tests
         public void Given_ChildrenThatChangeOrderAndSuspend_When_TheSuspenseHidesTheOnesItShowed_Then_TheirFirstRowStaysAttached()
         {
             // Arrange
-            _mounted = V.Mount(_window.rootVisualElement, V.Component(ASuspenseAheadOfTwoRows));
+            _mounted = V.Mount(_window.rootVisualElement, V.Component(ASuspenseBehindARowThatComes));
             _mounted.FlushEffectsForTest();
             var detached = 0;
             _window.rootVisualElement.Q<Label>("still").RegisterCallback<DetachFromPanelEvent>(_ => detached++);
