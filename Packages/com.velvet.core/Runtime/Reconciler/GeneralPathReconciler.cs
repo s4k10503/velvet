@@ -2732,13 +2732,14 @@ namespace Velvet
         private int CountAnimatedExits(
             List<(string key, VNode node)> prevCommitted,
             HashSet<string> newKeySet,
-            ReconcilerContext.PresenceBoundaryState state)
+            ReconcilerContext.PresenceBoundaryState state,
+            bool staggers)
         {
             var exitCount = 0;
             foreach (var (key, node) in prevCommitted)
             {
                 if (newKeySet.Contains(key) || state.ExitComplete.Contains(key)) continue;
-                if (RemovalPlaysExit(state, key, node))
+                if (RemovalPlaysExit(state, key, node, staggers))
                 {
                     exitCount++;
                 }
@@ -2799,7 +2800,7 @@ namespace Velvet
 
                 var blockEnters = ShouldBlockPresenceEnters(presence, prevCommitted, newKeySet, state);
                 BuildPresenceEmissionPlan(newKeyed, prevCommitted, newKeySet, plan);
-                var exitCount = CountAnimatedExits(prevCommitted, newKeySet, state);
+                var exitCount = CountAnimatedExits(prevCommitted, newKeySet, state, presence.StaggersChildren);
 
                 // An exit's completion callback normally runs long after this method has returned (a tween's
                 // scheduled timeout, a spring's settled tick). A child's exit wait whose last slot is an inner
@@ -3217,11 +3218,12 @@ namespace Velvet
         // Whether removing key plays an exit at all: its anchor's, a descendant Motion's, or the removal of a
         // propagating presence inside it that still holds children, which is when Framer's inner presence
         // registers with the child and so settles it through its own exit path.
-        private bool RemovalPlaysExit(ReconcilerContext.PresenceBoundaryState state, string key, VNode node)
+        private bool RemovalPlaysExit(ReconcilerContext.PresenceBoundaryState state, string key, VNode node,
+            bool staggers)
         {
             var anchor = FiberNodeFactory.FindFirstMotionDescendant(node);
-            return ResolveExitTransition(anchor)?.HasExitAnimation == true
-                || CollectDescendantExits(state, key, anchor, into: null) > 0
+            return ExitPlays(anchor, staggers)
+                || CollectDescendantExits(state, key, anchor, into: null, staggers) > 0
                 || PropagatingPresenceHoldsChildren(state, key);
         }
 
@@ -3285,10 +3287,11 @@ namespace Velvet
             string key,
             MotionNode? anchor,
             List<ReconcilerContext.PresenceDescendantExit>? into,
+            bool staggers,
             AnchorExitStart? anchorStart = null)
         {
             if (!state.ChildRoots.TryGetValue(key, out var roots)) return 0;
-            var walk = new DescendantExitWalk { Roots = roots, Anchor = anchor, Into = into, AnchorStart = anchorStart };
+            var walk = new DescendantExitWalk { Roots = roots, Anchor = anchor, Into = into, AnchorStart = anchorStart, Staggers = staggers };
             var count = 0;
             foreach (var root in roots)
             {
@@ -3312,6 +3315,9 @@ namespace Velvet
             // Where the walk leaves the second the anchor's own exit starts at, which it learns once the exits of
             // the Motions below the anchor have been collected.
             internal AnchorExitStart? AnchorStart { get; init; }
+
+            // Whether the presence delays the exits of its children, which one of no duration waits out.
+            internal bool Staggers { get; init; }
         }
 
         private sealed class AnchorExitStart
@@ -3441,7 +3447,7 @@ namespace Velvet
                 exitTransition = hasPose ? motion.PoseTransition(pose.Transition)
                     : motion.Exit != null ? motion.Transition : null;
                 exitPoseClass = hasPose ? pose.ClassName : null;
-                if (exitTransition?.HasExitAnimation == true)
+                if (exitTransition?.PlaysExit(hasPose || NamesExitClasses(exitTransition), walk.Staggers || !claimed.IsZero) == true)
                 {
                     if (!ReferenceEquals(motion, walk.Anchor))
                     {
@@ -3651,10 +3657,11 @@ namespace Velvet
                 else runExitComplete();
             }
 
-            var anchorPlays = ResolveExitTransition(ghostMotionNode)?.HasExitAnimation == true;
+            var staggers = pass.Presence.StaggersChildren;
             var descendants = new List<ReconcilerContext.PresenceDescendantExit>();
             var anchorStart = new AnchorExitStart();
-            CollectDescendantExits(state, key, ghostMotionNode, descendants, anchorStart);
+            CollectDescendantExits(state, key, ghostMotionNode, descendants, staggers, anchorStart);
+            var anchorPlays = ExitPlays(ghostMotionNode, staggers || !anchorStart.Start.IsZero);
             var inners = PresencesRunningExitsUnder(state, key);
             if (!anchorPlays && descendants.Count == 0 && inners == null)
             {
@@ -4233,7 +4240,7 @@ namespace Velvet
                     {
                         _patcher.LandInlineHold(motionElement!);
                         var onSwap = _patcher.HoldInlineForEnter(motionElement!, motion.ClassNames, fromClasses!,
-                            enterTransition);
+                            enterTransition, measured);
                         _ctx.StyleAnimationScheduler.PlayVariantEnter(motionElement, fromClasses, toClasses,
                             enterTransition, completion, measured.SlotSec, onSwap, playback: playback,
                             waitSec: measured.WaitSec);
@@ -4246,12 +4253,13 @@ namespace Velvet
             }
             else
             {
-                // As for the variant enter above; of the classic enters, only a timed tween cancels it.
+                // As for the variant enter above; of the classic enters, only one that moves classes cancels it.
                 var target = ClassicTarget(anchor, motionElement);
                 var completion = _ctx.EnterCompletion(motion, pass.BoundaryFiber);
                 _ctx.HostCommit.WritePresence(pass.BoundaryFiber, target, () =>
                 {
-                    if (motion.Transition != null && StyleAnimationScheduler.TweensOnSwap(motion.Transition))
+                    if (motion.Transition != null
+                        && StyleAnimationScheduler.MovesClassicEnter(motion.Transition, start.Sec))
                     {
                         _patcher.LandInlineHold(target);
                     }
@@ -4557,11 +4565,13 @@ namespace Velvet
         internal static StyleTransitionConfig? ResolveEnterTransition(MotionNode? motion)
             => TryResolveVariantInitial(motion, out _, out _, out var transition) ? transition : motion?.Transition;
 
-        // CountAnimatedExits reads this, as DispatchPresenceExits does, so it agrees with the config
-        // StartPresenceExit then plays. Disagreeing, measured on a Motion whose own transition is None beside a
-        // timed exit pose, collapses a reversed stagger to forward order.
-        internal static StyleTransitionConfig? ResolveExitTransition(MotionNode? motion)
-            => TryResolveExitVariant(motion, out _, out _, out var transition) ? transition : motion?.Transition;
+        private static bool ExitPlays(MotionNode? motion, bool held)
+            => TryResolveExitVariant(motion, out _, out _, out var pose)
+                ? pose?.PlaysExit(toAPose: true, held) == true
+                : motion?.Transition?.PlaysExit(NamesExitClasses(motion.Transition), held) == true;
+
+        private static bool NamesExitClasses(StyleTransitionConfig transition)
+            => transition.ExitFromClasses.Length + transition.ExitToClasses.Length > 0;
 
         // A child holding a motion component settles in the Promise phase whether its exit names no target or one
         // the config reaches instantly; ReconcilerContext.ExitSettlePhase owns the order.
@@ -4591,7 +4601,7 @@ namespace Velvet
 
         // Builds the exit transition for an `exit` variant: the element animates from its resting
         // variants[Animate] (ExitFromClass) to variants[Exit] (ExitToClass), on the timing
-        // ResolveExitTransition resolves, before unmount. Returns null (caller falls back to the classic
+        // MotionNode.PoseTransition gives that pose, before unmount. Returns null (caller falls back to the classic
         // transition) unless the Motion sets its own Exit + Animate + Variants, the exit label names a pose,
         // and a transition resolves for it. The caller supplies the element the swap targets — the Motion's
         // own, so a wrapped Motion's exit variant animates the same element its resting variant classes

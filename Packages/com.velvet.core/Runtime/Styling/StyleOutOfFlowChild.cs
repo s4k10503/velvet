@@ -61,9 +61,11 @@ namespace Velvet
         internal static VisualElement? LastSpacedChild(VisualElement container)
             => FiberZLayerCoordinator.LastDeclaredChild(container);
 
-        // Whether child is display:none — through the hidden utility or an inline display — and so has no box
-        // for CSS gap to space or to count as the first.
+        // Whether child is display:none — through the hidden utility, or an inline display, which outranks it — and so has
+        // no box for CSS gap to space or to count as the first.
         internal static bool HasNoBox(VisualElement child)
-            => child.ClassListContains("hidden") || child.style.display == DisplayStyle.None;
+            => child.style.display is { keyword: StyleKeyword.Undefined } inline
+                ? inline.value == DisplayStyle.None
+                : child.ClassListContains("hidden");
     }
 }
