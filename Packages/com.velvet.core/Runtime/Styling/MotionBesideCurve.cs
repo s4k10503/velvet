@@ -49,19 +49,21 @@ namespace Velvet
             Func<MotionSpringClassParser.SpringPlan, BezierTweenState?> create)
             => durationSec > 0f ? new MotionBesideCurve(durationSec, curve, null, create) : null;
 
-        // Whether moved, of a swap between the two poses, holds a value UI Toolkit can transition and no driver reads.
+        // Values of UI Toolkit's transitions. Unlisted: whether there may be one besides those of Longhands.
+        internal readonly struct Values
+        {
+            internal StyleLonghandSet Longhands { get; init; }
+
+            internal bool Unlisted { get; init; }
+
+            internal bool Any => !Longhands.IsEmpty || Unlisted;
+        }
+
+        // The values of moved, of a swap between the two poses, that UI Toolkit can transition and no driver reads.
         // awaitsPanel: the element is being mounted, and what its classes write is not known until it is on a panel.
-        internal static bool Carries(VisualElement element, string[] fromClasses, string[] toClasses,
+        internal static Values Carried(VisualElement element, string[] fromClasses, string[] toClasses,
             StyleTransitionHold.Moved moved, bool awaitsPanel)
         {
-            if (moved.Filter || moved.Backdrop)
-            {
-                return true;
-            }
-            if (awaitsPanel && (NamesUnread(fromClasses, toClasses) || NamesUnread(toClasses, fromClasses)))
-            {
-                return true;
-            }
             var unread = StyleLonghandSet.Empty;
             foreach (var classes in new[] { fromClasses, toClasses })
             {
@@ -74,7 +76,14 @@ namespace Velvet
                     }
                 }
             }
-            return StyleTransitionHold.Moved.Except(moved.Longhands, MotionAtOnce.Longhands.Union(s_shown)).Overlaps(unread);
+            var others = StyleTransitionHold.Moved.Except(null, unread).Union(MotionAtOnce.Longhands).Union(s_shown);
+            var carried = StyleTransitionHold.Moved.Except(moved.Longhands, others);
+            return new Values
+            {
+                Longhands = moved.Filter ? carried.Union(StyleLonghandSet.Of(StyleLonghand.Filter)) : carried,
+                Unlisted = moved.Backdrop
+                    || awaitsPanel && (NamesUnread(fromClasses, toClasses) || NamesUnread(toClasses, fromClasses)),
+            };
         }
 
         // Whether classes, and not others, names one only the sheets of a panel still to come can say what it writes of.

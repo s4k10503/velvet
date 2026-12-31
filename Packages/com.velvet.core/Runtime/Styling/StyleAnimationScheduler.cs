@@ -2780,17 +2780,19 @@ namespace Velvet
 
         // Whether UI Toolkit's transitions can run a spring or bezier play's value no driver reads: on the panel's time, once,
         // and where no detach ends them.
-        private bool CarriesBeside(in VariantPlay play)
+        private bool CarriesBeside(in VariantPlay play) => CarriedBeside(in play).Any;
+
+        private MotionBesideCurve.Values CarriedBeside(in VariantPlay play)
         {
             if (!Clock.StepsOnPanelTime || play.Playback != null || play.Repeat.Count > 0f || play.RestingClasses == null
                 || (play.IsExit && InsidePinnedGhost(play.Element)))
             {
-                return false;
+                return default;
             }
             var shown = FromPoseShown(in play);
             var moved = MovedFromEnter(in shown);
             using var themeScope = StyleThemeTokens.Use(Context, play.Element);
-            return MotionBesideCurve.Carries(play.Element, shown.FromClasses, play.ToClasses,
+            return MotionBesideCurve.Carried(play.Element, shown.FromClasses, play.ToClasses,
                 moved ?? StyleTransitionHold.Moved.Between(play.Element, shown.FromClasses, play.ToClasses,
                     RestingClassesOf(play.Element)), awaitsPanel: !play.IsExit && Mounts(play.Element));
         }
@@ -2823,7 +2825,9 @@ namespace Velvet
                     ? WithBezierBeside(in play, new BezierCurve(config.BezierX1, config.BezierY1, config.BezierX2, config.BezierY2),
                         config.DurationSec)
                     : null;
-            return beside is { } carried ? config.DelaySec + carried.DurationSec : 0.0;
+            return beside is { } carried
+                ? config.DelaySec + MotionPlaySpan.TransitionsEndSec(config, CarriedBeside(in play), carried.DurationSec)
+                : 0.0;
         }
 
         private void StartBeside(VisualElement element, PendingAnimation beside)

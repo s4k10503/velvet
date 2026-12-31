@@ -3919,6 +3919,38 @@ namespace Velvet.Tests
             Assert.That(float.IsNaN(reached) ? "not part way" : underWay + " then " + s_entered, Is.EqualTo("0 then 1"));
         }
 
+        [TestCase(TransitionType.Bezier, 2f, 1000, 1000)]
+        [TestCase(TransitionType.Bezier, 0.2f, 100, 100)]
+        [TestCase(TransitionType.Spring, 2f, 1000, 1000)]
+        [TestCase(TransitionType.Spring, 0.2f, 100, 100)]
+        public void Given_AParentWhosePoseBlursItInATimeOfItsOwn_When_TheBlurHasEnded_Then_ItsChildrenStart(
+            TransitionType type, float blurSec, long firstMs, long secondMs)
+        {
+            // Arrange
+            s_parentThird = "blur-md";
+            s_parentTransition = new StyleTransitionConfig
+            {
+                Type = type, DurationSec = 0.5f, When = TransitionWhen.BeforeChildren,
+                PropertyOverrides = new[] { new StylePropertyTransition("filter", durationSec: blurSec) },
+            };
+            s_poses = new Dictionary<string, MotionVariant>
+            {
+                ["hidden"] = "opacity-0", ["visible"] = "opacity-0", ["third"] = "opacity-100",
+            };
+            Mount(Labelled);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+
+            // Act
+            SetLabel("third");
+            Frame(firstMs);
+            Frame(secondMs);
+            Frame(300);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(0.3f).Within(0.05f));
+        }
+
         // As in motion.dev, where the animate pose plays again as the exit ends its hold on what it moved.
         [Test]
         public void Given_AnExitHalfWay_When_TheChildIsReAdded_Then_ItGoesBackInItsAnimatePosesOwnTime(
