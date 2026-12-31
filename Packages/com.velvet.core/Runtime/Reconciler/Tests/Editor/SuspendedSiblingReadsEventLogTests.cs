@@ -79,6 +79,20 @@ namespace Velvet.Tests
         [Component(Compiler = false)]
         private static VNode HostWithoutASuspense() => V.Div(children: Content(UseHost()));
 
+        [Component(Compiler = false)]
+        private static VNode HostBesideAWaitingSuspense()
+        {
+            var key = UseHost();
+            var waiting = Hooks.UseMemo(() => (VNode)V.Suspense(fallback: V.Label(text: "waiting"),
+                children: new VNode[] { V.Component(Reader, new ReaderProps("W", 1), key: "w") }), Array.Empty<object>());
+            return V.Div(children: new VNode[]
+            {
+                V.Suspense(fallback: V.Label(text: "loading"),
+                    children: new VNode[] { V.Component(Reader, new ReaderProps("A", key), key: "a") }),
+                waiting,
+            });
+        }
+
         private static int UseHost()
         {
             var (key, _) = EventLog.UseState("Key", 0);
@@ -87,11 +101,11 @@ namespace Velvet.Tests
             return key;
         }
 
-        private MountedTree Mount(bool suspense)
+        private MountedTree Mount(bool suspense) => Mount(suspense ? HostWithASuspense : HostWithoutASuspense);
+
+        private MountedTree Mount(Func<VNode> host)
         {
-            var mounted = V.Mount(_root, _log.Provide(suspense
-                ? V.Component(HostWithASuspense, key: "host")
-                : V.Component(HostWithoutASuspense, key: "host")));
+            var mounted = V.Mount(_root, _log.Provide(V.Component(host, key: "host")));
             mounted.DrainForTest();
             _log.Clear();
             return mounted;
@@ -165,6 +179,28 @@ namespace Velvet.Tests
                 "load:A load:B load:C resolve:A resolve:B resolve:C "
                 + "ins-x:A ins:A lay-x:A ins-x:B ins:B lay-x:B ins-x:C ins:C lay-x:C lay:A lay:B lay:C "
                 + "eff-x:A eff-x:B eff-x:C eff:A eff:B eff:C"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base stops at the transition's reader, and the Suspense behind it is as it
+        // was. GeneralPathReconciler.KeepShowingTheFallback without KeepSkipped reddens it.
+        [TestCase("A", "W")]
+        [TestCase("W", "A")]
+        public void Given_ATransitionGivenUpBesideASuspenseHandedBackOnItsFallback_When_BothReadsSettle_Then_BothShowTheirChildren(
+            string first, string last)
+        {
+            // Arrange
+            using var mounted = Mount(HostBesideAWaitingSuspense);
+            _log.Transition("Host").Invoke(() => _log.Setter<int>("Key").Invoke(1));
+            Flush(mounted);
+            s_sources[first].TrySetResult(7);
+            Flush(mounted);
+
+            // Act
+            s_sources[last].TrySetResult(7);
+            Flush(mounted);
+
+            // Assert
+            Assert.That(_root.DisplayedLabelTexts("|"), Is.EqualTo("A7|W7"));
         }
     }
 }
