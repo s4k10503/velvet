@@ -23,7 +23,9 @@ namespace Velvet.Tests
         private static Func<VNode[]> s_content;
         private static VisualElement s_fallback;
         private static StateUpdater<int> s_setOwn;
+        private static StateUpdater<int> s_setOther;
         private static StateUpdater<int> s_renderHost;
+        private static bool s_modalShown;
         private static VelvetTaskCompletionSource<int> s_pending;
 
         public override void SetUp()
@@ -32,7 +34,9 @@ namespace Velvet.Tests
             s_content = null;
             s_fallback = null;
             s_setOwn = default;
+            s_setOther = default;
             s_renderHost = default;
+            s_modalShown = false;
             s_pending = new VelvetTaskCompletionSource<int>();
             s_events.Clear();
         }
@@ -182,51 +186,58 @@ namespace Velvet.Tests
 
         [TestCase(false)]
         [TestCase(true)]
-        public void Given_AContainedScopeBlurredWhileASuspenseHidIt_When_ItIsRevealed_Then_ItsMemberTakesTheFocusBack(bool range)
+        public void Given_AContainedScopeRevealedAfterItsHideTookTheFocus_When_FocusLandsOutside_Then_ItsMemberTakesItBack(bool range)
         {
             // Arrange
-            Mount(() => new VNode[] { Suspending(Contained(range, "member")) });
+            Mount(() => new VNode[] { V.Button(name: "outside"), Suspending(Contained(range, "member")) });
             Focus("member");
             SuspendUntilTheBlur();
-            var whileHidden = Focused;
+            Reveal();
+            var revealed = Focused;
 
             // Act
-            Reveal();
+            _window.rootVisualElement.Q("outside").Focus();
 
             // Assert
-            Assert.That(whileHidden == "nothing" ? Focused : "still held", Is.EqualTo("member"));
+            Assert.That(revealed == "nothing" ? Focused : "moved at the reveal", Is.EqualTo("member"));
         }
 
         [Test]
-        public void Given_AShownContainedScopeWhoseOnlyMemberASuspenseHid_When_ItIsRevealed_Then_TheMemberTakesTheFocusBack()
+        public void Given_AShownContainedScopeWhoseOnlyMemberASuspenseHidAndRevealed_When_FocusLandsOutside_Then_TheMemberTakesItBack()
         {
             // Arrange
-            Mount(() => new VNode[] { Scope(false, contain: true, children: new VNode[] { Suspending(Box("member")) }) });
+            Mount(() => new VNode[]
+            {
+                V.Button(name: "outside"),
+                Scope(false, contain: true, children: new VNode[] { Suspending(Box("member")) }),
+            });
             Focus("member");
             SuspendUntilTheBlur();
-            var whileHidden = Focused;
+            Reveal();
+            var revealed = Focused;
 
             // Act
-            Reveal();
+            _window.rootVisualElement.Q("outside").Focus();
 
             // Assert
-            Assert.That(whileHidden == "nothing" ? Focused : "still held", Is.EqualTo("member"));
+            Assert.That(revealed == "nothing" ? Focused : "moved at the reveal", Is.EqualTo("member"));
         }
 
         [Test]
-        public void Given_AContainedScopeASuspenseHidAndRevealed_When_TabMovesOn_Then_FocusStaysInside()
+        public void Given_AContainedScopeRevealedAfterItsHideTookTheFocus_When_TabMovesFromNothing_Then_FocusGoesInside()
         {
             // Arrange
             Mount(() => new VNode[] { V.Button(name: "outside"), Suspending(Contained(false, "member")) });
             Focus("member");
             SuspendUntilTheBlur();
             Reveal();
+            var revealed = Focused;
 
             // Act
             Tab();
 
             // Assert
-            Assert.That(Focused, Is.EqualTo("member"));
+            Assert.That(revealed == "nothing" ? Focused : "moved at the reveal", Is.EqualTo("member"));
         }
 
         [TestCase(false)]
@@ -234,30 +245,45 @@ namespace Velvet.Tests
         public void Given_AContainedScopeBlurredWhileASuspenseHidIt_When_ItUnmounts_Then_TheFocusIsRestored(bool revealed)
         {
             // Arrange
-            var shown = false;
-            Mount(() => new VNode[]
-            {
-                V.Button(name: "opener"),
-                shown ? Suspending(FocusScopeElement.Div(key: "scope", contain: true, singleTabStop: false,
-                    restoreFocus: true, children: new[] { Box("member") })) : null,
-            });
-            Focus("opener");
-            shown = true;
-            RenderHost();
-            Focus("member");
-            SuspendUntilTheBlur();
+            MountAModalThatLosesTheFocusToAHide();
             if (revealed) Reveal();
             var before = Focused;
-            shown = false;
+            s_modalShown = false;
 
             // Act
             RenderHost();
 
             // Assert
-            Assert.That(before == (revealed ? "member" : "nothing") ? Focused : "held by " + before, Is.EqualTo("opener"));
+            Assert.That(before == "nothing" ? Focused : "held by " + before, Is.EqualTo("opener"));
         }
 
-        // GREEN_ON_BASE(characterization): the base gives a revealed scope no focus, whatever holds it.
+        // GREEN_ON_BASE(characterization): the base restores nothing for a scope that does not hold the focus.
+        [Test]
+        public void Given_AHiddenContainedScopeThatLostTheFocus_When_AHandlerFocusesAnElementAndUnmountsIt_Then_ThatElementKeepsTheFocus()
+        {
+            // Arrange
+            MountAModalThatLosesTheFocusToAHide();
+            var root = _window.rootVisualElement;
+            root.RegisterCallback<KeyDownEvent>(_ =>
+            {
+                root.Q("outside").Focus();
+                s_modalShown = false;
+                s_renderHost.Invoke(count => count + 1);
+                _mounted.FlushStateForTest();
+            });
+
+            // Act
+            using (var key = KeyDownEvent.GetPooled('\0', UnityEngine.KeyCode.A, UnityEngine.EventModifiers.None))
+            {
+                key.target = root;
+                root.SendEvent(key);
+            }
+
+            // Assert
+            Assert.That(root.Q("member") == null ? Focused : "still mounted", Is.EqualTo("outside"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base moves no focus at a reveal, whatever holds it.
         [Test]
         public void Given_FocusMovedOutsideWhileASuspenseHidAContainedScope_When_ItIsRevealed_Then_TheFocusStaysOutside()
         {
@@ -275,23 +301,53 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_TheFallbackHoldsTheFocusOfAHiddenContainedScope_When_TheRevealUnmountsIt_Then_TheMemberTakesTheFocusBack()
+        public void Given_AContainedScopeThatLostTheFocusToItsFallback_When_FocusLandsOutsideAfterTheReveal_Then_ItsMemberTakesItBack()
         {
             // Arrange
             Mount(() => new VNode[]
             {
+                V.Button(name: "outside"),
                 V.Suspense(fallback: V.Component(FocusingFallback),
                     children: new VNode[] { Contained(false, "member"), V.Component(Reader, key: "reader") }),
             });
             Focus("member");
             Suspend();
             var whileHidden = Focused;
+            Reveal();
+
+            // Act
+            _window.rootVisualElement.Q("outside").Focus();
+
+            // Assert
+            Assert.That(whileHidden == "fallback" ? Focused : "never held", Is.EqualTo("member"));
+        }
+
+        [Test]
+        public void Given_AContainedScopeRevealedAfterItsHideTookTheFocus_When_AnUnrelatedSuspenseHidesAndReveals_Then_NothingTakesTheFocus()
+        {
+            // Arrange
+            Mount(() => new VNode[]
+            {
+                Suspending(Contained(false, "member")),
+                V.Suspense(key: "unrelated", fallback: V.Label(text: "loading"),
+                    children: new VNode[] { V.Button(name: "other"), V.Component(OtherReader, key: "reader") }),
+            });
+            Focus("member");
+            var held = Focused;
+            SuspendUntilTheBlur();
+            Reveal();
+            s_pending = new VelvetTaskCompletionSource<int>();
+            s_setOther.Invoke(1);
+            _mounted.FlushStateForTest();
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            ForcePanelUpdate(_window.rootVisualElement.panel);
+            EditorPanelTestHelpers.DriveSchedulerOnce(_window.rootVisualElement.panel);
 
             // Act
             Reveal();
 
             // Assert
-            Assert.That(whileHidden == "fallback" ? Focused : "never held", Is.EqualTo("member"));
+            Assert.That(held == "member" ? Focused : "never held", Is.EqualTo("nothing"));
         }
 
         [TestCase(true, "")]
@@ -339,6 +395,23 @@ namespace Velvet.Tests
             s_setOwn.Invoke(1);
             _mounted.FlushStateForTest();
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
+        }
+
+        private void MountAModalThatLosesTheFocusToAHide()
+        {
+            s_modalShown = false;
+            Mount(() => new VNode[]
+            {
+                V.Button(name: "opener"),
+                V.Button(name: "outside"),
+                s_modalShown ? Suspending(FocusScopeElement.Div(key: "scope", contain: true, singleTabStop: false,
+                    restoreFocus: true, children: new[] { Box("member") })) : null,
+            });
+            Focus("opener");
+            s_modalShown = true;
+            RenderHost();
+            Focus("member");
+            SuspendUntilTheBlur();
         }
 
         private void SuspendUntilTheBlur()
@@ -401,6 +474,15 @@ namespace Velvet.Tests
             s_setOwn = setOwn;
             var value = Hooks.Use<int>(_ => own == 0 ? VelvetTask.FromResult(0) : s_pending.Task, own);
             return V.Label(text: "reader:" + value);
+        }
+
+        [Component]
+        private static VNode OtherReader()
+        {
+            var (own, setOwn) = Hooks.UseState(0);
+            s_setOther = setOwn;
+            Hooks.Use<int>(_ => own == 0 ? VelvetTask.FromResult(0) : s_pending.Task, own);
+            return V.Label(text: "other");
         }
 
         [Component]

@@ -44,8 +44,9 @@ namespace Velvet
         // what the setting held then, so neither a keyed reorder's re-attach nor a post-mount settings
         // flip can ever fire it again.
         public bool AutoFocusFired;
-        // Focus left this contained scope and has not been back in it.
-        public bool AwaitsFocus;
+        // A Suspense hid the element this contained scope's focus was on, and focus has not been back in it. The
+        // scope stays React Aria's active one: revealed, it pulls the next landing outside it back in.
+        public bool LostFocusToAHide;
         public EventCallback<AttachToPanelEvent>? OnAttach;
         public ReconcilerContext? Context;
         public VisualElement? PortalPlaceholder;
@@ -863,37 +864,42 @@ namespace Velvet
             for (var walk = new ScopeWalk(target, ctx, logical: false); walk.MoveNext();)
             {
                 walk.Binding.LastFocusedMember = target;
-                walk.Binding.AwaitsFocus = false;
+                walk.Binding.LostFocusToAHide = false;
             }
         }
 
         // The shared snap-back: when focus is leaving `relatedTarget`'s nearest contain scope for a
         // `target` logically outside it and outside any newer contain scope (same panel — a cross-panel move
-        // is OnFocusOut's), refocus the scope's remembered member (else its ring-first) and report true.
+        // is OnFocusOut's), refocus the scope's remembered member (else its ring-first) and report true. The same
+        // for a landing from anywhere outside a revealed scope that lost its focus to a hide.
         // The scope must still be REGISTERED:
         // FiberElementCleaner drops a dying scope's registry entry before firing its restore focus, so a
         // teardown's restore is never reverted back into the detaching subtree.
         private static bool TrySnapBackToContainScope(
             VisualElement target, VisualElement? relatedTarget, ReconcilerContext ctx)
         {
-            if (relatedTarget == null || relatedTarget.panel != target.panel)
+            FocusScopeBinding? binding = null;
+            var containRoot = relatedTarget != null && relatedTarget.panel == target.panel
+                ? FindLogicalContainScopeRoot(relatedTarget, ctx, out binding)
+                : null;
+            if (containRoot == null || !Escapes(target, containRoot, binding!))
             {
-                return false;
-            }
-            var containRoot = FindLogicalContainScopeRoot(relatedTarget, ctx, out var binding);
-            if (containRoot == null || binding == null || IsLogicallyWithin(target, containRoot)
-                || LandsInANewerContainScope(target, binding))
-            {
-                return false;
+                containRoot = NewestRevealedScopeEscapedBy(target, ctx, out binding);
+                if (containRoot == null)
+                {
+                    return false;
+                }
+                // Ahead of the panel's next style pass the revealed members cannot take focus yet.
+                FiberLayoutReflow.TryLayOut(containRoot);
             }
             // Portal content in another panel than the scope's: handed back on the scope's tick, as OnFocusOut
             // hands back a move across panels.
             if (containRoot.panel != target.panel)
             {
-                SchedulePullBack(containRoot, binding, relatedTarget, ctx);
+                SchedulePullBack(containRoot, binding!, target, ctx);
                 return true;
             }
-            var back = LastFocusableMember(containRoot, binding)
+            var back = LastFocusableMember(containRoot, binding!)
                 ?? new ScopeRing(containRoot).Next(null, VisualElementFocusChangeDirection.right);
             if (back == null)
             {
@@ -902,6 +908,26 @@ namespace Velvet
             back.Focus();
             ScheduleRevertedLandingSettle(target, ctx);
             return true;
+        }
+
+        private static bool Escapes(VisualElement target, VisualElement scope, FocusScopeBinding binding)
+            => !IsLogicallyWithin(target, scope) && !LandsInANewerContainScope(target, binding);
+
+        private static VisualElement? NewestRevealedScopeEscapedBy(
+            VisualElement target, ReconcilerContext ctx, out FocusScopeBinding? newest)
+        {
+            VisualElement? scope = null;
+            newest = null;
+            foreach (var (candidate, binding) in ctx.FocusScopeBindings)
+            {
+                if (binding.LostFocusToAHide && candidate.panel != null && Contains(candidate, binding)
+                    && (newest == null || binding.Sequence > newest.Sequence) && Escapes(target, candidate, binding))
+                {
+                    scope = candidate;
+                    newest = binding;
+                }
+            }
+            return scope;
         }
 
         // Arrow/d-pad moves never leave a SingleTabStop group, the composite-widget contract whose Tab half
@@ -1050,9 +1076,12 @@ namespace Velvet
                 return;
             }
             // Ahead of the landing, whose FocusIn clears it for the scopes it is in.
-            for (var walk = new ScopeWalk(leaving, ctx, logical: false); walk.MoveNext();)
+            if (SuspenseHiddenElements.IsAtOrUnderHidden(leaving))
             {
-                walk.Binding.AwaitsFocus |= walk.Binding.Settings.Contain;
+                for (var walk = new ScopeWalk(leaving, ctx, logical: false); walk.MoveNext();)
+                {
+                    walk.Binding.LostFocusToAHide |= walk.Binding.Settings.Contain;
+                }
             }
             if (evt.relatedTarget != null)
             {
@@ -1115,45 +1144,6 @@ namespace Velvet
                 elsewhere?.Blur();
                 back.Focus();
             });
-        }
-
-        // A pull-back finds nothing to focus while a Suspense hides the member that lost the focus, so the commit that
-        // reveals it asks for one more, a tick on so that a fallback the same commit removes has let go of the focus.
-        internal static void PullBackAfterReveal()
-        {
-            if (NewestScopeAwaitingFocus(out _) is not { } awaiting || PanelHostContent.TreeOf(awaiting) is not { } root)
-            {
-                return;
-            }
-            root.schedule.Execute(() =>
-            {
-                if (NewestScopeAwaitingFocus(out var binding) is not { } scope || FocusedElementAnywhere(binding!.Context!) != null)
-                {
-                    return;
-                }
-                FiberLayoutReflow.TryLayOut(scope);
-                (LastFocusableMember(scope, binding) ?? FocusScopeDriver.FindFirstFocusableInScope(scope))?.Focus();
-            });
-        }
-
-        private static VisualElement? NewestScopeAwaitingFocus(out FocusScopeBinding? newest)
-        {
-            VisualElement? scope = null;
-            newest = null;
-            foreach (var ctx in s_attachedContexts)
-            {
-                foreach (var (candidate, binding) in ctx.FocusScopeBindings)
-                {
-                    if (binding.AwaitsFocus && candidate.panel != null && Contains(candidate, binding)
-                        && !SuspenseHiddenElements.IsAtOrUnderHidden(binding.LastFocusedMember)
-                        && (newest == null || binding.Sequence > newest.Sequence))
-                    {
-                        scope = candidate;
-                        newest = binding;
-                    }
-                }
-            }
-            return scope;
         }
 
         internal static bool IsLogicallyWithin(VisualElement element, VisualElement scope)
@@ -1301,10 +1291,24 @@ namespace Velvet
             return held != null && (held == root || root.Contains(held));
         }
 
-        // Whether the focus is a closing scope's to give back: it is in the scope, or it left the scope and is
-        // nowhere now, as React Aria restores while the scope is its active one and the body holds the focus.
+        // Whether the focus is a closing scope's to give back: it is in the scope, or the scope lost it to a hide and
+        // nothing holds it now or is about to, as React Aria restores while the scope is its active one and the body
+        // holds the focus.
         internal static bool OwnsTheFocus(VisualElement scope, FocusScopeBinding binding, ReconcilerContext ctx)
-            => IsFocusedWithinScope(scope) || (binding.AwaitsFocus && FocusedElementAnywhere(ctx) == null);
+            => IsFocusedWithinScope(scope) || (binding.LostFocusToAHide && FocusedElementAnywhere(ctx) == null && !AFocusIsPending());
+
+        private static bool AFocusIsPending()
+        {
+            var found = false;
+            foreach (var ctx in s_attachedContexts)
+            {
+                foreach (var root in ctx.NavigatorAttachments.Keys)
+                {
+                    found |= DelegatedFocusRing.HasPendingChange(root.panel?.focusController, out var pending) && pending != null;
+                }
+            }
+            return found;
+        }
 
         // IsFocusedElementWithin for a scope, whose content a range holds between its sentinels.
         internal static bool IsFocusedWithinScope(VisualElement scope)

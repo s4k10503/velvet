@@ -5,6 +5,6 @@
   children revealed before that pass keep the focus, `UseFocusRing` included.
 - A contained focus scope that a `V.Suspense` hides no longer pulls the focus back to its hidden elements on each
   frame, and a scope still shown gives the focus to a member that is shown rather than to one a `V.Suspense` hides.
-  Once revealed, the scope takes the focus back unless something else holds it, and one that closes with nothing
-  focused gives the focus back under `restoreFocus`.
+  Once revealed, the scope pulls the next focus that lands outside it back in, and one that lost its focus to the
+  hide and closes with nothing focused gives the focus back under `restoreFocus`.
 - Tab moves on past what a `V.Suspense` hides instead of losing the focus to it.

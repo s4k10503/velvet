@@ -32,13 +32,13 @@ its subtree the scope. Four independent knobs, mirroring React Aria's props:
   in another is created before the scope around it when both mount in the same render.
   A scope whose elements a `V.Suspense` hides contains nothing while they are hidden, which leaves the focus
   to the contained scope around it, and focus is not pulled back to a hidden member of a scope still shown.
-  A contained scope that lost its focus to a hide takes it back once the hidden elements are revealed, on the
-  panel's next scheduler tick, unless something else holds the focus by then.
-- **`restoreFocus`** — when the scope unmounts while holding focus, or as a contained scope that focus left and
-  that nothing has taken since, focus returns to the element
+  A contained scope that lost its focus to a hide does not take it back at the reveal, but once shown again it
+  pulls the next landing outside it back in, Tab from nothing included.
+- **`restoreFocus`** — when the scope unmounts while holding focus, focus returns to the element
   that held focus when the scope mounted, React Aria's `nodeToRestore`, skipped if that element is
   gone or can no longer take focus (an unmounted one is dropped rather than chased into pool reuse).
-  Pair with `contain` for dialogs.
+  Pair with `contain` for dialogs. So does a contained scope that a `V.Suspense` hide took the focus from, when
+  focus has not been back in it and nothing holds the focus now.
 - **`autoFocus`** — on mount, the scope's first focusable descendant takes focus (skipped when
   focus already sits inside). A scope mounted inside a `V.Suspense` that is hiding its children takes
   focus when the boundary reveals it. A scope that mounts after its parent takes focus when it mounts. Mount-once, like React's `autoFocus`: a reorder that moves the scope
