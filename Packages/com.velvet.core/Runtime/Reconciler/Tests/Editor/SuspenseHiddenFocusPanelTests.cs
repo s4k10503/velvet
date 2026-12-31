@@ -94,7 +94,7 @@ namespace Velvet.Tests
             Assert.That(hidden ? focused?.name : "never hidden", Is.EqualTo("focusable"));
         }
 
-        // GREEN_ON_BASE(characterization): the base blurs nothing when a boundary suspends.
+        // GREEN_ON_BASE(refactor): the suspend this case makes moved into a helper; the base leaves the button focused too.
         // What this pins is that the hide takes away only a focus inside the children it hides.
         [Test]
         public void Given_AFocusedButtonBesideARevealedBoundary_When_TheBoundarySuspendsAgain_Then_ItStaysFocused()
