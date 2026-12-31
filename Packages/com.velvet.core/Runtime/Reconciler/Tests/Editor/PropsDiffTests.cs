@@ -281,6 +281,101 @@ namespace Velvet.Tests
                 "Dropping Focusable never adds focusability the declarations did not ask for");
         }
 
+        // A Label is built unfocusable and out of the tab ring, so both writes show.
+        private static VNode[] TapLabel(string tap, bool? focusable = null, int? tabIndex = null) => new VNode[]
+        {
+            V.Custom<Label>(whileTapClass: tap,
+                props: new FiberElementProps { Focusable = focusable, TabIndex = tabIndex }),
+        };
+
+        private static string FocusTaking(VisualElement element) => $"{element.focusable} {element.tabIndex}";
+
+        [TestCase(null, null, "True 0")]
+        [TestCase(false, null, "False 0")]
+        [TestCase(null, -1, "True -1")]
+        [TestCase(null, 3, "True 3")]
+        public void Given_AWhileTapClass_When_Mounted_Then_TheElementTakesFocusUnlessAPropSaysOtherwise(
+            bool? focusable, int? tabIndex, string expected)
+        {
+            // Act
+            Reconciler.Reconcile(Root, Array.Empty<VNode>(), TapLabel("tapped", focusable, tabIndex));
+
+            // Assert
+            Assert.That(FocusTaking(Root.ElementAt(0)), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Given_AWhileTapClassWithNoProps_When_Mounted_Then_TheElementTakesFocus()
+        {
+            // Act
+            Reconciler.Reconcile(Root, Array.Empty<VNode>(), new VNode[] { V.Motion(whileTapClass: "tapped") });
+
+            // Assert
+            Assert.That(Root.ElementAt(0).focusable, Is.True);
+        }
+
+        [Test]
+        public void Given_NoWhileTapClass_When_ARenderAddsOne_Then_TheElementTakesFocus()
+        {
+            // Arrange
+            var oldTree = TapLabel(null);
+            Reconciler.Reconcile(Root, Array.Empty<VNode>(), oldTree);
+
+            // Act
+            Reconciler.Reconcile(Root, oldTree, TapLabel("tapped"));
+
+            // Assert
+            Assert.That(FocusTaking(Root.ElementAt(0)), Is.EqualTo("True 0"));
+        }
+
+        [Test]
+        public void Given_AWhileTapClass_When_ARenderDropsIt_Then_TheElementIsAsItWasBuilt()
+        {
+            // Arrange
+            var oldTree = TapLabel("tapped");
+            Reconciler.Reconcile(Root, Array.Empty<VNode>(), oldTree);
+            var element = Root.ElementAt(0);
+            var before = FocusTaking(element);
+
+            // Act
+            Reconciler.Reconcile(Root, oldTree, TapLabel(null));
+
+            // Assert — read off the element that carried the class, which the patch keeps.
+            Assert.That(before == "True 0" ? FocusTaking(element) : "not focusable before", Is.EqualTo("False -1"));
+        }
+
+        [Test]
+        public void Given_AWhileTapClassAndDeclaredFocusProps_When_ARenderDropsTheProps_Then_TheElementStillTakesFocus()
+        {
+            // Arrange
+            var oldTree = TapLabel("tapped", focusable: false, tabIndex: 3);
+            Reconciler.Reconcile(Root, Array.Empty<VNode>(), oldTree);
+
+            // Act
+            Reconciler.Reconcile(Root, oldTree, TapLabel("tapped"));
+
+            // Assert
+            Assert.That(FocusTaking(Root.ElementAt(0)), Is.EqualTo("True 0"));
+        }
+
+        [Test]
+        public void Given_ALabelThatHadAWhileTapClass_When_ThePoolHandsItOutAgain_Then_ItIsAsALabelIsBuilt()
+        {
+            // Arrange
+            var tapped = TapLabel("tapped");
+            Reconciler.Reconcile(Root, Array.Empty<VNode>(), tapped);
+            var element = Root.ElementAt(0);
+            var before = FocusTaking(element);
+            Reconciler.Reconcile(Root, tapped, Array.Empty<VNode>());
+
+            // Act
+            Reconciler.Reconcile(Root, Array.Empty<VNode>(), TapLabel(null));
+
+            // Assert
+            var reused = before == "True 0" && ReferenceEquals(Root.ElementAt(0), element);
+            Assert.That(reused ? FocusTaking(element) : "not the element that had it", Is.EqualTo("False -1"));
+        }
+
         [Test]
         public void Given_BothPropsNull_When_Patched_Then_NoOp()
         {

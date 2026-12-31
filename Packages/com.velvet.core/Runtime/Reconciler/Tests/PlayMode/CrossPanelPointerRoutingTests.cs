@@ -90,6 +90,55 @@ namespace Velvet.Tests
             Assert.That((s_overlayHandlerFired, s_mainHandlerFired), Is.EqualTo((true, false)));
         }
 
+        private static VisualElement s_layerElement;
+
+        [Component]
+        private static VNode PressedLayerRender()
+        {
+            return V.Div(children: new VNode[]
+            {
+                V.Div(name: "under", className: "active:lit absolute left-[0px] top-[0px] w-[100px] h-[100px]"),
+                V.Portal(UILayer.Overlay, children: new VNode[]
+                {
+                    V.Div(refCallback: element => { s_layerElement = element; return null; },
+                        className: "active:lit absolute left-[0px] top-[0px] w-[100px] h-[100px]"),
+                }),
+            });
+        }
+
+        [UnityTest]
+        [TestCase("press", "layer", ExpectedResult = null)]
+        [TestCase("press and release", "", ExpectedResult = null)]
+        public IEnumerator Given_ALayerOverAnElement_When_ThePointerGoesDownWhereTheyOverlap_Then_OnlyTheLayersElementIsActive(
+            string gesture, string lit)
+        {
+            // Arrange
+            _docGo = new GameObject("MainPanel");
+            var doc = _docGo.AddComponent<UIDocument>();
+            _settings = TestPanelSettings.Create();
+            _settings.scaleMode = PanelScaleMode.ConstantPixelSize;
+            doc.panelSettings = _settings;
+            _mounted = V.Mount(doc.rootVisualElement, V.Component(PressedLayerRender, key: "root"));
+            yield return null;
+            yield return null;
+            var tree = doc.rootVisualElement.panel.visualTree;
+            var at = new Vector2(50, 50);
+
+            // Act
+            var press = new Event { type = EventType.MouseDown, mousePosition = at, button = 0 };
+            using (var evt = PointerDownEvent.GetPooled(press)) tree.SendEvent(evt);
+            var pressed = Lit();
+            // The engine keeps the pressed button across panels, so the press is released before the next case.
+            var release = new Event { type = EventType.MouseUp, mousePosition = at, button = 0 };
+            using (var evt = PointerUpEvent.GetPooled(release)) tree.SendEvent(evt);
+
+            // Assert
+            Assert.That(gesture == "press" ? pressed : pressed == "layer" ? Lit() : "not lit before", Is.EqualTo(lit));
+
+            string Lit() => (s_layerElement.ClassListContains("lit") ? "layer" : "")
+                + (doc.rootVisualElement.Q("under").ClassListContains("lit") ? "under" : "");
+        }
+
         [Component]
         private static VNode WideMainRender()
         {

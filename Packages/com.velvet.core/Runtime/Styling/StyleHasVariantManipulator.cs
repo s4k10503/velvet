@@ -21,7 +21,7 @@ namespace Velvet
     // The .class form (has-[.foo]:) is NOT handled here — it is a side-table evaluated by the container
     // post-children pass (see FiberNodePatcher.ApplyHasClassVariants), because its reactivity is to a child
     // being added / removed rather than to a discrete event.
-    internal sealed class StyleHasVariantManipulator : Manipulator, ICheckedReader
+    internal sealed class StyleHasVariantManipulator : Manipulator, ICheckedReader, IInteractionFollower
     {
         // The controls the last checked scan found, which PollChecked reads.
         private readonly System.Collections.Generic.List<INotifyValueChanged<bool>> _controls = new();
@@ -105,10 +105,8 @@ namespace Velvet
 
         protected override void RegisterCallbacksOnTarget()
         {
-            // Bubbling events: a descendant's change / focus reaches this element via the bubble-up phase.
             target.RegisterCallback<ChangeEvent<bool>>(OnDescendantChange);
-            target.RegisterCallback<FocusInEvent>(OnFocusIn);
-            target.RegisterCallback<FocusOutEvent>(OnFocusOut);
+            ElementInteractions.Follow(target, this);
             target.RegisterCallback<AttachToPanelEvent>(OnAttached);
 
             // ChangeEvent<bool> fires only on a change, so seed the checked state from a descendant that is
@@ -129,8 +127,7 @@ namespace Velvet
             _isFocused = false;
 
             target.UnregisterCallback<ChangeEvent<bool>>(OnDescendantChange);
-            target.UnregisterCallback<FocusInEvent>(OnFocusIn);
-            target.UnregisterCallback<FocusOutEvent>(OnFocusOut);
+            ElementInteractions.Unfollow(target, this);
             target.UnregisterCallback<AttachToPanelEvent>(OnAttached);
         }
 
@@ -234,6 +231,18 @@ namespace Velvet
             {
                 RescanFocus();
             }
+        }
+
+        public bool TakesTap => false;
+
+        public void OnInteraction(EventBase evt)
+        {
+            if (evt is FocusInEvent focusIn) OnFocusIn(focusIn);
+            else if (evt is FocusOutEvent focusOut) OnFocusOut(focusOut);
+        }
+
+        public void OnPress(PressKinds kinds, bool on)
+        {
         }
 
         private void OnFocusIn(FocusInEvent evt)

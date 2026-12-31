@@ -387,7 +387,7 @@ namespace Velvet.Tests
             }
 
             [Test]
-            public void Given_DarkActivePressedWithDarkOn_When_ThePointerLeavesTheBoundsWithoutAPointerUp_Then_TheLeafIsCleared()
+            public void Given_DarkActivePressedWithDarkOn_When_ThePointerLeavesTheBoundsWithoutAPointerUp_Then_TheLeafIsKept()
             {
                 // Arrange — a sized dark:active:bg-on element pressed while dark on (both gates hold).
                 _mounted = V.Mount(_window.rootVisualElement, V.Div(name: "leaf", className: "dark:active:bg-on w-[400px] h-[200px]"));
@@ -400,8 +400,8 @@ namespace Velvet.Tests
                 // Act — the pointer leaves the element's bounds with no preceding pointer-up.
                 OutAt(leaf, leaf.worldBound.center + new Vector2(100000f, 100000f));
 
-                // Assert — leaving the bounds clears the active inner, so the leaf clears.
-                Assert.IsFalse(leaf.ClassListContains("bg-on"));
+                // Assert
+                Assert.IsTrue(leaf.ClassListContains("bg-on"));
             }
 
             [Test]

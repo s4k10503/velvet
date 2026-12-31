@@ -9,9 +9,8 @@ namespace Velvet
     // PointerOut worldBound check, the hover/active/focus edge bookkeeping, the single-pointer assumption)
     // is owned by ElementLocalVariantSignals so this manipulator and StyleVariantManipulator cannot drift on
     // that detection logic; this class only maps each signal edge to its gesture class array.
-    // whileFocus uses the element's own Focus signal (backed by FocusEvent / BlurEvent — only focusable
-    // elements — buttons, fields — ever trigger it). whileTap maps to the Active signal (pointer-down /
-    // pointer-up / pointer-cancel / release-outside-bounds).
+    // whileFocus uses the element's own Focus signal (backed by FocusEvent / BlurEvent, which only a
+    // focusable element triggers). whileTap maps to the Tap signal.
     // Each class array is applied as a variant payload in the gesture band (StyleLayerPriority.Gesture), ordered
     // among the three as focus, hover and tap, so it outranks every rule of the element's own short
     // of an important one, and a play's classes, and the element's own value comes back on release.
@@ -64,6 +63,7 @@ namespace Velvet
                 return;
             }
 
+            _signals.TakesTap = _tapClasses.Length > 0;
             if (_isHovered)
             {
                 Replace(oldHover, _hoverClasses, HoverPriority, before);
@@ -96,6 +96,7 @@ namespace Velvet
         protected override void RegisterCallbacksOnTarget()
         {
             _signals ??= new ElementLocalVariantSignals(OnSignal);
+            _signals.TakesTap = _tapClasses.Length > 0;
             // No checked: signal here — gesture classes have no while-checked concept, so the ChangeEvent
             // registration stays off (matching the original hand-rolled wiring's event set).
             _signals.Hook(target, seedChecked: false, registerChecked: false);
@@ -137,10 +138,8 @@ namespace Velvet
         }
 
         // Maps a detected element-local signal edge to its gesture class array, deduping on the per-state
-        // bookkeeping (the source does not dedup) so a repeated edge does not churn the class list. Active
-        // maps to whileTap (pointer-down/-up/-cancel/release-outside-bounds) and Focus maps to whileFocus
-        // (plain FocusEvent/BlurEvent, not the focus-visible distinction); FocusVisible/Checked are not used
-        // by gesture classes and fall through the switch untouched.
+        // bookkeeping (the source does not dedup) so a repeated edge does not churn the class list. Focus maps
+        // to whileFocus (plain FocusEvent/BlurEvent, not the focus-visible distinction).
         private void OnSignal(VariantSignal signal, bool on)
         {
             switch (signal)
@@ -152,7 +151,7 @@ namespace Velvet
                         Toggle(_hoverClasses, on, HoverPriority);
                     }
                     break;
-                case VariantSignal.Active:
+                case VariantSignal.Tap:
                     if (on != _isTapped)
                     {
                         _isTapped = on;

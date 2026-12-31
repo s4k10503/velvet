@@ -20,7 +20,7 @@ namespace Velvet
     // composed, and composes again only when one of them moved; outside focus nothing is scheduled.
     // SelectionTextOverlayTests pins the composed text, the drawing's placement and lifetime, and what an
     // idle tick allocates.
-    internal sealed class SelectionTextOverlay
+    internal sealed class SelectionTextOverlay : IInteractionFollower
     {
         internal const string ClassName = "velvet-selection-text";
 
@@ -36,11 +36,10 @@ namespace Velvet
         internal SelectionTextOverlay(TextElement input)
         {
             _input = input;
-            input.RegisterCallback<FocusInEvent>(OnFocusIn);
-            input.RegisterCallback<FocusOutEvent>(OnFocusOut);
             input.RegisterCallback<GeometryChangedEvent>(OnInputGeometryChanged);
             _poll = input.schedule.Execute(Refresh).Every(0);
             _poll.Pause();
+            ElementInteractions.Follow(input, this);
         }
 
         internal void SetTextColor(Color? textColor)
@@ -52,13 +51,11 @@ namespace Velvet
         internal void Detach()
         {
             _poll.Pause();
-            _input.UnregisterCallback<FocusInEvent>(OnFocusIn);
-            // MUTANT_SURVIVES(equivalent): the poll is paused above and _drawing is cleared below, so a FocusOutEvent reaching this overlay later pauses a paused poll and hides no drawing.
-            _input.UnregisterCallback<FocusOutEvent>(OnFocusOut);
+            ElementInteractions.Unfollow(_input, this);
             // MUTANT_SURVIVES(equivalent): _drawing is cleared below, so a GeometryChangedEvent reaching this overlay later finds no drawing to place.
             _input.UnregisterCallback<GeometryChangedEvent>(OnInputGeometryChanged);
             if (_drawing != null) ChildListWrites.RemoveFromHierarchy(_drawing);
-            // MUTANT_SURVIVES(equivalent): with the poll paused and FocusIn and GeometryChanged unregistered, the one callback left, OnFocusOut, only sets display on a drawing already removed from the hierarchy.
+            // MUTANT_SURVIVES(equivalent): with the poll paused and every callback unregistered, nothing reads the drawing again.
             _drawing = null;
         }
 
@@ -67,14 +64,26 @@ namespace Velvet
         // A drawing built while the input already holds focus waits for its next focus.
         private bool _focused;
 
-        private void OnFocusIn(FocusInEvent _)
+        public bool TakesTap => false;
+
+        public void OnInteraction(EventBase evt)
+        {
+            if (evt is FocusInEvent) OnFocusIn();
+            else if (evt is FocusOutEvent) OnFocusOut();
+        }
+
+        public void OnPress(PressKinds kinds, bool on)
+        {
+        }
+
+        private void OnFocusIn()
         {
             _focused = true;
             _poll.Resume();
             Refresh();
         }
 
-        private void OnFocusOut(FocusOutEvent _)
+        private void OnFocusOut()
         {
             _focused = false;
             _poll.Pause();

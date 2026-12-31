@@ -87,6 +87,10 @@ that is focusable by construction keeps its own default. The same holds for the 
 to: a `Label` reached through `V.Custom` is built out of the tab ring, while a `TextField` is built
 delegating focus to the input beneath it — so a constant would hand one type another type's answer.
 
+An element with a `whileTapClass` takes focus at `TabIndex` 0, as Framer Motion gives an element with a
+`whileTap` a `tabIndex` of 0, so Tab reaches it and Enter lights the tap. A declared `Focusable` or `TabIndex`
+wins, and dropping the class restores what the element was built with.
+
 ## Focus-visible styling and state
 
 The `focus-visible:` class variant covers keyboard/gamepad-only focus styling, mirroring CSS

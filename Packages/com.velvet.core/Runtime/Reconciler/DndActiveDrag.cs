@@ -1012,7 +1012,7 @@ namespace Velvet
             // commit) — the cleaner would then find a live session mid-teardown and cancel-scrub what the
             // drop already owned. With the session closed first, that path sees idle and does nothing.
             Close(animateOverlays: true);
-            DndPressVariantSettler.Settle(_pressChain, _ctx);
+            DndPressVariantSettler.Settle(_pressChain, _pointerId, _ctx);
             FireDiscrete(() =>
             {
                 scope.Settings.OnDragEnd?.Invoke(args);
@@ -1113,7 +1113,7 @@ namespace Velvet
             var args = new DragCancelArgs(ActiveInfo());
             var scope = _scope;
             Close(animateOverlays: true);
-            DndPressVariantSettler.Settle(_pressChain, _ctx);
+            DndPressVariantSettler.Settle(_pressChain, _pointerId, _ctx);
             FireDiscrete(() => InvokeCancel(scope, args));
         }
 
@@ -1149,7 +1149,7 @@ namespace Velvet
             {
                 return;
             }
-            DndPressVariantSettler.Settle(_pressChain, _ctx);
+            DndPressVariantSettler.Settle(_pressChain, _pointerId, _ctx);
             if (!deferUserCallback)
             {
                 InvokeCancelGuarded(scope, args);
