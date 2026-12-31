@@ -973,7 +973,7 @@ namespace Velvet
         {
             var context = fiber.Reconciler?.Context;
             if (context == null) return false;
-            if (!context.SuspendDiscardsWave) return !fiber.IsDirty && context.HeldUpdates.Holds(fiber);
+            if (!context.WaveOpen || !context.SuspendDiscardsWave) return !fiber.IsDirty && context.HeldUpdates.Holds(fiber);
             context.Pass.Journal.RecordLanes(fiber);
             return true;
         }
@@ -982,7 +982,7 @@ namespace Velvet
         private static void FlushAsWave(ComponentFiber fiber, ReconcilerContext context, double flushBudget,
             bool drainsTransitionWork, FiberUpdatePriority renderLane, FiberLanesBefore lanesBefore)
         {
-            FiberWave.Open(context);
+            FiberWave.Open(context, fiber);
             context.Pass.Journal.RecordLanes(fiber, lanesBefore);
             try
             {
@@ -1043,6 +1043,9 @@ namespace Velvet
             IsRenderingTransitionLane = drainsTransitionWork;
             TransitionDrainFiber = drainsTransitionWork ? fiber : null;
             RenderLane = renderLane;
+            var context = fiber.Reconciler?.Context;
+            var wasPassOwner = context?.PassOwner;
+            if (context != null) context.PassOwner = fiber;
             FiberRenderer.BeginPass(fiber);
             try
             {
@@ -1059,9 +1062,10 @@ namespace Velvet
                 IsRenderingTransitionLane = wasRenderingTransitionLane;
                 TransitionDrainFiber = wasTransitionDrainFiber;
                 RenderLane = wasRenderLane;
+                if (context != null) context.PassOwner = wasPassOwner;
                 (IsRenderingAnUpdate, HiddenLanes) = (wasUpdate, wasHiddenLanes);
             }
-            if (fiber.Reconciler?.HasPendingWork == true) return false;
+            if (fiber.Reconciler is { HasPendingWork: true } or { Context: { SuspendDiscardsWave: true } }) return false;
             if (fiber.PendingReconcileDrainsTransitionWork) fiber.SettleTransitionPending();
             FlushOwedSettleRenders(s_owedSettleRenders!);
             return true;
@@ -1151,7 +1155,7 @@ namespace Velvet
 
             var resumeContext = fiber.Reconciler.Context;
             if (DiscardsAStalePass(resumeContext)) return;
-            FiberWave.Open(resumeContext);
+            FiberWave.Open(resumeContext, fiber);
             var owed = OpenOwedSettleWindow(out var enclosingOwed);
             var pushedOnto = FiberRenderer.PushFiber(fiber);
             try
@@ -1258,7 +1262,8 @@ namespace Velvet
 
         private static bool DiscardsAStalePass(ReconcilerContext context)
         {
-            if (!context.ParkedPassIsStale || !CanRenderAgain(context, superseding: null)) return false;
+            if (!context.ParkedPassIsStale && !context.ParkedPassCanGoFurther) return false;
+            if (!CanRenderAgain(context, superseding: null)) return false;
             DiscardParkedPass(context);
             return true;
         }
@@ -1288,7 +1293,7 @@ namespace Velvet
                 }
                 if (context.PassSuspended)
                 {
-                    FiberWave.Open(context);
+                    FiberWave.Open(context, owner: null);
                     FiberWave.End(context, force: true);
                     FiberWave.Commit(context);
                 }
@@ -1305,6 +1310,7 @@ namespace Velvet
         internal static void DiscardParkedPass(ReconcilerContext context)
         {
             if (!context.ResumePass()) return;
+            context.ForgetTheGiveUp();
             DiscardRecordedPass(context, suspended: false);
         }
 
@@ -1317,10 +1323,15 @@ namespace Velvet
             var (owner, boundary) = context.SuspendedPass!.Value;
             context.SuspendedPass = null;
             var inTransition = context.SuspendedInTransition;
-            if (boundary == null && context.SuspendingRead != null)
+            if (boundary == null)
             {
-                context.HeldUpdates.WaitFor(context.SuspendingRead, inTransition);
+                foreach (var (_, read) in context.WaveSuspends) context.HeldUpdates.WaitFor(read, inTransition);
+                if (context.WaveSuspends.Count == 0 && context.SuspendingRead != null)
+                {
+                    context.HeldUpdates.WaitFor(context.SuspendingRead, inTransition);
+                }
             }
+            context.WaveSuspends.Clear();
             DiscardRecordedPass(context, suspended: boundary == null);
             if (owner.IsDisposed || !owner.IsMounted) return;
             if (boundary != null)
@@ -1330,10 +1341,12 @@ namespace Velvet
                     boundary, inTransition ? SuspendedPrimary.Stops : SuspendedPrimary.StopsThenRendersOn);
             }
             // The host of a VirtualList whose range suspended had no update of its own.
-            else if (!context.HeldUpdates.Holds(owner) && owner.LaneQueue.Count == 0)
+            else if (!context.HeldUpdates.Holds(owner, inTransition) && owner.LaneQueue.Count == 0)
             {
                 context.HeldUpdates.Hold(owner, FiberUpdatePriority.Normal);
             }
+            // A read can have settled in a slice behind the one that suspended on it.
+            context.HeldUpdates.ReleaseSettled();
         }
 
         private static void DiscardRecordedPass(ReconcilerContext context, bool suspended)
@@ -1525,6 +1538,7 @@ namespace Velvet
                 ScheduleNextSlice(mountPoint, fiber);
                 return false;
             }
+            if (resumeContext.SuspendDiscardsWave) return false;
             fiber.PendingOldTree = null;
             if (fiber.PendingReconcileDrainsTransitionWork) fiber.SettleTransitionPending();
             // Ahead of the effect commit, so its layout effects read the holders without the entries the settle

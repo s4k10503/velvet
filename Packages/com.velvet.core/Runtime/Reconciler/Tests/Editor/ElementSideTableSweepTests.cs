@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine.UIElements;
+using Velvet.TestUtilities;
 
 namespace Velvet.Tests
 {
@@ -34,9 +35,9 @@ namespace Velvet.Tests
                && property.PropertyType.GetGenericTypeDefinition() == typeof(ElementSideTable<>);
 
         private IEnumerable<(string Name, IDictionary Table)> SideTables()
-            => typeof(ReconcilerContext).GetProperties(Instance)
-                .Where(IsSideTable)
-                .Select(property => (property.Name, (IDictionary)property.GetValue(_context)!))
+            => _context.StatePropertiesForTest()
+                .Where(state => IsSideTable(state.Property))
+                .Select(state => (state.Property.Name, (IDictionary)state.Property.GetValue(state.Owner)!))
                 .Append((nameof(FiberFontScope.Families), (IDictionary)_context.FontScope.Families));
 
         private int RecordedElements()
@@ -45,6 +46,9 @@ namespace Velvet.Tests
             return ((IDictionary)tables.GetType().GetField("_held", Instance)!.GetValue(tables)!).Count;
         }
 
+        // GREEN_ON_BASE(refactor): the base sweeps the same tables and holds none of them on a host section.
+        // Reading the context alone in SideTables reddens it through the count, and an Enroll left out of
+        // StylingState by name.
         [Test]
         public void Given_AnElementInEverySideTable_When_ItIsTornDown_Then_NoneStillHoldsIt()
         {
@@ -61,7 +65,7 @@ namespace Velvet.Tests
             var holding = tables.Where(entry => entry.Table.Contains(_element)).Select(entry => entry.Name).ToList();
 
             // Assert — the count rides along, since a derivation that found no table would find none holding.
-            Assert.That(tables.Count >= 35 ? string.Join(",", holding) : "tables not found", Is.Empty);
+            Assert.That(tables.Count >= 39 ? string.Join(",", holding) : "tables not found", Is.Empty);
         }
 
         [Test]

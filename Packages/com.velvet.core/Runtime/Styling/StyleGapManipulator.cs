@@ -34,7 +34,7 @@ namespace Velvet
     // reconciler attaches one per gap container, keeps it in ReconcilerContext.GapManipulators,
     // and removes it on cleanup / dispose. UnregisterCallbacksFromTarget clears what it still owns —
     // the margins on its current children, and on a departed one only while
-    // ReconcilerContext.ChildBoxOwners still names this manipulator.
+    // StylingState.ChildBoxOwners still names this manipulator.
     // Child container. The manipulator is attached to the gap ELEMENT, but its children are reconciled
     // into FiberNodePatcher.GetChildContainer(element) — a composite widget's inner box, not the widget.
     // Everything naming a container names that one: the iteration, the wrap path's negative margin, and
@@ -52,7 +52,7 @@ namespace Velvet
     // Reparent / removal. The manipulator tracks every element it wrote a margin to
     // (_margined); on each Apply / Clear any tracked element that is no longer a current child is offered
     // for release first, so a child moved out of (or removed from) a gap container carries no margin this
-    // container still owns. What it owns is ReconcilerContext.ChildBoxOwners' answer rather than the
+    // container still owns. What it owns is StylingState.ChildBoxOwners' answer rather than the
     // tracked list's: a child re-rented by another gap or grid container keeps what that one wrote.
     // Out-of-flow children (position: absolute) are excluded from the index walk entirely — see
     // StyleOutOfFlowChild — matching CSS gap, which never spaces a child that has been taken out of
@@ -95,7 +95,7 @@ namespace Velvet
 
         // Every element this manipulator has written a margin to. On each Apply / Clear, any tracked element
         // that is no longer a current child of the child container is offered for release; whether it loses
-        // the margin is the claim's answer, not this list's — see ReconcilerContext.ChildBoxOwners.
+        // the margin is the claim's answer, not this list's — see StylingState.ChildBoxOwners.
         private readonly List<VisualElement> _margined = new();
         // The children in flex order, refilled by each Apply.
         private readonly List<VisualElement> _flow = new();
@@ -335,7 +335,7 @@ namespace Velvet
                     SumSpace(child);
                 }
                 WriteMargins(child);
-                StyleChildOwnership.Claim(_ctx.ChildBoxOwners, child, this);
+                StyleChildOwnership.Claim(_ctx.Host.Styling.ChildBoxOwners, child, this);
                 _margined.Add(child);
             }
             WatchGeometry(lastSpaced);
@@ -497,13 +497,13 @@ namespace Velvet
             _margined.Clear();
         }
 
-        // The claim in ReconcilerContext.ChildBoxOwners decides this, not the tracked list, and every
+        // The claim in StylingState.ChildBoxOwners decides this, not the tracked list, and every
         // turn-off through Clear or on a child that has LEFT the container goes through here. The hand-backs
         // Apply makes on CURRENT children do not ask: this pass has just claimed them. It hands back all four
         // margin edges: an earlier pass may have written any of them while this element was still a member.
         private void ReleaseGapMargins(VisualElement child)
         {
-            if (StyleChildOwnership.TryRelease(_ctx.ChildBoxOwners, child, this))
+            if (StyleChildOwnership.TryRelease(_ctx.Host.Styling.ChildBoxOwners, child, this))
             {
                 HandBackMargins(child);
             }
