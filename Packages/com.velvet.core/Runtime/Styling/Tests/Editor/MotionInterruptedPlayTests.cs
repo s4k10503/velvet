@@ -3017,8 +3017,6 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.width, Is.LessThan(20f));
         }
 
-        // GREEN_ON_BASE(characterization): the base takes the whole resting pose off. Have StyleTransitionHold.Moved.Outranking
-        // answer exit as it is and the rows of !p-4 redden: the important padding stands over the exit's.
         [Test]
         public void Given_ARestingPoseWithSeveralValuesOfAClass_When_TheExitNamesOne_Then_ThatOneLeaves(
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
@@ -3039,8 +3037,9 @@ namespace Velvet.Tests
             }, Is.LessThan(0.75f));
         }
 
-        // GREEN_ON_BASE(characterization): the base takes the whole resting pose off. As above, and
-        // this reddens: the resting token goes on outranking the exit's.
+        // GREEN_ON_BASE(characterization): the base takes the whole resting pose off. Have
+        // StyleTransitionHold.Moved.Outranking answer exit as it is and this reddens: the resting token goes on outranking
+        // the exit's.
         [Test]
         public void Given_ARestingPoseWithAnImportantGateToken_When_TheExitNamesItsFamily_Then_TheExitsApplies()
         {
