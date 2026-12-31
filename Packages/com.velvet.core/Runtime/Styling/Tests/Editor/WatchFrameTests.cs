@@ -268,5 +268,23 @@ namespace Velvet.Tests
             // Assert
             Assert.That(FaceBackground - before, Is.EqualTo(0.2f).Within(0.03f));
         }
+
+        // GREEN_ON_BASE(characterization): the base steps the layer from an item of its own on every frame.
+        [Test]
+        public void Given_ABackdropOnAPanelAtRest_When_ATransitionStartsWithNoOtherWrite_Then_TheLayerIsRepaintedInThatFrame()
+        {
+            // Arrange
+            Mount(20, "transition-all duration-[60s] backdrop-blur-sm");
+            Frames(10, 20);
+            var version = EngineMember.PanelVersion.ResolveGetterOn<Func<uint>>(_sim.panel);
+            var before = version();
+
+            // Act
+            _mounted.Root.Reconciler.Context.BackdropBindings[Child].Layer.ChangeTo(BackdropSpec.None);
+            Frames(1, 20);
+
+            // Assert
+            Assert.That(version(), Is.Not.EqualTo(before));
+        }
     }
 }
