@@ -183,24 +183,34 @@ namespace Velvet.Tests
 
         // GREEN_ON_BASE(characterization): the base stops at the transition's reader, and the Suspense behind it is as it
         // was. GeneralPathReconciler.KeepShowingTheFallback without KeepSkipped reddens it.
-        [TestCase("A", "W")]
-        [TestCase("W", "A")]
-        public void Given_ATransitionGivenUpBesideASuspenseHandedBackOnItsFallback_When_BothReadsSettle_Then_BothShowTheirChildren(
-            string first, string last)
+        [TestCase("A", "W", "A7|waiting")]
+        [TestCase("W", "A", "A0|W7")]
+        public void Given_ATransitionGivenUpBesideASuspenseHandedBackOnItsFallback_When_TheReadsSettleInTurn_Then_EachShowsWithItsRead(
+            string first, string last, string between)
         {
             // Arrange
             using var mounted = Mount(HostBesideAWaitingSuspense);
             _log.Transition("Host").Invoke(() => _log.Setter<int>("Key").Invoke(1));
-            Flush(mounted);
-            s_sources[first].TrySetResult(7);
-            Flush(mounted);
+            Drain(mounted);
 
             // Act
+            s_sources[first].TrySetResult(7);
+            Drain(mounted);
+            var shown = _root.DisplayedLabelTexts("|");
             s_sources[last].TrySetResult(7);
-            Flush(mounted);
+            Drain(mounted);
 
             // Assert
-            Assert.That(_root.DisplayedLabelTexts("|"), Is.EqualTo("A7|W7"));
+            Assert.That(shown + " " + _root.DisplayedLabelTexts("|"), Is.EqualTo(between + " A7|W7"));
+        }
+
+        // The scheduler's own drains, which retry a read a transition was rendered ahead of.
+        private static void Drain(MountedTree mounted)
+        {
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+            mounted.FlushEffectsForTest();
         }
     }
 }
