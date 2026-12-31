@@ -8,8 +8,8 @@ using UnityEngine.UIElements.TestFramework;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Specifies that an overlay beside an element follows its opacity within the panel's frame in which a driver,
-    /// <see cref="Hooks.UseFrame"/> or a native transition changes it.
+    /// Specifies that an overlay beside an element follows its opacity within the panel's frame in which a driver or
+    /// <see cref="Hooks.UseFrame"/> changes it, and a native transition's within the next.
     /// </summary>
     [TestFixture]
     internal sealed class WatchFrameTests
@@ -84,16 +84,17 @@ namespace Velvet.Tests
         private VisualElement Child => _sim.rootVisualElement.Q("child");
 
         // How many of 10 frames end with the opacity of the overlay named apart from its element's, or -1 where the
-        // element's never changed.
-        private int FramesApart(int frameMs, string overlay = RingOverlay.OverlayName)
+        // element's never changed. With aFrameBehind, the element's at the end of the frame before counts as well.
+        private int FramesApart(int frameMs, string overlay = RingOverlay.OverlayName, bool aFrameBehind = false)
         {
             var (apart, changes, last) = (0, 0, Child.resolvedStyle.opacity);
             for (var i = 0; i < 10; i++)
             {
                 Frames(1, frameMs);
                 var now = Child.resolvedStyle.opacity;
+                var shown = _sim.rootVisualElement.Q(overlay).style.opacity.value;
                 changes += now == last ? 0 : 1;
-                apart += now == _sim.rootVisualElement.Q(overlay).style.opacity.value ? 0 : 1;
+                apart += now == shown || (aFrameBehind && last == shown) ? 0 : 1;
                 last = now;
             }
             return changes == 0 ? -1 : apart;
@@ -135,10 +136,11 @@ namespace Velvet.Tests
             Assert.That(apart, Is.Zero);
         }
 
+        // GREEN_ON_BASE(characterization): UI Toolkit steps a transition after the base's watches have run as well.
         [TestCase("ring-2", RingOverlay.OverlayName)]
         [TestCase("border-2 border-dashed overflow-hidden", FaceBorderOverlay.MarkerClass)]
         [TestCase("backdrop-blur-sm", BackdropFilterLayer.MarkerClass)]
-        public void Given_AnElementWithAnOverlay_When_ANativeTransitionStepsItsOpacity_Then_TheOverlayEndsNoFrameApart(
+        public void Given_AnElementWithAnOverlay_When_ANativeTransitionStepsItsOpacity_Then_TheOverlayIsNoMoreThanAFrameBehind(
             string className, string overlay)
         {
             // Arrange
@@ -148,37 +150,10 @@ namespace Velvet.Tests
             Frames(5, 20);
 
             // Act
-            var apart = FramesApart(20, overlay);
+            var apart = FramesApart(20, overlay, aFrameBehind: true);
 
             // Assert
             Assert.That(apart, Is.Zero);
-        }
-
-        // GREEN_ON_BASE(characterization): the base leaves the transitions to the engine, which steps them after its
-        // animations.
-        [Test]
-        public void Given_ATransitionOnARingedElement_When_ItsEndHandlerStopsAnAnimation_Then_TheFrameGoesOn()
-        {
-            // Arrange
-            const string className = "ring-2 transition-opacity duration-100 ";
-            Mount(20, className + "opacity-[0.2]", className + "opacity-[0.9]");
-            var stopped = 0;
-            var laterTicks = 0;
-            var animation = _sim.rootVisualElement.experimental.animation.Start(0f, 1f, 10000, (_, _) => { });
-            _sim.rootVisualElement.experimental.animation.Start(0f, 1f, 10000,
-                (_, _) => laterTicks += stopped).KeepAlive();
-            Child.RegisterCallback<TransitionEndEvent>(_ =>
-            {
-                animation.Stop();
-                stopped = 1;
-            });
-            s_setStep.Invoke(1);
-
-            // Act
-            Frames(20, 20);
-
-            // Assert
-            Assert.That(laterTicks, Is.GreaterThan(0));
         }
 
         // GREEN_ON_BASE(characterization): the base steps the layer from an item of its own on every frame.

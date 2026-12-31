@@ -6,5 +6,4 @@
 
 ### Fixed
 
-- A ring, a backdrop filter and the dashed border of an element that clips its content no longer trail the element's
-  opacity by a frame while a transition or an `animate-pulse` changes it.
+- A ring added to an element whose `animate-pulse` already runs no longer trails the element's opacity by a frame.
