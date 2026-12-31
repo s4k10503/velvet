@@ -481,13 +481,15 @@ namespace Velvet.Tests
         }
 
         // Read by name, so a tree without the set reads -1 rather than failing to build.
-        private static int PendingWalkAnchors(MountedTree mounted)
+        private static int PendingWalkAnchors(ReconcilerContext context)
         {
-            var context = mounted.Root.Reconciler!.Context;
-            var anchors = typeof(ReconcilerContext).GetProperty("PointerEventsAnchors")?.GetValue(context);
+            var anchors = context.StatePropertiesForTest().Where(static state => state.Property.Name == "PointerEventsAnchors")
+                .Select(static state => state.Property.GetValue(state.Owner)).FirstOrDefault();
             return anchors?.GetType().GetProperty("Count")?.GetValue(anchors) as int? ?? -1;
         }
 
+        // GREEN_ON_BASE(refactor): the base empties the same set, which it holds on its context. PointerEventsScope.WalkAll
+        // without its Clear reddens it.
         [Test]
         public void Given_APortalIntoAnotherTreesNoneScope_When_ThePassThatMountsItEnds_Then_TheContentIsHeldAndNoElementIsLeftToWalkAgain()
         {
@@ -503,7 +505,7 @@ namespace Velvet.Tests
             using var portalling = V.Mount(new VisualElement(), V.Component(PortalOpener, key: "opener"));
 
             // Assert
-            Assert.That((s_layer.Q<VisualElement>("portalled-first")?.pickingMode, PendingWalkAnchors(portalling)),
+            Assert.That((s_layer.Q<VisualElement>("portalled-first")?.pickingMode, PendingWalkAnchors(portalling.Root.Reconciler!.Context)),
                 Is.EqualTo(((PickingMode?)PickingMode.Ignore, 0)));
         }
 

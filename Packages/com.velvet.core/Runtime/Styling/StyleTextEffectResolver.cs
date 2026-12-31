@@ -19,7 +19,7 @@ namespace Velvet
     // remarks on TextEffect). So every axis cascades by walking ancestors (StyleTextEffectClass holds the
     // pure parse + string ops; this owns the reconciler-side cascade and the per-element side-tables).
     //
-    // Four per-element side-tables are pure (on ReconcilerContext): TextEffects = an element's OWN parsed
+    // Four per-element side-tables are pure (on ReconcilerContext, and TextEffects on StylingState): TextEffects = an element's OWN parsed
     // effect (each axis nullable so an explicit reset — normal-case / no-underline / an explicit
     // whitespace-* class — is distinct from "inherit"; Leading is nullable the same way, its reset being
     // leading-[normal], see LeadingUnit); TextRawText = the
@@ -95,7 +95,7 @@ namespace Velvet
     internal static class StyleTextEffectResolver
     {
         // The context an element's own effect was recorded in, for LineHeightOf, whose caller holds none.
-        // ctx.TextEffects stays the record: an element whose context no longer holds it reads as having no effect,
+        // ctx.Host.Styling.TextEffects stays the record: an element whose context no longer holds it reads as having no effect,
         // so the pool's side-table sweep needs no step here.
         private static readonly ConditionalWeakTable<VisualElement, ReconcilerContext> s_effectContexts = new();
 
@@ -110,7 +110,7 @@ namespace Velvet
         {
             for (var e = element; e != null; e = e.hierarchy.parent)
             {
-                if (s_effectContexts.TryGetValue(e, out var ctx) && ctx.TextEffects.TryGetValue(e, out var eff)
+                if (s_effectContexts.TryGetValue(e, out var ctx) && ctx.Host.Styling.TextEffects.TryGetValue(e, out var eff)
                     && eff.Leading is { } leading)
                 {
                     return leading.Unit switch
@@ -220,17 +220,17 @@ namespace Velvet
         {
             using var themeScope = StyleThemeTokens.Use(ctx, element);
             FollowThemedLineHeight(ctx, element, classNames);
-            ctx.TextEffects.TryGetValue(element, out var previous);
+            ctx.Host.Styling.TextEffects.TryGetValue(element, out var previous);
             var own = StyleTextEffectClass.Parse(classNames);
             LeadingLengthProbe.Sync(ctx, element, own.Leading);
             if (own.IsEmpty)
             {
-                ctx.TextEffects.Remove(element);
+                ctx.Host.Styling.TextEffects.Remove(element);
                 s_effectContexts.Remove(element);
             }
             else
             {
-                ctx.TextEffects[element] = own;
+                ctx.Host.Styling.TextEffects[element] = own;
                 s_effectContexts.AddOrUpdate(element, ctx);
             }
 
@@ -554,7 +554,7 @@ namespace Velvet
             NumericSpacing? numeric = null;
             for (var e = element; e != null; e = e.hierarchy.parent)
             {
-                if (!ctx.TextEffects.TryGetValue(e, out var eff))
+                if (!ctx.Host.Styling.TextEffects.TryGetValue(e, out var eff))
                 {
                     continue;
                 }
