@@ -291,9 +291,10 @@ namespace Velvet.Tests
             Assert.That(typeof(VelvetPreviewPanel).GetProperty("IsAlive", Private | BindingFlags.Public)?.GetValue(panel), Is.EqualTo(false));
         }
 
-        // GREEN_ON_BASE(characterization): the base already lets go of the panel when the window closes.
-        [Test]
-        public void Given_AShownPanel_When_TheWindowCloses_Then_TheWindowHoldsNoPanel()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("_panel", TestName = "Given_AShownPanel_When_TheWindowCloses_Then_TheWindowHoldsNoPanel")]
+        [TestCase("_host", TestName = "Given_AShownPanel_When_TheWindowCloses_Then_TheWindowHoldsNoHost")]
+        public void Given_AShownPanel_When_TheWindowCloses_Then_TheWindowLetsGoOfIt(string field)
         {
             // Arrange
             var window = _window;
@@ -302,21 +303,7 @@ namespace Velvet.Tests
             CloseWindow();
 
             // Assert
-            Assert.That(typeof(VelvetPreviewWindow).GetField("_panel", Private)?.GetValue(window), Is.Null);
-        }
-
-        // GREEN_ON_BASE(characterization): the base already lets go of the panel's host when the window closes.
-        [Test]
-        public void Given_AShownPanel_When_TheWindowCloses_Then_TheWindowHoldsNoHost()
-        {
-            // Arrange
-            var window = _window;
-
-            // Act
-            CloseWindow();
-
-            // Assert
-            Assert.That(typeof(VelvetPreviewWindow).GetField("_host", Private)?.GetValue(window), Is.Null);
+            Assert.That(typeof(VelvetPreviewWindow).GetField(field, Private)?.GetValue(window), Is.Null);
         }
 
         // GREEN_ON_BASE(characterization): the base already disposes the panel a new choice of settings replaces.

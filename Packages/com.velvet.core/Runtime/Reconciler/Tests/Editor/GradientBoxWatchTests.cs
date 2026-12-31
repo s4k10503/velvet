@@ -92,27 +92,16 @@ namespace Velvet.Tests
             Assert.That(BindingOf(scope).OnGeometryChanged, Is.Null);
         }
 
-        [Test]
-        public void Given_AGradientToACorner_When_Mounted_Then_NothingWatchesItsBox()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("bg-gradient-to-tr from-[#000000] to-[#ffffff]", TestName = "Given_AGradientToACorner_When_Mounted_Then_NothingWatchesItsBox")]
+        [TestCase("bg-radial from-[#000000] to-[#ffffff]", TestName = "Given_ARadialGradient_When_Mounted_Then_NothingWatchesItsBox")]
+        public void Given_AGradientWhoseBoxChangesNothing_When_Mounted_Then_NothingWatchesItsBox(string classes)
         {
             // Arrange
             using var scope = new ReconcilerScope();
 
             // Act
-            Mount(scope, new VNode[] { V.Div(className: "bg-gradient-to-tr from-[#000000] to-[#ffffff]") });
-
-            // Assert
-            Assert.That(BindingOf(scope).OnGeometryChanged, Is.Null);
-        }
-
-        [Test]
-        public void Given_ARadialGradient_When_Mounted_Then_NothingWatchesItsBox()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-
-            // Act
-            Mount(scope, new VNode[] { V.Div(className: "bg-radial from-[#000000] to-[#ffffff]") });
+            Mount(scope, new VNode[] { V.Div(className: classes) });
 
             // Assert
             Assert.That(BindingOf(scope).OnGeometryChanged, Is.Null);
@@ -369,43 +358,24 @@ namespace Velvet.Tests
             return (scale.x, scale.y);
         }
 
-        [Test]
-        public void Given_AGradientPannedAlongX_When_Mounted_Then_ItIsLaidOutOverTwiceTheWidth()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("bg-linear-60", " animate-gradient", 2f, 1f,
+            TestName = "Given_AGradientPannedAlongX_When_Mounted_Then_ItIsLaidOutOverTwiceTheWidth")]
+        [TestCase("bg-linear-30", " animate-gradient", 1f, 2f,
+            TestName = "Given_AGradientPannedAlongY_When_Mounted_Then_ItIsLaidOutOverTwiceTheHeight")]
+        [TestCase("bg-linear-60", " animate-shimmer", 1f, 1f,
+            TestName = "Given_AShimmerOverAGradient_When_Mounted_Then_ItIsLaidOutOverTheElementsBox")]
+        public void Given_AnAnimatedGradient_When_Mounted_Then_ItIsLaidOutOverTheBoxItsAnimationNeeds(
+            string gradient, string animation, float x, float y)
         {
             // Arrange
             using var scope = new ReconcilerScope();
 
             // Act
-            Mount(scope, new VNode[] { V.Div(className: "bg-linear-60" + Stops + " animate-gradient") });
+            Mount(scope, new VNode[] { V.Div(className: gradient + Stops + animation) });
 
             // Assert
-            Assert.That(ScaleOf(scope, 0), Is.EqualTo((2f, 1f)));
-        }
-
-        [Test]
-        public void Given_AGradientPannedAlongY_When_Mounted_Then_ItIsLaidOutOverTwiceTheHeight()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-
-            // Act
-            Mount(scope, new VNode[] { V.Div(className: "bg-linear-30" + Stops + " animate-gradient") });
-
-            // Assert
-            Assert.That(ScaleOf(scope, 0), Is.EqualTo((1f, 2f)));
-        }
-
-        [Test]
-        public void Given_AShimmerOverAGradient_When_Mounted_Then_ItIsLaidOutOverTheElementsBox()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-
-            // Act
-            Mount(scope, new VNode[] { V.Div(className: "bg-linear-60" + Stops + " animate-shimmer") });
-
-            // Assert
-            Assert.That(ScaleOf(scope, 0), Is.EqualTo((1f, 1f)));
+            Assert.That(ScaleOf(scope, 0), Is.EqualTo((x, y)));
         }
 
         [Test]
@@ -545,18 +515,21 @@ namespace Velvet.Tests
             Assert.That((BackgroundOf(scope.Root[0]).width, BackgroundOf(scope.Root[0]).height), Is.EqualTo((1024, 1)));
         }
 
-        [Test]
-        public void Given_AHardEdgeAlongAnAxis_When_ItsBoxIsVeryLong_Then_TheRowStopsAtTheCap()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(5000f, 2048, TestName = "Given_AHardEdgeAlongAnAxis_When_ItsBoxIsVeryLong_Then_TheRowStopsAtTheCap")]
+        [TestCase(100f, 128, TestName = "Given_AHardEdgeInASmallBox_When_Laid_Out_Then_TheDefaultTextureIsEnough")]
+        public void Given_AHardEdgeAlongAnAxis_When_LaidOut_Then_TheRowIsBetweenTheDefaultAndTheCap(
+            float boxWidth, int expected)
         {
             // Arrange
             using var scope = new ReconcilerScope();
             Mount(scope, new VNode[] { V.Div(className: HardEdge) });
 
             // Act
-            LayOut(scope.Root[0], 5000f, 100f);
+            LayOut(scope.Root[0], boxWidth, 100f);
 
             // Assert
-            Assert.That(BackgroundOf(scope.Root[0]).width, Is.EqualTo(2048));
+            Assert.That(BackgroundOf(scope.Root[0]).width, Is.EqualTo(expected));
         }
 
         [Test]
@@ -585,20 +558,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That((BackgroundOf(scope.Root[0]).width, BackgroundOf(scope.Root[0]).height), Is.EqualTo((512, 512)));
-        }
-
-        [Test]
-        public void Given_AHardEdgeInASmallBox_When_Laid_Out_Then_TheDefaultTextureIsEnough()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-            Mount(scope, new VNode[] { V.Div(className: HardEdge) });
-
-            // Act
-            LayOut(scope.Root[0], 100f, 100f);
-
-            // Assert
-            Assert.That(BackgroundOf(scope.Root[0]).width, Is.EqualTo(128));
         }
     }
 }
