@@ -383,7 +383,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base unregisters the bindings of a child a Portal held inside the removed row.
-        // Drop `&& !_ctx.PortalState.Stored.HasTargetBelow(element.AsInstance())` from IsDiscardedAfterCleanup and the row counts as
+        // Drop `&& !_ctx.PortalState.HasTargetBelow(element.AsInstance())` from IsDiscardedAfterCleanup and the row counts as
         // discarded, which leaves the child's callbacks registered.
         [Test]
         public void Given_APortalWhoseTargetIsInsideTheRemovedRow_When_TheRowIsCleared_Then_TheBindingOfAChildItHeldIsUnregistered()
