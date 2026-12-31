@@ -267,6 +267,19 @@ offset reaches their end. A property's `StylePropertyTransition.DelaySec` overri
 delay for that property. Additional orchestration delay combines with the configured delay: a
 negative total starts partway through the animation; a positive total postpones its start.
 
+## Inside a `V.Activity`
+
+As in Framer Motion inside React's `<Activity>`:
+
+- A Motion mounted while the Activity is hidden plays its enter when it is shown.
+- A play under way when the Activity hides stops there, and its `onEnterComplete` does not run.
+- At each show, a Motion that names its own `animate` enters again from its `initial`, to the pose its label names by
+  then. One that takes its labels from a Motion above goes on from what it showed instead.
+- An exit under way when the Activity hides completes there, with its `onExitComplete`.
+
+A child removed from an `AnimatePresence` while hidden plays no exit and leaves with that render. Framer keeps it, and it
+enters again at the show and stays.
+
 ## Orchestration (`staggerChildren` / `delayChildren` / `when`)
 
 A parent Motion whose transition declares orchestration knobs staggers its **inheriting**

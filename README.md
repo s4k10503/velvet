@@ -190,7 +190,7 @@ with state-history time travel. See [preview-tooling.md](Packages/com.velvet.cor
 ## JSX → V.\*
 
 See [react-migration.md §2](Packages/com.velvet.core/Documentation~/react-migration.md#2-dsl-mapping--jsx--v) for the complete mapping
-(`Fragment`, `Provider`, `Suspense`, `ErrorBoundary`, and more):
+(`Fragment`, `Provider`, `Suspense`, `Activity`, `ErrorBoundary`, and more):
 
 | React (JSX) | Velvet |
 |-------------|--------|
