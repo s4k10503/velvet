@@ -701,6 +701,9 @@ namespace Velvet
         internal FiberLaneSet RetryLanes;
         internal FiberLaneSet RetryBodyLanes;
 
+        // ReconcilerContext.CountSuspenseWork as the children of the Suspenses this fiber renders were last asked for.
+        internal int SuspenseAskedAt { get; set; }
+
         // How the render a retry asks for takes a suspend.
         internal SuspendedPrimary RetriedPrimary { get; set; }
 
