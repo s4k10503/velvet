@@ -308,8 +308,11 @@ namespace Velvet
             "UnityEngine.UIElements.IStylePropertyAnimationSystem");
 
         // PanelTicker's step of a panel's transitions.
-        internal static readonly EngineMember AnimationSystemUpdate = Method(UIElements,
-            "UnityEngine.UIElements.IStylePropertyAnimationSystem", "Update", "System.Void", "System.Double");
+        internal static readonly EngineMember AnimationSystemAllValues = Field(UIElements, AnimationSystemType,
+            "m_AllValues", "System.Collections.Generic.List`1[" + AnimationSystemType + "+Values]");
+
+        internal static readonly EngineMember AnimationValuesUpdate = Method(UIElements,
+            AnimationSystemType + "+Values", "Update", "System.Void", "System.Double");
 
         internal static readonly EngineMember PanelClockSeconds = Method(UIElements,
             "UnityEngine.UIElements.BaseVisualElementPanel", "TimeSinceStartupSeconds", "System.Double");

@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using UnityEngine.UIElements;
@@ -24,8 +25,11 @@ namespace Velvet
         // Null where the panel's version cannot be read, and then every poll runs at its interval.
         private readonly Func<uint>? _version;
 
-        // Steps the panel's native transitions to its clock, or null where the engine's members do not resolve.
-        private readonly Action? _stepTransitions;
+        // The panel's native transitions, one entry for each type of value, with the step of each. Null where the engine's
+        // members do not resolve.
+        private readonly IList? _transitions;
+        private readonly List<Action<double>?> _transitionSteps = new();
+        private readonly Func<double>? _clock;
 
         // A panel laid over another takes that panel's scale, whose change does not move this one's version.
         private uint _scaleMoves;
@@ -42,11 +46,10 @@ namespace Velvet
             var version = EngineMember.PanelVersion.ResolveGetterOn<Func<uint>>(panel);
             _version = version == null ? null : () => version() + _scaleMoves;
             _scale = _root.scaledPixelsPerPoint;
-            var clock = EngineMember.PanelClockSeconds.ResolveMethodOn<Func<double>>(panel);
+            _clock = EngineMember.PanelClockSeconds.ResolveMethodOn<Func<double>>(panel);
             var transitions = EngineMember.PanelStyleAnimationSystem.ResolveGetterOn<Func<object>>(panel)?.Invoke();
-            var step = transitions == null ? null
-                : EngineMember.AnimationSystemUpdate.ResolveMethodOn<Action<double>>(transitions);
-            _stepTransitions = clock == null || step == null ? null : () => step(clock());
+            _transitions = transitions == null ? null
+                : EngineMember.AnimationSystemAllValues.ResolveField()?.GetValue(transitions) as IList;
         }
 
         internal sealed class Poll
@@ -147,7 +150,26 @@ namespace Velvet
             // UI Toolkit steps the transitions after its animations, so the polls would read their values a frame late.
             // Not from the animation: this sends transition events, and a handler that stops an animation there makes the
             // engine's loop over them throw.
-            _stepTransitions?.Invoke();
+            StepTransitions();
+        }
+
+        // Entry by entry rather than through the animation system's own Update, which also moves the time a transition
+        // started later in this pass begins at: a play and the drivers beside it count on that being the last frame's.
+        private void StepTransitions()
+        {
+            if (_transitions == null || _clock == null)
+            {
+                return;
+            }
+            var now = _clock();
+            for (var i = 0; i < _transitions.Count; i++)
+            {
+                if (i == _transitionSteps.Count)
+                {
+                    _transitionSteps.Add(EngineMember.AnimationValuesUpdate.ResolveMethodOn<Action<double>>(_transitions[i]));
+                }
+                _transitionSteps[i]?.Invoke(now);
+            }
         }
 
         private void RunWaiting()
