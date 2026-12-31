@@ -3095,6 +3095,36 @@ namespace Velvet.Tests
             Assert.That(before + " then " + Second.resolvedStyle.width, Is.EqualTo("20 then 120"));
         }
 
+        private static StyleTransitionConfig Passing(TransitionType type, TransitionRepeatType repeats, float repeat)
+            => new() { Type = type, DurationSec = 0f, Repeat = repeat, RepeatType = repeats, RepeatDelaySec = 0.5f };
+
+        // As in motion.dev, whose pass of no duration shows its target, a mirrored one the start.
+        [Test]
+        public void Given_APlayOfNoDurationThatWaitsBetweenPasses_When_ItsPassesRun_Then_EachLandsAsItStarts(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type,
+            [Values("Loop|3|1 1", "Reverse|3|1 1", "Reverse|4|1 1", "Mirror|3|0 1")] string passes)
+        {
+            // Arrange
+            var parts = passes.Split('|');
+            var repeats = Enum.Parse<TransitionRepeatType>(parts[0]);
+            (s_staggerSec, s_poses) = (0f, Poses("", "opacity-0", "opacity-100", Passing(type, repeats, float.Parse(parts[1]))));
+            MountAtRest(Toggler);
+            var element = Second;
+            Remove();
+            Frame(FrameMs);
+
+            // Act
+            Frame(700);
+            var second = Reached(element);
+            Frame(400);
+
+            // Assert
+            Assert.That(second + " " + Reached(element), Is.EqualTo(parts[2]));
+        }
+
+        private static string Reached(VisualElement element)
+            => element.panel == null ? "unmounted" : element.resolvedStyle.opacity.ToString("0.#");
+
         // The child, ms into an exit from a pose of rest to one that names gone and its opacity.
         private VisualElement Leaving(TransitionType type, string rest, string gone, long ms)
         {

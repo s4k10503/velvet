@@ -398,6 +398,7 @@ new StyleTransitionConfig
   waiting for a frame, and of one with a delay once that delay has run. It repeats nothing. A `RepeatDelaySec` above 0 keeps it a spring, as Framer's
   does. A `Tween` or a `Bezier` with a `DurationSec` of 0, `StyleTransitionConfig.None` among them, holds the pose it
   starts from through the same delays and then lands, on every play: an enter, a label change, an exit and a `layoutId` move.
+  With a `Repeat` and a `RepeatDelaySec` above 0 it plays its passes too, each landing as it starts.
   A `PropertyOverrides` entry of no duration waits the delay it names. Outside these two cases a spring's play ends when its slowest channel's spring has run the
   duration Framer measures for it (see *Repeating a play*), so a frame that arrives late moves the
   spring as far as the time it covers.
