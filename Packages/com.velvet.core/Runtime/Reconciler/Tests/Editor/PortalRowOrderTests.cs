@@ -55,7 +55,7 @@ namespace Velvet.Tests
                     'r' => V.Div(name: key, key: key, children: children),
                     'p' => V.Portal(s_target!, key: key, children: children),
                     'f' => V.Fragment(key: key, children: children),
-                    's' => V.Suspense(fallback: null, children: children, key: key),
+                    's' => V.Suspense(fallback: V.Fragment(children: System.Array.Empty<VNode>()), children: children, key: key),
                     'x' => V.Component(Suspends, key: key),
                     _ => V.Component(RendersItsChildren, children, key: key),
                 });
