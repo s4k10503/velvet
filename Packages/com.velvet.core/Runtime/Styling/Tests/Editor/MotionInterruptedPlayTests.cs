@@ -2750,8 +2750,9 @@ namespace Velvet.Tests
             var type = mover == Mover.RepeatingTween ? TransitionType.Tween : Enum.Parse<TransitionType>(mover.ToString());
             return new StyleTransitionConfig
             {
-                Type = type, DurationSec = 1f, DelaySec = 0.5f, Bounce = 0f, Easing = EasingMode.Linear, BezierX1 = 0f,
-                BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f, Repeat = mover == Mover.RepeatingTween ? 1f : 0f, PropertyOverrides = overrides.Length > 0 ? overrides : null,
+                Type = type, DurationSec = 1f, Bounce = 0f, Easing = EasingMode.Linear, BezierX1 = 0f, BezierY1 = 0f,
+                BezierX2 = 1f, BezierY2 = 1f, Repeat = mover == Mover.RepeatingTween ? 1f : 0f,
+                PropertyOverrides = overrides.Length > 0 ? overrides : null,
             };
         }
 
@@ -2828,7 +2829,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_APlayThatIsTakingTheChildAway_When_AnExitThatLeavesTheBoxAloneWaits_Then_TheChildIsStillShown(
+        public void Given_APlayThatIsTakingTheChildAway_When_AnExitThatLeavesTheBoxAloneInterruptsIt_Then_TheChildGoesWhenThatPlayWouldHaveEnded(
             [Values] Mover mover, [Values("hidden", "invisible")] string by)
         {
             // Arrange
@@ -2839,9 +2840,11 @@ namespace Velvet.Tests
             // Act
             Remove();
             Frame(200);
+            var before = Seen(element);
+            Frame(mover == Mover.RepeatingTween ? 1600 : 600);
 
             // Assert
-            Assert.That(Seen(element), Is.EqualTo("shown"));
+            Assert.That(before + ", " + (element.panel == null ? "removed" : Seen(element)), Is.EqualTo("shown, gone"));
         }
 
         [Test]

@@ -15,20 +15,29 @@ namespace Velvet
         internal static bool Keeps(ArbitraryProperty property)
             => property is ArbitraryProperty.Display or ArbitraryProperty.Visibility;
 
+        // What of an element is to be seen: that it has a box, that it is visible.
+        internal readonly record struct Seen(bool Box, bool Visible)
+        {
+            internal bool Of(ArbitraryProperty property) => property == ArbitraryProperty.Display ? Box : Visible;
+        }
+
+        // Read ahead of what ends the play that keeps element shown, whose inline value it drops.
+        internal static Seen On(VisualElement element)
+            => new(Shows(element, ArbitraryProperty.Display), Shows(element, ArbitraryProperty.Visibility));
+
+        internal static Seen Under(VisualElement element, string[] classes)
+            => new(!Hides(element, classes, ArbitraryProperty.Display), !Hides(element, classes, ArbitraryProperty.Visibility));
+
         // drives: whether a play of the element keeps the property already, whose inline value is no one else's then.
-        // startsAs: the classes the play starts from, null for what the element shows.
-        internal static void Plan(VisualElement element, string[] toClasses, Func<ArbitraryProperty, bool> drives,
-            ref MotionSpringClassParser.SpringPlan plan, string[]? startsAs = null)
+        internal static void Plan(VisualElement element, string[] toClasses, Seen seen, Func<ArbitraryProperty, bool> drives,
+            ref MotionSpringClassParser.SpringPlan plan)
         {
             Add(ArbitraryProperty.Display, ref plan);
             Add(ArbitraryProperty.Visibility, ref plan);
 
-            bool StartsShown(ArbitraryProperty property)
-                => startsAs == null ? Shows(element, property) : !Hides(element, startsAs, property);
-
             void Add(ArbitraryProperty property, ref MotionSpringClassParser.SpringPlan to)
             {
-                if (Hides(element, toClasses, property) && StartsShown(property)
+                if (Hides(element, toClasses, property) && seen.Of(property)
                     && (IsFree(element, property) || drives(property)))
                 {
                     (to.Lengths ??= new List<MotionSpringClassParser.LengthChannelPlan>())
@@ -40,13 +49,13 @@ namespace Velvet
         internal static bool TakesBoxAway(VisualElement element, string[] toClasses)
             => Hides(element, toClasses, ArbitraryProperty.Display);
 
-        // Shows element over classes that take it away, and says whether it did.
-        internal static bool Keep(VisualElement element, string[] classes)
+        // Has what was seen of element stay so over classes that take it away, and says whether it did.
+        internal static bool Keep(VisualElement element, string[] classes, Seen seen)
         {
             var kept = false;
             foreach (var property in s_properties)
             {
-                if (!Hides(element, classes, property) || !Shows(element, property) || !IsFree(element, property)) continue;
+                if (!Hides(element, classes, property) || !seen.Of(property) || !IsFree(element, property)) continue;
                 Write(element, property, 0f);
                 kept = true;
             }

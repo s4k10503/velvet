@@ -57,6 +57,8 @@ namespace Velvet
             internal bool FromShown { get; init; }
             // DrawnByExit's reading, for an enter replayed over a cancelled exit, or ReadExitStart's, for an exit.
             internal MotionDrawnValues? Shown { get; init; }
+            // What was to be seen of the element as the play started, or as the enter it replaces was stopped.
+            internal MotionShownToEnd.Seen Seen { get; init; }
             // The enter that had not finished an exit stands in for: Shown is part way there rather than where the
             // element rests.
             internal InterruptedEnter? Replaced { get; init; }
@@ -82,6 +84,7 @@ namespace Velvet
             // The from-classes one stopped ahead of its swap was showing, null after the swap.
             internal string[]? FromClasses { get; init; }
             internal string[]? RestingClasses { get; init; }
+            internal MotionShownToEnd.Seen Seen { get; init; }
             // What the element showed as it was stopped, ahead of the inline values the reconciler lands for it then
             // (FiberNodePatcher.LandInlineHold).
             internal MotionDrawnValues? Shown { get; init; }
@@ -312,6 +315,8 @@ namespace Velvet
                 OrchestrationSec = additionalDelaySec,
                 WaitSec = waitSec,
                 IsExit = false,
+                Seen = element.panel != null ? MotionShownToEnd.On(element)
+                    : MotionShownToEnd.Under(element, fromClasses ?? Array.Empty<string>()),
                 Playback = playback,
                 Repeat = repeat,
                 PropertyOverrides = propertyOverrides,
@@ -749,8 +754,9 @@ namespace Velvet
             PutTimingBack(pending);
             using (new StyleSwapBatch(element, Context))
             {
+                var seen = MotionShownToEnd.On(element);
                 LetGoOfValues(element, pending);
-                KeepShownBeside(element, toClasses, pending.Spec!.Value);
+                KeepShownBeside(element, toClasses, seen, pending.Spec!.Value);
                 TakeOff(element, pending.FromClasses, toClasses);
                 StyleAnimationClassUtils.AddClasses(element, toClasses, StyleLayerPriority.Animation, Context,
                     realiseInline: !variantMode);
@@ -840,6 +846,7 @@ namespace Velvet
                 // Read for what a driver moves: UI Toolkit's transition goes on from what the element shows.
                 Shown = startsFrom,
                 Replaced = replaced,
+                Seen = replaced?.Seen ?? MotionShownToEnd.On(element),
                 AppliedAhead = fromClasses,
                 LandInline = landInline,
             };
@@ -1800,15 +1807,15 @@ namespace Velvet
         private static void KeepShownInTheWait(in VariantPlay play, PendingAnimation pending)
         {
             if (!play.FromShown && !play.ReplacesEnter) return;
-            if (pending.ShowsFromClasses) pending.KeptShown = MotionShownToEnd.Keep(play.Element, pending.FromClasses!);
+            if (pending.ShowsFromClasses) pending.KeptShown = MotionShownToEnd.Keep(play.Element, pending.FromClasses!, play.Seen);
         }
 
         // UI Toolkit transitions no `display`, so a driver moves it under the transitions a swap to toClasses starts. An
         // exit's is among what DriveBeside draws.
-        private void KeepShownBeside(VisualElement element, string[] toClasses, in TweenSpec spec)
+        private void KeepShownBeside(VisualElement element, string[] toClasses, MotionShownToEnd.Seen seen, in TweenSpec spec)
         {
             var plan = new MotionSpringClassParser.SpringPlan();
-            MotionShownToEnd.Plan(element, toClasses, slot => DrivenByRunningPlay(element, slot), ref plan);
+            MotionShownToEnd.Plan(element, toClasses, seen, slot => DrivenByRunningPlay(element, slot), ref plan);
             plan = MotionSpringClassParser.Keeping(plan, StyleArbitraryLonghands.Of(ArbitraryProperty.Display));
             if (plan.IsEmpty)
             {
@@ -1971,7 +1978,7 @@ namespace Velvet
             var drawnFrom = DrawnFrom(in play, fromClasses);
             var paint = Context?.PaintLeases?.Open(element, drawnFrom, toClasses, isExit);
             var plan = waits ? WaitingPlan(paint)
-                : WithoutRunning(in play, moved, Plan(element, drawnFrom, toClasses, slots, paint));
+                : WithoutRunning(in play, moved, Plan(element, drawnFrom, toClasses, slots, paint, play.Seen));
             var (repeat, perValueDefaults) = (play.Repeat, play.PerValueDefaults);
             var (overrides, orchestrationSec) = (play.PropertyOverrides, play.OrchestrationSec);
             // An invalid configuration (see ValidateSpringParameters) degrades exactly like an empty plan
@@ -2148,14 +2155,13 @@ namespace Velvet
             => slots.AwaitsStyles || slots.AwaitsLayout || continued?.PlanStart != null;
 
         // The plan of a play on element, off whose inline translate an axis the pair does not name takes the value it rests
-        // at, as a base translate-y-8 gives beside a pose pair that only touches translate-x. startsAs: the classes the
-        // element starts with where it does not show them, as under a pose that has landed ahead of its first style pass.
+        // at, as a base translate-y-8 gives beside a pose pair that only touches translate-x.
         private MotionSpringClassParser.SpringPlan Plan(VisualElement element, string[] fromClasses, string[] toClasses,
-            MotionSlotContext slots, IMotionPaintLease? paint, string[]? startsAs = null)
+            MotionSlotContext slots, IMotionPaintLease? paint, MotionShownToEnd.Seen seen)
         {
             var plan = MotionSpringClassParser.ResolveResting(fromClasses, toClasses, element.style.translate.value, slots);
             plan = StartFromHeld(element, plan, fromClasses, toClasses);
-            MotionShownToEnd.Plan(element, toClasses, slot => DrivenByRunningPlay(element, slot), ref plan, startsAs);
+            MotionShownToEnd.Plan(element, toClasses, seen, slot => DrivenByRunningPlay(element, slot), ref plan);
             plan.Paint = paint;
             return plan;
         }
@@ -2169,7 +2175,7 @@ namespace Velvet
             var own = resting();
             var styled = MotionSlotContext.ReadLanded(element, fromClasses, toClasses, Context, own);
             (styled.ForExit, styled.RestingSkew) = (slots.ForExit, slots.RestingSkew);
-            return Plan(element, fromClasses, toClasses, styled, paint, fromClasses.Concat(own).ToArray());
+            return Plan(element, fromClasses, toClasses, styled, paint, MotionShownToEnd.Under(element, fromClasses.Concat(own).ToArray()));
         }
 
         // Reads the element's own classes as a waiting play is planned: those it has by then, or those it has now where
@@ -2547,7 +2553,7 @@ namespace Velvet
             var (context, slots) = ReadPlanContext(in play, planFrom, planTo);
             var drawnFrom = DrawnFrom(in play, planFrom);
             var lease = paints ? Context?.PaintLeases?.Open(element, drawnFrom, planTo, isExit: true) : null;
-            var plan = MotionSpringClassParser.Keeping(Plan(element, drawnFrom, planTo, slots, lease), longhands);
+            var plan = MotionSpringClassParser.Keeping(Plan(element, drawnFrom, planTo, slots, lease, play.Seen), longhands);
             if (plan.IsEmpty)
             {
                 return null;
@@ -2694,7 +2700,7 @@ namespace Velvet
             var drawnFrom = DrawnFrom(in play, planFrom);
             var paint = Context?.PaintLeases?.Open(element, drawnFrom, planTo, play.IsExit);
             var plan = waits ? WaitingPlan(paint)
-                : WithoutRunning(in play, moved, Plan(element, drawnFrom, planTo, slots, paint));
+                : WithoutRunning(in play, moved, Plan(element, drawnFrom, planTo, slots, paint, play.Seen));
             // A bezier's invalid configuration (see ValidateBezierParameters) degrades exactly like its empty plan:
             // no state is built, so the shared "land the classes, complete immediately" branch handles it. A zero
             // duration is one such case — it completes immediately with no warning, exactly like a Tween's None.
@@ -3485,6 +3491,7 @@ namespace Velvet
                     RunsOn = runsOn || _runningOn.ContainsKey(element),
                     FromClasses = pending.ShowsFromClasses ? pending.FromClasses : null,
                     RestingClasses = pending.RestingClasses,
+                    Seen = MotionShownToEnd.On(element),
                     Timing = pending.Spec ?? KeptSpec(element),
                 };
             }
@@ -3494,7 +3501,7 @@ namespace Velvet
                 _interruptedEnters[element] = new InterruptedEnter
                 {
                     Drawn = drawn, Shown = OnScreen(element)?.With(drawn) ?? drawn, Driven = drawn != null, RunsOn = drawn != null,
-                    Timing = KeptSpec(element),
+                    Timing = KeptSpec(element), Seen = MotionShownToEnd.On(element),
                 };
             }
             CancelPending(_pendingEnters, element, runsOn: runsOn);
