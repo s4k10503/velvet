@@ -86,6 +86,21 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_APollWithoutARecheckRestingOnAStillPanel_When_TheRecheckIntervalPasses_Then_ItDoesNotRun()
+        {
+            // Arrange
+            PanelTicker.Start(_host.Panel, () => _runs++, everyMs: 0, onChange: true, rechecks: false);
+            Tick(passes: 5, everyMs: 10);
+            _runs = 0;
+
+            // Act
+            Tick(passes: 1, everyMs: PanelTicker.RecheckMs * 2);
+
+            // Assert
+            Assert.That(_runs, Is.Zero);
+        }
+
+        [Test]
         public void Given_APollWithAnInterval_When_ThePanelTicksWithinIt_Then_ItRunsOncePerInterval()
         {
             // Arrange

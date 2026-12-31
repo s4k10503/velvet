@@ -192,7 +192,7 @@ namespace Velvet
             state.Radii = radii;
             state.Scale = scale ?? Vector2.one;
             if (state.Clips) SyncClip(element, state);
-            element.MarkDirtyRepaint();
+            FaceBorderOverlay.RepaintWith(element);
             return true;
         }
 
@@ -212,7 +212,7 @@ namespace Velvet
                 last = timer.now;
                 StepTail(element, state, dtSec);
             }).Every(StyleAnimateDriver.TickMs);
-            element.MarkDirtyRepaint();
+            FaceBorderOverlay.RepaintWith(element);
         }
 
         // Hands back every slot written here at once, for an element torn down.
@@ -229,7 +229,7 @@ namespace Velvet
                 Write(element.style, slot, state.Colors[slot].Own);
             }
             MotionNativeTransitionGuard.Release(element, state);
-            element.MarkDirtyRepaint();
+            FaceBorderOverlay.RepaintWith(element);
         }
 
         private static State Begin(VisualElement element)
@@ -289,7 +289,7 @@ namespace Velvet
                 return;
             }
             if (state.Clips) SyncClip(element, state);
-            element.MarkDirtyRepaint();
+            FaceBorderOverlay.RepaintWith(element);
         }
 
         private static bool WrittenElsewhere(IStyle style, State state)

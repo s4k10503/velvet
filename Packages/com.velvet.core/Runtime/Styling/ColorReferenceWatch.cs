@@ -107,9 +107,10 @@ namespace Velvet
         }
 
         // Reads the watches whose parent is element after Velvet wrote or cleared a colour inline on it, which raises no
-        // style pass of its own.
+        // style pass of its own, and repaints the overlay that shows its colours.
         internal static void NotifyWritten(VisualElement element)
         {
+            FaceBorderOverlay.Repaint(element);
             if (!s_hubs.TryGetValue(element, out var hub))
             {
                 return;
