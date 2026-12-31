@@ -99,6 +99,22 @@ namespace Velvet.Tests
             Assert.That(_root.Q<Label>("own").text, Is.EqualTo("1"));
         }
 
+        // GREEN_ON_BASE(characterization): the base queues the update for a render of its own too.
+        // Taking the lanes off the queue once the render has ended, rather than ahead of it, reddens this.
+        [Test]
+        public void Given_AComponentWithAnUpdateWaiting_When_ItsChildUpdatesItWhileThatRenders_Then_TheChildsUpdateIsShown()
+        {
+            // Arrange
+            using var mounted = Mount(V.Component(AskedParentRender));
+
+            // Act
+            s_setFirst.Invoke(1);
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Assert
+            Assert.That(_root.Q<Label>().text, Is.EqualTo("1,1"));
+        }
+
         private MountedTree Mount(VNode node)
         {
             var mounted = V.Mount(_root, node);
@@ -146,6 +162,23 @@ namespace Velvet.Tests
             var (second, setSecond) = Hooks.UseState(0);
             s_renders.Add($"{first},{second}");
             return V.Button(onClick: () => setSecond.Invoke(1));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode AskedParentRender()
+        {
+            var (first, setFirst) = Hooks.UseState(0);
+            s_setFirst = setFirst;
+            var (second, setSecond) = Hooks.UseState(0);
+            s_setSecond = setSecond;
+            return V.Component(AskingChildRender, (First: first, Second: second));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode AskingChildRender((int First, int Second) shown)
+        {
+            if (shown is { First: 1, Second: 0 }) s_setSecond.Invoke(1);
+            return V.Label(text: $"{shown.First},{shown.Second}");
         }
 
         [Component(Compiler = false)]
