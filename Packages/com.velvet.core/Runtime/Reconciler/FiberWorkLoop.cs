@@ -208,8 +208,8 @@ namespace Velvet
         private static void EnrolTheRead(ComponentFiber boundary, FiberUpdatePriority priority)
         {
             var lanes = boundary.EnsureLanes();
-            var alone = !boundary.IsDirty || lanes.Queue is { Count: > 0, Min: FiberUpdatePriority.Transition }
-                || lanes.ImmediateLaneIsARead;
+            var holdsOnlyATransition = lanes.Queue is { Count: > 0, Min: FiberUpdatePriority.Transition };
+            var alone = !boundary.IsDirty || holdsOnlyATransition || lanes.ImmediateLaneIsARead;
             EnrolRetry(boundary, SuspendedPrimary.Stops, priority);
             lanes.ImmediateLaneIsARead = alone;
         }
