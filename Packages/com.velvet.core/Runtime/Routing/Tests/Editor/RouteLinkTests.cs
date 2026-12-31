@@ -179,14 +179,17 @@ namespace Velvet.Tests
             Assert.That(FindButton(_root)!.ClassListContains("is-active"), Is.True);
         }
 
-        [Test]
-        public void Given_NavLink_When_LocationMatchesTarget_Then_AppliesActiveClass()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("/home", "/home", "Home", TestName = "Given_NavLink_When_LocationMatchesTarget_Then_AppliesActiveClass")]
+        [TestCase("/about", "/About", "About", TestName = "Given_DefaultNavLink_When_LocationCaseDiffersFromTarget_Then_IsActive")]
+        public void Given_DefaultNavLink_When_LocationMatchesTargetInAnyCase_Then_AppliesActiveClass(
+            string location, string target, string text)
         {
             // Arrange
 
             // Act
-            using var mounted = MountAt("/home",
-                V.NavLink(to: "/home", activeClass: "is-active", text: "Home", end: true));
+            using var mounted = MountAt(location,
+                V.NavLink(to: target, activeClass: "is-active", text: text, end: true));
 
             // Assert
             var button = FindButton(_root);
@@ -209,43 +212,15 @@ namespace Velvet.Tests
             Assert.That(button!.ClassListContains("is-active"), Is.False);
         }
 
-        [Test]
-        public void Given_NonEndNavLink_When_LocationIsSubPathOfTarget_Then_IsActive()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("/users/42", TestName = "Given_NonEndNavLink_When_LocationIsSubPathOfTarget_Then_IsActive")]
+        [TestCase("/USERS/42", TestName = "Given_DefaultNonEndNavLink_When_SubPathCaseDiffers_Then_IsActive")]
+        public void Given_NonEndNavLink_When_LocationIsSubPathOfTargetInAnyCase_Then_IsActive(string location)
         {
             // Arrange
 
             // Act
-            using var mounted = MountAt("/users/42",
-                V.NavLink(to: "/users", activeClass: "is-active", text: "Users"));
-
-            // Assert
-            var button = FindButton(_root);
-            Assume.That(button, Is.Not.Null, "Precondition: the nav link rendered a button");
-            Assert.That(button!.ClassListContains("is-active"), Is.True);
-        }
-
-        [Test]
-        public void Given_DefaultNavLink_When_LocationCaseDiffersFromTarget_Then_IsActive()
-        {
-            // Arrange
-
-            // Act
-            using var mounted = MountAt("/about",
-                V.NavLink(to: "/About", activeClass: "is-active", text: "About", end: true));
-
-            // Assert
-            var button = FindButton(_root);
-            Assume.That(button, Is.Not.Null, "Precondition: the nav link rendered a button");
-            Assert.That(button!.ClassListContains("is-active"), Is.True);
-        }
-
-        [Test]
-        public void Given_DefaultNonEndNavLink_When_SubPathCaseDiffers_Then_IsActive()
-        {
-            // Arrange
-
-            // Act
-            using var mounted = MountAt("/USERS/42",
+            using var mounted = MountAt(location,
                 V.NavLink(to: "/users", activeClass: "is-active", text: "Users"));
 
             // Assert

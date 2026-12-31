@@ -946,8 +946,9 @@ namespace Velvet.Tests
             Assert.That(context.CustomPropertyClasses.ContainsKey(leaf), Is.False);
         }
 
+        // GREEN_ON_BASE(refactor): the base stops this poll at the disposal too.
         [Test]
-        public void Given_AMountDisposed_When_ItsScopePollIsObserved_Then_ItIsNoLongerActive()
+        public void Given_AMountDisposed_When_ItsScopePollIsObserved_Then_ItIsNoLongerStarted()
         {
             // Arrange
             AttachSheets(false);
@@ -957,13 +958,32 @@ namespace Velvet.Tests
             {
                 scope = StyleThemeTokens.Current;
             }
-            var poll = scope.PollItem;
+            var poll = scope.Poll;
 
             // Act
             mounted.Dispose();
 
             // Assert
-            Assert.That(poll.isActive, Is.False);
+            Assert.That(poll.Started, Is.False);
+        }
+
+        [Test]
+        public void Given_AMountWhoseScopePollHasRun_When_TheStillPanelTicksOn_Then_ItDoesNotRunAgain()
+        {
+            // Arrange
+            using var host = new HeadlessEditorPanelHost();
+            using var mounted = V.Mount(host.Root, V.Div());
+            var probe = new PanelPollProbe(host.Panel);
+            // As far apart as the poll's own interval, so each pass is one it could run at.
+            probe.Tick(passes: 3, everyMs: 100);
+            var poll = mounted.Root.Reconciler.Context.ThemeScope.Poll;
+            var before = PanelPollProbe.LastRunOf(poll);
+
+            // Act
+            probe.Tick(passes: 1, everyMs: 100);
+
+            // Assert
+            Assert.That(PanelPollProbe.LastRunOf(poll), Is.EqualTo(before > 0 ? before : -2));
         }
 
         [Test]

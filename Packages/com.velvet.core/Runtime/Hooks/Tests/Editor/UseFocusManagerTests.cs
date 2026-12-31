@@ -151,36 +151,23 @@ namespace Velvet.Tests
             Assert.That((moved, Focused), Is.EqualTo((Q("d1"), (Focusable)Q("d1"))));
         }
 
-        // GREEN_ON_BASE(refactor): its fixture now builds the scopes it reaches through FocusScopeElement.Div.
-        // That renders the element scope V.FocusScope rendered on the base.
-        [Test]
-        public void Given_AMemberInsideAContainer_When_FocusPreviousIsCalled_Then_TheScopesFirstMemberBeforeTheContainerTakesFocus()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("m2", "m1",
+            TestName = "Given_AMemberInsideAContainer_When_FocusPreviousIsCalled_Then_TheScopesFirstMemberBeforeTheContainerTakesFocus")]
+        [TestCase("m4", "skip",
+            TestName = "Given_AMemberAfterADisabledOneAndANegativeTabIndex_When_FocusPreviousIsCalled_Then_TheNegativeTabIndexTakesFocus")]
+        [TestCase("after", "d1", TestName = "Given_FocusOutsideTheScope_When_FocusPreviousIsCalled_Then_TheScopesLastMemberTakesFocus")]
+        public void Given_AFocusScope_When_FocusPreviousIsCalled_Then_TheMemberBeforeTheFocusTakesIt(string from, string to)
         {
             // Arrange
             Mount(ScopeHost);
-            Q("m2").Focus();
+            Q(from).Focus();
 
             // Act
             var moved = s_manager.FocusPrevious();
 
             // Assert
-            Assert.That((moved, Focused), Is.EqualTo((Q("m1"), (Focusable)Q("m1"))));
-        }
-
-        // GREEN_ON_BASE(refactor): its fixture now builds the scopes it reaches through FocusScopeElement.Div.
-        // That renders the element scope V.FocusScope rendered on the base.
-        [Test]
-        public void Given_AMemberAfterADisabledOneAndANegativeTabIndex_When_FocusPreviousIsCalled_Then_TheNegativeTabIndexTakesFocus()
-        {
-            // Arrange
-            Mount(ScopeHost);
-            Q("m4").Focus();
-
-            // Act
-            var moved = s_manager.FocusPrevious();
-
-            // Assert
-            Assert.That((moved, Focused), Is.EqualTo((Q("skip"), (Focusable)Q("skip"))));
+            Assert.That((moved, Focused), Is.EqualTo((Q(to), (Focusable)Q(to))));
         }
 
         // GREEN_ON_BASE(refactor): its fixture now builds the scopes it reaches through FocusScopeElement.Div.
@@ -229,22 +216,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That((moved, Focused), Is.EqualTo((Q("m1"), (Focusable)Q("m1"))));
-        }
-
-        // GREEN_ON_BASE(refactor): its fixture now builds the scopes it reaches through FocusScopeElement.Div.
-        // That renders the element scope V.FocusScope rendered on the base.
-        [Test]
-        public void Given_FocusOutsideTheScope_When_FocusPreviousIsCalled_Then_TheScopesLastMemberTakesFocus()
-        {
-            // Arrange
-            Mount(ScopeHost);
-            Q("after").Focus();
-
-            // Act
-            var moved = s_manager.FocusPrevious();
-
-            // Assert
-            Assert.That((moved, Focused), Is.EqualTo((Q("d1"), (Focusable)Q("d1"))));
         }
 
         // GREEN_ON_BASE(refactor): its fixture now builds the scopes it reaches through FocusScopeElement.Div.

@@ -114,8 +114,15 @@ namespace Velvet
             }
             finally
             {
+                RequestOwedRetries(ctx);
                 ctx.ActiveDrag?.JoinOverlaysAfterCommit();
             }
+        }
+
+        private static void RequestOwedRetries(ReconcilerContext ctx)
+        {
+            foreach (var (boundary, owed) in ctx.RetriesOwed) FiberWorkLoop.RequestOwedRetry(boundary, owed);
+            ctx.RetriesOwed.Clear();
         }
 
         // A flush the wave renders has its has- region refreshed once the wave's writes have applied, ahead of the

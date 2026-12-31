@@ -47,27 +47,16 @@ namespace Velvet.Tests
             }
         }
 
-        [Test]
-        public void Given_AnUnkeyedListHandedItsOwnNodes_When_ItReconciles_Then_ItsWrapperLookupsDoNotGrowWithTheRows()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(false, TestName = "Given_AnUnkeyedListHandedItsOwnNodes_When_ItReconciles_Then_ItsWrapperLookupsDoNotGrowWithTheRows")]
+        [TestCase(true, TestName = "Given_AKeyedListHandedItsOwnNodes_When_ItReconciles_Then_ItsWrapperLookupsDoNotGrowWithTheRows")]
+        public void Given_AListHandedItsOwnNodes_When_ItReconciles_Then_ItsWrapperLookupsDoNotGrowWithTheRows(bool keyed)
         {
             // Arrange
-            var fewer = WrapperLookupsOfAPass(Rows, keyed: false, frameBudgetMs: 0);
+            var fewer = WrapperLookupsOfAPass(Rows, keyed: keyed, frameBudgetMs: 0);
 
             // Act
-            var more = WrapperLookupsOfAPass(2 * Rows, keyed: false, frameBudgetMs: 0);
-
-            // Assert
-            Assert.That(Growth(fewer, more), Is.Zero);
-        }
-
-        [Test]
-        public void Given_AKeyedListHandedItsOwnNodes_When_ItReconciles_Then_ItsWrapperLookupsDoNotGrowWithTheRows()
-        {
-            // Arrange
-            var fewer = WrapperLookupsOfAPass(Rows, keyed: true, frameBudgetMs: 0);
-
-            // Act
-            var more = WrapperLookupsOfAPass(2 * Rows, keyed: true, frameBudgetMs: 0);
+            var more = WrapperLookupsOfAPass(2 * Rows, keyed: keyed, frameBudgetMs: 0);
 
             // Assert
             Assert.That(Growth(fewer, more), Is.Zero);
