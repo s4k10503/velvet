@@ -150,6 +150,7 @@ namespace Velvet.Tests
             Assert.That(FromTheFirstRenderOfTheUpdate(), Is.EqualTo("render:Host=1 render:A=1 load:A render:Bad=1"));
         }
 
+        // GREEN_ON_BASE(characterization): the base stops at each pending read, so the last one to settle is the first it renders the thrower behind.
         [Test]
         public void Given_AnErrorBehindReadsATransitionWaitsFor_When_TheLastOfThemSettles_Then_TheBoundaryCatchesIt()
         {
