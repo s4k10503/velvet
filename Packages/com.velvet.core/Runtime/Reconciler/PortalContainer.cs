@@ -40,5 +40,10 @@ namespace Velvet
 
         // The rows the target holds, in the order of their slots.
         internal List<VisualElement> Rows { get; } = new();
+
+        // The other Portals whose rows stand in the same target (PortalTable).
+        internal PortalContainer? PreviousOnTarget { get; set; }
+
+        internal PortalContainer? NextOnTarget { get; set; }
     }
 }

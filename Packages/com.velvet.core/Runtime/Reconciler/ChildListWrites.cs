@@ -73,10 +73,16 @@ namespace Velvet
         // Every row of a Portal in the order of their slots, a staged one's that are still to move among them.
         internal static List<VisualElement> RowsOf(PortalContainer? portal)
         {
-            var rows = new List<VisualElement?>();
-            if (portal is { Staged: true }) rows.AddRange(portal.Rows);
-            if (portal != null) Rows(portal, 0, int.MaxValue, rows);
-            return rows!;
+            var rows = new List<VisualElement>();
+            RowsOf(portal, rows);
+            return rows;
+        }
+
+        // For a caller that keeps a list between Portals.
+        internal static void RowsOf(PortalContainer? portal, List<VisualElement> into)
+        {
+            if (portal is { Staged: true }) into.AddRange(portal.Rows);
+            if (portal != null) Rows(portal, 0, int.MaxValue, into!);
         }
 
         // The element on screen that holds a container's rows.

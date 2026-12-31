@@ -20,15 +20,19 @@ namespace Velvet
 
     internal sealed class PortalTable : WalkTable<VisualElement, PortalRecord>
     {
-        private readonly Dictionary<VisualElement, int> _on = new();
+        // The first and last of the Portals whose rows stand in each target, chained through their containers, so that a
+        // target many Portals share takes no list and lets each go without a search.
+        private readonly Dictionary<VisualElement, (PortalContainer First, PortalContainer Last)> _on = new();
         private long _recorded;
 
         internal long NextOrder() => _recorded++;
 
         internal int ByOrder(VisualElement a, VisualElement b) => this[a].Order.CompareTo(this[b].Order);
 
-        // Whether a Portal's rows stand in target, or in an element below root, from the targets counted rather than from a
-        // read of every Portal.
+        internal PortalContainer? FirstOn(VisualElement target) => _on.TryGetValue(target, out var on) ? on.First : null;
+
+        // Whether a Portal's rows stand in target, or in an element below root, from the targets rather than from a read of
+        // every Portal.
         internal bool HasPortalOn(VisualElement target) => _on.ContainsKey(target);
 
         internal bool HasTargetBelow(VisualElement root)
@@ -45,9 +49,32 @@ namespace Velvet
 
         protected override void ValueChanged(PortalRecord before, PortalRecord after)
         {
-            if (ReferenceEquals(before.Target, after.Target)) return;
-            if (before.Target != null && --_on[before.Target] == 0) _on.Remove(before.Target);
-            if (after.Target != null) _on[after.Target] = _on.GetValueOrDefault(after.Target) + 1;
+            if (ReferenceEquals(before.Target, after.Target) && ReferenceEquals(before.Container, after.Container)) return;
+            if (before is { Target: { } left, Container: { } leaving }) TakeOff(left, leaving);
+            if (after is { Target: { } joined, Container: { } joining }) PutOn(joined, joining);
+        }
+
+        private void PutOn(VisualElement target, PortalContainer container)
+        {
+            if (!_on.TryGetValue(target, out var on))
+            {
+                _on[target] = (container, container);
+                return;
+            }
+            container.PreviousOnTarget = on.Last;
+            on.Last.NextOnTarget = container;
+            _on[target] = (on.First, container);
+        }
+
+        private void TakeOff(VisualElement target, PortalContainer container)
+        {
+            var (first, last) = _on[target];
+            var (previous, next) = (container.PreviousOnTarget, container.NextOnTarget);
+            container.PreviousOnTarget = container.NextOnTarget = null;
+            if (previous != null) previous.NextOnTarget = next;
+            if (next != null) next.PreviousOnTarget = previous;
+            if (previous == null && next == null) _on.Remove(target);
+            else _on[target] = (previous == null ? next! : first, next == null ? previous! : last);
         }
 
         public override void Clear()
