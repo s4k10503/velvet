@@ -61,7 +61,7 @@ namespace Velvet
                     if (isBeyond && !FiberWorkLoop.TransitionsWaitForActions) return (true, true);
                     var holdsADeferral = isBeyond ? !node.Lanes.TransitionHoldsOnlyUpdates : !isAnUpdate;
                     held |= holdsADeferral && !rendered.DeferredWork;
-                    if (isBeyond) FiberWorkLoop.LeavesTheTransitionToTheActions(node);
+                    if (isBeyond) FiberWorkLoop.LeaveAHiddenTransitionToTheActions(node);
                 }
                 node = node.PendingWorkBelow && node.Child != null ? node.Child : NextOutside(node, root);
             }
