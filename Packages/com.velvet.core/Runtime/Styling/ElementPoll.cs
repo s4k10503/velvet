@@ -57,6 +57,8 @@ namespace Velvet
             }
         }
 
+        internal void RunAgain() => _poll?.RunAgain();
+
         // Stops the earlier one first, since an element started while its ancestor is attaching is on the panel already,
         // and is still to be told of it.
         private void RunOn(IPanel panel)

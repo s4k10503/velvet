@@ -1,3 +1,4 @@
+using System;
 using NUnit.Framework;
 using UnityEditor.UIElements.TestFramework;
 using UnityEngine;
@@ -178,6 +179,29 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(laterTicks, Is.GreaterThan(0));
+        }
+
+        // GREEN_ON_BASE(characterization): the base steps the layer from an item of its own on every frame.
+        [Test]
+        public void Given_AStillPanel_When_ABackdropTransitionRuns_Then_TheLayerIsRepaintedOnEachFrame()
+        {
+            // Arrange
+            Mount(20, "transition-all duration-[60s] backdrop-blur-sm", "transition-all duration-[60s] backdrop-blur-lg");
+            s_setStep.Invoke(1);
+            Frames(5, 20);
+            var version = EngineMember.PanelVersion.ResolveGetterOn<Func<uint>>(_sim.panel);
+            var repainted = 0;
+
+            // Act
+            for (var i = 0; i < 10; i++)
+            {
+                var before = version();
+                Frames(1, 20);
+                repainted += version() != before ? 1 : 0;
+            }
+
+            // Assert
+            Assert.That(repainted, Is.EqualTo(10));
         }
     }
 }

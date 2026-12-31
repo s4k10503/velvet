@@ -67,8 +67,7 @@ namespace Velvet
             // A keyed move or a z-* relocation re-parents the element without moving its rect (RingOverlay.Attach).
             binding.OnAttach = _ => Place(element, binding);
             element.RegisterCallback(binding.OnAttach);
-            // So an animated transform or opacity reaches the layer. A transition keeps the poll running by the repaint
-            // each run asks for.
+            // So an animated transform or opacity reaches the layer, and a transition advances.
             binding.StatePoll = new ElementPoll(element, () => Tick(element, binding), everyMs: 0, onChange: true);
             binding.StatePoll.Start();
             layer.ChangeTo(spec);
@@ -243,6 +242,7 @@ namespace Velvet
             if (layer._transition != null)
             {
                 layer.MarkDirtyRepaint();
+                binding.StatePoll.RunAgain();
                 if (layer._transition.Progress >= 1f)
                 {
                     layer._transition = null;

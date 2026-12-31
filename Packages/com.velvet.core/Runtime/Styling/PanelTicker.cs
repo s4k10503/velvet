@@ -59,6 +59,7 @@ namespace Velvet
             private long _recheckAt;
             private uint? _seen;
             private bool _settled;
+            private bool _again;
 
             internal bool WaitsForChange => _onChange;
 
@@ -70,6 +71,10 @@ namespace Velvet
 
             internal void Stop() => Stopped = true;
 
+            // Has a poll that waits for a change run on the next frame too, for a run whose value moves with time: the
+            // version is read after the run, so what a run writes does not count as a change.
+            internal void RunAgain() => _again = true;
+
             internal void Tick(long now, Func<uint>? version)
             {
                 if (RanWithin(_everyMs, now) || (_onChange && Rests(now, version)))
@@ -77,6 +82,7 @@ namespace Velvet
                     return;
                 }
                 _ranAt = now;
+                _again = false;
                 _run();
                 // Read after the run, whose own writes move the version.
                 _seen = version?.Invoke();
@@ -89,7 +95,7 @@ namespace Velvet
             // without moving the version again.
             private bool Rests(long now, Func<uint>? version)
             {
-                var still = version != null && _seen == version();
+                var still = !_again && version != null && _seen == version();
                 if (still && _settled)
                 {
                     if (!_rechecks || (now >= _ranAt && now < _recheckAt))
