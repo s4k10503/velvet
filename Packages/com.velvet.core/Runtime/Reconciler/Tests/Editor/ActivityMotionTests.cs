@@ -27,7 +27,8 @@ namespace Velvet.Tests
         private static StateUpdater<bool> s_setHidden;
         private static StateUpdater<string> s_setLabel;
 
-        private HeldMotionClock _clock = null!;
+        // Null where the panel's own time plays.
+        private HeldMotionClock? _clock;
         private MountedTree? _mounted;
 
         public override void SetUp()
@@ -78,7 +79,7 @@ namespace Velvet.Tests
         {
             for (var frame = 0; frame < seconds / HeldMotionClock.FrameSec; frame++)
             {
-                _clock.Now += HeldMotionClock.FrameSec;
+                _clock!.Now += HeldMotionClock.FrameSec;
                 Tick();
             }
         }
@@ -136,6 +137,23 @@ namespace Velvet.Tests
             // Act
             Set(s_setHidden, true);
             Play(2);
+
+            // Assert
+            Assert.That(completed, Is.Zero);
+        }
+
+        [Test]
+        public void Given_ATweenThePanelRunsPartWay_When_ItIsHidden_Then_TheEnterDoesNotComplete()
+        {
+            // Arrange
+            var completed = 0;
+            _clock = null;
+            Mount(false, label => V.Motion(variants: s_poses, initial: "hidden", animate: label, duration: 1f,
+                onEnterComplete: () => completed++));
+
+            // Act
+            Set(s_setHidden, true);
+            AdvancePast(1f);
 
             // Assert
             Assert.That(completed, Is.Zero);
