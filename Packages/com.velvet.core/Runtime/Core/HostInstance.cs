@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Runtime.CompilerServices;
 
 namespace Velvet
 {
@@ -42,7 +43,7 @@ namespace Velvet
 
         public override bool Equals(object? other) => other is HostInstance instance && Equals(instance);
 
-        public override int GetHashCode() => Value?.GetHashCode() ?? 0;
+        public override int GetHashCode() => RuntimeHelpers.GetHashCode(Value);
 
         public override string ToString() => Value?.ToString() ?? "none";
     }
