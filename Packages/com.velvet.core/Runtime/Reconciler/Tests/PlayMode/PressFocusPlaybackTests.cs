@@ -17,6 +17,7 @@ namespace Velvet.Tests
     {
         private static Func<int, VNode?> s_content;
         private static StateUpdater<int> s_setStep;
+        private static StateUpdater<bool> s_suspend;
 
         private GameObject _panelGo;
         private PanelSettings _settings;
@@ -56,6 +57,16 @@ namespace Velvet.Tests
             var (step, setStep) = Hooks.UseState(0);
             s_setStep = setStep;
             return V.Div(name: "stepped", children: new VNode?[] { s_content(step) });
+        }
+
+        [Component]
+        private static VNode Reader()
+        {
+            var (suspended, setSuspended) = Hooks.UseState(false);
+            s_suspend = setSuspended;
+            var value = Hooks.Use<int>(
+                _ => suspended ? new VelvetTaskCompletionSource<int>().Task : VelvetTask.FromResult(0), suspended);
+            return V.Label(text: "reader:" + value);
         }
 
         private IEnumerator Mount(Func<int, VNode?> content, FiberEventBinding[]? events = null)
@@ -309,6 +320,25 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Root.Q("second").enabledSelf ? "still enabled" : Focused, Is.EqualTo("first"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base blurs the holder in the commit that hides it, so nothing holds the focus when the ring is asked.
+        [UnityTest]
+        public IEnumerator Given_FocusInADelegatingCard_When_APressHandlerSuspendsTheBoundaryAroundItsHolder_Then_TheFirstChildTakesFocus()
+        {
+            // Arrange
+            yield return Mount(_ => DelegatingWith(V.Suspense(fallback: V.Label(text: "loading"), children: new VNode[]
+            {
+                V.Div(name: "primary", children: new VNode?[] { Child("second") }),
+                V.Component(Reader, key: "reader"),
+            })), OnPress(() => s_suspend.Invoke(true)));
+            yield return Focus("second");
+
+            // Act
+            yield return PressBlankOf("card");
+
+            // Assert
+            Assert.That(Root.Q("primary").style.display == DisplayStyle.None ? Focused : "still shown", Is.EqualTo("first"));
         }
 
         // GREEN_ON_BASE(characterization): the engine moves the focus here; it holds DelegatedFocusRing to its own case.

@@ -22,6 +22,8 @@ namespace Velvet.Tests
     {
         private static PanelFocusOrder s_focusOrder;
         private static StateUpdater<bool> s_setShowFirstPortal;
+        private static StateUpdater<bool> s_suspend;
+        private static VelvetTaskCompletionSource<int> s_pending;
         private static StateUpdater<PanelFocusOrder> s_setSwitchableOrder;
 
         private GameObject _panelGo;
@@ -188,6 +190,56 @@ namespace Velvet.Tests
             // Assert
             var p1 = HostElement("p1");
             Assert.That(p1.panel.focusController.focusedElement, Is.EqualTo(p1));
+        }
+
+        [Component]
+        private static VNode SuspendingPortalHost() => V.Div(children: new VNode[]
+        {
+            V.Button(name: "main1"),
+            V.Portal(UILayer.Overlay, key: "portal", focusOrder: s_focusOrder, children: new VNode[]
+            {
+                V.Button(name: "p1"),
+                V.Suspense(key: "suspense", fallback: V.Label(text: "loading"), children: new VNode[]
+                {
+                    V.Div(children: new VNode[] { V.Button(name: "p2") }),
+                    V.Component(Reader, key: "reader"),
+                }),
+            }),
+        });
+
+        [Component]
+        private static VNode Reader()
+        {
+            var (suspended, setSuspended) = Hooks.UseState(false);
+            s_suspend = setSuspended;
+            Hooks.Use<int>(_ => suspended ? s_pending.Task : VelvetTask.FromResult(0), suspended);
+            return V.Label(text: "ready");
+        }
+
+        [UnityTest]
+        public IEnumerator Given_AHostWhoseLastElementASuspenseHides_When_TabLeavesTheOneBeforeIt_Then_FocusLeavesTheHost(
+            [Values(PanelFocusOrder.Chained, PanelFocusOrder.Appended)] PanelFocusOrder order)
+        {
+            // Arrange
+            s_focusOrder = order;
+            s_pending = new VelvetTaskCompletionSource<int>();
+            _mounted = V.Mount(_panelGo.GetComponent<UIDocument>().rootVisualElement,
+                V.Component(SuspendingPortalHost, key: "root"));
+            yield return null;
+            yield return null;
+            var p1 = HostElement("p1");
+            p1.Focus();
+            s_suspend.Invoke(true);
+            _mounted.FlushStateForTest();
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            SendMove(p1, NavigationMoveEvent.Direction.Next);
+            yield return null;
+
+            // Assert
+            var main1 = Main("main1");
+            Assert.That(main1.panel.focusController.focusedElement, Is.EqualTo(main1));
         }
 
         private IEnumerator MountWithTheDefaultOrder()
