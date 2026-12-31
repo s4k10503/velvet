@@ -103,7 +103,7 @@ namespace Velvet
             var context = fiber.Reconciler!.Context;
             if (opensWave)
             {
-                FiberWave.Open(context);
+                FiberWave.Open(context, fiber);
                 context.Pass.Journal.RecordFirstRender(fiber);
             }
             try
@@ -434,6 +434,7 @@ namespace Velvet
             // (Portal child / VirtualList item render) if it is again a detached-top fiber.
             fiber.DetachedMountContext = null;
 
+            if (fiber.IsDisposed) fiber.Reconciler?.Context.CarriedReads.Drop(fiber);
             fiber.PreviousTree = null;
             fiber.SourceNode = null;
             fiber.SourceTree = null;
@@ -1020,7 +1021,7 @@ namespace Velvet
 
         private static bool GivesTheWaveUp(ReconcilerContext context)
         {
-            if ((context.Pass.Journal.Owner ?? FiberWorkLoop.TransitionDrainFiber) is not { } owner) return false;
+            if (context.PassOwner is not { } owner) return false;
             var transitionPass = FiberWorkLoop.IsRenderingTransitionLane;
             var declines = context.SuspensePrimaryDepth > 0;
             var boundary = declines ? null : ComponentBoundarySearch.FindSuspenseBoundaryAbove(owner);

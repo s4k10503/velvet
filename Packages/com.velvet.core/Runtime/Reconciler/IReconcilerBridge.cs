@@ -58,8 +58,9 @@ namespace Velvet
 
         // Bracket a range rendered outside a pass, for which alone Begin returns true: Begin before its first row is
         // built, End once the buffers name the rows placed, and Commit once the rows' held layout work is released.
+        // End returns whether a suspend gave the range up.
         bool BeginRangeForController(ComponentFiber? host);
-        void EndRangeForController(VisualElement container);
+        bool EndRangeForController(VisualElement container);
         void CommitRangeForController();
 
         // Inside a pass this does nothing, so that no has- element reads a tree the pass has not finished. Outside one it

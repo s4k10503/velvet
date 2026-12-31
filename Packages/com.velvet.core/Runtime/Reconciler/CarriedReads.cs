@@ -35,8 +35,15 @@ namespace Velvet
             }
         }
 
+        // What a mounted component read, with the component above it and where its node stands in that one's output, which
+        // its disposal clears.
+        private readonly record struct Taken(Mount Mount, ComponentFiber? Parent, ComponentNode? Node, VNode?[]? Tree);
+
         private readonly ReconcilerContext _ctx;
         private readonly Dictionary<ComponentFiber, List<Mount>> _below = new();
+        // Of the components the pass mounted and then disposed, as a catch disposes the failed output: whether the pass
+        // commits is known only as it ends.
+        private readonly Dictionary<ComponentFiber, Taken> _dropped = new();
         private readonly Action _onSettled;
 
         internal CarriedReads(ReconcilerContext ctx)
@@ -51,43 +58,65 @@ namespace Velvet
         internal void Carry(List<MountedInPass> mounted, bool inTransition, ComponentFiber? retries = null)
         {
             if (mounted.Count == 0) return;
-            var mounts = new Dictionary<ComponentFiber, Mount>();
+            var mounts = new Dictionary<ComponentFiber, Taken>();
             foreach (var (fiber, positionKey, identity, under) in mounted)
             {
-                if (fiber.IsDisposed || mounts.ContainsKey(fiber)) continue;
-                _below.Remove(fiber, out var unclaimed);
-                var retriedBy = retries ?? fiber.RetriedByItsReads;
-                mounts.Add(fiber, new Mount
+                if (mounts.ContainsKey(fiber)) continue;
+                if (!_dropped.Remove(fiber, out var taken))
                 {
-                    PositionKey = positionKey,
-                    Identity = identity,
-                    Under = under,
-                    InTransition = inTransition,
-                    CarriedIn = _ctx.Pass.Journal.PassesEnded,
-                    Reads = fiber.TakeAsync(retriedBy == null ? _onSettled : () => OnSettled(retriedBy)),
-                    Retries = retriedBy,
-                    Below = unclaimed,
-                });
+                    if (fiber.IsDisposed) continue;
+                    taken = Take(fiber);
+                }
+                var mount = taken.Mount;
+                mount.PositionKey = positionKey;
+                mount.Identity = identity;
+                mount.Under = under;
+                mount.InTransition = inTransition;
+                mount.CarriedIn = _ctx.Pass.Journal.PassesEnded;
+                mount.Retries = retries ?? mount.Retries;
+                if (mount.Retries is { } retriedBy) mount.Reads.BindTo(() => OnSettled(retriedBy));
+                mounts.Add(fiber, taken);
             }
             foreach (var (fiber, _, _, _) in mounted)
             {
-                if (!mounts.TryGetValue(fiber, out var mount) || fiber.Parent == null) continue;
-                if (!mounts.TryGetValue(fiber.Parent, out var above)) continue;
-                var siblings = above.Below ??= new List<Mount>();
-                if (!siblings.Contains(mount)) siblings.Add(mount);
+                if (!mounts.TryGetValue(fiber, out var taken) || taken.Parent == null) continue;
+                if (!mounts.TryGetValue(taken.Parent, out var above)) continue;
+                var siblings = above.Mount.Below ??= new List<Mount>();
+                if (!siblings.Contains(taken.Mount)) siblings.Add(taken.Mount);
             }
-            foreach (var (fiber, mount) in mounts)
+            foreach (var (mount, parent, node, tree) in mounts.Values)
             {
-                if (fiber.Parent == null)
+                if (parent == null)
                 {
                     mount.Reads.Dispose();
                     continue;
                 }
-                if (mounts.ContainsKey(fiber.Parent) || !Prune(mount)) continue;
-                if (!_below.TryGetValue(fiber.Parent, out var kept)) _below[fiber.Parent] = kept = new List<Mount>();
-                mount.Place = PlaceOf(fiber);
+                if (mounts.ContainsKey(parent) || !Prune(mount)) continue;
+                if (!_below.TryGetValue(parent, out var kept)) _below[parent] = kept = new List<Mount>();
+                mount.Place = PlaceOf(node, tree);
                 kept.Add(mount);
             }
+        }
+
+        private Taken Take(ComponentFiber fiber)
+        {
+            _below.Remove(fiber, out var unclaimed);
+            var mount = new Mount { Reads = fiber.TakeAsync(_onSettled), Retries = fiber.RetriedByItsReads, Below = unclaimed };
+            return new Taken(mount, fiber.Parent, fiber.SourceNode, fiber.SourceTree);
+        }
+
+        // Called as a component is disposed. While a pass that can still be discarded renders, that is one the pass mounted
+        // (ComponentRegistry.DisposeAndRemove).
+        internal void Drop(ComponentFiber fiber)
+        {
+            if (ChildListWrites.Undoable) _dropped[fiber] = Take(fiber);
+        }
+
+        // Called where the pass commits.
+        internal void DisposeDropped()
+        {
+            foreach (var taken in _dropped.Values) taken.Mount.Dispose();
+            _dropped.Clear();
         }
 
         // Returns whether anything is left to carry.
@@ -206,10 +235,10 @@ namespace Velvet
             _ => null,
         };
 
-        private List<(string? Key, int Index)>? PlaceOf(ComponentFiber fiber)
+        private List<(string? Key, int Index)>? PlaceOf(ComponentNode? node, VNode?[]? tree)
         {
             var place = new List<(string? Key, int Index)>();
-            return fiber.SourceNode != null && FindPlace(fiber.SourceTree, fiber.SourceNode, place) ? place : null;
+            return node != null && FindPlace(tree, node, place) ? place : null;
         }
 
         private bool FindPlace(VNode?[]? nodes, VNode sought, List<(string? Key, int Index)> place)

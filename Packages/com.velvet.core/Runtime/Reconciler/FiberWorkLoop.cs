@@ -959,7 +959,7 @@ namespace Velvet
         private static void FlushAsWave(ComponentFiber fiber, ReconcilerContext context, double flushBudget,
             bool drainsTransitionWork, FiberUpdatePriority renderLane, FiberLanesBefore lanesBefore)
         {
-            FiberWave.Open(context);
+            FiberWave.Open(context, fiber);
             context.Pass.Journal.RecordLanes(fiber, lanesBefore);
             try
             {
@@ -1020,6 +1020,9 @@ namespace Velvet
             IsRenderingTransitionLane = drainsTransitionWork;
             TransitionDrainFiber = drainsTransitionWork ? fiber : null;
             RenderLane = renderLane;
+            var context = fiber.Reconciler?.Context;
+            var wasPassOwner = context?.PassOwner;
+            if (context != null) context.PassOwner = fiber;
             FiberRenderer.BeginPass(fiber);
             try
             {
@@ -1036,6 +1039,7 @@ namespace Velvet
                 IsRenderingTransitionLane = wasRenderingTransitionLane;
                 TransitionDrainFiber = wasTransitionDrainFiber;
                 RenderLane = wasRenderLane;
+                if (context != null) context.PassOwner = wasPassOwner;
                 (IsRenderingAnUpdate, HiddenLanes) = (wasUpdate, wasHiddenLanes);
             }
             if (fiber.Reconciler is { HasPendingWork: true } or { Context: { SuspendDiscardsWave: true } }) return false;
@@ -1128,7 +1132,7 @@ namespace Velvet
 
             var resumeContext = fiber.Reconciler.Context;
             if (DiscardsAStalePass(resumeContext)) return;
-            FiberWave.Open(resumeContext);
+            FiberWave.Open(resumeContext, fiber);
             var owed = OpenOwedSettleWindow(out var enclosingOwed);
             var pushedOnto = FiberRenderer.PushFiber(fiber);
             try
@@ -1266,7 +1270,7 @@ namespace Velvet
                 }
                 if (context.PassSuspended)
                 {
-                    FiberWave.Open(context);
+                    FiberWave.Open(context, owner: null);
                     FiberWave.End(context, force: true);
                     FiberWave.Commit(context);
                 }
@@ -1314,7 +1318,7 @@ namespace Velvet
                     boundary, inTransition ? SuspendedPrimary.Stops : SuspendedPrimary.StopsThenRendersOn);
             }
             // The host of a VirtualList whose range suspended had no update of its own.
-            else if (!context.HeldUpdates.Holds(owner) && owner.LaneQueue.Count == 0)
+            else if (!context.HeldUpdates.Holds(owner, inTransition) && owner.LaneQueue.Count == 0)
             {
                 context.HeldUpdates.Hold(owner, FiberUpdatePriority.Normal);
             }

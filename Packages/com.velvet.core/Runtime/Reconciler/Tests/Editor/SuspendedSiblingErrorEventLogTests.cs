@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using NUnit.Framework;
 using Velvet.TestUtilities;
 
@@ -16,6 +17,9 @@ namespace Velvet.Tests
         private enum Boundary { None, AroundTheHost, AroundTheThrower, AroundTheThrowerReadingInItsFallback }
 
         private static Dictionary<string, VelvetTaskCompletionSource<int>> s_sources;
+        private static Dictionary<string, CancellationToken> s_tokens;
+        private static Func<VNode[]> s_mounted;
+        private static ComponentFiber s_sliced;
         private static Boundary s_boundary;
         private static bool s_suspense;
         private static bool s_throws;
@@ -27,6 +31,7 @@ namespace Velvet.Tests
         {
             _log = new EventLog();
             s_sources = new Dictionary<string, VelvetTaskCompletionSource<int>>();
+            s_tokens = new Dictionary<string, CancellationToken>();
             s_boundary = Boundary.None;
             s_suspense = true;
             s_throws = false;
@@ -39,10 +44,11 @@ namespace Velvet.Tests
         {
             var log = EventLog.UseLog();
             EventLog.UseRender(props.Name, props.Key);
-            Hooks.Use<int>(_ =>
+            Hooks.Use<int>(token =>
             {
                 if (props.Key == 0) return VelvetTask.FromResult(0);
                 log.Add("load:" + props.Name);
+                s_tokens[props.Name] = token;
                 return (s_sources[props.Name] = new VelvetTaskCompletionSource<int>()).Task;
             }, props.Key);
             return V.Div(children: new[] { props.Below });
@@ -81,13 +87,66 @@ namespace Velvet.Tests
             return s_suspense ? V.Suspense(fallback: V.Label(text: "loading"), children: children) : V.Div(children: children);
         }
 
+        [Component(Compiler = false, IsErrorBoundary = true)]
+        private static VNode Outer(VNode below)
+        {
+            Hooks.UseFallback(static _ => V.Label(text: "failed"));
+            return below;
+        }
+
+        private static VNode ReaderOf(string name) => V.Component(Reader, new ReaderProps(name, 1), key: name);
+
+        private static VNode CatchingAround(params VNode[] below)
+            => V.Component(Catching, (VNode)V.Fragment(children: below), key: "catching");
+
+        [Component(Compiler = false)]
+        private static VNode MountingHost()
+        {
+            var (key, _) = EventLog.UseState("Key", 0);
+            EventLog.UseTransition("Host");
+            EventLog.UseRender("Host", key);
+            return V.Div(children: key == 0 ? Array.Empty<VNode>() : s_mounted());
+        }
+
+        // Three of the rows are Portals, since a component among them would leave the render in one slice.
+        [Component(Compiler = false)]
+        private static VNode SlicedHost()
+        {
+            s_sliced = FiberAmbientStack.Current;
+            var (key, _) = EventLog.UseState("Key", 0);
+            EventLog.UseTransition("Host");
+            EventLog.UseRender("Host", key);
+            var rows = new VNode[key == 0 ? 1 : 41];
+            for (var i = 0; i < rows.Length; i++) rows[i] = V.Label(text: "row-" + i);
+            if (key == 0) return V.Fragment(children: rows);
+            rows[20] = InAPortal(ReaderOf("A"));
+            rows[25] = InAPortal(CatchingAround(V.Component(Bad, key, key: "bad")));
+            rows[30] = InAPortal(ReaderOf("B"));
+            return V.Fragment(children: rows);
+        }
+
+        private static VNode InAPortal(VNode child) => V.Portal(new UnityEngine.UIElements.VisualElement(), new[] { child });
+
+        private MountedTree MountAndMountInATransition(Func<VNode[]> mountedByIt)
+        {
+            (s_throws, s_mounted) = (true, mountedByIt);
+            var mounted = MountHost(V.Component(MountingHost, key: "host"));
+            StartTheTransition(mounted);
+            return mounted;
+        }
+
+        private MountedTree MountHost(VNode host)
+        {
+            var mounted = V.Mount(new UnityEngine.UIElements.VisualElement(), _log.Provide(host), _log.ReportingErrors());
+            mounted.DrainForTest();
+            return mounted;
+        }
+
         private MountedTree Mount()
         {
             VNode host = V.Component(Host, key: "host");
             if (s_boundary == Boundary.AroundTheHost) host = V.Component(Catching, host, key: "around");
-            var mounted = V.Mount(new UnityEngine.UIElements.VisualElement(), _log.Provide(host), _log.ReportingErrors());
-            mounted.DrainForTest();
-            return mounted;
+            return MountHost(host);
         }
 
         private static void Flush(MountedTree mounted)
@@ -195,6 +254,94 @@ namespace Velvet.Tests
             // Assert
             Assert.That(FromTheFirstRenderOfTheUpdate(), Is.EqualTo(
                 "render:Host=1 render:A=1 load:A render:Bad=1 render:FB=1 load:FB render:B=1 load:B"));
+        }
+
+        [Test]
+        public void Given_AReaderATransitionMountsInTheBoundaryThatCatchesBehindIt_When_ItsReadSettles_Then_TheBoundaryShowsItsFallback()
+        {
+            // Arrange
+            using var mounted = MountAndMountInATransition(
+                () => new[] { CatchingAround(ReaderOf("A"), V.Component(Bad, 1, key: "bad")) });
+
+            // Act
+            Settle(mounted, "A");
+
+            // Assert
+            Assert.That(_log.ToString(), Does.EndWith("render:Host=1 render:A=1 render:Bad=1 caught:O:bad"));
+        }
+
+        [TestCase("A", "B")]
+        [TestCase("B", "A")]
+        public void Given_AReaderInTheBoundaryThatCatchesAndOneBehindIt_When_BothReadsSettle_Then_NeitherIsStartedAgain(string first, string last)
+        {
+            // Arrange
+            using var mounted = MountAndMountInATransition(
+                () => new[] { CatchingAround(ReaderOf("A"), V.Component(Bad, 1, key: "bad")), ReaderOf("B") });
+            Settle(mounted, first);
+
+            // Act
+            Settle(mounted, last);
+
+            // Assert
+            Assert.That(_log.ToString(), Does.EndWith("render:Host=1 render:A=1 render:Bad=1 render:B=1 caught:O:bad"));
+        }
+
+        [Test]
+        public void Given_AFallbackThatReadsInsideABoundaryCatchingBehindIt_When_ItsReadSettles_Then_TheOuterBoundaryShowsItsFallback()
+        {
+            // Arrange
+            s_boundary = Boundary.AroundTheThrowerReadingInItsFallback;
+            using var mounted = MountAndMountInATransition(() => new VNode[]
+            {
+                V.Component(Outer, (VNode)V.Fragment(children: new[]
+                {
+                    CatchingAround(V.Component(Bad, 1, key: "bad")), V.Component(Bad, 1, key: "behind"),
+                }), key: "outer"),
+            });
+
+            // Act
+            Settle(mounted, "FB");
+
+            // Assert
+            Assert.That(_log.ToString(), Does.EndWith(
+                "render:Host=1 render:Bad=1 render:FB=1 render:Bad=1 caught:Outer:bad"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base cancels it as the boundary catches; deleting the CarriedReads.DisposeDropped call in Reconciler.FinishPass reddens it.
+        [Test]
+        public void Given_AReaderAnUpdateMountsInTheBoundaryThatCatchesBehindIt_When_TheFallbackIsShown_Then_ItsReadIsCancelled()
+        {
+            // Arrange
+            (s_throws, s_mounted) = (true, () => new[] { CatchingAround(ReaderOf("A"), V.Component(Bad, 1, key: "bad")) });
+            using var mounted = MountHost(V.Component(MountingHost, key: "host"));
+
+            // Act
+            _log.Setter<int>("Key").Invoke(1);
+            Flush(mounted);
+
+            // Assert
+            Assert.That(s_tokens["A"].IsCancellationRequested, Is.True);
+        }
+
+        [Test]
+        public void Given_AReaderALaterSliceReaches_When_ABoundaryBesideItCatches_Then_TheReadBehindBothStarts()
+        {
+            // Arrange
+            s_throws = true;
+            using var mounted = MountHost(V.Component(SlicedHost, key: "host"));
+            _log.Transition("Host").Invoke(() => _log.Setter<int>("Key").Invoke(1));
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            s_sliced.FlushStateWithTinyBudgetForTest();
+            for (var slices = 0; slices < 100 && s_sliced.HasPendingReconcileWorkForTest(); slices++)
+            {
+                FiberWorkLoop.ContinueReconcile(s_sliced);
+            }
+
+            // Assert
+            Assert.That(FromTheFirstRenderOfTheUpdate(), Is.EqualTo(
+                "render:Host=1 render:A=1 load:A render:Bad=1 render:B=1 load:B"));
         }
 
         [TestCase(true, "caught:O:bad")]

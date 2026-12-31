@@ -43,7 +43,9 @@ namespace Velvet
 
         internal bool Holds(ComponentFiber fiber) => Holds(_urgent, fiber) || Holds(_transition, fiber);
 
-        internal bool HoldsUrgent(ComponentFiber fiber) => Holds(_urgent, fiber);
+        internal bool HoldsUrgent(ComponentFiber fiber) => Holds(fiber, inTransition: false);
+
+        internal bool Holds(ComponentFiber fiber, bool inTransition) => Holds(Of(inTransition), fiber);
 
         internal bool Holds(ComponentFiber fiber, FiberUpdatePriority lane)
             => Of(lane == FiberUpdatePriority.Transition).Updates.Contains((fiber, lane));

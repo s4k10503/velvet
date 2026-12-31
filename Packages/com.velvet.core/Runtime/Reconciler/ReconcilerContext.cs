@@ -2568,6 +2568,10 @@ namespace Velvet
             _holdChangesAtThePark = FiberWorkLoop.TransitionHoldChanges;
         }
 
+        // Whose pass is rendering, named by what opens it. In a resumed slice or a VirtualList range, the outermost component
+        // render under way is one below it.
+        internal ComponentFiber? PassOwner { get; set; }
+
         // Set where a suspend stops a wave, which then applies nothing (FiberWave.End).
         internal bool SuspendDiscardsWave { get; set; }
 

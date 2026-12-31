@@ -222,9 +222,6 @@ namespace Velvet
 
         internal void NotePark() => _parked = true;
 
-        // The component whose render the pass is making, or null between the renders of a wave.
-        internal ComponentFiber? Owner => _owner;
-
         // Returns whether this call opened the journal, or a segment of a held one, which makes the caller its owner.
         internal bool TryOpen(ComponentFiber owner)
         {

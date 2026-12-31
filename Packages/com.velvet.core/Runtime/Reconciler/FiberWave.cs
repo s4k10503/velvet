@@ -20,13 +20,14 @@ namespace Velvet
     // waiting. The commit lowers the deferral before it runs any effect, so a drain it starts opens a wave of its own.
     internal static class FiberWave
     {
-        internal static void Open(ReconcilerContext ctx)
+        internal static void Open(ReconcilerContext ctx, ComponentFiber? owner)
         {
             UnityEngine.Debug.Assert(
                 !ChildListWrites.PassIsOpen && ctx.SharedReconcileDepth == 0 && !ctx.DeferDrainLayoutEffects,
                 "A wave opened inside a pass or ahead of another wave's commit.");
             ctx.WaveOpen = true;
             ctx.WaveRecords = true;
+            ctx.PassOwner = owner;
             ctx.DeferDrainLayoutEffects = true;
             ctx.Pass.HoldsCaptures = true;
             ctx.Pass.Journal.Hold(ctx.NextCaughtErrorSequence);
@@ -42,6 +43,7 @@ namespace Velvet
         {
             ctx.WaveOpen = false;
             ctx.WaveRecords = false;
+            ctx.PassOwner = null;
             var parks = !force && ctx.Pass.Recording && ctx.HasParkedRender;
             if (ctx.SuspendDiscardsWave && !(parks && !ctx.GivenUpWaveStops))
             {
