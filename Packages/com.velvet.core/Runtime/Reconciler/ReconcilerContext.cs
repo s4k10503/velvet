@@ -1576,7 +1576,7 @@ namespace Velvet
         // shows ranks at the play's priority, one a play takes off that the reconciled array names is withheld
         // from it, and any add restores a withheld token. A class put on at the base priority rests there, so it
         // is the reconciled array's again. Returns whether the composition changed.
-        internal bool TrackPlayGate(VisualElement element, string token, long priority, bool on)
+        internal bool TrackPlayGate(VisualElement element, string token, long priority, bool on, bool important = false)
         {
             if (!StyleVariantPayload.IsVariantGateToken(token))
             {
@@ -1585,7 +1585,9 @@ namespace Velvet
             if (on)
             {
                 var shown = priority != StyleLayerPriority.Base
-                    && TrackVariantGateClass(element, token, priority, StyleVariantPayload.NoDeclaration, on: true);
+                    && TrackVariantGateClass(element,
+                        important && StyleVariantPayload.IsImportanceAware(token) ? "!" + token : token, priority,
+                        StyleVariantPayload.NoDeclaration, on: true);
                 return RestoreWithheld(element, token) | shown;
             }
             var hidden = UntrackPlayGate(element, token);
@@ -1600,10 +1602,11 @@ namespace Velvet
 
         // Drops the slot a play's class holds, at whichever of the two play bands it was shown in.
         private bool UntrackPlayGate(VisualElement element, string token)
-            => TrackVariantGateClass(element, token, StyleLayerPriority.Animation, StyleVariantPayload.NoDeclaration,
-                    on: false)
-                | TrackVariantGateClass(element, token, StyleLayerPriority.Exit, StyleVariantPayload.NoDeclaration,
-                    on: false);
+            => Untrack(element, token, StyleLayerPriority.Animation) | Untrack(element, token, StyleLayerPriority.Exit);
+
+        private bool Untrack(VisualElement element, string token, long priority)
+            => TrackVariantGateClass(element, token, priority, StyleVariantPayload.NoDeclaration, on: false)
+                | TrackVariantGateClass(element, "!" + token, priority, StyleVariantPayload.NoDeclaration, on: false);
 
         private bool RestoreWithheld(VisualElement element, string token)
             => VariantGateClasses.TryGetValue(element, out var state) && state.Withhold(token, on: false);
