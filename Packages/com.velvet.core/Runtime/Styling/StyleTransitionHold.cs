@@ -210,6 +210,8 @@ namespace Velvet
                 return false;
             }
 
+            internal void Take(StyleLonghandSet longhands) => _longhands = _longhands.Union(longhands);
+
             // The longhands cls writes, null where it writes more than longhands.
             internal static StyleLonghandSet? LonghandsAlone(VisualElement element, string cls)
                 => By(element, cls) is { _anything: false, _paint: false, Filter: false, Backdrop: false } writes
@@ -221,6 +223,7 @@ namespace Velvet
                 foreach (var cls in classes) written.Add(By(element, cls));
                 return written.Longhands;
             }
+            internal static bool IsKnownToSheetsAlone(string cls) => !string.IsNullOrEmpty(cls) && By(null, cls)._anything;
 
             private static Moved By(VisualElement? element, string cls)
             {

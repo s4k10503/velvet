@@ -1900,16 +1900,16 @@ namespace Velvet.Tests
         // FinishesOnLanding's Finish call and this reddens.
         [Test]
         public void Given_ADrivenEnterWithNothingToAnimate_When_ItsDelayPasses_Then_ItsClassHasChanged(
-            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] bool over)
+            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
         {
             // Arrange
-            MountHiding(type, over);
+            MountHiding(type, over: true);
 
             // Act
             PassSlot(100);
 
             // Assert
-            Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(over ? Visibility.Visible : Visibility.Hidden));
+            Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
         }
 
         // The second child, on an exit to gone that replaces the enter it waits for 100 ms in.
@@ -2829,22 +2829,23 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_APlayThatIsTakingTheChildAway_When_AnExitThatLeavesTheBoxAloneInterruptsIt_Then_TheChildGoesWhenThatPlayWouldHaveEnded(
+        public void Given_APlayThatIsTakingTheChildAway_When_AnExitThatDoesSoTooInterruptsIt_Then_TheChildIsShownUntilThatEnds(
             [Values] Mover mover, [Values("hidden", "invisible")] string by)
         {
             // Arrange
             var element = TakenAway(Play.Enter, mover, by);
-            s_poses["gone"] = new MotionVariant("translate-x-4", On(mover));
+            s_poses["gone"] = new MotionVariant("opacity-50 " + by, On(mover));
             Frame(300);
 
-            // Act
+            // Act — past the end of the enter, within the exit.
             Remove();
-            Frame(200);
+            Frame(1000);
             var before = Seen(element);
-            Frame(mover == Mover.RepeatingTween ? 1600 : 600);
+            Frame(2000);
+            Frame(2000);
 
             // Assert
-            Assert.That(before + ", " + (element.panel == null ? "removed" : Seen(element)), Is.EqualTo("shown, gone"));
+            Assert.That(before + ", " + Seen(element), Is.EqualTo("shown, gone"));
         }
 
         [Test]

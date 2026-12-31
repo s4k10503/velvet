@@ -1088,6 +1088,7 @@ namespace Velvet
                 moved = StyleTransitionHold.Moved.Between(play.Element, play.FromClasses, play.ToClasses,
                     RestingClassesOf(play.Element));
             }
+            moved.Take(MotionShownToEnd.TakenAway(play.Element, play.ToClasses));
             // An axis whose end no driver reads goes with the whole value, on whatever moves that.
             var (translate, scale) = (moved.Axes.Translate, moved.Axes.Scale);
             moved.Axes = new MotionLoneAxes(
@@ -1974,7 +1975,7 @@ namespace Velvet
             LandInline(in play, true);
             var moved = TakeMoved(in play);
             var (context, slots) = ReadPlanContext(in play, fromClasses, toClasses);
-            var waits = Waits(slots, map.GetValueOrDefault(element));
+            var waits = Waits(in play, slots, map.GetValueOrDefault(element));
             var drawnFrom = DrawnFrom(in play, fromClasses);
             var paint = Context?.PaintLeases?.Open(element, drawnFrom, toClasses, isExit);
             var plan = waits ? WaitingPlan(paint)
@@ -2151,8 +2152,9 @@ namespace Velvet
 
         // Whether a play is planned only in its element's next style pass: its plan needs what the element has not been
         // given yet, or it takes its start from a play that waits for that pass itself.
-        private static bool Waits(MotionSlotContext slots, PendingAnimation? continued)
-            => slots.AwaitsStyles || slots.AwaitsLayout || continued?.PlanStart != null;
+        private static bool Waits(in VariantPlay play, MotionSlotContext slots, PendingAnimation? continued)
+            => slots.AwaitsStyles || slots.AwaitsLayout || continued?.PlanStart != null
+                || (!play.IsExit && MotionShownToEnd.AwaitsSheets(play.Element, play.ToClasses));
 
         // The plan of a play on element, off whose inline translate an axis the pair does not name takes the value it rests
         // at, as a base translate-y-8 gives beside a pose pair that only touches translate-x.
@@ -2696,7 +2698,7 @@ namespace Velvet
             LandInline(in play, true);
             var moved = TakeMoved(in play);
             var (context, slots) = ReadPlanContext(in play, planFrom, planTo);
-            var waits = Waits(slots, map.GetValueOrDefault(element));
+            var waits = Waits(in play, slots, map.GetValueOrDefault(element));
             var drawnFrom = DrawnFrom(in play, planFrom);
             var paint = Context?.PaintLeases?.Open(element, drawnFrom, planTo, play.IsExit);
             var plan = waits ? WaitingPlan(paint)

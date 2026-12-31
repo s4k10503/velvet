@@ -46,6 +46,21 @@ namespace Velvet
             }
         }
 
+        // Whether the sheets above an element, of which one off the panel has none yet, are to say if classes take it away.
+        internal static bool AwaitsSheets(VisualElement element, string[] classes)
+            => element.panel == null && Array.Exists(classes, StyleTransitionHold.Moved.IsKnownToSheetsAlone);
+
+        // What of an element classes take away.
+        internal static StyleLonghandSet TakenAway(VisualElement element, string[] classes)
+        {
+            var taken = StyleLonghandSet.Empty;
+            foreach (var property in s_properties)
+            {
+                if (Hides(element, classes, property)) taken = taken.Union(StyleArbitraryLonghands.Of(property));
+            }
+            return taken;
+        }
+
         internal static bool TakesBoxAway(VisualElement element, string[] toClasses)
             => Hides(element, toClasses, ArbitraryProperty.Display);
 
