@@ -2021,6 +2021,8 @@ namespace Velvet
             SuspenseNode suspense, ComponentFiber? boundaryFiber, in ReconcilerContext.SuspenseFallbackRecord? recorded)
             => ReferenceEquals(recorded?.Node, suspense)
                 && recorded?.AttemptedAt > (boundaryFiber?.SuspenseAskedAt ?? 0)
+                // Kept apart from React on purpose: it does not try children it has never shown again for a new Provider
+                // value, so its fallback stays until the read they waited for settles. Trying them shows them sooner.
                 && !_ctx.ContextValueChanged;
 
         private void KeepShowingTheFallback(InlineWalk walk, SuspenseNode suspense, ComponentFiber? boundaryFiber,

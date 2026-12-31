@@ -291,6 +291,7 @@ namespace Velvet.Tests
             Assert.That(s_log, Is.EqualTo(new[] { "Host=1" }));
         }
 
+        // React keeps the fallback here until the old read settles; LeavesThePrimaryWaiting says why Velvet does not.
         // GREEN_ON_BASE(characterization): the base tries the children in each walk. LeavesThePrimaryWaiting without its
         // context term reddens it.
         [Test]
