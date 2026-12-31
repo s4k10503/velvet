@@ -989,7 +989,7 @@ namespace Velvet
             if (!endsEnclosingCommit) FiberEffects.CommitStrandedLayoutWork(context!);
         }
 
-        // The hidden tier renders every lane at once, in no transition.
+        // The hidden tier renders in no transition.
         private static (double BudgetMs, bool DrainsTransitionWork, FiberUpdatePriority RenderLane) HowToFlush(
             ComponentFiber fiber, double timeSlicedBudgetMs)
         {
