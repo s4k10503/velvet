@@ -121,6 +121,8 @@ namespace Velvet.Tests
             // Act
             store.Set("a", "rest");
             mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Tick();
+            Tick();
 
             // Assert
             Assert.That(TranslateX(Root.Q<VisualElement>("inner")), Is.EqualTo(0f));

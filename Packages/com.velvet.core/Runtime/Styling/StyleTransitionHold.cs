@@ -511,6 +511,14 @@ namespace Velvet
             _transitions = new StyleTransitionInterpolation.Held(element, moved.Properties());
         }
 
+        // As StyleTransitionInterpolation.Held.EndReversals, of what a play is about to move.
+        internal static void EndReversals(VisualElement element, Moved moved, ReconcilerContext? context)
+        {
+            new StyleTransitionInterpolation.Held(element, moved.Properties()).EndReversals();
+            if (moved.Filter) StyleFilterTransitionDriver.EndReversal(element);
+            if (moved.Backdrop) context?.BackdropBindings.GetValueOrDefault(element)?.Layer.EndReversal();
+        }
+
         // element: attached to a panel.
         internal static StyleTransitionHold Begin(VisualElement element, Moved moved, ReconcilerContext? context)
         {

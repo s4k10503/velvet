@@ -912,28 +912,6 @@ namespace Velvet.Tests
             Assert.That(new List<TimeValue>(element.resolvedStyle.transitionDuration)[0].value, Is.EqualTo(0f));
         }
 
-        // GREEN_ON_BASE(characterization): the base hands the exit's delay to the transition, which its reversal keeps. Drop
-        // the DelayReversal call and this reddens: the way back starts at once.
-        [Test]
-        public void Given_AnExitHalfWayAfterADelayOfItsOwn_When_TheChildIsReAdded_Then_TheWayBackWaitsTheDelayToo()
-        {
-            // Arrange
-            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100", "opacity-0",
-                new StyleTransitionConfig { DurationSec = 1f, DelaySec = 0.5f, Easing = EasingMode.Linear }));
-            MountAtRest(Toggler);
-            var element = Second;
-            Remove();
-            PassSlot(500);
-            var reached = element.resolvedStyle.opacity;
-
-            // Act
-            ReAdd();
-            Frame(300);
-
-            // Assert — NaN where the exit was not part way.
-            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(PartWay(reached)).Within(0.02f));
-        }
-
         // GREEN_ON_BASE(characterization): the base has no swap for the layer to take as one change. Drop the SettledToNone
         // call from BackdropFilterLayer.EndSwap and this reddens: the layer stays beside the child.
         [TestCase(TransitionType.Spring)]
@@ -1503,7 +1481,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AnEnterPartWayAlongOneAxis_When_AnExitAlongTheOtherFadesItByAnApplicationsClass_Then_ItIsHalfFadedInHalfTheTimeTheFadeInTook()
+        public void Given_AnEnterPartWayAlongOneAxis_When_AnExitAlongTheOtherFadesItByAnApplicationsClass_Then_ItIsAQuarterFadedInAQuarterOfTheExitsTime()
         {
             // Arrange
             var element = LeavingAlongX("app-gone", Exit(TransitionType.Tween));
@@ -1513,7 +1491,7 @@ namespace Velvet.Tests
             PassSlot(250);
 
             // Assert — NaN where the enter was not part way.
-            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(PartWay(reached) / 2f).Within(0.02f));
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(PartWay(reached) * 0.75f).Within(0.02f));
         }
 
         public enum Beside { ApplicationsColor, Tracking, EasedFilter }
@@ -1580,7 +1558,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AnExitHalfWayAlongTheOtherAxis_When_TheChildIsReAdded_Then_ItComesHalfWayBackInHalfTheTime()
+        public void Given_AnExitHalfWayAlongTheOtherAxis_When_TheChildIsReAdded_Then_ItComesAQuarterOfTheWayBackInAQuarterOfItsTime()
         {
             // Arrange
             var element = LeavingAlongX("app-gone", Exit(TransitionType.Tween));
@@ -1591,12 +1569,11 @@ namespace Velvet.Tests
             Frame(250);
 
             // Assert
-            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(80f).Within(8f));
+            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(120f).Within(8f));
         }
 
-        // GREEN_ON_BASE(characterization): as above, under the same cut.
         [Test]
-        public void Given_AnExitWhoseAxisHasLandedAhead_When_TheChildIsReAdded_Then_TheAxisTakesItsOwnTimeBack()
+        public void Given_AnExitWhoseAxisHasLandedAhead_When_TheChildIsReAdded_Then_TheAxisTakesTheAnimatePosesTimeBack()
         {
             // Arrange
             var element = LeavingAlongX("app-gone", new StyleTransitionConfig
@@ -1611,7 +1588,7 @@ namespace Velvet.Tests
             Frame(200);
 
             // Assert
-            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(160f).Within(12f));
+            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(256f).Within(12f));
         }
 
         // GREEN_ON_BASE(characterization): as above. Have TurnBack stop a play whose exit has not started and this reddens:
@@ -1810,10 +1787,8 @@ namespace Velvet.Tests
             return element;
         }
 
-        // GREEN_ON_BASE(characterization): the base turns the exit back whole on the driver. Drop CancelTweenPending's
-        // TurnBack call and this reddens: the skew goes on to the exit's angle.
         [Test]
-        public void Given_ATweenExitHalfWayThroughASkew_When_TheChildIsReAdded_Then_TheSkewIsHalfWayBackInHalfTheTime()
+        public void Given_ATweenExitHalfWayThroughASkew_When_TheChildIsReAdded_Then_TheSkewIsAQuarterBackInAQuarterOfItsTime()
         {
             // Arrange
             var element = Skewing(500);
@@ -1823,7 +1798,7 @@ namespace Velvet.Tests
             Frame(250);
 
             // Assert
-            Assert.That(Shows(element, Painted.Skew), Is.EqualTo(5f).Within(0.5f));
+            Assert.That(Shows(element, Painted.Skew), Is.EqualTo(7.5f).Within(0.5f));
         }
 
         [Test]
@@ -1838,21 +1813,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Shows(element, Painted.Skew), Is.EqualTo(10f).Within(0.5f));
-        }
-
-        [Test]
-        public void Given_AStaggeredExitAlongTheOtherAxisThatStartedPartIn_When_TheChildIsReAdded_Then_ItsWayBackStartsAsFarInAsTheRest()
-        {
-            // Arrange
-            var element = LeavingAlongX("app-gone", Exit(TransitionType.Tween, delaySec: -0.75f));
-            Frame(250);
-
-            // Act
-            ReAdd();
-            Frame(100);
-
-            // Assert — from half way, a quarter of the way in to begin with.
-            Assert.That(element.resolvedStyle.translate.x, Is.EqualTo(88f).Within(10f));
         }
 
         private static float ScaleX(VisualElement element) => element.resolvedStyle.scale.value.x;
@@ -3290,16 +3250,14 @@ namespace Velvet.Tests
                 _ => Blur(element) / 8f,
             };
 
-        [Test]
-        public void Given_AnEnterPartWay_When_AnExitNamesWhereItTakesAValueNoDriverReads_Then_TheValueGoesThereInTheExitsTime(
-            [Values] Undriven value)
+        // The second child half way through an enter of a second to a pose, whose exit names that value too or takes it back.
+        private VisualElement PartWayTo(Undriven value, bool back)
         {
-            // Arrange
-            AttachSheet(".app-tracked { letter-spacing: 10px; }");
+            AttachSheet(".app-tight { letter-spacing: 0px; } .app-tracked { letter-spacing: 10px; }");
             var (before, after) = value switch
             {
                 Undriven.Backdrop => ("backdrop-brightness-100", "backdrop-brightness-0"),
-                Undriven.LetterSpacing => ("", "app-tracked"),
+                Undriven.LetterSpacing => ("app-tight", "app-tracked"),
                 Undriven.GrowByItsShorthand => ("grow-0", "grow"),
                 _ => ("blur-[0px]", "blur-[8px]"),
             };
@@ -3316,12 +3274,20 @@ namespace Velvet.Tests
                     DurationSec = 4f, Easing = EasingMode.Linear,
                     PropertyOverrides = new[] { new StylePropertyTransition(entry, durationSec: 1f, easing: EasingMode.Linear) },
                 };
-            (s_staggerSec, s_poses) = (0f, Poses("opacity-0 " + before, "opacity-100 " + after, "opacity-0 " + after, s_transition));
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0 " + before, "opacity-100 " + after, "opacity-0 " + (back ? before : after), s_transition));
             Mount(Toggler);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
             Frame(500);
-            var element = Second;
+            return Second;
+        }
+
+        [Test]
+        public void Given_AnEnterPartWay_When_AnExitNamesWhereItTakesAValueNoDriverReads_Then_TheValueGoesThereInTheExitsTime(
+            [Values] Undriven value)
+        {
+            // Arrange
+            var element = PartWayTo(value, back: false);
             var reached = PartWay(WayOf(element, value));
 
             // Act
@@ -3331,6 +3297,40 @@ namespace Velvet.Tests
 
             // Assert — NaN where the enter was not part way.
             Assert.That((WayOf(element, value) - reached) / (1f - reached), Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        // As in motion.dev, where an animation back runs for the duration it is given.
+        [Test]
+        public void Given_AnEnterPartWay_When_AnExitTakesAValueBack_Then_TheValueGoesBackInTheExitsTime([Values] Undriven value)
+        {
+            // Arrange
+            var element = PartWayTo(value, back: true);
+            var reached = PartWay(WayOf(element, value));
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(WayOf(element, value) / reached, Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_ATweenPartWay_When_ALabelTakesItBack_Then_TheValueGoesBackInTheTweensTime()
+        {
+            // Arrange
+            var element = PartWayTo(Undriven.Blur, back: true);
+            s_poses["third"] = s_poses["gone"];
+            var reached = PartWay(element.resolvedStyle.opacity);
+
+            // Act
+            SetLabel("third");
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(element.resolvedStyle.opacity / reached, Is.EqualTo(0.5f).Within(0.05f));
         }
 
         [Test]
@@ -3404,6 +3404,148 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(element.resolvedStyle.backgroundColor.a, Is.EqualTo(1f));
+        }
+
+        // A second child half way through an exit of a second, whose visible and third poses take back over 2 s after delaySec.
+        private float HalfExited(TransitionType animate, TransitionType exit, float delaySec = 0f)
+        {
+            var slow = new StyleTransitionConfig
+            {
+                Type = animate, DurationSec = 2f, DelaySec = delaySec, Easing = EasingMode.Linear,
+                BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
+            };
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "", "opacity-0", Exit(exit)));
+            (s_poses["visible"], s_poses["third"]) = (new MotionVariant("opacity-100", slow), new MotionVariant("opacity-100 w-20", slow));
+            MountAtRest(Toggler);
+            Remove();
+            Frame(500);
+            return PartWay(Second.resolvedStyle.opacity);
+        }
+
+        // As in motion.dev, where the animate pose plays again as the exit ends its hold on what it moved.
+        [Test]
+        public void Given_AnExitHalfWay_When_TheChildIsReAdded_Then_ItGoesBackInItsAnimatePosesOwnTime(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType animate,
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType exit,
+            [Values("visible", "third")] string label)
+        {
+            // Arrange
+            var reached = HalfExited(animate, exit);
+
+            // Act
+            Commit(() =>
+            {
+                s_setShown.Invoke(true);
+                s_setLabel.Invoke(label);
+            });
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert — NaN where the exit was not part way.
+            Assert.That((Second.resolvedStyle.opacity - reached) / (1f - reached), Is.EqualTo(0.25f).Within(0.03f));
+        }
+
+        [Test]
+        public void Given_AnExitHalfWay_When_TheChildIsReAddedUnderAnAnimatePoseWithADelay_Then_ItWaitsWhereTheExitHadIt(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType animate,
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType exit)
+        {
+            // Arrange
+            var reached = HalfExited(animate, exit, delaySec: 0.5f);
+
+            // Act
+            ReAdd();
+            Frame(300);
+
+            // Assert — NaN where the exit was not part way.
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(reached).Within(0.02f));
+        }
+
+        private static int s_entered;
+
+        [Component(Compiler = false)]
+        private static VNode Family()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            var labels = new Dictionary<string, MotionVariant> { ["visible"] = "", ["gone"] = "" };
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(children: shown
+                    ? new VNode[]
+                    {
+                        V.Motion(key: "family", variants: labels, animate: "visible", exit: "gone",
+                            transition: new StyleTransitionConfig { DurationSec = 1f, Easing = EasingMode.Linear, StaggerChildrenSec = 0.4f },
+                            children: new VNode[]
+                            {
+                                V.Motion(name: "a", variants: s_poses, transition: s_linearSecond),
+                                V.Motion(name: "b", variants: s_poses, transition: s_linearSecond),
+                            }),
+                    }
+                    : Array.Empty<VNode>()),
+            });
+        }
+
+        [Test]
+        public void Given_AFamilyHalfWayOut_When_ItIsReAdded_Then_ItsSecondChildWaitsItsSlotWhereTheExitHadIt()
+        {
+            // Arrange
+            s_poses = new Dictionary<string, MotionVariant>
+            {
+                ["visible"] = "opacity-100", ["gone"] = new MotionVariant("opacity-0", s_linearSecond),
+            };
+            MountAtRest(Family);
+            Remove();
+            Frame(500);
+            Frame(300);
+            var reached = Second.resolvedStyle.opacity;
+
+            // Act
+            ReAdd();
+            Frame(300);
+
+            // Assert — NaN where the exit was not part way.
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(reached > 0.1f && reached < 0.9f ? reached : float.NaN).Within(0.02f));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode Reporting()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(children: shown
+                    ? new VNode[]
+                    {
+                        V.Motion(key: "b", name: "b", variants: s_poses, animate: "visible", exit: "gone", transition: s_transition,
+                            onEnterComplete: () => s_entered++),
+                    }
+                    : Array.Empty<VNode>()),
+            });
+        }
+
+        [Test]
+        public void Given_AnExitHalfWay_When_TheChildIsReAdded_Then_ItsEnterCompletesOnceItIsBack(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            (s_transition, s_poses) = (Exit(type), Poses("", "opacity-100", "opacity-0", Exit(type)));
+            MountAtRest(Reporting);
+            Remove();
+            Frame(500);
+            s_entered = 0;
+
+            // Act
+            ReAdd();
+            Frame(100);
+            var underWay = s_entered;
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(underWay + " then " + s_entered, Is.EqualTo("0 then 1"));
         }
 
         private static IDisposable DarkScope()

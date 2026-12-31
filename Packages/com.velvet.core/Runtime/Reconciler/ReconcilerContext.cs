@@ -3887,6 +3887,25 @@ namespace Velvet
         // and exit from there. Same set/restore discipline as PresenceAnchorMotion.
         internal bool PresenceMountsLeaving;
 
+        // What the keyed child being emitted records its Motions' returns in, where it is back from an exit under way;
+        // null for any other. Same set/restore discipline as PresenceAnchorMotion.
+        internal PresenceReturnPlays? PresenceReturns;
+
+        // The plays that take the Motions of a child re-added mid-exit back from their exit poses: planned as the walk
+        // patches them, and played where the commit cancels each one's exit.
+        internal sealed class PresenceReturnPlays
+        {
+            private readonly Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> _plays = new();
+
+            internal void Add(VisualElement element, in FiberNodePatcher.ReturnPlay play) => _plays[element] = play;
+
+            internal FiberNodePatcher.ReturnPlay? Of(VisualElement? element)
+            {
+                if (element == null) return null;
+                return _plays.TryGetValue(element, out var play) ? play : null;
+            }
+        }
+
         internal readonly record struct PresenceChildContext(PresenceBoundaryState State, string Key, bool IsPresent);
 
         // Roots is the owning key's list in PresenceBoundaryState.ChildRoots, which stands for that key; State and

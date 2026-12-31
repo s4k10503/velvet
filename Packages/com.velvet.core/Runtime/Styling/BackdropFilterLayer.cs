@@ -209,6 +209,12 @@ namespace Velvet
             }
         }
 
+        // As StyleTransitionInterpolation.Held.EndReversals.
+        internal void EndReversal()
+        {
+            if (_transition != null) _transition.ReversingStart = _transition.To;
+        }
+
         // As StyleTransitionInterpolation.Held.Restart.
         internal void Restart()
         {

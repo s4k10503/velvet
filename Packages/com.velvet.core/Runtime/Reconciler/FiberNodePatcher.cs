@@ -104,6 +104,18 @@ namespace Velvet
             internal MotionOrchestrationFrame? ChildOrchestration;
             internal string? ChildLabel;
             internal string? InitialLabel;
+            // The exit pose a child re-added mid-exit goes back from, and the transition it goes back on.
+            internal string[]? ReturnsFrom;
+            internal StyleTransitionConfig? ReturnTransition;
+            internal ReconcilerContext.PresenceReturnPlays? Returns;
+        }
+
+        // A Motion's return from the exit its key was re-added in.
+        internal readonly struct ReturnPlay
+        {
+            internal MotionSelfPatch Motion { get; init; }
+            internal string[]? BaseClasses { get; init; }
+            internal OrchestrationStart Start { get; init; }
         }
 
         internal struct PortalSelfPatch
@@ -965,6 +977,7 @@ namespace Velvet
             // re-render that keeps the same label must not re-trigger the stagger.
             var previousChildLabel = _ctx.MotionChildLabel.TryGetValue(element, out var prevChildLabel) ? prevChildLabel : null;
             var childLabelChanged = childLabel != previousChildLabel;
+            var returnsFrom = ReturnsFrom(element, oldVariantClasses, newVariantClasses);
             // Only touch the map when the label actually changed: an unchanged null already has no entry (the
             // else branch below already removed it last time), and an unchanged non-null value is already
             // stored under this exact key — re-writing/re-removing it every render would just be a wasted
@@ -986,8 +999,9 @@ namespace Velvet
             // Resolved ahead of PatchBaseElement's class sync, which writes the class list the frame's span reads
             // (MotionSlotContext.CarriesTarget).
             var childOrchestration = childLabel != null
-                ? ResolveChildOrchestration(newNode, swapTransition, childLabelChanged, ambientOrchestration,
-                    extraDelay, oldVariantClasses, newVariantClasses, element, _ctx.StyleAnimationScheduler)
+                ? ResolveChildOrchestration(newNode, swapTransition,
+                    childLabelChanged || ReplaysLabel(newNode, returnsFrom, ambientOrchestration), ambientOrchestration,
+                    extraDelay, returnsFrom ?? oldVariantClasses, newVariantClasses, element, _ctx.StyleAnimationScheduler)
                 : null;
             patch.Motion = new MotionSelfPatch
             {
@@ -997,12 +1011,51 @@ namespace Velvet
                 ExtraDelay = extraDelay, Playback = playback,
                 Ambient = ambientOrchestration, ChildOrchestration = childOrchestration,
                 ChildLabel = childLabel, InitialLabel = initialLabel,
+                ReturnsFrom = returnsFrom, Returns = _ctx.PresenceReturns,
+                ReturnTransition = returnsFrom == null ? null : swapTransition ?? StyleTransitionConfig.None,
             };
             // The hold is read and written with the class sync it decides, at the commit where the patch is staged.
             var (syncOld, syncNew) = patch.Staged
                 ? (appliedOld, appliedNew)
                 : ResolveInlineHold(element, newNode.ClassNames, patch.Motion);
             PatchBaseElement(ref patch, oldNode, newNode, syncOld, syncNew);
+        }
+
+        // The pose a Motion of a child re-added mid-exit shows, for its animate pose to play from: motion.dev plays the
+        // animate values again as the exit lets go of them. Null for a Motion that is not exiting, and for one whose exit
+        // has yet to leave the pose it returns to.
+        private string[]? ReturnsFrom(VisualElement element, string[] oldVariantClasses, string[] newVariantClasses)
+        {
+            if (_ctx.PresenceReturns == null) return null;
+            if (_ctx.StyleAnimationScheduler.PosesOf(element) is not { IsExit: true, ShowsFrom: false } exit) return null;
+            var left = Array.FindAll(oldVariantClasses, cls => Array.IndexOf(exit.From, cls) < 0
+                && Array.IndexOf(newVariantClasses, cls) < 0);
+            return Concat(left, exit.To);
+        }
+
+        // Whether a Motion of a child re-added mid-exit starts its children again, as motion.dev plays the whole animate
+        // label for a variant tree the exit label leaves.
+        private bool ReplaysLabel(MotionNode node, string[]? returnsFrom, MotionOrchestrationFrame? ambient)
+        {
+            if (_ctx.PresenceReturns == null) return false;
+            if (returnsFrom != null || ReferenceEquals(node, _ctx.PresenceAnchorMotion)) return true;
+            return ambient != null && MotionVariantResolver.IsVariantChild(node);
+        }
+
+        // Has an element whose exit was cancelled go on from the pose that exit showed to the one it rests at.
+        internal void PlayReturn(VisualElement element, ReturnPlay play, Action? onComplete)
+        {
+            var motion = play.Motion;
+            var transition = motion.ReturnTransition!;
+            _ctx.StyleAnimationScheduler.LandNamedProperties(element, motion.ReturnsFrom!, motion.NewVariantClasses,
+                transition, play.Start.Sec);
+            MotionOrchestrationWait.PlayOnceMeasured(_ctx, element, play.Start, measured =>
+            {
+                var onSwap = HoldInlineForEnter(element, play.BaseClasses, motion.ReturnsFrom!, transition, measured);
+                _ctx.StyleAnimationScheduler.PlayVariantEnter(element, motion.ReturnsFrom, motion.NewVariantClasses,
+                    transition, onComplete, additionalDelaySec: measured.SlotSec, onSwap: onSwap,
+                    appliedClasses: motion.AppliedNew, playback: motion.Playback, waitSec: measured.WaitSec, fromShown: true);
+            }, fromShown: true);
         }
 
         private void PlaySwap(VisualElement element, in MotionSelfPatch motion, Action? onSwap, OrchestrationStart start)
@@ -1023,8 +1076,14 @@ namespace Velvet
         {
             var motion = patch.Motion;
             var start = MotionOrchestrationWait.PlayStart(motion.ChildOrchestration, motion.ExtraDelay);
-            ReportPlayEnd(patch.Self, newNode, motion.Ambient, motion.ChildOrchestration, motion.PlayedTransition,
-                start.Sec, motion.OldVariantClasses, motion.NewVariantClasses);
+            ReportPlayEnd(patch.Self, newNode, motion.Ambient, motion.ChildOrchestration,
+                motion.PlayedTransition ?? motion.ReturnTransition, start.Sec,
+                motion.ReturnsFrom ?? motion.OldVariantClasses, motion.NewVariantClasses);
+            if (motion.ReturnsFrom != null)
+            {
+                motion.Returns!.Add(patch.Self,
+                    new ReturnPlay { Motion = motion, BaseClasses = newNode.ClassNames, Start = start });
+            }
             return start;
         }
 

@@ -98,7 +98,8 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   axis of a translate or a scale among them, to run on; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled
   before it starts leaves the values it held to go on from there to rest. A panel that updates its
   scheduler without styling the element has it styled 16 ms of the panel's clock after the stagger, ahead of the swap.
-  A play on an element with a transition still running goes on from the value it has reached.
+  A play on an element with a transition still running goes on from the value it has reached. One that takes a
+  value back to where that transition started takes its own whole duration, as in Framer.
 - Inside `AnimatePresence`, the presence can withhold enters: `V.AnimatePresence(initial: false, …)`
   suppresses them for the children its first render mounts, like Framer's `<AnimatePresence initial={false}>`
   (see *Exits* below).
@@ -154,8 +155,10 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   at once without playing an exit, and the earlier ones keep their instances.
 - **Framer's splice semantics:** while a ghost exits, surviving siblings keep their positions;
   the ghost holds its slot until the exit completes (the default `Sync` mode).
-- Re-adding a key mid-exit cancels the exit and returns the element to its resting variant —
-  including inline geometry the pose had overwritten.
+- Re-adding a key mid-exit cancels the exit and plays the `animate` pose from what the element shows, as Framer does
+  once `exit` lets go of the values it moved: on that pose's own transition and delay, its children again in the
+  stagger it gives them, with `onEnterComplete` once it is back. Inline geometry the exit pose had overwritten comes
+  back with it.
 - A key whose Motion is created again while the key stays, as an `elementType` change does, enters
   again, unless `initial: false` still withholds that key's enter (below).
 - **What an exit animates:** under the default Tween driver, any USS-transitionable property the
@@ -353,7 +356,7 @@ transition, as `isTransitionDefined` reads one, so its value takes the default F
 the entry's delay and once whatever the play repeats. A `Tween` holding such an entry, or a play whose own
 `DurationSec` is 0 holding an entry that animates, plays on the per-frame driver a `Bezier` plays on, the play's own
 curve landing at once. Where an entry's delay is shorter than the play's, the entry's value starts then and the rest
-wait out the play's own; a `Spring`'s or `Bezier`'s reversal starts every value at once. A property no override names animates on the
+wait out the play's own. A property no override names animates on the
 enclosing config's timing.
 Completion is sized off the **slowest** of those, so a long override finishes instead
 of being snapped when the top-level duration elapses. A `Tween`, a `Bezier` and a `Spring` read them on every variant swap:
@@ -742,7 +745,7 @@ V.Motion(variants: arrow, initial: "up", animate: "down", transition: bob);
   finished play hands its values back to the to-pose's classes, as a play that does not repeat does.
 - The repeat covers enters, label changes and exits alike. An exit repeating without end never
   completes, so its `AnimatePresence` keeps the element.
-- A cancelled exit's reversal plays once, whatever the exit repeated.
+- The way back from a cancelled exit repeats as the `animate` pose's transition says, whatever the exit repeated.
 - A `layoutId` move on a spring springs a progress over Framer's travel of 1000, on its main thread,
   and ends when that spring's duration has run.
 - `When = BeforeChildren` waits for every pass and every wait between them. A parent repeating without
@@ -1020,8 +1023,7 @@ frame's worth:
   among them. A property outside them lands with the swap where the play suspends the element's own
   transitions, which it does while they name a property one of its channels writes (`transition-all` does);
   transitions naming no such property, `transition-filter` among them, are left running. The play
-  completes once its slowest `PropertyOverrides` entry has run, whether or not a channel plays that entry's property, and an exit cancelled part-way
-  reverses over the shortened timing UI Toolkit gives a reversed transition.
+  completes once its slowest `PropertyOverrides` entry has run, whether or not a channel plays that entry's property.
 - **A `layoutId` move**, the opacity a crossfade hands back as it ends, and the rotate and border radius a move
   runs on past its landing.
 - **A `filter-*` transition**, including one UI Toolkit would animate itself on the default clock
