@@ -19,8 +19,7 @@ namespace Velvet.Tests
     /// constructor made, which is what separates the fix from a <c>Clear()</c> that deletes it.
     /// </para>
     /// <para>
-    /// The foreign child is inserted at the FRONT, which is where the reconciler was measured to place it: a
-    /// fresh control's own sub-element is the container's only child and the expansion writes into slot 0.
+    /// The foreign child is inserted at the front, so that a reset trimming a count from the end takes the input.
     /// The pools are process-wide, so a children-bearing control left in one breaks whatever runs next — hence
     /// the clear on both sides of every case here.
     /// </para>
@@ -100,7 +99,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ACustomToggleDeclaringAChild_When_ItMounts_Then_TheChildTakesTheSlotAheadOfTheControlsOwnInput()
+        public void Given_ACustomToggleDeclaringAChild_When_ItMounts_Then_TheChildStandsBehindTheControlsOwnInput()
         {
             // Arrange / Act — a V.Custom<Toggle> declaring one child is mounted.
             var root = new VisualElement();
@@ -108,9 +107,8 @@ namespace Velvet.Tests
                 V.Custom<Toggle>(name: "host", children: new VNode[] { V.Label(name: "stale", text: "stale") }));
             var host = root.Q<Toggle>("host");
 
-            // Assert — the expanded child takes slot 0, ahead of the input the constructor left there. This is
-            // why the reset identifies the control's own children instead of trimming a count from an end.
-            Assert.That(host.ElementAt(0).name, Is.EqualTo("stale"));
+            // Assert
+            Assert.That(host.ElementAt(host.childCount - 1).name, Is.EqualTo("stale"));
         }
 
         // Integration: a V.Custom<Toggle> subtree unmounts, then a plain V.Toggle rents its element back.

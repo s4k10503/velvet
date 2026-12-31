@@ -44,6 +44,14 @@ namespace Velvet.Tests
             return container;
         }
 
+        // The rows as Velvet puts them in: one other code puts in holds no slot.
+        private static VisualElement ContainerOfRows(int count)
+        {
+            var container = new VisualElement();
+            for (var i = 0; i < count; i++) ChildListWrites.Add(container, Named("r" + i));
+            return container;
+        }
+
         private static string Names(VisualElement container)
         {
             var names = new string[container.childCount];
@@ -73,7 +81,7 @@ namespace Velvet.Tests
         public void Given_ASpacerBetweenRenderedChildren_When_ASlotBelowAnotherIsAsked_Then_ItIsFoundAcrossTheSpacer()
         {
             // Arrange — r0 r1 spacer r2 r3: slot 1 is physical 1.
-            var container = Container(4);
+            var container = ContainerOfRows(4);
             container.Insert(2, Marked("spacer", SilhouetteBoundsSpacer.MarkerClass));
             LogicalChildSlots.TryGetPhysical(container, 3, out _);
 
@@ -115,11 +123,12 @@ namespace Velvet.Tests
             Assert.That(Names(container), Is.EqualTo("r0,r1,n2,n3,n4,spacer"));
         }
 
+        // GREEN_ON_BASE(refactor): the case puts its rows in as Velvet does, which the base does not tell from any other.
         [Test]
         public void Given_RenderedChildrenBeyondTheSlots_When_RowsAreInsertedAtAscendingSlotsAmongThem_Then_EachLandsBeforeTheChildHoldingItsSlot()
         {
             // Arrange
-            var container = Container(4);
+            var container = ContainerOfRows(4);
 
             // Act
             Host.InsertAtSlot(container, 1, Named("n1"));
