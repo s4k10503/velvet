@@ -24,6 +24,8 @@ namespace Velvet
 
         private readonly Waiting _urgent = new();
         private readonly Waiting _transition = new();
+        // The updates of a hidden V.Activity whose render suspended. No other update has React render those again.
+        private readonly Waiting _hidden = new();
 
         private Waiting Of(bool inTransition) => inTransition ? _transition : _urgent;
 
@@ -33,22 +35,30 @@ namespace Velvet
             if (!updates.Contains((fiber, lane))) updates.Add((fiber, lane));
         }
 
-        internal void WaitFor(IFiberAsyncResource read, bool inTransition)
+        internal void HoldHidden(ComponentFiber fiber, FiberUpdatePriority lane)
         {
-            var waiting = Of(inTransition);
+            if (!_hidden.Updates.Contains((fiber, lane))) _hidden.Updates.Add((fiber, lane));
+        }
+
+        internal void WaitFor(IFiberAsyncResource read, bool inTransition) => WaitFor(Of(inTransition), read);
+
+        internal void WaitForHidden(IFiberAsyncResource read) => WaitFor(_hidden, read);
+
+        private static void WaitFor(Waiting waiting, IFiberAsyncResource read)
+        {
             waiting.DropDisposedReads();
             if (!waiting.Reads.Contains(read)) waiting.Reads.Add(read);
             if (!waiting.StoppedAt.Contains(read)) waiting.StoppedAt.Add(read);
         }
 
-        internal bool Holds(ComponentFiber fiber) => Holds(_urgent, fiber) || Holds(_transition, fiber);
+        internal bool Holds(ComponentFiber fiber) => Holds(_urgent, fiber) || Holds(_transition, fiber) || Holds(_hidden, fiber);
 
         internal bool HoldsUrgent(ComponentFiber fiber) => Holds(fiber, inTransition: false);
 
         internal bool Holds(ComponentFiber fiber, bool inTransition) => Holds(Of(inTransition), fiber);
 
         internal bool Holds(ComponentFiber fiber, FiberUpdatePriority lane)
-            => Of(lane == FiberUpdatePriority.Transition).Updates.Contains((fiber, lane));
+            => Of(lane == FiberUpdatePriority.Transition).Updates.Contains((fiber, lane)) || _hidden.Updates.Contains((fiber, lane));
 
         private static bool Holds(Waiting waiting, ComponentFiber fiber)
         {
@@ -75,11 +85,25 @@ namespace Velvet
             Release(_transition);
         }
 
+        // Those of one hidden V.Activity, for a render of it that takes up all it holds.
+        internal void ReleaseHidden(ComponentFiber activity, bool withItself = true)
+        {
+            var held = _hidden.Updates.FindAll(update => (withItself || !ReferenceEquals(update.Fiber, activity))
+                && ReferenceEquals(HiddenActivities.InnermostHiding(update.Fiber), activity));
+            if (held.Count == 0) return;
+            _hidden.Updates.RemoveAll(held.Contains);
+            foreach (var (fiber, lane) in held)
+            {
+                if (!fiber.IsDisposed && fiber.IsMounted) FiberWorkLoop.Enrol(fiber, lane);
+            }
+        }
+
         // Urgent and transition apart: a read retries the updates of the kind of render that stopped at it.
         internal void ReleaseSettled()
         {
             if (TakeSettled(_urgent)) Release(_urgent);
             if (TakeSettled(_transition)) Release(_transition);
+            if (TakeSettled(_hidden)) Release(_hidden);
         }
 
         private static bool TakeSettled(Waiting waiting)
@@ -103,6 +127,7 @@ namespace Velvet
         {
             Settle(_urgent, fiber, !transitionRender);
             Settle(_transition, fiber, transitionRender);
+            Settle(_hidden, fiber, rendered: true);
         }
 
         private static void Settle(Waiting waiting, ComponentFiber fiber, bool rendered)
@@ -123,6 +148,7 @@ namespace Velvet
         {
             Forget(_urgent.Updates, fiber);
             Forget(_transition.Updates, fiber);
+            Forget(_hidden.Updates, fiber);
         }
 
         private static void Forget(List<(ComponentFiber Fiber, FiberUpdatePriority Lane)> updates, ComponentFiber fiber)

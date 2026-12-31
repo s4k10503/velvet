@@ -292,6 +292,7 @@ namespace Velvet
                 : new Reconciler();
             fiber.Reconciler.Owner = fiber;
             fiber.IsMounted = true;
+            if (HiddenActivities.Hide(fiber)) (fiber.LayoutEffectsHidden, fiber.PassiveEffectsHidden) = (true, true);
             if (fiber.Reconciler.Context.ThemeRoot == null)
             {
                 fiber.Reconciler.Context.ThemeRoot = mountPoint;
@@ -758,7 +759,8 @@ namespace Velvet
             var enclosing = context.SuspendedPrimary;
             if (outermost)
             {
-                context.SuspendedPrimary = FiberWorkLoop.IsRenderingTransitionLane
+                context.SuspendedPrimary = context.BatchScheduler.RendersHiddenTier ? SuspendedPrimary.RendersOn
+                    : FiberWorkLoop.IsRenderingTransitionLane
                     ? FiberWorkLoop.IsRenderingAnUpdate ? SuspendedPrimary.StopsThenRendersOn : SuspendedPrimary.Stops
                     : retry == SuspenseRetry.WalkOnly ? fiber.RetriedPrimary : SuspendedPrimary.StopsThenRendersOn;
             }
@@ -1072,6 +1074,8 @@ namespace Velvet
                 context.SuspendDeclinedByRevealedBoundary = false;
                 return;
             }
+            // A hidden V.Activity takes a suspend no Suspense inside it does.
+            if (HiddenActivities.Hide(fiber)) return;
             FiberLogger.LogWarning("Suspense",
                 $"FiberRenderer: {Hooks.ComponentName(fiber)} suspended with no Suspense boundary above it;" +
                 " it renders again when the resource resolves. Wrap with V.Suspense().");
@@ -1152,7 +1156,8 @@ namespace Velvet
             // boundary renders this fiber instead, as SuspendPassOwner has it. So it does under an error boundary
             // below the Suspense, which React's retry reaches inside the Suspense's render: the render below would
             // have that error boundary catch outside it, leaving the Suspense on its fallback.
-            if ((fiber.IsOffscreen && fiber.Reconciler!.Context.IsBoundaryHidingPrimary(boundary))
+            if (HiddenActivities.Hide(fiber)
+                || (fiber.IsOffscreen && fiber.Reconciler!.Context.IsBoundaryHidingPrimary(boundary))
                 || HasErrorBoundaryBetween(fiber, boundary))
             {
                 FiberWorkLoop.Enrol(fiber, FiberUpdatePriority.Normal);

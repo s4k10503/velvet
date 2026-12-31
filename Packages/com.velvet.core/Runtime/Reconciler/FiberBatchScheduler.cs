@@ -185,7 +185,63 @@ namespace Velvet
 
         // Records the tree-stable element on which drain callbacks are registered. Called once when the
         // root fiber that owns this context mounts.
-        internal void SetAnchor(VisualElement anchor) => _anchor = anchor;
+        internal void SetAnchor(VisualElement anchor)
+        {
+            _anchor = anchor;
+            _hidden = new HiddenTierQueue(Host, anchor, OtherTiersHoldWork, RenderHidden);
+        }
+
+        // The renders of what a hidden V.Activity holds. Null until the root has mounted.
+        private HiddenTierQueue? _hidden;
+
+        // While the hidden tier's renders run.
+        internal bool RendersHiddenTier { get; private set; }
+
+        // Until the wave they render into has ended too.
+        internal bool DrainsHiddenTier { get; private set; }
+
+        internal void ScheduleHidden(ComponentFiber fiber) => _hidden?.Enqueue(fiber);
+
+        private bool OtherTiersHoldWork()
+            => _draining || _immediateOrder.Count > 0 || _delayedOrder.Count > 0 || HasParkedTransition();
+
+        private void RenderHidden(List<ComponentFiber> due)
+        {
+            if (FiberExecutionContext.IsSet)
+            {
+                foreach (var fiber in due) ScheduleHidden(fiber);
+                return;
+            }
+            FiberExecutionContext.Enter(this, (Scheduler: this, Due: due), static state => state.Scheduler.RenderHiddenWork(state.Due));
+        }
+
+        private void RenderHiddenWork(List<ComponentFiber> due)
+        {
+            // The entry ran the passive effects pending, which can have queued work.
+            if (OtherTiersHoldWork())
+            {
+                foreach (var fiber in due) ScheduleHidden(fiber);
+                return;
+            }
+            var hidden = new List<ComponentFiber>();
+            foreach (var fiber in due)
+            {
+                if (!fiber.IsMounted || !fiber.IsDirty) continue;
+                if (HiddenActivities.Hide(fiber)) hidden.Add(fiber);
+                else FiberWorkLoop.ScheduleAgain(fiber);
+            }
+            _immediateWorkArrivedMidDrain = false;
+            DrainsHiddenTier = true;
+            try
+            {
+                Drain(hidden, null, immediateTier: false);
+            }
+            finally
+            {
+                DrainsHiddenTier = false;
+            }
+            if (_immediateWorkArrivedMidDrain && _immediateOrder.Count > 0) DrainImmediateWork();
+        }
 
         // Also hosts the passive-effect drain (FiberEffects.ScheduleRunEffects): that callback serves the
         // whole context too, so it needs the same tree stability the tier drains do.
@@ -746,7 +802,11 @@ namespace Velvet
 
         // Drains every Transition-tier entry, whatever admission it waits for. No panel callback runs this;
         // VelvetPreviewHost.Settle does, to settle a story without the panel.
-        internal void DrainDelayed() => DrainDelayedTier(null);
+        internal void DrainDelayed()
+        {
+            DrainDelayedTier(null);
+            _hidden?.Drain();
+        }
 
         private void ReadmitEntries(DelayedAdmission spent)
         {
@@ -896,6 +956,7 @@ namespace Velvet
                 AddInTreeOrder(order, _drainBuffer);
                 order.Clear();
                 set?.Clear();
+                RendersHiddenTier = DrainsHiddenTier;
                 for (var i = 0; i < _drainBuffer.Count; i++)
                 {
                     // A fiber whose ancestor flushed earlier in this same pass may have been subsumed by that
@@ -928,10 +989,12 @@ namespace Velvet
                     _settleRenders.Remove(fiber);
                     FiberWorkLoop.FlushStateWork(fiber);
                 }
+                RendersHiddenTier = false;
                 _drainBuffer.Clear();
             }
             catch
             {
+                RendersHiddenTier = false;
                 RequeueDirtyEntries();
                 throw;
             }
@@ -1146,6 +1209,7 @@ namespace Velvet
             if (_delayedEntries.Remove(fiber)) _delayedOrder.Remove(fiber);
             if (_delayedOrder.Count == 0) _delayedEntries.Clear();
             if (_immediateOrder.Count == 0) _externalStoreRenderQueued = false;
+            _hidden?.Remove(fiber);
         }
 
         // Drops every pending fiber and resets the scheduled flags and anchor. Called from the owning
@@ -1161,6 +1225,7 @@ namespace Velvet
             _immediateWorkArrivedMidDrain = false;
             _externalStoreRenderQueued = false;
             _immediateScheduled = false;
+            _hidden = null;
             _anchor = null;
             _onDrainBegin = null;
             _onDrainEnd = null;

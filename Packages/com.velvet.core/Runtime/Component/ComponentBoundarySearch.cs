@@ -15,6 +15,8 @@ namespace Velvet
             List<ComponentFiber>? fallbacksOf = null;
             for (var below = fiber; below.Parent != null; below = below.Parent)
             {
+                // React's hidden Offscreen takes a suspend no Suspense inside it does.
+                if (below.ActivityHidden) return null;
                 if (below.SuspenseFallbackOf != null) (fallbacksOf ??= new List<ComponentFiber>()).Add(below.SuspenseFallbackOf);
                 var current = below.Parent;
                 if (current.IsSuspenseBoundary && fallbacksOf?.Contains(current) != true) return current;

@@ -3882,7 +3882,7 @@ namespace Velvet
             }
 
             // React takes the render that would show a hidden tree again for a mount of it, where the value differs.
-            if (fiber.IsOffscreen && !ObjectIs.AreEqual(typed.Current, value)) return MountDeferredValue(fiber, typed, value, initialValue, hasInitialValue);
+            if ((fiber.IsOffscreen || fiber.LayoutEffectsHidden) && !ObjectIs.AreEqual(typed.Current, value)) return MountDeferredValue(fiber, typed, value, initialValue, hasInitialValue);
 
             if (FiberWorkLoop.IsRenderingTransitionLane)
             {

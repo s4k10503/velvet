@@ -2483,10 +2483,12 @@ namespace Velvet
         // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; givesUp
         // whether it can take the whole of an attempt back, which holding a suspend relies on; boundary is the fiber
         // rendering it.
-        internal void OpenSuspensePrimary(bool retains, bool givesUp, bool declines, ComponentFiber? boundary)
+        // reads, where given, takes what suspends it.
+        internal void OpenSuspensePrimary(bool retains, bool givesUp, bool declines, ComponentFiber? boundary,
+            List<IFiberAsyncResource>? reads = null)
         {
             var holds = givesUp && SuspendedPrimaryHere == SuspendedPrimary.RendersOn;
-            _suspensePrimaries.Add(new SuspensePrimaryFrame(retains, holds, declines, boundary, SuspenseFallbackOwner));
+            _suspensePrimaries.Add(new SuspensePrimaryFrame(retains, holds, declines, boundary, SuspenseFallbackOwner) { Reads = reads });
             SuspenseFallbackOwner = null;
         }
 
@@ -2597,6 +2599,12 @@ namespace Velvet
 
         internal HeldUpdates HeldUpdates { get; } = new();
 
+        // Set by the first V.Activity to hide, so a tree with none never searches for one.
+        internal bool MayHideAnActivity { get; set; }
+
+        // The hidden V.Activity whose render a suspend gives up, while its updates are taken back.
+        internal ComponentFiber? ActivityGivenUp { get; set; }
+
         internal CarriedReads CarriedReads => _carriedReads ??= new CarriedReads(this);
 
         private CarriedReads? _carriedReads;
@@ -2632,6 +2640,7 @@ namespace Velvet
         internal void MarkSuspensePrimarySuspended()
         {
             _suspensePrimaries[^1].Suspended = true;
+            if (SuspendingRead != null) _suspensePrimaries[^1].Reads?.Add(SuspendingRead);
             SuspendDeclinedByRevealedBoundary = false;
         }
 
@@ -2653,6 +2662,7 @@ namespace Velvet
             internal ComponentFiber? Boundary { get; }
             internal ComponentFiber? EnclosingFallbackOwner { get; }
             internal bool Suspended { get; set; }
+            internal List<IFiberAsyncResource>? Reads { get; init; }
         }
 
         // The completions of this top-level pass: what runs once the pass has ended, and, BehindLayout, the callbacks of
@@ -3029,6 +3039,7 @@ namespace Velvet
             {
                 RemoveRefCallback(element, owner);
                 DropPendingRefAttach(element);
+                if (_refsDetachedWhileHidden.ContainsKey(element)) ForgetDetachedAtCommit(element);
                 return;
             }
             var entry = (Element: (VisualElement?)element, Callback: refCallback,
@@ -3066,6 +3077,10 @@ namespace Velvet
             {
                 if (RefsRemoved.Remove(element)) DetachRefCallback(element, owner);
             });
+
+        // One a hidden element's ref was taken off as. Apart from SyncRefCallback for the reason DetachAtCommit is.
+        private void ForgetDetachedAtCommit(VisualElement element)
+            => HostCommit.WriteAtCommit(element, () => _refsDetachedWhileHidden.Remove(element));
 
         // The detach half. Remove first: if a user-defined cleanup throws, leaving a stale entry would
         // cause a double-fire on the next reconcile. Remove → Invoke order preserves exception safety.
@@ -3116,9 +3131,13 @@ namespace Velvet
         // it is the one kept.
         internal void AttachRefsHiddenUnder(VisualElement element)
         {
-            if (_refsDetachedWhileHidden.Remove(element, out var detached) && !_pendingRefAttachIndex.ContainsKey(element))
+            if (_refsDetachedWhileHidden.TryGetValue(element, out var detached) && !HiddenActivities.Hide(detached.Owner))
             {
-                SyncRefCallback(element, detached.Callback, detached.Owner);
+                _refsDetachedWhileHidden.Remove(element);
+#if UNITY_EDITOR
+                if (detached.Owner is { IsShownAgain: true }) StrictMounts.NoteCreated(this, element, detached.Owner);
+#endif
+                if (!_pendingRefAttachIndex.ContainsKey(element)) SyncRefCallback(element, detached.Callback, detached.Owner);
             }
             for (var i = 0; i < ChildListWrites.HierarchyCount(element); i++)
             {
@@ -3325,6 +3344,12 @@ namespace Velvet
             // entry instead of overwriting the one being run.
             _pendingRefAttachIndex.Remove(element);
             _pendingRefAttaches[index] = default;
+            if (HiddenActivities.Hide(owner))
+            {
+                RefCallbacks.Remove(element);
+                _refsDetachedWhileHidden[element] = (callback, owner);
+                return;
+            }
             SetRefUp(element, callback, owner);
 #if UNITY_EDITOR
             StrictMounts.Reach(element);
@@ -4274,6 +4299,13 @@ namespace Velvet
         internal void MarkSuspensePrimaryReproduced(ComponentFiber? boundary, VisualElement? parent,
             VisualElement? portalScope, long position, CommittedPrimary primary)
             => _suspensePrimariesReproduced[new(boundary, parent, portalScope, position, true)] = primary;
+
+        // The same for the children of a V.Activity, by its own component.
+        internal void MarkActivityReproduced(ComponentFiber activity, VisualElement? parent, CommittedPrimary children)
+            => _suspensePrimariesReproduced[new(activity, parent, null, 0, false)] = children;
+
+        internal CommittedPrimary? TakeActivityReproduced(ComponentFiber activity, VisualElement? parent)
+            => _suspensePrimariesReproduced.Remove(new(activity, parent, null, 0, false), out var children) ? children : null;
 
         internal CommittedPrimary? TakeSuspensePrimaryReproduced(ComponentFiber? boundary, VisualElement? parent,
             VisualElement? portalScope, long position)

@@ -129,15 +129,16 @@ namespace Velvet
         // with them, and the insertion effects a hidden fiber still has pending run in the same commit.
         internal static void ShowLayoutEffects(ComponentFiber fiber, ReconcilerContext ctx)
         {
-            if (!fiber.LayoutEffectsHidden) return;
+            if (!fiber.LayoutEffectsHidden || !fiber.IsMounted || fiber.IsBeingDeleted || HiddenActivities.Hide(fiber)) return;
             fiber.LayoutEffectsHidden = false;
-            if (fiber.LayoutEffects != null)
+#if UNITY_EDITOR
+            fiber.IsShownAgain = fiber.PassiveEffectsHidden;
+#endif
+            if (fiber.LayoutEffects != null) QueueAll(fiber.LayoutEffects, fiber.PendingLayoutEffects ??= new List<HookEffectSlot>());
+            if (fiber.PassiveEffectsHidden)
             {
-                var pending = fiber.PendingLayoutEffects ??= new List<HookEffectSlot>();
-                foreach (var slot in fiber.LayoutEffects)
-                {
-                    if (!pending.Contains(slot)) pending.Add(slot);
-                }
+                fiber.PassiveEffectsHidden = false;
+                if (fiber.Effects != null) QueueAll(fiber.Effects, fiber.PendingEffects ??= new List<HookEffectSlot>());
             }
             if (fiber.ImperativeHandleSlots != null)
             {
@@ -154,6 +155,24 @@ namespace Velvet
             ctx.DeferredInlineLayoutEffectFibers.Push((fiber, ctx.CurrentPass));
             ctx.DeferredStackHoldsAReveal = true;
             ScheduleRunEffects(fiber);
+        }
+
+        // In the order the component declares them, whichever of them its last render queued.
+        private static void QueueAll(List<HookEffectSlot> effects, List<HookEffectSlot> pending)
+        {
+            foreach (var slot in effects) pending.Remove(slot);
+            pending.InsertRange(0, effects);
+        }
+
+        // React disconnects the passive effects of a tree an Activity hides, behind the layout effects of that commit.
+        internal static void DisconnectPassiveEffects(ComponentFiber fiber, ReconcilerContext ctx)
+        {
+            if (fiber.PassiveEffectsHidden) return;
+            fiber.PassiveEffectsHidden = true;
+            var cleanups = TakeCleanups(fiber.Effects);
+            if (cleanups == null) return;
+            ctx.PendingPassiveDeletions.Add(new StagedDeletion(fiber, fiber.Parent, container: null, portal: null, cleanups));
+            ArmPassiveDrain(ctx);
         }
 
         // Commits the inline fibers on the deferred stack and the pending caught-error reports where no commit
@@ -284,8 +303,11 @@ namespace Velvet
             ReconcilerContext ctx,
             (ComponentFiber Boundary, Exception Error, ErrorInfo Info, long Sequence) report,
             ComponentFiber? scope)
-            => report.Boundary.IsMounted && !HasLayoutEffectsWaiting(ctx, report.Boundary)
+            => report.Boundary.IsMounted && !IsHiddenByAnActivity(report.Boundary) && !HasLayoutEffectsWaiting(ctx, report.Boundary)
                 && IsInScope(report.Boundary, scope);
+
+        // As its last commit left it, which can be ahead of the one showing it.
+        private static bool IsHiddenByAnActivity(ComponentFiber fiber) => fiber.LayoutEffectsHidden && !fiber.IsOffscreen;
 
         // A boundary whose own entry still waits on the stack reports in the commit that takes the entry, after its
         // own layout effects: one a parked pass mounted or re-rendered, in the commit that completes the pass.
@@ -470,8 +492,15 @@ namespace Velvet
             // A setup's catch can unmount a fiber later in this pass, and a boundary unmounted that way
             // must not deliver the report it still holds.
             if (!fiber.IsMounted) return;
+            if (IsHiddenByAnActivity(fiber))
+            {
+                fiber.HasCommitted = true;
+                fiber.PendingLayoutEffects?.Clear();
+                return;
+            }
 #if UNITY_EDITOR
-            if (!fiber.IsOffscreen && !fiber.HasCommitted) ctx.StrictMounts.Reach(fiber);
+            if (!fiber.IsOffscreen && (!fiber.HasCommitted || fiber.IsShownAgain)) ctx.StrictMounts.Reach(fiber);
+            fiber.IsShownAgain = false;
 #endif
             if (!fiber.IsOffscreen) fiber.HasCommitted = true;
             // After every cleanup of the commit, so what the insertion effects and layout cleanups wrote is in the
@@ -502,7 +531,8 @@ namespace Velvet
                 if (!entry.Fiber.IsMounted) continue;
                 // A tree a Suspense hides commits none of the layout work its render queued, as React discards
                 // that work; ShowLayoutEffects queues all of it again for the commit that reveals it.
-                if (entry.Fiber.LayoutEffectsHidden) continue;
+                // One a V.Activity hides has its insertion effects run there all the same.
+                if (entry.Fiber.LayoutEffectsHidden && entry.Fiber.IsOffscreen) continue;
                 // A fiber this commit takes as a root has its own render committed here, so an entry a parked pass left
                 // for it no longer holds its passive work back.
                 if (IsHeld(ctx, entry.Pass) && HoldsFiber(roots, entry.Fiber)) continue;
@@ -1172,27 +1202,9 @@ namespace Velvet
         {
             fiber.EffectFlushScheduled = false;
             fiber.PendingEffects?.Clear();
-            var effects = fiber.Effects;
-            if (effects == null) return;
-            var count = 0;
-            foreach (var effect in effects)
-            {
-                if (effect.Cleanup != null) count++;
-            }
-            if (count == 0)
-            {
-                effects.Clear();
-                return;
-            }
-            var cleanups = new Action[count];
-            var next = 0;
-            foreach (var effect in effects)
-            {
-                if (effect.Cleanup == null) continue;
-                cleanups[next++] = effect.Cleanup;
-                effect.Cleanup = null;
-            }
-            effects.Clear();
+            var cleanups = TakeCleanups(fiber.Effects);
+            fiber.Effects?.Clear();
+            if (cleanups == null) return;
             var staged = new StagedDeletion(fiber, NearestAncestorLeftMounted(fiber), container, portal, cleanups);
             var context = fiber.Reconciler?.Context;
             if (context == null)
@@ -1202,6 +1214,29 @@ namespace Velvet
             }
             context.PendingPassiveDeletions.Add(staged);
             ArmPassiveDrain(context);
+        }
+
+        // Null where there are none.
+        private static Action[]? TakeCleanups(List<HookEffectSlot>? effects)
+        {
+            var count = 0;
+            if (effects != null)
+            {
+                foreach (var effect in effects)
+                {
+                    if (effect.Cleanup != null) count++;
+                }
+            }
+            if (count == 0) return null;
+            var cleanups = new Action[count];
+            var next = 0;
+            foreach (var effect in effects!)
+            {
+                if (effect.Cleanup == null) continue;
+                cleanups[next++] = effect.Cleanup;
+                effect.Cleanup = null;
+            }
+            return cleanups;
         }
 
         // Read now, while each fiber on the way still links to its parent: disposal detaches it, so the drain could not

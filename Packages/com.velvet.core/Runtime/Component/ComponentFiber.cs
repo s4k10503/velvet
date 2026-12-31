@@ -377,6 +377,33 @@ namespace Velvet
 
         private bool _layoutEffectsHidden;
 
+        // Set on the fiber of a V.Activity while it is hidden (GeneralPathReconciler.ExpandActivity).
+        internal bool ActivityHidden
+        {
+            get => _activityHidden;
+            set
+            {
+                Reconciler?.Context.Pass.Journal.RecordBoundary(this);
+                _activityHidden = value;
+            }
+        }
+
+        private bool _activityHidden;
+
+        // Set while a hidden V.Activity keeps this fiber's passive effects cleaned up (FiberEffects.DisconnectPassiveEffects),
+        // which a Suspense hiding it does not.
+        internal bool PassiveEffectsHidden
+        {
+            get => _passiveEffectsHidden;
+            set
+            {
+                Reconciler?.Context.Pass.Journal.RecordBoundary(this);
+                _passiveEffectsHidden = value;
+            }
+        }
+
+        private bool _passiveEffectsHidden;
+
         internal List<ContextDependency> Dependencies { get; private set; } = new();
 
         // Staging list for the render in progress: context reads land here and are swapped into
@@ -629,6 +656,11 @@ namespace Velvet
         // render of it first counts as committed, as a React fiber has a current once a commit includes it. A render a
         // Suspense keeps offscreen, or one whose time-sliced pass is still parked, has not reached that pass.
         internal bool HasCommitted;
+
+#if UNITY_EDITOR
+        // Set where a V.Activity shows it, until the commit has: StrictMode invokes its effects twice again.
+        internal bool IsShownAgain;
+#endif
 
         /// <summary>
         /// Flag indicating that Render() is currently executing. Referenced by HookGuard to validate

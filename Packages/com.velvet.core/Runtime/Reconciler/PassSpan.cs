@@ -90,7 +90,7 @@ namespace Velvet
             _pass.Discarding = true;
             try
             {
-                _ctx.CarriedReads.Carry(mounted, inTransition: false, boundary);
+                _ctx.CarriedReads.Carry(mounted, inTransition: _ctx.ActivityGivenUp != null, boundary);
                 _pass.TakeBackDownTo(_undo);
                 ForgetWhatWaited(created);
                 TakeBackTheOps(created);

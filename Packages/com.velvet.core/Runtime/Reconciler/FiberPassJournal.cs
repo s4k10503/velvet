@@ -45,6 +45,8 @@ namespace Velvet
         internal ComponentFiber? OffscreenUnder { get; init; }
         internal ComponentFiber? SuspenseFallbackOf { get; init; }
         internal bool LayoutEffectsHidden { get; init; }
+        internal bool ActivityHidden { get; init; }
+        internal bool PassiveEffectsHidden { get; init; }
         internal bool IsShowingFallback { get; init; }
         internal bool FallbackReplacedPreviousTree { get; init; }
         internal VNode?[]? ReconcilingTree { get; init; }
@@ -60,6 +62,8 @@ namespace Velvet
             OffscreenUnder = fiber.OffscreenUnder,
             SuspenseFallbackOf = fiber.SuspenseFallbackOf,
             LayoutEffectsHidden = fiber.LayoutEffectsHidden,
+            ActivityHidden = fiber.ActivityHidden,
+            PassiveEffectsHidden = fiber.PassiveEffectsHidden,
             IsShowingFallback = fiber.IsShowingFallback,
             FallbackReplacedPreviousTree = fiber.FallbackReplacedPreviousTree,
             ReconcilingTree = fiber.ReconcilingTree,
@@ -76,6 +80,8 @@ namespace Velvet
             fiber.OffscreenUnder = OffscreenUnder;
             fiber.SuspenseFallbackOf = SuspenseFallbackOf;
             fiber.LayoutEffectsHidden = LayoutEffectsHidden;
+            fiber.ActivityHidden = ActivityHidden;
+            fiber.PassiveEffectsHidden = PassiveEffectsHidden;
             fiber.IsShowingFallback = IsShowingFallback;
             fiber.FallbackReplacedPreviousTree = FallbackReplacedPreviousTree;
             fiber.ReconcilingTree = ReconcilingTree;

@@ -94,7 +94,11 @@ namespace Velvet
             }
             foreach (var (fiber, hidden) in _afterTheWalk)
             {
-                if (hidden) FiberEffects.HideLayoutEffects(fiber);
+                if (hidden)
+                {
+                    FiberEffects.HideLayoutEffects(fiber);
+                    if (HiddenActivities.Hide(fiber)) FiberEffects.DisconnectPassiveEffects(fiber, Ctx);
+                }
                 else FiberEffects.ShowLayoutEffects(fiber, Ctx);
             }
         }
@@ -111,6 +115,10 @@ namespace Velvet
             }
             // A fiber taken down above returns at once.
             foreach (var fiber in _hiddenFibers) FiberEffects.HideLayoutEffects(fiber);
+            foreach (var fiber in _hiddenFibers)
+            {
+                if (HiddenActivities.Hide(fiber)) FiberEffects.DisconnectPassiveEffects(fiber, Ctx);
+            }
         }
 
         protected override void TakeDown(ComponentFiber fiber) => FiberEffects.HideLayoutEffects(fiber);
