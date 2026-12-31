@@ -127,7 +127,7 @@ namespace Velvet.Tests
             {
                 ["hidden"] = "", ["visible"] = "", ["third"] = s_parentThird, ["fourth"] = "",
             };
-            return V.Motion(variants: parent, initial: initial, animate: label, transition: orchestration,
+            return V.Motion(name: "app-parent", variants: parent, initial: initial, animate: label, transition: orchestration,
                 enterOnMount: initial != null,
                 children: new VNode[] { V.Motion(name: "b", variants: s_poses, transition: s_transition) });
         }
@@ -1660,6 +1660,22 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(element.resolvedStyle.backgroundColor.a, Is.EqualTo(0.5f).Within(0.04f));
+        }
+
+        [Test]
+        public void Given_APaddedParent_When_ATweenBetweenPixelsAndAPercentageIsHalfWay_Then_TheWidthIsHalfWayBetweenTheTwo(
+            [Values] Play play, [Values("w-[30px]|w-1/2", "w-1/2|w-[30px]", "w-[30px]|w-[50%]")] string widths)
+        {
+            // Arrange
+            AttachSheet("#app-room, #app-parent { width: 200px; padding-left: 40px; padding-right: 40px; }");
+            var ends = widths.Split('|');
+            var element = Waiting(play, Exit(TransitionType.Tween), ends[0], ends[1]);
+
+            // Act
+            PassSlot(500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.width, Is.EqualTo(45f).Within(1.5f));
         }
 
         [Test]

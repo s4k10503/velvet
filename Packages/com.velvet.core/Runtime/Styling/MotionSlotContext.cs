@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -919,6 +920,10 @@ namespace Velvet
             }
             return basis > 0f && !float.IsInfinity(basis);
         }
+
+        internal static readonly StyleLonghandSet PercentOfParent = Enum.GetValues(typeof(ArbitraryProperty))
+            .Cast<ArbitraryProperty>().Where(static slot => IsHorizontalPercent(slot) || IsVerticalPercent(slot))
+            .Aggregate(StyleLonghandSet.Empty, static (all, slot) => all.Union(StyleArbitraryLonghands.Of(slot)));
 
         // Padding and margin percentages are of the containing block's width on every edge.
         private static bool IsHorizontalPercent(ArbitraryProperty slot)

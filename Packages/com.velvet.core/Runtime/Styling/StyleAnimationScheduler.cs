@@ -2618,7 +2618,7 @@ namespace Velvet
             {
                 GiveUpNamed(element, play.FromClasses, play.ToClasses, transitions: true);
             }
-            if (longhands.IsEmpty && !paints)
+            if (longhands.IsEmpty && !paints && !MayConvert(in play))
             {
                 return null;
             }
@@ -2627,7 +2627,9 @@ namespace Velvet
             var drawnFrom = DrawnFrom(in play, planFrom);
             unstyled = slots.AwaitsStyles || slots.AwaitsLayout;
             var lease = paints ? Context?.PaintLeases?.Open(element, drawnFrom, planTo, play.IsExit) : null;
-            var plan = MotionSpringClassParser.Keeping(Plan(element, drawnFrom, planTo, slots, lease, play.Seen), longhands);
+            var plan = Plan(element, drawnFrom, planTo, slots, lease, play.Seen);
+            // UI Toolkit converts by the parent's border box, and a percentage is of its content box.
+            plan = MotionSpringClassParser.Keeping(plan, longhands.Union(plan.Converts));
             if (plan.IsEmpty)
             {
                 return null;
@@ -2653,6 +2655,10 @@ namespace Velvet
             Context?.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(() => ReassertRunning(element), null, null));
             return beside;
         }
+
+        private static bool MayConvert(in VariantPlay play)
+            => FiberNodePatcher.LonghandsOf(play.FromClasses).Union(FiberNodePatcher.LonghandsOf(play.ToClasses))
+                .Overlaps(MotionSlotContext.PercentOfParent);
 
         // DriveBeside for an enter, and for a preset's what that does to the plays running on alone. drawn: leaves the transition
         // what it is still to start.

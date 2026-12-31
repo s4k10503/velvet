@@ -546,7 +546,8 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   an element in by its own width whether or not it has been laid out yet. A zero end takes the unit of the
   other end. Two nonzero ends in different units (`translate-x-1/2` → `translate-x-[20px]`) both turn into pixels as the
   play starts, by the element's size then, so an element resized while it plays goes on to where it was heading and takes
-  the target's own unit at the end. A width, a height, an inset, a padding or a margin does the same by its parent's size.
+  the target's own unit at the end. A width, a height, an inset, a padding or a margin does the same by its parent's size,
+  under a `Tween` too.
 - **A translate that depends on the element** (`translate-x-[calc(100%+16px)]`, `translate-y-[2em]`) is a translate channel
   in the pixels it comes to as the play starts. A child that has no size yet is measured in its first layout, ahead of its
   first frame.

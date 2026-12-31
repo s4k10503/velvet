@@ -80,7 +80,7 @@ Packages/com.velvet.core/Runtime/Styling/MotionLayoutIdDriver.cs	13
 Packages/com.velvet.core/Runtime/Styling/MotionNativeTransitionGuard.cs	7
 Packages/com.velvet.core/Runtime/Styling/MotionPropertyClassParser.cs	1
 Packages/com.velvet.core/Runtime/Styling/MotionSlotContext.cs	16
-Packages/com.velvet.core/Runtime/Styling/MotionSpringClassParser.cs	12
+Packages/com.velvet.core/Runtime/Styling/MotionSpringClassParser.cs	11
 Packages/com.velvet.core/Runtime/Styling/MotionSpringDriver.cs	6
 Packages/com.velvet.core/Runtime/Styling/NativeTransitionVelocity.cs	2
 Packages/com.velvet.core/Runtime/Styling/OutlineHosting.cs	9

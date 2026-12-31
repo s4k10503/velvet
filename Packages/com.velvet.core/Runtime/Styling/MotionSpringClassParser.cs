@@ -93,6 +93,9 @@ namespace Velvet
             public LengthUnit TranslateXUnit;
             public LengthUnit TranslateYUnit;
 
+            // The longhands one end of which is in pixels and the other a percentage of the parent, neither of them 0.
+            public StyleLonghandSet Converts;
+
             // The play's hold on the paint layers, drawn along one progress of its own.
             public IMotionPaintLease? Paint;
 
@@ -581,8 +584,8 @@ namespace Velvet
                 var hasFrom = fromProperties != null && fromProperties.TryGetValue(property, out from)
                     && HoldsExplicitStart(context, fromSide.SwappedProperties.Overlaps(StyleArbitraryLonghands.Of(property)), property)
                     && (isColor || ShareUnit(property, ref from, ref to, basis));
-                var shownIn = fromProperties != null && fromProperties.TryGetValue(property, out var left) ? left.Unit
-                    : LengthUnit.Pixel;
+                var left = fromProperties?.TryGetValue(property, out var named) == true ? named : (ArbitraryStyle?)null;
+                var shownIn = left?.Unit ?? LengthUnit.Pixel;
                 if (!hasFrom && (context == null || !context.TryReadMove(property, shownIn, ref to, out from)))
                 {
                     continue;
@@ -595,6 +598,8 @@ namespace Velvet
                 }
                 (plan.Lengths ??= new List<LengthChannelPlan>())
                     .Add(new LengthChannelPlan(property, from.Value, to.Value, to.Unit));
+                if (left is { } leaves) NoteConverted(property, leaves, target, ref plan);
+                NoteConverted(property, from, target, ref plan);
             }
         }
 
@@ -625,6 +630,16 @@ namespace Velvet
                 }
                 (plan.Lengths ??= new List<LengthChannelPlan>())
                     .Add(new LengthChannelPlan(property, from.Value, resting.Value, from.Unit));
+                NoteConverted(property, from, new ArbitraryStyle(property, resting.Value, LengthUnit.Pixel), ref plan);
+            }
+        }
+
+        private static void NoteConverted(ArbitraryProperty property, in ArbitraryStyle start, in ArbitraryStyle end,
+            ref SpringPlan plan)
+        {
+            if (start.Unit != end.Unit && start.Value != 0f && end.Value != 0f)
+            {
+                plan.Converts = plan.Converts.Union(StyleArbitraryLonghands.Of(property));
             }
         }
 
