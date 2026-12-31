@@ -174,7 +174,7 @@ namespace Velvet
             Subscribe(element, this, child: false);
             element.RegisterCallback<AttachToPanelEvent, ColorReferenceWatch>(OnAttached, this);
             WatchParent();
-            _poll = new ElementPoll(element, Poll, StyleAnimateDriver.TickMs, onChange: true);
+            _poll = new ElementPoll(element, Poll, everyMs: 0, onChange: true);
             _poll.Start();
         }
 

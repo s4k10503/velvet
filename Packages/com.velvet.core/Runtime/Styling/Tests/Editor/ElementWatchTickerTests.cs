@@ -26,6 +26,7 @@ namespace Velvet.Tests
         }
 
         [TestCase("ring-2")]
+        [TestCase("backdrop-blur-sm")]
         [TestCase("w-[2em]")]
         [TestCase("bg-inherit")]
         [TestCase("@sm:w-[10px]")]

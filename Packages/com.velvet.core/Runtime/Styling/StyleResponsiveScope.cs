@@ -168,7 +168,7 @@ namespace Velvet
                 _target = target;
                 _isStale = isStale;
                 _repoint = repoint;
-                _poll = new ElementPoll(target, Tick, StyleAnimateDriver.TickMs, onChange: true);
+                _poll = new ElementPoll(target, Tick, everyMs: 0, onChange: true);
             }
 
             public void Start() => _poll.Start();

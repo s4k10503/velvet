@@ -659,8 +659,8 @@ watches that container's width from then on. It resolves again whenever a render
 element's `className`, removes it, or renames it (`@container/a` to `@container/b`), so toggling the
 marker re-points the descendants already attached. A marker written straight to the class list
 (`element.AddToClassList("@container")` or `RemoveFromClassList`) re-points them without a render: each
-attached descendant with a container variant checks, once per animation frame, that the container it
-resolved is still the nearest one.
+attached descendant with a container variant checks, on each frame in which the panel changes, that the
+container it resolved is still the nearest one.
 
 ### Simulating a viewport: `velvet-viewport`
 

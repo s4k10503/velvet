@@ -7,8 +7,8 @@ using UnityEngine.UIElements.TestFramework;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Specifies that a ring follows its element's opacity within the panel's frame in which a driver or
-    /// <see cref="Hooks.UseFrame"/> writes it.
+    /// Specifies that an overlay beside an element follows its opacity within the panel's frame in which a driver,
+    /// <see cref="Hooks.UseFrame"/> or a native transition changes it.
     /// </summary>
     [TestFixture]
     internal sealed class WatchFrameTests
@@ -65,68 +65,89 @@ namespace Velvet.Tests
             });
         }
 
-        private void Mount(params string[] children)
+        private void Mount(int frameMs, params string[] children)
         {
             s_children = children;
             _mounted = V.Mount(_sim.rootVisualElement, V.Component(Render, key: "root"));
-            Frames(5);
+            Frames(5, frameMs);
         }
 
-        private void Frames(int count)
+        private void Frames(int count, int frameMs)
         {
             for (var i = 0; i < count; i++)
             {
-                _sim.FrameUpdateMs(20);
+                _sim.FrameUpdateMs(frameMs);
             }
         }
 
         private VisualElement Child => _sim.rootVisualElement.Q("child");
 
-        private VisualElement Ring => _sim.rootVisualElement.Q(RingOverlay.OverlayName);
-
-        // How many of 10 frames end with the ring's opacity apart from its element's, or -1 where the element's never changed.
-        private int FramesApart()
+        // How many of 10 frames end with the opacity of the overlay named apart from its element's, or -1 where the
+        // element's never changed.
+        private int FramesApart(int frameMs, string overlay = RingOverlay.OverlayName)
         {
-            var (apart, changes, last) = (0, 0, Child.style.opacity.value);
+            var (apart, changes, last) = (0, 0, Child.resolvedStyle.opacity);
             for (var i = 0; i < 10; i++)
             {
-                Frames(1);
-                var now = Child.style.opacity.value;
+                Frames(1, frameMs);
+                var now = Child.resolvedStyle.opacity;
                 changes += now == last ? 0 : 1;
-                apart += now == Ring.style.opacity.value ? 0 : 1;
+                apart += now == _sim.rootVisualElement.Q(overlay).style.opacity.value ? 0 : 1;
                 last = now;
             }
             return changes == 0 ? -1 : apart;
         }
 
         // The ring's watch and the class's driver each start before the other in one of the two.
-        [TestCase("ring-2")]
-        [TestCase("animate-pulse")]
-        public void Given_ARingedElement_When_AnAnimateClassDrivesItsOpacity_Then_ItsRingEndsNoFrameApart(string first)
+        [TestCase("ring-2", 20)]
+        [TestCase("animate-pulse", 20)]
+        [TestCase("ring-2", 8)]
+        [TestCase("animate-pulse", 8)]
+        public void Given_ARingedElement_When_AnAnimateClassDrivesItsOpacity_Then_ItsRingEndsNoFrameApart(
+            string first, int frameMs)
         {
             // Arrange
-            Mount(first, "ring-2 animate-pulse");
+            Mount(frameMs, first, "ring-2 animate-pulse");
             s_setStep.Invoke(1);
-            Frames(5);
+            Frames(5, frameMs);
 
             // Act
-            var apart = FramesApart();
+            var apart = FramesApart(frameMs);
 
             // Assert
             Assert.That(apart, Is.Zero);
         }
 
-        // GREEN_ON_BASE(characterization): no frame of the base ends with the two apart either.
-        [Test]
-        public void Given_ARingedElement_When_UseFrameWritesItsOpacity_Then_ItsRingEndsNoFrameApart()
+        [TestCase(20)]
+        [TestCase(8)]
+        public void Given_ARingedElement_When_UseFrameWritesItsOpacity_Then_ItsRingEndsNoFrameApart(int frameMs)
         {
             // Arrange
             _mounted = V.Mount(_sim.rootVisualElement, V.Component(Fader, key: "root"));
-            Frames(5);
+            Frames(5, frameMs);
             s_framesWrite = true;
 
             // Act
-            var apart = FramesApart();
+            var apart = FramesApart(frameMs);
+
+            // Assert
+            Assert.That(apart, Is.Zero);
+        }
+
+        [TestCase("ring-2", RingOverlay.OverlayName)]
+        [TestCase("border-2 border-dashed overflow-hidden", FaceBorderOverlay.MarkerClass)]
+        [TestCase("backdrop-blur-sm", BackdropFilterLayer.MarkerClass)]
+        public void Given_AnElementWithAnOverlay_When_ANativeTransitionStepsItsOpacity_Then_TheOverlayEndsNoFrameApart(
+            string className, string overlay)
+        {
+            // Arrange
+            className += " transition-opacity duration-1000 ";
+            Mount(20, className + "opacity-[0.2]", className + "opacity-[0.9]");
+            s_setStep.Invoke(1);
+            Frames(5, 20);
+
+            // Act
+            var apart = FramesApart(20, overlay);
 
             // Assert
             Assert.That(apart, Is.Zero);

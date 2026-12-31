@@ -1,5 +1,6 @@
 using System.Reflection;
 using NUnit.Framework;
+using UnityEngine;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
@@ -104,6 +105,43 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(_runs, Is.Zero);
+        }
+
+        [Test]
+        public void Given_PollsThatCameToRestTogether_When_TheRecheckIntervalPasses_Then_NoFrameRunsMoreThanAFewOfThem()
+        {
+            // Arrange
+            for (var i = 0; i < 50; i++)
+            {
+                StartWaitingPoll();
+            }
+            Tick(passes: 5, everyMs: 10);
+            var most = 0;
+
+            // Act
+            for (var i = 0; i < 50; i++)
+            {
+                _runs = 0;
+                Tick(passes: 1, everyMs: 10);
+                most = Mathf.Max(most, _runs);
+            }
+
+            // Assert
+            Assert.That(most, Is.InRange(1, 4));
+        }
+
+        // GREEN_ON_BASE(characterization): the base runs every poll by the ticker's item, scheduled for the next pass.
+        [Test]
+        public void Given_APanelWithoutPolls_When_AnItemOfAPassStartsOne_Then_ItDoesNotRunInThatPass()
+        {
+            // Arrange
+            _host.Root.schedule.Execute(() => StartWaitingPoll());
+
+            // Act
+            Tick(passes: 1, everyMs: 10);
+
+            // Assert
+            Assert.That(ScheduledItem().isActive ? _runs : -1, Is.Zero);
         }
 
         // A panel laid over another takes its scale from that one, whose change leaves this panel's version still.

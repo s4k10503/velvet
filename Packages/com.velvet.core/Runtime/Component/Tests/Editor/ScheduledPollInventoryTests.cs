@@ -8,7 +8,8 @@ using NUnit.Framework;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Fails when the runtime gains a repeating item on a panel's scheduler that is not listed here. A watch that
+    /// Fails when the runtime gains a scheduled item that repeats or is put off, or an animation of the engine's, that is
+    /// not listed here. A watch that
     /// compares what an element shows belongs on <c>ElementPoll</c> or <c>PanelTicker</c>, which run it only while the
     /// panel changes; an item of its own runs on every frame of a panel at rest, once for each element that has it.
     /// </summary>
@@ -19,7 +20,7 @@ namespace Velvet.Tests
         private const string WaitsOnAClock = "waits for a time or for one style pass, and ends";
         private const string OnePerPanel = "one for the panel, however many elements it reads";
 
-        // Each file's repeating items, by what keeps each off the ticker.
+        // Each file's items and animations, by what keeps each off the ticker.
         private static readonly Dictionary<string, string[]> s_listed = new()
         {
             ["Component/ParticlesDriver.cs"] = new[] { DrivesFrames },
@@ -30,15 +31,16 @@ namespace Velvet.Tests
             ["Reconciler/DndAutoScroller.cs"] = new[] { DrivesFrames },
             ["Reconciler/DndDropAnimator.cs"] = new[] { DrivesFrames },
             ["Reconciler/FiberFontScope.cs"] = new[] { "one for a mounted tree, however many of its elements inherit a font" },
-            ["Styling/BackdropFilterLayer.cs"] = new[] { DrivesFrames },
-            ["Styling/BorderPreflight.cs"] = new[] { "runs only while a side gives its colour up to a rule" },
+            ["Reconciler/FiberVirtualListController.cs"] = new[] { DrivesFrames },
+            ["Styling/BorderPreflight.cs"] = new[] { WaitsOnAClock, "runs only while a side gives its colour up to a rule" },
             ["Styling/DivideDashPainter.cs"] = new[] { DrivesFrames, OnePerPanel },
+            ["Styling/FirstStylePass.cs"] = new[] { WaitsOnAClock, WaitsOnAClock },
             ["Styling/LayoutIdLook.cs"] = new[] { DrivesFrames },
             ["Styling/LeadingLengthProbe.cs"] = new[] { "runs only for a line height in viewport units" },
             ["Styling/MotionLayoutIdDriver.cs"] = new[] { DrivesFrames },
             ["Styling/MotionOpacity.cs"] = new[] { DrivesFrames },
             ["Styling/PanelStyleChanges.cs"] = new[] { OnePerPanel },
-            ["Styling/PanelTicker.cs"] = new[] { "is the ticker" },
+            ["Styling/PanelTicker.cs"] = new[] { "is the ticker", "is the ticker" },
             ["Styling/ProjectedCornerFace.cs"] = new[]
             {
                 DrivesFrames, "runs only while a layoutId projection draws the element", WaitsOnAClock,
@@ -50,12 +52,17 @@ namespace Velvet.Tests
             ["Styling/StyleAnimationScheduler.cs"] = new[]
             {
                 WaitsOnAClock, DrivesFrames, WaitsOnAClock, DrivesFrames, DrivesFrames,
+                WaitsOnAClock, WaitsOnAClock, WaitsOnAClock, WaitsOnAClock, WaitsOnAClock, WaitsOnAClock, WaitsOnAClock,
             },
             ["Styling/StyleFilterTransitionDriver.cs"] = new[] { DrivesFrames },
             ["Styling/StyleTransitionHold.cs"] = new[] { "runs only while an exit holds an element's transitions" },
+            ["Styling/VelvetStyleUtilities.cs"] = new[] { WaitsOnAClock },
         };
 
-        private static readonly Regex Repeats = new(@"\.\s*Every\s*\(", RegexOptions.Compiled);
+        private static readonly Regex Repeats = new(@"\.\s*(Every|ExecuteLater)\s*\(|\.\s*experimental\s*\.\s*animation\b",
+            RegexOptions.Compiled);
+
+        private static readonly Regex Comment = new(@"//.*", RegexOptions.Compiled);
 
         [Test]
         public void Given_TheRuntimeSources_When_ScannedForRepeatingItems_Then_EachIsListed()
@@ -67,8 +74,7 @@ namespace Velvet.Tests
             var found = Directory.GetFiles(runtime, "*.cs", SearchOption.AllDirectories)
                 .Select(path => (Name: Path.GetRelativePath(runtime, path).Replace('\\', '/'), Path: path))
                 .Where(file => !file.Name.Contains("/Tests/"))
-                .Select(file => (file.Name, Count: File.ReadLines(file.Path)
-                    .Count(line => !line.TrimStart().StartsWith("//") && Repeats.IsMatch(line))))
+                .Select(file => (file.Name, Repeats.Matches(Comment.Replace(File.ReadAllText(file.Path), "")).Count))
                 .Where(file => file.Count > 0)
                 .Select(file => $"{file.Name}: {file.Count}")
                 .OrderBy(line => line, StringComparer.Ordinal);

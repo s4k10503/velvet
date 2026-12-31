@@ -400,9 +400,6 @@ namespace Velvet
     // bundled sheet on the panel, and would still leave the parent's and the panel's sizes to listen for.
     internal sealed class RelativeLengthPoll
     {
-        // The tick StyleAnimateDriver and AnchoredDriver poll at.
-        private const long TickMs = 16;
-
         private readonly VisualElement _element;
         private readonly ElementPoll _poll;
         private StyleRelativeLengths.Snapshot? _last;
@@ -413,7 +410,7 @@ namespace Velvet
         {
             _element = element;
             _extra = extraReading;
-            _poll = new ElementPoll(element, () => reresolve(element), TickMs, onChange: true);
+            _poll = new ElementPoll(element, () => reresolve(element), everyMs: 0, onChange: true);
             _poll.Start();
         }
 

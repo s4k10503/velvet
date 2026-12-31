@@ -212,7 +212,7 @@ namespace Velvet
                 }
                 OutlineHosting.Place(element, binding, force: false);
                 SyncElementState(element, binding);
-            }, StyleAnimateDriver.TickMs, onChange: true);
+            }, everyMs: 0, onChange: true);
             binding.StatePoll.Start();
 
             s_byElement.AddOrUpdate(element, binding);

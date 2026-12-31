@@ -24,12 +24,16 @@ namespace Velvet
         // Null where the panel's version cannot be read, and then every poll runs at its interval.
         private readonly Func<uint>? _version;
 
+        // Steps the panel's native transitions to its clock, or null where the engine's members do not resolve.
+        private readonly Action? _stepTransitions;
+
         // A panel laid over another takes that panel's scale, whose change does not move this one's version.
         private uint _scaleMoves;
         private float _scale;
         private IVisualElementScheduledItem? _item;
-        private ValueAnimation<float>? _afterItems;
+        private ValueAnimation<float>? _afterPass;
         private long _now;
+        private long _started;
 
         private PanelTicker(IPanel panel)
         {
@@ -37,6 +41,11 @@ namespace Velvet
             var version = EngineMember.PanelVersion.ResolveGetterOn<Func<uint>>(panel);
             _version = version == null ? null : () => version() + _scaleMoves;
             _scale = _root.scaledPixelsPerPoint;
+            var clock = EngineMember.PanelClockSeconds.ResolveMethodOn<Func<double>>(panel);
+            var transitions = EngineMember.PanelStyleAnimationSystem.ResolveGetterOn<Func<object>>(panel)?.Invoke();
+            var step = transitions == null ? null
+                : EngineMember.AnimationSystemUpdate.ResolveMethodOn<Action<double>>(transitions);
+            _stepTransitions = clock == null || step == null ? null : () => step(clock());
         }
 
         internal sealed class Poll
@@ -45,7 +54,9 @@ namespace Velvet
             private readonly long _everyMs;
             private readonly bool _onChange;
             private readonly bool _rechecks;
+            private readonly long _firstRecheckMs;
             private long? _ranAt;
+            private long _recheckAt;
             private uint? _seen;
             private bool _settled;
 
@@ -53,8 +64,9 @@ namespace Velvet
 
             internal bool Stopped { get; private set; }
 
-            internal Poll(Action run, long everyMs, bool onChange, bool rechecks)
-                => (_run, _everyMs, _onChange, _rechecks) = (run, everyMs, onChange, rechecks);
+            internal Poll(Action run, long everyMs, bool onChange, bool rechecks, long firstRecheckMs)
+                => (_run, _everyMs, _onChange, _rechecks, _firstRecheckMs) =
+                    (run, everyMs, onChange, rechecks, firstRecheckMs);
 
             internal void Stop() => Stopped = true;
 
@@ -80,9 +92,15 @@ namespace Velvet
                 var still = version != null && _seen == version();
                 if (still && _settled)
                 {
-                    return !_rechecks || RanWithin(RecheckMs, now);
+                    if (!_rechecks || (now >= _ranAt && now < _recheckAt))
+                    {
+                        return true;
+                    }
+                    _recheckAt = now + RecheckMs;
+                    return false;
                 }
                 _settled = still;
+                _recheckAt = now + _firstRecheckMs;
                 return false;
             }
         }
@@ -92,7 +110,9 @@ namespace Velvet
         internal static Poll Start(IPanel panel, Action run, long everyMs, bool onChange, bool rechecks = true)
         {
             var ticker = s_tickers.GetValue(panel, static key => new PanelTicker(key));
-            var poll = new Poll(run, everyMs, onChange, rechecks);
+            // Polls that come to rest together recheck on different frames: 97 has no factor in common with RecheckMs, so
+            // that many polls started in a row each get a millisecond of their own.
+            var poll = new Poll(run, everyMs, onChange, rechecks, RecheckMs - ticker._started++ * 97 % RecheckMs);
             ticker._polls.Add(poll);
             ticker._item ??= ticker._root.schedule.Execute(ticker.Tick).Every(0);
             ticker._item.Resume();
@@ -105,19 +125,27 @@ namespace Velvet
             if (_polls.Count == 0)
             {
                 _item!.Pause();
-                _afterItems?.Stop();
+                _afterPass?.Stop();
                 return;
             }
             _now = state.now;
             Run(waitingForChange: false);
-            _afterItems ??= _root.experimental.animation.Start(0f, 1f, int.MaxValue, (_, _) => AfterItems()).KeepAlive();
-            if (!_afterItems.isRunning)
+            _afterPass ??= _root.experimental.animation.Start(0f, 1f, int.MaxValue, (_, _) => AfterPass()).KeepAlive();
+            if (!_afterPass.isRunning)
             {
-                _afterItems.Start();
+                _afterPass.Start();
             }
         }
 
-        private void AfterItems()
+        // UI Toolkit steps this animation ahead of the frame's native transitions, whose values the polls would otherwise
+        // read a frame late.
+        private void AfterPass()
+        {
+            _stepTransitions?.Invoke();
+            RunWaiting();
+        }
+
+        private void RunWaiting()
         {
             var scale = _root.scaledPixelsPerPoint;
             if (scale != _scale)

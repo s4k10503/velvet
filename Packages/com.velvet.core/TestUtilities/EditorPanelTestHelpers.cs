@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Reflection;
 using UnityEngine.UIElements;
+using UnityEngine.UIElements.Experimental;
 
 namespace Velvet.TestUtilities
 {
@@ -38,7 +39,7 @@ namespace Velvet.TestUtilities
         /// frame — so an EditMode fixture can drive <c>schedule.Execute</c> items deterministically (the
         /// batchmode PlayerLoop never ticks them). The scheduler is internal engine surface, reached by
         /// walking the panel's type chain for its <c>scheduler</c> property. The polls <c>PanelTicker</c> runs
-        /// after the pass run after it here as well.
+        /// after the pass run after it here as well, where the panel's own frame would run them.
         /// </summary>
         public static void DriveSchedulerOnce(IPanel panel)
         {
@@ -80,8 +81,13 @@ namespace Velvet.TestUtilities
             var args = new object[] { panel, null };
             if (tickers != null && (bool)tickers.GetType().GetMethod("TryGetValue")!.Invoke(tickers, args))
             {
-                typeof(PanelTicker).GetMethod("AfterItems", BindingFlags.NonPublic | BindingFlags.Instance)?
-                    .Invoke(args[1], null);
+                const BindingFlags instance = BindingFlags.NonPublic | BindingFlags.Instance;
+                // Not running where the ticker's own item has not run since a poll started, inside this pass for one.
+                var afterPass = (ValueAnimation<float>)typeof(PanelTicker).GetField("_afterPass", instance)?.GetValue(args[1]);
+                if (afterPass is { isRunning: true })
+                {
+                    typeof(PanelTicker).GetMethod("RunWaiting", instance)!.Invoke(args[1], null);
+                }
             }
         }
 

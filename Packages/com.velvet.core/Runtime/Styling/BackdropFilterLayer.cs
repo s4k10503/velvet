@@ -12,7 +12,7 @@ namespace Velvet
         public readonly BackdropFilterLayer Layer;
         public EventCallback<GeometryChangedEvent> OnGeometry = null!;
         public EventCallback<AttachToPanelEvent> OnAttach = null!;
-        public IVisualElementScheduledItem StateTick = null!;
+        public ElementPoll StatePoll = null!;
         // Run once a transition to none has ended, by the applier that let the layer play it out.
         public Action? OnSettledToNone;
 
@@ -67,8 +67,10 @@ namespace Velvet
             // A keyed move or a z-* relocation re-parents the element without moving its rect (RingOverlay.Attach).
             binding.OnAttach = _ => Place(element, binding);
             element.RegisterCallback(binding.OnAttach);
-            // Each frame, so an animated transform or opacity reaches the layer and a transition advances.
-            binding.StateTick = element.schedule.Execute(() => Tick(element, binding)).Every(StyleAnimateDriver.TickMs);
+            // So an animated transform or opacity reaches the layer. A transition keeps the poll running by the repaint
+            // each run asks for.
+            binding.StatePoll = new ElementPoll(element, () => Tick(element, binding), everyMs: 0, onChange: true);
+            binding.StatePoll.Start();
             layer.ChangeTo(spec);
             Place(element, binding);
             return binding;
@@ -97,7 +99,7 @@ namespace Velvet
         {
             element.UnregisterCallback(binding.OnGeometry);
             element.UnregisterCallback(binding.OnAttach);
-            binding.StateTick.Pause();
+            binding.StatePoll.Stop();
             // The layer lives in the element's parent, so it does not leave with the element's own subtree.
             ChildListWrites.RemoveFromHierarchy(binding.Layer);
         }
