@@ -12,8 +12,7 @@ namespace Velvet.Tests
     /// <summary>
     /// Specifies that an update removing many sibling Portals costs the same per Portal from one count of them to the
     /// next, read as counts over that update at three counts: how often the target the Portals share is read, how often
-    /// the Portals' rows are looked up, how often the recorded ranges are, and how often the slots of the components the
-    /// Portals hold are written. A cost per Portal that grows with the count
+    /// the Portals' rows are looked up, and how often the Portals' records are. A cost per Portal that grows with the count
     /// shows as a difference between consecutive counts that grows too.
     /// </summary>
     [TestFixture]
@@ -116,21 +115,6 @@ namespace Velvet.Tests
             return V.Div(children: children);
         }
 
-        // Beside a component, as in SiblingPortalsBesideAComponent.
-        [Component(Compiler = false)]
-        private static VNode SiblingPortalsHoldingAComponent()
-        {
-            var (count, setCount) = Hooks.UseState(s_initial);
-            s_setCount = setCount;
-            var portals = new VNode[count + 1];
-            for (var i = 0; i < count; i++)
-            {
-                portals[i] = V.Portal(s_target, children: new VNode[] { V.Component(Child, key: "c") }, key: "p" + i);
-            }
-            portals[count] = V.Component(Child, key: "beside");
-            return V.Div(children: portals);
-        }
-
         // Each Portal in an element of its own, whose reconcile is what removes it.
         [Component(Compiler = false)]
         private static VNode PortalsInElementsOfTheirOwn()
@@ -203,30 +187,14 @@ namespace Velvet.Tests
         private static int RowLookupsInElementsOfTheirOwnWhileUnmounting(int count)
             => CountedWhileUnmounting(PortalsInElementsOfTheirOwn, count, new VisualElement(), () => s_rowHashes, _ => { });
 
-        // The recorded ranges are read through a table keyed by placeholder.
-        private static int RangeLookupsWhileUnmounting(int count)
+        // The Portals' records are read through a table keyed by placeholder.
+        private static int RecordLookupsWhileUnmounting(int count)
         {
             var lookups = new CountedLookups<HostInstance>();
             var swapped = false;
             var counted = CountedWhileUnmounting(SiblingPortalsBesideAComponent, count, new VisualElement(), () => lookups.Hashes,
-                mounted => swapped = Swap(mounted.Root.Reconciler.Context.PortalState.Stored, "_map", lookups));
+                mounted => swapped = Swap(mounted.Root.Reconciler.Context.PortalState, "_map", lookups));
             return swapped ? counted : -1;
-        }
-
-        // Each write of a component's slots looks the component up in the journal's table of them.
-        private static int SlotWritesWhileUnmounting(int count)
-        {
-            var lookups = new CountedLookups<ComponentFiber>();
-            var swapped = false;
-            var counted = CountedWhileUnmounting(SiblingPortalsHoldingAComponent, count, new VisualElement(), () => lookups.Hashes,
-                mounted => swapped = Swap(JournalWrites(mounted), "Slots", lookups));
-            return swapped ? counted : -1;
-        }
-
-        private static object JournalWrites(MountedTree mounted)
-        {
-            var journal = mounted.Root.Reconciler.Context.Pass.Journal;
-            return journal.GetType().GetField("_writes", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(journal);
         }
 
         private static int TargetReadsWithEmptyComponentsWhileUnmounting(int count)
@@ -239,7 +207,11 @@ namespace Velvet.Tests
         // there is no owner or it has no such field.
         private static bool Swap<T>(object owner, string name, CountedLookups<T> lookups)
         {
-            var field = owner?.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo field = null;
+            for (var type = owner?.GetType(); type != null && field == null; type = type.BaseType)
+            {
+                field = type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+            }
             if (field == null) return false;
             var table = (IDictionary)Activator.CreateInstance(field.FieldType, lookups);
             foreach (DictionaryEntry entry in (IDictionary)field.GetValue(owner)) table.Add(entry.Key, entry.Value);
@@ -258,7 +230,7 @@ namespace Velvet.Tests
             return second > first ? third - second - (second - first) : int.MinValue;
         }
 
-        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
+        // GREEN_ON_BASE(refactor): the base reads the target as often at each count too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsOnOneTarget_When_AnUpdateRemovesThemAll_Then_TheTargetIsReadAsOftenPerPortalAtThreeCounts()
         {
@@ -272,7 +244,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
-        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
+        // GREEN_ON_BASE(refactor): the base looks the rows up as often at each count too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsOnOneTarget_When_AnUpdateRemovesThemAll_Then_TheirRowsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
@@ -286,7 +258,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
-        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
+        // GREEN_ON_BASE(refactor): the base looks the rows up as often at each count too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsUnderAnElementWithARef_When_AnUpdateRemovesThemAll_Then_TheirRowsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
@@ -300,12 +272,11 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
-        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
         [Test]
-        public void Given_SiblingPortalsBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheRangesAreLookedUpAsOftenPerPortalAtThreeCounts()
+        public void Given_SiblingPortalsBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheirRecordsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {
             // Arrange
-            Func<int, int> lookups = RangeLookupsWhileUnmounting;
+            Func<int, int> lookups = RecordLookupsWhileUnmounting;
 
             // Act
             var growth = GrowthOfTheGrowth(lookups);
@@ -314,20 +285,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
-        [Test]
-        public void Given_SiblingPortalsHoldingAComponentEachBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheComponentsSlotsAreWrittenAsOftenPerPortalAtThreeCounts()
-        {
-            // Arrange
-            Func<int, int> writes = SlotWritesWhileUnmounting;
-
-            // Act
-            var growth = GrowthOfTheGrowth(writes);
-
-            // Assert
-            Assert.That(growth, Is.EqualTo(0));
-        }
-
-        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
+        // GREEN_ON_BASE(refactor): the base removes these Portals at one cost each too, from a store of ranges.
         [Test]
         public void Given_SiblingPortalsHoldingAnEmptyComponentEachBesideAComponent_When_AnUpdateRemovesThePortals_Then_TheTargetIsReadAsOftenPerPortalAtThreeCounts()
         {
@@ -341,7 +299,7 @@ namespace Velvet.Tests
             Assert.That(growth, Is.EqualTo(0));
         }
 
-        // GREEN_ON_BASE(refactor): only the read of the journal's slots changed, which this case does not make.
+        // GREEN_ON_BASE(refactor): the base removes these Portals at one cost each too, from a store of ranges.
         [Test]
         public void Given_PortalsInElementsOfTheirOwn_When_AnUpdateRemovesThemAll_Then_TheirRowsAreLookedUpAsOftenPerPortalAtThreeCounts()
         {

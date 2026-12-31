@@ -462,9 +462,6 @@ namespace Velvet
             }
         }
 
-        // How often a panel's watch compares the stylesheets of the ancestors it was asked to watch (WatchSheets).
-        private const long SheetTickMs = 16;
-
         // An ancestor of an attached element, and the stylesheets it had when last looked at.
         private sealed class Ancestor
         {
@@ -515,7 +512,7 @@ namespace Velvet
 
         // Kept out of WatchSheets for the reason StyleRelativeLengths.StartPoll is kept out of SyncPoll.
         private static void StartPoll(IPanel panel, SheetWatch watch)
-            => watch.Poll = PanelTicker.Start(panel, () => TickSheets(panel, watch), SheetTickMs, onChange: true);
+            => watch.Poll = PanelTicker.Start(panel, () => TickSheets(panel, watch), everyMs: 0, onChange: true);
 
         // Forgets the ancestors watched on every panel but these. An element that attaches to one later has them watched
         // again.

@@ -28,6 +28,10 @@ namespace Velvet
         // Among the rows the walk emitted.
         internal int FirstRow;
         internal int Rows;
+        // Among the rows of the container's old side; -1 where the walk does not know it.
+        internal int OldFirstRow = -1;
+        // Among the components and constructs of the container's old side, each ahead of what it holds; -1 as above.
+        internal int OldOrder = -1;
 
         internal void Reset()
         {
@@ -43,6 +47,8 @@ namespace Velvet
             IsConstruct = false;
             FirstRow = 0;
             Rows = 0;
+            OldFirstRow = -1;
+            OldOrder = -1;
         }
     }
 }

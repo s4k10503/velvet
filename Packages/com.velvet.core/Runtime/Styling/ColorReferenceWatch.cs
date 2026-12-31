@@ -8,7 +8,7 @@ namespace Velvet
     // Re-writes an element's colours read off a live source (ArbitraryStyle.Reference) once a colour they read has
     // changed. The colours are the element's own text colour, which currentcolor reads and which it inherits from its
     // own parent, and the text, background and four border colours of the element it is laid out in, which inherit
-    // reads. Each watch compares those seven colours once per tick (Differs) and re-reads when one has moved; the
+    // reads. Each watch compares those seven colours while its panel changes (Differs) and re-reads when one has moved; the
     // style-resolved events of the two elements, the end of a transition on the watched parent and NotifyWritten make
     // a change immediate.
     //
@@ -164,7 +164,7 @@ namespace Velvet
         private VisualElement? _watchedParent;
         private bool _sampled;
         private bool _stopped;
-        private readonly IVisualElementScheduledItem _poll;
+        private readonly ElementPoll _poll;
 
         public ColorReferenceWatch(VisualElement element, Action<VisualElement> reresolve)
         {
@@ -174,7 +174,8 @@ namespace Velvet
             Subscribe(element, this, child: false);
             element.RegisterCallback<AttachToPanelEvent, ColorReferenceWatch>(OnAttached, this);
             WatchParent();
-            _poll = element.schedule.Execute(Poll).Every(StyleAnimateDriver.TickMs);
+            _poll = new ElementPoll(element, Poll, everyMs: 0, onChange: true);
+            _poll.Start();
         }
 
         // Once per tick, a read only when a colour the watch reads has moved or the element has lost a border colour its
@@ -261,7 +262,7 @@ namespace Velvet
             _element.UnregisterCallback<AttachToPanelEvent, ColorReferenceWatch>(OnAttached);
             Unmark(_element);
             ReleaseParent();
-            _poll.Pause();
+            _poll.Stop();
         }
 
         private void ReleaseParent()

@@ -1,5 +1,6 @@
 using System.Reflection;
 using NUnit.Framework;
+using UnityEngine;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
@@ -36,6 +37,12 @@ namespace Velvet.Tests
                 _seconds += everyMs / 1000.0;
                 EditorPanelTestHelpers.DriveSchedulerOnce(_host.Panel);
             }
+        }
+
+        private static void DoubleTheScale(IPanel panel)
+        {
+            var scale = panel.GetType().GetProperty("scale", BindingFlags.NonPublic | BindingFlags.Instance);
+            scale.SetValue(panel, (float)scale.GetValue(panel) * 2f);
         }
 
         private PanelTicker.Poll StartWaitingPoll()
@@ -98,6 +105,66 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(_runs, Is.Zero);
+        }
+
+        [TestCase(10)]
+        [TestCase(1000)]
+        public void Given_PollsThatCameToRestTogether_When_TheRecheckIntervalPasses_Then_NoFrameRunsMoreThanAFewOfThem(
+            int frameBeforeMs)
+        {
+            // Arrange
+            for (var i = 0; i < 50; i++)
+            {
+                StartWaitingPoll();
+            }
+            Tick(passes: 5, everyMs: 10);
+            Tick(passes: 1, everyMs: frameBeforeMs);
+            var most = 0;
+
+            // Act
+            for (var i = 0; i < 50; i++)
+            {
+                _runs = 0;
+                Tick(passes: 1, everyMs: 10);
+                most = Mathf.Max(most, _runs);
+            }
+
+            // Assert
+            Assert.That(most, Is.InRange(1, 4));
+        }
+
+        // GREEN_ON_BASE(characterization): the base runs every poll by the ticker's item, scheduled for the next pass.
+        [Test]
+        public void Given_APanelWithoutPolls_When_AnItemOfAPassStartsOne_Then_ItDoesNotRunInThatPass()
+        {
+            // Arrange
+            _host.Root.schedule.Execute(() => StartWaitingPoll());
+
+            // Act
+            Tick(passes: 1, everyMs: 10);
+
+            // Assert
+            Assert.That(ScheduledItem().isActive ? _runs : -1, Is.Zero);
+        }
+
+        // A panel laid over another takes its scale from that one, whose change leaves this panel's version still.
+        [Test]
+        public void Given_APollRestingOnAPanelLaidOverAnother_When_TheOtherChangesScale_Then_ItRunsForTheChangeAndOnceMoreAfterIt()
+        {
+            // Arrange
+            using var other = new HeadlessEditorPanelHost();
+            _host.Panel.GetType().GetField("overlayedOverPanel", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(_host.Panel, other.Panel);
+            StartWaitingPoll();
+            Tick(passes: 5, everyMs: 10);
+            _runs = 0;
+
+            // Act
+            DoubleTheScale(other.Panel);
+            Tick(passes: 5, everyMs: 10);
+
+            // Assert
+            Assert.That(_runs, Is.EqualTo(2));
         }
 
         [Test]

@@ -14,13 +14,10 @@ namespace Velvet
         // walk placing one fiber at each of many rows takes no list per row.
         private readonly Dictionary<HostInstance, (int Head, int Tail)> _startingAt = new();
         private readonly Dictionary<HostInstance, (int Head, int Tail)> _endingIn = new();
-        private readonly Dictionary<HostInstance, (int Head, int Tail)> _endingInPortal = new();
         private readonly List<Placed> _placed = new();
         private readonly RenderedChildrenCache _rendered = new();
         private readonly HashSet<HostInstance> _visited = new();
         private readonly List<List<HostInstance>> _childrenAtDepth = new();
-        // Emptied before each goes back, one taken for each Portal whose rows a visit is reading.
-        private readonly Stack<List<HostInstance>> _spareRows = new();
         private int _depth;
 
         private readonly List<Step> _plan = new();
@@ -91,28 +88,11 @@ namespace Velvet
         {
             var mount = fiber.MountPoint;
             if (mount.IsNone) return;
-            var slot = fiber.MountSlotStart;
-            var owning = fiber.OwningPortalPlaceholder;
-            var inOwnRange = false;
-            // A child of a Portal holding no row at the end of the Portal's rows is taken down where the walk leaves
-            // them: the target's next row there belongs to something else, if the target holds one.
-            if (!owning.IsNone
-                && Ctx.PortalState.TryGetValue(owning, out var portal)
-                && portal.Target == mount)
+            // Behind the last row, which for a Portal's is where the walk leaves its placeholder.
+            var start = RowAt(mount, fiber.MountSlotStart);
+            if (start.IsNone)
             {
-                if (slot >= portal.SlotStart + portal.SlotLength)
-                {
-                    AddInTreeOrder(_endingInPortal, owning, fiber);
-                    return;
-                }
-                inOwnRange = slot >= portal.SlotStart;
-            }
-            var start = RowAt(mount, slot);
-            // A fiber holding no row in front of another Portal's row in its container sits behind the container's
-            // own children, where the walk ends the container: that row is reached at its Portal.
-            if (start.IsNone || (fiber.MountSlotCount == 0 && !inOwnRange && IsAnotherPortalsRow(owning, mount, slot)))
-            {
-                AddInTreeOrder(_endingIn, mount, fiber);
+                AddInTreeOrder(_endingIn, mount.Value is PortalContainer portal ? portal.Placeholder.AsInstance() : mount, fiber);
                 return;
             }
             // At the element a placeholder stands for, which is what the walk reaches: as a root, as a Portal's row,
@@ -123,23 +103,13 @@ namespace Velvet
         // Whether fiber is the first placed at start.
         protected bool PlaceAt(HostInstance start, ComponentFiber fiber) => AddInTreeOrder(_startingAt, start, fiber);
 
-        // By slot for a walk that plans its take-downs, for the reason VisitRowsBySlot gives.
+        // By slot for a walk that plans its take-downs, which a removal outside a deletion's plan makes for each element it
+        // takes down (DeletionCommit.TakeDownLeaving).
         private HostInstance RowAt(HostInstance container, int slot)
         {
             if (PlansTakeDowns) return ChildListWrites.RowAt(container.Element(), slot).AsInstance();
             var rendered = _rendered.Of(container);
             return slot >= 0 && slot < rendered.Count ? rendered[slot] : default;
-        }
-
-        private bool IsAnotherPortalsRow(HostInstance owning, HostInstance container, int slot)
-        {
-            foreach (var (placeholder, portal) in Ctx.PortalState)
-            {
-                if (portal.Target != container) continue;
-                if (slot < portal.SlotStart || slot >= portal.SlotStart + portal.SlotLength) continue;
-                return placeholder != owning;
-            }
-            return false;
         }
 
         private struct Placed
@@ -246,43 +216,12 @@ namespace Velvet
         // missing has an entry with no target, and no rows.
         private void VisitPortalRows(HostInstance placeholder)
         {
-            if (!Ctx.PortalState.TryGetValue(placeholder, out var portal)) return;
-            if (!portal.Target.IsNone && PlansTakeDowns)
-            {
-                VisitRowsBySlot(placeholder, portal.Target, portal.SlotStart, portal.SlotLength);
-            }
-            else if (!portal.Target.IsNone)
-            {
-                var rows = _rendered.Of(portal.Target);
-                // The rows are the target as the cache first read it, so the range is located in that list by its ends,
-                // where they stand there in order as PortalRangeTable.Resolve asks: a cleanup the walk ran can have
-                // shifted the live range, and reading that start against this list would skip the range's first row.
-                var first = _rendered.IndexIn(portal.Target, portal.First);
-                var inOrder = first >= 0 && _rendered.IndexIn(portal.Target, portal.Last) >= first;
-                var start = inOrder ? _rendered.SlotIn(portal.Target, portal.First) : portal.SlotStart;
-                for (var slot = start; slot < start + portal.SlotLength && slot < rows.Count; slot++)
-                {
-                    var row = rows[slot];
-                    Visit(Ctx.ZLayerPlaceholders.TryGetValue(row.Element(), out var real) ? real.AsInstance() : row);
-                }
-            }
-            TakeDownFrom(_endingInPortal, placeholder);
-        }
-
-        // A walk that plans its take-downs writes no child list while it walks, so it can read a Portal's rows by slot
-        // where the target's whole list would cost every row of every Portal sharing the target, in a walk made for each
-        // of them (DeletionCommit.TakeDownLeaving).
-        private void VisitRowsBySlot(HostInstance placeholder, HostInstance target, int start, int length)
-        {
-            var rows = _spareRows.Count > 0 ? _spareRows.Pop() : new List<HostInstance>();
-            ChildListWrites.Rows(target, start, start + length, rows);
-            foreach (var row in rows)
+            if (!Ctx.PortalState.TryGetValue(placeholder, out var portal) || portal.Container == null) return;
+            foreach (var row in _rendered.Of(portal.Container.AsInstance()))
             {
                 Visit(Ctx.ZLayerPlaceholders.TryGetValue(row.Element(), out var real) ? real.AsInstance() : row);
-                Steps.Add(new Step { Left = row, Element = placeholder });
+                if (PlansTakeDowns) Steps.Add(new Step { Left = row, Element = placeholder });
             }
-            rows.Clear();
-            _spareRows.Push(rows);
         }
 
         // What starts at an element the walk does not descend into, a row a deletion keeps among them.
@@ -303,7 +242,6 @@ namespace Velvet
             Ctx = null!;
             ClearAndTrim(_startingAt);
             ClearAndTrim(_endingIn);
-            ClearAndTrim(_endingInPortal);
             ClearAndTrim(_placed);
             ClearAndTrim(_plan);
             _rendered.Clear();

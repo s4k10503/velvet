@@ -18,6 +18,8 @@ namespace Velvet
         private readonly List<(IWalkLog Log, object Held)> _logsBefore = new();
         private readonly Dictionary<VisualElement, (VisualElement[]? Rows, int? Marked)> _rows = new();
         private readonly Dictionary<VisualElement, (bool Had, VisualElement? Parent)> _parents = new();
+        private readonly HashSet<VisualElement> _placed = new();
+        private readonly Dictionary<VisualElement, PlacementUnit?> _units = new();
         private readonly Dictionary<VisualElement, bool> _hidesBefore;
         private readonly HashSet<VisualElement> _realignedBefore;
         private readonly int _ops, _patches, _teardowns, _beforeOps, _undo, _mounted, _unfinished, _failures, _heldCaptures, _anchors;
@@ -66,6 +68,10 @@ namespace Velvet
 
         internal void KeepParent(VisualElement child, bool had, VisualElement? parent) => _parents.TryAdd(child, (had, parent));
 
+        internal void KeepPlaced(VisualElement row) => _placed.Add(row);
+
+        internal void KeepUnit(VisualElement row, PlacementUnit? unit) => _units.TryAdd(row, unit);
+
         internal void Keep()
         {
             _pass.Span = _enclosing;
@@ -73,6 +79,8 @@ namespace Velvet
             {
                 foreach (var (container, before) in _rows) _enclosing._rows.TryAdd(container, before);
                 foreach (var (child, before) in _parents) _enclosing._parents.TryAdd(child, before);
+                _enclosing._placed.UnionWith(_placed);
+                foreach (var (row, before) in _units) _enclosing._units.TryAdd(row, before);
             }
             _keptBefore.UnionWith(_pass.Kept);
             _pass.Kept = _keptBefore;
@@ -152,6 +160,12 @@ namespace Velvet
             {
                 if (had) _pass.PendingParent[child] = parent;
                 else _pass.PendingParent.Remove(child);
+            }
+            _pass.Placed.ExceptWith(_placed);
+            foreach (var (row, unit) in _units)
+            {
+                if (unit != null) _pass.PlacedIn[row] = unit;
+                else _pass.PlacedIn.Remove(row);
             }
             foreach (var (container, (rows, marked)) in _rows) ChildListWrites.PutBackRows(_pass, container, rows, marked);
             _pass.HidesDecided.Clear();

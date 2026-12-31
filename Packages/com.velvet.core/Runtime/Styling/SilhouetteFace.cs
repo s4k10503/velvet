@@ -874,16 +874,9 @@ namespace Velvet
             EnsureChecked(element);
         }
 
-        private sealed class PanelCheck
-        {
-            public readonly List<SilhouetteFaceStash> Stashes = new();
-            public IVisualElementScheduledItem Item = null!;
-        }
+        // Every face a panel shows is carried by one poll. A rule matched anew is a change of the panel.
+        private static readonly PanelItems<SilhouetteFaceStash> s_checks = new(Check);
 
-        private static readonly ConditionalWeakTable<IPanel, PanelCheck> s_checks = new();
-
-        // Every face a panel shows is carried by one check run each frame among the panel's scheduled items, as a
-        // dashed divider's mask is checked (DivideDashPainter.EnsureCheck).
         private void EnsureChecked(VisualElement element)
         {
             var panel = element.panel;
@@ -892,16 +885,7 @@ namespace Velvet
                 return;
             }
             Unregister();
-            if (!s_checks.TryGetValue(panel, out var check))
-            {
-                var created = new PanelCheck();
-                created.Item = panel.visualTree.schedule.Execute(ts => Check(panel, created, ts.deltaTime / 1000f))
-                    .Every(0);
-                s_checks.Add(panel, created);
-                check = created;
-            }
-            check.Stashes.Add(this);
-            check.Item.Resume();
+            s_checks.Add(panel, this);
             _checkedBy = panel;
         }
 
@@ -909,40 +893,40 @@ namespace Velvet
         {
             if (_checkedBy != null)
             {
-                if (s_checks.TryGetValue(_checkedBy, out var check))
-                {
-                    check.Stashes.Remove(this);
-                }
+                s_checks.Remove(_checkedBy, this);
             }
             _checkedBy = null;
         }
 
-        private static void Check(IPanel panel, PanelCheck check, float dtSec)
+        private static void Check(IPanel panel, PanelItems<SilhouetteFaceStash>.OnPanel on)
         {
-            for (var i = check.Stashes.Count - 1; i >= 0; i--)
+            var dtSec = PanelTicker.FrameSec(panel);
+            for (var i = on.Items.Count - 1; i >= 0; i--)
             {
-                var stash = check.Stashes[i];
+                var stash = on.Items[i];
                 var element = stash._element;
                 if (element == null || element.panel != panel)
                 {
                     stash._checkedBy = null;
-                    check.Stashes.RemoveAt(i);
+                    on.RemoveAt(i);
                     continue;
                 }
-                if (stash.Advance(element, dtSec))
+                if (stash.Advance(element, dtSec, out var carrying))
                 {
                     FaceBorderOverlay.RepaintWith(element);
                 }
-            }
-            if (check.Stashes.Count == 0)
-            {
-                check.Item.Pause();
+                if (carrying)
+                {
+                    on.Poll!.RunAgain();
+                }
             }
         }
 
-        // Carries each colour the rules give over dtSec more; true where one moved or the rules gave a new one.
-        private bool Advance(VisualElement element, float dtSec)
+        // Carries each colour the rules give over dtSec more; true where one moved or the rules gave a new one. carrying is
+        // whether one has further to go.
+        private bool Advance(VisualElement element, float dtSec, out bool carrying)
         {
+            carrying = false;
             var moved = Refresh(element);
             for (var slot = 0; slot < _carries.Length; slot++)
             {
@@ -951,6 +935,7 @@ namespace Velvet
                 {
                     carry.Step(carry.Target, dtSec, element, s_slotProperties[slot], Shorthand(slot));
                     moved = true;
+                    carrying |= !carry.Landed;
                 }
             }
             return moved;

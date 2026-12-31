@@ -23,6 +23,7 @@ namespace Velvet.Tests
             typeof(ChildListWrites).FullName!,
             typeof(ContainerRows).FullName!,
             typeof(PlacementAnchors).FullName!,
+            typeof(PortalRowOrder).FullName!,
             typeof(ReconcilePass).FullName!,
         };
 
