@@ -833,8 +833,8 @@ namespace Velvet
                     if (s_propertyId?.GetValue(property) is not { } id) return;
                     if (!_records.TryGetValue(id, out var record)) return;
                     if (!record.Entry.TryLocate(out var running, out var index)) return;
-                    if (!StyleFilterTransitionDriver.TryFindTransition(_element, property.ToString(), null,
-                        out var durationMs, out var delayMs, out var easing))
+                    if (!StyleFilterTransitionDriver.TryFindTransition(_element, property.ToString(),
+                        MotionNativeTransitionGuard.ShorthandNamed(_element, property), out var durationMs, out var delayMs, out var easing))
                     {
                         return;
                     }

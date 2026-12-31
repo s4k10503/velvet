@@ -770,6 +770,17 @@ namespace Velvet
             s_nameId != null && s_matching != null
             && s_matching.Invoke(null, new[] { s_nameId.GetValue(shorthand), s_nameId.GetValue(longhand) }) is true;
 
+        // The last shorthand of the longhand the element's transitions name, null where they name none.
+        internal static string? ShorthandNamed(VisualElement element, StylePropertyName longhand)
+        {
+            string? shorthand = null;
+            foreach (var name in element.resolvedStyle.transitionProperty)
+            {
+                if (Matches(name, longhand)) shorthand = name.ToString();
+            }
+            return shorthand;
+        }
+
         // Whether the element's transitions, as its cascade gives them, run a longhand of driven over some time, named
         // itself or through a shorthand or `all`; null where the cascade cannot be read.
         private static bool? Intercepts(VisualElement element, StyleLonghandSet driven)

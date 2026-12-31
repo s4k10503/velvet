@@ -3154,7 +3154,7 @@ namespace Velvet.Tests
             Assert.That(Second, Is.Null);
         }
 
-        public enum Undriven { Blur, BlurByAnEntry, Backdrop, LetterSpacing }
+        public enum Undriven { Blur, BlurByAnEntry, Backdrop, LetterSpacing, SideByItsShorthand }
 
         // The part of its way to the pose both the enter and the exit name.
         private float WayOf(VisualElement element, Undriven value)
@@ -3162,6 +3162,7 @@ namespace Velvet.Tests
             {
                 Undriven.Backdrop => 1f - _mounted.Root.Reconciler.Context.BackdropBindings[element].Layer.Shown()[0].A,
                 Undriven.LetterSpacing => element.resolvedStyle.letterSpacing / 10f,
+                Undriven.SideByItsShorthand => element.resolvedStyle.paddingLeft / 16f,
                 _ => Blur(element) / 8f,
             };
 
@@ -3175,15 +3176,22 @@ namespace Velvet.Tests
             {
                 Undriven.Backdrop => ("backdrop-brightness-100", "backdrop-brightness-0"),
                 Undriven.LetterSpacing => ("", "app-tracked"),
+                Undriven.SideByItsShorthand => ("pl-0", "pl-[16px]"),
                 _ => ("blur-[0px]", "blur-[8px]"),
             };
-            s_transition = value == Undriven.BlurByAnEntry
-                ? new StyleTransitionConfig
+            var entry = value switch
+            {
+                Undriven.BlurByAnEntry => "filter",
+                Undriven.SideByItsShorthand => "padding",
+                _ => null,
+            };
+            s_transition = entry == null
+                ? s_linearSecond
+                : new StyleTransitionConfig
                 {
-                    DurationSec = 1f, Easing = EasingMode.Linear,
-                    PropertyOverrides = new[] { new StylePropertyTransition("filter", durationSec: 1f, easing: EasingMode.Linear) },
-                }
-                : s_linearSecond;
+                    DurationSec = 4f, Easing = EasingMode.Linear,
+                    PropertyOverrides = new[] { new StylePropertyTransition(entry, durationSec: 1f, easing: EasingMode.Linear) },
+                };
             (s_staggerSec, s_poses) = (0f, Poses("opacity-0 " + before, "opacity-100 " + after, "opacity-0 " + after, s_transition));
             Mount(Toggler);
             ForcePanelUpdate(Panel);
@@ -3223,6 +3231,25 @@ namespace Velvet.Tests
 
             // Assert — NaN where the enter was not part way.
             Assert.That((element.resolvedStyle.opacity - reached) / (1f - reached), Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base puts a cancelled exit away too. Drop the class sync of RestoreInlineAfterExit and this reddens.
+        [Test]
+        public void Given_AnExitToAThemedColour_When_TheThemeGoesBeforeTheChildIsReAdded_Then_ItRestsAtItsOwnColour(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            var element = Rethemed(Play.Exit, type, Theme.Goes, "!bg-[#00ff00]", "bg-2", 800);
+            var left = element.resolvedStyle.backgroundColor.r;
+
+            // Act
+            ReAdd();
+            Frame(2500);
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That((left > 0f ? "" : "never left ") + element.resolvedStyle.backgroundColor,
+                Is.EqualTo(new UnityEngine.Color(0f, 1f, 0f, 1f).ToString()));
         }
 
         [Test]
