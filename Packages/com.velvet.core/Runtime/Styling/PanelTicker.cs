@@ -21,12 +21,18 @@ namespace Velvet
 
         // Null where the panel's version cannot be read, and then every poll runs at its interval.
         private readonly Func<uint>? _version;
+
+        // A panel laid over another takes that panel's scale, whose change does not move this one's version.
+        private uint _scaleMoves;
+        private float _scale;
         private IVisualElementScheduledItem? _item;
 
         private PanelTicker(IPanel panel)
         {
             _root = panel.visualTree;
-            _version = EngineMember.PanelVersion.ResolveGetterOn<Func<uint>>(panel);
+            var version = EngineMember.PanelVersion.ResolveGetterOn<Func<uint>>(panel);
+            _version = version == null ? null : () => version() + _scaleMoves;
+            _scale = _root.scaledPixelsPerPoint;
         }
 
         internal sealed class Poll
@@ -94,6 +100,12 @@ namespace Velvet
             {
                 _item!.Pause();
                 return;
+            }
+            var scale = _root.scaledPixelsPerPoint;
+            if (scale != _scale)
+            {
+                _scale = scale;
+                _scaleMoves++;
             }
             // A poll started by one of these runs from the next pass on, as an item scheduled during a pass does.
             var count = _polls.Count;

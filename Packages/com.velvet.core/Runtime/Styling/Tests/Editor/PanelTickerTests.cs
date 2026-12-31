@@ -38,6 +38,12 @@ namespace Velvet.Tests
             }
         }
 
+        private static void DoubleTheScale(IPanel panel)
+        {
+            var scale = panel.GetType().GetProperty("scale", BindingFlags.NonPublic | BindingFlags.Instance);
+            scale.SetValue(panel, (float)scale.GetValue(panel) * 2f);
+        }
+
         private PanelTicker.Poll StartWaitingPoll()
             => PanelTicker.Start(_host.Panel, () => _runs++, everyMs: 0, onChange: true);
 
@@ -98,6 +104,26 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(_runs, Is.Zero);
+        }
+
+        // A panel laid over another takes its scale from that one, whose change leaves this panel's version still.
+        [Test]
+        public void Given_APollRestingOnAPanelLaidOverAnother_When_TheOtherChangesScale_Then_ItRunsForTheChangeAndOnceMoreAfterIt()
+        {
+            // Arrange
+            using var other = new HeadlessEditorPanelHost();
+            _host.Panel.GetType().GetField("overlayedOverPanel", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(_host.Panel, other.Panel);
+            StartWaitingPoll();
+            Tick(passes: 5, everyMs: 10);
+            _runs = 0;
+
+            // Act
+            DoubleTheScale(other.Panel);
+            Tick(passes: 5, everyMs: 10);
+
+            // Assert
+            Assert.That(_runs, Is.EqualTo(2));
         }
 
         [Test]

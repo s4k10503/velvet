@@ -161,28 +161,19 @@ namespace Velvet
             private readonly VisualElement _target;
             private readonly Func<bool> _isStale;
             private readonly Action _repoint;
-            private readonly Action _tick;
-            private IVisualElementScheduledItem? _item;
+            private readonly ElementPoll _poll;
 
             public ScopeWatch(VisualElement target, Func<bool> isStale, Action repoint)
             {
                 _target = target;
                 _isStale = isStale;
                 _repoint = repoint;
-                _tick = Tick;
+                _poll = new ElementPoll(target, Tick, StyleAnimateDriver.TickMs, onChange: true);
             }
 
-            public void Start()
-            {
-                if (_item == null)
-                {
-                    _item = _target.schedule.Execute(_tick).Every(StyleAnimateDriver.TickMs);
-                    return;
-                }
-                _item.Resume();
-            }
+            public void Start() => _poll.Start();
 
-            public void Stop() => _item?.Pause();
+            public void Stop() => _poll.Stop();
 
             private void Tick()
             {

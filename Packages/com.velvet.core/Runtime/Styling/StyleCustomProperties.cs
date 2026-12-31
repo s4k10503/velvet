@@ -44,7 +44,7 @@ namespace Velvet
         private sealed class Consumers
         {
             public readonly List<Consumer> Entries = new();
-            public IVisualElementScheduledItem? Poll;
+            public ElementPoll? Poll;
             // The variable context the poll last resolved against. The engine hands an element a new context
             // whenever a variable in scope of it changes, so an unchanged one leaves nothing for the poll to do.
             public object? Context;
@@ -397,14 +397,15 @@ namespace Velvet
         {
             s_consumerElements++;
             target.RegisterCallback(s_onAttach);
-            consumers.Poll = target.schedule.Execute(() => Poll(target)).Every(TickMs);
+            consumers.Poll = new ElementPoll(target, () => Poll(target), TickMs, onChange: true);
+            consumers.Poll.Start();
         }
 
         private static void Unwatch(VisualElement target, Consumers consumers)
         {
             s_consumerElements--;
             target.UnregisterCallback(s_onAttach);
-            consumers.Poll?.Pause();
+            consumers.Poll?.Stop();
             consumers.Poll = null;
         }
 

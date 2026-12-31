@@ -123,10 +123,10 @@ namespace Velvet.Tests
             return field == null ? "unreadable" : field.GetValue(args[1]);
         }
 
-        // Whether the poll's scheduled item still runs, or null where it cannot be read.
+        // Whether the poll is started, or null where it cannot be read.
         private static bool? IsTicking(object poll)
-            => (poll?.GetType().GetField("_item", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(poll)
-                as IVisualElementScheduledItem)?.isActive;
+            => (poll?.GetType().GetField("_poll", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(poll)
+                as ElementPoll)?.Started;
 
         // Renders the host again, so it reads the statics again, without changing the parent's classes.
         private void Rerender()
