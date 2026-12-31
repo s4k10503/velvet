@@ -440,6 +440,7 @@ namespace Velvet
             foreach (var (element, binding) in _drag.Context.Host.DragAndDrop.DraggableBindings)
             {
                 if (ReferenceEquals(binding.Settings.Sortable?.Store, _store)
+                    && !DndActivityDriver.IsHidden(element)
                     && ReferenceEquals(DndActiveDrag.FindEnclosingScope(element, _drag.Context, out _), _drag.ScopeElement))
                 {
                     members.Add((element, binding));

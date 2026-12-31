@@ -8,7 +8,7 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// The plays of Motions inside a V.Activity, as motion.dev 12.23 takes them inside React's Activity. Each play here is
+    /// The plays of Motions inside a V.Activity, as motion.dev 12.31.3 takes them inside React's Activity. Each play here is
     /// linear over one second of a held clock.
     /// </summary>
     internal sealed class ActivityMotionTests : MotionSimulatedPanelTestsBase
@@ -90,10 +90,35 @@ namespace Velvet.Tests
             => V.Motion(key: key, name: "box", variants: s_poses, initial: "hidden", animate: label, exit: "hidden",
                 transition: s_linear, onEnterComplete: onEnterComplete);
 
-        private static VNode Below(string label)
+        private static VNode Below(string label) => Around(label, s_linear, V.Motion(name: "box", variants: s_poses, transition: s_linear));
+
+        // A Motion whose label those below it take.
+        private static VNode Around(string label, StyleTransitionConfig transition, params VNode[] below)
             => V.Motion(variants: new Dictionary<string, MotionVariant> { ["hidden"] = "", ["visible"] = "", ["dim"] = "" },
-                initial: "hidden", animate: label, transition: s_linear,
-                children: new VNode[] { V.Motion(name: "box", variants: s_poses, transition: s_linear) });
+                initial: "hidden", animate: label, transition: transition, children: below);
+
+        private static StyleTransitionConfig Orchestrating(float stagger = 0f, float delay = 0f, TransitionWhen when = TransitionWhen.Together)
+            => new()
+            {
+                Type = TransitionType.Bezier, DurationSec = 1f, BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
+                StaggerChildrenSec = stagger, DelayChildrenSec = delay, When = when,
+            };
+
+        private static VNode Row(int index) => V.Motion(key: "row" + index, name: "row" + index, variants: s_poses, transition: s_linear);
+
+        private float OpacityOf(string name) => Root.Q<VisualElement>(name)!.style.opacity.value;
+
+        private static VNode Underline(string name, int left)
+            => V.Motion(name: name, layoutId: "underline", transition: s_linear,
+                className: $"absolute left-[{left}px] top-[0px] w-[100px] h-[10px]");
+
+        // Tab a while the label is "visible", tab b otherwise.
+        private static VNode Tabs(string label)
+            => V.Div(children: new VNode[]
+            {
+                V.Activity(label == "visible" ? ActivityMode.Visible : ActivityMode.Hidden, new[] { Underline("a", 0) }, key: "a"),
+                V.Activity(label == "visible" ? ActivityMode.Hidden : ActivityMode.Visible, new[] { Underline("b", 300) }, key: "b"),
+            });
 
         [Test]
         public void Given_AMotionMountedHidden_When_ItIsShown_Then_ItEntersFromThere()
@@ -242,6 +267,380 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Opacity, Is.EqualTo(0.2f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AMotionMountedHidden_When_ItsLabelChangesWithTheShow_Then_ItEntersToTheNewPose()
+        {
+            // Arrange
+            Mount(true, label => Box(label));
+
+            // Act
+            s_setLabel.Invoke("dim");
+            Set(s_setHidden, false);
+            Play(0.5);
+
+            // Assert
+            Assert.That(Opacity, Is.EqualTo(0.2f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AMotionMountedHidden_When_ItsLabelChangedBeforeTheShow_Then_ItEntersToTheNewPose()
+        {
+            // Arrange
+            Mount(true, label => Box(label));
+            Set(s_setLabel, "dim");
+            Play(2);
+
+            // Act
+            Set(s_setHidden, false);
+            Play(0.5);
+
+            // Assert
+            Assert.That(Opacity, Is.EqualTo(0.2f).Within(1e-3f));
+        }
+
+        [TestCase(true, 1f)]
+        [TestCase(false, 0.25f)]
+        public void Given_AMotionAtRestWithALabelOfItsOwn_When_ItIsHiddenAndShown_Then_ItEntersAgainOnlyFromAnInitialOfItsOwn(
+            bool withoutInitial, float expected)
+        {
+            // Arrange
+            VelvetStyleUtilities.AttachTo(Root);
+            Mount(false, label => V.Motion(name: "box", variants: s_poses, initial: withoutInitial ? null : "hidden", animate: label,
+                transition: s_linear));
+            Play(2);
+            Set(s_setHidden, true);
+
+            // Act
+            Set(s_setHidden, false);
+            Play(0.25);
+
+            // Assert
+            Assert.That(Root.Q<VisualElement>("box")!.resolvedStyle.opacity, Is.EqualTo(expected).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AMotionThatDoesNotEnterOnMount_When_ItIsHiddenAndShown_Then_ItStaysAtItsPose()
+        {
+            // Arrange
+            VelvetStyleUtilities.AttachTo(Root);
+            Mount(false, label => V.Motion(name: "box", variants: s_poses, initial: "hidden", animate: label, transition: s_linear,
+                enterOnMount: false));
+            Set(s_setHidden, true);
+
+            // Act
+            Set(s_setHidden, false);
+            Play(0.25);
+
+            // Assert
+            Assert.That(Root.Q<VisualElement>("box")!.resolvedStyle.opacity, Is.EqualTo(1f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AStaggeredGroupMountedHidden_When_ItIsShown_Then_ItsSecondRowWaitsItsSlot()
+        {
+            // Arrange
+            Mount(true, label => Around(label, Orchestrating(stagger: 0.5f), Row(0), Row(1)));
+
+            // Act
+            Set(s_setHidden, false);
+            Play(0.75);
+
+            // Assert
+            Assert.That(OpacityOf("row1"), Is.EqualTo(0.25f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AStaggeredGroupHiddenPartWay_When_ItIsShown_Then_ItsSecondRowWaitsItsSlotAgain()
+        {
+            // Arrange
+            Mount(false, label => Around(label, Orchestrating(stagger: 0.5f), Row(0), Row(1)));
+            Play(0.75);
+            Set(s_setHidden, true);
+
+            // Act
+            Set(s_setHidden, false);
+            Play(0.75);
+
+            // Assert
+            Assert.That(OpacityOf("row1"), Is.EqualTo(0.4375f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AGroupThatDelaysItsChildrenMountedHidden_When_ItIsShown_Then_TheyWaitTheDelay()
+        {
+            // Arrange
+            Mount(true, label => Around(label, Orchestrating(delay: 0.5f), Row(0)));
+
+            // Act
+            Set(s_setHidden, false);
+            Play(0.75);
+
+            // Assert
+            Assert.That(OpacityOf("row0"), Is.EqualTo(0.25f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AGroupThatPlaysBeforeItsChildrenMountedHidden_When_ItIsShown_Then_TheyWaitForItsPlay()
+        {
+            // Arrange
+            Mount(true, label => V.Motion(variants: s_poses, initial: "hidden", animate: label,
+                transition: Orchestrating(when: TransitionWhen.BeforeChildren), children: new[] { Row(0) }));
+
+            // Act
+            Set(s_setHidden, false);
+            Play(1.25);
+
+            // Assert
+            Assert.That(OpacityOf("row0"), Is.EqualTo(0.25f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_AMotionTakingItsLabelFromAbove_When_ItIsHiddenPartWayAndShown_Then_ItsEnterCompletes()
+        {
+            // Arrange
+            var completed = 0;
+            Mount(false, label => Around(label, s_linear,
+                V.Motion(variants: s_poses, transition: s_linear, onEnterComplete: () => completed++)));
+            Play(0.25);
+            Set(s_setHidden, true);
+
+            // Act
+            Set(s_setHidden, false);
+            Play(2);
+
+            // Assert
+            Assert.That(completed, Is.EqualTo(1));
+        }
+
+        private static readonly (string From, string To, Func<VisualElement, float> Read)[] s_values =
+        {
+            ("w-[0px]", "w-[100px]", static box => box.style.width.value.value / 100f),
+            ("bg-[#000000]", "bg-[#ffffff]", static box => box.style.backgroundColor.value.r),
+            ("blur-[0px]", "blur-[40px]", static box => box.style.filter.value is { Count: > 0 } filter ? filter[0].GetParameter(0).floatValue / 40f : float.NaN),
+            ("translate-x-[0px]", "translate-x-[100px]", static box => box.style.translate.value.x.value / 100f),
+        };
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public void Given_AMotionMovingAValuePartWay_When_ItIsHiddenAndShown_Then_ItGoesOnFromWhereItStopped(int value)
+        {
+            // Arrange
+            var (from, to, read) = s_values[value];
+            var poses = new Dictionary<string, MotionVariant> { ["hidden"] = from, ["visible"] = to };
+            Mount(false, label => Around(label, s_linear, V.Motion(name: "box", variants: poses, transition: s_linear)));
+            Play(0.25);
+            Set(s_setHidden, true);
+            Play(2);
+
+            // Act
+            Set(s_setHidden, false);
+            Play(0.25);
+
+            // Assert
+            Assert.That(read(Root.Q<VisualElement>("box")!), Is.EqualTo(0.4375f).Within(5e-3f));
+        }
+
+        [Test]
+        public void Given_AMotionPartWay_When_ItsLabelChangesInTheCommitThatHidesIt_Then_ItMovesFromWhereItStoppedAtTheShow()
+        {
+            // Arrange
+            Mount(false, Below);
+            Play(0.25);
+            s_setLabel.Invoke("dim");
+            Set(s_setHidden, true);
+            Play(2);
+
+            // Act
+            Set(s_setHidden, false);
+            Play(0.5);
+
+            // Assert
+            Assert.That(Opacity, Is.EqualTo(0.325f).Within(1e-3f));
+        }
+
+        private static AnimationSequenceControls s_sequence;
+
+        [Component(Compiler = false)]
+        private static VNode SequenceHost()
+        {
+            var (hidden, setHidden) = Hooks.UseState(false);
+            s_setHidden = setHidden;
+            var (state, controls) = Hooks.UseAnimationSequence(s_steps, deps: Array.Empty<object>());
+            s_sequence = controls;
+            return V.Activity(hidden ? ActivityMode.Hidden : ActivityMode.Visible, new VNode[]
+            {
+                V.Motion(name: "box", variants: s_poses, initial: "hidden", animate: state.CurrentLabel, transition: state.CurrentTransition),
+            });
+        }
+
+        private static readonly AnimationSequenceStep[] s_steps = { AnimationSequenceStep.To("visible", s_linear) };
+
+        [Test]
+        public void Given_AMotionASequencePlays_When_ItIsShownAgainAndTheSequenceStops_Then_ItStopsToo()
+        {
+            // Arrange
+            _mounted = V.Mount(Root, V.Component(SequenceHost, key: "host"), new MountOptions { MotionClock = _clock! });
+            Settle();
+            Set(s_setHidden, true);
+            Set(s_setHidden, false);
+            Play(0.25);
+
+            // Act
+            s_sequence.Speed = 0f;
+            Play(0.5);
+
+            // Assert
+            Assert.That(Opacity, Is.EqualTo(0.25f).Within(1e-3f));
+        }
+
+        private static VNode Presence(string label, IReadOnlyDictionary<string, MotionVariant> poses,
+            AnimatePresenceMode mode = AnimatePresenceMode.Sync, Action? onExitComplete = null)
+            => V.AnimatePresence(new[]
+            {
+                label == "gone" ? null : V.Motion(key: "child", name: "box", variants: poses, initial: "hidden", animate: label,
+                    exit: "out", transition: s_linear),
+            }, mode: mode, onExitComplete: onExitComplete);
+
+        private int RunningOn()
+        {
+            var scheduler = _mounted!.Root.Reconciler!.Context.StyleAnimationScheduler;
+            return ((System.Collections.IDictionary)scheduler.GetType()
+                .GetField("_runningOn", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                .GetValue(scheduler)!).Count;
+        }
+
+        [Test]
+        public void Given_AReturnThatLeftAValueOfTheEnterRunning_When_ItsActivityHides_Then_ThatValueStopsToo()
+        {
+            // Arrange
+            var poses = new Dictionary<string, MotionVariant>
+            {
+                ["hidden"] = "opacity-0 translate-x-[0px]", ["visible"] = "opacity-100 translate-x-[100px]", ["out"] = "opacity-0",
+            };
+            Mount(false, label => Presence(label, poses));
+            Play(0.25);
+            Set(s_setLabel, "gone");
+            Play(0.25);
+            Set(s_setLabel, "visible");
+            var running = RunningOn();
+
+            // Act
+            Set(s_setHidden, true);
+
+            // Assert
+            Assert.That(running + ">" + RunningOn(), Is.EqualTo("1>0"));
+        }
+
+        [Test]
+        public void Given_AReturnPartWay_When_ItIsHidden_Then_ItStopsAtOnce()
+        {
+            // Arrange
+            var poses = new Dictionary<string, MotionVariant>(s_poses) { ["out"] = "opacity-0" };
+            Mount(false, label => Presence(label, poses));
+            Play(2);
+            Set(s_setLabel, "gone");
+            Play(0.5);
+            Set(s_setLabel, "visible");
+            Play(0.25);
+
+            // Act
+            Set(s_setHidden, true);
+
+            // Assert
+            Assert.That(_mounted!.Root.Reconciler!.Context.StyleAnimationScheduler.IsEntering(Root.Q<VisualElement>("box")!), Is.False);
+        }
+
+        [Test]
+        public void Given_AReturnCommittedAsItsActivityHides_When_TimePasses_Then_NothingPlays()
+        {
+            // Arrange
+            var poses = new Dictionary<string, MotionVariant>(s_poses) { ["out"] = "opacity-0" };
+            Mount(false, label => Presence(label, poses));
+            Play(2);
+            Set(s_setLabel, "gone");
+            Play(0.5);
+
+            // Act
+            s_setLabel.Invoke("visible");
+            Set(s_setHidden, true);
+
+            // Assert
+            Assert.That(_mounted!.Root.Reconciler!.Context.StyleAnimationScheduler.IsEntering(Root.Q<VisualElement>("box")!), Is.False);
+        }
+
+        [TestCase(AnimatePresenceMode.Sync)]
+        [TestCase(AnimatePresenceMode.PopLayout)]
+        public void Given_AnExitPartWay_When_ItsActivityIsHiddenAndShown_Then_TheChildIsGoneAndItsExitCompletedOnce(AnimatePresenceMode mode)
+        {
+            // Arrange
+            var completed = 0;
+            var poses = new Dictionary<string, MotionVariant>(s_poses) { ["out"] = "opacity-0" };
+            Mount(false, label => Presence(label, poses, mode, () => completed++));
+            Play(2);
+            Set(s_setLabel, "gone");
+            Play(0.25);
+
+            // Act
+            Set(s_setHidden, true);
+            Set(s_setHidden, false);
+            Play(2);
+
+            // Assert
+            Assert.That(Root.Q<VisualElement>("box") == null ? completed : -1, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Given_AHoverInForce_When_ThePointerLeavesAsTheMotionHides_Then_TheShowDrawsItWithoutTheHover()
+        {
+            // Arrange
+            VelvetStyleUtilities.AttachTo(Root);
+            Mount(false, label => V.Motion(name: "box", variants: s_poses, animate: label, whileHoverClass: "opacity-20",
+                transition: s_linear, enterOnMount: false));
+            var box = Root.Q<VisualElement>("box")!;
+            using (var over = PointerOverEvent.GetPooled()) box.SimulateEvent(over);
+            Set(s_setHidden, true);
+            using (var left = PointerOutEvent.GetPooled()) box.SimulateEvent(left);
+
+            // Act
+            Set(s_setHidden, false);
+            Play(2);
+
+            // Assert
+            Assert.That(box.resolvedStyle.opacity, Is.EqualTo(1f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Given_ALayoutIdOnTheVisibleTab_When_AHiddenTabMountsUnderIt_Then_TheVisibleOneIsStillDrawn()
+        {
+            // Arrange
+            Mount(false, Tabs);
+
+            // Act
+            Play(2);
+
+            // Assert
+            Assert.That(Root.Q<VisualElement>("a")!.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
+        }
+
+        [TestCase("dim", "b", -225f)]
+        [TestCase("visible", "a", 225f)]
+        public void Given_ALayoutIdOnEachTab_When_TheTabsSwitch_Then_TheShownOneMovesFromTheOther(string label, string shown, float expected)
+        {
+            // Arrange
+            Mount(false, Tabs);
+            Set(s_setLabel, label == "visible" ? "dim" : "visible");
+            Play(2);
+
+            // Act
+            Set(s_setLabel, label);
+            Play(0.25);
+
+            // Assert
+            Assert.That(Root.Q<VisualElement>(shown)!.style.translate.value.x.value, Is.EqualTo(expected).Within(1f));
         }
     }
 }

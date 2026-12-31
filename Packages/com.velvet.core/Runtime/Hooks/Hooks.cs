@@ -2628,6 +2628,16 @@ namespace Velvet
                 RunMutationAsync(fiber, slot, variables, callOptions, rethrowOnFailure: true);
             slot.Result.ResetAction = () => ResetMutation(fiber, slot);
             slot.OptionsEffect = new HookEffectSlot { EffectFactory = () => CommitMutationOptions(fiber, slot) };
+            slot.Subscribing = new HookEffectSlot
+            {
+                EffectFactory = () =>
+                {
+                    if (slot.Subscribe()) RequestRender(fiber);
+                    return slot.Unsubscribe;
+                },
+                Cleanup = slot.Unsubscribe,
+            };
+            if (fiber.PassiveEffectsHidden) slot.StartUnsubscribed();
             fiber.MutationSlots!.Add(slot);
             return ObserveMutation(fiber, slot, passed, defaulted, invocation);
         }
@@ -2781,7 +2791,7 @@ namespace Velvet
                 }
                 await slot.InvokeOnSettled(mutation.Invocation, data, null, variables, context, functionContext);
                 mutation.SettleSuccess(data);
-                if (CommitOutcome(fiber, slot, mine, data, error: null))
+                if (CommitOutcome(fiber, slot, mutation, mine, data, error: null))
                 {
                     callOptions?.Deliver(data, null, variables, slot.BoxContext(context), ObserverContext(slot, token));
                 }
@@ -2794,7 +2804,7 @@ namespace Velvet
                 await DeliverFailure(slot, mutation, ex, variables, context, functionContext);
                 mutation.SettleError(ex);
                 // Committed after the handlers for the same reason as a success.
-                if (CommitOutcome(fiber, slot, mine, default!, ex))
+                if (CommitOutcome(fiber, slot, mutation, mine, default!, ex))
                 {
                     callOptions?.Deliver(default, ex, variables, slot.BoxContext(context), ObserverContext(slot, token));
                 }
@@ -2835,7 +2845,7 @@ namespace Velvet
             {
                 slot.Result.MarkPending(variables);
                 if (isPaused) slot.Result.MarkPaused();
-                RequestRender(fiber);
+                if (slot.HasListener) RequestRender(fiber);
             }
             mutation.DispatchPending(variables, null, isPaused);
             return mutation;
@@ -2910,6 +2920,7 @@ namespace Velvet
         private static bool CommitOutcome<TVariables, TData, TContext>(
             ComponentFiber fiber,
             HookMutationSlot<TVariables, TData, TContext> slot,
+            Mutation mutation,
             long generation,
             TData data,
             Exception? error)
@@ -2918,9 +2929,13 @@ namespace Velvet
             var owns = generation == slot.Generation;
             if (owns)
             {
-                if (error == null) slot.Result.MarkSuccess(data);
-                else slot.Result.MarkFailed(error);
+                slot.Show(mutation, generation, result =>
+                {
+                    if (error == null) result.MarkSuccess(data);
+                    else result.MarkFailed(error);
+                });
             }
+            if (!slot.HasListener) return false;
             RequestRender(fiber);
             return owns;
         }
@@ -2955,8 +2970,7 @@ namespace Velvet
             public void ShowIfOwned(Action<MutationResult<TVariables, TData>> write)
             {
                 if (IsMutationOwnerGone(Fiber, Slot) || Generation != Slot.Generation) return;
-                write(Slot.Result);
-                RequestRender(Fiber);
+                if (Slot.Show(Mutation, Generation, write)) RequestRender(Fiber);
             }
         }
 
@@ -2972,7 +2986,7 @@ namespace Velvet
             if (IsMutationOwnerGone(fiber, slot)) return;
             slot.Generation++;
             slot.Result.MarkIdle();
-            RequestRender(fiber);
+            if (slot.HasListener) RequestRender(fiber);
         }
 
         #endregion

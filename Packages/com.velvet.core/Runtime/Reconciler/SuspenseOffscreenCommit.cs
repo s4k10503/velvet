@@ -90,6 +90,7 @@ namespace Velvet
                     if (hidden || _lastEntry[element] != i) continue;
                     SuspenseHiddenElements.Reveal(element);
                     Ctx.AttachRefsHiddenUnder(element);
+                    ActivityMotions.Show(Ctx, element);
                 }
                 FocusScopeDriver.FireDeferredAutoFocus(Ctx);
             }
@@ -127,6 +128,7 @@ namespace Velvet
         protected override void TakeDown(VisualElement element)
         {
             ActivityMotions.Hold(Ctx, element);
+            DndActivityDriver.Hide(element, Ctx);
             Ctx.DetachRefWhileHidden(element);
         }
 

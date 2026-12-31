@@ -25,7 +25,8 @@ namespace Velvet
                 return OrchestrationSec.Of(MotionPlaySpan.HeldBy(transition, fromClasses, toClasses));
             }
             var context = scheduler.SlotContext(element, fromClasses, toClasses);
-            var heldSec = MotionPlaySpan.HeldBy(transition, fromClasses, toClasses, context);
+            var besideSec = scheduler.BesideSpanSec(element, transition, fromClasses, toClasses);
+            var heldSec = Math.Max(besideSec, MotionPlaySpan.HeldBy(transition, fromClasses, toClasses, context));
             if (transition.Type is not (TransitionType.Spring or TransitionType.Bezier)
                 || !(context.AwaitsStyles || context.AwaitsLayout || scheduler.AwaitsStyles(element, context)))
             {
@@ -43,8 +44,8 @@ namespace Velvet
                 if (measures && !measured && FiberLayoutReflow.TryLayOut(element))
                 {
                     measured = true;
-                    heldSec = MotionPlaySpan.HeldBy(transition, fromClasses, toClasses,
-                        scheduler.PlanNow(element, fromClasses, toClasses));
+                    heldSec = Math.Max(besideSec, MotionPlaySpan.HeldBy(transition, fromClasses, toClasses,
+                        scheduler.PlanNow(element, fromClasses, toClasses)));
                 }
                 return heldSec;
             }

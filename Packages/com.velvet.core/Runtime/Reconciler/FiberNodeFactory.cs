@@ -459,11 +459,15 @@ namespace Velvet
 
         private void EnterInAnActivity(VisualElement element, MotionNode motionNode, MountEnter enter,
             OrchestrationStart start, MotionPlayback? playback, ComponentFiber? owner)
-            => _ctx.Motions!.Enter(element, owner, () =>
+            => _ctx.Motions!.Enter(element, new ActivityMotions.Entry
+            {
+                Owner = owner, Enters = true, InitialLabel = enter.InitialLabel,
+                PresenceDelaySec = ReferenceEquals(motionNode, _ctx.PresenceAnchorMotion) ? _ctx.PresenceAnchorEnterDelaySec : 0f,
+            }, () =>
             {
                 if (start.WaitSec.IsKnown) PlayMountEnter(element, motionNode, enter, start, playback, owner);
                 else PlayMountEnterOnceMeasured(element, motionNode, enter, start, playback, owner);
-            }, _ctx.Motions.ReplayOf(element, motionNode, enter.InitialLabel, playback, owner));
+            });
 
         // Behind the measurements the frames above have recorded, and ahead of the op that puts the element in the tree.
         private void PlayMountEnterOnceMeasured(VisualElement element, MotionNode motionNode, MountEnter enter,

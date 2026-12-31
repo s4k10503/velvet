@@ -424,6 +424,7 @@ namespace Velvet
         {
             DetachRef(element);
             _ctx.StyleAnimationScheduler.CancelEnter(element, teardown: true);
+            _ctx.MotionsInActivities.GetValueOrDefault(element)?.LetGoOfPaint();
             // Teardown-flavored: this element is being released for good (pool return / disposal), not merely
             // interrupted, so an ordinary CancelExit's reversal hand-off (which assumes the element keeps
             // living) must not run even though it can still be attached at this point — DOM detachment is the

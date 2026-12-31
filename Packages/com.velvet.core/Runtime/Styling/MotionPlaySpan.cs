@@ -37,6 +37,20 @@ namespace Velvet
             return end;
         }
 
+        // Where the slowest of values ends, from the end of the play's delay: on the entry that times it, or on durationSec.
+        internal static double TransitionsEndSec(StyleTransitionConfig config, MotionBesideCurve.Values values, float durationSec)
+        {
+            var end = double.NegativeInfinity;
+            for (var i = 0; i < StyleUtilityProperties.LonghandCount; i++)
+            {
+                var longhand = StyleLonghandSet.Of((StyleLonghand)i);
+                if (!values.Longhands.Overlaps(longhand)) continue;
+                var entry = DrivenTweenTiming.LastNaming(config.PropertyOverrides, longhand);
+                end = System.Math.Max(end, entry?.EndAfterSec(config.DelaySec) ?? durationSec);
+            }
+            return values.Unlisted ? System.Math.Max(end, durationSec) : end;
+        }
+
         private static double BezierEndSec(StyleTransitionConfig config, MotionSpringClassParser.SpringPlan plan)
         {
             var state = BezierTweenDriver.WithOverrides(

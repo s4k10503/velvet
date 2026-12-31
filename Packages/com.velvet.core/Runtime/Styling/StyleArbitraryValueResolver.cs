@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -5438,6 +5439,13 @@ namespace Velvet
             // The transform prefixes (scale- / rotate- / translate-x- / translate-y-) are absent on purpose:
             // TryParseBracketValue intercepts them before this table so all four share the Apply/Clear switch.
         };
+
+        // The prefix that writes property as a bracketed length.
+        internal static bool TryGetPrefix(ArbitraryProperty property, out string prefix)
+            => s_propertyPrefixes.TryGetValue(property, out prefix);
+
+        private static readonly Dictionary<ArbitraryProperty, string> s_propertyPrefixes =
+            s_prefixProperties.ToDictionary(static pair => pair.Value, static pair => pair.Key);
 
         // Single source for the utility-prefix → target-property mapping, shared so a non-bracket preset
         // recognizer (MotionPropertyClassParser, which pairs a prefix with the numeric scale its USS family

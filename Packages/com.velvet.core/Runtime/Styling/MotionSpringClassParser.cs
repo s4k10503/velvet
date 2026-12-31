@@ -93,6 +93,9 @@ namespace Velvet
             public LengthUnit TranslateXUnit;
             public LengthUnit TranslateYUnit;
 
+            // The longhands one end of which is in pixels and the other a percentage of the parent, neither of them 0.
+            public StyleLonghandSet Converts;
+
             // The play's hold on the paint layers, drawn along one progress of its own.
             public IMotionPaintLease? Paint;
 
@@ -305,7 +308,9 @@ namespace Velvet
 
         // The skew channels of a swap. An axis neither side writes rests where it is; one a side writes runs between
         // that side's angle and the other side's, which is the element's resting angle (MotionSlotContext.RestingSkew)
-        // for an enter's to-side and an exit's from-side, and zero where the other side does not write it.
+        // for an exit's from-side, zero where an exit's other side does not write it, and for a to-side of any other play
+        // that does not, what the element's own classes give (MotionSlotContext.OwnSkew). An enter that
+        // goes on from what is shown starts from that angle instead (MotionSlotContext.ShownSkew).
         private static void PairSkew(string[]? fromClasses, string[]? toClasses, MotionSlotContext? context,
             ref SpringPlan plan)
         {
@@ -315,17 +320,22 @@ namespace Velvet
             }
             var written = (From: StyleSkewClass.WrittenAngles(fromClasses), To: StyleSkewClass.WrittenAngles(toClasses));
             var resting = context?.RestingSkew ?? default;
+            var own = context?.OwnSkew ?? default;
             var exit = context?.ForExit == true;
-            plan.SkewX = PairSkewAxis(written.From.X, written.To.X, resting.X, exit);
-            plan.SkewY = PairSkewAxis(written.From.Y, written.To.Y, resting.Y, exit);
+            var shown = context?.ShownSkew;
+            plan.SkewX = exit ? PairExitSkewAxis(written.From.X, written.To.X, resting.X)
+                : PairSkewAxis(shown?.X, written.From.X, written.To.X, own.X);
+            plan.SkewY = exit ? PairExitSkewAxis(written.From.Y, written.To.Y, resting.Y)
+                : PairSkewAxis(shown?.Y, written.From.Y, written.To.Y, own.Y);
         }
 
-        private static (float from, float to)? PairSkewAxis(float? from, float? to, float resting, bool exit)
-        {
-            var start = exit ? resting : from ?? (to != null ? 0f : resting);
-            var end = exit ? to ?? (from != null ? 0f : resting) : to ?? resting;
-            return start == end ? null : (start, end);
-        }
+        private static (float from, float to)? PairSkewAxis(float? shown, float? from, float? to, float own)
+            => from == null && to == null ? null : Moving(shown ?? from ?? 0f, to ?? own);
+
+        private static (float from, float to)? PairExitSkewAxis(float? from, float? to, float resting)
+            => from == null && to == null ? null : Moving(resting, to ?? 0f);
+
+        private static (float from, float to)? Moving(float start, float end) => start == end ? null : (start, end);
 
         // What the channels of `plan` write.
         internal static StyleLonghandSet Longhands(SpringPlan plan)
@@ -578,8 +588,8 @@ namespace Velvet
                 var hasFrom = fromProperties != null && fromProperties.TryGetValue(property, out from)
                     && HoldsExplicitStart(context, fromSide.SwappedProperties.Overlaps(StyleArbitraryLonghands.Of(property)), property)
                     && (isColor || ShareUnit(property, ref from, ref to, basis));
-                var shownIn = fromProperties != null && fromProperties.TryGetValue(property, out var left) ? left.Unit
-                    : LengthUnit.Pixel;
+                var left = fromProperties?.TryGetValue(property, out var named) == true ? named : (ArbitraryStyle?)null;
+                var shownIn = left?.Unit ?? LengthUnit.Pixel;
                 if (!hasFrom && (context == null || !context.TryReadMove(property, shownIn, ref to, out from)))
                 {
                     continue;
@@ -592,6 +602,8 @@ namespace Velvet
                 }
                 (plan.Lengths ??= new List<LengthChannelPlan>())
                     .Add(new LengthChannelPlan(property, from.Value, to.Value, to.Unit));
+                if (left is { } leaves) NoteConverted(property, leaves, target, ref plan);
+                NoteConverted(property, from, target, ref plan);
             }
         }
 
@@ -622,6 +634,16 @@ namespace Velvet
                 }
                 (plan.Lengths ??= new List<LengthChannelPlan>())
                     .Add(new LengthChannelPlan(property, from.Value, resting.Value, from.Unit));
+                NoteConverted(property, from, new ArbitraryStyle(property, resting.Value, LengthUnit.Pixel), ref plan);
+            }
+        }
+
+        private static void NoteConverted(ArbitraryProperty property, in ArbitraryStyle start, in ArbitraryStyle end,
+            ref SpringPlan plan)
+        {
+            if (start.Unit != end.Unit && start.Value != 0f && end.Value != 0f)
+            {
+                plan.Converts = plan.Converts.Union(StyleArbitraryLonghands.Of(property));
             }
         }
 
@@ -1187,6 +1209,20 @@ namespace Velvet
             public bool HasProperty;
             public ArbitraryStyle Property;
             public StyleLonghandSet AutoLonghands;
+        }
+
+        // Whether a driver moves what className writes, or leaves it as it does a -auto length.
+        internal static bool Reads(string className)
+        {
+            var read = ReadToken(className, null);
+            if (read.HasAxisValue || read.BothTranslateAxes || read.HasProperty || !read.AutoLonghands.IsEmpty) return true;
+            if (MotionPropertyClassParser.IsThemeColor(className)) return true;
+            if (FiberPaintLeases.Named(new[] { className }) != FiberPaintLeases.Layer.None) return true;
+            var core = StyleArbitraryValueResolver.StripImportant(className, out _);
+            if (!StyleArbitraryValueResolver.TryParse(core, out var style)) return false;
+            return style.Property is ArbitraryProperty.Opacity or ArbitraryProperty.Rotate or ArbitraryProperty.Scale
+                or ArbitraryProperty.ScaleX or ArbitraryProperty.ScaleY or ArbitraryProperty.Translate
+                or ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY;
         }
 
         private static TokenReading ReadToken(string className, MotionSlotContext? context)

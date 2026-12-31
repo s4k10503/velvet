@@ -216,6 +216,8 @@ namespace Velvet
             _settled?.TrySetResult();
         }
 
+        internal bool IsObservedBy(MutationObserver observer) => _observers.Contains(observer);
+
         // TanStack's addObserver: an observer already watching is not added again.
         internal void AddObserver(MutationObserver observer)
         {

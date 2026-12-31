@@ -47,8 +47,8 @@ namespace Velvet
         public string[] OverClasses;
         public string[] ActiveClasses;
         // Position in attach order, kept across settings updates: the order a collision strategy sees the
-        // candidates in, where a droppable that unmounts and mounts again goes last.
-        public readonly long Order;
+        // candidates in, where a droppable that unmounts and mounts again, or that a V.Activity hides and shows, goes last.
+        public long Order;
 
         public DndDroppableBinding(DroppableSettings settings, long order)
         {
@@ -158,6 +158,32 @@ namespace Velvet
             ctx.ActiveDrag?.OnDraggableDetached(element);
             DndDropAnimator.ForgetSource(element, ctx);
         }
+    }
+
+    // dnd-kit registers draggables and droppables in effects, which a V.Activity cleans up at a hide and runs at a show.
+    internal static class DndActivityDriver
+    {
+        internal static void Hide(VisualElement element, ReconcilerContext ctx)
+        {
+            if (ctx.ActiveDrag is not { } drag || !IsHidden(element)) return;
+            if (ReferenceEquals(drag.Source, element) || ReferenceEquals(drag.ScopeElement, element))
+            {
+                drag.CancelForTeardown();
+                return;
+            }
+            drag.OnDroppableInvalidated(element);
+            drag.OnDraggableDetached(element);
+        }
+
+        internal static void Show(VisualElement element, ReconcilerContext ctx)
+        {
+            if (ctx.Host.DragAndDrop.DroppableBindings.TryGetValue(element, out var binding))
+            {
+                binding.Order = ctx.Host.DragAndDrop.NextDroppableOrder++;
+            }
+        }
+
+        internal static bool IsHidden(VisualElement element) => HiddenActivities.Hide(element.userData as ComponentFiber);
     }
 
     internal static class DndDroppableDriver

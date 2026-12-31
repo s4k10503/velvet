@@ -85,8 +85,7 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   that has not finished start from the pose the element shows, on a driven clock too; a preset's exit-from classes
   are not applied. An exit replacing an unfinished enter holds the opacity, translate, scale, rotation, size, color,
   filter and backdrop it names where the enter had brought them until its stagger and delay have passed, and exits
-  from there on its own timing, one it leaves where the enter was taking it included, which for a filter or a backdrop
-  only a `Tween` exit does; what it does not name runs on to where the enter was taking it, whichever transition type either has: on
+  from there on its own timing, one it leaves where the enter was taking it included; what it does not name runs on to where the enter was taking it, whichever transition type either has: on
   the enter's own timing, a paint layer and a skew among it. Where the enter was still waiting for its slot, what a
   driver runs goes on to wait that slot, and what UI Toolkit's transition runs starts from the moment of the exit. That
   holds value by value, so an exit that changes the left padding of a `p-16` leaves the other three sides to go on, one
@@ -94,11 +93,12 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   stylesheet rules write. An exit to a translate, scale or rotation an application's class writes takes both axes of it
   from the enter, and ends a skew the enter was still drawing where it is the scale or the rotation.
   A label change, or the enter replayed for a child re-added mid-exit, holds the opacity, translate, scale,
-  rotation, size, color, filter and backdrop it changes the same way, and leaves a value neither of its poses names to run
-  on; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled
+  rotation, size, color, filter and backdrop it changes the same way, and leaves a value neither of its poses names, one
+  axis of a translate or a scale among them, to run on; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled
   before it starts leaves the values it held to go on from there to rest. A panel that updates its
   scheduler without styling the element has it styled 16 ms of the panel's clock after the stagger, ahead of the swap.
-  A play on an element with a transition still running goes on from the value it has reached.
+  A play on an element with a transition still running goes on from the value it has reached. One that takes a
+  value back to where that transition started takes its own whole duration, as in Framer.
 - Inside `AnimatePresence`, the presence can withhold enters: `V.AnimatePresence(initial: false, …)`
   suppresses them for the children its first render mounts, like Framer's `<AnimatePresence initial={false}>`
   (see *Exits* below).
@@ -154,8 +154,11 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   at once without playing an exit, and the earlier ones keep their instances.
 - **Framer's splice semantics:** while a ghost exits, surviving siblings keep their positions;
   the ghost holds its slot until the exit completes (the default `Sync` mode).
-- Re-adding a key mid-exit cancels the exit and returns the element to its resting variant —
-  including inline geometry the pose had overwritten.
+- Re-adding a key mid-exit, with the same node or a new one, cancels the exit and plays the `animate` pose from what the element shows, as Framer does
+  once `exit` lets go of the values it moved: on that pose's own transition and delay, its children again in the
+  stagger it gives them, with `onEnterComplete` once it is back. A Motion of
+  the key whose own exit had ended while the key waited for another comes back the same way. Inline geometry the exit pose had overwritten comes
+  back with it.
 - A key whose Motion is created again while the key stays, as an `elementType` change does, enters
   again, unless `initial: false` still withholds that key's enter (below).
 - **What an exit animates:** under the default Tween driver, any USS-transitionable property the
@@ -164,9 +167,8 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   Spring and cubic-bezier exits drive the channels they can resolve a number
   for out of the class strings; *Driven channels* below is the single list of what that covers and
   what it deliberately leaves out. A `skew-x-*` / `skew-y-*` angle animates on every driver. UI Toolkit's
-  transition cannot draw one, so the Bezier driver does under a `Tween`. In an exit it draws the scale, the
-  rotation and the paint layers with the angle, and the transition moves the rest of the pose. In an enter or a
-  label change it plays the whole pose, as *Driven channels* has it.
+  transition cannot draw one, so the Bezier driver does under a `Tween`: it draws the scale, the rotation and the
+  paint layers with the angle, and the transition moves the rest of the pose.
 - **A removed child's exits play however deep their Motion sits** — behind a component,
   `V.Memoized` or `V.Suspense`, or inside another element or Motion: a Motion plays the `exit` it
   declares, or one it inherits from the Motion above it the way an `animate` label is inherited, and
@@ -269,16 +271,20 @@ negative total starts partway through the animation; a positive total postpones 
 
 ## Inside a `V.Activity`
 
-As in Framer Motion inside React's `<Activity>`:
+As in Framer Motion 12.31.3 inside React's `<Activity>`:
 
 - A Motion mounted while the Activity is hidden plays its enter when it is shown.
 - A play under way when the Activity hides stops there, and its `onEnterComplete` does not run.
-- At each show, a Motion that names its own `animate` enters again from its `initial`, to the pose its label names by
-  then. One that takes its labels from a Motion above goes on from what it showed instead.
+- At each show, a Motion that names an `initial` beside its own `animate` enters again from it, to the pose its label
+  names by then. Any other goes on from what it showed to that pose, and its `onEnterComplete` runs at the end. The
+  `staggerChildren`, `delayChildren` and `when` of the Motions above apply to both.
+- A `layoutId` belongs to no hidden Motion: preparing a tab leaves the shared element with the tab on screen, and
+  switching tabs moves it between them.
 - An exit under way when the Activity hides completes there, with its `onExitComplete`.
 
-A child removed from an `AnimatePresence` while hidden plays no exit and leaves with that render. Framer keeps it, and it
-enters again at the show and stays.
+A Motion mounted hidden whose label changes before the first show enters to the new one, where Framer's stays at its
+`initial`. A child removed from an `AnimatePresence` while hidden plays no exit and leaves with that render. Framer keeps
+it, and it enters again at the show and stays.
 
 ## Orchestration (`staggerChildren` / `delayChildren` / `when`)
 
@@ -302,7 +308,8 @@ V.Motion(key: "list", animate: label, className: "flex flex-col gap-2",
 - `When = Together` (default): children start at `DelayChildrenSec` + their stagger slot.
 - `When = BeforeChildren`: children additionally wait out the parent's own delay and play: its
   `DurationSec` for a tween or a bezier, the time its slowest channel takes to rest for a spring
-  (measured as *Repeating a play* gives), and every repeat of either (see *Repeating a play*). A
+  (measured as *Repeating a play* gives), and every repeat of either (see *Repeating a play*), or, for a value a
+  `PropertyOverrides` entry names, the time that entry gives it. A
   play with no channel to animate, as when an important utility of the element's own keeps the only one
   out, holds them for its delay. A
   spring's wait is measured from the pose classes at rest, so a spring that interrupts a running
@@ -367,7 +374,7 @@ transition, as `isTransitionDefined` reads one, so its value takes the default F
 the entry's delay and once whatever the play repeats. A `Tween` holding such an entry, or a play whose own
 `DurationSec` is 0 holding an entry that animates, plays on the per-frame driver a `Bezier` plays on, the play's own
 curve landing at once. Where an entry's delay is shorter than the play's, the entry's value starts then and the rest
-wait out the play's own; a `Spring`'s or `Bezier`'s reversal starts every value at once. A property no override names animates on the
+wait out the play's own. A property no override names animates on the
 enclosing config's timing.
 Completion is sized off the **slowest** of those, so a long override finishes instead
 of being snapped when the top-level duration elapses. A `Tween`, a `Bezier` and a `Spring` read them on every variant swap:
@@ -412,6 +419,7 @@ new StyleTransitionConfig
   waiting for a frame, and of one with a delay once that delay has run. It repeats nothing. A `RepeatDelaySec` above 0 keeps it a spring, as Framer's
   does. A `Tween` or a `Bezier` with a `DurationSec` of 0, `StyleTransitionConfig.None` among them, holds the pose it
   starts from through the same delays and then lands, on every play: an enter, a label change, an exit and a `layoutId` move.
+  With a `Repeat` and a `RepeatDelaySec` above 0 it plays its passes too, each landing as it starts.
   A `PropertyOverrides` entry of no duration waits the delay it names. Outside these two cases a spring's play ends when its slowest channel's spring has run the
   duration Framer measures for it (see *Repeating a play*), so a frame that arrives late moves the
   spring as far as the time it covers.
@@ -472,9 +480,8 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   cost as the lengths above.
 - **Font size and letter spacing:** `text-[20px]` and `tracking-[2px]`, and the named font sizes, which read the
   bundled scale (`text-xs` … `text-9xl` from `_tokens.uss`), so a `text-sm` → `text-2xl` delta animates. `tracking-normal`
-  is a pixel length of zero. The other tracking presets are not driven: `tracking-wide` is an em length measured on
-  the element, as `tracking-[0.025em]` is, which a play does not carry, so a delta through one lands instantly.
-  Reach for the pixel bracket when you want the spacing to move.
+  is a pixel length of zero. The other tracking presets are em lengths measured on the element, as `tracking-[0.025em]`
+  is, which the driver does not read (*What a driver does not read* below).
 - **A project's theme variables.** A class whose value a project's sheet declares (`--spacing`, `--spacing-gutter`,
   `--text-lg`, …) is read as the value it resolves to on the element, so `p-4` and `p-gutter` animate to what they show
   at rest. The value is read when the play starts: a theme changed during the play leaves its target alone, and the
@@ -551,8 +558,12 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   go.
 - **Not driven,** each because the class alone yields no number to interpolate or because another
   subsystem owns the slot: `-auto` lengths (`w-auto`, `top-auto`) are modes, not magnitudes (a `-auto` start
-  reads from the layout and animates, and a `-auto` target is read as above); `filter-*` transitions by its own
-  path ([styling-filters.md](styling-filters.md#transitions)).
+  reads from the layout and animates, and a `-auto` target is read as above).
+- **What a driver does not read** (`blur-*` and the other filters, `backdrop-*`, `grow`, an em letter spacing, a class only
+  a project's sheet declares) moves on UI Toolkit's transition beside the driver, along the play's own curve: the
+  cubic-bezier for its duration, or the spring as Framer Motion runs one on a value it cannot count, from 0 to 100 percent
+  of the way. A play that repeats, is on a playback or is on another clock (*Clocks* below), and an exit inside a
+  `PopLayout` ghost, land such a value with the pose.
 - A target-only uniform scale lands instantly when the sampled x and y scale values differ. The edge
   a `divide-dashed` or `divide-dotted` divider draws is sampled as the color its dash takes.
 - **Percentage translate** (`translate-x-1/2`, `translate-x-full`, `translate-1/2`, `translate-full`, `translate-x-[50%]`)
@@ -560,7 +571,8 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   an element in by its own width whether or not it has been laid out yet. A zero end takes the unit of the
   other end. Two nonzero ends in different units (`translate-x-1/2` → `translate-x-[20px]`) both turn into pixels as the
   play starts, by the element's size then, so an element resized while it plays goes on to where it was heading and takes
-  the target's own unit at the end. A width, a height, an inset, a padding or a margin does the same by its parent's size.
+  the target's own unit at the end. A width, a height, an inset, a padding or a margin does the same by its parent's size,
+  under a `Tween` too.
 - **A translate that depends on the element** (`translate-x-[calc(100%+16px)]`, `translate-y-[2em]`) is a translate channel
   in the pixels it comes to as the play starts. A child that has no size yet is measured in its first layout, ahead of its
   first frame.
@@ -754,7 +766,7 @@ V.Motion(variants: arrow, initial: "up", animate: "down", transition: bob);
   finished play hands its values back to the to-pose's classes, as a play that does not repeat does.
 - The repeat covers enters, label changes and exits alike. An exit repeating without end never
   completes, so its `AnimatePresence` keeps the element.
-- A cancelled exit's reversal plays once, whatever the exit repeated.
+- The way back from a cancelled exit repeats as the `animate` pose's transition says, whatever the exit repeated.
 - A `layoutId` move on a spring springs a progress over Framer's travel of 1000, on its main thread,
   and ends when that spring's duration has run.
 - `When = BeforeChildren` waits for every pass and every wait between them. A parent repeating without
@@ -1032,8 +1044,7 @@ frame's worth:
   among them. A property outside them lands with the swap where the play suspends the element's own
   transitions, which it does while they name a property one of its channels writes (`transition-all` does);
   transitions naming no such property, `transition-filter` among them, are left running. The play
-  completes once its slowest `PropertyOverrides` entry has run, whether or not a channel plays that entry's property, and an exit cancelled part-way
-  reverses over the shortened timing UI Toolkit gives a reversed transition.
+  completes once its slowest `PropertyOverrides` entry has run, whether or not a channel plays that entry's property.
 - **A `layoutId` move**, the opacity a crossfade hands back as it ends, and the rotate and border radius a move
   runs on past its landing.
 - **A `filter-*` transition**, including one UI Toolkit would animate itself on the default clock

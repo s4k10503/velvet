@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -475,6 +476,12 @@ namespace Velvet
         // The skew angles the element rests at, which a play's skew channels run toward or away from.
         public (float X, float Y) RestingSkew { get; set; }
 
+        // The skew angles the element's own classes give it, which one of a pose gives way to as the pose goes.
+        public (float X, float Y) OwnSkew { get; set; }
+
+        // The skew angles the element shows, for a play that goes on from what is shown; null for any other.
+        public (float X, float Y)? ShownSkew { get; set; }
+
         // A gesture channel holds slot: its value is protected from the swap, as Framer Motion keeps a value a gesture
         // state sets out of the element's animate and variants while the state is on.
         public bool HoldsGesture(ArbitraryProperty slot)
@@ -916,6 +923,10 @@ namespace Velvet
             }
             return basis > 0f && !float.IsInfinity(basis);
         }
+
+        internal static readonly StyleLonghandSet PercentOfParent = Enum.GetValues(typeof(ArbitraryProperty))
+            .Cast<ArbitraryProperty>().Where(static slot => IsHorizontalPercent(slot) || IsVerticalPercent(slot))
+            .Aggregate(StyleLonghandSet.Empty, static (all, slot) => all.Union(StyleArbitraryLonghands.Of(slot)));
 
         // Padding and margin percentages are of the containing block's width on every edge.
         private static bool IsHorizontalPercent(ArbitraryProperty slot)

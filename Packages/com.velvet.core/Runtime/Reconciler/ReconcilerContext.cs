@@ -1814,6 +1814,8 @@ namespace Velvet
         public Dictionary<string, List<VisualElement>> LayoutIdMembers { get; } = new();
         public ElementSideTable<LayoutIdTiming> LayoutIdTimings { get; } = new();
         public ElementSideTable<StyleEnum<Visibility>> LayoutIdFollows { get; } = new();
+        // The ids of the Motions a V.Activity hides, which hold them again when they are shown.
+        public ElementSideTable<string> LayoutIdsHidden { get; } = new();
         public ElementSideTable<VisualElement> LayoutIdExiting { get; } = new();
         // The relegated presence children waiting for a lead to land (MotionLayoutIdDriver.Relegate).
         public List<LayoutIdLanding> LayoutIdLandings { get; } = new();
@@ -3122,7 +3124,6 @@ namespace Velvet
         // it is the one kept.
         internal void AttachRefsHiddenUnder(VisualElement element)
         {
-            ActivityMotions.Resume(this, element);
             if (_refsDetachedWhileHidden.TryGetValue(element, out var detached) && !HiddenActivities.Hide(detached.Owner))
             {
                 _refsDetachedWhileHidden.Remove(element);
@@ -3955,6 +3956,25 @@ namespace Velvet
         // and exit from there. Same set/restore discipline as PresenceAnchorMotion.
         internal bool PresenceMountsLeaving;
 
+        // What the keyed child being emitted records its Motions' returns in, where it is back from an exit under way;
+        // null for any other. Same set/restore discipline as PresenceAnchorMotion.
+        internal PresenceReturnPlays? PresenceReturns;
+
+        // The plays that take the Motions of a child re-added mid-exit back from their exit poses: planned as the walk
+        // patches them, and played where the commit cancels each one's exit.
+        internal sealed class PresenceReturnPlays
+        {
+            private readonly Dictionary<VisualElement, FiberNodePatcher.ReturnPlay> _plays = new();
+
+            internal void Add(VisualElement element, in FiberNodePatcher.ReturnPlay play) => _plays[element] = play;
+
+            internal FiberNodePatcher.ReturnPlay? Of(VisualElement? element)
+            {
+                if (element == null) return null;
+                return _plays.TryGetValue(element, out var play) ? play : null;
+            }
+        }
+
         internal readonly record struct PresenceChildContext(PresenceBoundaryState State, string Key, bool IsPresent);
 
         // Roots is the owning key's list in PresenceBoundaryState.ChildRoots, which stands for that key; State and
@@ -4065,8 +4085,22 @@ namespace Velvet
 
             internal DescendantStatus StatusOf(int index) => _statuses[index];
 
+            // The variant exit the child's anchor plays, null where it plays none.
+            internal StyleTransitionConfig? AnchorExit { private get; init; }
+
+            internal StyleTransitionConfig? CompletedAnchorExit { get; private set; }
+
+            // The variant exit of a descendant that has completed.
+            internal StyleTransitionConfig? CompletedExitOf(VisualElement element)
+            {
+                var index = IndexOf(element);
+                return _statuses[index] == DescendantStatus.Completed && Descendants[index].RestoresResting
+                    ? Descendants[index].Config : null;
+            }
+
             internal void CompleteAnchor()
             {
+                CompletedAnchorExit = AnchorExit;
                 if (Settles() && TrySettle()) _onSettled();
             }
 
@@ -4663,6 +4697,7 @@ namespace Velvet
             _pureElementSideTables.Enroll(ElementToLayoutId);
             _pureElementSideTables.Enroll(LayoutIdTimings);
             _pureElementSideTables.Enroll(LayoutIdFollows);
+            _pureElementSideTables.Enroll(LayoutIdsHidden);
             _pureElementSideTables.Enroll(LayoutIdExiting);
             _pureElementSideTables.Enroll(LayoutIdRestored);
             _pureElementSideTables.Enroll(SkewTransformed);

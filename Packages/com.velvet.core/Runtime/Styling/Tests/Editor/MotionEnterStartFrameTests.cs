@@ -828,14 +828,14 @@ namespace Velvet.Tests
             // Arrange
             var (element, reached) = HalfFadedIn(variant);
 
-            // Act — a transition back to where the enter began runs for the half second the enter had taken.
+            // Act
             Replace(element, variant, staggerSec: 1f);
             Frame(FrameMs);
             Frame(1000);
             Frame(250);
 
             // Assert
-            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(reached / 2f).Within(0.05f));
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(reached * 0.75f).Within(0.05f));
         }
 
         [Test]
@@ -1402,14 +1402,13 @@ namespace Velvet.Tests
             Assert.That(Unchanged(element, "repeated scale"), Is.EqualTo(reached).Within(0.02f));
         }
 
-        // left: how much of the value is left a quarter second past the slot, a transition back to where the enter began
-        // running for the half second the enter had taken.
-        [TestCase("color", 0.5f)]
-        [TestCase("filter", 0.5f)]
-        [TestCase("filter on its own timing", 0.5f)]
-        [TestCase("backdrop", 0.5f)]
+        // As in motion.dev, where an animation back runs for the duration it is given.
+        [TestCase("color")]
+        [TestCase("filter")]
+        [TestCase("filter on its own timing")]
+        [TestCase("backdrop")]
         public void Given_AStaggeredChildHalfEntered_When_ItsExitsSlotPasses_Then_ItMovesFromTheValueReached(
-            string kind, float left)
+            string kind)
         {
             // Arrange
             var element = SecondStaggeredChild(kind, enteredMs: 500);
@@ -1424,7 +1423,7 @@ namespace Velvet.Tests
 
             // Assert — NaN where the enter was not part way.
             Assert.That(Reading(element, kind),
-                Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached * left : float.NaN).Within(0.03f));
+                Is.EqualTo(reached > 0.3f && reached < 0.7f ? reached * 0.75f : float.NaN).Within(0.03f));
         }
 
         [Test]

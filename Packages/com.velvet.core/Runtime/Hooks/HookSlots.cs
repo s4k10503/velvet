@@ -454,6 +454,11 @@ namespace Velvet
         internal bool ClearsWithTheHiddenChildren
             => !HasActiveOwner && !IsAsyncInFlight && FiberWorkLoop.HiddenChildrenTookUp(ClearOrder);
 
+        // The hidden tier renders the lanes a transition's work waits in outside a transition.
+        private bool ClearsInTheHiddenTier
+            => FiberWorkLoop.RenderLane == FiberUpdatePriority.Transition && !FiberWorkLoop.IsRenderingTransitionLane
+                && !FiberWorkLoop.TransitionsWaitForActions && ClearOrder > FiberWorkLoop.TransitionsLeftBehind;
+
         // drainingFiber: see SettlesWithCommitOf, null outside a Transition-lane drain.
         internal bool ClearsIn(ComponentFiber? drainingFiber)
             => ClearsWithTheHiddenChildren || (drainingFiber != null && SettlesWithCommitOf(drainingFiber));
@@ -514,7 +519,7 @@ namespace Velvet
         {
             if (IsPending && !ShownCleared && !HasActiveOwner && !IsAsyncInFlight)
             {
-                if (ClearsWithTheHiddenChildren) ShownCleared = true;
+                if (ClearsWithTheHiddenChildren || ClearsInTheHiddenTier) ShownCleared = true;
                 else if (FiberWorkLoop.IsRenderingTransitionUpdates && !HoldsAWriteForALaterRender()) ShownCleared = true;
                 else FiberWorkLoop.RequestRenderOfTransition(DeclaringFiber);
             }
@@ -594,11 +599,38 @@ namespace Velvet
         public Mutation? Current { get; set; }
         public HookEffectSlot? OptionsEffect { get; set; }
 
+        // useMutation subscribes in a passive effect, which a V.Activity takes down where it hides the component and makes
+        // again at the show.
+        public HookEffectSlot Subscribing { get; set; } = null!;
+        public bool HasListener { get; private set; } = true;
+
+        // For a slot made while hidden.
+        public void StartUnsubscribed() => (HasListener, Subscribing.Cleanup) = (false, null);
+
+        // Returns whether the component renders again, which TanStack's does wherever the handle shows a call.
+        public bool Subscribe()
+        {
+            HasListener = true;
+            Current?.AddObserver(Observer);
+            WriteWhatWasMissed();
+            return Current != null;
+        }
+
+        // Of what the call the handle shows did once the observer had left it.
+        protected abstract void WriteWhatWasMissed();
+
         // TanStack's onUnsubscribe: the observer leaves the mutation it shows and keeps pointing at it.
+        public void Unsubscribe()
+        {
+            if (!HasListener) return;
+            HasListener = false;
+            Current?.RemoveObserver(Observer);
+        }
+
         public void Retire()
         {
             Retired = true;
-            Current?.RemoveObserver(Observer);
+            Unsubscribe();
         }
     }
 
@@ -614,6 +646,30 @@ namespace Velvet
         // it. The hook options' callbacks are every call's own either way; a call's per-call callbacks are
         // delivered only while it holds the current value.
         public long Generation { get; set; }
+
+        private readonly List<(long Generation, Action<MutationResult<TVariables, TData>> Write)> _missed = new();
+
+        // Writes to the handle, or, once the observer has left the call, at the next subscription. Returns whether a render
+        // has to show it.
+        public bool Show(Mutation call, long generation, Action<MutationResult<TVariables, TData>> write)
+        {
+            if (!call.IsObservedBy(Observer))
+            {
+                _missed.Add((generation, write));
+                return false;
+            }
+            write(Result);
+            return HasListener;
+        }
+
+        protected override void WriteWhatWasMissed()
+        {
+            foreach (var (generation, write) in _missed)
+            {
+                if (generation == Generation) write(Result);
+            }
+            _missed.Clear();
+        }
 
         public abstract VelvetTask<TData> InvokeMutationFn(object options, TVariables variables, MutationFunctionContext context);
         public abstract VelvetTask<TContext> InvokeOnMutate(object options, TVariables variables, MutationFunctionContext context);

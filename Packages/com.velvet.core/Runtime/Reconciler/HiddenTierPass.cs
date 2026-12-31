@@ -17,7 +17,11 @@ namespace Velvet
             internal readonly PassSpan Span;
             internal readonly List<IFiberAsyncResource> Reads = new();
 
-            internal Part(ComponentFiber activity, PassSpan span) => (Activity, Span) = (activity, span);
+            // FiberWorkLoop.TransitionsLeftBehind for the renders of this part.
+            internal readonly int LeftBehind;
+
+            internal Part(ComponentFiber activity, PassSpan span, int leftBehind)
+                => (Activity, Span, LeftBehind) = (activity, span, leftBehind);
         }
 
         private readonly FiberBatchScheduler _scheduler;
@@ -89,7 +93,7 @@ namespace Velvet
             _scheduler.RendersHiddenTier = true;
             try
             {
-                FiberWorkLoop.TransitionsLeftBehind = _open.Count > 0 ? _open.Peek().Activity.TransitionsAtTheHide : 0;
+                FiberWorkLoop.TransitionsLeftBehind = _open.Count > 0 ? _open.Peek().LeftBehind : 0;
                 render();
                 completed = true;
             }
@@ -128,9 +132,22 @@ namespace Velvet
             {
                 var ctx = activity.Reconciler!.Context;
                 if (!ctx.Pass.Recording) ChildListWrites.BeginRecording(ctx.Pass);
-                _open.Push(new Part(activity, new PassSpan(ctx)));
-                FiberWorkLoop.TransitionsLeftBehind = activity.TransitionsAtTheHide;
+                _open.Push(new Part(activity, new PassSpan(ctx), LeftBehindIn(activity)));
+                FiberWorkLoop.TransitionsLeftBehind = _open.Peek().LeftBehind;
             }
+        }
+
+        // React renders the other lanes of a hidden tree ahead of its transitions.
+        private int LeftBehindIn(ComponentFiber activity)
+        {
+            foreach (var fiber in _due)
+            {
+                var updated = fiber.LaneQueue;
+                updated.ExceptWith(fiber.RetryLanes);
+                if (updated is { Count: > 0, Min: not FiberUpdatePriority.Transition }
+                    && ReferenceEquals(HiddenActivities.InnermostHiding(fiber), activity)) return FiberWorkLoop.TransitionUpdates;
+            }
+            return activity.TransitionsAtTheHide;
         }
 
         private void CloseThePartsBehind()
@@ -138,7 +155,7 @@ namespace Velvet
             while (_open.Count > 0 && (_at == _due.Length || !BoundaryRemounts.IsAtOrBelow(_due[_at], _open.Peek().Activity)))
             {
                 Close(_open.Pop());
-                FiberWorkLoop.TransitionsLeftBehind = _open.Count > 0 ? _open.Peek().Activity.TransitionsAtTheHide : 0;
+                FiberWorkLoop.TransitionsLeftBehind = _open.Count > 0 ? _open.Peek().LeftBehind : 0;
             }
         }
 

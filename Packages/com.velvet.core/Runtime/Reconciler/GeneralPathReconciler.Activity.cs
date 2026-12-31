@@ -199,6 +199,21 @@ namespace Velvet
             }
         }
 
+        // For a row of a sliced pass, which HideActivityRows takes from no walk.
+        internal void HideNewRow(VisualElement? container, VisualElement row)
+        {
+            if (!HidesRowsIn(container)) return;
+            if (_ctx.ZLayerPlaceholders.TryGetValue(row, out var relocated)) row = relocated;
+            var changes = new List<(int Row, VisualElement Element, bool Hidden)>();
+            foreach (var element in WithPortalChildren(row, hidden: true, new PortalsUnder(_ctx)))
+            {
+                changes.Add((0, element, true));
+                _ctx.Pass.HidesDecided[element] = true;
+            }
+            if (ChildListWrites.IsRecording) ChildListWrites.RecordWrite(() => _ctx.HostCommit.ApplyOffscreenChanges(changes, null));
+            else _ctx.HostCommit.ApplyOffscreenChanges(changes, null);
+        }
+
         private void ShowActivity(InlineWalk walk, ComponentFiber activity, int from)
         {
             var commit = walk.Commit!;

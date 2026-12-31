@@ -180,7 +180,7 @@ namespace Velvet
         internal StyleTransitionConfig? LayoutTransition => TransitionDefaulted ? null : CallSiteTiming ?? Transition;
 
         // What a swap into a pose naming pose.Transition plays on.
-        internal StyleTransitionConfig? PoseTransition(StyleTransitionConfig? pose) => pose?.PlayedOnVariant ?? VariantTransition;
+        internal StyleTransitionConfig? PoseTransition(StyleTransitionConfig? pose) => (pose?.PlayedOnVariant ?? VariantTransition)?.Passing;
 
         /// <summary>
         /// Callback invoked when the enter animation completes.

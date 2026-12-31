@@ -164,13 +164,14 @@ namespace Velvet
             pending.InsertRange(0, effects);
         }
 
-        // With the subscriptions of the store hooks and the registrations of UseBlocker.
+        // With the subscriptions of the store hooks and of UseMutation, and the registrations of UseBlocker.
         private static List<HookEffectSlot>? PassiveEffectsOf(ComponentFiber fiber)
         {
-            if (fiber is { StoreSlots: null, BlockerSlots: null }) return fiber.Effects;
+            if (fiber is { StoreSlots: null, BlockerSlots: null, MutationSlots: null }) return fiber.Effects;
             var effects = fiber.Effects == null ? new List<HookEffectSlot>() : new List<HookEffectSlot>(fiber.Effects);
             if (fiber.StoreSlots != null) effects.AddRange(fiber.StoreSlots.ConvertAll(static store => store.Subscribing));
             if (fiber.BlockerSlots != null) effects.AddRange(fiber.BlockerSlots.ConvertAll(static blocker => blocker.Registering));
+            if (fiber.MutationSlots != null) effects.AddRange(fiber.MutationSlots.ConvertAll(static mutation => mutation.Subscribing));
             effects.Sort(static (first, second) => first.MadeAt.CompareTo(second.MadeAt));
             return effects;
         }

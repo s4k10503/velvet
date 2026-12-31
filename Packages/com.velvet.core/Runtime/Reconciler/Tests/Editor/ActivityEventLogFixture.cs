@@ -123,6 +123,34 @@ namespace Velvet.Tests
         protected static VNode Probe(string name, int v = 0, params VNode[] children)
             => V.Component(ProbeRender, new ProbeProps(name, v, children));
 
+        // Rows of a component each, whose render a time slice can leave partway.
+        protected static VNode Group() => V.Component(GroupRender);
+
+        [Component(Compiler = false)]
+        private static VNode GroupRender()
+        {
+            var (g, _) = EventLog.UseState("G", 0);
+            EventLog.UseRender("G", g);
+            return V.Fragment(new VNode[]
+            {
+                V.Div(key: "1", children: new[] { Probe("C", g) }), V.Div(key: "2", children: new[] { Probe("D", g) }),
+                V.Div(key: "3", children: new[] { Probe("E", g) }),
+            });
+        }
+
+        protected static VNode Starts() => V.Component(StartsRender);
+
+        [Component(Compiler = false)]
+        private static VNode StartsRender()
+        {
+            var (g, _) = EventLog.UseState("G", 0);
+            var pending = EventLog.UseTransition("Own");
+            EventLog.UseRender("G", g + (pending ? "!" : ""));
+            return Probe("C", g);
+        }
+
+        protected Action InItsOwnTransition(Action update) => () => _log.Transition("Own").Invoke(update);
+
         protected static VNode Keyed(string key, string name)
             => V.Component(ProbeRender, new ProbeProps(name, 0, Array.Empty<VNode>()), key: key);
 

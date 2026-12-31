@@ -279,10 +279,14 @@ namespace Velvet
                     var important = System.Array.Exists(ranked, own => written.Meets(By(element, own)));
                     var inline = important || System.Array.Exists(sheets, own => !written.Shared(By(element, own)).IsEmpty)
                         ? MotionPropertyClassParser.InlineSpelling(element, cls) : null;
-                    var ranks = important && !IsImportant(cls)
-                        && (inline != null || StyleVariantPayload.IsImportanceAware(Payload(cls)));
-                    return (ranks ? "!" : "") + (inline ?? cls);
+                    return (important && !IsImportant(cls) && TakesImportance(Payload(cls), inline) ? "!" : "") + (inline ?? cls);
                 });
+            }
+
+            private static bool TakesImportance(string token, string? inline)
+            {
+                if (inline != null || StyleThemeClass.OwnsPlainToken(token)) return true;
+                return StyleVariantPayload.IsImportanceAware(token);
             }
 
             private static bool IsImportant(string cls)
@@ -505,6 +509,14 @@ namespace Velvet
             _moved = moved;
             _context = context;
             _transitions = new StyleTransitionInterpolation.Held(element, moved.Properties());
+        }
+
+        // As StyleTransitionInterpolation.Held.EndReversals, of what a play is about to move.
+        internal static void EndReversals(VisualElement element, Moved moved, ReconcilerContext? context)
+        {
+            new StyleTransitionInterpolation.Held(element, moved.Properties()).EndReversals();
+            if (moved.Filter) StyleFilterTransitionDriver.EndReversal(element);
+            if (moved.Backdrop) context?.BackdropBindings.GetValueOrDefault(element)?.Layer.EndReversal();
         }
 
         // element: attached to a panel.

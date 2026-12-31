@@ -151,15 +151,21 @@ namespace Velvet
                 ? updateLane != FiberUpdatePriority.Transition || order > TransitionsLeftBehind
                 : updateLane == FiberUpdatePriority.Transition && order <= HiddenLanes.Transitions;
 
-        // The first render of what a V.Activity hides skips the transitions' updates made up to this one
-        // (HookUpdate.Order), 0 in any other render: React marks as a hidden tree's an update made while it is hidden, and
-        // renders the rest in their own lane, behind the hidden one.
+        // A render of what a V.Activity hides skips the transitions' updates made up to this one (HookUpdate.Order), 0 in
+        // any other render (HiddenTierPass).
         internal static int TransitionsLeftBehind;
 
         internal static bool IsLeftBehind(ComponentFiber fiber)
             => TransitionsLeftBehind > 0
                 && fiber.LaneQueue is { Count: > 0, Min: FiberUpdatePriority.Transition }
                 && fiber.QueuedTransitions().Last <= TransitionsLeftBehind;
+
+        private static bool LeavesATransitionBehind(ComponentFiber fiber)
+        {
+            if (TransitionsLeftBehind == 0) return false;
+            var first = fiber.QueuedTransitions().First;
+            return first > 0 && first <= TransitionsLeftBehind || fiber.HoldsAClearLeftBehind();
+        }
 
         // Whether this attempt at a Suspense's hidden children follows one that rendered the transitions' update numbered
         // order.
@@ -938,6 +944,7 @@ namespace Velvet
             {
                 (flushBudget, drainsTransitionWork, renderLane) = HowToFlush(fiber, timeSlicedBudgetMs);
                 var rendered = FiberLane.RenderedBy(renderLane);
+                if (LeavesATransitionBehind(fiber)) rendered.Remove(FiberUpdatePriority.Transition);
                 // An update of one of the lanes renders the body, whatever a retry asked for in one rendered with it.
                 var updated = fiber.LaneQueue;
                 updated.ExceptWith(fiber.RetryLanes);
@@ -996,12 +1003,12 @@ namespace Velvet
                 drainsTransitionWork, RenderLaneOf(flushingLane, drainsTransitionWork));
         }
 
-        // Work queued in another tier ahead of the commit that hid it, which that tier's transition no longer waits for.
+        // Work queued in another tier ahead of the commit that hid it, which a transition started outside no longer waits for.
         private static bool LeavesItToTheHiddenTier(ComponentFiber fiber)
         {
             var scheduler = fiber.Reconciler!.Context.BatchScheduler;
             if (scheduler.RendersHiddenTier || !HiddenActivities.Hide(fiber)) return false;
-            fiber.SettleTransitionPending();
+            fiber.DischargeEnrolmentsOfTransitionsStartedOutside();
             scheduler.ScheduleHidden(fiber);
             return true;
         }

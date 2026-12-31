@@ -832,8 +832,22 @@ namespace Velvet
             {
                 return;
             }
-            UnsettleOnDiscard(EnrolledTransitionSlots);
-            foreach (var slot in EnrolledTransitionSlots)
+            Discharge(EnrolledTransitionSlots);
+            EnrolledTransitionSlots.Clear();
+        }
+
+        internal void DischargeEnrolmentsOfTransitionsStartedOutside()
+        {
+            var outside = EnrolledTransitionSlots?.FindAll(static slot => !HiddenActivities.Hide(slot.DeclaringFiber));
+            if (outside is not { Count: > 0 }) return;
+            Discharge(outside);
+            EnrolledTransitionSlots!.RemoveAll(outside.Contains);
+        }
+
+        private void Discharge(List<HookTransitionSlot> slots)
+        {
+            UnsettleOnDiscard(slots);
+            foreach (var slot in slots)
             {
                 slot.EnrolledFibers?.Remove(this);
                 if (FiberWorkLoop.LeavesTheClearToTheActions(slot, this) || !SettleIfNothingOutstanding(slot))
@@ -850,7 +864,6 @@ namespace Velvet
                 }
                 RequestRenderForClearedPending(slot);
             }
-            EnrolledTransitionSlots.Clear();
         }
 
         /// <summary>
@@ -975,13 +988,18 @@ namespace Velvet
         private bool HoldsASkippedClear()
         {
             if (EnrolledTransitionSlots == null || FiberWorkLoop.HiddenLanes.Transitions > 0) return false;
-            if (FiberWorkLoop.TakesUp(FiberWorkLoop.RenderLane, FiberUpdatePriority.Transition)) return false;
             foreach (var slot in EnrolledTransitionSlots)
             {
-                if (ReferenceEquals(slot.DeclaringFiber, this)) return true;
+                if (ReferenceEquals(slot.DeclaringFiber, this)
+                    && !FiberWorkLoop.TakesUp(FiberWorkLoop.RenderLane, FiberUpdatePriority.Transition, slot.ClearOrder)) return true;
             }
             return false;
         }
+
+        internal bool HoldsAClearLeftBehind()
+            => FiberWorkLoop.TransitionsLeftBehind > 0
+                && EnrolledTransitionSlots?.Exists(slot => ReferenceEquals(slot.DeclaringFiber, this)
+                    && slot.ClearOrder <= FiberWorkLoop.TransitionsLeftBehind) == true;
 
         private bool HoldsSkippedStateUpdate()
         {

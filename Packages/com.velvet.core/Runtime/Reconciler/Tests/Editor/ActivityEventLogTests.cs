@@ -10,7 +10,7 @@ namespace Velvet.Tests
     /// <summary>
     /// Pins what an Activity commits as it is hidden, updated while hidden, and shown. A log a case compares is the one
     /// react-dom 19.2.3 gives for the same tree and steps, one line per step with the mount first; those of a
-    /// <c>V.Motion</c> follow motion.dev 12.23.
+    /// <c>V.Motion</c> follow motion.dev 12.31.3.
     /// </summary>
     [TestFixtureSource(typeof(EventLogRenderer), nameof(EventLogRenderer.All))]
     internal sealed class ActivityEventLogTests : ActivityEventLogFixture
@@ -518,7 +518,7 @@ namespace Velvet.Tests
             Assert.That(Log, Is.EqualTo(Steps("", "", "exited", "")));
         }
 
-        // A decision: motion.dev 12.23 brings this child back at the show and keeps it.
+        // A decision: motion.dev 12.31.3 brings this child back at the show and keeps it.
         [Test]
         public void Given_APresenceChildRemovedWhileHidden_When_ItsActivityShows_Then_ItIsGoneWithoutAnExit()
         {

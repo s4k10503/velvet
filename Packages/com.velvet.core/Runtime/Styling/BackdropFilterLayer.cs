@@ -120,7 +120,8 @@ namespace Velvet
                 return;
             }
             if (_element.panel == null
-                || !StyleFilterTransitionDriver.TryFindTransition(_element, "backdrop-filter", null, out var durationMs,
+                || !StyleFilterTransitionDriver.TryFindTransition(_element, "backdrop-filter",
+                    MotionNativeTransitionGuard.NamedByAllAlone, out var durationMs,
                     out var delayMs, out var easing)
                 || BackdropFilterSteps.Same(shown, target)
                 || !BackdropFilterSteps.TryPair(shown, target, out var from, out var to))
@@ -209,11 +210,18 @@ namespace Velvet
             }
         }
 
+        // As StyleTransitionInterpolation.Held.EndReversals.
+        internal void EndReversal()
+        {
+            if (_transition != null) _transition.ReversingStart = _transition.To;
+        }
+
         // As StyleTransitionInterpolation.Held.Restart.
         internal void Restart()
         {
             if (_transition is not { Clock: MotionClock.Stopped } held) return;
-            if (!StyleFilterTransitionDriver.TryFindTransition(_element, "backdrop-filter", null, out var durationMs,
+            if (!StyleFilterTransitionDriver.TryFindTransition(_element, "backdrop-filter",
+                MotionNativeTransitionGuard.NamedByAllAlone, out var durationMs,
                 out var delayMs, out var easing))
             {
                 return;

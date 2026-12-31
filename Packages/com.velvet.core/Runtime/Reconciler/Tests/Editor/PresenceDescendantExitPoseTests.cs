@@ -109,8 +109,8 @@ namespace Velvet.Tests
             Assert.That(TranslateX(Root.Q<VisualElement>("inner")), Is.EqualTo(60f));
         }
 
-        // GREEN_ON_BASE(characterization): the base never writes a descendant's translate exit pose at all.
-        // So a key coming back mid-exit finds the descendant still at its resting translate.
+        // GREEN_ON_BASE(characterization): the base puts the resting pose back as the key returns, where this change plays the
+        // way to it. Have RunEnterStartAction skip its RunOnSwap and this reddens: the exit's translate stays.
         [Test]
         public void Given_ADescendantExitingToATranslatePose_When_TheKeyReturnsMidExit_Then_ItsRestingTranslateIsWritten()
         {
@@ -121,6 +121,8 @@ namespace Velvet.Tests
             // Act
             store.Set("a", "rest");
             mounted.GetSchedulerForTest().DrainImmediateForTest();
+            Tick();
+            Tick();
 
             // Assert
             Assert.That(TranslateX(Root.Q<VisualElement>("inner")), Is.EqualTo(0f));
