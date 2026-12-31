@@ -101,8 +101,11 @@ namespace Velvet.Tests
             Assert.That(found, Is.Not.Null);
         }
 
-        [Test]
-        public void Given_AParameterizedStoryMethod_When_Discovering_Then_ItIsExcluded()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("Invalid Story", TestName = "Given_AParameterizedStoryMethod_When_Discovering_Then_ItIsExcluded")]
+        [TestCase("Generic Story", TestName = "Given_AGenericStoryMethod_When_Discovering_Then_ItIsExcluded")]
+        [TestCase("Wrong Return", TestName = "Given_AStoryMethodReturningNoVNode_When_Discovering_Then_ItIsExcluded")]
+        public void Given_AMethodThatIsNoStory_When_Discovering_Then_ItIsExcluded(string storyName)
         {
             // Arrange
             ExpectDiscoveryWarnings();
@@ -111,34 +114,7 @@ namespace Velvet.Tests
             var stories = DiscoverThisAssembly();
 
             // Assert
-            Assert.That(stories.Any(s => s.Group == Group && s.Name == "Invalid Story"), Is.False);
-        }
-
-        [Test]
-        public void Given_AGenericStoryMethod_When_Discovering_Then_ItIsExcluded()
-        {
-            // Arrange
-            ExpectDiscoveryWarnings();
-
-            // Act
-            var stories = DiscoverThisAssembly();
-
-            // Assert
-            Assert.That(stories.Any(s => s.Group == Group && s.Name == "Generic Story"), Is.False);
-        }
-
-        // GREEN_ON_BASE(characterization): the base already skips a story that returns no VNode.
-        [Test]
-        public void Given_AStoryMethodReturningNoVNode_When_Discovering_Then_ItIsExcluded()
-        {
-            // Arrange
-            ExpectDiscoveryWarnings();
-
-            // Act
-            var stories = DiscoverThisAssembly();
-
-            // Assert
-            Assert.That(stories.Any(s => s.Group == Group && s.Name == "Wrong Return"), Is.False);
+            Assert.That(stories.Any(s => s.Group == Group && s.Name == storyName), Is.False);
         }
 
         [Test]

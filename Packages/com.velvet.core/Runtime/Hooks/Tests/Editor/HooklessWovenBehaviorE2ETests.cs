@@ -507,26 +507,13 @@ namespace Velvet.Tests
             Assert.That(s_builds, Is.EqualTo(1));
         }
 
-        [Test]
-        public void Given_TheConditionalsFirstArm_When_TheHostReRendersWithTheSameProp_Then_TheBodyDoesNotRun()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("longer", TestName = "Given_TheConditionalsFirstArm_When_TheHostReRendersWithTheSameProp_Then_TheBodyDoesNotRun")]
+        [TestCase("ab", TestName = "Given_TheConditionalsSecondArm_When_TheHostReRendersWithTheSameProp_Then_TheBodyDoesNotRun")]
+        public void Given_AConditional_When_TheHostReRendersWithTheSameProp_Then_TheBodyDoesNotRun(string text)
         {
             // Arrange
-            var props = new LeafProps("longer");
-            s_child = _ => V.Component(ConditionalLeaf, props, key: "leaf");
-            using var mounted = MountHost();
-
-            // Act
-            ReRenderHost(mounted);
-
-            // Assert
-            Assert.That(s_builds, Is.EqualTo(1));
-        }
-
-        [Test]
-        public void Given_TheConditionalsSecondArm_When_TheHostReRendersWithTheSameProp_Then_TheBodyDoesNotRun()
-        {
-            // Arrange
-            var props = new LeafProps("ab");
+            var props = new LeafProps(text);
             s_child = _ => V.Component(ConditionalLeaf, props, key: "leaf");
             using var mounted = MountHost();
 
