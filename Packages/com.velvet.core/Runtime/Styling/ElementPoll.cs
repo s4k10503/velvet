@@ -57,6 +57,12 @@ namespace Velvet
             }
         }
 
-        private void RunOn(IPanel panel) => _poll = PanelTicker.Start(panel, _run, _everyMs, _onChange);
+        // Stops the earlier one first, since an element started while its ancestor is attaching is on the panel already,
+        // and is still to be told of it.
+        private void RunOn(IPanel panel)
+        {
+            _poll?.Stop();
+            _poll = PanelTicker.Start(panel, _run, _everyMs, _onChange);
+        }
     }
 }

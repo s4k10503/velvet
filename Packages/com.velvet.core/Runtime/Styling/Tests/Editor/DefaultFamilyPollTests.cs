@@ -75,6 +75,21 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_AnElementAttachingWithItsParent_When_TheParentsHandlerHoldsIt_Then_OnePollRuns()
+        {
+            // Arrange
+            var parent = new VisualElement();
+            parent.Add(_element);
+            parent.RegisterCallback<AttachToPanelEvent>(_ => _hold = DefaultFamilyRoots.Hold(_element));
+
+            // Act
+            _host.Root.Add(parent);
+
+            // Assert
+            Assert.That(_probe.Running, Is.EqualTo(1));
+        }
+
+        [Test]
         public void Given_AHeldElement_When_ItLeavesThePanel_Then_ItsPollHasStopped()
         {
             // Arrange

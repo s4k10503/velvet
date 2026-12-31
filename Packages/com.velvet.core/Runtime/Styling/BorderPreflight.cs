@@ -483,10 +483,11 @@ namespace Velvet
         }
 
         private static readonly ConditionalWeakTable<IPanel, SheetWatch> s_sheetWatches = new();
+        private static readonly System.Collections.Generic.List<WeakReference<IPanel>> s_watchedPanels = new();
 
         // One poll per panel (PanelTicker) compares the stylesheets of the ancestors of the elements that attached on it,
         // and asks the elements under an ancestor again once its stylesheets change. It runs from the first element
-        // that attaches until the last mount on the panel is disposed (StopWatchingSheets). It also has
+        // that attaches until a disposal leaves nothing on the panel for Velvet to render into (StopWatchingSheetsExceptOn). It also has
         // RadiusWatchSheets attach the watch sheets of an ancestor again once its stylesheets change, for
         // CornerRadiusFit.
         internal static void WatchSheets(VisualElement element, bool self = false)
@@ -500,6 +501,7 @@ namespace Velvet
             {
                 watch = new SheetWatch();
                 s_sheetWatches.Add(panel, watch);
+                s_watchedPanels.Add(new WeakReference<IPanel>(panel));
                 StartPoll(panel, watch);
             }
             for (var ancestor = self ? element : element.hierarchy.parent; ancestor != null && !watch.Known.TryGetValue(ancestor, out _);
@@ -515,12 +517,38 @@ namespace Velvet
         private static void StartPoll(IPanel panel, SheetWatch watch)
             => watch.Poll = PanelTicker.Start(panel, () => TickSheets(panel, watch), SheetTickMs, onChange: true);
 
-        // Forgets the ancestors watched on panel. An element that attaches there later has them watched again.
-        internal static void StopWatchingSheets(IPanel panel)
+        // Forgets the ancestors watched on every panel but these. An element that attaches to one later has them watched
+        // again.
+        internal static void StopWatchingSheetsExceptOn(System.Collections.Generic.HashSet<IPanel?> panels)
+        {
+            for (var i = s_watchedPanels.Count - 1; i >= 0; i--)
+            {
+                if (s_watchedPanels[i].TryGetTarget(out var panel))
+                {
+                    if (panels.Contains(panel))
+                    {
+                        continue;
+                    }
+                    StopWatchingSheets(panel);
+                }
+                // MUTANT_SURVIVES(equivalent, line removed): an entry kept names a panel with no watch, which the next
+                // disposal passes over.
+                s_watchedPanels.RemoveAt(i);
+            }
+        }
+
+        private static void StopWatchingSheets(IPanel panel)
         {
             if (s_sheetWatches.TryGetValue(panel, out var watch))
             {
                 watch.Poll.Stop();
+                foreach (var entry in watch.Ancestors)
+                {
+                    if (entry.Element.TryGetTarget(out var ancestor))
+                    {
+                        CornerRadiusFit.ForgetSheetsRead(ancestor);
+                    }
+                }
                 s_sheetWatches.Remove(panel);
             }
         }
@@ -558,6 +586,7 @@ namespace Velvet
                     if (element != null)
                     {
                         watch.Known.Remove(element);
+                        CornerRadiusFit.ForgetSheetsRead(element);
                     }
                     continue;
                 }
