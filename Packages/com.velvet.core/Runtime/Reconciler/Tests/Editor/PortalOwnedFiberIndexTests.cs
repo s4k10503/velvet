@@ -71,7 +71,7 @@ namespace Velvet.Tests
             {
                 foreach (ComponentFiber fiber in (IEnumerable)entry.Value)
                 {
-                    if (!ReferenceEquals(fiber.OwningPortalPlaceholder, entry.Key)) strays++;
+                    if (fiber.OwningPortalPlaceholder != (HostInstance)entry.Key) strays++;
                 }
             }
             return strays;
@@ -153,7 +153,7 @@ namespace Velvet.Tests
         {
             var restamp = typeof(ComponentRegistry).GetMethod("RestampOwningPortal", BindingFlags.Instance | BindingFlags.NonPublic);
             if (restamp == null) return false;
-            restamp.Invoke(registry, new object[] { fiber, placeholder });
+            restamp.Invoke(registry, new object[] { fiber, placeholder.AsInstance() });
             return true;
         }
 
@@ -161,8 +161,8 @@ namespace Velvet.Tests
         private static (ComponentRegistry Registry, ComponentFiber Fiber) RegisteredUnder(VisualElement first)
         {
             var registry = new ComponentRegistry(new ReconcilerContext());
-            var fiber = new ComponentFiber { OwningPortalPlaceholder = first };
-            var key = (fiber.Parent, (VisualElement)null, new VisualElement(), new object(), new object());
+            var fiber = new ComponentFiber { OwningPortalPlaceholder = first.AsInstance() };
+            var key = (fiber.Parent, default(HostInstance), new VisualElement().AsInstance(), new object(), new object());
             var table = (IDictionary)typeof(ComponentRegistry)
                 .GetField("_inlineFiberToKey", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(registry);
             table[fiber] = key;
@@ -175,7 +175,7 @@ namespace Velvet.Tests
         {
             var index = IndexOf(registry);
             if (index == null) return -1;
-            return index.Contains(placeholder) ? ((ICollection)index[placeholder]).Count : 0;
+            return index.Contains(placeholder.AsInstance()) ? ((ICollection)index[placeholder.AsInstance()]).Count : 0;
         }
 
         [Test]
@@ -211,8 +211,8 @@ namespace Velvet.Tests
         private static ComponentFiber[] OwnedBy(ComponentRegistry registry, VisualElement placeholder)
         {
             var index = IndexOf(registry);
-            if (index == null || !index.Contains(placeholder)) return null;
-            return ((IEnumerable)index[placeholder]).Cast<ComponentFiber>().ToArray();
+            if (index == null || !index.Contains(placeholder.AsInstance())) return null;
+            return ((IEnumerable)index[placeholder.AsInstance()]).Cast<ComponentFiber>().ToArray();
         }
 
         private static int NodesHeld(ComponentRegistry registry)
@@ -221,8 +221,8 @@ namespace Velvet.Tests
 
         private static ComponentFiber AlsoRegisteredUnder(ComponentRegistry registry, VisualElement placeholder)
         {
-            var fiber = new ComponentFiber { OwningPortalPlaceholder = placeholder };
-            var key = (fiber.Parent, (VisualElement)null, new VisualElement(), new object(), new object());
+            var fiber = new ComponentFiber { OwningPortalPlaceholder = placeholder.AsInstance() };
+            var key = (fiber.Parent, default(HostInstance), new VisualElement().AsInstance(), new object(), new object());
             var table = (IDictionary)typeof(ComponentRegistry)
                 .GetField("_inlineFiberToKey", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(registry);
             table[fiber] = key;

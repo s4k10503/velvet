@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -12,7 +11,7 @@ namespace Velvet
         private sealed class Entry
         {
             internal MemoPosition Position;
-            internal VisualElement? Container;
+            internal HostInstance Container;
             internal object?[]? Deps;
             // The last two nodes handed in, on a hit as on a recompute. A pass hands in the node the committed tree
             // carries on its old side before its new side hands in the next, so that node is one of the two
@@ -27,7 +26,7 @@ namespace Velvet
                 => (Deps, Node, PreviousNode, Cached) = (other.Deps, other.Node, other.PreviousNode, other.Cached);
         }
 
-        private readonly Dictionary<(MemoPosition Position, VisualElement? Container), Entry> _cache = new();
+        private readonly Dictionary<(MemoPosition Position, HostInstance Container), Entry> _cache = new();
 
         // FiberContextSpine looks a Memo up here rather than by the key above: its descent restarts at
         // every host container without naming one, so it cannot supply the Container member. A position holds
@@ -92,7 +91,7 @@ namespace Velvet
             _pass = pass;
         }
 
-        public VNode GetOrCompute(MemoPosition position, VisualElement? container, MemoNode memo)
+        public VNode GetOrCompute(MemoPosition position, HostInstance container, MemoNode memo)
         {
             if (_cache.TryGetValue((position, container), out var entry))
             {
@@ -177,12 +176,12 @@ namespace Velvet
 
         public void Forget(ComponentFiber owner) => ForgetReferent(owner);
 
-        public void Forget(VisualElement element) => ForgetReferent(element);
+        public void Forget(HostInstance element) => ForgetReferent(element.Value!);
 
         // ComponentRegistry.Rehost, for the entries.
-        internal void Rehost(VisualElement staging, VisualElement target)
+        internal void Rehost(HostInstance staging, HostInstance target)
         {
-            if (!_entriesByReferent.TryGetValue(staging, out var entries)) return;
+            if (!_entriesByReferent.TryGetValue(staging.Value!, out var entries)) return;
             foreach (var entry in new List<Entry>(entries))
             {
                 Drop(entry);
@@ -206,8 +205,8 @@ namespace Velvet
             _cache[(entry.Position, entry.Container)] = entry;
             FileUnderPosition(entry);
             FileUnderReferent(entry.Position.Owner, entry);
-            FileUnderReferent(entry.Position.PortalScope, entry);
-            FileUnderReferent(entry.Container, entry);
+            FileUnderReferent(entry.Position.PortalScope.Value, entry);
+            FileUnderReferent(entry.Container.Value, entry);
         }
 
         private void Drop(Entry entry)
@@ -215,8 +214,8 @@ namespace Velvet
             _cache.Remove((entry.Position, entry.Container));
             UnfileFromPosition(entry);
             UnfileFromReferent(entry.Position.Owner, entry);
-            UnfileFromReferent(entry.Position.PortalScope, entry);
-            UnfileFromReferent(entry.Container, entry);
+            UnfileFromReferent(entry.Position.PortalScope.Value, entry);
+            UnfileFromReferent(entry.Container.Value, entry);
         }
 
         private void FileUnderPosition(Entry entry)

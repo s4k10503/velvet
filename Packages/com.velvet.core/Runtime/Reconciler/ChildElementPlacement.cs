@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -42,8 +41,8 @@ namespace Velvet
         // so it rents the set itself and calls ComputeLisAnchors directly. The reorder region begins where
         // the LIS scan does, so PlacementRange.ScanStart serves both. Returns what ReorderToNewElementOrder does.
         internal bool ComputeAnchorsAndReorder(
-            VisualElement? parent,
-            List<(VisualElement? element, bool isExisting)> newElements,
+            HostInstance parent,
+            List<(HostInstance element, bool isExisting)> newElements,
             in PlacementRange range,
             List<GeneralPathReconciler.CommittedLeaf>? rows = null,
             PlacementUnit? lastUnit = null)
@@ -66,7 +65,7 @@ namespace Velvet
         // is inside it: whatever else stays lies wholly ahead of the unit's rows or behind them on both sides, so a longest
         // subsequence that takes one of its rows can take every one still in order.
         private static void NoteMovedUnits(
-            List<(VisualElement? element, bool isExisting)> newElements, HashSet<int> stays, PlacementUnit? lastUnit)
+            List<(HostInstance element, bool isExisting)> newElements, HashSet<int> stays, PlacementUnit? lastUnit)
         {
             // Every row stays, as in ReorderToNewElementOrder.
             if (stays.Count == newElements.Count) return;
@@ -100,8 +99,8 @@ namespace Velvet
         // The scan's upper bound is derived here rather than by each caller, so the childCount clamp lives
         // in one place (PlacementRange documents what the coordinates mean).
         internal void ComputeLisAnchors(
-            VisualElement? parent,
-            List<(VisualElement? element, bool isExisting)> newElements,
+            HostInstance parent,
+            List<(HostInstance element, bool isExisting)> newElements,
             in PlacementRange range,
             HashSet<int> lisIndices)
         {
@@ -120,12 +119,12 @@ namespace Velvet
                 var rows = pool.RentRowRead();
                 try
                 {
-                    ChildListWrites.Rows(parent!, range.ScanStart, slotStart + Math.Max(range.OldLen, range.LogicalNewLen), rows);
+                    ChildListWrites.Rows(parent, range.ScanStart, slotStart + Math.Max(range.OldLen, range.LogicalNewLen), rows);
                     // MUTANT_SURVIVES(equivalent, arithmetic): each of the three callers sets ScanStart to SlotStart plus a count of zero or more, so the positions stay at or above zero either way; the sum moves every one of them by the same 2 * SlotStart, and what reads them afterwards compares their order and tests them against the -1 that marks an absent element.
                     var logicalPos = range.ScanStart - slotStart;
                     foreach (var child in rows)
                     {
-                        domPosMap[child!] = logicalPos;
+                        domPosMap[child] = logicalPos;
                         logicalPos++;
                     }
                 }
@@ -140,7 +139,7 @@ namespace Velvet
                 for (var i = 0; i < newElements.Count; i++)
                 {
                     var (element, isExisting) = newElements[i];
-                    domIndices.Add(isExisting && element != null && domPosMap.TryGetValue(element, out var pos) ? pos : -1);
+                    domIndices.Add(isExisting && !element.IsNone && domPosMap.TryGetValue(element, out var pos) ? pos : -1);
                 }
 
                 AccumulateLisAnchors(domIndices, lisResult, newElements.Count, lisIndices);
@@ -217,13 +216,13 @@ namespace Velvet
         // Returns whether it placed the elements out of the order the components in them were created in, which
         // ComponentRegistry.CommitChildOrderToRows then gives their fibers.
         internal bool ReorderToNewElementOrder(
-            VisualElement? parent,
-            System.Collections.Generic.List<(VisualElement? element, bool isExisting)> newElements,
+            HostInstance parent,
+            System.Collections.Generic.List<(HostInstance element, bool isExisting)> newElements,
             System.Collections.Generic.HashSet<int>? lisIndices,
             int slotStart,
             System.Collections.Generic.List<GeneralPathReconciler.CommittedLeaf>? rows = null)
         {
-            if (parent == null || lisIndices == null) return false;
+            if (parent.IsNone || lisIndices == null) return false;
             // Every element is an anchor only when each was retained and already stands in new order, which is
             // also what PlacesOutOfCreationOrder answers false for; nothing is moved below either.
             if (lisIndices.Count == newElements.Count) return false;
@@ -235,14 +234,14 @@ namespace Velvet
         // A kept element whose new place is ahead of one kept before it, or a created one ahead of a kept one: the
         // components inside a created element are created after those inside every kept one.
         private static bool PlacesOutOfCreationOrder(
-            VisualElement parent, System.Collections.Generic.List<(VisualElement? element, bool isExisting)> newElements)
+            HostInstance parent, System.Collections.Generic.List<(HostInstance element, bool isExisting)> newElements)
         {
             var lastKept = -1;
             var createdSeen = false;
             foreach (var (element, isExisting) in newElements)
             {
-                if (element == null) continue;
-                var position = isExisting ? ChildListWrites.PhysicalIndexOf(parent, element) : -1;
+                if (element.IsNone) continue;
+                var position = isExisting ? ChildListWrites.PhysicalIndexOf(parent.Element(), element.Element()) : -1;
                 if (position < 0)
                 {
                     createdSeen = true;

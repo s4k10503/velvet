@@ -61,8 +61,8 @@ namespace Velvet.Tests
                 {
                     var type = key.GetType();
                     yield return ((ComponentFiber)boundary.Key,
-                        (VisualElement?)type.GetField("Item1").GetValue(key),
-                        (VisualElement?)type.GetField("Item2").GetValue(key),
+                        ((HostInstance)type.GetField("Item1").GetValue(key)).ElementOrNull(),
+                        ((HostInstance)type.GetField("Item2").GetValue(key)).ElementOrNull(),
                         type.GetField("Item3").GetValue(key));
                 }
             }
@@ -311,7 +311,7 @@ namespace Velvet.Tests
             // Act
             var onReady = typeof(ReconcilerContext)
                 .GetMethod(nameof(ReconcilerContext.SuspenseRecordAt), BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(context, new[] { sample.Boundary, ready, sample.PortalScope, sample.Position });
+                .Invoke(context, new object[] { sample.Boundary, ready.AsInstance(), sample.PortalScope.AsInstance(), sample.Position });
 
             // Assert
             Assert.That(Texts("waiting") == "loading" ? onReady : "the fallback never showed", Is.Null);

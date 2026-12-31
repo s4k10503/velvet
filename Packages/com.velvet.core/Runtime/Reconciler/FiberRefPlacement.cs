@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
     // A host ref setup a layout commit took from the context's queue (ReconcilerContext.TakeRefAttaches).
-    internal readonly record struct PendingRefAttach(VisualElement Element, ComponentFiber? Owner);
+    internal readonly record struct PendingRefAttach(HostInstance Element, ComponentFiber? Owner);
 
     // One step of a layout commit's setup pass: the fiber at FiberIndex of the commit's ordered batch, or a ref
     // setup.
@@ -139,7 +138,7 @@ namespace Velvet
 
             // Whether the fiber is below the owner, under a child fiber of it that does not lie before the element.
             // The child fibers that do are a prefix of them, in document order.
-            private bool LiesAfter(ComponentFiber owner, ComponentFiber fiber, VisualElement element)
+            private bool LiesAfter(ComponentFiber owner, ComponentFiber fiber, HostInstance element)
             {
                 for (var branch = fiber; branch.Parent != null; branch = branch.Parent)
                 {
@@ -150,10 +149,10 @@ namespace Velvet
 
             // Whether everything the child fiber rendered completes before the element does: the element holds it,
             // or it comes earlier in the tree. A fiber that holds no place in the tree reads as not before.
-            private bool LiesBefore(ComponentFiber child, VisualElement element)
+            private bool LiesBefore(ComponentFiber child, HostInstance element)
             {
                 var mount = child.MountPoint;
-                if (mount == null) return false;
+                if (mount.IsNone) return false;
                 if (!child.IsInlineMounted) return _tree.Precedes(mount, element);
                 if (child.MountSlotCount < 0) return false;
                 return _tree.RowsBefore(_tree.RowParentOf(child), child.MountSlotStart + child.MountSlotCount, element);
@@ -171,12 +170,12 @@ namespace Velvet
         private static readonly Stack<LogicalElementTree> s_pool = new();
 
         private ReconcilerContext _ctx = null!;
-        private readonly Dictionary<VisualElement, VisualElement> _standInOf = new();
-        private readonly Dictionary<VisualElement, List<(VisualElement Placeholder, int Start, int Length)>> _portalsOf
+        private readonly Dictionary<HostInstance, HostInstance> _standInOf = new();
+        private readonly Dictionary<HostInstance, List<(HostInstance Placeholder, int Start, int Length)>> _portalsOf
             = new();
-        private readonly Stack<List<(VisualElement Placeholder, int Start, int Length)>> _spareRanges = new();
-        private readonly List<VisualElement> _chainA = new();
-        private readonly List<VisualElement> _chainB = new();
+        private readonly Stack<List<(HostInstance Placeholder, int Start, int Length)>> _spareRanges = new();
+        private readonly List<HostInstance> _chainA = new();
+        private readonly List<HostInstance> _chainB = new();
         private readonly RenderedChildrenCache _rendered = new();
 
         internal LogicalElementTree(ReconcilerContext ctx) => Fill(ctx);
@@ -211,16 +210,16 @@ namespace Velvet
         private void Fill(ReconcilerContext ctx)
         {
             _ctx = ctx;
-            foreach (var pair in ctx.ZLayerPlaceholders) _standInOf[pair.Value] = pair.Key;
+            foreach (var pair in ctx.ZLayerPlaceholders) _standInOf[pair.Value.AsInstance()] = pair.Key.AsInstance();
             foreach (var pair in ctx.PortalState)
             {
                 var target = pair.Value.Target;
-                if (target == null) continue;
+                if (target.IsNone) continue;
                 if (!_portalsOf.TryGetValue(target, out var ranges))
                 {
                     ranges = _spareRanges.Count > 0
                         ? _spareRanges.Pop()
-                        : new List<(VisualElement Placeholder, int Start, int Length)>();
+                        : new List<(HostInstance Placeholder, int Start, int Length)>();
                     _portalsOf[target] = ranges;
                 }
                 ranges.Add((pair.Key, pair.Value.SlotStart, pair.Value.SlotLength));
@@ -230,7 +229,7 @@ namespace Velvet
             foreach (var ranges in _portalsOf.Values) ranges.Sort(s_byStart);
         }
 
-        private static readonly Comparison<(VisualElement Placeholder, int Start, int Length)> s_byStart
+        private static readonly Comparison<(HostInstance Placeholder, int Start, int Length)> s_byStart
             = static (a, b) => a.Start.CompareTo(b.Start);
 
         // Whether a Portal has rows in a target, which mount after the pass that rendered the Portal: the late
@@ -240,17 +239,17 @@ namespace Velvet
         // The element an inline fiber's rows are children of in this tree: the Portal placeholder whose range on the
         // target holds them, a fiber nested in a Portal child included, and otherwise its mount point. The rows'
         // slots are the target's either way, which is what RowsBefore reads under a placeholder.
-        internal VisualElement RowParentOf(ComponentFiber fiber)
+        internal HostInstance RowParentOf(ComponentFiber fiber)
         {
-            var mount = fiber.MountPoint!;
+            var mount = fiber.MountPoint;
             var placeholder = fiber.OwningPortalPlaceholder;
-            if (placeholder == null || !_ctx.PortalState.TryGetValue(placeholder, out var info)) return mount;
-            return ReferenceEquals(info.Target, mount) ? placeholder : mount;
+            if (placeholder.IsNone || !_ctx.PortalState.TryGetValue(placeholder, out var info)) return mount;
+            return info.Target == mount ? placeholder : mount;
         }
 
         // Whether the rows of parent that end at the logical slot end all lie before element: the element is parent
         // or holds it, or sits in a row at or past end, or comes after parent in the tree.
-        internal bool RowsBefore(VisualElement parent, int end, VisualElement element)
+        internal bool RowsBefore(HostInstance parent, int end, HostInstance element)
         {
             var chain = ChainOf(element, _chainA);
             var at = chain.IndexOf(parent);
@@ -263,15 +262,15 @@ namespace Velvet
         // where it holds any, or, where its slot holds no child of the element its rows are children of (RowParentOf),
         // behindLast that element's last child, which for a Portal child past its range's rows is the placeholder's.
         // Null for a fiber mounted nowhere.
-        internal VisualElement? PlaceOf(ComponentFiber fiber, out bool behindLast)
+        internal HostInstance PlaceOf(ComponentFiber fiber, out bool behindLast)
         {
             behindLast = false;
             var mount = fiber.MountPoint;
-            if (mount == null) return null;
+            if (mount.IsNone) return default;
             var container = RowParentOf(fiber);
             var rows = _rendered.Of(mount);
             var slot = fiber.MountSlotStart;
-            if (slot >= 0 && slot < rows.Count && ReferenceEquals(ParentOf(rows[slot]), container)) return rows[slot];
+            if (slot >= 0 && slot < rows.Count && ParentOf(rows[slot]) == container) return rows[slot];
             behindLast = true;
             return container;
         }
@@ -279,13 +278,13 @@ namespace Velvet
         // Whether the place in front of element, or with atEnd behind its last child, comes after the place other and
         // otherAtEnd name, as a walk down this tree reaches them: an element's front ahead of everything inside it, and
         // its end behind.
-        internal bool PlaceComesAfter(VisualElement element, bool atEnd, VisualElement other, bool otherAtEnd)
+        internal bool PlaceComesAfter(HostInstance element, bool atEnd, HostInstance other, bool otherAtEnd)
         {
             var chainA = ChainOf(element, _chainA);
             var chainB = ChainOf(other, _chainB);
             var ia = chainA.Count - 1;
             var ib = chainB.Count - 1;
-            while (ia > 0 && ib > 0 && ReferenceEquals(chainA[ia - 1], chainB[ib - 1]))
+            while (ia > 0 && ib > 0 && chainA[ia - 1] == chainB[ib - 1])
             {
                 ia--;
                 ib--;
@@ -297,20 +296,20 @@ namespace Velvet
         }
 
         // PlaceComesAfter, null where one of the two is in no tree the other is in: one a write of the pass took out.
-        internal bool? PlaceComesAfterWhereJoined(VisualElement element, bool atEnd, VisualElement other, bool otherAtEnd)
+        internal bool? PlaceComesAfterWhereJoined(HostInstance element, bool atEnd, HostInstance other, bool otherAtEnd)
         {
-            if (!ReferenceEquals(ChainOf(element, _chainA)[^1], ChainOf(other, _chainB)[^1])) return null;
+            if (ChainOf(element, _chainA)[^1] != ChainOf(other, _chainB)[^1]) return null;
             return PlaceComesAfter(element, atEnd, other, otherAtEnd);
         }
 
         // Whether the walk completes a before b: a is inside b, or comes earlier in the tree.
-        internal bool Precedes(VisualElement a, VisualElement b)
+        internal bool Precedes(HostInstance a, HostInstance b)
         {
             var chainA = ChainOf(a, _chainA);
             var chainB = ChainOf(b, _chainB);
             var ia = chainA.Count - 1;
             var ib = chainB.Count - 1;
-            while (ia > 0 && ib > 0 && ReferenceEquals(chainA[ia - 1], chainB[ib - 1]))
+            while (ia > 0 && ib > 0 && chainA[ia - 1] == chainB[ib - 1])
             {
                 ia--;
                 ib--;
@@ -323,28 +322,28 @@ namespace Velvet
         // Whether a comes first among the children of its parent, which is b's as well: a and b are the two
         // branches under their lowest common ancestor, and a branch is a physical child of it, or a row of the one
         // Portal target it stands for.
-        private bool SiblingPrecedes(VisualElement a, VisualElement b)
+        private bool SiblingPrecedes(HostInstance a, HostInstance b)
         {
-            var parent = ChildListWrites.ParentOf(a);
+            var parent = ChildListWrites.ParentOf(a.Element());
             // MUTANT_SURVIVES(equivalent, boundary): a and b are two distinct branches under their lowest common
             // ancestor, where the loop in Precedes stops once the chains differ, so their indices never tie.
-            return _rendered.IndexIn(parent, a) < _rendered.IndexIn(parent, b);
+            return _rendered.IndexIn(parent.AsInstance(), a) < _rendered.IndexIn(parent.AsInstance(), b);
         }
 
         // The element and each parent it has in this tree, up to the root.
-        private List<VisualElement> ChainOf(VisualElement element, List<VisualElement> chain)
+        private List<HostInstance> ChainOf(HostInstance element, List<HostInstance> chain)
         {
             chain.Clear();
-            for (var e = element; e != null; e = ParentOf(e)) chain.Add(e);
+            for (var e = element; !e.IsNone; e = ParentOf(e)) chain.Add(e);
             return chain;
         }
 
-        internal VisualElement? ParentOf(VisualElement element)
+        internal HostInstance ParentOf(HostInstance element)
         {
-            var physical = ChildListWrites.ParentOf(element);
-            if (physical == null) return null;
+            var physical = ChildListWrites.ParentOf(element.Element());
+            if (physical == null) return default;
             if (_standInOf.TryGetValue(element, out var standIn)) return standIn;
-            if (!_portalsOf.TryGetValue(physical, out var ranges)) return physical;
+            if (!_portalsOf.TryGetValue(physical.AsInstance(), out var ranges)) return physical.AsInstance();
             var slot = LogicalSlotOf(element);
             var low = 0;
             var high = ranges.Count - 1;
@@ -367,9 +366,9 @@ namespace Velvet
             {
                 if (slot < ranges[i].Start + ranges[i].Length) return ranges[i].Placeholder;
             }
-            return physical;
+            return physical.AsInstance();
         }
 
-        private int LogicalSlotOf(VisualElement element) => _rendered.SlotIn(ChildListWrites.ParentOf(element), element);
+        private int LogicalSlotOf(HostInstance element) => _rendered.SlotIn(ChildListWrites.ParentOf(element.Element()).AsInstance(), element);
     }
 }

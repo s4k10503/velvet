@@ -349,11 +349,11 @@ namespace Velvet
             Hold(outer, RoleFor(facts!.Value.Z), null, placeholder);
             ctx.ZLayerPlaceholders[placeholder] = outer;
             ctx.PendingPortalMounts.Add(
-                (placeholder, new ZLayerMountNode
+                (placeholder.AsInstance(), new ZLayerMountNode
                 {
                     Real = outer,
                     Owner = ctx.FiberStack.Current,
-                    Portal = ctx.CurrentPortalPlaceholder,
+                    Portal = ctx.CurrentPortalPlaceholder.Element(),
                     Place = ctx.WaveRecords ? ctx.Pass.PlaceBehindRecorded : ReconcilePass.NoPlace,
                 }));
             return placeholder;
@@ -380,7 +380,7 @@ namespace Velvet
                 Release(placeholder);
                 Release(real);
                 ChildListWrites.HierarchyRemove(parent, placeholder);
-                ctx.PortalState.Stored.RenameEnds(parent, placeholder, real);
+                ctx.PortalState.Stored.RenameEnds(parent.AsInstance(), placeholder.AsInstance(), real.AsInstance());
                 MarkPending(ctx, parent);
                 return;
             }
@@ -650,7 +650,7 @@ namespace Velvet
             ctx.ZLayerMembers[real] = new ZLayerMember(placeholder, parent, facts.Z, facts.Order);
             ChildListWrites.HierarchyInsert(parent, ChildListWrites.HierarchyIndexOf(parent, real), placeholder);
             ctx.NoteSlotOccupantChanged(real, placeholder);
-            ctx.PortalState.Stored.RenameEnds(parent, real, placeholder);
+            ctx.PortalState.Stored.RenameEnds(parent.AsInstance(), real.AsInstance(), placeholder.AsInstance());
             MarkPending(ctx, parent);
         }
 
@@ -662,7 +662,7 @@ namespace Velvet
             var parent = ChildListWrites.ParentOf(placeholder)!;
             Exchange(parent, placeholder, real);
             ctx.NoteSlotOccupantChanged(placeholder, real);
-            ctx.PortalState.Stored.RenameEnds(parent, placeholder, real);
+            ctx.PortalState.Stored.RenameEnds(parent.AsInstance(), placeholder.AsInstance(), real.AsInstance());
             Retire(ctx, placeholder);
             RetireAnchorOf(ctx, real);
             Release(real);
@@ -773,7 +773,7 @@ namespace Velvet
             {
                 for (var i = start; i < queue.Count; i++)
                 {
-                    Arrange(ctx, queue[i], ctx.IsParkedParent(queue[i]));
+                    Arrange(ctx, queue[i], ctx.IsParkedParent(queue[i].AsInstance()));
                 }
             }
             finally
@@ -855,7 +855,7 @@ namespace Velvet
             {
                 return;
             }
-            ctx.HostCommit.Realign(parent);
+            ctx.HostCommit.Realign(parent.AsInstance());
             record.Swapped = false;
         }
 
@@ -1161,7 +1161,7 @@ namespace Velvet
                 Hold(placeholder, Role.Slot, entry.Real);
                 ctx.ZLayerPlaceholders[placeholder] = entry.Real;
                 ChildListWrites.HierarchyAdd(parent, placeholder);
-                ctx.PortalState.Stored.RenameEnds(parent, entry.Real, placeholder);
+                ctx.PortalState.Stored.RenameEnds(parent.AsInstance(), entry.Real.AsInstance(), placeholder.AsInstance());
                 entry.Slot = placeholder;
                 // MUTANT_SURVIVES(equivalent, literal): where SortToDesiredOrder then moves no child, the slots already stand in declared order, so FlowChildren, which each walker reads, gives the sequence the walkers last applied to.
                 changed = true;
@@ -1173,7 +1173,7 @@ namespace Velvet
                 Release(entry.Real);
                 ctx.ZLayerPlaceholders.Remove(entry.Slot);
                 ctx.ZLayerMembers.Remove(entry.Real);
-                ctx.PortalState.Stored.RenameEnds(parent, entry.Slot, entry.Real);
+                ctx.PortalState.Stored.RenameEnds(parent.AsInstance(), entry.Slot.AsInstance(), entry.Real.AsInstance());
                 entry.Slot = entry.Real;
                 changed = true;
             }

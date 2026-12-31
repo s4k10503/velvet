@@ -255,8 +255,8 @@ namespace Velvet
             => SyncedIfAny(container, -1)?.PhysicalIndexOf(element) ?? -1;
 
         // Appends the rendered children at slots [slotStart, end) to into, as OldSlotOccupants reads them.
-        internal static void Rows(VisualElement container, int slotStart, int end, List<VisualElement?> into)
-            => SyncedIfAny(ContentOf(container), -1)?.Rows(slotStart, end, into);
+        internal static void Rows(HostInstance container, int slotStart, int end, List<HostInstance> into)
+            => SyncedIfAny(ContentOf(container.Element()), -1)?.Rows(slotStart, end, into);
 
         // The rendered child holding the slot, or null where none does: what TryGetPhysical finds, read as the element.
         internal static VisualElement? RowAt(VisualElement container, int logical)
@@ -269,9 +269,9 @@ namespace Velvet
         }
 
         // Appends the children at physical indices [start, end) to into, in order.
-        internal static void PhysicalRange(VisualElement container, int start, int end, List<VisualElement> into)
+        internal static void PhysicalRange(HostInstance container, int start, int end, List<HostInstance> into)
         {
-            var content = ContentOf(container);
+            var content = ContentOf(container.Element());
             if (CountOf(content) == 0) return;
             // MUTANT_SURVIVES(equivalent, arithmetic): readAt reaches only the probe in Agrees, and past the last child that probe repeats the last-child comparison made before it.
             Synced(content, Math.Min(start, CountOf(content) - 1)).PhysicalRange(start, end, into);
@@ -720,12 +720,12 @@ namespace Velvet
         }
 
         // The elements the pass created since from whose insert applies nowhere, for a span that is taken back.
-        internal static void CollectCreatedSince(ReconcilePass pass, int from, HashSet<VisualElement> into)
+        internal static void CollectCreatedSince(ReconcilePass pass, int from, HashSet<HostInstance> into)
         {
             for (var i = from; i < pass.Ops.Count; i++)
             {
                 var op = pass.Ops[i];
-                if (op.Kind == ReconcilePass.OpKind.Insert && op.Child.hierarchy.parent == null) into.Add(op.Child);
+                if (op.Kind == ReconcilePass.OpKind.Insert && op.Child.hierarchy.parent == null) into.Add(op.Child.AsInstance());
             }
         }
 
@@ -1123,16 +1123,16 @@ namespace Velvet
         // Ends a suspended pass without applying it: the live lists stay as the last commit left them, and the models
         // of the containers it wrote are dropped to be read from them again. Returns the elements the pass created
         // that no live list holds.
-        internal static HashSet<VisualElement> Abandon(ReconcilePass pass)
+        internal static HashSet<HostInstance> Abandon(ReconcilePass pass)
         {
-            var created = new HashSet<VisualElement>();
+            var created = new HashSet<HostInstance>();
             foreach (var op in pass.Ops)
             {
-                if (op.Kind == ReconcilePass.OpKind.Insert && op.Child.hierarchy.parent == null) created.Add(op.Child);
+                if (op.Kind == ReconcilePass.OpKind.Insert && op.Child.hierarchy.parent == null) created.Add(op.Child.AsInstance());
             }
             foreach (var element in pass.Unfinished)
             {
-                if (element.hierarchy.parent == null) created.Add(element);
+                if (element.hierarchy.parent == null) created.Add(element.AsInstance());
             }
             var written = new List<VisualElement>(pass.PendingContainers.Keys);
             try
@@ -1187,7 +1187,7 @@ namespace Velvet
             {
                 if (pass.Owners.TryGetValue(added, out var rendered))
                 {
-                    pass.Fail(ComponentBoundarySearch.PlacementSearchStart(rendered.Owner, rendered.Portal), rendered.Owner,
+                    pass.Fail(ComponentBoundarySearch.PlacementSearchStart(rendered.Owner, rendered.Portal.AsInstance()), rendered.Owner,
                         exception, added, rendered.Place);
                     return true;
                 }
@@ -1455,7 +1455,7 @@ namespace Velvet
             }
             if (op.Kind == ReconcilePass.OpKind.RefDetach)
             {
-                if (pass.RunsTurnEnds) op.Fiber!.Reconciler?.Context.DetachReplacedRefAtItsTurn(op.Child, op.Fiber);
+                if (pass.RunsTurnEnds) op.Fiber!.Reconciler?.Context.DetachReplacedRefAtItsTurn(op.Child.AsInstance(), op.Fiber);
                 return;
             }
             if (op.Kind == ReconcilePass.OpKind.Swap)

@@ -79,7 +79,7 @@ namespace Velvet.Tests
             Assert.That(string.Join("\n", CoreLayeringTests.Unsourced("Core").Concat(offenders.Distinct())), Is.Empty);
         }
 
-        // VisualElement is let through because ComponentFiber still holds one.
+        // VisualElement is let through because MotionPlayback still holds one.
         [Test]
         public void Given_TheTypesOfTheCore_When_TheVelvetTypesTheyNameAreRead_Then_NoneNamesAUIToolkitTypeButVisualElement()
         {

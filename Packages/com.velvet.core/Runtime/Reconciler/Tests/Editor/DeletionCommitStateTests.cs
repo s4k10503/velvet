@@ -190,22 +190,22 @@ namespace Velvet.Tests
         }
 
         // Keys rows by identity, counting each row it hashes.
-        private sealed class CountedOwnerKeys : IEqualityComparer<VisualElement>
+        private sealed class CountedOwnerKeys : IEqualityComparer<HostInstance>
         {
             public int Hashes;
 
-            public bool Equals(VisualElement x, VisualElement y) => ReferenceEquals(x, y);
+            public bool Equals(HostInstance x, HostInstance y) => x == y;
 
-            public int GetHashCode(VisualElement obj)
+            public int GetHashCode(HostInstance obj)
             {
                 Hashes++;
-                return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
+                return obj.GetHashCode();
             }
         }
 
         // Has every pooled walk key the table it finds a detached Portal's owner in through keys, and returns what puts
         // back the tables they had. A walk with no such table is left alone.
-        private static Action KeyPooledOwnerTablesThrough(IEqualityComparer<VisualElement> keys)
+        private static Action KeyPooledOwnerTablesThrough(IEqualityComparer<HostInstance> keys)
         {
             var field = typeof(DeletionCommit).GetField("_rowOwners", BindingFlags.NonPublic | BindingFlags.Instance);
             Action restore = () => { };
@@ -272,10 +272,10 @@ namespace Velvet.Tests
             // Arrange
             using var mounted = V.Mount(new VisualElement(), V.Div());
             var ctx = mounted.Root.Reconciler.Context;
-            var walk = DeletionCommit.Begin(ctx, new FiberElementCleaner(ctx), container: null, slotStart: 0, occupants: null);
+            var walk = DeletionCommit.Begin(ctx, new FiberElementCleaner(ctx), container: default, slotStart: 0, occupants: null);
             var met = typeof(DeletionCommit).GetField("_metPortals", BindingFlags.NonPublic | BindingFlags.Instance)
                 ?.GetValue(walk) as IList;
-            met?.Add(new VisualElement());
+            met?.Add(new VisualElement().AsInstance());
 
             // Act
             walk.End();
@@ -291,10 +291,10 @@ namespace Velvet.Tests
             // Arrange
             using var mounted = V.Mount(new VisualElement(), V.Div());
             var ctx = mounted.Root.Reconciler.Context;
-            var walk = DeletionCommit.Begin(ctx, new FiberElementCleaner(ctx), container: null, slotStart: 0, occupants: null);
+            var walk = DeletionCommit.Begin(ctx, new FiberElementCleaner(ctx), container: default, slotStart: 0, occupants: null);
             var ranges = typeof(DeletionCommit).GetField("_metUnder", BindingFlags.NonPublic | BindingFlags.Instance)
                 ?.GetValue(walk) as IDictionary;
-            ranges?.Add(new VisualElement(), (0, 1));
+            ranges?.Add(new VisualElement().AsInstance(), (0, 1));
 
             // Act
             walk.End();

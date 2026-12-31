@@ -41,7 +41,7 @@ namespace Velvet
     internal readonly record struct FiberBoundaryState
     {
         internal bool IsOffscreen { get; init; }
-        internal UnityEngine.UIElements.VisualElement? HiddenUnder { get; init; }
+        internal HostInstance HiddenUnder { get; init; }
         internal ComponentFiber? OffscreenUnder { get; init; }
         internal ComponentFiber? SuspenseFallbackOf { get; init; }
         internal bool LayoutEffectsHidden { get; init; }

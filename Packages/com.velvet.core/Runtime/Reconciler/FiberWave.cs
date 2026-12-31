@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Runtime.ExceptionServices;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -127,14 +126,14 @@ namespace Velvet
 
         // A flush the wave renders has its has- region refreshed once the wave's writes have applied, ahead of the
         // wave's commit, as a flush outside a wave refreshes its own after its pass applies.
-        internal static void RefreshHasVariants(ReconcilerContext? ctx, VisualElement? region)
+        internal static void RefreshHasVariants(ReconcilerContext? ctx, HostInstance region)
         {
             if (ctx is { WaveOpen: true } or { PassSuspended: true })
             {
-                ctx.WaveHasVariantRegions.Add(region);
+                ctx.WaveHasVariantRegions.Add(region.ElementOrNull());
                 return;
             }
-            FiberNodePatcher.RefreshHasVariants(ctx, region);
+            FiberNodePatcher.RefreshHasVariants(ctx, region.ElementOrNull());
         }
 
         private static void RefreshHasVariantRegions(ReconcilerContext ctx)

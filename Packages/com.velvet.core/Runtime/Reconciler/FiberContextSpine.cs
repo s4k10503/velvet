@@ -1,6 +1,5 @@
 #nullable enable
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -63,8 +62,8 @@ namespace Velvet
             // Both are therefore constants of one edge rather than readings of where the descent has
             // got to, so the key resolves SpineChild at a branch of the walk holding its position whichever
             // container that branch is in. ElementTrail.Way keeps the walk to the branch that holds it.
-            internal VisualElement? PortalScope { get; init; }
-            internal VisualElement? Container { get; init; }
+            internal HostInstance PortalScope { get; init; }
+            internal HostInstance Container { get; init; }
 
             // The array being walked where it is Ancestor's own output, as FiberContextSpine.OwnOutput picks it for
             // SpineChild. Null at a detached edge, whose nodes are a Portal's children or a row's item node rather
@@ -74,7 +73,7 @@ namespace Velvet
             // new walk, so PushScope starts their occurrence count over where that walk's claim does.
             internal InlineKeyClaims Claims { get; init; }
             // Where the walked array's own rows go, and the slot its first one holds there.
-            internal VisualElement? RootContainer { get; init; }
+            internal HostInstance RootContainer { get; init; }
             internal int RootSlot { get; init; }
             // Set for a VirtualList row, whose walked array is the row's own node, standing at whichever slot the
             // range gave it.
@@ -91,7 +90,7 @@ namespace Velvet
         {
             // Each element SpineChild's container is inside, innermost first, with the row that stands for it and the
             // container that row is in.
-            internal readonly List<(VisualElement Element, VisualElement Row, VisualElement In)> Way = new();
+            internal readonly List<(HostInstance Element, HostInstance Row, HostInstance In)> Way = new();
             // Whether Way goes up to the container the walked array's own rows go into.
             internal bool Reaches;
             internal int Depth;
@@ -294,12 +293,12 @@ namespace Velvet
         }
 
         // Where a detached host's children go: a list's rows into its own container, a Portal's into its range.
-        private static (VisualElement? Container, int Slot) DetachedRoot(ReconcilerContext ctx, DetachedHost host)
+        private static (HostInstance Container, int Slot) DetachedRoot(ReconcilerContext ctx, DetachedHost host)
         {
-            if (host.RowContainer != null) return (host.RowContainer, 0);
-            return host.Placeholder != null && ctx.PortalState.TryGetValue(host.Placeholder, out var range)
-                ? (FiberNodePatcher.PortalContainerOf(range.Target), range.SlotStart)
-                : (null, 0);
+            if (!host.RowContainer.IsNone) return (host.RowContainer, 0);
+            return !host.Placeholder.IsNone && ctx.PortalState.TryGetValue(host.Placeholder, out var range)
+                ? (FiberNodePatcher.PortalContainerOf(range.Target.ElementOrNull()).AsInstance(), range.SlotStart)
+                : (default, 0);
         }
 
         // The stamp taken last on the way down to target, and how many edges above target its fiber sits.
@@ -580,17 +579,17 @@ namespace Velvet
         private static void FindWay(in SpineWalk walk)
         {
             var trail = walk.Trail;
-            for (var container = walk.Container; container != null;)
+            for (var container = walk.Container; !container.IsNone;)
             {
-                if (ReferenceEquals(container, walk.RootContainer))
+                if (container == walk.RootContainer)
                 {
                     trail.Reaches = true;
                     return;
                 }
                 var element = ElementPuttingChildrenIn(container);
                 var row = RowOf(walk.Context, element);
-                container = ChildListWrites.ParentOf(row);
-                if (container != null) trail.Way.Add((element, row, container));
+                container = ChildListWrites.ParentOf(row.Element()).AsInstance();
+                if (!container.IsNone) trail.Way.Add((element, row, container));
             }
         }
 
@@ -604,20 +603,20 @@ namespace Velvet
             var (element, row, parent) = trail.Way[next];
             if (trail.Expanded)
             {
-                return ctx.WalkPlaces.TryGetValue(element, out var place) && place == (position.SlotPath, nodeIndex);
+                return ctx.WalkPlaces.TryGetValue(element.Element(), out var place) && place == (position.SlotPath, nodeIndex);
             }
             if (trail.Depth == 0 && walk.RootSlotUnknown) return true;
             if (!IsElementOf(ctx, element, node)) return false;
             // The slot is read only where a sibling is indistinguishable by node.
             return !IsRepeated(node, trail.Siblings)
-                || ChildListWrites.ToLogical(parent, ChildListWrites.PhysicalIndexOf(parent, row))
+                || ChildListWrites.ToLogical(parent.Element(), ChildListWrites.PhysicalIndexOf(parent.Element(), row.Element()))
                     == nodeIndex + (trail.Depth == 0 ? walk.RootSlot : 0);
         }
 
         // By instance for a node a walk is handed again, and by key for one rendered anew: the walked array can be a
         // render behind or ahead of the one the element was last patched from.
-        private static bool IsElementOf(ReconcilerContext ctx, VisualElement element, VNode node)
-            => ctx.ElementNodes.TryGetValue(element, out var recorded) && SameSibling(recorded, node);
+        private static bool IsElementOf(ReconcilerContext ctx, HostInstance element, VNode node)
+            => ctx.ElementNodes.TryGetValue(element.Element(), out var recorded) && SameSibling(recorded, node);
 
         private static bool SameSibling(VNode? sibling, VNode node)
             => ReferenceEquals(sibling, node)
@@ -634,27 +633,27 @@ namespace Velvet
         }
 
         // The element whose children go into container: the outermost one naming it as its contentContainer.
-        private static VisualElement ElementPuttingChildrenIn(VisualElement container)
+        private static HostInstance ElementPuttingChildrenIn(HostInstance container)
         {
             var element = container;
-            for (var above = container.hierarchy.parent; above != null; above = above.hierarchy.parent)
+            for (var above = container.Element().hierarchy.parent; above != null; above = above.hierarchy.parent)
             {
-                if (ReferenceEquals(above.contentContainer, container)) element = above;
+                if (above.contentContainer.AsInstance() == container) element = above.AsInstance();
             }
             return element;
         }
 
         // What stands for element in its parent's child list: its outermost wrapper, or the placeholder that holds
         // the slot of a relocated one.
-        private static VisualElement RowOf(ReconcilerContext ctx, VisualElement element)
+        private static HostInstance RowOf(ReconcilerContext ctx, HostInstance element)
         {
             var row = element;
-            while (ChildListWrites.ParentOf(row) is { } above && ctx.WrapperToInnerMap.TryGetValue(above, out var inner)
-                && ReferenceEquals(inner, row))
+            while (ChildListWrites.ParentOf(row.Element()) is { } above && ctx.WrapperToInnerMap.TryGetValue(above, out var inner)
+                && inner.AsInstance() == row)
             {
-                row = above;
+                row = above.AsInstance();
             }
-            return FiberZLayerCoordinator.PlaceholderOf(ctx, row) ?? row;
+            return FiberZLayerCoordinator.PlaceholderOf(ctx, row.Element()).AsInstance().Or(row);
         }
 
         private static bool PushMemoInner(

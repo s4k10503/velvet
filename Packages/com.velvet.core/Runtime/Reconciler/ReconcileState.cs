@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -20,7 +19,7 @@ namespace Velvet
 
     internal readonly struct IndexedReconcileState
     {
-        public readonly VisualElement? Parent;
+        public readonly HostInstance Parent;
         public readonly VNode?[] OldNodes;
         public readonly VNode?[] NewNodes;
         public readonly IndexedReconcilePhase ResumePhase;
@@ -33,7 +32,7 @@ namespace Velvet
         public readonly OldSlotOccupants OldOccupants;
 
         public IndexedReconcileState(
-            VisualElement? parent,
+            HostInstance parent,
             VNode?[] oldNodes,
             VNode?[] newNodes,
             IndexedReconcilePhase resumePhase,
@@ -86,7 +85,7 @@ namespace Velvet
         #region Inputs — fixed at construction
 
         // Parent VE the reconciled children are placed into.
-        public VisualElement? Parent { get; init; }
+        public HostInstance Parent { get; init; }
         // Child VNode array from the previous render, as the caller supplied it: nulls and fragments are
         // dropped and expanded during inline expansion, not before this is stored.
         public VNode?[] OldNodes { get; init; } = null!;
@@ -137,7 +136,7 @@ namespace Velvet
         // Set of old keys replaced by type swap (CanPatch=false). Identifies elements to remove from the DOM during the removal phase.
         public HashSet<ChildKey>? ReplacedKeys;
         // List of (element, isExisting) in the new placement order, built by Pass2Process. Input to the Reorder phase.
-        public List<(VisualElement? element, bool isExisting)>? NewElements;
+        public List<(HostInstance element, bool isExisting)>? NewElements;
         // Set of DOM indices of old nodes orphaned by duplicate-key overwrites. Usually empty.
         public HashSet<int>? OrphanedOldIndices;
         // Set of LIS anchor positions (in NewElements indices) computed by ComputeLis. Consulted in Reorder to skip anchors.

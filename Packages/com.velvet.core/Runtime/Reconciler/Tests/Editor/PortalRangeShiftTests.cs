@@ -45,11 +45,11 @@ namespace Velvet.Tests
             for (var i = 0; i < count; i++)
             {
                 placeholders[i] = new CountedPlaceholder(hashes);
-                store[placeholders[i]] = new PortalSlotInfo(target, i, 1);
+                store[placeholders[i].AsInstance()] = new PortalSlotInfo(target.AsInstance(), i, 1);
             }
             hashes[0] = 0;
-            store.Remove(placeholders[0]);
-            PortalSlotTracker.ShiftRangesBehind(store, target, placeholders[0], new PortalSlotInfo(target, 0, 1), -1);
+            store.Remove(placeholders[0].AsInstance());
+            PortalSlotTracker.ShiftRangesBehind(store, target.AsInstance(), placeholders[0].AsInstance(), new PortalSlotInfo(target.AsInstance(), 0, 1), -1);
             return hashes[0];
         }
 
@@ -63,11 +63,11 @@ namespace Velvet.Tests
             for (var i = 0; i < count; i++)
             {
                 placeholders[i] = new VisualElement();
-                store[placeholders[i]] = new PortalSlotInfo(target, i, 1);
+                store[placeholders[i].AsInstance()] = new PortalSlotInfo(target.AsInstance(), i, 1);
             }
             var before = Records(store);
-            store.Remove(placeholders[index]);
-            PortalSlotTracker.ShiftRangesBehind(store, target, placeholders[index], new PortalSlotInfo(target, index, 1), -1);
+            store.Remove(placeholders[index].AsInstance());
+            PortalSlotTracker.ShiftRangesBehind(store, target.AsInstance(), placeholders[index].AsInstance(), new PortalSlotInfo(target.AsInstance(), index, 1), -1);
             var after = Records(store);
             if (before == null || after == null) return -1;
             var rewritten = 0;
@@ -149,8 +149,8 @@ namespace Velvet.Tests
                 var behind = new List<VisualElement>();
                 foreach (var pair in Ranges)
                 {
-                    if (ReferenceEquals(pair.Key, changedPlaceholder) || !ReferenceEquals(pair.Value.Target, target)) continue;
-                    if (PortalSlotTracker.IsBehind(pair.Value.SlotStart, pair.Value.SlotLength > 0, pair.Key, changedPlaceholder, changed))
+                    if (ReferenceEquals(pair.Key, changedPlaceholder) || pair.Value.Target != target.AsInstance()) continue;
+                    if (PortalSlotTracker.IsBehind(pair.Value.SlotStart, pair.Value.SlotLength > 0, pair.Key.AsInstance(), changedPlaceholder.AsInstance(), changed))
                     {
                         behind.Add(pair.Key);
                     }
@@ -163,7 +163,7 @@ namespace Velvet.Tests
                 var on = new List<VisualElement>();
                 foreach (var pair in Ranges)
                 {
-                    if (ReferenceEquals(pair.Value.Target, target)) on.Add(pair.Key);
+                    if (pair.Value.Target == target.AsInstance()) on.Add(pair.Key);
                 }
                 foreach (var placeholder in on) Move(placeholder, delta);
             }
@@ -173,7 +173,7 @@ namespace Velvet.Tests
                 int? last = null;
                 foreach (var range in Ranges.Values)
                 {
-                    if (!ReferenceEquals(range.Target, target)) continue;
+                    if (range.Target != target.AsInstance()) continue;
                     var end = range.SlotStart + range.SlotLength;
                     if (last == null || end > last) last = end;
                 }
@@ -202,30 +202,30 @@ namespace Velvet.Tests
             {
                 var placeholder = placeholders[random.Next(placeholders.Length)];
                 var target = targets[random.Next(targets.Length)];
-                var range = new PortalSlotInfo(target, random.Next(-2, 14), random.Next(0, 4));
-                var written = random.Next(8) == 0 ? range with { Target = null } : range;
+                var range = new PortalSlotInfo(target.AsInstance(), random.Next(-2, 14), random.Next(0, 4));
+                var written = random.Next(8) == 0 ? range with { Target = default } : range;
                 var delta = random.Next(-3, 4);
                 switch (random.Next(6))
                 {
                     case 0:
                     case 1:
-                        store[placeholder] = written;
+                        store[placeholder.AsInstance()] = written;
                         plain.Ranges[placeholder] = written;
                         break;
                     case 2:
-                        store.Remove(placeholder);
+                        store.Remove(placeholder.AsInstance());
                         plain.Ranges.Remove(placeholder);
                         break;
                     case 3:
-                        PortalSlotTracker.ShiftRangesBehind(store, target, placeholder, range, delta);
+                        PortalSlotTracker.ShiftRangesBehind(store, target.AsInstance(), placeholder.AsInstance(), range, delta);
                         plain.ShiftBehind(target, placeholder, range, delta);
                         break;
                     case 4:
-                        PortalSlotTracker.ShiftRangesOn(store, target, delta);
+                        PortalSlotTracker.ShiftRangesOn(store, target.AsInstance(), delta);
                         plain.ShiftOn(target, delta);
                         break;
                     default:
-                        storeLog.Append(" end ").Append(store.LastEndOn(target));
+                        storeLog.Append(" end ").Append(store.LastEndOn(target.AsInstance()));
                         plainLog.Append(" end ").Append(plain.LastEndOn(target));
                         break;
                 }
@@ -233,7 +233,7 @@ namespace Velvet.Tests
                 plainLog.Append('\n').Append(step).Append(':');
                 for (var i = 0; i < placeholders.Length; i++)
                 {
-                    storeLog.Append(' ').Append(Describe(store.TryGetValue(placeholders[i], out var stored), stored, targets));
+                    storeLog.Append(' ').Append(Describe(store.TryGetValue(placeholders[i].AsInstance(), out var stored), stored, targets));
                     plainLog.Append(' ').Append(Describe(plain.Ranges.TryGetValue(placeholders[i], out var kept), kept, targets));
                 }
             }
@@ -241,7 +241,7 @@ namespace Velvet.Tests
         }
 
         private static string Describe(bool recorded, PortalSlotInfo range, VisualElement[] targets)
-            => recorded ? $"{Array.IndexOf(targets, range.Target)}@{range.SlotStart}+{range.SlotLength}" : "-";
+            => recorded ? $"{Array.IndexOf(targets, range.Target.ElementOrNull())}@{range.SlotStart}+{range.SlotLength}" : "-";
 
         // GREEN_ON_BASE(refactor): the starts and last ends the base's store answers after every step of the run.
         // Holding each start against an offset its target keeps is meant to reproduce them exactly.
@@ -278,15 +278,15 @@ namespace Velvet.Tests
             var store = new PortalRangeStore();
             var target = new VisualElement();
             var placeholders = Siblings(5);
-            store[placeholders[0]] = new PortalSlotInfo(target, 0, 30);
-            store[placeholders[2]] = new PortalSlotInfo(target, 5, 1);
-            store[placeholders[3]] = new PortalSlotInfo(target, 6, 1);
-            store[placeholders[4]] = new PortalSlotInfo(target, 7, 18);
-            store.LastEndOn(target);
-            PortalSlotTracker.ShiftRangesBehind(store, target, placeholders[1], new PortalSlotInfo(target, 2, 1), 10);
+            store[placeholders[0].AsInstance()] = new PortalSlotInfo(target.AsInstance(), 0, 30);
+            store[placeholders[2].AsInstance()] = new PortalSlotInfo(target.AsInstance(), 5, 1);
+            store[placeholders[3].AsInstance()] = new PortalSlotInfo(target.AsInstance(), 6, 1);
+            store[placeholders[4].AsInstance()] = new PortalSlotInfo(target.AsInstance(), 7, 18);
+            store.LastEndOn(target.AsInstance());
+            PortalSlotTracker.ShiftRangesBehind(store, target.AsInstance(), placeholders[1].AsInstance(), new PortalSlotInfo(target.AsInstance(), 2, 1), 10);
 
             // Act
-            var end = store.LastEndOn(target);
+            var end = store.LastEndOn(target.AsInstance());
 
             // Assert
             Assert.That(end, Is.EqualTo(35));
@@ -301,15 +301,15 @@ namespace Velvet.Tests
             var store = new PortalRangeStore();
             var target = new VisualElement();
             var placeholders = Siblings(4);
-            store[placeholders[0]] = new PortalSlotInfo(target, 3, 0);
-            store[placeholders[1]] = new PortalSlotInfo(target, 5, 1);
-            PortalSlotTracker.ShiftRangesBehind(store, target, placeholders[2], new PortalSlotInfo(target, 0, 4), -4);
+            store[placeholders[0].AsInstance()] = new PortalSlotInfo(target.AsInstance(), 3, 0);
+            store[placeholders[1].AsInstance()] = new PortalSlotInfo(target.AsInstance(), 5, 1);
+            PortalSlotTracker.ShiftRangesBehind(store, target.AsInstance(), placeholders[2].AsInstance(), new PortalSlotInfo(target.AsInstance(), 0, 4), -4);
 
             // Act
-            PortalSlotTracker.ShiftRangesBehind(store, target, placeholders[3], new PortalSlotInfo(target, 1, 1), 5);
+            PortalSlotTracker.ShiftRangesBehind(store, target.AsInstance(), placeholders[3].AsInstance(), new PortalSlotInfo(target.AsInstance(), 1, 1), 5);
 
             // Assert
-            Assert.That(store[placeholders[0]].SlotStart, Is.EqualTo(8));
+            Assert.That(store[placeholders[0].AsInstance()].SlotStart, Is.EqualTo(8));
         }
 
         // GREEN_ON_BASE(refactor): the base decides each empty range at the changed one's slot by tree order, as this keeps.
@@ -320,14 +320,14 @@ namespace Velvet.Tests
             var store = new PortalRangeStore();
             var target = new VisualElement();
             var placeholders = Siblings(3);
-            store[placeholders[0]] = new PortalSlotInfo(target, 5, 0);
-            store[placeholders[2]] = new PortalSlotInfo(target, 5, 0);
+            store[placeholders[0].AsInstance()] = new PortalSlotInfo(target.AsInstance(), 5, 0);
+            store[placeholders[2].AsInstance()] = new PortalSlotInfo(target.AsInstance(), 5, 0);
 
             // Act
-            PortalSlotTracker.ShiftRangesBehind(store, target, placeholders[1], new PortalSlotInfo(target, 5, 0), 2);
+            PortalSlotTracker.ShiftRangesBehind(store, target.AsInstance(), placeholders[1].AsInstance(), new PortalSlotInfo(target.AsInstance(), 5, 0), 2);
 
             // Assert
-            Assert.That($"{store[placeholders[0]].SlotStart} {store[placeholders[2]].SlotStart}", Is.EqualTo("5 7"));
+            Assert.That($"{store[placeholders[0].AsInstance()].SlotStart} {store[placeholders[2].AsInstance()].SlotStart}", Is.EqualTo("5 7"));
         }
     }
 }

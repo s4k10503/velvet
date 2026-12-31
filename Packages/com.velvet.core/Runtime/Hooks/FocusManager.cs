@@ -125,17 +125,17 @@ namespace Velvet
             for (var fiber = _fiber; fiber != null; fiber = fiber.Parent)
             {
                 var mountPoint = fiber.MountPoint;
-                if (mountPoint == null)
+                if (mountPoint.IsNone)
                 {
                     continue;
                 }
-                if (!IsPortalTarget(mountPoint, ctx))
+                if (!IsPortalTarget(mountPoint.Element(), ctx))
                 {
-                    return mountPoint;
+                    return mountPoint.Element();
                 }
-                if (fiber.OwningPortalPlaceholder != null)
+                if (!fiber.OwningPortalPlaceholder.IsNone)
                 {
-                    return fiber.OwningPortalPlaceholder;
+                    return fiber.OwningPortalPlaceholder.Element();
                 }
             }
             return null;
@@ -145,7 +145,7 @@ namespace Velvet
         {
             foreach (var info in ctx.PortalState.Values)
             {
-                if (ReferenceEquals(info.Target, element))
+                if (info.Target == element.AsInstance())
                 {
                     return true;
                 }

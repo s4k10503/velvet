@@ -54,16 +54,16 @@ namespace Velvet.Tests
             public override bool Equals(object obj) => ReferenceEquals(this, obj);
         }
 
-        private sealed class CountedLookups<T> : IEqualityComparer<T> where T : class
+        private sealed class CountedLookups<T> : IEqualityComparer<T>
         {
             public int Hashes;
 
-            public bool Equals(T x, T y) => ReferenceEquals(x, y);
+            public bool Equals(T x, T y) => EqualityComparer<T>.Default.Equals(x, y);
 
             public int GetHashCode(T obj)
             {
                 Hashes++;
-                return RuntimeHelpers.GetHashCode(obj);
+                return EqualityComparer<T>.Default.GetHashCode(obj);
             }
         }
 
@@ -206,7 +206,7 @@ namespace Velvet.Tests
         // The recorded ranges are read through a table keyed by placeholder.
         private static int RangeLookupsWhileUnmounting(int count)
         {
-            var lookups = new CountedLookups<VisualElement>();
+            var lookups = new CountedLookups<HostInstance>();
             var swapped = false;
             var counted = CountedWhileUnmounting(SiblingPortalsBesideAComponent, count, new VisualElement(), () => lookups.Hashes,
                 mounted => swapped = Swap(mounted.Root.Reconciler.Context.PortalState.Stored, "_map", lookups));
@@ -237,7 +237,7 @@ namespace Velvet.Tests
 
         // Puts a table counting its lookups in place of the one owner's private field holds, entries and all; false where
         // there is no owner or it has no such field.
-        private static bool Swap<T>(object owner, string name, CountedLookups<T> lookups) where T : class
+        private static bool Swap<T>(object owner, string name, CountedLookups<T> lookups)
         {
             var field = owner?.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
             if (field == null) return false;

@@ -749,8 +749,8 @@ namespace Velvet
         private static void ScheduleStandaloneFlush(ComponentFiber fiber)
         {
             // MUTANT_SURVIVES(equivalent, equality): the only caller is the branch of ScheduleFlush that a fiber with no Reconciler takes, and the FlushState scheduled below returns at FlushFiber's IsMounted check for it (Mount runs only on a fiber just created, so it is never mounted again), so scheduling it or not changes nothing; Schedule also does nothing for a null MountPoint.
-            if (fiber.MountPoint == null) return;
-            HostSchedulers.For(fiber).Schedule(fiber.MountPoint, () => FlushState(fiber));
+            if (fiber.MountPoint.IsNone) return;
+            HostSchedulers.For(fiber).Schedule(fiber.MountPoint.ElementOrNull(), () => FlushState(fiber));
         }
 
         // Flushes the dirty state and runs RenderAndReconcile + the layout-effect commit.
@@ -1089,7 +1089,7 @@ namespace Velvet
         private static bool IsHostDetachedFromRoot(ComponentFiber fiber)
         {
             var host = fiber.MountPoint;
-            if (host == null) return false;
+            if (host.IsNone) return false;
 
             // Walk to the nearest MOUNT ROOT: the app root (Parent == null) or a detached-mount top (a Portal's
             // drained children / a VirtualList's controller items, which legitimately mount into a SEPARATE
@@ -1101,9 +1101,9 @@ namespace Velvet
                 mountRoot = mountRoot.Parent;
             }
             var rootHost = mountRoot.MountPoint;
-            if (rootHost == null) return false;
+            if (rootHost.IsNone) return false;
 
-            return VeRoot(host) != VeRoot(rootHost);
+            return VeRoot(host.Element()) != VeRoot(rootHost.Element());
         }
 
         private static UnityEngine.UIElements.VisualElement VeRoot(UnityEngine.UIElements.VisualElement ve)
@@ -1137,7 +1137,7 @@ namespace Velvet
             if (!fiber.IsMounted) return;
             if (fiber.Reconciler == null) return;
             var mountPoint = fiber.MountPoint;
-            if (mountPoint == null) return;
+            if (mountPoint.IsNone) return;
             if (!fiber.Reconciler.HasPendingWork) return;
             if (fiber.IsOffscreen)
             {
@@ -1376,7 +1376,7 @@ namespace Velvet
             context.DeferredInlineLayoutEffectFibers.Clear();
             context.PendingDrainLayoutEffects.Clear();
             context.PendingZLayerResorts.Clear();
-            var created = new HashSet<UnityEngine.UIElements.VisualElement>();
+            var created = new HashSet<HostInstance>();
             foreach (var reconciler in parked) reconciler.DiscardParkedDiff(created);
             created.UnionWith(ChildListWrites.Abandon(pass));
             context.ParkedRenders.Clear();
@@ -1455,7 +1455,7 @@ namespace Velvet
         // Resumes the parked slice and, where the pass completes, settles the transition it landed and renders what that
         // settle owes, ahead of the effect commit. Returns whether the pass completed.
         private static bool ResumeSlice(
-            ComponentFiber fiber, UnityEngine.UIElements.VisualElement mountPoint, List<ComponentFiber> owed)
+            ComponentFiber fiber, HostInstance mountPoint, List<ComponentFiber> owed)
         {
             // Resume at the budget the starting lane chose so a Transition slice keeps time-slicing.
             // An inline-mount fiber commits its child-count delta incrementally across resume slices, so
@@ -1522,7 +1522,7 @@ namespace Velvet
             // reads it.
             if (fiber.Reconciler?.HasPendingWork == true)
             {
-                ScheduleNextSlice(mountPoint, fiber);
+                ScheduleNextSlice(mountPoint.Element(), fiber);
                 return false;
             }
             fiber.PendingOldTree = null;

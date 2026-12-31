@@ -16,7 +16,7 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class PortalRangeStoreTests
     {
-        private static PortalSlotInfo Range(VisualElement target, int start, int length) => new(target, start, length);
+        private static PortalSlotInfo Range(VisualElement target, int start, int length) => new(target.AsInstance(), start, length);
 
         private static (PortalRangeStore Store, VisualElement Target, VisualElement First, VisualElement Second) TwoRanges()
         {
@@ -24,8 +24,8 @@ namespace Velvet.Tests
             var target = new VisualElement();
             var first = new VisualElement();
             var second = new VisualElement();
-            store[first] = Range(target, 0, 2);
-            store[second] = Range(target, 2, 3);
+            store[first.AsInstance()] = Range(target, 0, 2);
+            store[second.AsInstance()] = Range(target, 2, 3);
             return (store, target, first, second);
         }
 
@@ -34,11 +34,11 @@ namespace Velvet.Tests
         {
             // Arrange
             var (store, target, _, _) = TwoRanges();
-            store.LastEndOn(target);
-            store[new VisualElement()] = Range(target, 5, 4);
+            store.LastEndOn(target.AsInstance());
+            store[new VisualElement().AsInstance()] = Range(target, 5, 4);
 
             // Act
-            var end = store.LastEndOn(target);
+            var end = store.LastEndOn(target.AsInstance());
 
             // Assert
             Assert.That(end, Is.EqualTo(9));
@@ -49,11 +49,11 @@ namespace Velvet.Tests
         {
             // Arrange
             var (store, target, _, second) = TwoRanges();
-            store.LastEndOn(target);
-            store.Remove(second);
+            store.LastEndOn(target.AsInstance());
+            store.Remove(second.AsInstance());
 
             // Act
-            var end = store.LastEndOn(target);
+            var end = store.LastEndOn(target.AsInstance());
 
             // Assert
             Assert.That(end, Is.EqualTo(2));
@@ -64,11 +64,11 @@ namespace Velvet.Tests
         {
             // Arrange
             var (store, target, _, second) = TwoRanges();
-            store.LastEndOn(target);
-            store[second] = Range(target, 2, 1);
+            store.LastEndOn(target.AsInstance());
+            store[second.AsInstance()] = Range(target, 2, 1);
 
             // Act
-            var end = store.LastEndOn(target);
+            var end = store.LastEndOn(target.AsInstance());
 
             // Assert
             Assert.That(end, Is.EqualTo(3));
@@ -79,11 +79,11 @@ namespace Velvet.Tests
         {
             // Arrange
             var (store, target, _, second) = TwoRanges();
-            store.LastEndOn(target);
-            store[second] = Range(new VisualElement(), 2, 3);
+            store.LastEndOn(target.AsInstance());
+            store[second.AsInstance()] = Range(new VisualElement(), 2, 3);
 
             // Act
-            var end = store.LastEndOn(target);
+            var end = store.LastEndOn(target.AsInstance());
 
             // Assert
             Assert.That(end, Is.EqualTo(2));
@@ -94,12 +94,12 @@ namespace Velvet.Tests
         {
             // Arrange
             var (store, target, first, second) = TwoRanges();
-            store.LastEndOn(target);
-            store.Remove(first);
-            store.Remove(second);
+            store.LastEndOn(target.AsInstance());
+            store.Remove(first.AsInstance());
+            store.Remove(second.AsInstance());
 
             // Act
-            var end = store.LastEndOn(target);
+            var end = store.LastEndOn(target.AsInstance());
 
             // Assert
             Assert.That(end, Is.Null);
@@ -110,11 +110,11 @@ namespace Velvet.Tests
         {
             // Arrange
             var (store, target, first, _) = TwoRanges();
-            store.LastEndOn(target);
-            store[first] = Range(target, 0, 9);
+            store.LastEndOn(target.AsInstance());
+            store[first.AsInstance()] = Range(target, 0, 9);
 
             // Act
-            var end = store.LastEndOn(target);
+            var end = store.LastEndOn(target.AsInstance());
 
             // Assert
             Assert.That(end, Is.EqualTo(9));
@@ -126,11 +126,11 @@ namespace Velvet.Tests
             // Arrange
             var (store, target, _, second) = TwoRanges();
             var other = new VisualElement();
-            store.LastEndOn(target);
-            store[second] = Range(other, 2, 3);
+            store.LastEndOn(target.AsInstance());
+            store[second.AsInstance()] = Range(other, 2, 3);
 
             // Act
-            var end = store.LastEndOn(other);
+            var end = store.LastEndOn(other.AsInstance());
 
             // Assert
             Assert.That(end, Is.EqualTo(5));
@@ -146,8 +146,8 @@ namespace Velvet.Tests
         {
             // Arrange
             var (store, _, first, second) = TwoRanges();
-            store.Remove(first);
-            store.Remove(second);
+            store.Remove(first.AsInstance());
+            store.Remove(second.AsInstance());
 
             // Act
             var counted = TargetsCounted(store);
@@ -161,7 +161,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var (store, _, _, second) = TwoRanges();
-            store[second] = Range(new VisualElement(), 0, 1);
+            store[second.AsInstance()] = Range(new VisualElement(), 0, 1);
 
             // Act
             var counted = TargetsCounted(store);
@@ -180,10 +180,10 @@ namespace Velvet.Tests
             var target = new VisualElement();
             root.Add(between);
             between.Add(target);
-            store[new VisualElement()] = Range(target, 0, 1);
+            store[new VisualElement().AsInstance()] = Range(target, 0, 1);
 
             // Act
-            var below = store.HasTargetBelow(root);
+            var below = store.HasTargetBelow(root.AsInstance());
 
             // Assert
             Assert.That(below, Is.True);
@@ -195,10 +195,10 @@ namespace Velvet.Tests
             // Arrange
             var store = new PortalRangeStore();
             var root = new VisualElement();
-            store[new VisualElement()] = Range(root, 0, 1);
+            store[new VisualElement().AsInstance()] = Range(root, 0, 1);
 
             // Act
-            var below = store.HasTargetBelow(root);
+            var below = store.HasTargetBelow(root.AsInstance());
 
             // Assert
             Assert.That(below, Is.False);
@@ -214,11 +214,11 @@ namespace Velvet.Tests
             var beside = new VisualElement();
             parent.Add(root);
             parent.Add(beside);
-            store[new VisualElement()] = Range(beside, 0, 1);
-            store[new VisualElement()] = Range(parent, 1, 1);
+            store[new VisualElement().AsInstance()] = Range(beside, 0, 1);
+            store[new VisualElement().AsInstance()] = Range(parent, 1, 1);
 
             // Act
-            var below = store.HasTargetBelow(root);
+            var below = store.HasTargetBelow(root.AsInstance());
 
             // Assert
             Assert.That(below, Is.False);
@@ -233,11 +233,11 @@ namespace Velvet.Tests
             var target = new VisualElement();
             var placeholder = new VisualElement();
             root.Add(target);
-            store[placeholder] = Range(target, 0, 1);
-            store.Remove(placeholder);
+            store[placeholder.AsInstance()] = Range(target, 0, 1);
+            store.Remove(placeholder.AsInstance());
 
             // Act
-            var below = store.HasTargetBelow(root);
+            var below = store.HasTargetBelow(root.AsInstance());
 
             // Assert
             Assert.That(below, Is.False);
@@ -252,13 +252,13 @@ namespace Velvet.Tests
             var first = new VisualElement();
             var second = new VisualElement();
             var third = new VisualElement();
-            store[first] = Range(target, 0, 1);
-            store[second] = Range(target, 1, 1);
-            store.Remove(first);
-            store[third] = Range(target, 2, 1);
+            store[first.AsInstance()] = Range(target, 0, 1);
+            store[second.AsInstance()] = Range(target, 1, 1);
+            store.Remove(first.AsInstance());
+            store[third.AsInstance()] = Range(target, 2, 1);
 
             // Act
-            var order = store.ByRecordedOrder(second, third);
+            var order = store.ByRecordedOrder(second.AsInstance(), third.AsInstance());
 
             // Assert
             Assert.That(order, Is.LessThan(0));
@@ -272,12 +272,12 @@ namespace Velvet.Tests
             var target = new VisualElement();
             var first = new VisualElement();
             var second = new VisualElement();
-            store[first] = Range(target, 0, 1);
-            store[second] = Range(target, 1, 1);
-            store[first] = Range(target, 0, 4);
+            store[first.AsInstance()] = Range(target, 0, 1);
+            store[second.AsInstance()] = Range(target, 1, 1);
+            store[first.AsInstance()] = Range(target, 0, 4);
 
             // Act
-            var order = store.ByRecordedOrder(first, second);
+            var order = store.ByRecordedOrder(first.AsInstance(), second.AsInstance());
 
             // Assert
             Assert.That(order, Is.LessThan(0));
@@ -288,10 +288,10 @@ namespace Velvet.Tests
         {
             // Arrange
             var (store, target, first, _) = TwoRanges();
-            store.Remove(first);
+            store.Remove(first.AsInstance());
 
             // Act
-            var held = store.HasRangeOn(target);
+            var held = store.HasRangeOn(target.AsInstance());
 
             // Assert
             Assert.That(held, Is.True);
@@ -302,11 +302,11 @@ namespace Velvet.Tests
         {
             // Arrange
             var (store, target, first, second) = TwoRanges();
-            store.Remove(first);
-            store.Remove(second);
+            store.Remove(first.AsInstance());
+            store.Remove(second.AsInstance());
 
             // Act
-            var held = store.HasRangeOn(target);
+            var held = store.HasRangeOn(target.AsInstance());
 
             // Assert
             Assert.That(held, Is.False);

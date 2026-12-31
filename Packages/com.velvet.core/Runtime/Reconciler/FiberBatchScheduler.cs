@@ -217,7 +217,7 @@ namespace Velvet
         // (Normal / Urgent priority) and registers the single shared drain callback if not already pending.
         internal void ScheduleImmediate(ComponentFiber fiber)
         {
-            if (fiber?.MountPoint == null) return;
+            if (fiber == null || fiber.MountPoint.IsNone) return;
             // Monotonic mid-drain intake marker for the delayed drain's boundary pass: a net count
             // comparison would be masked when the drain's own commits also REMOVED entries (an
             // unmount, a subsume) or when the write dedups onto a fiber already queued.
@@ -304,7 +304,7 @@ namespace Velvet
         // time. The drain commits that urgent update ahead of the entries it takes (DrainDelayedTierWork).
         internal void ScheduleDelayed(ComponentFiber fiber)
         {
-            if (fiber?.MountPoint == null) return;
+            if (fiber == null || fiber.MountPoint.IsNone) return;
             var admission = EarliestHeldWith(fiber) ?? (Host.InPassOf(_anchor) ? AdmissionForNextPass() : Unadmitted());
             if (_delayedEntries.TryAdd(fiber, admission)) _delayedOrder.Add(fiber);
             else _delayedEntries[fiber] = admission;
@@ -410,7 +410,7 @@ namespace Velvet
             _parked.RemoveAll(static fiber => !fiber.IsMounted || fiber.Reconciler?.HasPendingWork != true);
             foreach (var fiber in _parked)
             {
-                if (!fiber.IsOffscreen && Host.RunsAlongside(fiber.MountPoint, _anchor)) return true;
+                if (!fiber.IsOffscreen && Host.RunsAlongside(fiber.MountPoint.ElementOrNull(), _anchor)) return true;
             }
             return false;
         }
@@ -1057,7 +1057,7 @@ namespace Velvet
         {
             var place = tree.PlaceOf(fiber, out var behindLast);
             var otherPlace = tree.PlaceOf(other, out var otherBehindLast);
-            return place != null && otherPlace != null
+            return !place.IsNone && !otherPlace.IsNone
                 && tree.PlaceComesAfter(place, behindLast, otherPlace, otherBehindLast);
         }
 

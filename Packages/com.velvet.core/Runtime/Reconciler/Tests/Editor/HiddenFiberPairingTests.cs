@@ -21,8 +21,8 @@ namespace Velvet.Tests
 
         private static void RegisterWrapper(ComponentRegistry registry, ComponentFiber fiber, VisualElement wrapper, object identity)
         {
-            Table(registry, "_wrapperIndex")[wrapper] = fiber;
-            (VisualElement, object) info = (wrapper, identity);
+            Table(registry, "_wrapperIndex")[wrapper.AsInstance()] = fiber;
+            (HostInstance, object) info = (wrapper.AsInstance(), identity);
             Table(registry, "_wrapperFiberInfo")[fiber] = info;
         }
 
@@ -33,8 +33,8 @@ namespace Velvet.Tests
             // Arrange
             var registry = new ComponentRegistry(new ReconcilerContext());
             var fiber = new ComponentFiber();
-            (ComponentFiber, VisualElement, VisualElement, object, object) key =
-                (null, null, new VisualElement(), new object(), new object());
+            (ComponentFiber, HostInstance, HostInstance, object, object) key =
+                (null, default, new VisualElement().AsInstance(), new object(), new object());
             Table(registry, "_inlineFiberToKey")[fiber] = key;
 
             // Act
@@ -54,10 +54,10 @@ namespace Velvet.Tests
             RegisterWrapper(registry, new ComponentFiber(), wrapper, new object());
 
             // Act
-            registry.Remove(wrapper);
+            registry.Remove(wrapper.AsInstance());
 
             // Assert
-            Assert.That(Table(registry, "_wrapperIndex").Contains(wrapper), Is.False);
+            Assert.That(Table(registry, "_wrapperIndex").Contains(wrapper.AsInstance()), Is.False);
         }
 
         // GREEN_ON_BASE(characterization): the base already removes a wrapper-mounted fiber from the wrapper index when a different identity evicts it; no case read that table after it.
@@ -70,10 +70,10 @@ namespace Velvet.Tests
             RegisterWrapper(registry, new ComponentFiber(), wrapper, new object());
 
             // Act
-            registry.RemoveIfDifferentIdentity(wrapper, new object());
+            registry.RemoveIfDifferentIdentity(wrapper.AsInstance(), new object());
 
             // Assert
-            Assert.That(Table(registry, "_wrapperIndex").Contains(wrapper), Is.False);
+            Assert.That(Table(registry, "_wrapperIndex").Contains(wrapper.AsInstance()), Is.False);
         }
     }
 }

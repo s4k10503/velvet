@@ -46,8 +46,8 @@ namespace Velvet.Tests
         public void Given_TwoRangesHoldingOneRow_When_TheInnerIsRecordedFirst_Then_TheRowIsTheInnerPortals()
         {
             // Arrange — the inner range is entered into the table ahead of the outer one.
-            _reconciler.Context.PortalState[_inner] = new PortalSlotInfo(_target, SlotStart: 1, SlotLength: 2);
-            _reconciler.Context.PortalState[_outer] = new PortalSlotInfo(_target, SlotStart: 0, SlotLength: 3);
+            _reconciler.Context.PortalState[_inner.AsInstance()] = new PortalSlotInfo(_target.AsInstance(), SlotStart: 1, SlotLength: 2);
+            _reconciler.Context.PortalState[_outer.AsInstance()] = new PortalSlotInfo(_target.AsInstance(), SlotStart: 0, SlotLength: 3);
 
             // Act
             var holder = _reconciler.Context.PortalHoldingRow(_target[2], _target);
@@ -61,8 +61,8 @@ namespace Velvet.Tests
         {
             // Arrange — the outer range is entered first, so a lookup taking the first range holding the row
             // answers the outer portal. The navigator reads only the contexts attached to a panel.
-            _reconciler.Context.PortalState[_outer] = new PortalSlotInfo(_target, SlotStart: 0, SlotLength: 3);
-            _reconciler.Context.PortalState[_inner] = new PortalSlotInfo(_target, SlotStart: 1, SlotLength: 2);
+            _reconciler.Context.PortalState[_outer.AsInstance()] = new PortalSlotInfo(_target.AsInstance(), SlotStart: 0, SlotLength: 3);
+            _reconciler.Context.PortalState[_inner.AsInstance()] = new PortalSlotInfo(_target.AsInstance(), SlotStart: 1, SlotLength: 2);
             AttachedContexts().Add(_reconciler.Context);
 
             // Act

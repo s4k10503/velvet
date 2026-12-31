@@ -84,7 +84,7 @@ namespace Velvet
             {
                 fiber = fiber.Parent;
             }
-            return fiber?.MountPoint?.panel?.contextType == ContextType.Editor;
+            return fiber?.MountPoint.ElementOrNull()?.panel?.contextType == ContextType.Editor;
         }
     }
 }

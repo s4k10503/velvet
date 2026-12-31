@@ -1333,13 +1333,13 @@ namespace Velvet
                 // Resolved inside the effect factory: MountPoint is unset while rendering and assigned
                 // by commit time, and this passive effect runs after the commit has painted.
                 var host = fiber.MountPoint;
-                if (host == null)
+                if (host.IsNone)
                 {
                     return null;
                 }
 
                 var subscription = (fiber.Reconciler?.Context.FrameClock ?? PanelFrameClock.Instance).Subscribe(
-                    host,
+                    host.Element(),
                     ticker.Priority,
                     dt =>
                     {

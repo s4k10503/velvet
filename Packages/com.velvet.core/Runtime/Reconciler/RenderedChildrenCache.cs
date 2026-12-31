@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -10,10 +9,10 @@ namespace Velvet
     // first read it: a change made to its children while the cache is held, by a callback the pass runs, is not seen.
     internal sealed class RenderedChildrenCache
     {
-        private readonly Dictionary<VisualElement, List<VisualElement>> _of = new();
-        private readonly Dictionary<(VisualElement Container, VisualElement Child), (int Index, int Slot)> _positionOf = new();
-        private readonly Stack<List<VisualElement>> _spare = new();
-        private readonly List<VisualElement> _read = new();
+        private readonly Dictionary<HostInstance, List<HostInstance>> _of = new();
+        private readonly Dictionary<(HostInstance Container, HostInstance Child), (int Index, int Slot)> _positionOf = new();
+        private readonly Stack<List<HostInstance>> _spare = new();
+        private readonly List<HostInstance> _read = new();
 
         internal void Clear()
         {
@@ -27,32 +26,32 @@ namespace Velvet
         }
 
         // The children that hold a logical slot, in slot order.
-        internal List<VisualElement> Of(VisualElement container)
+        internal List<HostInstance> Of(HostInstance container)
         {
             if (_of.TryGetValue(container, out var rendered)) return rendered;
-            rendered = _spare.Count > 0 ? _spare.Pop() : new List<VisualElement>();
-            var count = ChildListWrites.ChildCount(container);
+            rendered = _spare.Count > 0 ? _spare.Pop() : new List<HostInstance>();
+            var count = ChildListWrites.ChildCount(container.Element());
             _read.Clear();
             ChildListWrites.PhysicalRange(container, 0, count, _read);
             for (var i = 0; i < _read.Count; i++)
             {
                 var child = _read[i];
                 _positionOf[(container, child)] = (i, rendered.Count);
-                if (!LogicalChildSlots.IsInvisible(child)) rendered.Add(child);
+                if (!LogicalChildSlots.IsInvisible(child.Element())) rendered.Add(child);
             }
             _of[container] = rendered;
             return rendered;
         }
 
         // container.IndexOf(child): -1 where container does not list the child.
-        internal int IndexIn(VisualElement container, VisualElement child)
+        internal int IndexIn(HostInstance container, HostInstance child)
         {
             Of(container);
             return _positionOf.TryGetValue((container, child), out var position) ? position.Index : -1;
         }
 
         // LogicalChildSlots.ToLogical(container, container.IndexOf(child)): 0 where container does not list the child.
-        internal int SlotIn(VisualElement container, VisualElement child)
+        internal int SlotIn(HostInstance container, HostInstance child)
         {
             Of(container);
             return _positionOf.TryGetValue((container, child), out var position) ? position.Slot : 0;

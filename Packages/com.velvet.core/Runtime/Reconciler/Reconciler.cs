@@ -322,14 +322,14 @@ namespace Velvet
         {
             if (catchingBoundary == null)
             {
-                ChildPass.Reconcile(parent, oldChildren, newChildren, frameBudgetMs, slotStart, slotLimit);
+                ChildPass.Reconcile(parent.AsInstance(), oldChildren, newChildren, frameBudgetMs, slotStart, slotLimit);
                 return null;
             }
             var completionsBefore = _ctx.PendingCompletions.Count;
             catchingBoundary.CatchesInTheWalk = true;
             try
             {
-                ChildPass.Reconcile(parent, oldChildren, newChildren, frameBudgetMs, slotStart, slotLimit);
+                ChildPass.Reconcile(parent.AsInstance(), oldChildren, newChildren, frameBudgetMs, slotStart, slotLimit);
                 return null;
             }
             catch (BoundaryCaughtSignal signal) when (ReferenceEquals(signal.Boundary, catchingBoundary))
@@ -612,7 +612,7 @@ namespace Velvet
         }
 
         // Drops this instance's parked diff, adding what it created and no live list holds to created.
-        internal void DiscardParkedDiff(HashSet<VisualElement> created)
+        internal void DiscardParkedDiff(HashSet<HostInstance> created)
         {
             if (_childReconciler == null) return;
             _childReconciler.CollectParkedCreations(created);
@@ -622,10 +622,10 @@ namespace Velvet
         }
 
         // Releases elements a discarded pass created, with the components mounted under them.
-        internal void ReleaseDiscardedCreations(HashSet<VisualElement> created)
+        internal void ReleaseDiscardedCreations(HashSet<HostInstance> created)
         {
             _ctx.ComponentRegistry.DisposeFibersUnder(created);
-            foreach (var element in created) ElementCleaner.ReturnRolledBackOrphan(element);
+            foreach (var element in created) ElementCleaner.ReturnRolledBackOrphan(element.ElementOrNull());
         }
 
         void IReconcilerBridge.CompleteParkedPassForController() => FiberWorkLoop.InterruptParkedPass(_ctx, urgent: true);
@@ -780,23 +780,23 @@ namespace Velvet
             // occupant is its structural WRAPPER, and a relocated one's its placeholder, through which a patch that
             // wraps or unwraps it carries the relocation over.
             var inner = NodePatcher.ResolveWrapped(row);
-            PatchWalk.PatchNode(NodePatcher.ResolveWrapped(SlotOccupantOf(row)), oldNode, newNode);
+            PatchWalk.PatchNode(NodePatcher.ResolveWrapped(SlotOccupantOf(row)).AsInstance(), oldNode, newNode);
             // A class change can wrap or unwrap the row during the patch; return its outermost element now.
             return NodePatcher.ResolveOuter(inner);
         }
 
         void IReconcilerBridge.RemoveRowForController(VisualElement container, VisualElement row)
-            => _ctx.HostCommit.RemoveListRow(container, row);
+            => _ctx.HostCommit.RemoveListRow(container.AsInstance(), row.AsInstance());
 
         void IReconcilerBridge.InsertRowAtSlotForController(VisualElement container, int slot, VisualElement row)
-            => _ctx.HostCommit.InsertListRow(container, slot, row);
+            => _ctx.HostCommit.InsertListRow(container.AsInstance(), slot, row.AsInstance());
 
         void IReconcilerBridge.ClearRowsForController(VisualElement container)
-            => _ctx.HostCommit.ClearListRows(container);
+            => _ctx.HostCommit.ClearListRows(container.AsInstance());
 
         // Ahead of a rewrite of the rows by index, as FiberZLayerCoordinator.NoteChildrenReconciled is ahead of a diff.
         void IReconcilerBridge.WriteForController(VisualElement element, System.Action write)
-            => _ctx.HostCommit.WriteAtCommit(element, write);
+            => _ctx.HostCommit.WriteAtCommit(element.AsInstance(), write);
 
         void IReconcilerBridge.BeginRowPlacementForController(VisualElement container)
             => FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, container);
@@ -804,13 +804,13 @@ namespace Velvet
         void IReconcilerBridge.EndRowPlacementForController(VisualElement container)
         {
             ItemMountPlace.Placements++;
-            _ctx.HostCommit.WriteAtCommit(container, () => NodePatcher.ApplyStructuralVariants(container));
+            _ctx.HostCommit.WriteAtCommit(container.AsInstance(), () => NodePatcher.ApplyStructuralVariants(container));
         }
 
         // ChildReconciler.PlaceStagedAheadOf, for the pass that is applying (TurnPlacements).
         internal void PlaceStagedAheadOf(PortalStaging staging, int end) => ChildPass.PlaceStagedAheadOf(staging, end);
 
-        internal void PlaceAtTheEndOf(VisualElement placeholder) => ChildPass.PlaceAtTheEndOf(placeholder);
+        internal void PlaceAtTheEndOf(VisualElement placeholder) => ChildPass.PlaceAtTheEndOf(placeholder.AsInstance());
 
         internal void PlaceRelocatedAheadOf(long place) => ChildPass.PlaceRelocatedAheadOf(place);
 
@@ -846,7 +846,7 @@ namespace Velvet
 
         void IReconcilerBridge.RefreshHasVariantsForController(VisualElement container)
         {
-            if (_ctx.SharedReconcileDepth == 0) FiberWave.RefreshHasVariants(_ctx, container);
+            if (_ctx.SharedReconcileDepth == 0) FiberWave.RefreshHasVariants(_ctx, container.AsInstance());
         }
 
         // What a detached item scope hands from Begin to Stamp and End: where in the host's append log the item fibers
@@ -866,7 +866,7 @@ namespace Velvet
         {
             if (detachedHost == null) return null;
             var stack = _ctx.ComponentContextStack;
-            var scope = new DetachedItemScope { Host = detachedHost, EnclosingPortal = _ctx.CurrentPortalPlaceholder };
+            var scope = new DetachedItemScope { Host = detachedHost, EnclosingPortal = _ctx.CurrentPortalPlaceholder.Element() };
             var resolved = outsidePass ? detachedHost.Resolve() : null;
             if (resolved != null)
             {
@@ -881,7 +881,7 @@ namespace Velvet
                     // Outside a pass no walk names the Portal the list sits in, which the rows the loop creates or
                     // patches are stamped with (ComponentRegistry.ReconcileExistingFiber); inside one the walk
                     // reconciling the list has.
-                    _ctx.CurrentPortalPlaceholder = enclosingPortal;
+                    _ctx.CurrentPortalPlaceholder = enclosingPortal.AsInstance();
                     // Outside a pass no walk has pushed the Providers that enclose the host, so their committed values
                     // go on over the capture's snapshot. Inside a pass, including a row's walk in a range rendered
                     // outside one, the walk around the list has pushed them and what the host put around the list,
@@ -951,7 +951,7 @@ namespace Velvet
                 }
             }
             scope.Spine.Unwind();
-            _ctx.CurrentPortalPlaceholder = scope.EnclosingPortal;
+            _ctx.CurrentPortalPlaceholder = scope.EnclosingPortal.AsInstance();
         }
 
         #endregion
@@ -964,7 +964,7 @@ namespace Velvet
 
         void IReconcilerHost.ReconcileChildren(VisualElement parent, VNode?[] oldChildren, VNode?[] newChildren, int slotStart)
             => ChildPass.Reconcile(
-                parent, FiberKeying.UnwrapLoneFragment(oldChildren), FiberKeying.UnwrapLoneFragment(newChildren),
+                parent.AsInstance(), FiberKeying.UnwrapLoneFragment(oldChildren), FiberKeying.UnwrapLoneFragment(newChildren),
                 slotStart: slotStart);
 
         void IReconcilerHost.NotifyContextValueChange(ContextProviderNode newProvider)

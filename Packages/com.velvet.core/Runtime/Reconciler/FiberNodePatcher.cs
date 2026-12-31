@@ -724,7 +724,7 @@ namespace Velvet
 
         // Whether the element was cleaned (and so maybe pooled and rented again) since the op was recorded: the cleanup
         // writes at once, so a staged write behind it would land on whatever the element is now.
-        internal bool CleanedSince(in PendingPatch patch) => _ctx.CleanedSince(patch.Element, patch.Serial);
+        internal bool CleanedSince(in PendingPatch patch) => _ctx.CleanedSince(patch.Element.AsInstance(), patch.Serial);
 
         internal ComponentFiber? WalkedComponent => _ctx.FiberStack.Current;
 
@@ -828,7 +828,7 @@ namespace Velvet
         // is composed from the tables the applied halves left, which the walk could not read while they were pending.
         internal void CommitStacking(in ReconcilerContext.QueuedSettle entry)
         {
-            if (_ctx.CleanedSince(entry.Real, entry.Serial))
+            if (_ctx.CleanedSince(entry.Real.AsInstance(), entry.Serial))
             {
                 return;
             }
@@ -870,7 +870,7 @@ namespace Velvet
                 if (wants) ClipPathLayoutBox.SyncClasses(element);
                 return;
             }
-            _ctx.HostCommit.WriteAtCommit(element, () => MotionLayoutIdDriver.BeforeReseat(element, _ctx));
+            _ctx.HostCommit.WriteAtCommit(element.AsInstance(), () => MotionLayoutIdDriver.BeforeReseat(element, _ctx));
             if (wants) _appliers.WrapLayoutIdCorrectionInPlace(element);
             else _appliers.UnwrapLayoutIdCorrectionInPlace(element);
         }
@@ -1603,7 +1603,7 @@ namespace Velvet
         // A Portal or a WorldSpace the pass under way mounted is patched where its children are staged.
         private bool PatchStaged(ref SelfPatch patch, VNode newNode, VNode?[]? oldChildren, VNode?[]? newChildren)
         {
-            if (!_ctx.PortalState.TryGetValue(patch.Element, out var range) || range.Target is not PortalStaging staging)
+            if (!_ctx.PortalState.TryGetValue(patch.Element.AsInstance(), out var range) || range.Target.Value is not PortalStaging staging)
             {
                 return false;
             }
@@ -1643,8 +1643,8 @@ namespace Velvet
                 describe = "an element the caller holds";
                 var container = GetChildContainer(held);
                 var heldRange = default(PortalSlotInfo);
-                if (!_ctx.PortalState.TryGetValue(placeholder, out heldRange)
-                    || ReferenceEquals(heldRange.Target, container))
+                if (!_ctx.PortalState.TryGetValue(placeholder.AsInstance(), out heldRange)
+                    || heldRange.Target == container.AsInstance())
                 {
                     return container;
                 }
@@ -1655,14 +1655,14 @@ namespace Velvet
             }
 
             describe = newNode.TargetId!;
-            if (_ctx.PortalState.TryGetValue(placeholder, out var recorded) && recorded.Target != null)
+            if (_ctx.PortalState.TryGetValue(placeholder.AsInstance(), out var recorded) && !recorded.Target.IsNone)
             {
                 var registered = PortalContainerOf(FiberPortalRegistry.Get(describe));
-                if (registered == null || ReferenceEquals(registered, recorded.Target))
+                if (registered == null || registered.AsInstance() == recorded.Target)
                 {
                     // Nothing to follow: an unregistered id names no element to move to, so the children
                     // keep being patched where they live rather than being stranded.
-                    return recorded.Target;
+                    return recorded.Target.Element();
                 }
                 // The id now names a different element. The children leave the old one and are created
                 // into the new one rather than being reparented into it, which is what createPortal does
@@ -1736,7 +1736,7 @@ namespace Velvet
             if (!ChildListWrites.IsRecording) _ctx.BindPortalTarget(resolvedTarget);
             else ChildListWrites.RecordWrite(() =>
             {
-                if (_ctx.PortalState.Stored.HasRangeOn(resolvedTarget)) _ctx.BindPortalTarget(resolvedTarget);
+                if (_ctx.PortalState.Stored.HasRangeOn(resolvedTarget.AsInstance())) _ctx.BindPortalTarget(resolvedTarget);
             });
             return resolvedTarget;
         }
@@ -1748,14 +1748,14 @@ namespace Velvet
         // diffs this Portal's first child against the container's own.
         private void RebaseRangeOnto(VisualElement placeholder, VisualElement resolvedTarget)
         {
-            if (_ctx.PortalState.TryGetValue(placeholder, out var released))
+            if (_ctx.PortalState.TryGetValue(placeholder.AsInstance(), out var released))
             {
-                _ctx.PortalState[placeholder] = released with
+                _ctx.PortalState[placeholder.AsInstance()] = released with
                 {
                     SlotStart = LogicalChildSlots.Count(resolvedTarget),
                     SlotLength = 0,
-                    First = null,
-                    Last = null,
+                    First = default,
+                    Last = default,
                 };
             }
         }
@@ -1781,7 +1781,7 @@ namespace Velvet
             {
                 if (f.DetachedMountContext != null) continue;
                 detached ??= new DetachedMountContext(
-                    DetachedHost.OfPlaceholder(placeholder, declaringFiber), row: null, descendantNodes,
+                    DetachedHost.OfPlaceholder(placeholder.AsInstance(), declaringFiber), row: null, descendantNodes,
                     _ctx.ComponentContextStack, declaringFiber);
                 f.DetachedMountContext = detached;
             }
@@ -1841,8 +1841,8 @@ namespace Velvet
             string describe)
         {
             var placeholder = patch.Element;
-            _ctx.HostCommit.CatchUpBeforePatch(placeholder, target);
-            if (!_ctx.PortalState.TryGetValue(placeholder, out var prevState))
+            _ctx.HostCommit.CatchUpBeforePatch(placeholder.AsInstance(), target.AsInstance());
+            if (!_ctx.PortalState.TryGetValue(placeholder.AsInstance(), out var prevState))
             {
                 // PortalState missing means CreateElement never recorded this Portal's slot range
                 // (mounting was skipped or state was cleared mid-patch). Appending blindly would
@@ -1866,11 +1866,11 @@ namespace Velvet
         internal void MountPortalChildren(VisualElement placeholder, VisualElement staging, VNode?[] children)
         {
             var enclosingPortal = _ctx.CurrentPortalPlaceholder;
-            _ctx.CurrentPortalPlaceholder = placeholder;
+            _ctx.CurrentPortalPlaceholder = placeholder.AsInstance();
             var around = _ctx.Pass.EnterPortal(placeholder);
-            var enclosingChildScope = _ctx.EnterPortalChildKeyScope(placeholder);
+            var enclosingChildScope = _ctx.EnterPortalChildKeyScope(placeholder.AsInstance());
             var declaringFiber = CaptureDeclaringChildFibers(out var appendedFrom);
-            var detachedHost = DetachedHost.OfPlaceholder(placeholder, declaringFiber);
+            var detachedHost = DetachedHost.OfPlaceholder(placeholder.AsInstance(), declaringFiber);
             detachedHost.Capture(_ctx, children);
             var enclosingFrame = _ctx.ComponentContextStack.EnterFrame(detachedHost);
             // A layoutId Motion around the Portal is no ancestor of the children on their target.
@@ -1889,10 +1889,10 @@ namespace Velvet
                 _ctx.ExitPortalChildKeyScope(enclosingChildScope);
                 _ctx.CurrentPortalPlaceholder = enclosingPortal;
                 _ctx.Pass.Around = around;
-                if (_ctx.PortalState.ContainsKey(placeholder))
+                if (_ctx.PortalState.ContainsKey(placeholder.AsInstance()))
                 {
-                    _ctx.PortalState[placeholder] = _ctx.PortalState[placeholder] with { SlotLength = LogicalChildSlots.Count(staging) };
-                    _ctx.PortalState.Anchor(placeholder);
+                    _ctx.PortalState[placeholder.AsInstance()] = _ctx.PortalState[placeholder.AsInstance()] with { SlotLength = LogicalChildSlots.Count(staging) };
+                    _ctx.PortalState.Anchor(placeholder.AsInstance());
                 }
             }
         }
@@ -1906,17 +1906,17 @@ namespace Velvet
             var target = patch.Container!;
             // The rows this patch is about to add, remove and replace are not read as the range until it records
             // them again, since a row put ahead of the first one would otherwise move the start under the patch.
-            _ctx.PortalState.Unanchor(patch.Element);
+            _ctx.PortalState.Unanchor(patch.Element.AsInstance());
             // LOGICAL counts on both sides of the reconcile, matching the basis SlotStart and SlotLength are
             // stored in. Measuring this physically let an invisible child arriving on the target — a portal
             // child gaining a filter, or a negative z — inflate the recorded length by one, which then
             // shifted every downstream portal's SlotStart and made the cleanup walk over-remove.
-            patch.Portal.BeforeTailCount = LogicalChildSlots.Count(target) - _ctx.PortalState.Stored.GrowthOn(target);
+            patch.Portal.BeforeTailCount = LogicalChildSlots.Count(target) - _ctx.PortalState.Stored.GrowthOn(target.AsInstance());
             // What a component of this range moves the starts behind it by while the patch is open is left out of the
             // shift the close makes, which would move them twice. The target's tenancy counts those moves too, and
             // also the ones another range's change on the target makes (FiberCommitWork.ShiftTenantsAfterPortalRange),
             // which are no part of this range's change.
-            _ctx.PortalState.Stored.OpenShiftedBehind(patch.Element);
+            _ctx.PortalState.Stored.OpenShiftedBehind(patch.Element.AsInstance());
             // Every patch stamps DetachedMountContext on the top-level children it creates, as
             // MountPortalChildren stamps a mount's: a Portal or a world-space panel can mount
             // with ZERO top-level children (e.g. `V.Portal(id, children: isOpen ? real : Array.Empty<VNode>())`) and
@@ -1939,7 +1939,7 @@ namespace Velvet
             try
             {
                 RecordPatchedPortalRange(placeholder, target, portal.PrevState, portal.BeforeTailCount,
-                    _ctx.PortalState.Stored.CloseShiftedBehind(placeholder));
+                    _ctx.PortalState.Stored.CloseShiftedBehind(placeholder.AsInstance()));
                 if (mounted && portal.DeclaringFiber != null)
                 {
                     StampNewTopLevelChildren(
@@ -1961,7 +1961,7 @@ namespace Velvet
             // children has to reach that growth for the count to hold: a Portal patched inside it records the change
             // in its own rows, and a range that leaves inside it takes its rows off (PortalRangeTable.Remove).
             // Subtracting it from the new net total isolates this Portal's new slot length.
-            var grown = _ctx.PortalState.Stored.GrowthOn(target);
+            var grown = _ctx.PortalState.Stored.GrowthOn(target.AsInstance());
             var newSlotLength = LogicalChildSlots.Count(target) - grown - (beforeTailCount - prevState.SlotLength);
             var delta = newSlotLength - prevState.SlotLength;
             // The RESOLVED target is written back: a portal that mounted before its id registered
@@ -1969,12 +1969,12 @@ namespace Velvet
             // grouping, the eventual cleanup, and the has-variant portal-target sweep all see where
             // the children actually live. For an already-recorded portal this rewrites the same
             // reference.
-            _ctx.PortalState[placeholder] = prevState with { Target = target, SlotLength = newSlotLength };
-            _ctx.PortalState.Anchor(placeholder);
-            _ctx.PortalState.Stored.AddGrowth(target, delta);
+            _ctx.PortalState[placeholder.AsInstance()] = prevState with { Target = target.AsInstance(), SlotLength = newSlotLength };
+            _ctx.PortalState.Anchor(placeholder.AsInstance());
+            _ctx.PortalState.Stored.AddGrowth(target.AsInstance(), delta);
 
-            _ctx.HostCommit.ShiftBehindPortalRange(target, placeholder, prevState, delta - shiftedBehind);
-            FiberCommitWork.RebaseOwnRows(_ctx, target);
+            _ctx.HostCommit.ShiftBehindPortalRange(target.AsInstance(), placeholder.AsInstance(), prevState, delta - shiftedBehind);
+            FiberCommitWork.RebaseOwnRows(_ctx, target.AsInstance());
         }
 
         #endregion
@@ -3863,9 +3863,9 @@ namespace Velvet
                 {
                     // The resolved target recorded at mount covers every portal flavor; null only for
                     // the never-mounted missing-registry path.
-                    if (info.Target != null)
+                    if (!info.Target.IsNone)
                     {
-                        ReevaluateHasOnAncestorChain(info.Target);
+                        ReevaluateHasOnAncestorChain(info.Target.Element());
                     }
                 }
             }
@@ -4267,8 +4267,8 @@ namespace Velvet
         // the whole list. Runs at the same hook as gap/divide (after children reconcile). Stateless and
         // idempotent. A context reads only the rules it registered, so over a container other contexts place rows
         // into (SharedRowContainers) it re-derives theirs with their own.
-        private readonly List<VisualElement?> _structuralRows = new();
-        private readonly List<VisualElement?> _expandedRows = new();
+        private readonly List<HostInstance> _structuralRows = new();
+        private readonly List<HostInstance> _expandedRows = new();
 
         internal void ApplyStructuralVariants(VisualElement container)
         {
@@ -4315,7 +4315,7 @@ namespace Velvet
             // true return below empty it once read, and a false return goes on into ApplyStructuralVariantsOf, which
             // empties it first.
             _structuralRows.Clear();
-            ChildListWrites.Rows(anchor, 0, int.MaxValue, _structuralRows);
+            ChildListWrites.Rows(anchor.AsInstance(), 0, int.MaxValue, _structuralRows);
             if (place.Placement != ItemMountPlace.Placements || place.Offset < 0 || _structuralRows.Count != place.Count)
             {
                 return false;
@@ -4328,14 +4328,14 @@ namespace Velvet
         }
 
         private static void ApplyStructuralVariantsOf(ReconcilerContext ctx, VisualElement container,
-            List<VisualElement?> slotOccupants, List<VisualElement?> expanded)
+            List<HostInstance> slotOccupants, List<HostInstance> expanded)
         {
             if (ctx.StructuralVariants.Count == 0)
             {
                 return;
             }
             slotOccupants.Clear();
-            ChildListWrites.Rows(container, 0, int.MaxValue, slotOccupants);
+            ChildListWrites.Rows(container.AsInstance(), 0, int.MaxValue, slotOccupants);
             var rows = ExpandItemMountContainers(slotOccupants, expanded);
             var count = rows.Count;
             var ruled = RuledRows(ctx, rows, 0);
@@ -4351,14 +4351,14 @@ namespace Velvet
         // invisible ones sit. The ruled ones are collected before any payload is written: a payload can add an
         // invisible sibling (a filter bounds spacer). rows[0] stands at offset among its list's rows.
         private static List<(VisualElement Element, int Index, List<(StyleStructuralKind Kind, int N, string[] Payloads,
-            int[] Declarations, long Priority)> Rules)>? RuledRows(ReconcilerContext ctx, List<VisualElement?> rows,
+            int[] Declarations, long Priority)> Rules)>? RuledRows(ReconcilerContext ctx, List<HostInstance> rows,
             int offset)
         {
             List<(VisualElement Element, int Index, List<(StyleStructuralKind Kind, int N, string[] Payloads,
                 int[] Declarations, long Priority)> Rules)>? ruled = null;
             for (var slot = 0; slot < rows.Count; slot++)
             {
-                var slotOccupant = rows[slot]!;
+                var slotOccupant = rows[slot].Element();
                 // A z-managed child's slot holds its PLACEHOLDER, not the element the rules were registered
                 // against (ApplyStructuralVariantConfig keys by the real element / its own wrapper) — resolve
                 // through the z-registry first, then the ordinary wrapper unwrap (the slot may ALSO hold a
@@ -4390,8 +4390,8 @@ namespace Velvet
         // A V.VirtualList row the renderer returned as a component or a Provider stands in an anchor, and CSS sees the
         // elements it renders among the list's other rows, so each anchor's own rows take its place, which the anchor
         // keeps for its own pass (ApplyStructuralVariantsInPlace).
-        private static List<VisualElement?> ExpandItemMountContainers(List<VisualElement?> rows,
-            List<VisualElement?> expanded)
+        private static List<HostInstance> ExpandItemMountContainers(List<HostInstance> rows,
+            List<HostInstance> expanded)
         {
             if (!HoldsItemMountContainer(rows))
             {
@@ -4399,7 +4399,7 @@ namespace Velvet
             }
             foreach (var row in rows)
             {
-                if (row!.userData is ItemMountPlace place)
+                if (row.Element().userData is ItemMountPlace place)
                 {
                     place.Offset = expanded.Count;
                     ChildListWrites.Rows(row, 0, int.MaxValue, expanded);
@@ -4412,7 +4412,7 @@ namespace Velvet
             }
             foreach (var row in rows)
             {
-                if (row!.userData is ItemMountPlace place)
+                if (row.Element().userData is ItemMountPlace place)
                 {
                     place.Total = expanded.Count;
                     place.Placement = ItemMountPlace.Placements;
@@ -4421,11 +4421,11 @@ namespace Velvet
             return expanded;
         }
 
-        private static bool HoldsItemMountContainer(List<VisualElement?> rows)
+        private static bool HoldsItemMountContainer(List<HostInstance> rows)
         {
             foreach (var row in rows)
             {
-                if (row!.userData is ItemMountPlace)
+                if (row.Element().userData is ItemMountPlace)
                 {
                     return true;
                 }

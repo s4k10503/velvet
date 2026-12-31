@@ -65,9 +65,9 @@ namespace Velvet
             }
             foreach (var slot in ctx.PortalState.Values)
             {
-                if (slot.Target != null)
+                if (!slot.Target.IsNone)
                 {
-                    NoteReconciledInto(ctx, slot.Target);
+                    NoteReconciledInto(ctx, slot.Target.Element());
                 }
             }
             if (ctx.SharedReconcileDepth > 0)
