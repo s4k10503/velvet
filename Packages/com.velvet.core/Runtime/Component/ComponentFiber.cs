@@ -390,6 +390,10 @@ namespace Velvet
 
         private bool _activityHidden;
 
+        // FiberWorkLoop.TransitionUpdates as the commit that hid this V.Activity ended, until the hidden render behind that
+        // commit is kept (HiddenTierPass).
+        internal int TransitionsAtTheHide { get; set; }
+
         // Set while a hidden V.Activity keeps this fiber's passive effects cleaned up (FiberEffects.DisconnectPassiveEffects),
         // which a Suspense hiding it does not.
         internal bool PassiveEffectsHidden

@@ -2556,6 +2556,13 @@ namespace Velvet
         // What a wave given up has gone on past, each a read whose settling can take its updates further.
         internal readonly List<(ComponentFiber Reader, IFiberAsyncResource Read)> WaveSuspends = new();
 
+        internal List<IFiberAsyncResource> ReadsStoppedAt()
+        {
+            var reads = WaveSuspends.ConvertAll(static suspend => suspend.Read);
+            if (reads.Count == 0 && SuspendingRead != null) reads.Add(SuspendingRead);
+            return reads;
+        }
+
         // React renders from the root again where a read settles that the render in progress suspended on.
         internal bool ParkedPassCanGoFurther
             => PassSuspended && SuspendDiscardsWave

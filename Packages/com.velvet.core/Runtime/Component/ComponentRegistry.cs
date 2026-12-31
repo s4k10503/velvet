@@ -285,7 +285,7 @@ namespace Velvet
         // React bails a component whose only pending lanes the render does not include.
         private static bool WaitsForATransition(ComponentFiber fiber)
             => fiber.RenderCount > 0 && fiber.LaneQueue.Count > 0
-                && !FiberLane.Renders(FiberWorkLoop.RenderLane, fiber.LaneQueue.Min)
+                && (FiberWorkLoop.IsLeftBehind(fiber) || !FiberLane.Renders(FiberWorkLoop.RenderLane, fiber.LaneQueue.Min))
                 && !JoinsTheHiddenLanes(fiber);
 
         private static bool JoinsTheHiddenLanes(ComponentFiber fiber)

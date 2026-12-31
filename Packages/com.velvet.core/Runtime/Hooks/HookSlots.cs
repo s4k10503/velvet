@@ -17,6 +17,10 @@ namespace Velvet
         // Applies what the render staged; reached at the commit, once per slot.
         public abstract void Commit();
 
+        // React Router registers in a passive effect: the one a V.Activity takes down where it hides the component and
+        // makes again at the show.
+        public abstract HookEffectSlot Registering { get; }
+
         public abstract void Dispose();
     }
 

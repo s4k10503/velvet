@@ -764,6 +764,7 @@ namespace Velvet
             };
             fiber.BlockerSlots.Add(new RouteBlockerSlot
             {
+                Fiber = fiber,
                 State = state,
                 NextDeps = deps,
                 NextRouter = router,

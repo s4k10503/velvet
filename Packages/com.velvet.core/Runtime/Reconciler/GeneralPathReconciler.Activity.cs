@@ -72,8 +72,12 @@ namespace Velvet
                 {
                     foreach (var fiber in HiddenActivities.AtOrBelow(activity)) AddOffscreenChange(commit, fiber, hidden: true);
                 }
-                var rendersItself = !reached.ReusedAsIs;
-                AtTheKeptCommit(() => LeaveToTheHiddenTier(activity, rendersItself));
+                var (rendersItself, justHid) = (!reached.ReusedAsIs, !wasHidden);
+                AtTheKeptCommit(() =>
+                {
+                    if (justHid) activity.TransitionsAtTheHide = FiberWorkLoop.TransitionUpdates;
+                    LeaveToTheHiddenTier(activity, rendersItself);
+                });
             }
             HideActivityRows(walk, from, commit.NewElements.Count);
         }
@@ -135,8 +139,8 @@ namespace Velvet
 
         private void WaitFor(ComponentFiber activity, List<IFiberAsyncResource> reads)
         {
-            foreach (var read in reads) _ctx.HeldUpdates.WaitForHidden(read);
-            _ctx.HeldUpdates.HoldHidden(activity, FiberUpdatePriority.Normal);
+            foreach (var read in reads) _ctx.HeldUpdates.WaitForHidden(activity, read);
+            _ctx.HeldUpdates.HoldHidden(activity, activity, FiberUpdatePriority.Normal);
         }
 
         private bool SuspendsInTheHiddenTier(InlineWalk walk, in ReachedActivity reached, List<IFiberAsyncResource> reads)

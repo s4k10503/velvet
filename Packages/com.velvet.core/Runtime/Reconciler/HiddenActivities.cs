@@ -18,6 +18,17 @@ namespace Velvet
             return null;
         }
 
+        // Of those below within, or of all of them where within is null.
+        internal static ComponentFiber? OutermostHiding(ComponentFiber fiber, ComponentFiber? within)
+        {
+            ComponentFiber? outermost = null;
+            for (var at = InnermostHiding(fiber); at != null && !ReferenceEquals(at, within); at = InnermostHiding(at.Parent))
+            {
+                outermost = at;
+            }
+            return outermost;
+        }
+
         // Parents first, as React's passive disconnect of a hidden tree runs.
         internal static List<ComponentFiber> AtOrBelow(ComponentFiber activity)
         {

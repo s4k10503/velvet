@@ -15,6 +15,7 @@ namespace Velvet
         private readonly Action<List<ComponentFiber>> _render;
         private List<ComponentFiber> _queued = new();
         private bool _registered;
+        private bool _putOff;
 
         internal HiddenTierQueue(IHostScheduler host, VisualElement? anchor, Func<bool> otherTiersHoldWork,
             Action<List<ComponentFiber>> render)
@@ -34,11 +35,19 @@ namespace Velvet
         // For a fiber a render that shows it took up, and one that unmounted.
         internal void Remove(ComponentFiber fiber) => _queued.Remove(fiber);
 
+        // At the end of a callback of another tier. A pass put off is behind that callback in the host's next pass too, where
+        // each frame brings the other tier an update, so it renders here instead.
+        internal void DrainIfPutOff()
+        {
+            if (_putOff) Drain();
+        }
+
         // Returns whether it rendered anything.
         internal bool Drain()
         {
             if (_queued.Count == 0) return false;
-            if (_otherTiersHoldWork())
+            _putOff = _otherTiersHoldWork();
+            if (_putOff)
             {
                 Register();
                 return false;

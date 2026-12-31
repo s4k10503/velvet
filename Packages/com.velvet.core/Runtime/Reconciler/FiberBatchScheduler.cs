@@ -195,15 +195,22 @@ namespace Velvet
         private HiddenTierQueue? _hidden;
 
         // While the hidden tier's renders run.
-        internal bool RendersHiddenTier { get; private set; }
+        internal bool RendersHiddenTier { get; set; }
 
-        // Until the wave they render into has ended too.
-        internal bool DrainsHiddenTier { get; private set; }
+        private bool _drainsHiddenTier;
+
+        // The one a time slice left partway.
+        internal HiddenTierPass? ParkedHiddenPass { get; set; }
+
+        // Until the hidden tier has rendered. The pass that replaces one an update threw away is not sliced: a frame runs one
+        // slice, so an update in each frame would throw away every pass of more.
+        internal bool HiddenPassWasInterrupted { get; set; }
 
         internal void ScheduleHidden(ComponentFiber fiber) => _hidden?.Enqueue(fiber);
 
         private bool OtherTiersHoldWork()
-            => _draining || _immediateOrder.Count > 0 || _delayedOrder.Count > 0 || HasParkedTransition();
+            => _draining || _immediateOrder.Count > 0 || _delayedOrder.Count > 0 || HasParkedTransition()
+                || ParkedHiddenPass != null;
 
         private void RenderHidden(List<ComponentFiber> due)
         {
@@ -231,14 +238,14 @@ namespace Velvet
                 else FiberWorkLoop.ScheduleAgain(fiber);
             }
             _immediateWorkArrivedMidDrain = false;
-            DrainsHiddenTier = true;
+            _drainsHiddenTier = true;
             try
             {
                 Drain(hidden, null, immediateTier: false);
             }
             finally
             {
-                DrainsHiddenTier = false;
+                _drainsHiddenTier = false;
             }
             if (_immediateWorkArrivedMidDrain && _immediateOrder.Count > 0) DrainImmediateWork();
         }
@@ -338,6 +345,7 @@ namespace Velvet
             try
             {
                 DrainImmediate();
+                _hidden?.DrainIfPutOff();
             }
             finally
             {
@@ -609,6 +617,7 @@ namespace Velvet
             {
                 admission.Spent = true;
                 DrainDelayedTier(admission);
+                _hidden?.DrainIfPutOff();
             }
             finally
             {
@@ -806,6 +815,7 @@ namespace Velvet
         {
             DrainDelayedTier(null);
             _hidden?.Drain();
+            if (!FiberExecutionContext.IsSet) ParkedHiddenPass?.GoOn();
         }
 
         private void ReadmitEntries(DelayedAdmission spent)
@@ -956,8 +966,8 @@ namespace Velvet
                 AddInTreeOrder(order, _drainBuffer);
                 order.Clear();
                 set?.Clear();
-                RendersHiddenTier = DrainsHiddenTier;
-                for (var i = 0; i < _drainBuffer.Count; i++)
+                if (_drainsHiddenTier) new HiddenTierPass(this, _drainBuffer.ToArray()).Run();
+                for (var i = 0; !_drainsHiddenTier && i < _drainBuffer.Count; i++)
                 {
                     // A fiber whose ancestor flushed earlier in this same pass may have been subsumed by that
                     // ancestor's inline re-expansion (SubsumeFiberIntoThisPass), which
@@ -989,12 +999,10 @@ namespace Velvet
                     _settleRenders.Remove(fiber);
                     FiberWorkLoop.FlushStateWork(fiber);
                 }
-                RendersHiddenTier = false;
                 _drainBuffer.Clear();
             }
             catch
             {
-                RendersHiddenTier = false;
                 RequeueDirtyEntries();
                 throw;
             }
