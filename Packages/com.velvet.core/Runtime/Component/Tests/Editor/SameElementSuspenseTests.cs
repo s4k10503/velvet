@@ -136,18 +136,16 @@ namespace Velvet.Tests
             return V.Provider(s_context, value == 0 ? "wait" : "go", new[] { child });
         }
 
-        [Component(Compiler = false, Memoize = true)]
-        private static VNode ContextLabel() => V.Label(name: "context", text: Hooks.UseContext(s_context));
-
-        // The banner moves the second Provider, which is then paired with the old one by its place among the Providers.
+        // The banner moves the Provider, which is then paired with the old one by its place among the Providers.
         [Component(Compiler = false)]
-        private static VNode ProviderBesideHost()
+        private static VNode TwoSuspensesHost()
         {
             var value = HostState();
-            var child = Hooks.UseMemo(() => s_build(), Array.Empty<object>());
-            var beside = V.Provider(s_context, value == 0 ? "initial" : "updated",
-                new VNode[] { V.Component(ContextLabel, key: "context") });
-            return V.Div("box", value == 0 ? new[] { child, beside } : new[] { child, V.Label(name: "banner"), beside });
+            var first = Hooks.UseMemo(() => s_build(), Array.Empty<object>());
+            var second = Hooks.UseMemo(() => V.Suspense(V.Label(), new VNode[] { V.Component(WaitsFromItsMount) }, key: "second"),
+                Array.Empty<object>());
+            var between = V.Provider(s_context, "between", new VNode[] { V.Label() });
+            return V.Div("box", value == 0 ? new[] { first, between, second } : new[] { first, V.Label(), between, second });
         }
 
         private static VNode SuspenseOver(params VNode[] children) => V.Suspense(V.Label(name: "fallback"), children);
@@ -275,23 +273,22 @@ namespace Velvet.Tests
             Assert.That(_root.Q<Label>("fallback"), Is.Not.Null);
         }
 
-        // GREEN_ON_BASE(characterization): the base counts the hidden Providers as it takes the attempt back.
-        // KeepShowingTheFallback without the count reddens it.
         [Test]
-        public void Given_AProviderHiddenWithTheChildren_When_TheParentHandsTheSameSuspenseAndMovesAProviderBesideIt_Then_ItsConsumerRenders()
+        public void Given_AProviderHiddenWithTheChildren_When_AProviderOfTheSameValueMovesBesideTheSameSuspense_Then_TheSuspenseBehindItIsLeftAlone()
         {
             // Arrange
-            using var mounted = MountedWith(ProviderBesideHost,
-                () => SuspenseOver(V.Provider(s_context, "updated", new VNode[] { V.Component(Reader) })));
+            using var mounted = MountedWith(TwoSuspensesHost,
+                () => SuspenseOver(V.Provider(s_context, "hidden", new VNode[] { V.Component(Reader) })));
             s_setOwn.Invoke(1);
             Settle(mounted);
+            s_log.Clear();
 
             // Act
             s_setHost.Invoke(1);
             Settle(mounted);
 
             // Assert
-            Assert.That(_root.Q<Label>("context")?.text, Is.EqualTo("updated"));
+            Assert.That(s_log, Is.EqualTo(new[] { "Host=1" }));
         }
 
         // GREEN_ON_BASE(characterization): the base tries the children in each walk. LeavesThePrimaryWaiting without its
