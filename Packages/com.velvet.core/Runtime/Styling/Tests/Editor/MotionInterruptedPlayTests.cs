@@ -2954,7 +2954,7 @@ namespace Velvet.Tests
         // The child, ms into an exit from a pose of rest to one that names gone and its opacity.
         private VisualElement Leaving(TransitionType type, string rest, string gone, long ms)
         {
-            AttachSheet(".app-wide { width: 80px; min-height: 30px; }");
+            AttachSheet(".app-wide { width: 80px; min-height: 30px; background-color: #ff0000; }");
             (s_staggerSec, s_poses) = (0f, Poses("", "opacity-100 " + rest, "opacity-0 " + gone, Exit(type)));
             MountAtRest(Toggler);
             var element = Second;
@@ -2975,6 +2975,7 @@ namespace Velvet.Tests
                 "scale y" => style.scale.value.y.ToString("0.##"),
                 "padding" => style.paddingRight + " " + style.paddingTop,
                 "minimum" => style.minHeight.value.ToString("0.#"),
+                "picking" => element.pickingMode.ToString(),
                 "blur" => string.Join(",", style.filter.Select(function => function.type.ToString())),
                 _ => throw new ArgumentOutOfRangeException(value),
             };
@@ -2985,7 +2986,9 @@ namespace Velvet.Tests
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
             [Values("w-[80px]||width|80", "w-20||width|80", "app-wide||width|80", "bg-[#ff0000]||colour|FF0000FF",
                 "absolute||position|Absolute", "translate-x-[40px]|translate-y-[40px]|x|40", "scale-50|scale-x-0|scale y|0.5",
-                "p-4|pl-0|padding|16 16", "p-[16px]|pl-0|padding|16 16", "blur-sm||blur|Blur")] string omitted)
+                "p-4|pl-0|padding|16 16", "p-[16px]|pl-0|padding|16 16", "blur-sm||blur|Blur",
+                "app-wide|w-0|minimum|30", "app-wide|w-0|colour|FF0000FF", "app-wide|bg-[#0000ff]|width|80",
+                "!p-4|pl-0|padding|16 16", "pointer-events-none|ring-2|picking|Ignore")] string omitted)
         {
             // Arrange
             var parts = omitted.Split('|');
@@ -3012,6 +3015,40 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(element.resolvedStyle.width, Is.LessThan(20f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the whole resting pose off. Have StyleTransitionHold.Moved.Outranking
+        // answer exit as it is and the rows of !p-4 redden: the important padding stands over the exit's.
+        [Test]
+        public void Given_ARestingPoseWithSeveralValuesOfAClass_When_TheExitNamesOne_Then_ThatOneLeaves(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("app-wide|w-0|width", "app-wide|bg-white|green", "!p-4|pl-0|left")] string named)
+        {
+            // Arrange
+            var parts = named.Split('|');
+
+            // Act
+            var element = Leaving(type, parts[0], parts[1], 500);
+
+            // Assert — the part of its way it has left.
+            Assert.That(element.panel == null ? float.NaN : parts[2] switch
+            {
+                "width" => element.resolvedStyle.width / 80f,
+                "green" => 1f - element.resolvedStyle.backgroundColor.g,
+                _ => element.resolvedStyle.paddingLeft / 16f,
+            }, Is.LessThan(0.75f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the whole resting pose off. As above, and
+        // this reddens: the resting token goes on outranking the exit's.
+        [Test]
+        public void Given_ARestingPoseWithAnImportantGateToken_When_TheExitNamesItsFamily_Then_TheExitsApplies()
+        {
+            // Act
+            var element = Leaving(TransitionType.Tween, "!pointer-events-none", "pointer-events-auto", 500);
+
+            // Assert
+            Assert.That(Shown(element, "picking"), Is.EqualTo("Position"));
         }
 
         // As in motion.dev, where an exit that animates nothing is over as it starts.

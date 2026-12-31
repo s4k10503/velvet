@@ -219,9 +219,32 @@ namespace Velvet
 
             // The classes of resting an exit to exit swaps out: those it names a value of, as motion.dev leaves the values
             // an exit omits at the ones its `animate` gives. exit: each class inline where one it narrows is
-            // (StyleSpacingPrecedence.InlineNarrowerPose).
+            // (StyleSpacingPrecedence.InlineNarrowerPose), and spelled by Outranking.
             internal static string[] GivingWay(VisualElement? element, string[] resting, string[] exit)
                 => System.Array.FindAll(resting, cls => System.Array.IndexOf(exit, cls) >= 0 || GivesWay(element, cls, exit));
+
+            // exit, each class spelled so that what it writes shows over the classes of resting beside it: important where
+            // one of those is, and inline over an application's, which can write more than the exit names.
+            internal static string[] Outranking(VisualElement? element, string[] resting, string[] exit)
+            {
+                var important = System.Array.Exists(resting, IsImportant);
+                var sheets = System.Array.FindAll(resting, IsKnownToSheetsAlone);
+                if (!important && sheets.Length == 0) return exit;
+                return System.Array.ConvertAll(exit, cls =>
+                {
+                    if (IsKnownToSheetsAlone(cls)) return cls;
+                    var written = By(element, cls);
+                    var spelled = System.Array.Exists(sheets, own => !written.Shared(By(element, own)).IsEmpty)
+                        ? MotionPropertyClassParser.InlineSpelling(cls) ?? cls : cls;
+                    return important && !IsImportant(spelled) ? "!" + spelled : spelled;
+                });
+            }
+
+            private static bool IsImportant(string cls)
+            {
+                StyleArbitraryValueResolver.StripImportant(cls, out var important);
+                return important;
+            }
 
             private static bool GivesWay(VisualElement? element, string cls, string[] exit)
             {
@@ -233,14 +256,14 @@ namespace Velvet
                     var over = Payload(named);
                     var other = By(element, over);
                     var shared = other.Shared(own);
-                    if (own.MeetsBeyondLonghands(other) || SharesPaint(own, token, other, over)
+                    if (own.MeetsBeyondLonghands(other) || SharesPaint(token, over)
                         || (!shared.IsEmpty && !Narrows(over, token)))
                     {
                         return true;
                     }
                     taken = taken.Union(Except(shared, own.BothAxesOverOneOf(other)));
                 }
-                return !taken.IsEmpty && taken == own._longhands;
+                return !taken.IsEmpty && taken == own._longhands && !own._anything && !own.Filter;
             }
 
             private bool MeetsBeyondLonghands(Moved other)
@@ -255,10 +278,10 @@ namespace Velvet
                 return both;
             }
 
-            private static bool SharesPaint(Moved own, string token, Moved other, string over)
+            // Of the gate tokens, those of a paint layer alone: of the others a class pass reads the exit's over a resting one.
+            private static bool SharesPaint(string token, string over)
             {
                 var (layers, drawn) = (FiberPaintLeases.Named(new[] { token }), FiberPaintLeases.Named(new[] { over }));
-                if (layers == 0 && drawn == 0) return own._paint && other._paint;
                 var (axis, across) = (SkewAxis(token), SkewAxis(over));
                 return (layers & drawn) != 0 && (axis == null || across == null || axis == across);
             }
@@ -271,9 +294,11 @@ namespace Velvet
 
             // Whether over, beside token on one element, is the one shown where the two meet.
             private static bool Narrows(string over, string token)
-                => !IsKnownToSheetsAlone(over) && !IsKnownToSheetsAlone(token)
-                    && StyleRuleOrder.CompareUtilities(over, token) > 0
-                    && (FiberNodePatcher.IsInlineResolved(over) || !FiberNodePatcher.IsInlineResolved(token));
+                => !IsKnownToSheetsAlone(over)
+                    && (IsKnownToSheetsAlone(token)
+                        ? FiberNodePatcher.IsInlineResolved(over)
+                        : StyleRuleOrder.CompareUtilities(over, token) > 0
+                            && (FiberNodePatcher.IsInlineResolved(over) || !FiberNodePatcher.IsInlineResolved(token)));
 
             private static char? SkewAxis(string token)
             {

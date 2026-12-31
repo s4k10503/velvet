@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine.UIElements;
 
 namespace Velvet
@@ -121,6 +122,38 @@ namespace Velvet
 
             return TryParsePaletteColor(core, out style)
                 || TryParsePresetLength(core, out style);
+        }
+
+        // The bracket or `/100` spelling of a stylesheet class, for the same value; null where it has none.
+        internal static string InlineSpelling(string className)
+        {
+            var core = StyleArbitraryValueResolver.StripImportant(className, out var important);
+            var spelled = InlineCore(core);
+            return important && spelled != null ? "!" + spelled : spelled;
+        }
+
+        private static string InlineCore(string core)
+        {
+            if (StyleArbitraryValueResolver.IsInlineResolved(core)) return core;
+            if (StyleArbitraryValueResolver.TryReadStylesheetClass(core, out _, out var form)) return form;
+            if (TryParse(core, out var style)) return IsColor(style.Property) ? core + "/100" : Bracketed(core, style);
+            if (!MotionSpringClassParser.TryParseAxisValue(core, out var axis, out var value)) return null;
+            var magnitude = value.ToString("R", CultureInfo.InvariantCulture);
+            return axis switch
+            {
+                SpringAxis.Opacity => "opacity-[" + magnitude + "]",
+                SpringAxis.Scale => "scale-[" + magnitude + "]",
+                SpringAxis.Rotate => "rotate-[" + magnitude + "deg]",
+                _ => null,
+            };
+        }
+
+        private static string Bracketed(string core, ArbitraryStyle style)
+        {
+            var family = s_bareForms.TryGetValue(core, out var bare) ? bare : core.Substring(0, core.LastIndexOf('-') + 1);
+            var unit = style.Unit == LengthUnit.Percent ? "%" : "px";
+            var spelled = family + "[" + style.Value.ToString("R", CultureInfo.InvariantCulture) + unit + "]";
+            return TryParse(spelled, out var read) && read.Property == style.Property ? spelled : null;
         }
 
         // A logical side's color drives the physical side it writes (StyleBorderSideColor), whose channel it shares.

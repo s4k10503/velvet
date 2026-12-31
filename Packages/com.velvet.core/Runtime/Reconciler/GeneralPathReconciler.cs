@@ -4649,7 +4649,8 @@ namespace Velvet
             string restingClass, string? exitClass)
         {
             var resting = V.ParseClassNames(restingClass);
-            var exit = StyleSpacingPrecedence.InlineNarrowerPose(resting, V.ParseClassNames(exitClass));
+            var exit = StyleSpacingPrecedence.InlineNarrowerPose(resting,
+                StyleTransitionHold.Moved.Outranking(element, resting, V.ParseClassNames(exitClass)));
             return transition.WithExitClasses(
                 string.Join(" ", StyleTransitionHold.Moved.GivingWay(element, resting, exit)), string.Join(" ", exit));
         }
