@@ -197,7 +197,10 @@ namespace Velvet
                 // Equals is the wrong key here.
                 try
                 {
-                    propsChanged = !renderedFromThisNode && !PropsEqual(existingFiber.Props, node.Props, node.AreEqual);
+                    // Props no commit has shown are not compared: React mounts such a component again rather than update it.
+                    propsChanged = !renderedFromThisNode
+                        && (!existingFiber.HasCommitted
+                            || !PropsEqual(existingFiber.Props, node.Props, node.AreEqual));
                 }
                 catch (Exception exception)
                 {

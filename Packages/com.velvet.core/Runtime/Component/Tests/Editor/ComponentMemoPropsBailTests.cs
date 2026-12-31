@@ -1,5 +1,8 @@
 using System;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
@@ -54,6 +57,7 @@ namespace Velvet.Tests
             s_hostSetTick = default;
             s_ownSetTick = default;
             s_hostChild = null;
+            s_read = new VelvetTaskCompletionSource<int>();
         }
 
         [Test]
@@ -237,6 +241,53 @@ namespace Velvet.Tests
             Assert.That(_root.Q<Label>(name: "child")?.text, Is.EqualTo(nameof(OtherProps)));
         }
 
+        // GREEN_ON_BASE(characterization): the base gives the component each new node's body, whatever the comparison answers.
+        // Asking areEqual about props of a component with HasCommitted unset reddens every row.
+        [TestCase(NeverShown.ItsOwnReadUnderASuspense, TestName = "Given_AMountItsOwnReadSuspended_When_TheParentPassesPropsAreEqualTakesAsEqual_Then_ItShowsTheNewOnes")]
+        [TestCase(NeverShown.ASiblingsReadUnderASuspense, TestName = "Given_AMountASiblingsReadSuspended_When_TheParentPassesPropsAreEqualTakesAsEqual_Then_ItShowsTheNewOnes")]
+        [TestCase(NeverShown.ItsOwnReadUnderNoSuspense, TestName = "Given_AMountSuspendedUnderNoSuspense_When_TheParentPassesPropsAreEqualTakesAsEqual_Then_ItShowsTheNewOnes")]
+        [TestCase(NeverShown.ItsOwnReadInAnErrorFallback, TestName = "Given_AMountSuspendedInAnErrorFallback_When_TheParentPassesPropsAreEqualTakesAsEqual_Then_ItShowsTheNewOnes")]
+        public void Given_AMemoNeverShown_When_TheParentPassesPropsAreEqualTakesAsEqual_Then_ItShowsTheNewOnes(NeverShown shape)
+        {
+            // Arrange
+            if (shape == NeverShown.ItsOwnReadUnderNoSuspense)
+            {
+                LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            }
+            s_hostChild = tick => NeverShownMemo(shape, new ChildProps("a", tick), (a, b) => a.Id == b.Id);
+            using var mounted = V.Mount(_root, V.Component(Host),
+                new MountOptions { OnCaughtError = (_, _) => { } });
+
+            // Act
+            s_hostSetTick.Invoke(1);
+            mounted.FlushStateForTest();
+            s_read.TrySetResult(0);
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(_root.Q<Label>(name: "child")?.text, Is.EqualTo("a:1"));
+        }
+
+        [Test]
+        public void Given_AMemoNeverShown_When_TheParentPassesNewProps_Then_AreEqualIsNotAsked()
+        {
+            // Arrange
+            var asked = 0;
+            s_hostChild = tick => NeverShownMemo(NeverShown.ASiblingsReadUnderASuspense, new ChildProps("a", tick), (_, _) =>
+            {
+                asked++;
+                return false;
+            });
+            using var mounted = V.Mount(_root, V.Component(Host));
+
+            // Act
+            s_hostSetTick.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(asked, Is.EqualTo(0));
+        }
+
         [Test]
         public void Given_AreEqualComparesIdOnly_When_IdChanges_Then_ChildReRenders()
         {
@@ -350,6 +401,47 @@ namespace Velvet.Tests
             s_ownSetTick = setOwn;
             return V.Label(name: "child", text: $"{p.Id}:{p.Value} own:{own}");
         }
+
+        internal enum NeverShown
+        {
+            ItsOwnReadUnderASuspense,
+            ASiblingsReadUnderASuspense,
+            ItsOwnReadUnderNoSuspense,
+            ItsOwnReadInAnErrorFallback,
+        }
+
+        private static VelvetTaskCompletionSource<int> s_read;
+
+        private static VNode NeverShownMemo(NeverShown shape, ChildProps props, Func<ChildProps, ChildProps, bool> areEqual)
+            => shape switch
+            {
+                NeverShown.ItsOwnReadUnderASuspense => Suspended(V.Memo(ReadingChild, props, areEqual, key: "row")),
+                NeverShown.ASiblingsReadUnderASuspense
+                    => Suspended(V.Memo(PlainChildRender, props, areEqual, key: "row"), V.Component(Reader, key: "reader")),
+                NeverShown.ItsOwnReadUnderNoSuspense => V.Memo(ReadingChild, props, areEqual, key: "row"),
+                _ => Suspended(V.ErrorBoundary(
+                    _ => V.Memo(ReadingChild, props, areEqual, key: "row"), new VNode[] { V.Component(Thrower) })),
+            };
+
+        private static VNode Suspended(params VNode[] children)
+            => V.Suspense(fallback: V.Label(text: "loading"), children: children);
+
+        [Component(Compiler = false)]
+        private static VNode ReadingChild(ChildProps p)
+        {
+            Hooks.Use(() => s_read.Task, "read");
+            return V.Label(name: "child", text: $"{p.Id}:{p.Value}");
+        }
+
+        [Component(Compiler = false)]
+        private static VNode Reader()
+        {
+            Hooks.Use(() => s_read.Task, "read");
+            return V.Label(text: "read");
+        }
+
+        [Component(Compiler = false)]
+        private static VNode Thrower() => throw new InvalidOperationException("thrown");
 
         [Component(Compiler = false)]
         private static VNode AnyPropsChild(object props) => V.Label(name: "child", text: props.GetType().Name);

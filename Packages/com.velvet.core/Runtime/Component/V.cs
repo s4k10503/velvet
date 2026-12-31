@@ -1692,7 +1692,7 @@ namespace Velvet
         /// <typeparam name="TProps">Props type. Use <c>sealed record</c> (reference type) to avoid boxing.</typeparam>
         /// <param name="body">Delegate of a static method annotated with <c>[Component]</c> taking a single <typeparamref name="TProps"/> parameter.</param>
         /// <param name="props">The props value to pass to <paramref name="body"/>.</param>
-        /// <param name="areEqual">Predicate comparing previous and next props; returns <c>true</c> to bail the re-render. Not asked where either props are null, or where the previous ones are not a <typeparamref name="TProps"/>, which renders. Must not be null (use the propless <c>V.Component</c> overload when no props comparison is needed).</param>
+        /// <param name="areEqual">Predicate comparing previous and next props; returns <c>true</c> to bail the re-render. Not asked where the component has never been shown or the previous ones are not a <typeparamref name="TProps"/>, which renders, or where either props are null, which renders unless both are. Must not be null (use the propless <c>V.Component</c> overload when no props comparison is needed).</param>
         /// <param name="key">Key used to disambiguate siblings at the same position.</param>
         /// <returns>The created <see cref="ComponentNode"/> carrying the custom comparator.</returns>
         public static ComponentNode Memo<TProps>(
