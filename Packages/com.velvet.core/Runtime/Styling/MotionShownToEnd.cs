@@ -68,9 +68,14 @@ namespace Velvet
         private static bool Hides(VisualElement element, string[] classes, ArbitraryProperty property)
         {
             var utility = property == ArbitraryProperty.Display ? "hidden" : "invisible";
-            return Array.Exists(classes, cls => StyleArbitraryValueResolver.StripImportant(cls, out _) == utility
-                || (StyleSheetClassRules.TryRead(element, cls, out var writes)
-                    && writes.Hides.Overlaps(StyleArbitraryLonghands.Of(property))));
+            return Array.Exists(classes, Takes);
+
+            bool Takes(string cls)
+            {
+                if (StyleArbitraryValueResolver.StripImportant(cls, out _) == utility) return true;
+                StyleSheetClassRules.TryRead(element, cls, out var writes);
+                return writes.Hides.Overlaps(StyleArbitraryLonghands.Of(property));
+            }
         }
 
         internal static void Write(VisualElement element, ArbitraryProperty property, float percent)

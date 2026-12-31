@@ -166,8 +166,11 @@ namespace Velvet
         }
 
         private static bool Hides(StyleSheet sheet, object property, string name)
-            => name is "display" or "visibility" && s_values?.GetValue(property) is Array handles
-                && StyleCustomProperties.Spell(sheet, handles)?.Trim() is "none" or "hidden";
+        {
+            if (name is not ("display" or "visibility")) return false;
+            if (s_values?.GetValue(property) is not Array handles) return false;
+            return StyleCustomProperties.Spell(sheet, handles)?.Trim() is "none" or "hidden";
+        }
 
         // Null for a selector under a pseudo-class but :root.
         private static List<Compound>? SelectorOf(object complex)

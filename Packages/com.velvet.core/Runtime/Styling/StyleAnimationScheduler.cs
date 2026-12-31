@@ -1799,10 +1799,8 @@ namespace Velvet
         // holds what is shown.
         private static void KeepShownInTheWait(in VariantPlay play, PendingAnimation pending)
         {
-            if ((play.FromShown || play.ReplacesEnter) && pending is { ShowsFromClasses: true, FromClasses: { } waited })
-            {
-                pending.KeptShown = MotionShownToEnd.Keep(play.Element, waited);
-            }
+            if (!play.FromShown && !play.ReplacesEnter) return;
+            if (pending.ShowsFromClasses) pending.KeptShown = MotionShownToEnd.Keep(play.Element, pending.FromClasses!);
         }
 
         // UI Toolkit transitions no `display`, so a driver moves it under the transitions a swap to toClasses starts. An
