@@ -38,7 +38,7 @@ namespace Velvet.Tests
         [TearDown]
         public void TearDown()
         {
-            FiberWorkLoop.IsRenderingTransitionLane = false;
+            FiberWorkLoop.RenderLane = FiberUpdatePriority.Normal;
         }
 
         // GREEN_ON_BASE(characterization): the base already stashes, restores and disposes as asserted here; no case asserted it before.
@@ -49,7 +49,7 @@ namespace Velvet.Tests
             var fiber = new ComponentFiber();
             var stashed = new FiberAsyncResource<int>("a") { StartedByTransition = true };
             Stash(fiber)[0] = stashed;
-            FiberWorkLoop.IsRenderingTransitionLane = true;
+            FiberWorkLoop.RenderLane = FiberUpdatePriority.Transition;
 
             // Act
             var restored = fiber.RestoreOrRetireAsync<int>(0, new FakeResource { ResourceKey = "b" }, "a");
@@ -66,7 +66,7 @@ namespace Velvet.Tests
             var fiber = new ComponentFiber();
             var stashed = new FakeResource { ResourceKey = "a", StartedByTransition = true };
             Stash(fiber)[0] = stashed;
-            FiberWorkLoop.IsRenderingTransitionLane = true;
+            FiberWorkLoop.RenderLane = FiberUpdatePriority.Transition;
 
             // Act
             fiber.RestoreOrRetireAsync<int>(0, new FakeResource { ResourceKey = "b" }, "c");
@@ -82,7 +82,7 @@ namespace Velvet.Tests
             // Arrange
             var fiber = new ComponentFiber();
             Stash(fiber)[0] = new FiberAsyncResource<int>("a") { StartedByTransition = true };
-            FiberWorkLoop.IsRenderingTransitionLane = true;
+            FiberWorkLoop.RenderLane = FiberUpdatePriority.Transition;
 
             // Act
             fiber.RestoreOrRetireAsync<int>(0, new FakeResource { ResourceKey = "b" }, "a");

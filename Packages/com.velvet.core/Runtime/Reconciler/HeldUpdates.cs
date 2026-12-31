@@ -5,7 +5,7 @@ namespace Velvet
 {
     // The updates of the waves a suspend gave up, which wait as React's suspended lanes do: for a read one of those
     // waves stopped at to settle, or for any update made outside a render. Urgent and Normal render together, so they
-    // wait together; a transition waits apart from them.
+    // wait together; transitions wait apart from them, and deferred values apart from both.
     internal sealed class HeldUpdates
     {
         private sealed class Waiting
@@ -24,31 +24,42 @@ namespace Velvet
 
         private readonly Waiting _urgent = new();
         private readonly Waiting _transition = new();
+        private readonly Waiting _deferred = new();
 
-        private Waiting Of(bool inTransition) => inTransition ? _transition : _urgent;
+        private Waiting Of(FiberUpdatePriority lane) => lane switch
+        {
+            FiberUpdatePriority.Deferred => _deferred,
+            FiberUpdatePriority.Transition => _transition,
+            _ => _urgent,
+        };
+
+        // Whether the updates of one lane wait with the other's.
+        internal static bool WaitTogether(FiberUpdatePriority a, FiberUpdatePriority b)
+            => a == b || (a < FiberUpdatePriority.Transition && b < FiberUpdatePriority.Transition);
 
         internal void Hold(ComponentFiber fiber, FiberUpdatePriority lane)
         {
-            var updates = Of(lane == FiberUpdatePriority.Transition).Updates;
+            var updates = Of(lane).Updates;
             if (!updates.Contains((fiber, lane))) updates.Add((fiber, lane));
         }
 
-        internal void WaitFor(IFiberAsyncResource read, bool inTransition)
+        internal void WaitFor(IFiberAsyncResource read, FiberUpdatePriority lane)
         {
-            var waiting = Of(inTransition);
+            var waiting = Of(lane);
             waiting.DropDisposedReads();
             if (!waiting.Reads.Contains(read)) waiting.Reads.Add(read);
             if (!waiting.StoppedAt.Contains(read)) waiting.StoppedAt.Add(read);
         }
 
-        internal bool Holds(ComponentFiber fiber) => Holds(_urgent, fiber) || Holds(_transition, fiber);
+        internal bool Holds(ComponentFiber fiber) => Holds(_urgent, fiber) || Holds(_transition, fiber) || Holds(_deferred, fiber);
 
-        internal bool HoldsUrgent(ComponentFiber fiber) => Holds(fiber, inTransition: false);
+        internal bool HoldsUrgent(ComponentFiber fiber) => HoldsBeside(fiber, FiberUpdatePriority.Normal);
 
-        internal bool Holds(ComponentFiber fiber, bool inTransition) => Holds(Of(inTransition), fiber);
+        // An update of the fiber's in any lane that waits with this one.
+        internal bool HoldsBeside(ComponentFiber fiber, FiberUpdatePriority lane) => Holds(Of(lane), fiber);
 
         internal bool Holds(ComponentFiber fiber, FiberUpdatePriority lane)
-            => Of(lane == FiberUpdatePriority.Transition).Updates.Contains((fiber, lane));
+            => Of(lane).Updates.Contains((fiber, lane));
 
         private static bool Holds(Waiting waiting, ComponentFiber fiber)
         {
@@ -59,10 +70,13 @@ namespace Velvet
             return false;
         }
 
-        // Whether a transition waits for a read of the fiber's.
+        // Whether a transition or a deferred value waits for a read of the fiber's.
         internal bool TransitionWaitsForAReadOf(ComponentFiber fiber)
+            => StoppedAtAReadOf(fiber, _transition) || StoppedAtAReadOf(fiber, _deferred);
+
+        private static bool StoppedAtAReadOf(ComponentFiber fiber, Waiting waiting)
         {
-            foreach (var read in _transition.StoppedAt)
+            foreach (var read in waiting.StoppedAt)
             {
                 if (fiber.HoldsAsync(read)) return true;
             }
@@ -73,13 +87,15 @@ namespace Velvet
         {
             Release(_urgent);
             Release(_transition);
+            Release(_deferred);
         }
 
-        // Urgent and transition apart: a read retries the updates of the kind of render that stopped at it.
+        // Each kind apart: a read retries the updates of the kind of render that stopped at it.
         internal void ReleaseSettled()
         {
             if (TakeSettled(_urgent)) Release(_urgent);
             if (TakeSettled(_transition)) Release(_transition);
+            if (TakeSettled(_deferred)) Release(_deferred);
         }
 
         private static bool TakeSettled(Waiting waiting)
@@ -99,10 +115,14 @@ namespace Velvet
 
         // Called for a render that is kept: what it rendered waits no longer, and what it left for a lane now queued
         // renders there.
-        internal void Settle(ComponentFiber fiber, bool transitionRender)
+        internal void Settle(ComponentFiber fiber, FiberLaneSet rendered)
         {
-            Settle(_urgent, fiber, !transitionRender);
-            Settle(_transition, fiber, transitionRender);
+            var transition = rendered.Contains(FiberUpdatePriority.Transition);
+            var deferred = rendered.Contains(FiberUpdatePriority.Deferred);
+            Settle(_urgent, fiber, !transition && !deferred);
+            Settle(_transition, fiber, transition);
+            // A transition's render took the value itself.
+            Settle(_deferred, fiber, transition || deferred);
         }
 
         private static void Settle(Waiting waiting, ComponentFiber fiber, bool rendered)
@@ -123,6 +143,7 @@ namespace Velvet
         {
             Forget(_urgent.Updates, fiber);
             Forget(_transition.Updates, fiber);
+            Forget(_deferred.Updates, fiber);
         }
 
         private static void Forget(List<(ComponentFiber Fiber, FiberUpdatePriority Lane)> updates, ComponentFiber fiber)

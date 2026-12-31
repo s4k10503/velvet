@@ -649,7 +649,7 @@ namespace Velvet.Tests
             return V.Label();
         }
 
-        private static void RequestTheCountedTransition() => FiberWorkLoop.RequestTransitionRerender(s_countedFiber);
+        private static void RequestTheCountedTransition() => FiberWorkLoop.RequestRenderOfTransition(s_countedFiber);
 
         [Component(Compiler = false)]
         private static VNode DeferredRender()
@@ -718,7 +718,7 @@ namespace Velvet.Tests
             s_chainFiber = fiber;
             if (FiberWorkLoop.IsRenderingTransitionLane && s_chainRenders < ChainCap)
             {
-                FiberWorkLoop.RequestTransitionRerender(fiber);
+                FiberWorkLoop.RequestRenderOfTransition(fiber);
             }
             return V.Label();
         }

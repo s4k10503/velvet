@@ -26,22 +26,9 @@ namespace Velvet
         StopsThenRendersOn,
     }
 
-    /// <summary>The render the children of a Suspense are owed once its fallback has committed.</summary>
-    internal enum OwedRetry
-    {
-        /// <summary>One that goes on past the component that suspended.</summary>
-        RendersOn,
-
-        /// <summary>That of a value <c>UseDeferredValue</c> put off.</summary>
-        DeferredValue,
-
-        /// <summary>That of a transition's update.</summary>
-        Transition,
-    }
-
     /// <summary>
-    /// Bitmask over the three <see cref="FiberUpdatePriority"/> values, used as the per-fiber pending-lane
-    /// set. The priority space is fixed at exactly 3 members (Urgent=0 .. Transition=2), and this type sits
+    /// Bitmask over the four <see cref="FiberUpdatePriority"/> values, used as the per-fiber pending-lane
+    /// set. The priority space is fixed at exactly 4 members (Urgent=0 .. Deferred=3), and this type sits
     /// on the scheduler's hottest path (<see cref="FiberWorkLoop.ScheduleRerender"/> /
     /// <see cref="FiberWorkLoop.FlushState"/> run on every hook-driven update), so membership is tracked with
     /// a single byte rather than a general-purpose ordered-set container: no per-enrollment node allocation,
@@ -51,15 +38,15 @@ namespace Velvet
     {
         private byte _mask;
 
-        /// <summary>Number of lanes currently enrolled (0-3).</summary>
+        /// <summary>Number of lanes currently enrolled (0-4).</summary>
         internal readonly int Count
         {
             get
             {
                 var count = 0;
-                // MUTANT_SURVIVES(equivalent): no lane maps to bit 3, so a scan one bit wider counts a
+                // MUTANT_SURVIVES(equivalent): no lane maps to bit 4, so a scan one bit wider counts a
                 // bit Add never sets.
-                for (var bit = 0; bit < 3; bit++)
+                for (var bit = 0; bit < 4; bit++)
                 {
                     if ((_mask & (1 << bit)) != 0)
                     {
@@ -80,9 +67,9 @@ namespace Velvet
         {
             get
             {
-                // MUTANT_SURVIVES(equivalent): reaching bit 3 means bits 0-2 were all clear, and only a
+                // MUTANT_SURVIVES(equivalent): reaching bit 4 means bits 0-3 were all clear, and only a
                 // lane is ever added, so the mask is empty and a wider scan still falls through to default.
-                for (var bit = 0; bit < 3; bit++)
+                for (var bit = 0; bit < 4; bit++)
                 {
                     if ((_mask & (1 << bit)) != 0)
                     {
@@ -160,15 +147,12 @@ namespace Velvet
         // The two differ exactly when a request coalesces onto a lane already pending, and that is the case a
         // subsuming render's settle has to keep — see FiberRenderer.SubsumeFiberIntoThisPass.
         public FiberLaneSet LanesRequestedSinceReset;
-        // The Stopwatch timestamp the pending transition's expiry counts from, 0 before one is queued.
+        // The Stopwatch timestamps the expiry of the pending transition, and of the pending deferred value, counts from,
+        // 0 before one is queued.
         public long TransitionPendingSince;
-        // Whether the pending transition lane holds an update, where otherwise it holds only what UseDeferredValue put off.
-        public bool TransitionIsAnUpdate;
+        public long DeferredPendingSince;
         // Whether the fiber waits in FiberWorkLoop for the async actions in flight.
         public bool WaitsForActions;
-        // Whether updates of transitions, and not a value UseDeferredValue defers or a retry, are all the queued
-        // Transition lane is for.
-        public bool TransitionHoldsOnlyUpdates;
         // Whether the retry of a settled read is all the queued Urgent and Normal lanes are for.
         public bool ImmediateLaneIsARead;
 
@@ -177,8 +161,8 @@ namespace Velvet
             Queue.Clear();
             LanesRequestedSinceReset.Clear();
             TransitionPendingSince = 0;
+            DeferredPendingSince = 0;
             WaitsForActions = false;
-            TransitionHoldsOnlyUpdates = false;
             ImmediateLaneIsARead = false;
         }
     }
@@ -927,7 +911,6 @@ namespace Velvet
         internal void OpenSubsumedRenderWindow()
         {
             Lanes?.LanesRequestedSinceReset.Clear();
-            if (Lanes != null && FiberWorkLoop.IsRenderingTransitionLane) Lanes.TransitionIsAnUpdate = false;
             // The render skips the state updates queued here beyond its lane, and a transition's write and the clear of
             // its flag are among them, so the enrolments are kept for the render that applies them.
             if (HoldsSkippedStateUpdate() || HoldsASkippedClear()) return;
@@ -1256,13 +1239,13 @@ namespace Velvet
         internal double PendingReconcileBudgetMs { get; set; }
 
         /// <summary>
-        /// Whether the lane that started the in-flight reconcile was carrying transition work, so a resume
-        /// restores <c>FiberWorkLoop.IsRenderingTransitionLane</c> to the same answer. A parked slice can
+        /// The lane that started the in-flight reconcile, which a resume restores
+        /// <c>FiberWorkLoop.RenderLane</c> to. A parked slice can
         /// still evaluate component bodies: <c>GeneralPathReconciler.NeedsExpansion</c> looks one level
         /// down, so a container of host children whose own descendants are components takes the
         /// time-sliced path and expands them on resume.
         /// </summary>
-        internal bool PendingReconcileDrainsTransitionWork { get; set; }
+        internal FiberUpdatePriority PendingReconcileLane { get; set; } = FiberUpdatePriority.Normal;
 
         /// <summary>Sentinel indicating whether the asynchronous effect flush has been scheduled via schedule.Execute.</summary>
         internal bool EffectFlushScheduled { get; set; }

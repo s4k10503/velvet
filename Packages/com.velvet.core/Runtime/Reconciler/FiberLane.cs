@@ -21,7 +21,7 @@ namespace Velvet
         // interrupted), initial mount, and nested host reconciles.
         internal const double FrameBudgetMs = 0;
 
-        // Frame budget (milliseconds) for time-sliced reconciliation on the Transition lane. Only
+        // Frame budget (milliseconds) for time-sliced reconciliation on the Transition and Deferred lanes. Only
         // the fast path (a flat list of host leaves in ReconcileIndexed / ReconcileKeyed) honors a
         // non-zero budget and can pause/resume; a tree containing components / Providers / Fragments / Suspense
         // / Memo takes the general path, which is a single synchronous live-context walk (yielding mid-walk
@@ -30,31 +30,36 @@ namespace Velvet
         // paused commit never runs UseLayoutEffect against a not-yet-attached UseRef.
         internal const double TimeSlicedBudgetMs = 5;
 
-        // React's transitionLaneExpirationMs: a transition pending this long renders without time slicing. Its
-        // priority does not change.
+        // React's transitionLaneExpirationMs: a transition, or a deferred value, pending this long renders without time
+        // slicing. Its priority does not change.
         internal const int TransitionExpirationMs = 5000;
 
-        internal static bool IsTransitionExpired(ComponentFiber fiber)
+        internal static bool IsExpired(ComponentFiber fiber, FiberUpdatePriority lane)
         {
-            var since = fiber.Lanes?.TransitionPendingSince ?? 0;
+            var since = lane switch
+            {
+                FiberUpdatePriority.Transition => fiber.Lanes?.TransitionPendingSince ?? 0,
+                FiberUpdatePriority.Deferred => fiber.Lanes?.DeferredPendingSince ?? 0,
+                _ => 0,
+            };
             return since != 0
                 && System.Diagnostics.Stopwatch.GetTimestamp() - since
                     >= System.Diagnostics.Stopwatch.Frequency / 1000 * TransitionExpirationMs;
         }
 
-        // The highest-priority pending lane on the fiber (lowest enum value wins); Transition when the
+        // The highest-priority pending lane on the fiber (lowest enum value wins); Deferred when the
         // lane queue is empty. Shared by ScheduleRerender's escalation check.
         internal static FiberUpdatePriority GetHighestPendingPriority(ComponentFiber fiber)
         {
             if (fiber.LaneQueue.Count == 0)
             {
-                return FiberUpdatePriority.Transition;
+                return FiberUpdatePriority.Deferred;
             }
             return fiber.LaneQueue.Min;
         }
 
         // Whether priority flushes on the next-frame (immediate) tier rather than the
-        // delayed tier. Urgent and Normal flush on the immediate tier; Transition on the delayed tier,
+        // delayed tier. Urgent and Normal flush on the immediate tier; Transition and Deferred on the delayed tier,
         // behind them. Single source of truth for tier membership, shared by the
         // already-dirty escalation in ScheduleRerender and the routing in ScheduleFlush.
         internal static bool SchedulesOnImmediateTier(FiberUpdatePriority priority)
@@ -62,26 +67,27 @@ namespace Velvet
 
         // Whether a render of renderLane folds in a state update written on updateLane. React renders its sync,
         // input-continuous and default lanes together (SyncUpdateLanes), which are Urgent and Normal here, so
-        // only a Transition update waits for a Transition render.
+        // only a Transition update waits for a Transition render. A deferred value's render is no transition's and a
+        // transition's no deferred value's, as React gives the two lanes of their own.
         internal static bool Renders(FiberUpdatePriority renderLane, FiberUpdatePriority updateLane)
-            => updateLane != FiberUpdatePriority.Transition || renderLane == FiberUpdatePriority.Transition;
+            => updateLane < FiberUpdatePriority.Transition || renderLane == updateLane;
 
         internal static FiberLaneSet RenderedBy(FiberUpdatePriority renderLane)
         {
             var rendered = default(FiberLaneSet);
-            for (var lane = FiberUpdatePriority.Urgent; lane <= FiberUpdatePriority.Transition; lane++)
+            for (var lane = FiberUpdatePriority.Urgent; lane <= FiberUpdatePriority.Deferred; lane++)
             {
                 if (Renders(renderLane, lane)) rendered.Add(lane);
             }
             return rendered;
         }
 
-        // Frame budget for a flush of priority. Transition slices against timeSlicedBudgetMs so a
+        // Frame budget for a flush of priority. Transition and Deferred slice against timeSlicedBudgetMs so a
         // large flat-list diff can pause/resume across frames; Urgent and Normal run synchronously
         // (user-input-driven updates are never interrupted). Only the reconciler fast path acts on
         // a non-zero budget — see TimeSlicedBudgetMs.
         internal static double BudgetForLane(FiberUpdatePriority priority, double timeSlicedBudgetMs)
-            => priority is FiberUpdatePriority.Transition
+            => priority >= FiberUpdatePriority.Transition
                 ? timeSlicedBudgetMs
                 : FrameBudgetMs;
     }

@@ -384,7 +384,9 @@ namespace Velvet
             BringTransitionsForward(fiber, admission);
         }
 
-        internal bool HasATransitionToRender => _delayedOrder.Exists(FiberWorkLoop.HasATransitionToRender);
+        private bool HasATransitionToRender => _delayedOrder.Exists(FiberWorkLoop.HasATransitionToRender);
+
+        internal bool HoldsWorkBehindTheUpdates => _delayedOrder.Exists(FiberWorkLoop.HoldsWorkBehindTheUpdates);
 
         // The components whose Suspense waits for a transition's render ahead of the one its settled read asked for.
         internal List<ComponentFiber> ReadsBehindTheTransitions { get; } = new();
@@ -710,7 +712,7 @@ namespace Velvet
                 _nestedPasses++;
                 renderedSyncLane |= _syncLaneQueued;
                 _syncLaneQueued = false;
-                Drain(_immediateOrder, _immediateSet, immediateTier: true);
+                Drain(_immediateOrder, _immediateSet);
             }
         }
 
@@ -797,10 +799,19 @@ namespace Velvet
                 return;
             }
             var kept = 0;
+            // React renders its transitions ahead of the deferred values, in a render and a commit of their own.
+            var lane = HasATransitionToRender ? FiberUpdatePriority.Transition : FiberUpdatePriority.Deferred;
+            var putOff = false;
             for (var i = 0; i < _delayedOrder.Count; i++)
             {
                 var fiber = _delayedOrder[i];
-                if (admission == null || _delayedEntries[fiber] == admission)
+                var due = admission == null || _delayedEntries[fiber] == admission;
+                if (due && lane == FiberUpdatePriority.Transition && HoldsOnlyADeferredValue(fiber))
+                {
+                    putOff = true;
+                    due = false;
+                }
+                if (due)
                 {
                     _delayedDue.Add(fiber);
                     _delayedEntries.Remove(fiber);
@@ -812,13 +823,14 @@ namespace Velvet
             }
             _delayedOrder.RemoveRange(kept, _delayedOrder.Count - kept);
             if (kept == 0) _delayedEntries.Clear();
+            if (putOff && admission != null) ReadmitEntries(admission);
             // Only work this drain's commits spawn is owed the setState-in-commit guarantee, so the boundary
             // pass below is gated on the monotonic intake marker (never on a net count, which the drain's
             // own removals or a dedup onto an already-queued fiber would mask).
             _immediateWorkArrivedMidDrain = false;
             try
             {
-                Drain(_delayedDue, null, immediateTier: false);
+                Drain(_delayedDue, null, delayedLane: lane);
             }
             finally
             {
@@ -871,8 +883,10 @@ namespace Velvet
             if (rendered != null) _interruptParkedPass(rendered, urgent);
         }
 
-        private void Drain(List<ComponentFiber> order, HashSet<ComponentFiber>? set, bool immediateTier)
+        // delayedLane: the lane a drain of the delayed tier renders, null for one of the immediate tier.
+        private void Drain(List<ComponentFiber> order, HashSet<ComponentFiber>? set, FiberUpdatePriority? delayedLane = null)
         {
+            var immediateTier = delayedLane == null;
             if (order.Count == 0) return;
             // React flushes pending passive effects before it starts a render, so an earlier commit's effects and
             // presence completions run before this pass renders. Ahead of the copy below, so on the immediate tier
@@ -913,16 +927,17 @@ namespace Velvet
                         FiberWorkLoop.ScheduleFlush(fiber, fiber.LaneQueue.Min);
                         continue;
                     }
+                    // The other of the two lanes of the delayed tier has a commit of its own.
+                    if (WaitsForTheOtherLane(fiber, delayedLane))
+                    {
+                        FiberWorkLoop.ScheduleFlush(fiber, fiber.LaneQueue.Min);
+                        continue;
+                    }
                     // Not mirrored on the delayed tier: skipping a delayed entry that holds Normal or Urgent work
                     // would hold that work back rather than keep it from running early.
                     if (immediateTier && _holdingDefaultWork && !_settleRenders.Contains(fiber))
                     {
                         _held.Add(fiber);
-                        continue;
-                    }
-                    if (!immediateTier && FiberWorkLoop.HoldsOnlyWhatThisPassDeferred(fiber))
-                    {
-                        FiberWorkLoop.ScheduleFlush(fiber, fiber.LaneQueue.Min);
                         continue;
                     }
                     _settleRenders.Remove(fiber);
@@ -970,6 +985,16 @@ namespace Velvet
             // A guard admitting a zero count therefore still returns false for it.
             return lanes.Count > 0 && !FiberLane.SchedulesOnImmediateTier(lanes.Min);
         }
+
+        private static bool HoldsOnlyADeferredValue(ComponentFiber fiber)
+            => fiber.LaneQueue is { Count: > 0, Min: FiberUpdatePriority.Deferred };
+
+        private static bool WaitsForTheOtherLane(ComponentFiber fiber, FiberUpdatePriority? delayedLane) => delayedLane switch
+        {
+            FiberUpdatePriority.Transition => HoldsOnlyADeferredValue(fiber),
+            FiberUpdatePriority.Deferred => HoldsOnlyDelayedTierLanes(fiber) && FiberWorkLoop.HasATransitionToRender(fiber),
+            _ => false,
+        };
 
         // React renders the updates one render takes in a single walk down the root's tree, so an ancestor renders
         // ahead of its descendants and, of two fibers neither of which holds the other, the one earlier in the tree

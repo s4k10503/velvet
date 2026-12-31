@@ -1212,7 +1212,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base takes the indicator down too, in a render of the immediate tier.
-        // Having FiberWorkLoop.RequestTransitionRerender ask for no render reddens it.
+        // Having FiberWorkLoop.RequestRenderOfTransition ask for no render reddens it.
         [Test]
         public void Given_ASynchronousTransitionCallbackThatDrivesAFlushAndEnrolsNothing_When_ItReturns_Then_TheIndicatorItRaisedComesDown()
         {

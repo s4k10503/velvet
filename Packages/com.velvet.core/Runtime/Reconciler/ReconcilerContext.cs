@@ -1720,13 +1720,13 @@ namespace Velvet
 
         // The boundaries whose children are to render again behind the commit that shows their fallbacks
         // (FiberWave.CommitDeferred).
-        internal readonly List<(ComponentFiber Boundary, OwedRetry Retry)> RetriesOwed = new();
+        internal readonly List<(ComponentFiber Boundary, FiberUpdatePriority Lane)> RetriesOwed = new();
 
         // Whether UseDeferredValue takes the value itself where it mounts: in a deferred render, and in one of a tree a
         // deferred render took up while it was hidden, but in no update's.
         internal bool RendersDeferredWork
             => SuspendedPrimary != SuspendedPrimary.StopsThenRendersOn
-                && (FiberWorkLoop.IsRenderingTransitionLane || FiberWorkLoop.HiddenLanes.DeferredWork);
+                && (FiberWorkLoop.RenderLane == FiberUpdatePriority.Deferred || FiberWorkLoop.HiddenLanes.DeferredWork);
 
         // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; givesUp
         // whether it can take the whole of an attempt back, which holding a suspend relies on; boundary is the fiber
@@ -1819,8 +1819,8 @@ namespace Velvet
         // where the pass waits for the read.
         internal (ComponentFiber Owner, ComponentFiber? Boundary)? SuspendedPass { get; set; }
 
-        // Whether the wave such a suspend stopped rendered a transition.
-        internal bool SuspendedInTransition { get; set; }
+        // The lane the wave such a suspend stopped was rendering.
+        internal FiberUpdatePriority SuspendedLane { get; set; }
 
         // What a wave given up has gone on past, each a read whose settling can take its updates further.
         internal readonly List<(ComponentFiber Reader, IFiberAsyncResource Read)> WaveSuspends = new();

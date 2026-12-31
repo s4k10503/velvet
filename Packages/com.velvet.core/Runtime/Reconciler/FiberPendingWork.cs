@@ -46,26 +46,29 @@ namespace Velvet
             return false;
         }
 
-        // The transition work that the hidden fibers below root which have been shown hold and no render of them in rendered
-        // took up. An update that waits for the async actions in flight is left to them, whose end asks for this render.
-        internal static (bool Held, bool IsAnUpdate) TakeHiddenTransitionBelow(ComponentFiber root, HiddenLanes rendered)
+        // The Transition and Deferred lanes that the hidden fibers below root which have been shown hold and no render of
+        // them in rendered took up. An update that waits for the async actions in flight is left to them, whose end asks
+        // for this render.
+        internal static FiberLaneSet TakeHiddenLanesBelow(ComponentFiber root, HiddenLanes rendered)
         {
-            var held = false;
+            var held = default(FiberLaneSet);
             var node = root.PendingWorkBelow ? root.Child : null;
             while (node != null)
             {
-                if (node.IsOffscreen && node.HasCommitted && node.LaneQueue.Contains(FiberUpdatePriority.Transition))
+                if (node.IsOffscreen && node.HasCommitted)
                 {
-                    var isAnUpdate = node.Lanes!.TransitionIsAnUpdate;
-                    var isBeyond = isAnUpdate && (rendered.Transitions == 0 || node.QueuedTransitions().Last > rendered.Transitions);
-                    if (isBeyond && !FiberWorkLoop.TransitionsWaitForActions) return (true, true);
-                    var holdsADeferral = isBeyond ? !node.Lanes.TransitionHoldsOnlyUpdates : !isAnUpdate;
-                    held |= holdsADeferral && !rendered.DeferredWork;
-                    if (isBeyond) FiberWorkLoop.LeaveAHiddenTransitionToTheActions(node);
+                    var queued = node.LaneQueue;
+                    if (queued.Contains(FiberUpdatePriority.Deferred) && !rendered.DeferredWork) held.Add(FiberUpdatePriority.Deferred);
+                    if (queued.Contains(FiberUpdatePriority.Transition)
+                        && (rendered.Transitions == 0 || node.QueuedTransitions().Last > rendered.Transitions))
+                    {
+                        if (FiberWorkLoop.TransitionsWaitForActions) FiberWorkLoop.LeaveTheTransitionToTheActions(node);
+                        else held.Add(FiberUpdatePriority.Transition);
+                    }
                 }
                 node = node.PendingWorkBelow && node.Child != null ? node.Child : NextOutside(node, root);
             }
-            return (held, false);
+            return held;
         }
 
         // Descends only through marked fibers, so a clean subtree costs one read. When nothing is found, the marks

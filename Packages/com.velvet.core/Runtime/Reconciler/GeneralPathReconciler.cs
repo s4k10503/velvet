@@ -2088,9 +2088,9 @@ namespace Velvet
         private HiddenLanes LanesWith(in OpenPrimary primary)
         {
             var lanes = FiberWorkLoop.HiddenLanes.Joined(primary.Waited.Lanes);
-            if (!FiberWorkLoop.IsRenderingTransitionLane) return lanes;
             return lanes.Joined(new HiddenLanes(
-                FiberWorkLoop.TransitionsWaitForActions ? 0 : FiberWorkLoop.TransitionUpdates, _ctx.RendersDeferredWork));
+                FiberWorkLoop.IsRenderingTransitionUpdates ? FiberWorkLoop.TransitionUpdates : 0,
+                FiberWorkLoop.RenderLane == FiberUpdatePriority.Deferred));
         }
 
         // The Suspense a walk is expanding, and where the walk stood ahead of its children. FibersBefore is the pool's.
@@ -2165,15 +2165,17 @@ namespace Velvet
             if (primary.Boundary is not { } boundary) return;
             var owed = _ctx.RetriesOwed;
             FiberWorkLoop.TakeTheReadBehindTheTransitions(boundary);
-            var held = FiberPendingWork.TakeHiddenTransitionBelow(boundary, LanesWith(in primary));
+            var held = FiberPendingWork.TakeHiddenLanesBelow(boundary, LanesWith(in primary));
+            if (FiberWorkLoop.DeferredRendersAsked != primary.DeferredRendersAsked) held.Add(FiberUpdatePriority.Deferred);
             stopped |= owed.Count > primary.RetriesOwed;
             owed.RemoveRange(primary.RetriesOwed, owed.Count - primary.RetriesOwed);
-            var retry = held.IsAnUpdate ? OwedRetry.Transition
-                : held.Held || FiberWorkLoop.DeferredRendersAsked != primary.DeferredRendersAsked ? OwedRetry.DeferredValue
-                : OwedRetry.RendersOn;
-            if (retry == OwedRetry.RendersOn && !(stopped && _ctx.SuspendedPrimaryHere == SuspendedPrimary.StopsThenRendersOn)) return;
-            if (_ctx.DeferDrainLayoutEffects) owed.Add((boundary, retry));
-            else FiberWorkLoop.RequestOwedRetry(boundary, retry);
+            if (held.Count == 0 && stopped && _ctx.SuspendedPrimaryHere == SuspendedPrimary.StopsThenRendersOn) held.Add(FiberUpdatePriority.Normal);
+            for (var lane = FiberUpdatePriority.Normal; lane <= FiberUpdatePriority.Deferred; lane++)
+            {
+                if (!held.Contains(lane)) continue;
+                if (_ctx.DeferDrainLayoutEffects) owed.Add((boundary, lane));
+                else FiberWorkLoop.RequestOwedRetry(boundary, lane);
+            }
         }
 
         private void DiscardPrimary(in OpenPrimary primary)
@@ -3742,7 +3744,7 @@ namespace Velvet
             if (!state.Exiting.Remove(key)) return;
             state.ExitComplete.Add(key);
             // A disposed boundary has no ghost left to drop, and ScheduleRerender has no disposed guard of its own
-            // (unlike the public RequestRenderFromHook/RequestTransitionRerender), so scheduling would pin a
+            // (unlike the public RequestRenderFromHook), so scheduling would pin a
             // disposed fiber dirty in the batch scheduler forever. A presence with no boundary fiber was expanded by
             // a Reconciler.Reconcile call made outside every component render, and the caller's next one drops the
             // ghost.

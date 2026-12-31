@@ -285,14 +285,15 @@ namespace Velvet
         // React bails a component whose only pending lanes the render does not include.
         private static bool WaitsForATransition(ComponentFiber fiber)
             => fiber.RenderCount > 0 && fiber.LaneQueue.Count > 0
-                && !FiberLane.Renders(FiberWorkLoop.RenderLane, fiber.LaneQueue.Min)
+                && !fiber.LaneQueue.Overlaps(FiberLane.RenderedBy(FiberWorkLoop.RenderLane))
                 && !JoinsTheHiddenLanes(fiber);
 
         private static bool JoinsTheHiddenLanes(ComponentFiber fiber)
         {
             var hidden = FiberWorkLoop.HiddenLanes;
-            if (hidden.Transitions == 0) return hidden.DeferredWork && !fiber.Lanes!.TransitionIsAnUpdate;
-            return fiber.QueuedTransitions().First <= hidden.Transitions;
+            if (hidden.DeferredWork && fiber.LaneQueue.Contains(FiberUpdatePriority.Deferred)) return true;
+            return hidden.Transitions > 0 && fiber.LaneQueue.Contains(FiberUpdatePriority.Transition)
+                && fiber.QueuedTransitions().First <= hidden.Transitions;
         }
 
         private ComponentFiber CreateAndMountFiber(ComponentNode node, object identity, in FiberMountSite site)

@@ -372,7 +372,7 @@ namespace Velvet
                 fiber.CatchUnreported = true;
                 // MUTANT_SURVIVES(equivalent, line removed): result is true when this catch ends, so the if (result) block below drops the same entries; nothing on the way there reads PendingCompletions, and SuspendPassOwner queues the renders it asks for rather than running them.
                 ctx.DropCompletions(failedCompletions);
-                FiberRenderer.SuspendPassOwner(fiber, FiberWorkLoop.IsRenderingTransitionLane);
+                FiberRenderer.SuspendPassOwner(fiber, FiberWorkLoop.RenderLane);
                 if (ctx.SharedReconcileDepth > ctx.RangeBracketDepth) fiber.Reconciler?.SetAborted();
                 info = null;
                 result = true;

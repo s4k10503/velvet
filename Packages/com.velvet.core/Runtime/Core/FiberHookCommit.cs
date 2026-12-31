@@ -4,9 +4,10 @@ using System.Collections.Generic;
 namespace Velvet
 {
     // One fiber's render whose hook state is committed only if the pass keeps it (FiberPassJournal). The two counts are
-    // the lengths of the fiber's pending-effect lists before the render, which one given up is cut back to.
+    // the lengths of the fiber's pending-effect lists before the render, which one given up is cut back to; Lane is the one
+    // the render took up, a transition's where a hidden tree's did.
     internal readonly record struct SuspenseRender(
-        ComponentFiber Fiber, int InsertionBefore, int PassiveBefore, bool Transition);
+        ComponentFiber Fiber, int InsertionBefore, int PassiveBefore, FiberUpdatePriority Lane);
 
     // Commit-of-hooks helpers: promote a settled render attempt's staged hook state to the
     // committed baseline, and run the layout-phase imperative-handle commit. Extracted from the

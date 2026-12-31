@@ -3828,7 +3828,7 @@ namespace Velvet
 
         /// <summary>
         /// Defers commits of <paramref name="value"/> changes
-        /// through the Transition lane and returns the previous value during urgent re-renders.
+        /// through the Deferred lane and returns the previous value during urgent re-renders.
         /// Use this to deprioritize heavy re-render inputs such as search queries.
         /// </summary>
         /// <remarks>
@@ -3839,9 +3839,9 @@ namespace Velvet
         /// <param name="value">Latest value (provided by the caller).</param>
         /// <returns>
         /// First render: returns <paramref name="value"/> as-is.
-        /// A later render that is not draining Transition-lane work and carries a changed value: returns the
-        /// previously committed value and queues the new value as pending on the Transition lane.
-        /// A render draining Transition-lane work: commits <paramref name="value"/> and returns it, whether or
+        /// A later render that takes up neither lane and carries a changed value: returns the
+        /// previously committed value and queues the new value as pending on the Deferred lane.
+        /// A render of the Transition or the Deferred lane: commits <paramref name="value"/> and returns it, whether or
         /// not it is the value last queued.
         /// A render of a component a <c>V.Suspense</c> hides: as the first render.
         /// </returns>
@@ -3851,7 +3851,7 @@ namespace Velvet
         /// <summary>
         /// Overload taking an <paramref name="initialValue"/>. On the initial render the
         /// hook returns <paramref name="initialValue"/> instead of <paramref name="value"/> and immediately
-        /// schedules a Transition-lane re-render that defers toward <paramref name="value"/>. Later
+        /// schedules a Deferred-lane re-render that defers toward <paramref name="value"/>. Later
         /// renders behave exactly like <see cref="UseDeferredValue{T}(T)"/>.
         /// </summary>
         /// <typeparam name="T">Type of the value being deferred.</typeparam>
@@ -3886,7 +3886,7 @@ namespace Velvet
 
             if (FiberWorkLoop.IsRenderingTransitionLane)
             {
-                // A render draining transition-lane work commits the input it was handed, whether or not it is
+                // A render of either lane commits the input it was handed, whether or not it is
                 // the value an urgent render queued: requiring the two to match left an input built afresh on
                 // every render never committing. Any other render falls through to the change branch, which
                 // re-queues the lane.
@@ -3910,8 +3910,7 @@ namespace Velvet
                 return typed.Current;
             }
 
-            // Value change detected: store the new value as pending and queue a Transition lane render.
-            // It will be committed on the next Transition flush.
+            // Value change detected: store the new value as pending and queue a Deferred lane render.
             typed.Pending = value;
             typed.HasPending = true;
             RequestDeferredRender(fiber);
@@ -3931,11 +3930,11 @@ namespace Velvet
         }
 
         // The request goes with a render that is given up. Where a Suspense gives it up, the count has that Suspense
-        // render its children in a transition (GeneralPathReconciler.OweARetry).
+        // render its children in that lane (GeneralPathReconciler.OweARetry).
         private static void RequestDeferredRender(ComponentFiber fiber)
         {
             FiberWorkLoop.DeferredRendersAsked++;
-            var pending = fiber.LaneQueue.Contains(FiberUpdatePriority.Transition);
+            var pending = fiber.LaneQueue.Contains(FiberUpdatePriority.Deferred);
             var dirty = fiber.IsDirty;
             FiberWorkLoop.RequestDeferredRender(fiber);
             if (!pending) WithdrawIfGivenUp(fiber, dirty);
@@ -3945,7 +3944,7 @@ namespace Velvet
             => fiber.Reconciler!.Context.Pass.Journal.RecordBodyWrite(kept: null, givenUp: () =>
             {
                 if (fiber.Lanes == null) return;
-                fiber.Lanes.Queue.Remove(FiberUpdatePriority.Transition);
+                fiber.Lanes.Queue.Remove(FiberUpdatePriority.Deferred);
                 if (fiber.LaneQueue.Count == 0) fiber.IsDirty = dirty;
             });
 
@@ -3975,8 +3974,8 @@ namespace Velvet
         /// entries out of that render, and a component holding them that the drain did not render that way is
         /// rendered without them before that commit's layout effects run. An entry no
         /// render has shown when its owner settles is shown once first. An entry nothing owns is discarded by
-        /// the component's next render that takes up the updates of transitions, which a render of a
-        /// <c>UseDeferredValue</c> does not while an async action is in flight.
+        /// the component's next render that takes up the updates of transitions, which the render that commits a
+        /// deferred value is not.
         /// </summary>
         /// <typeparam name="TState">Optimistic state type.</typeparam>
         /// <typeparam name="TAction">Action / payload type passed to <paramref name="applyOptimistic"/>.</typeparam>

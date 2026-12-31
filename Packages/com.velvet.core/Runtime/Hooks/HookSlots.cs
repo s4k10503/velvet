@@ -521,7 +521,8 @@ namespace Velvet
             var scheduler = DeclaringFiber.Reconciler?.Context.BatchScheduler;
             foreach (var fiber in EnrolledFibers)
             {
-                if (!ReferenceEquals(fiber, DeclaringFiber) && scheduler?.WaitsOnTheDelayedTier(fiber) == true) return true;
+                if (!ReferenceEquals(fiber, DeclaringFiber) && fiber.LaneQueue.Contains(FiberUpdatePriority.Transition)
+                    && scheduler?.WaitsOnTheDelayedTier(fiber) == true) return true;
             }
             return false;
         }
@@ -807,7 +808,7 @@ namespace Velvet
 
             var state = _baseState;
             var newBaseState = state;
-            var leavesHeld = renderLane == FiberUpdatePriority.Transition && fiber.HoldsAnUrgentUpdate;
+            var leavesHeld = renderLane >= FiberUpdatePriority.Transition && fiber.HoldsAnUrgentUpdate;
             List<HookUpdate<TState, TAction>>? newBaseQueue = null;
             foreach (var update in _baseQueue)
             {
