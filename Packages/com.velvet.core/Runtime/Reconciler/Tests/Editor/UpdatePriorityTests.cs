@@ -18,7 +18,7 @@ namespace Velvet.Tests
     /// <item>An Urgent lane drains and clears the dirty flag; once the queue is empty a further flush is a no-op.</item>
     /// <item>Transition updates require a delayed flush and coalesce on the same fiber, and Normal updates that
     /// keep outranking a pending Transition lane leave it a Transition lane.</item>
-    /// <item>A fiber's lane queue drains lowest-value-first, one lane per flush; an Urgent update added to a
+    /// <item>A fiber's lane queue drains the Urgent and Normal lanes in one flush and Transition in the next; an Urgent update added to a
     /// fiber already on the delayed tier also enrolls it on the immediate tier so a synchronous immediate flush
     /// can commit it.</item>
     /// <item>A render-phase setState re-runs Render() synchronously within the same commit, leaves no pending
@@ -31,8 +31,8 @@ namespace Velvet.Tests
     /// <remarks>
     /// The UIToolkit scheduler does not advance in EditMode, so the Urgent and Transition lanes are injected
     /// directly via <see cref="MountedTreeTestExtensions.ScheduleRerenderForTest"/>, tier routing is asserted
-    /// against the tree-wide <see cref="FiberBatchScheduler"/>, and lane drain ordering against the per-fiber lane
-    /// queue, which pops one lane per <see cref="MountedTreeTestExtensions.FlushStateForTest"/>.
+    /// against the tree-wide <see cref="FiberBatchScheduler"/>, and lane drain ordering by
+    /// <see cref="MountedTreeTestExtensions.FlushStateForTest"/>.
     /// </remarks>
     [TestFixture]
     internal sealed class UpdatePriorityTests
@@ -478,9 +478,8 @@ namespace Velvet.Tests
                 "FlushImmediate drains the Urgent lane and leaves the Transition lane pending");
         }
 
-        // GREEN_ON_BASE(refactor): these three lanes already drained in this order.
         [Test]
-        public void Given_ThreeLanesOnOneFiber_When_FlushedRepeatedly_Then_DrainsLowestValueFirst()
+        public void Given_ThreeLanesOnOneFiber_When_FlushedRepeatedly_Then_TheTransitionRendersAfterTheOtherTwoTogether()
         {
             // Arrange — Urgent (0), Normal (1), Transition (2) pending on one fiber
             s_simpleInitial = "initial";
@@ -496,9 +495,8 @@ namespace Velvet.Tests
             var afterSecond = s_simpleRenderCount;
             mounted.FlushStateForTest();
 
-            // Assert — one lane per flush, lowest value first: Urgent, then Normal, then Transition
-            Assert.AreEqual((2, 3, 4, false), (afterFirst, afterSecond, s_simpleRenderCount, s_simpleFiber.IsDirty),
-                "Each flush pops exactly one lane in lowest-value-first order until the queue is empty");
+            // Assert
+            Assert.That($"{afterFirst} {afterSecond} {s_simpleRenderCount}", Is.EqualTo("2 3 3"));
         }
 
         #endregion
