@@ -1584,8 +1584,6 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.backgroundColor.a, Is.EqualTo(0.5f).Within(0.04f));
         }
 
-        // GREEN_ON_BASE(characterization): the base's driven enter runs on too. Have CancelTweenPending turn back an enter's
-        // Beside that has started and this reddens: the skew is gone.
         [Test]
         public void Given_ATweenHalfWayOutOfASkew_When_ALabelWithoutOneInterruptsIt_Then_TheSkewRunsOn()
         {
@@ -1614,7 +1612,6 @@ namespace Velvet.Tests
 
             // Act
             SetLabel("third");
-            Frame(100);
             PassSlot(500);
 
             // Assert — NaN where the first label change was not part way.

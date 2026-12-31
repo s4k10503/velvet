@@ -55,6 +55,8 @@ namespace Velvet
             internal MotionRepeat Repeat { get; init; }
             // The from-pose is the one the element already shows, so the swap has no style pass to wait for.
             internal bool FromShown { get; init; }
+            // MotionSlotContext.ShownSkew, read before the plays running on give the angle up.
+            internal (float X, float Y)? ShownSkew { get; init; }
             // DrawnByExit's reading, for an enter replayed over a cancelled exit, or ReadExitStart's, for an exit.
             internal MotionDrawnValues? Shown { get; init; }
             // What was to be seen of the element as the play started, or as the enter it replaces was stopped.
@@ -333,6 +335,7 @@ namespace Velvet
                 DurationSec = durationSec,
                 PerValueDefaults = perValueDefaults,
                 FromShown = fromShown,
+                ShownSkew = fromShown ? SkewOn(element) : null,
             };
 
             if (type == TransitionType.Spring)
@@ -3369,7 +3372,7 @@ namespace Velvet
             slots.ForExit = play.IsExit;
             slots.FromRest = play.ReplacesEnter;
             slots.RestingSkew = RestingSkew(play.Element);
-            if (play.FromShown) slots.ShownSkew = SkewOn(play.Element);
+            slots.ShownSkew = play.ShownSkew;
             return (context, slots);
         }
 
