@@ -424,6 +424,13 @@ namespace Velvet
             return true;
         }
 
+        // Nothing flushes a hidden fiber, so one that keeps its lanes, having an ordinary update or a deferred value beside the
+        // transition, has the actions' end ask for the render as well.
+        internal static void LeaveAHiddenTransitionToTheActions(ComponentFiber fiber)
+        {
+            if (!LeavesTheTransitionToTheActions(fiber)) WaitForActions(fiber, fiber.EnsureLanes());
+        }
+
         private static void ReleaseTransitions()
         {
             TransitionHoldChanges++;
