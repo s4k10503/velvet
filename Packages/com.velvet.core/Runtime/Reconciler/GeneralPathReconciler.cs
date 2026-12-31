@@ -1768,7 +1768,10 @@ namespace Velvet
         }
 
         private static OldConstruct? OldOf(InlineWalk walk, ComponentFiber fiber)
-            => walk.Commit is { } commit && commit.OldTurnParents.TryGetValue(new TurnKey(fiber, 0), out var old) ? old : null;
+        {
+            if (walk.Commit is not { } commit) return null;
+            return commit.OldTurnParents.TryGetValue(new TurnKey(fiber, 0), out var old) ? old : null;
+        }
 
         private void CloseUnit(InlineWalk walk, PlacementUnit? unit)
         {
