@@ -521,6 +521,8 @@ namespace Velvet.Tests
             Assert.That(output, Is.SameAs(bodyOutput));
         }
 
+        // GREEN_ON_BASE(refactor): the base drops this record on a reset as well. The call passes no container and
+        // no portal scope, whose type is what changed.
         [Test]
         public void Given_ABoundaryWithASuspenseFallbackRecordedAgainstIt_When_ItTakesAQueuedReset_Then_TheRecordIsGone()
         {
