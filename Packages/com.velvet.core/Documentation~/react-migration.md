@@ -1223,8 +1223,7 @@ the fallback. The render is given up once it has gone on through the children be
 reads start with its own, so the children stay as they were and `isPending` stays true; the update renders again as
 each of those resources settles, and shows the children when none is left. An error that no boundary the updated
 component renders catches ends such a render, and is handled once the reads ahead of it have settled. An error the
-resource faults with reaches the error boundary
-above. The warning above is not logged for this case, and a boundary above the updated component that shows its children is not asked to render either. A boundary that shows no children yet, and an update that is
+resource faults with reaches the error boundary above. The warning above is not logged for this case, and a boundary above the updated component that shows its children is not asked to render either. A boundary that shows no children yet, and an update that is
 not a transition's, show the fallback. This holds when the Suspense is rendered by the component the transition
 updates or by one it renders; an update made by a component below the Suspense still shows the fallback.
 
