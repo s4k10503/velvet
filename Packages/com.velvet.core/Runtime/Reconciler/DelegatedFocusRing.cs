@@ -79,13 +79,20 @@ namespace Velvet
         // A focus change made by a handler of the press is still pending here.
         private VisualElement? FocusAfterHandlers(Focusable? current)
         {
-            var pending = s_pendingCount?.GetValue(_controller) is > 0;
-            return (pending ? s_pending?.GetValue(_controller) : current) as VisualElement;
+            return HasPendingChange(_controller, out var pending) ? pending : current as VisualElement;
+        }
+
+        // A focus change made inside a dispatch waits for the dispatch to end; pending is null for a blur.
+        internal static bool HasPendingChange(FocusController? controller, out VisualElement? pending)
+        {
+            var waits = controller != null && s_pendingCount?.GetValue(controller) is > 0;
+            pending = waits ? s_pending?.GetValue(controller) as VisualElement : null;
+            return waits;
         }
 
         private static bool KeepsFocus(VisualElement? pressed, VisualElement? focused)
         {
-            if (focused == null || !focused.canGrabFocus)
+            if (focused == null || !focused.canGrabFocus || SuspenseHiddenElements.IsAtOrUnderHidden(focused))
             {
                 return false;
             }
