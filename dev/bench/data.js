@@ -1,758 +1,8 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798740410260,
+  "lastUpdate": 1798740764788,
   "repoUrl": "https://github.com/s4k10503/velvet",
   "entries": {
     "Velvet benchmarks": [
-      {
-        "commit": {
-          "author": {
-            "email": "50241623+s4k10503@users.noreply.github.com",
-            "name": "0y0",
-            "username": "s4k10503"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
-          "id": "3b1a720d5f756d7acb51a28576ec810b28f7d2df",
-          "message": "perf(velvet): stop the relative-length polls, the shadow reads and the variant readers allocating per patch (#1606)\n\nCloses #1574: takes off the patch path the allocation steps #1574 lists that are still present after #1597 and #1599.\n\nI replayed `benchmark-data` with every run's processor model.\n\n| Step | Benchmark | Status |\n|---|---|---|\n| 1 | `Reconcile_ToggleVisible_200Rows` | still ×3.74 (1605 → 6008 GC) |\n| 2 | `PaintPassReconcileBenchmarks` literal rows | still ×2.49 (805 → 2006 GC) |\n| 3 | unchanged-class-list | down to +200; #1597 removed the rest |\n\nWhat steps 1 and 2 still carry is exactly what two commits added:\n- **a29f9e34:** `StyleRelativeLengths.SyncPoll`'s closure captured its own parameters, so every call allocated it, even calls that started nothing. That is 6 per toggle patch and 7 per paint row.\n- **93f62f9e:** the shadow reads.\n\n`Keyed_NoChange` sits at ×1.12–1.15 against its slowest earlier run on each processor model, under the 1.2× threshold.\n\n**Relative-length polls build a closure only when they start one.** `SyncPoll<TState>` takes its state and static lambdas, and `StartPoll` builds the closure when a poll begins. Its callers are:\n- the gap, grid and divide manipulators (the divide's panel-scale resnap is now one field);\n- `BoxShadowSilhouette`;\n- the gradient applier;\n- `FiberClipPathApplier.SyncMask`.\n\n**Shadow reads stop allocating per patch.**\n- `TryExtract` hands back a single family's own array.\n- The suffix is read as a span: `VelvetPalette.TryGet(ReadOnlySpan)` cuts a name out only where a palette name has that length, which leaves `shadow-inner` as the one preset still cut.\n- `DeclaredShadowColours` is a struct written in place.\n- Classes that can't open a shadow are skipped before `StripImportant`.\n\n**Theme-scope reads stop allocating.**\n- `TryBreakpointQuery` only builds a name a scope declares or a default names.\n- `Scope.TryGetPx`/`TryGetSinglePx` parse the text without wrapping it in brackets.\n- `TrackThemed`, `MayDeclareVariantState`, `DeclaresGatePayload`, `ApplyCustomPropertyConfig` and the clip-path parse skip a class that can't be theirs before copying it to drop a `!`.\n\n**Variant readers parse once.**\n- `StyleVariantClass.Parse` takes a `PayloadCut`, and every path honours it, container queries included.\n- `ExtractVariant`, `TryReadContainerToken` and `BuildRelationalConfigs` each parse a class once and cut its payload only for the kind they read.\n- `StacksElementLocalInner` skips a class with fewer than two `:`.\n\n**Fixed (found while reviewing): a gradient's palette stop is read under its own mount's sheets.** `StyleGradientClass`'s stop memo was keyed by the class alone. A mount under `--color-*: initial` and a plain mount therefore shared whichever reading came first. Under a scope that clears colours, the stop is now parsed without the memo, and the gradient's measured-length poll re-reads under the element's mount scope.\n\nThe class readings were compared against the base by a differential harness under Mono, over 5.48M lines across 8 theme scopes, with no difference. That covered every shadow, ring and inset form, every palette name and length, `!` in every position, clip-path, and every variant kind.\n\nTests:\n- Allocation cases, each red on the base:\n  - `RelativeLengthPollAllocationTests`\n  - `BoxShadowExtractAllocationTests`\n  - `VariantConfigureAllocationTests`\n  - new `ClassReadAllocationTests` and `ThemeTokenClassTests` cases\n- Characterization of what each pre-filter must still let through: `ClassPrefilterReadTests`.\n- Poll start/stop cases in `RelativeLengthPanelTests`.\n- `GradientStopThemeScopeTests`.\n\nCHANGELOG under `unreleased/`. No `Documentation~` change. Labelled `benchmarks`.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)",
-          "timestamp": "2026-11-12T20:13:15+09:00",
-          "tree_id": "e1670dfa576af211d94901a4b01766857c4b93da",
-          "url": "https://github.com/s4k10503/velvet/commit/3b1a720d5f756d7acb51a28576ec810b28f7d2df"
-        },
-        "date": 1794483339121,
-        "tool": "customSmallerIsBetter",
-        "benches": [
-          {
-            "name": "Velvet.Tests.Performance.VNodePoolBenchmarks.RentReturnProps_Cycle / Time.GC()",
-            "value": 0,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.VNodePoolBenchmarks.RentReturnProps_Cycle / Time",
-            "value": 0.01580000000058135,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.VNodePoolBenchmarks.VButton_Allocation / Time.GC()",
-            "value": 1,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.VNodePoolBenchmarks.VButton_Allocation / Time",
-            "value": 0.029349999999794818,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.VNodePoolBenchmarks.VDiv_Allocation / Time.GC()",
-            "value": 1,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.VNodePoolBenchmarks.VDiv_Allocation / Time",
-            "value": 0.021050000000286673,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.VNodePoolBenchmarks.VLabel_Allocation / Time.GC()",
-            "value": 1,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.VNodePoolBenchmarks.VLabel_Allocation / Time",
-            "value": 0.029050000000552245,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.UseMutationPlayModeBenchmarks.UseMutation_OneMutateRoundTrip / Time.GC()",
-            "value": 55,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.UseMutationPlayModeBenchmarks.UseMutation_OneMutateRoundTrip / Time",
-            "value": 0.5528499999998076,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.UseStateRerenderAllocBenchmarks.UseState_RerenderClosureAlloc / Time.GC()",
-            "value": 4506,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.UseStateRerenderAllocBenchmarks.UseState_RerenderClosureAlloc / Time",
-            "value": 19.07230000000004,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_1000Elements_WithLayoutAndPaint / E2E.Time",
-            "value": 144.58960000000002,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_1000Elements_WithLayoutAndPaint / E2E.GC",
-            "value": 1288192,
-            "unit": "b",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_1000Elements_WithLayoutAndPaint / E2E.Reconcile",
-            "value": 144.58215,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_1000Elements_WithLayoutAndPaint / E2E.MarkDirty",
-            "value": 0.0047,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_100Elements_WithLayoutAndPaint / E2E.Time",
-            "value": 12.918500000000002,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_100Elements_WithLayoutAndPaint / E2E.GC",
-            "value": 0,
-            "unit": "b",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_100Elements_WithLayoutAndPaint / E2E.Reconcile",
-            "value": 12.91395,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_100Elements_WithLayoutAndPaint / E2E.MarkDirty",
-            "value": 0.0047,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_10Elements_WithLayoutAndPaint / E2E.Time",
-            "value": 1.81685,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_10Elements_WithLayoutAndPaint / E2E.GC",
-            "value": 0,
-            "unit": "b",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_10Elements_WithLayoutAndPaint / E2E.Reconcile",
-            "value": 1.8123,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_10Elements_WithLayoutAndPaint / E2E.MarkDirty",
-            "value": 0.0047,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.FiberAsyncResourcePlayModeBenchmarks.HooksUse_SuspendResumeRoundTrip / HooksUse.SuspendResume.Time",
-            "value": 2.1244500000000004,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.FiberAsyncResourcePlayModeBenchmarks.HooksUse_SuspendResumeRoundTrip / HooksUse.SuspendResume.GC",
-            "value": 80,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_A_NewLabelAlone / Time.GC()",
-            "value": 11007,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_A_NewLabelAlone / Time",
-            "value": 9.389700000000175,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_B_NewLabelWithText / Time.GC()",
-            "value": 11007,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_B_NewLabelWithText / Time",
-            "value": 9.857799999999884,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_C_NewLabelAndSetText / Time.GC()",
-            "value": 8001,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_C_NewLabelAndSetText / Time",
-            "value": 7.555150000000026,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_D_NewLabelAndAddToRoot / Time.GC()",
-            "value": 12668,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_D_NewLabelAndAddToRoot / Time",
-            "value": 10.88034999999968,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_E_FullPipelineParity / Time.GC()",
-            "value": 11018,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_E_FullPipelineParity / Time",
-            "value": 10.35394999999994,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_F_VelvetReconcile / Time.GC()",
-            "value": 26377,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_F_VelvetReconcile / Time",
-            "value": 84.51370000000009,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_G_VelvetReconcileLongLived / Time.GC()",
-            "value": 24019,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_G_VelvetReconcileLongLived / Time",
-            "value": 35.7479000000003,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InstrumentCanariesPlayModeBenchmarks.InstrumentCanary_AllocationBlocks / Time.GC()",
-            "value": 1,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InstrumentCanariesPlayModeBenchmarks.InstrumentCanary_AllocationBlocks / Time",
-            "value": 0.0084500000002663,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.InstrumentCanariesPlayModeBenchmarks.InstrumentCanary_TimingBaseline / Time",
-            "value": 0.42455,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Append_1000RowsTo1000 / Op.Time",
-            "value": 462.1175,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Append_1000RowsTo1000 / Op.GC",
-            "value": 178079,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Clear_1000Rows / Op.Time",
-            "value": 60.599450000000004,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Clear_1000Rows / Op.GC",
-            "value": 13055,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Create_10000Rows / Op.Time",
-            "value": 3625.3787,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Create_10000Rows / Op.GC",
-            "value": 1770189,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Create_1000Rows / Op.Time",
-            "value": 334.24435,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Create_1000Rows / Op.GC",
-            "value": 177122,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.PartialUpdate_EveryTenthOf1000Rows / Op.Time",
-            "value": 45.15805,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.PartialUpdate_EveryTenthOf1000Rows / Op.GC",
-            "value": 10171,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Remove_OneOf1000Rows / Op.Time",
-            "value": 20.49725,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Remove_OneOf1000Rows / Op.GC",
-            "value": 5085,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Replace_AllOf1000Rows / Op.Time",
-            "value": 550.37505,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Replace_AllOf1000Rows / Op.GC",
-            "value": 190076,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Select_OneOf1000Rows / Op.Time",
-            "value": 19.29985,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Select_OneOf1000Rows / Op.GC",
-            "value": 5167,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Swap_Rows2And999Of1000 / Op.Time",
-            "value": 23.898500000000002,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Swap_Rows2And999Of1000 / Op.GC",
-            "value": 5159,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.PaintPassReconcileBenchmarks.Reconcile_UnchangedClassList_100LiteralPaintRows / Time.GC()",
-            "value": 706,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.PaintPassReconcileBenchmarks.Reconcile_UnchangedClassList_100LiteralPaintRows / Time",
-            "value": 27.920000000000073,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.PaintPassReconcileBenchmarks.Reconcile_UnchangedClassList_100VariantGatedPaintRows / Time.GC()",
-            "value": 2506,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.PaintPassReconcileBenchmarks.Reconcile_UnchangedClassList_100VariantGatedPaintRows / Time",
-            "value": 43.439299999999776,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.PooledButtonRowBenchmarks.Clear_1000PooledButtonRows / Time",
-            "value": 75.30405000000007,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.PooledButtonRowBenchmarks.Create_1000PooledButtonRows / Time",
-            "value": 58.68254999999999,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.InitialMount_1000Elements / Time.GC()",
-            "value": 24019,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.InitialMount_1000Elements / Time",
-            "value": 35.373499999999694,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.InitialMount_100Elements / Time.GC()",
-            "value": 2109,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.InitialMount_100Elements / Time",
-            "value": 3.735500000000002,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.InitialMount_10Elements / Time.GC()",
-            "value": 222,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.InitialMount_10Elements / Time",
-            "value": 0.7180000000000746,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.PooledWidgetRecycle_LabelsAndButtons_10Elements / Time.GC()",
-            "value": 166,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.PooledWidgetRecycle_LabelsAndButtons_10Elements / Time",
-            "value": 14.3725000000004,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_AllChange_100Elements / Time.GC()",
-            "value": 6,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_AllChange_100Elements / Time",
-            "value": 3.0115500000001703,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_BudgetedIndexed_AllChange_200Elements / Time.GC()",
-            "value": 6,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_BudgetedIndexed_AllChange_200Elements / Time",
-            "value": 56.906050000000505,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_BudgetedIndexed_GrowShrink_100To200Elements / Time.GC()",
-            "value": 2062,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_BudgetedIndexed_GrowShrink_100To200Elements / Time",
-            "value": 104.59420000000046,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_BudgetedKeyed_AllChange_200Elements / Time.GC()",
-            "value": 8,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_BudgetedKeyed_AllChange_200Elements / Time",
-            "value": 15.740650000000414,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Expansion_AllChange_100Nodes / Time.GC()",
-            "value": 6610,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Expansion_AllChange_100Nodes / Time",
-            "value": 37.502550000000156,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Expansion_NoChange_100Nodes / Time.GC()",
-            "value": 216,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Expansion_NoChange_100Nodes / Time",
-            "value": 1.9632499999993342,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Keyed_AllChange_100Elements / Time.GC()",
-            "value": 6,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Keyed_AllChange_100Elements / Time",
-            "value": 6.256700000000137,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Keyed_NoChange_100Elements / Time.GC()",
-            "value": 6,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Keyed_NoChange_100Elements / Time",
-            "value": 0.30834999999933643,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Keyed_Reverse_100Elements / Time.GC()",
-            "value": 34,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Keyed_Reverse_100Elements / Time",
-            "value": 3.0839499999997315,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_NoChange_100Elements / Time.GC()",
-            "value": 0,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_NoChange_100Elements / Time",
-            "value": 0.12729999999919528,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Mount_100StyledRows / Time.GC()",
-            "value": 79597,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Mount_100StyledRows / Time",
-            "value": 407.3341500000006,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Reconcile_ChangedClassList_100StyledRows / Time.GC()",
-            "value": 41906,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Reconcile_ChangedClassList_100StyledRows / Time",
-            "value": 208.2464,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Reconcile_StripAndRestoreClassList_100StyledRows / Time.GC()",
-            "value": 81587,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Reconcile_StripAndRestoreClassList_100StyledRows / Time",
-            "value": 514.1465500000004,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Reconcile_UnchangedClassList_100StyledRows / Time.GC()",
-            "value": 5806,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Reconcile_UnchangedClassList_100StyledRows / Time",
-            "value": 70.64390000000003,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsUnderAnInertContainer / Time.GC()",
-            "value": 6,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsUnderAnInertContainer / Time",
-            "value": 12.606450000000677,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsUnderATextSizeContainer / Time.GC()",
-            "value": 806,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsUnderATextSizeContainer / Time",
-            "value": 17.295500000000175,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsWithAnInertClass / Time.GC()",
-            "value": 6,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsWithAnInertClass / Time",
-            "value": 16.093550000000278,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsWithATextSize / Time.GC()",
-            "value": 406,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsWithATextSize / Time",
-            "value": 21.368399999999838,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.VisibleToggleProjectionBenchmarks.Reconcile_ToggleVisible_200Rows / Time.GC()",
-            "value": 1208,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.VisibleToggleProjectionBenchmarks.Reconcile_ToggleVisible_200Rows / Time",
-            "value": 196.2858999999994,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.VisibleToggleProjectionBenchmarks.Reconcile_ToggleVisible_200RowsWithASuppressedClass / Time.GC()",
-            "value": 5608,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.VisibleToggleProjectionBenchmarks.Reconcile_ToggleVisible_200RowsWithASuppressedClass / Time",
-            "value": 215.23769999999968,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.RouteLoaderRunnerPlayModeBenchmarks.RunLoadersSync_AwaitSyncCompleted / Time.GC()",
-            "value": 14,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.RouteLoaderRunnerPlayModeBenchmarks.RunLoadersSync_AwaitSyncCompleted / Time",
-            "value": 0.060199999999895226,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.RouteLoaderRunnerPlayModeBenchmarks.RunLoadersSync_SuspendDeferredCompletion / RouteLoaderRunner.SuspendDeferred.Time",
-            "value": 0.42490000000000006,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.RouteLoaderRunnerPlayModeBenchmarks.RunLoadersSync_SuspendDeferredCompletion / RouteLoaderRunner.SuspendDeferred.GC",
-            "value": 11,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.RouterNavigationPlayModeBenchmarks.NavigateAsync_LoaderAndBlocker / Time.GC()",
-            "value": 112,
-            "unit": "",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          },
-          {
-            "name": "Velvet.Tests.Performance.RouterNavigationPlayModeBenchmarks.NavigateAsync_LoaderAndBlocker / Time",
-            "value": 0.25829999999950815,
-            "unit": "ms",
-            "extra": "processor: INTEL(R) XEON(R) PLATINUM 8573C"
-          }
-        ]
-      },
       {
         "commit": {
           "author": {
@@ -229512,6 +228762,1356 @@ window.BENCHMARK_DATA = {
             "value": 0.20810000000028595,
             "unit": "ms",
             "extra": "processor: AMD EPYC 9V74 80-Core Processor"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "50241623+s4k10503@users.noreply.github.com",
+            "name": "0y0",
+            "username": "s4k10503"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f77d7ddac4451716a13480bb96501e844adf43a9",
+          "message": "refactor(velvet): key the reconciler's core by a host instance (#2013)\n\n## What & why\n\nThe reconciler's walk, its commit, the component fibers and the tables keyed by a host element now take a `HostInstance` instead of a `VisualElement`. Refs #1660.\n\n- `HostInstance` (`Runtime/Core/`) wraps one host object, compares by reference and is none by default. The UI Toolkit side converts with `AsInstance` / `Element` / `ElementOrNull`.\n- `ComponentFiber.MountPoint`, `HiddenUnder` and `OwningPortalPlaceholder` carry it, as do the component, Portal, presence, Suspense, ref and memo tables.\n- Comparing one with `null` does not compile. It would otherwise lift to a nullable instance and answer the same whatever the instance held. `instance is { }` still compiles and is always true.\n\n`IHostScheduler` and `IFrameClock`, the core's way to run a callback later, take an instance too and move to `Runtime/Core`, where `NeutralCoreTests` reads them and fails when one names a UI Toolkit type again.\n\n- The scheduler's anchor and the instance a passive drain is armed on are held as instances. The host code that needs the element behind the anchor (layout reads, Portal hosts, the font scope) asks for it there.\n- `IFrameClock` takes the mount's clock as `object?`, because `MotionClock` records elements. `PanelFrameClock` casts it back.\n- `HostSchedulers`, which falls back to the panel for a fiber with no reconciler, moves beside `PanelHostScheduler`, since it names it.\n\nChild-list writes, the row model and the pending-patch types still name `VisualElement`.\n\nNo behavior changes, so there is no changelog entry and no guide to update.\n\n## Cost\n\nKeyed benchmark against main, interleaved rounds on one EPYC 9V74 in each table: median of the run medians in ms, with the range of the run medians.\n\nEditor in release code optimization, main `9ff09dbed` against `48669e155`, four rounds, eight for Append:\n\n| Operation | main | this change | |\n|---|---|---|---|\n| Create 1,000 | 93.34 (92.02–98.18) | 94.10 (92.77–95.07) | +0.8% |\n| Create 10,000 | 1383.50 (1292.30–1466.16) | 1464.92 (1323.11–1815.89) | +5.9% |\n| Append 1,000 | 149.51 (113.84–165.87) | 129.70 (110.15–168.22) | −13.2% |\n| Replace all | 126.43 (123.38–129.91) | 125.56 (123.60–129.40) | −0.7% |\n| Partial update | 7.96 (7.90–8.18) | 7.81 (7.77–7.96) | −1.9% |\n| Select | 4.37 (4.35–4.39) | 4.41 (4.36–4.47) | +0.9% |\n| Remove | 5.95 (5.51–6.00) | 5.72 (5.62–5.98) | −3.9% |\n| Swap | 5.07 (5.01–5.18) | 4.98 (4.88–5.09) | −1.8% |\n| Clear | 22.63 (21.73–24.03) | 22.63 (22.05–23.02) | +0.0% |\n\nAppend costs nothing this can show: an earlier run of five rounds, before the scheduler and the clock joined, read +17.3%, the median of these eight is below main, and the fastest samples of the runs are level (medians 99.6 and 101.0).\n\nEditor in debug code optimization, five rounds before the scheduler and the clock joined, main with the styling move of #2008 (`e11c4aaf8`) against `0734d75b3`, before a teardown converted each element once:\n\n| Operation | main | this change | |\n|---|---|---|---|\n| Create 1,000 | 500 | 507 | +1.4% |\n| Create 10,000 | 5660 | 5636 | −0.4% |\n| Append 1,000 | 555 | 564 | +1.6% |\n| Replace all | 586 | 598 | +2.0% |\n| Partial update | 38.7 | 38.5 | −0.5% |\n| Select | 17.5 | 18.0 | +2.9% |\n| Remove | 19.5 | 19.8 | +1.5% |\n| Swap | 18.8 | 18.9 | +0.5% |\n| Clear | 64.3 (63.2–65.5) | 69.6 (65.5–71.6) | +8.3% |\n\nUnder release code optimization allocations are within 0.4% of main; Swap takes 5,110 blocks where main takes 5,126.\n\n## Tests\n\n`HostInstanceTests` is new. Comparing by the wrapped object's own equality, in a table and with `==`, and boxing an instance in the runtime assembly each turn their own case red. The null-comparison case turns red, alone, when the four overloads are deleted and when the error of one of them is turned off.\n\nThe scheduler and the clock add no case: `NeutralCoreTests` covers the two interfaces from where they now stand, `HostSchedulerBoundaryTests` still covers the types that schedule, and `PanelFrameClockSubscriptionTests` passes an instance.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+          "timestamp": "2027-01-01T02:58:44+09:00",
+          "tree_id": "17487773a122f813e73c1915749b6de8a7853409",
+          "url": "https://github.com/s4k10503/velvet/commit/f77d7ddac4451716a13480bb96501e844adf43a9"
+        },
+        "date": 1798740759410,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Velvet.Tests.Performance.VNodePoolBenchmarks.VButton_Allocation / Time.GC()",
+            "value": 2,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.VNodePoolBenchmarks.VButton_Allocation / Time",
+            "value": 0.01929999999993015,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.VNodePoolBenchmarks.VDiv_Allocation / Time.GC()",
+            "value": 1,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.VNodePoolBenchmarks.VDiv_Allocation / Time",
+            "value": 0.021799999999529973,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.VNodePoolBenchmarks.VLabel_Allocation / Time.GC()",
+            "value": 2,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.VNodePoolBenchmarks.VLabel_Allocation / Time",
+            "value": 0.018749999999954525,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.EffectContextRerenderAllocBenchmarks.UseState_RerenderClosureAlloc_With4EffectsAnd2Contexts / Time.GC()",
+            "value": 2404,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.EffectContextRerenderAllocBenchmarks.UseState_RerenderClosureAlloc_With4EffectsAnd2Contexts / Time",
+            "value": 34.02310000000011,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.UseMutationPlayModeBenchmarks.UseMutation_OneMutateRoundTrip / Time.GC()",
+            "value": 24,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.UseMutationPlayModeBenchmarks.UseMutation_OneMutateRoundTrip / Time",
+            "value": 0.5839500000000726,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.UseStateRerenderAllocBenchmarks.UseState_RerenderClosureAlloc / Time.GC()",
+            "value": 1104,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.UseStateRerenderAllocBenchmarks.UseState_RerenderClosureAlloc / Time",
+            "value": 19.71580000000006,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Floor_1000Labels / Build.Time",
+            "value": 16.341749999999998,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Floor_1000Labels / Build.GC",
+            "value": 9000.5,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Floor_1000Labels_ThroughNextFrame / Build.Time",
+            "value": 16.41995,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Floor_1000Labels_ThroughNextFrame / Frame.TickScheduledActions",
+            "value": 0.024639,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Floor_1000Labels_ThroughNextFrame / Frame.ValidateLayout",
+            "value": 61.840897999999996,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Floor_1000Labels_ThroughNextFrame / Frame.PrepareRepaint",
+            "value": 58.4417165,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Floor_1000Labels_ThroughNextFrame / Window.GC",
+            "value": 12057.5,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_1000Elements / Build.Time",
+            "value": 93.11574999999999,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_1000Elements / Build.GC",
+            "value": 37495,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_1000Elements_ThroughNextFrame / Build.Time",
+            "value": 93.18955,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_1000Elements_ThroughNextFrame / Frame.TickScheduledActions",
+            "value": 0.060722,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_1000Elements_ThroughNextFrame / Frame.ValidateLayout",
+            "value": 207.374943,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_1000Elements_ThroughNextFrame / Frame.PrepareRepaint",
+            "value": 58.407377999999994,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_1000Elements_ThroughNextFrame / Window.GC",
+            "value": 47333.5,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_100Elements / Build.Time",
+            "value": 11.05245,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_100Elements / Build.GC",
+            "value": 3240,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_10Elements / Build.Time",
+            "value": 2.0334,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.E2EBenchmarks.E2E_Mount_10Elements / Build.GC",
+            "value": 210,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.FiberAsyncResourcePlayModeBenchmarks.HooksUse_SuspendResumeRoundTrip / HooksUse.SuspendResume.Time",
+            "value": 1.8338,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.FiberAsyncResourcePlayModeBenchmarks.HooksUse_SuspendResumeRoundTrip / HooksUse.SuspendResume.GCAcrossFrame",
+            "value": 868,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.FlexMinSizeResizeBenchmarks.ResizeFrames_ColumnOf500Labels / Frame.TickScheduledActions",
+            "value": 0.085187,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.FlexMinSizeResizeBenchmarks.ResizeFrames_ColumnOf500Labels / Frame.ValidateLayout",
+            "value": 26.5409735,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.FlexMinSizeResizeBenchmarks.ResizeFrames_ColumnOf500Labels / Frame.PrepareRepaint",
+            "value": 33.6228615,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.FlexMinSizeResizeBenchmarks.ResizeFrames_ColumnOf500Labels / Frame.GC",
+            "value": 33,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.FlexMinSizeResizeBenchmarks.ResizeFrames_ColumnOf500Labels / Frame.Derive",
+            "value": 500,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.FlexMinSizeResizeBenchmarks.ResizeFrames_RowOf500Labels / Frame.TickScheduledActions",
+            "value": 0.07838600000000001,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.FlexMinSizeResizeBenchmarks.ResizeFrames_RowOf500Labels / Frame.ValidateLayout",
+            "value": 1.8666025,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.FlexMinSizeResizeBenchmarks.ResizeFrames_RowOf500Labels / Frame.PrepareRepaint",
+            "value": 0.1564605,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.FlexMinSizeResizeBenchmarks.ResizeFrames_RowOf500Labels / Frame.GC",
+            "value": 11397.5,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.FlexMinSizeResizeBenchmarks.ResizeFrames_RowOf500Labels / Frame.Derive",
+            "value": 0,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.IdleFrameBenchmarks.IdleFrames_1000StyledElements / Frame.TickScheduledActions",
+            "value": 0.4724585,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.IdleFrameBenchmarks.IdleFrames_1000StyledElements / Frame.ValidateLayout",
+            "value": 0.0073605,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.IdleFrameBenchmarks.IdleFrames_1000StyledElements / Frame.PrepareRepaint",
+            "value": 0.0568715,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.IdleFrameBenchmarks.IdleFrames_1000StyledElements / Frame.GC",
+            "value": 11962,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.IdleFrameBenchmarks.IdleFrames_1000StyledElementsWithPolls / Frame.TickScheduledActions",
+            "value": 3.0921985000000003,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.IdleFrameBenchmarks.IdleFrames_1000StyledElementsWithPolls / Frame.ValidateLayout",
+            "value": 0.007303499999999999,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.IdleFrameBenchmarks.IdleFrames_1000StyledElementsWithPolls / Frame.PrepareRepaint",
+            "value": 0.070408,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.IdleFrameBenchmarks.IdleFrames_1000StyledElementsWithPolls / Frame.GC",
+            "value": 10924.5,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.IdleFrameBenchmarks.RepaintedFrames_1000StyledElementsWithHasClassRules / Frame.TickScheduledActions",
+            "value": 3.5436465000000004,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.IdleFrameBenchmarks.RepaintedFrames_1000StyledElementsWithHasClassRules / Frame.ValidateLayout",
+            "value": 0.0077529999999999995,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.IdleFrameBenchmarks.RepaintedFrames_1000StyledElementsWithHasClassRules / Frame.PrepareRepaint",
+            "value": 0.10847599999999999,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.IdleFrameBenchmarks.RepaintedFrames_1000StyledElementsWithHasClassRules / Frame.GC",
+            "value": 11121,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_A_NewLabelAlone / Time.GC()",
+            "value": 11006,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_A_NewLabelAlone / Time",
+            "value": 7.965049999999792,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_B_NewLabelWithText / Time.GC()",
+            "value": 11006,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_B_NewLabelWithText / Time",
+            "value": 8.048650000000066,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_C_NewLabelAndSetText / Time.GC()",
+            "value": 11005,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_C_NewLabelAndSetText / Time",
+            "value": 8.101849999999786,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_D_NewLabelAndAddToRoot / Time.GC()",
+            "value": 11017,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_D_NewLabelAndAddToRoot / Time",
+            "value": 8.653600000000097,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_E_FullPipelineParity / Time.GC()",
+            "value": 11017,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_E_FullPipelineParity / Time",
+            "value": 8.161850000000072,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_F_VelvetReconcile / Time.GC()",
+            "value": 26787,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_F_VelvetReconcile / Time",
+            "value": 108.47109999999998,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_G_VelvetReconcileLongLived / Time.GC()",
+            "value": 23084,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InitialMountAllocBreakdown.Bench_G_VelvetReconcileLongLived / Time",
+            "value": 37.230549999999994,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InstrumentCanariesPlayModeBenchmarks.InstrumentCanary_AllocationBlocks / Time.GC()",
+            "value": 1,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InstrumentCanariesPlayModeBenchmarks.InstrumentCanary_AllocationBlocks / Time",
+            "value": 0.008950000000368163,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.InstrumentCanariesPlayModeBenchmarks.InstrumentCanary_TimingBaseline / Time",
+            "value": 0.23059999999999992,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Append_1000RowsTo1000 / Op.Time",
+            "value": 466.6165,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Append_1000RowsTo1000 / Op.GC",
+            "value": 179094,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Clear_1000Rows / Op.Time",
+            "value": 59.35025,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Clear_1000Rows / Op.GC",
+            "value": 40,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Create_10000Rows / Op.Time",
+            "value": 4170.5303,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Create_10000Rows / Op.GC",
+            "value": 1769722,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Create_1000Rows / Op.Time",
+            "value": 363.1114,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Create_1000Rows / Op.GC",
+            "value": 178159,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.PartialUpdate_EveryTenthOf1000Rows / Op.Time",
+            "value": 32.91645,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.PartialUpdate_EveryTenthOf1000Rows / Op.GC",
+            "value": 8942,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Remove_OneOf1000Rows / Op.Time",
+            "value": 19.12025,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Remove_OneOf1000Rows / Op.GC",
+            "value": 5042,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Replace_AllOf1000Rows / Op.Time",
+            "value": 430.60095,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Replace_AllOf1000Rows / Op.GC",
+            "value": 178124,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Select_OneOf1000Rows / Op.Time",
+            "value": 17.192749999999997,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Select_OneOf1000Rows / Op.GC",
+            "value": 5113,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Swap_Rows2And999Of1000 / Op.Time",
+            "value": 27.86275,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.JsFrameworkKeyedBenchmarks.Swap_Rows2And999Of1000 / Op.GC",
+            "value": 5152,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.MountedThemeRowBenchmarks.Rerender_UnchangedClassList_100PaintRowsUnderASheet / Time.GC()",
+            "value": 1016,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.MountedThemeRowBenchmarks.Rerender_UnchangedClassList_100PaintRowsUnderASheet / Time",
+            "value": 16.13395000000014,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.MountedThemeRowBenchmarks.Rerender_UnchangedClassList_100StyledRowsUnderASheet / Time.GC()",
+            "value": 2817,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.MountedThemeRowBenchmarks.Rerender_UnchangedClassList_100StyledRowsUnderASheet / Time",
+            "value": 28.950900000000047,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.MountedThemeRowBenchmarks.Rerender_UnchangedClassList_100TextSizeLabelsUnderASheet / Time.GC()",
+            "value": 1116,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.MountedThemeRowBenchmarks.Rerender_UnchangedClassList_100TextSizeLabelsUnderASheet / Time",
+            "value": 6.326600000000099,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PaintPassReconcileBenchmarks.Reconcile_UnchangedClassList_100LiteralPaintRows / Time.GC()",
+            "value": 704,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PaintPassReconcileBenchmarks.Reconcile_UnchangedClassList_100LiteralPaintRows / Time",
+            "value": 18.02695000000017,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PaintPassReconcileBenchmarks.Reconcile_UnchangedClassList_100VariantGatedPaintRows / Time.GC()",
+            "value": 1104,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PaintPassReconcileBenchmarks.Reconcile_UnchangedClassList_100VariantGatedPaintRows / Time",
+            "value": 28.014999999999873,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PanelDrainBenchmarks.PanelDrain_100Components / Dispatch.Time",
+            "value": 0.20450000000000002,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PanelDrainBenchmarks.PanelDrain_100Components / Frame.TickScheduledActions",
+            "value": 15.9768905,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PanelDrainBenchmarks.PanelDrain_100Components / Window.GC",
+            "value": 1611,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PanelDrainBenchmarks.PanelDrain_OneComponent / Dispatch.Time",
+            "value": 0.0242,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PanelDrainBenchmarks.PanelDrain_OneComponent / Frame.TickScheduledActions",
+            "value": 0.5396810000000001,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PanelDrainBenchmarks.PanelDrain_OneComponent / Window.GC",
+            "value": 125,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PooledButtonRowBenchmarks.Clear_1000PooledButtonRows / Time",
+            "value": 44.0667,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PooledButtonRowBenchmarks.Clear_1000PooledButtonRows / GC.Alloc",
+            "value": 3066,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PooledButtonRowBenchmarks.Create_1000PooledButtonRows / Time",
+            "value": 49.979299999999995,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PooledButtonRowBenchmarks.Create_1000PooledButtonRows / GC.Alloc",
+            "value": 48918,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.NoPortals_1000 / Unmount.Time",
+            "value": 42.01515,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.NoPortals_1000 / Unmount.GC",
+            "value": 3014,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.NoPortals_250 / Unmount.Time",
+            "value": 14.33275,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.NoPortals_250 / Unmount.GC",
+            "value": 764,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.OnePortalWithInlineChildren_1000 / Unmount.Time",
+            "value": 82.09645,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.OnePortalWithInlineChildren_1000 / Unmount.GC",
+            "value": 3042,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.OnePortalWithInlineChildren_250 / Unmount.Time",
+            "value": 28.64665,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.OnePortalWithInlineChildren_250 / Unmount.GC",
+            "value": 788,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.SiblingPortals_1000 / Unmount.Time",
+            "value": 100.47755000000001,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.SiblingPortals_1000 / Unmount.GC",
+            "value": 5013,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.SiblingPortals_250 / Unmount.Time",
+            "value": 33.1382,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.SiblingPortals_250 / Unmount.GC",
+            "value": 1263,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.SiblingPortalsHoldingAComponent_1000 / Unmount.Time",
+            "value": 127.80055,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.SiblingPortalsHoldingAComponent_1000 / Unmount.GC",
+            "value": 21013,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.SiblingPortalsHoldingAComponent_250 / Unmount.Time",
+            "value": 39.599599999999995,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.PortalUnmountScalingBenchmarks.SiblingPortalsHoldingAComponent_250 / Unmount.GC",
+            "value": 5263,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.IdleFrames_1000DivsWithTheSheetWatch / Frame.TickScheduledActions",
+            "value": 0.05122,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.IdleFrames_1000DivsWithTheSheetWatch / Frame.ValidateLayout",
+            "value": 0.0051195,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.IdleFrames_1000DivsWithTheSheetWatch / Frame.PrepareRepaint",
+            "value": 0.042549000000000003,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.IdleFrames_1000DivsWithTheSheetWatch / Frame.GC",
+            "value": 12336.5,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.IdleFrames_1000DivsWithTheSheetWatchPaused / Frame.TickScheduledActions",
+            "value": 0.048561,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.IdleFrames_1000DivsWithTheSheetWatchPaused / Frame.ValidateLayout",
+            "value": 0.0056124999999999994,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.IdleFrames_1000DivsWithTheSheetWatchPaused / Frame.PrepareRepaint",
+            "value": 0.044759999999999994,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.IdleFrames_1000DivsWithTheSheetWatchPaused / Frame.GC",
+            "value": 12372,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000ButtonsUnderTheEngineTheme / Frame.TickScheduledActions",
+            "value": 0.0780325,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000ButtonsUnderTheEngineTheme / Frame.ValidateLayout",
+            "value": 38.6992245,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000ButtonsUnderTheEngineTheme / Frame.PrepareRepaint",
+            "value": 0.3026145,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000ButtonsUnderTheEngineTheme / Frame.GC",
+            "value": 1235,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000ButtonsUnderTheEngineThemeWithoutWatchSheets / Frame.TickScheduledActions",
+            "value": 0.078471,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000ButtonsUnderTheEngineThemeWithoutWatchSheets / Frame.ValidateLayout",
+            "value": 34.304303000000004,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000ButtonsUnderTheEngineThemeWithoutWatchSheets / Frame.PrepareRepaint",
+            "value": 0.30422950000000004,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000ButtonsUnderTheEngineThemeWithoutWatchSheets / Frame.GC",
+            "value": 1230.5,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000DivsUnderARadiusRule / Frame.TickScheduledActions",
+            "value": 0.0821,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000DivsUnderARadiusRule / Frame.ValidateLayout",
+            "value": 18.298505,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000DivsUnderARadiusRule / Frame.PrepareRepaint",
+            "value": 0.29203999999999997,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000DivsUnderARadiusRule / Frame.GC",
+            "value": 7340,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000DivsUnderNoRadiusRule / Frame.TickScheduledActions",
+            "value": 0.0766525,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000DivsUnderNoRadiusRule / Frame.ValidateLayout",
+            "value": 12.9685625,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000DivsUnderNoRadiusRule / Frame.PrepareRepaint",
+            "value": 0.290189,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RadiusWatchRestyleBenchmarks.RestyleFrames_1000DivsUnderNoRadiusRule / Frame.GC",
+            "value": 8871,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.InitialMount_1000Elements / Time.GC()",
+            "value": 23082,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.InitialMount_1000Elements / Time",
+            "value": 36.73194999999987,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.InitialMount_100Elements / Time.GC()",
+            "value": 2124,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.InitialMount_100Elements / Time",
+            "value": 4.075350000000071,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.InitialMount_10Elements / Time.GC()",
+            "value": 228,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.InitialMount_10Elements / Time",
+            "value": 0.8496500000001106,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.PooledWidgetRecycle_LabelsAndButtons_10Elements / Time.GC()",
+            "value": 174,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.PooledWidgetRecycle_LabelsAndButtons_10Elements / Time",
+            "value": 9.215449999999691,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_AllChange_100Elements / Time.GC()",
+            "value": 4,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_AllChange_100Elements / Time",
+            "value": 2.965349999999944,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_BudgetedIndexed_AllChange_200Elements / Time.GC()",
+            "value": 8,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_BudgetedIndexed_AllChange_200Elements / Time",
+            "value": 12.910650000000032,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_BudgetedIndexed_GrowShrink_100To200Elements / Time.GC()",
+            "value": 2004,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_BudgetedIndexed_GrowShrink_100To200Elements / Time",
+            "value": 49.75395000000026,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_BudgetedKeyed_AllChange_200Elements / Time.GC()",
+            "value": 10,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_BudgetedKeyed_AllChange_200Elements / Time",
+            "value": 12.751899999999864,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Expansion_AllChange_100Nodes / Time.GC()",
+            "value": 3624,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Expansion_AllChange_100Nodes / Time",
+            "value": 28.93060000000014,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Expansion_NoChange_100Nodes / Time.GC()",
+            "value": 14,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Expansion_NoChange_100Nodes / Time",
+            "value": 1.9705500000002303,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Keyed_AllChange_100Elements / Time.GC()",
+            "value": 4,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Keyed_AllChange_100Elements / Time",
+            "value": 6.013899999999921,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Keyed_NoChange_100Elements / Time.GC()",
+            "value": 4,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Keyed_NoChange_100Elements / Time",
+            "value": 0.25154999999949723,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Keyed_Reverse_100Elements / Time.GC()",
+            "value": 12,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_Keyed_Reverse_100Elements / Time",
+            "value": 2.826000000000022,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_NoChange_100Elements / Time.GC()",
+            "value": 4,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.ReconcilerBenchmarks.Reconcile_NoChange_100Elements / Time",
+            "value": 0.1841500000000451,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RenderPathScalingBenchmarks.ParentRerender_1000InlineComponentRows / Op.Time",
+            "value": 72.63380000000001,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RenderPathScalingBenchmarks.ParentRerender_1000InlineComponentRows / Op.GC",
+            "value": 13034,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RenderPathScalingBenchmarks.ParentRerender_250InlineComponentRows / Op.Time",
+            "value": 17.1521,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RenderPathScalingBenchmarks.ParentRerender_250InlineComponentRows / Op.GC",
+            "value": 3278,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RenderPathScalingBenchmarks.ParentRerender_500InlineComponentRows / Op.Time",
+            "value": 34.7041,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RenderPathScalingBenchmarks.ParentRerender_500InlineComponentRows / Op.GC",
+            "value": 6531,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RenderPathScalingBenchmarks.RowSetState_Under1000MemoizedRows / Op.Time",
+            "value": 0.248,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RenderPathScalingBenchmarks.RowSetState_Under1000MemoizedRows / Op.GC",
+            "value": 14,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RenderPathScalingBenchmarks.RowSetState_Under2000MemoizedRows / Op.Time",
+            "value": 0.2499,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RenderPathScalingBenchmarks.RowSetState_Under2000MemoizedRows / Op.GC",
+            "value": 14,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RenderPathScalingBenchmarks.RowSetState_Under250MemoizedRows / Op.Time",
+            "value": 0.24215,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RenderPathScalingBenchmarks.RowSetState_Under250MemoizedRows / Op.GC",
+            "value": 14,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RenderPathScalingBenchmarks.RowSetState_Under500MemoizedRows / Op.Time",
+            "value": 0.2387,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RenderPathScalingBenchmarks.RowSetState_Under500MemoizedRows / Op.GC",
+            "value": 14,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.SideTableTeardownBenchmarks.ElementsInNoTable / Sweep.Time",
+            "value": 3.8052,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.SideTableTeardownBenchmarks.ElementsInNoTable / Sweep.GC",
+            "value": 0,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.SideTableTeardownBenchmarks.ElementsInThreeTables / Sweep.Time",
+            "value": 27.23535,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.SideTableTeardownBenchmarks.ElementsInThreeTables / Sweep.GC",
+            "value": 0,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Mount_100StyledRows / Time.GC()",
+            "value": 73911,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Mount_100StyledRows / Time",
+            "value": 232.59569999999985,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Reconcile_ChangedClassList_100StyledRows / Time.GC()",
+            "value": 39604,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Reconcile_ChangedClassList_100StyledRows / Time",
+            "value": 152.02124999999978,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Reconcile_StripAndRestoreClassList_100StyledRows / Time.GC()",
+            "value": 72286,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Reconcile_StripAndRestoreClassList_100StyledRows / Time",
+            "value": 372.2033499999998,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Reconcile_UnchangedClassList_100StyledRows / Time.GC()",
+            "value": 2204,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.StyleManipulatorReconcileBenchmarks.Reconcile_UnchangedClassList_100StyledRows / Time",
+            "value": 44.677700000000186,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsUnderAnInertContainer / Time.GC()",
+            "value": 4,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsUnderAnInertContainer / Time",
+            "value": 11.857249999999567,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsUnderATextSizeContainer / Time.GC()",
+            "value": 804,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsUnderATextSizeContainer / Time",
+            "value": 15.546699999999873,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsWithAnInertClass / Time.GC()",
+            "value": 4,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsWithAnInertClass / Time",
+            "value": 13.003599999999778,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsWithATextSize / Time.GC()",
+            "value": 404,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.TextSizeEffectReconcileBenchmarks.Reconcile_RetextLabels_200LabelsWithATextSize / Time",
+            "value": 16.27370000000019,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.VisibleToggleProjectionBenchmarks.Reconcile_ToggleVisible_200Rows / Time.GC()",
+            "value": 1206,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.VisibleToggleProjectionBenchmarks.Reconcile_ToggleVisible_200Rows / Time",
+            "value": 111.11585000000014,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.VisibleToggleProjectionBenchmarks.Reconcile_ToggleVisible_200RowsWithASuppressedClass / Time.GC()",
+            "value": 1206,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.VisibleToggleProjectionBenchmarks.Reconcile_ToggleVisible_200RowsWithASuppressedClass / Time",
+            "value": 119.32230000000027,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RouteLoaderRunnerPlayModeBenchmarks.RunLoadersSync_AwaitSyncCompleted / Time.GC()",
+            "value": 14,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RouteLoaderRunnerPlayModeBenchmarks.RunLoadersSync_AwaitSyncCompleted / Time",
+            "value": 0.055100000000265936,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RouteLoaderRunnerPlayModeBenchmarks.RunLoadersSync_SuspendDeferredCompletion / RouteLoaderRunner.SuspendDeferred.Time",
+            "value": 0.33055,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RouteLoaderRunnerPlayModeBenchmarks.RunLoadersSync_SuspendDeferredCompletion / RouteLoaderRunner.SuspendDeferred.GCAcrossFrame",
+            "value": 133,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RouterNavigationPlayModeBenchmarks.NavigateAsync_LoaderAndBlocker / Time.GC()",
+            "value": 110,
+            "unit": "",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
+          },
+          {
+            "name": "Velvet.Tests.Performance.RouterNavigationPlayModeBenchmarks.NavigateAsync_LoaderAndBlocker / Time",
+            "value": 0.23874999999952706,
+            "unit": "ms",
+            "extra": "processor: Intel(R) Xeon(R) 6975P-C"
           }
         ]
       }
