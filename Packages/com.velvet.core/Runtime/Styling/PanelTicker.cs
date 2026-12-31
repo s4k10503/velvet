@@ -96,7 +96,8 @@ namespace Velvet
                     {
                         return true;
                     }
-                    _recheckAt = now + RecheckMs;
+                    // Not RecheckMs from now, which after a stall would be one time for all of them.
+                    _recheckAt = now + RecheckMs - (now - _recheckAt) % RecheckMs;
                     return false;
                 }
                 _settled = still;
@@ -130,19 +131,15 @@ namespace Velvet
             }
             _now = state.now;
             Run(waitingForChange: false);
-            _afterPass ??= _root.experimental.animation.Start(0f, 1f, int.MaxValue, (_, _) => AfterPass()).KeepAlive();
+            _afterPass ??= _root.experimental.animation.Start(0f, 1f, int.MaxValue, (_, _) => RunWaiting()).KeepAlive();
             if (!_afterPass.isRunning)
             {
                 _afterPass.Start();
             }
-        }
-
-        // UI Toolkit steps this animation ahead of the frame's native transitions, whose values the polls would otherwise
-        // read a frame late.
-        private void AfterPass()
-        {
+            // UI Toolkit steps the transitions after its animations, so the polls would read their values a frame late.
+            // Not from the animation: this sends transition events, and a handler that stops an animation there makes the
+            // engine's loop over them throw.
             _stepTransitions?.Invoke();
-            RunWaiting();
         }
 
         private void RunWaiting()

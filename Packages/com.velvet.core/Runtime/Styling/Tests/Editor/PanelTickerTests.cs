@@ -107,8 +107,10 @@ namespace Velvet.Tests
             Assert.That(_runs, Is.Zero);
         }
 
-        [Test]
-        public void Given_PollsThatCameToRestTogether_When_TheRecheckIntervalPasses_Then_NoFrameRunsMoreThanAFewOfThem()
+        [TestCase(10)]
+        [TestCase(1000)]
+        public void Given_PollsThatCameToRestTogether_When_TheRecheckIntervalPasses_Then_NoFrameRunsMoreThanAFewOfThem(
+            int frameBeforeMs)
         {
             // Arrange
             for (var i = 0; i < 50; i++)
@@ -116,6 +118,7 @@ namespace Velvet.Tests
                 StartWaitingPoll();
             }
             Tick(passes: 5, everyMs: 10);
+            Tick(passes: 1, everyMs: frameBeforeMs);
             var most = 0;
 
             // Act

@@ -152,5 +152,32 @@ namespace Velvet.Tests
             // Assert
             Assert.That(apart, Is.Zero);
         }
+
+        // GREEN_ON_BASE(characterization): the base leaves the transitions to the engine, which steps them after its
+        // animations.
+        [Test]
+        public void Given_ATransitionOnARingedElement_When_ItsEndHandlerStopsAnAnimation_Then_TheFrameGoesOn()
+        {
+            // Arrange
+            const string className = "ring-2 transition-opacity duration-100 ";
+            Mount(20, className + "opacity-[0.2]", className + "opacity-[0.9]");
+            var stopped = 0;
+            var laterTicks = 0;
+            var animation = _sim.rootVisualElement.experimental.animation.Start(0f, 1f, 10000, (_, _) => { });
+            _sim.rootVisualElement.experimental.animation.Start(0f, 1f, 10000,
+                (_, _) => laterTicks += stopped).KeepAlive();
+            Child.RegisterCallback<TransitionEndEvent>(_ =>
+            {
+                animation.Stop();
+                stopped = 1;
+            });
+            s_setStep.Invoke(1);
+
+            // Act
+            Frames(20, 20);
+
+            // Assert
+            Assert.That(laterTicks, Is.GreaterThan(0));
+        }
     }
 }

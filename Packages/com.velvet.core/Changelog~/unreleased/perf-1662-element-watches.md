@@ -6,5 +6,5 @@
 
 ### Fixed
 
-- A ring, a backdrop filter and the dashed border of an element that clips its content now show the opacity the element
-  shows in the same frame while a transition or an `animate-pulse` changes it. They could be one frame behind.
+- A ring, a backdrop filter and the dashed border of an element that clips its content no longer trail the element's
+  opacity by a frame while a transition or an `animate-pulse` changes it.
