@@ -2430,7 +2430,7 @@ namespace Velvet
             {
                 return;
             }
-            if (!FiberWorkLoop.IsRenderingTransitionUpdates)
+            if (!FiberWorkLoop.IsRenderingTransitionUpdates && !slot.ClearsWithTheHiddenChildren)
             {
                 FiberWorkLoop.RequestRenderOfTransition(fiber);
                 return;
@@ -4010,6 +4010,10 @@ namespace Velvet
                 if (FiberWorkLoop.IsRenderingTransitionUpdates)
                 {
                     slot.DropUnownedEntries();
+                }
+                else
+                {
+                    slot.DropEntriesClearedWhileHidden();
                 }
             }
             else

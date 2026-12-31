@@ -384,6 +384,11 @@ namespace Velvet
             BringTransitionsForward(fiber, admission);
         }
 
+        internal bool HasATransitionToRender => _delayedOrder.Exists(FiberWorkLoop.HasATransitionToRender);
+
+        // The components whose Suspense waits for a transition's render ahead of the one its settled read asked for.
+        internal List<ComponentFiber> ReadsBehindTheTransitions { get; } = new();
+
         internal bool WaitsOnTheDelayedTier(ComponentFiber fiber) => _delayedEntries.ContainsKey(fiber);
 
         internal void NoteParkedPass(ComponentFiber fiber)
@@ -811,7 +816,14 @@ namespace Velvet
             // pass below is gated on the monotonic intake marker (never on a net count, which the drain's
             // own removals or a dedup onto an already-queued fiber would mask).
             _immediateWorkArrivedMidDrain = false;
-            Drain(_delayedDue, null, immediateTier: false);
+            try
+            {
+                Drain(_delayedDue, null, immediateTier: false);
+            }
+            finally
+            {
+                FiberWorkLoop.RetryTheReadsBehind(this);
+            }
             // A commit-phase write during a DELAYED-tier commit enqueues on the immediate tier; the
             // setState-in-commit guarantee (the follow-up render commits before this frame callback
             // yields) is tier-agnostic, so drain it now rather than leaving a one-frame slot/UI

@@ -925,10 +925,12 @@ namespace Velvet
             if (Lanes != null && FiberWorkLoop.IsRenderingTransitionLane) Lanes.TransitionIsAnUpdate = false;
             // The render skips the state updates queued here beyond its lane, and a transition's write and the clear of
             // its flag are among them, so the enrolments are kept for the render that applies them.
-            if (!HoldsSkippedStateUpdate() && !HoldsASkippedClear())
-            {
-                DischargeTransitionEnrolments();
-            }
+            if (HoldsSkippedStateUpdate() || HoldsASkippedClear()) return;
+            DischargeTransitionEnrolments();
+            // The render that follows shows what the settle leaves (RequestRenderForSettledTransition).
+            if (Lanes == null) return;
+            Lanes.LanesRequestedSinceReset.Remove(FiberUpdatePriority.Urgent);
+            Lanes.LanesRequestedSinceReset.Remove(FiberUpdatePriority.Normal);
         }
 
         private bool HoldsASkippedClear()
@@ -1353,6 +1355,9 @@ namespace Velvet
         internal Action<ErrorBoundaryResetDetails>? OnErrorBoundaryReset { get; set; }
 
         internal QueuedErrorBoundaryReset QueuedReset { get; set; }
+
+        // Where one queued on the Transition lane stands among the transitions' updates (FiberWorkLoop.TransitionUpdates).
+        internal int QueuedResetOrder { get; set; }
 
         // A boundary the framework renders for its own purposes (RouteErrorBoundary, an Await's), which
         // Hooks.UseErrorBoundary passes over as react-error-boundary's context passes over React Router's.

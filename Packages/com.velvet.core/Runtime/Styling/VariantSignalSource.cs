@@ -14,6 +14,7 @@ namespace Velvet
         Focus,
         FocusVisible,
         Active,
+        Tap,
         Checked,
     }
 
@@ -118,7 +119,7 @@ namespace Velvet
     // The callback is captured once at construction; the target and the checked-registration choice are
     // captured per Hook so one instance can be reused across hook/unhook cycles (re-pointed at a new target)
     // without reallocating. Unhook reads the captured choice, so the register/unregister pair cannot drift.
-    internal sealed class ElementLocalVariantSignals : ICheckedReader
+    internal sealed class ElementLocalVariantSignals : ICheckedReader, IInteractionFollower
     {
         private readonly Action<VariantSignal, bool> _emit;
         private VisualElement? _target;    // non-null only while hooked
@@ -132,7 +133,6 @@ namespace Velvet
         // it suppresses.
         private bool _pointerFocus;
 
-        // Whether Hook added the descendant-focus listeners, so Unhook removes exactly what was added.
         private bool _hearsDescendantFocus;
 
         // Whether this element's ring follows InputModality.Announced, which it does while it holds focus.
@@ -142,6 +142,8 @@ namespace Velvet
         private IPanel? _panel;
 
         public ElementLocalVariantSignals(Action<VariantSignal, bool> emit) => _emit = emit;
+
+        public bool TakesTap { get; set; }
 
         // Registers the detection callbacks on target. When registerChecked is false the ChangeEvent path is
         // skipped entirely (a consumer that does not support a checked signal — e.g. the stacked inner gate —
@@ -160,21 +162,10 @@ namespace Velvet
             _panel = target.panel;
 
             target.RegisterCallback<AttachToPanelEvent>(OnAttached);
-            target.RegisterCallback<PointerOverEvent>(OnPointerOver);
-            target.RegisterCallback<PointerOutEvent>(OnPointerOut);
-            target.RegisterCallback<PointerDownEvent>(OnPointerDown);
-            target.RegisterCallback<PointerUpEvent>(OnPointerUp);
-            target.RegisterCallback<PointerCancelEvent>(OnPointerCancel);
-            target.RegisterCallback<FocusEvent>(OnFocus);
-            target.RegisterCallback<BlurEvent>(OnBlur);
-            // A field's input box takes focus through the element inside it, and a focus event does not bubble,
-            // so the box listens on the way down as well (StyleInputBoxSurface). InputBoxSurfacePanelTests holds it.
+            // A field's input box takes focus through the element inside it (StyleInputBoxSurface), so it reads the
+            // focus of what is below it as its own. InputBoxSurfacePanelTests holds it.
             _hearsDescendantFocus = StyleInputBoxSurface.IsBox(target);
-            if (_hearsDescendantFocus)
-            {
-                target.RegisterCallback<FocusEvent>(OnDescendantFocus, TrickleDown.TrickleDown);
-                target.RegisterCallback<BlurEvent>(OnDescendantBlur, TrickleDown.TrickleDown);
-            }
+            ElementInteractions.Follow(target, this);
 
             if (registerChecked)
             {
@@ -227,19 +218,7 @@ namespace Velvet
             }
 
             _target.UnregisterCallback<AttachToPanelEvent>(OnAttached);
-            _target.UnregisterCallback<PointerOverEvent>(OnPointerOver);
-            _target.UnregisterCallback<PointerOutEvent>(OnPointerOut);
-            _target.UnregisterCallback<PointerDownEvent>(OnPointerDown);
-            _target.UnregisterCallback<PointerUpEvent>(OnPointerUp);
-            _target.UnregisterCallback<PointerCancelEvent>(OnPointerCancel);
-            _target.UnregisterCallback<FocusEvent>(OnFocus);
-            _target.UnregisterCallback<BlurEvent>(OnBlur);
-            if (_hearsDescendantFocus)
-            {
-                _target.UnregisterCallback<FocusEvent>(OnDescendantFocus, TrickleDown.TrickleDown);
-                _target.UnregisterCallback<BlurEvent>(OnDescendantBlur, TrickleDown.TrickleDown);
-                _hearsDescendantFocus = false;
-            }
+            ElementInteractions.Unfollow(_target, this);
             if (_registerChecked)
             {
                 _target.UnregisterCallback<ChangeEvent<bool>>(OnCheckedChange);
@@ -264,54 +243,67 @@ namespace Velvet
                 return;
             }
             _emit(VariantSignal.Hover, false);
-            ReleasePress();
+            SettleRelease();
             SettleFocusLoss();
         }
 
-        private void OnPointerOver(PointerOverEvent evt) => _emit(VariantSignal.Hover, true);
+        public void OnInteraction(EventBase evt)
+        {
+            switch (evt)
+            {
+                case PointerOverEvent:
+                    _emit(VariantSignal.Hover, true);
+                    break;
+                case PointerOutEvent leave:
+                    OnPointerOut(leave);
+                    break;
+                case FocusEvent when HoldsFocusOf(evt):
+                    OnFocus();
+                    break;
+                case BlurEvent when HoldsFocusOf(evt):
+                    OnBlur();
+                    break;
+            }
+        }
+
+        private bool HoldsFocusOf(EventBase evt) => evt.target == _target || _hearsDescendantFocus;
 
         private void OnPointerOut(PointerOutEvent evt)
         {
-            // PointerOut bubbles, so it also fires when the pointer crosses onto a descendant. Treat it as a
-            // real leave only once the pointer is outside this element's bounds; while inside, hover/active
-            // persist (the pointer is over a descendant). A null target (an out delivered after Unhook on a
+            // PointerOut is also sent when the pointer crosses onto a descendant. Treat it as a
+            // real leave only once the pointer is outside this element's bounds; while inside, hover
+            // persists (the pointer is over a descendant). A null target (an out delivered after Unhook on a
             // re-entrant flush) is treated as a leave, never dereferenced.
             if (_target != null && _target.worldBound.Contains(evt.position))
             {
                 return;
             }
             _emit(VariantSignal.Hover, false);
-            // Releasing outside the element ends the active state too (no PointerUp arrives).
-            _emit(VariantSignal.Active, false);
         }
 
-        private void OnPointerDown(PointerDownEvent evt)
+        public void OnPress(PressKinds kinds, bool on)
         {
-            // A pointer-down on this element is what causes a pointer focus: remember it so the imminent
-            // FocusEvent is not treated as focus-visible, and drop focus-visible if already lit (mouse
-            // interaction removes the keyboard focus ring).
-            _pointerFocus = true;
-            _emit(VariantSignal.FocusVisible, false);
-            _emit(VariantSignal.Active, true);
+            if ((kinds & PressKinds.Pointer) != 0)
+            {
+                // A pointer-down on this element is what causes a pointer focus: remember it so the imminent
+                // FocusEvent is not treated as focus-visible, and drop focus-visible if already lit (mouse
+                // interaction removes the keyboard focus ring).
+                _pointerFocus = on;
+                if (on) _emit(VariantSignal.FocusVisible, false);
+            }
+            if ((kinds & PressKinds.Active) != 0)
+            {
+                _emit(VariantSignal.Active, on);
+            }
+            if ((kinds & PressKinds.Tap) != 0)
+            {
+                _emit(VariantSignal.Tap, on);
+            }
         }
 
-        private void OnPointerUp(PointerUpEvent evt) => ReleasePress();
-
-        private void OnPointerCancel(PointerCancelEvent evt) => ReleasePress();
-
-        // Observes a synthetic release: a drag session that captured the pointer swallows the real
-        // PointerUp (StopImmediatePropagation before the bubble phase), so the Active edge these
-        // callbacks would have produced never arrives — without this, whileTap / active: stick on after
-        // every completed drag. Consumers' own per-state bookkeeping dedups a redundant call.
-        public void SettleRelease() => ReleasePress();
-
-        // The one release body all three release paths share, so a change to release semantics cannot
-        // drift between a real pointer-up, a cancel, and a drag's synthetic settle.
-        private void ReleasePress()
-        {
-            _pointerFocus = false;
-            _emit(VariantSignal.Active, false);
-        }
+        // Observes a synthetic release: a drag session that captured the pointer can swallow the real
+        // PointerUp. Consumers' own per-state bookkeeping dedups a redundant call.
+        public void SettleRelease() => OnPress(PressKinds.Pointer | PressKinds.Active | PressKinds.Tap, false);
 
         // Observes a synthetic checked change, raised by the writer of a value the control takes without
         // notification (see FiberNodePatcher.RaiseCheckedSignal). Gated on the registration choice so a
@@ -336,7 +328,7 @@ namespace Velvet
             _emit(VariantSignal.FocusVisible, false);
         }
 
-        private void OnFocus(FocusEvent evt)
+        private void OnFocus()
         {
             _emit(VariantSignal.Focus, true);
             if (!_pointerFocus && !InputModality.LastInputWasPointer(_target?.panel))
@@ -383,24 +375,7 @@ namespace Velvet
             }
         }
 
-        // The target phase is OnFocus's / OnBlur's own, so only an event aimed below the element is handled here.
-        private void OnDescendantFocus(FocusEvent evt)
-        {
-            if (evt.target != _target)
-            {
-                OnFocus(evt);
-            }
-        }
-
-        private void OnDescendantBlur(BlurEvent evt)
-        {
-            if (evt.target != _target)
-            {
-                OnBlur(evt);
-            }
-        }
-
-        private void OnBlur(BlurEvent evt)
+        private void OnBlur()
         {
             Unfollow();
             _emit(VariantSignal.Focus, false);
@@ -489,7 +464,7 @@ namespace Velvet
     // bookkeeping. The callback is captured once; the source element and checked-registration choice are
     // captured per Hook so one instance is reused across resolves (re-pointed at a new source) without
     // reallocating, and Unhook reads the captured choice so the pair cannot drift.
-    internal sealed class RelationalVariantSignals : ICheckedReader
+    internal sealed class RelationalVariantSignals : ICheckedReader, IInteractionFollower
     {
         private readonly Action<RelationalVariantSignal, bool> _emit;
         private VisualElement? _source;    // non-null only while hooked
@@ -517,12 +492,7 @@ namespace Velvet
                 _disabled.Hook(source);
             }
 
-            source.RegisterCallback<PointerOverEvent>(OnPointerOver);
-            source.RegisterCallback<PointerOutEvent>(OnPointerOut);
-            source.RegisterCallback<PointerDownEvent>(OnPointerDown);
-            source.RegisterCallback<PointerUpEvent>(OnPointerUp);
-            source.RegisterCallback<FocusInEvent>(OnFocusIn);
-            source.RegisterCallback<FocusOutEvent>(OnFocusOut);
+            ElementInteractions.Follow(source, this);
 
             if (registerChecked)
             {
@@ -540,7 +510,7 @@ namespace Velvet
 
             // A source hooked while the pointer already rests on it, or while focus is already inside it, receives
             // no further PointerOver or FocusIn for that state, so the state is read here as `.group:hover x` reads
-            // it at once. Active is left to the next press.
+            // it at once. Follow reports a press the source is under.
             if (source.hasHoverPseudoState)
             {
                 _emit(RelationalVariantSignal.Hover, true);
@@ -560,12 +530,7 @@ namespace Velvet
                 return;
             }
 
-            _source.UnregisterCallback<PointerOverEvent>(OnPointerOver);
-            _source.UnregisterCallback<PointerOutEvent>(OnPointerOut);
-            _source.UnregisterCallback<PointerDownEvent>(OnPointerDown);
-            _source.UnregisterCallback<PointerUpEvent>(OnPointerUp);
-            _source.UnregisterCallback<FocusInEvent>(OnFocusIn);
-            _source.UnregisterCallback<FocusOutEvent>(OnFocusOut);
+            ElementInteractions.Unfollow(_source, this);
             if (_registerChecked)
             {
                 _source.UnregisterCallback<ChangeEvent<bool>>(OnChange);
@@ -577,11 +542,40 @@ namespace Velvet
             _source = null;
         }
 
-        private void OnPointerOver(PointerOverEvent evt) => _emit(RelationalVariantSignal.Hover, true);
+        public bool TakesTap => false;
+
+        public void OnInteraction(EventBase evt)
+        {
+            switch (evt)
+            {
+                case PointerOverEvent:
+                    _emit(RelationalVariantSignal.Hover, true);
+                    break;
+                case PointerOutEvent leave:
+                    OnPointerOut(leave);
+                    break;
+                // The source itself or any descendant gaining focus: the focus and focus-within layers share this
+                // one signal (the consumer applies them at distinct priorities).
+                case FocusInEvent:
+                    EmitFocus(true);
+                    break;
+                case FocusOutEvent:
+                    EmitFocus(false);
+                    break;
+            }
+        }
+
+        public void OnPress(PressKinds kinds, bool on)
+        {
+            if ((kinds & PressKinds.Active) != 0)
+            {
+                _emit(RelationalVariantSignal.Active, on);
+            }
+        }
 
         private void OnPointerOut(PointerOutEvent evt)
         {
-            // Bubbling Out: still inside the source (crossing its descendants) keeps hover/active. A null
+            // Still inside the source (crossing its descendants) keeps hover. A null
             // source (an out delivered after Unhook on a re-entrant flush) is treated as a leave — this
             // matches the original handler's `_source != null && ...` short-circuit and never dereferences.
             if (_source != null && _source.worldBound.Contains(evt.position))
@@ -589,25 +583,12 @@ namespace Velvet
                 return;
             }
             _emit(RelationalVariantSignal.Hover, false);
-            _emit(RelationalVariantSignal.Active, false);
         }
 
-        private void OnPointerDown(PointerDownEvent evt) => _emit(RelationalVariantSignal.Active, true);
-
-        private void OnPointerUp(PointerUpEvent evt) => _emit(RelationalVariantSignal.Active, false);
-
-        private void OnFocusIn(FocusInEvent evt)
+        private void EmitFocus(bool on)
         {
-            // FocusIn bubbles, so it fires for the source itself OR any descendant gaining focus — the focus
-            // and focus-within layers share this one signal (the consumer applies them at distinct priorities).
-            _emit(RelationalVariantSignal.Focus, true);
-            _emit(RelationalVariantSignal.FocusWithin, true);
-        }
-
-        private void OnFocusOut(FocusOutEvent evt)
-        {
-            _emit(RelationalVariantSignal.Focus, false);
-            _emit(RelationalVariantSignal.FocusWithin, false);
+            _emit(RelationalVariantSignal.Focus, on);
+            _emit(RelationalVariantSignal.FocusWithin, on);
         }
 
         private void OnChange(ChangeEvent<bool> evt)

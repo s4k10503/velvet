@@ -119,6 +119,54 @@ namespace Velvet.Tests
             return V.Label(text: deferred);
         }
 
+        // Where the state named "key" is held.
+        internal enum Holder { RendersTheSuspense, IsAbove, IsAboveAReaderToo, IsBeside }
+
+        [Component(Compiler = false)]
+        private static VNode HoldsAStateAroundASuspense(Holder holder)
+        {
+            var (key, setKey) = Hooks.UseState("none");
+            if (holder != Holder.IsBeside) s_set["key"] = setKey;
+            return holder switch
+            {
+                Holder.RendersTheSuspense => ReadersOf(key),
+                Holder.IsAbove => V.Div(children: new VNode[] { V.Component(RendersReadersOf, key) }),
+                Holder.IsAboveAReaderToo => V.Div(children: new VNode[]
+                {
+                    V.Component(RendersReadersOf, key), V.Component(ReadsItsProp, key),
+                }),
+                _ => V.Div(children: new VNode[]
+                {
+                    V.Component(RendersReadersOf, key), V.Component(ReadsItsState, ("key", "none")),
+                }),
+            };
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ReadsItsProp(string key)
+        {
+            Read(key);
+            return V.Label(text: "read:" + key);
+        }
+
+        [Component(Compiler = false)]
+        private static VNode RendersReadersOf(string key) => ReadersOf(key);
+
+        private static VNode ReadersOf(string key)
+            => V.Suspense(fallback: V.Label(text: "-"), children: new VNode[]
+            {
+                V.Component(ReadsItsPropDeferred, key, key: "v"),
+                V.Component(ReadsItsState, ("a", "none"), key: "a"),
+            });
+
+        [Component(Compiler = false)]
+        private static VNode ReadsItsPropDeferred(string value)
+        {
+            var deferred = Hooks.UseDeferredValue(value, "ready0");
+            Read(deferred);
+            return V.Label(text: value + "," + deferred);
+        }
+
         // One event for each part of steps: "a=q" sets a's state, "Ta=q" does in a transition, "!q" settles that
         // read, and "act" starts an async action and "end" ends it.
         private static void Play(MountedTree mounted, string steps)
@@ -180,6 +228,8 @@ namespace Velvet.Tests
             TestName = "Given_ADeferredValueThatSuspendsWhileHidden_When_TheChildrenRenderAgainAsTheLastActionEnds_Then_TheFallbackStays")]
         [TestCase("a=p>!p Tv=heavy", "heavy,ready0 a:p b:none",
             TestName = "Given_ASuspenseHidingItsChildren_When_TheirReadSettlesWithATransition_Then_TheTransitionRendersFirst")]
+        [TestCase("a=p>act>!p Tv=heavy>end", "heavy,ready0 a:p b:none",
+            TestName = "Given_ATransitionOfAHiddenChildDuringAnAsyncAction_When_TheActionEnds_Then_ItsDeferredValueIsTheInitialValue")]
         public void WhatTheLastOfTheEventsShows(string events, string shown)
         {
             // Arrange
@@ -193,6 +243,8 @@ namespace Velvet.Tests
             Assert.That(_root.DisplayedLabelTexts(" "), Is.EqualTo(shown));
         }
 
+        // GREEN_ON_BASE(characterization): the base renders hidden children for no update.
+        // ReconcilerContext.SuspendedPrimaryHere answering SuspendedPrimary in a transition's render too reddens it.
         [Test]
         public void Given_ASuspenseHidingItsChildren_When_ATransitionUpdatesTheOneBehindTheReadThatWaits_Then_ThatOneIsNotRendered()
         {
@@ -208,6 +260,49 @@ namespace Velvet.Tests
             Assert.That(s_reads.Keys, Is.EquivalentTo(new[] { "p" }));
         }
 
+        [TestCase(Holder.RendersTheSuspense, "heavy", "heavy,ready0 a:p",
+            TestName = "Given_ASuspenseHidingItsChildren_When_TheirReadSettlesWithATransitionOfTheComponentRenderingIt_Then_TheTransitionRendersFirst")]
+        [TestCase(Holder.IsAbove, "heavy", "heavy,ready0 a:p",
+            TestName = "Given_ASuspenseHidingItsChildren_When_TheirReadSettlesWithATransitionAboveTheComponentRenderingIt_Then_TheTransitionRendersFirst")]
+        [TestCase(Holder.IsAboveAReaderToo, "heavy", "none,none a:p read:none",
+            TestName = "Given_ASuspenseHidingItsChildren_When_TheirReadSettlesWithATransitionThatSuspendsBehindIt_Then_TheyAreShownWithoutTheTransition")]
+        [TestCase(Holder.IsAboveAReaderToo, "heavy Ta=q", "none,none a:p read:none",
+            TestName = "Given_ASuspenseHidingItsChildren_When_TheirReadSettlesWithATransitionThatSuspendsInAndBehindIt_Then_TheyAreShownWithoutTheTransition")]
+        [TestCase(Holder.IsBeside, "ready1", "none,none a:p key:ready1",
+            TestName = "Given_ASuspenseHidingItsChildren_When_TheirReadSettlesWithATransitionThatDoesNotReachIt_Then_TheyAreShown")]
+        public void WhatATransitionBesideTheReadShows(Holder holder, string key, string shown)
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(HoldsAStateAroundASuspense, holder));
+            Drain(mounted);
+            Play(mounted, "a=p");
+
+            // Act
+            Play(mounted, "!p Tkey=" + key);
+
+            // Assert
+            Assert.That(_root.DisplayedLabelTexts(" "), Is.EqualTo(shown));
+        }
+
+        // GREEN_ON_BASE(characterization): the base renders hidden children for no update. FiberWorkLoop.SuspendOnTheActions
+        // letting the body run on reddens it.
+        [Test]
+        public void Given_ATransitionOfAHiddenChildDuringAnAsyncAction_When_AnUpdateReachesThatChild_Then_TheReadBehindItsStateIsNotStarted()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(TwoReadersBesideADeferredOne));
+            Drain(mounted);
+            Play(mounted, "a=p>act>Tb=q");
+
+            // Act
+            Play(mounted, "a=none");
+
+            // Assert
+            Assert.That(s_reads.Keys, Is.EquivalentTo(new[] { "p" }));
+        }
+
+        // GREEN_ON_BASE(characterization): the base mounts it with that value too.
+        // ReconcilerContext.RendersDeferredWork taking an update's render for a deferred one reddens it.
         [Test]
         public void Given_ASuspenseShownInATransitionWhoseFallbackDefers_When_TheReadSettles_Then_TheChildBehindItMountsWithItsInitialValue()
         {
