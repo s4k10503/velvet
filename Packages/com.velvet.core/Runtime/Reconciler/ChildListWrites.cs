@@ -439,16 +439,9 @@ namespace Velvet
         internal static bool HoldsPortalRows(VisualElement container)
             => SyncedIfAny(ContentOf(container), -1)?.HoldsPortalRows ?? false;
 
-        // Whether a row that holds no slot of container's stands between its two physical indices.
-        internal static bool RowStandsBetween(VisualElement container, int from, int to)
-        {
-            var rows = Synced(ContentOf(container), -1);
-            for (var i = from + 1; i < to; i++)
-            {
-                if (rows.KindAt(i) is RowKind.Rendered or RowKind.Portal) return true;
-            }
-            return false;
-        }
+        // The first slot from slot on whose child is no PortalPlaceholder.
+        internal static int SlotBehindPlaceholders(VisualElement container, int slot)
+            => SyncedIfAny(AsPlaced(container) ?? ContentOf(container), -1)?.SlotBehindPlaceholders(slot) ?? 0;
 
         // Appends the rendered children at slots [slotStart, end) to into, as OldSlotOccupants reads them.
         internal static void Rows(VisualElement container, int slotStart, int end, List<VisualElement?> into)

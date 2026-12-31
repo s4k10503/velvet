@@ -37,18 +37,17 @@ namespace Velvet
         }
 
         // React's Portal has no element where it is written, so a row put ahead of one goes ahead of the row behind it, or
-        // to the end. Rows of a Portal into this very container can stand between, and the placeholders at the slot go
-        // past them first, so that the row put ahead of them does too.
+        // to the end. Rows of a Portal into this very container can stand among the placeholders and behind them, and the
+        // placeholders at the slot go past those first, so that the row put ahead of them does too.
         private void CarryPlaceholdersOn(VisualElement parent, int slot)
         {
             if (!ChildListWrites.HoldsPortalRows(parent)) return;
-            var behind = slot;
-            while (HoldsAPlaceholder(parent, behind)) behind++;
-            if (behind == slot) return;
-            var last = LogicalChildSlots.ToPhysical(parent, behind - 1);
-            var end = LogicalChildSlots.ToPhysical(parent, behind);
-            if (!ChildListWrites.RowStandsBetween(parent, last, end)) return;
+            if (ChildListWrites.RowAt(parent, slot) is not PortalPlaceholder first) return;
+            var behind = ChildListWrites.SlotBehindPlaceholders(parent, slot);
             var stays = ChildListWrites.RowAt(parent, behind);
+            // More rows shown from the first placeholder to the row behind them than there are placeholders.
+            var end = stays != null ? ChildListWrites.ShownIndexOf(parent, stays) : ChildListWrites.ShownCount(parent);
+            if (end - ChildListWrites.ShownIndexOf(parent, first) == behind - slot) return;
             for (var i = slot; i < behind; i++)
             {
                 var placeholder = ChildListWrites.RowAt(parent, slot)!;
@@ -56,12 +55,6 @@ namespace Velvet
                 var at = stays != null ? ChildListWrites.PhysicalIndexOf(parent, stays) : LogicalChildSlots.ToPhysical(parent, int.MaxValue);
                 ChildListWrites.Insert(parent, at, placeholder, kind);
             }
-        }
-
-        private bool HoldsAPlaceholder(VisualElement parent, int slot)
-        {
-            var row = ChildListWrites.RowAt(parent, slot);
-            return row != null && _ctx.PortalState.ContainsKey(row);
         }
 
         // Takes element out of parent with everything it holds released (FiberElementCleaner). Nothing is done

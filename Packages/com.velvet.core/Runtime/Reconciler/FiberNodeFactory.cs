@@ -766,7 +766,7 @@ namespace Velvet
 
         // The invisible stand-in a deferred-host node (Portal / WorldSpace) leaves at its own tree
         // position while its children live elsewhere.
-        private static VisualElement CreateHiddenPlaceholder() => new()
+        private static PortalPlaceholder CreateHiddenPlaceholder() => new()
         {
             style =
             {
