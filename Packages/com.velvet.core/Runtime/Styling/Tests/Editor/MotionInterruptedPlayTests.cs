@@ -647,10 +647,64 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_ADrivenLabelChangeNotSwappedYet_When_AnotherFollows_Then_ABracketValueOfTheSkippedPoseDoesNotShow(
+            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType skipped, [Values] Follower follower)
+        {
+            // Arrange
+            s_transition = Driven(skipped);
+            MountSkipping("opacity-0", "opacity-100 translate-x-[100px]",
+                new MotionVariant("opacity-50", Following(follower)));
+
+            // Act
+            SetLabel("third");
+            Frame(300);
+
+            // Assert
+            Assert.That(Second.resolvedStyle.translate.x, Is.EqualTo(0f));
+        }
+
+        [Test]
         public void Given_ALabelChangeNotSwappedYet_When_OneNamingTheOtherAxisPlays_Then_TheSkippedPosesAxisStaysAtRest(
             [Values] Follower follower)
         {
             // Arrange
+            MountSkipping("opacity-0", "opacity-100 translate-x-[100px]",
+                new MotionVariant("translate-y-[20px]", Following(follower)));
+
+            // Act
+            SetLabel("third");
+            PassSlot(500);
+
+            // Assert — NaN where the play is not under way.
+            var translate = Second.resolvedStyle.translate;
+            Assert.That(translate.y > 0f ? translate.x : float.NaN, Is.EqualTo(0f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base gives the whole translate to the later change. Have TakePoseWaitedAt keep
+        // the RestingClasses it drops and this reddens: the child goes to the skipped pose along x.
+        [Test]
+        public void Given_ASkewedLabelChangeNotSwappedYet_When_OneNamingTheOtherAxisPlays_Then_TheSkippedPosesAxisStaysAtRest(
+            [Values] Follower follower)
+        {
+            // Arrange
+            MountSkipping("opacity-0", "opacity-100 skew-x-6 translate-x-[100px]",
+                new MotionVariant("translate-y-[20px]", Following(follower)));
+
+            // Act
+            SetLabel("third");
+            PassSlot(500);
+
+            // Assert — NaN where the play is not under way.
+            var translate = Second.resolvedStyle.translate;
+            Assert.That(translate.y > 0f ? translate.x : float.NaN, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void Given_ADrivenLabelChangeNotSwappedYet_When_OneNamingTheOtherAxisPlays_Then_TheSkippedPosesAxisStaysAtRest(
+            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType skipped, [Values] Follower follower)
+        {
+            // Arrange
+            s_transition = Driven(skipped);
             MountSkipping("opacity-0", "opacity-100 translate-x-[100px]",
                 new MotionVariant("translate-y-[20px]", Following(follower)));
 
@@ -976,18 +1030,18 @@ namespace Velvet.Tests
             Assert.That(shown, Is.EqualTo(undisturbed).Within(Math.Abs(shown) * 0.01f));
         }
 
-        // What shows reads of the second child, removed enteredMs after it mounts or left alone, laterMs and 8 more after
+        // What shows reads of the second child, given change enteredMs after it mounts or left alone, laterMs and 8 more after
         // that. Left alone, a value that did not move in that time reads as an infinity, which no play draws.
-        private float Later(Func<VisualElement, float> shows, long enteredMs, long laterMs, bool removed)
+        private float Later(Func<VisualElement, float> shows, long enteredMs, long laterMs, Action change)
         {
             Mount(Toggler);
             ForcePanelUpdate(Panel);
             for (var ms = enteredMs; ms > 0; ms -= 50) Frame(Math.Min(ms, 50));
             var element = Second;
             var reached = shows(element);
-            if (removed)
+            if (change != null)
             {
-                Remove();
+                change();
             }
             else
             {
@@ -999,9 +1053,10 @@ namespace Velvet.Tests
             _mounted.Dispose();
             MotionClock.ReleaseMount();
             _retained = false;
-            return !removed && shown == reached ? float.NegativeInfinity : shown;
+            return change == null && shown == reached ? float.NegativeInfinity : shown;
         }
 
+        // GREEN_ON_BASE(refactor): the rows are the ones the base runs, with the removal handed in as the change.
         [Test]
         public void Given_ADrivenEnterWaitingForItsSlot_When_AnExitOmitsAValueItMoves_Then_ThatValueGoesOnAsIfNotRemoved(
             [Values(Follower.Spring, Follower.Bezier, Follower.DrivenTween)] Follower enter,
@@ -1011,10 +1066,10 @@ namespace Velvet.Tests
             // Arrange
             s_transition = Following(enter);
             s_poses = Poses("opacity-0 scale-50", visible, "opacity-0", Exit(exit));
-            var undisturbed = Later(ScaleX, enteredMs: 100, laterMs: 800, removed: false);
+            var undisturbed = Later(ScaleX, enteredMs: 100, laterMs: 800, change: null);
 
             // Act
-            var shown = Later(ScaleX, enteredMs: 100, laterMs: 800, removed: true);
+            var shown = Later(ScaleX, enteredMs: 100, laterMs: 800, change: Remove);
 
             // Assert
             Assert.That(shown, Is.EqualTo(undisturbed).Within(0.01f));
@@ -1022,21 +1077,50 @@ namespace Velvet.Tests
             static float ScaleX(VisualElement element) => element.resolvedStyle.scale.value.x;
         }
 
-        public enum Crossing { ExitAlongX, ExitAlongY, ExitScalingX, ExitScalingY }
+        public enum Crossing { AlongX, AlongY, ScalingX, ScalingY }
 
-        // Of 1, how far from rest the axis the exit does not move stands.
+        // Of 1, how far from rest the axis the later play does not move stands.
         private static float Off(VisualElement element, Crossing crossing)
         {
             var (translate, scale) = (element.resolvedStyle.translate, element.resolvedStyle.scale.value);
             return crossing switch
             {
-                Crossing.ExitAlongX => translate.y / 64f,
-                Crossing.ExitAlongY => translate.x / 64f,
-                Crossing.ExitScalingX => (1f - scale.y) * 2f,
+                Crossing.AlongX => translate.y / 64f,
+                Crossing.AlongY => translate.x / 64f,
+                Crossing.ScalingX => (1f - scale.y) * 2f,
                 _ => (1f - scale.x) * 2f,
             };
         }
 
+        private static (string Hidden, string Next) Across(Crossing crossing) => crossing switch
+        {
+            Crossing.AlongX => ("translate-y-[64px]", "translate-x-[32px]"),
+            Crossing.AlongY => ("translate-x-[64px]", "translate-y-[32px]"),
+            Crossing.ScalingX => ("scale-y-50", "scale-x-75"),
+            _ => ("scale-x-50", "scale-y-75"),
+        };
+
+        [Test]
+        public void Given_AnEnterPartWayAlongOneAxis_When_ALabelMovesTheOther_Then_TheFirstGoesOnAsIfNotChanged(
+            [Values] Follower enter,
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType change,
+            [Values] Crossing crossing)
+        {
+            // Arrange
+            s_transition = Following(enter);
+            var (hidden, next) = Across(crossing);
+            s_poses = Poses("opacity-0 " + hidden, "opacity-100", "");
+            s_poses["third"] = new MotionVariant("opacity-50 " + next, Exit(change));
+            var undisturbed = Later(element => Off(element, crossing), enteredMs: 700, laterMs: 300, change: null);
+
+            // Act
+            var shown = Later(element => Off(element, crossing), enteredMs: 700, laterMs: 300, change: () => SetLabel("third"));
+
+            // Assert
+            Assert.That(shown, Is.EqualTo(undisturbed).Within(0.02f));
+        }
+
+        // GREEN_ON_BASE(refactor): the rows are the ones the base runs, with the removal handed in as the change.
         [Test]
         public void Given_AnEnterPartWayAlongOneAxis_When_AnExitMovesTheOther_Then_TheFirstGoesOnAsIfNotRemoved(
             [Values] Follower enter,
@@ -1045,18 +1129,12 @@ namespace Velvet.Tests
         {
             // Arrange
             s_transition = Following(enter);
-            var (hidden, gone) = crossing switch
-            {
-                Crossing.ExitAlongX => ("translate-y-[64px]", "translate-x-[32px]"),
-                Crossing.ExitAlongY => ("translate-x-[64px]", "translate-y-[32px]"),
-                Crossing.ExitScalingX => ("scale-y-50", "scale-x-75"),
-                _ => ("scale-x-50", "scale-y-75"),
-            };
+            var (hidden, gone) = Across(crossing);
             s_poses = Poses("opacity-0 " + hidden, "opacity-100", "opacity-0 " + gone, Exit(exit));
-            var undisturbed = Later(element => Off(element, crossing), enteredMs: 700, laterMs: 300, removed: false);
+            var undisturbed = Later(element => Off(element, crossing), enteredMs: 700, laterMs: 300, change: null);
 
             // Act
-            var shown = Later(element => Off(element, crossing), enteredMs: 700, laterMs: 300, removed: true);
+            var shown = Later(element => Off(element, crossing), enteredMs: 700, laterMs: 300, change: Remove);
 
             // Assert
             Assert.That(shown, Is.EqualTo(undisturbed).Within(0.02f));
@@ -3051,7 +3129,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base takes the whole resting pose off. Have StyleTransitionHold.Moved.GivingWay
-        // answer no class and this reddens: the width stays.
+        // answer no class and the w-20 to w-0 rows of the drivers redden: the width stays.
         [Test]
         public void Given_ARestingPoseWithAValueTheExitPoseNames_When_TheExitRuns_Then_TheValueLeaves(
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,

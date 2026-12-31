@@ -94,8 +94,8 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   stylesheet rules write. An exit to a translate, scale or rotation an application's class writes takes both axes of it
   from the enter, and ends a skew the enter was still drawing where it is the scale or the rotation.
   A label change, or the enter replayed for a child re-added mid-exit, holds the opacity, translate, scale,
-  rotation, size, color, filter and backdrop it changes the same way, and leaves a value neither of its poses names to run
-  on; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled
+  rotation, size, color, filter and backdrop it changes the same way, and leaves a value neither of its poses names, one
+  axis of a translate or a scale among them, to run on; a label change made before an earlier one's swap ran waits at the pose that one was leaving. An exit cancelled
   before it starts leaves the values it held to go on from there to rest. A panel that updates its
   scheduler without styling the element has it styled 16 ms of the panel's clock after the stagger, ahead of the swap.
   A play on an element with a transition still running goes on from the value it has reached.
