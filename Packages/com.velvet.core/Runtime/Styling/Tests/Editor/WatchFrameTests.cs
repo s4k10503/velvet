@@ -116,6 +116,7 @@ namespace Velvet.Tests
             s_setStep.Invoke(step);
         }
 
+        // GREEN_ON_BASE(characterization): no frame of the base ends with the two apart either.
         [TestCase(false)]
         [TestCase(true)]
         public void Given_ARingedElement_When_StateChangesItsOpacity_Then_ItsRingEndsNoFrameApart(bool inPass)
@@ -130,6 +131,7 @@ namespace Velvet.Tests
             Assert.That(apart, Is.Zero);
         }
 
+        // GREEN_ON_BASE(characterization): no frame of the base ends with the two apart either.
         [TestCase(false)]
         [TestCase(true)]
         public void Given_AnElementInheritingItsBackground_When_StateChangesItsParents_Then_ItEndsNoFrameApart(bool inPass)
@@ -145,6 +147,7 @@ namespace Velvet.Tests
             Assert.That(apart, Is.Zero);
         }
 
+        // GREEN_ON_BASE(characterization): no frame of the base ends with the two apart either.
         [TestCase(false)]
         [TestCase(true)]
         public void Given_AnElementReadingAProperty_When_StateChangesItOnTheParent_Then_ItEndsNoFrameApart(bool inPass)
@@ -177,6 +180,7 @@ namespace Velvet.Tests
             Assert.That(apart, Is.Zero);
         }
 
+        // GREEN_ON_BASE(characterization): no frame of the base ends with the two apart either.
         [Test]
         public void Given_ARingedElement_When_UseFrameWritesItsOpacity_Then_ItsRingEndsNoFrameApart()
         {
@@ -190,6 +194,45 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(apart, Is.Zero);
+        }
+
+        // GREEN_ON_BASE(characterization): on the base an overlay is repainted at each tick.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Given_AnOverlaidElementAtRest_When_AnItemOfThePassWritesTheColourItInherits_Then_ThatFramePaintsTheOverlay(
+            bool itemFirst)
+        {
+            // Arrange
+            var write = false;
+            void StartItem() => _sim.rootVisualElement.schedule.Execute(() =>
+            {
+                if (write)
+                {
+                    _sim.rootVisualElement.style.color = Color.blue;
+                    write = false;
+                }
+            }).Every(0);
+            if (itemFirst)
+            {
+                StartItem();
+            }
+            Mount(new[] { "" }, new[] { "border-2 border-dashed overflow-hidden" });
+            if (!itemFirst)
+            {
+                StartItem();
+            }
+            Frames(5);
+            var paints = 0;
+            _sim.rootVisualElement.Q(className: FaceBorderOverlay.MarkerClass).generateVisualContent += _ => paints++;
+            Frames(5);
+            paints = 0;
+
+            // Act
+            write = true;
+            Frames(1);
+
+            // Assert
+            Assert.That(paints, Is.GreaterThan(0));
         }
     }
 }
