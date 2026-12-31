@@ -12,8 +12,7 @@ namespace Velvet
     // the next panel scheduler pass, and the Transition tier on a later one (see ScheduleDelayed), committing
     // whatever the immediate tier still holds before its own queue. The immediate tier registers one
     // schedule.Execute callback per pending batch, the Transition tier one per admission and one per drain,
-    // and each drain takes its whole batch in one pass. The per-fiber lane queue is still popped one lane per
-    // FiberWorkLoop.FlushState call inside the drain, so lane priority ordering is preserved.
+    // and each drain takes its whole batch in one pass.
     internal sealed class FiberBatchScheduler
     {
         // Cap on the drain-until-quiet passes one DrainImmediate performs — the

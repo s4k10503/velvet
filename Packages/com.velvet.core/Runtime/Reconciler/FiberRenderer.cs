@@ -734,6 +734,7 @@ namespace Velvet
         {
             var rendered = FiberWorkLoop.RenderedLanes;
             if (!fiber.RetryLanes.Overlaps(rendered)) return SuspenseRetry.None;
+            fiber.SuspenseAskedAt = fiber.Reconciler!.Context.CountSuspenseWork();
             var updates = fiber.LaneQueue;
             updates.ExceptWith(fiber.RetryLanes);
             var rendersBody = fiber.RetryBodyLanes.Overlaps(rendered) || updates.Overlaps(rendered);

@@ -3622,7 +3622,15 @@ namespace Velvet
             internal VNode?[]? Primary { get; init; }
 
             internal HiddenLanes Lanes { get; init; }
+
+            // CountSuspenseWork as the attempt that suspended began, 0 where that attempt was not taken back whole.
+            internal int AttemptedAt { get; init; }
         }
+
+        private int _suspenseWork;
+
+        // Orders the attempts at the children of a Suspense against what asks for one (ComponentFiber.SuspenseAskedAt).
+        internal int CountSuspenseWork() => ++_suspenseWork;
 
         internal readonly record struct BoundaryRecords(
             Dictionary<(VisualElement? Container, VisualElement? PortalScope, long Position), SuspenseFallbackRecord>? Suspense,
