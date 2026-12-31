@@ -1426,14 +1426,14 @@ namespace Velvet.Tests
             // Arrange
             Mount(NoDragChildScene);
             var context = _mounted.Root.Reconciler.Context;
-            var heldWhileMounted = context.NoDragElements.Count;
+            var heldWhileMounted = context.Host.DragAndDrop.NoDragElements.Count;
 
             // Act
             _mounted.Dispose();
             _mounted = null;
 
             // Assert
-            Assert.That((heldWhileMounted, context.NoDragElements.Count), Is.EqualTo((1, 0)));
+            Assert.That((heldWhileMounted, context.Host.DragAndDrop.NoDragElements.Count), Is.EqualTo((1, 0)));
         }
 
         // A strategy that ranks the candidates in reverse registration order, so the first entry is the

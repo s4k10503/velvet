@@ -1158,7 +1158,7 @@ namespace Velvet.Tests
             // tree did not make.
             s_sensors = new DndSensor[] { new StillSensor() };
             Mount(ContextOverlayScene);
-            var positioner = Ctx.DragOverlayBindings.Keys.Single();
+            var positioner = Ctx.Host.DragAndDrop.DragOverlayBindings.Keys.Single();
             var item = Q("item");
             SendKey(item, KeyCode.S);
             item.RemoveFromHierarchy();

@@ -85,7 +85,7 @@ namespace Velvet
         // A source leaving the tree mid-animation gets its opacity back before the pool can hand it on.
         internal static void ForgetSource(VisualElement element, ReconcilerContext ctx)
         {
-            foreach (var binding in ctx.DragOverlayBindings.Values)
+            foreach (var binding in ctx.Host.DragAndDrop.DragOverlayBindings.Values)
             {
                 var run = binding.Drop;
                 if (run != null && ReferenceEquals(run.HiddenSource, element))
@@ -177,7 +177,7 @@ namespace Velvet
 
         private static VisualElement? FindSource(Run run)
         {
-            foreach (var (element, binding) in run.Context.DraggableBindings)
+            foreach (var (element, binding) in run.Context.Host.DragAndDrop.DraggableBindings)
             {
                 if (binding.Settings.Id == run.ActiveId
                     && ReferenceEquals(DndActiveDrag.FindEnclosingScope(element, run.Context, out _), run.ScopeElement))
