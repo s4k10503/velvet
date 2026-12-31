@@ -79,6 +79,7 @@ namespace Velvet
             }
             Disappear();
             foreach (var element in _hidden) SuspenseHiddenElements.HideHeld(element);
+            if (_hidden.Count > 0 && Ctx.MayHideAnActivity) Ctx.SettleExitsHiddenByActivities();
             // After the hides: a reveal attaches the refs below it short of an element a Suspense hides, and the walk
             // has just taken those of the elements hidden here off.
             if (displayChanges != null)
@@ -123,7 +124,11 @@ namespace Velvet
 
         protected override void TakeDown(ComponentFiber fiber) => FiberEffects.HideLayoutEffects(fiber);
 
-        protected override void TakeDown(VisualElement element) => Ctx.DetachRefWhileHidden(element);
+        protected override void TakeDown(VisualElement element)
+        {
+            ActivityMotions.Hold(Ctx, element);
+            Ctx.DetachRefWhileHidden(element);
+        }
 
         protected override bool IsRoot(VisualElement element) => _hiddenSet.Contains(element);
 

@@ -413,7 +413,8 @@ namespace Velvet
                         var playback = MotionVariantResolver.PlaybackForChildren(motionNode,
                             _ctx.ComponentContextStack.Get(MotionContext.Playback));
                         var owner = _ctx.FiberStack.Current;
-                        if (start.WaitSec.IsKnown) PlayMountEnter(element, motionNode, enter, start, playback, owner);
+                        if (_ctx.HoldsAnActivity) EnterInAnActivity(element, motionNode, enter, start, playback, owner);
+                        else if (start.WaitSec.IsKnown) PlayMountEnter(element, motionNode, enter, start, playback, owner);
                         else PlayMountEnterOnceMeasured(element, motionNode, enter, start, playback, owner);
                     }
                 }
@@ -455,6 +456,14 @@ namespace Velvet
                 _ctx.EnterCompletion(motionNode, owner), start.SlotSec, onSwap, playback: playback,
                 waitSec: start.WaitSec);
         }
+
+        private void EnterInAnActivity(VisualElement element, MotionNode motionNode, MountEnter enter,
+            OrchestrationStart start, MotionPlayback? playback, ComponentFiber? owner)
+            => _ctx.Motions!.Enter(element, owner, () =>
+            {
+                if (start.WaitSec.IsKnown) PlayMountEnter(element, motionNode, enter, start, playback, owner);
+                else PlayMountEnterOnceMeasured(element, motionNode, enter, start, playback, owner);
+            }, _ctx.Motions.ReplayOf(element, motionNode, enter.InitialLabel, playback, owner));
 
         // Behind the measurements the frames above have recorded, and ahead of the op that puts the element in the tree.
         private void PlayMountEnterOnceMeasured(VisualElement element, MotionNode motionNode, MountEnter enter,

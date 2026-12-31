@@ -2490,9 +2490,7 @@ namespace Velvet
             var roots = portals.Roots;
             for (var i = from; i < to; i++)
             {
-                // CommitLeaf records an element for every leaf it commits.
-                var row = commit.NewElements[i].element!;
-                if (_ctx.ZLayerPlaceholders.TryGetValue(row, out var relocated)) row = relocated;
+                var row = RowAt(commit, i);
                 if (!hidden && walk.HiddenPrimaryElements.Contains(row))
                 {
                     if (!walk.ActivityRows.Contains(row)) continue;
@@ -2715,8 +2713,7 @@ namespace Velvet
             var elements = new HashSet<VisualElement>();
             for (var i = from; i < to; i++)
             {
-                var element = commit.NewElements[i].element!;
-                elements.Add(_ctx.ZLayerPlaceholders.TryGetValue(element, out var relocated) ? relocated : element);
+                elements.Add(RowAt(commit, i));
             }
             return elements;
         }
@@ -3840,7 +3837,7 @@ namespace Velvet
             CollectDescendantExits(state, key, ghostMotionNode, descendants, staggers, anchorStart);
             var anchorPlays = ExitPlays(ghostMotionNode, ghostMotionElement, staggers || !anchorStart.Start.IsZero);
             var inners = PresencesRunningExitsUnder(state, key);
-            if (!anchorPlays && descendants.Count == 0 && inners == null)
+            if (PlaysNoExit(in pass, anchorPlays || descendants.Count > 0 || inners != null))
             {
                 SettleAfterTheRemovingCommit(in pass, key, Settled, QuietExitPhase(state, key));
                 return false;
@@ -3908,6 +3905,10 @@ namespace Velvet
             });
             return true;
         }
+
+        // Framer Motion plays no exit in a hidden Activity either, but keeps the child, which enters again at the show.
+        private static bool PlaysNoExit(in PresenceExpansion pass, bool plays)
+            => !plays || HiddenActivities.Hide(pass.BoundaryFiber);
 
         private static bool LandsInExit(StyleTransitionConfig? exit, bool plays, bool onElement)
             => plays && onElement && exit != null && !StyleAnimationScheduler.TweensOnSwap(exit);
@@ -4414,7 +4415,9 @@ namespace Velvet
                 // Resolved here rather than in the commit, while the Motion context that decides it is on the stack.
                 var playback = MotionVariantResolver.PlaybackForChildren(motion, stack.Get(MotionContext.Playback));
                 var completion = _ctx.EnterCompletion(motion, pass.BoundaryFiber);
-                _ctx.HostCommit.WritePresence(pass.BoundaryFiber, motionElement!, () =>
+                var replay = _ctx.HoldsAnActivity
+                    ? _ctx.Motions!.ReplayOf(motionElement!, motion, initialLabel, playback, pass.BoundaryFiber) : null;
+                WriteEnter(pass.BoundaryFiber, motionElement!, replay, () =>
                     MotionOrchestrationWait.PlayOnceMeasured(_ctx, motionElement!, start, measured =>
                     {
                         _patcher.LandInlineHold(motionElement!);
@@ -4435,19 +4438,28 @@ namespace Velvet
                 // As for the variant enter above; of the classic enters, only one that moves classes cancels it.
                 var target = ClassicTarget(anchor, motionElement);
                 var completion = _ctx.EnterCompletion(motion, pass.BoundaryFiber);
-                _ctx.HostCommit.WritePresence(pass.BoundaryFiber, target, () =>
+                void PlayFrom(PresenceReturn left, OrchestrationStart at)
                 {
                     if (motion.Transition != null
-                        && StyleAnimationScheduler.MovesClassicEnter(motion.Transition, start.Sec))
+                        && StyleAnimationScheduler.MovesClassicEnter(motion.Transition, at.Sec))
                     {
                         _patcher.LandInlineHold(target);
                     }
                     _ctx.StyleAnimationScheduler.PlayEnter(target, motion.Transition,
-                        completion, start.Sec, fromShown: returning.Interrupted,
-                        shown: returning.Shown);
-                });
+                        completion, at.Sec, fromShown: left.Interrupted,
+                        shown: left.Shown);
+                }
+                WriteEnter(pass.BoundaryFiber, target, () => PlayFrom(new PresenceReturn(interrupted: false), default),
+                    () => PlayFrom(returning, start));
             }
         }
+
+        private void WriteEnter(ComponentFiber? owner, VisualElement element, Action? replay, Action play)
+            => _ctx.HostCommit.WritePresence(owner, element, () =>
+            {
+                if (_ctx.HoldsAnActivity) _ctx.Motions!.Enter(element, owner, play, replay);
+                else play();
+            });
 
         // Where a classic enter or exit plays: the keyed child's anchor, which holds the Motion or is it, unless the
         // Motion's element sits outside it, as when the child places another element ahead of its Motion.

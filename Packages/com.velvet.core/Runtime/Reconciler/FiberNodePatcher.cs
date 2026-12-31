@@ -930,8 +930,8 @@ namespace Velvet
             // Decided before the class-driven sync rather than beside the play below, because a tween swap
             // changes what that sync may write (ResolveInlineHold), and a zero-duration one what the element's
             // running play still animates as the sync writes (LandNamedProperties).
-            var playedTransition = ResolvePlayedSwap(element, swapTransition, previous.VariantClasses,
-                newVariantClasses);
+            var playedTransition = PlaysUnlessHidden(element, previous.VariantClasses,
+                ResolvePlayedSwap(element, swapTransition, previous.VariantClasses, newVariantClasses));
             var old = OldSet(previous, newVariantClasses);
             var appliedOld = old.Merged;
             var oldVariantClasses = old.VariantClasses;
@@ -1191,6 +1191,15 @@ namespace Velvet
                 ? $"{important}|{style.Property}|{style.Value}|{style.Unit}|{style.Value2}|{style.Unit2}|{style.Value3}|{style.Value4}|{style.PercentEdges}|{style.Color}|{style.Auto}|{style.PositionXKeyword}|{style.PositionYKeyword}"
                     + $"|{(style.Custom == null && !style.Measured && style.DropShadow == null ? string.Empty : rawCls)}"
                 : rawCls;
+
+        // A hidden V.Activity's swap lands at once, and plays when it is shown.
+        private StyleTransitionConfig? PlaysUnlessHidden(
+            VisualElement element, string[] leaves, StyleTransitionConfig? transition)
+        {
+            if (transition == null || !HiddenActivities.Hide(_ctx.FiberStack.Current)) return transition;
+            _ctx.HostCommit.WriteAtCommit(element, () => _ctx.Motions!.HoldSwap(element, leaves));
+            return null;
+        }
 
         private StyleTransitionConfig? ResolvePlayedSwap(VisualElement element, StyleTransitionConfig? swapTransition,
             string[] oldVariantClasses, string[] newVariantClasses)

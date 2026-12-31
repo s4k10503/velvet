@@ -221,6 +221,7 @@ namespace Velvet
 
         // Config-taking overload: every production call site holds its timing/spring knobs as a
         // StyleTransitionConfig, so this unpacks it once here instead of each call site repeating the unpack.
+        // shown: what a play that fromShown says goes on, but that was stopped, had drawn (StopEnter).
         // onSwap: run at the swap, once the classes have moved. Only a play for which RunsOnSwap holds runs it,
         // and one cancelled before its swap never does.
         // appliedClasses: the element's whole resting class set once this play lands — its own classes and the
@@ -231,7 +232,7 @@ namespace Velvet
         public void PlayVariantEnter(VisualElement? element, string[]? fromClasses, string[]? toClasses,
             StyleTransitionConfig config, Action? onComplete = null, float additionalDelaySec = 0f,
             Action? onSwap = null, string[]? appliedClasses = null, MotionPlayback? playback = null, float waitSec = 0f,
-            bool fromShown = false)
+            bool fromShown = false, MotionDrawnValues? shown = null)
         {
             // A spring landing at once plays as the zero-duration tween its DurationSec already is. An instant one
             // with a delay still to wait plays as a spring that ends where it starts moving. Neither repeats
@@ -242,7 +243,7 @@ namespace Velvet
                 landsAtOnce ? TransitionType.Tween : config.Type, config.Stiffness, config.Damping, config.Mass,
                 config.BezierX1, config.BezierY1, config.BezierX2, config.BezierY2, onSwap, appliedClasses,
                 playback, config.PlayedRepeat, config.SpringSettleSec,
-                config.SpringDescription, config.PerValueDefaults, waitSec, fromShown);
+                config.SpringDescription, config.PerValueDefaults, waitSec, fromShown, shown);
         }
 
         // additionalDelaySec, here and in LandsAtOnce: the stagger the caller hands the play, which an instant one
@@ -303,7 +304,7 @@ namespace Velvet
             Action? onSwap = null, string[]? appliedClasses = null, MotionPlayback? playback = null,
             MotionRepeat repeat = default, double? springSettleSec = null,
             DurationSpringDescription? springDescription = null, bool perValueDefaults = false, float waitSec = 0f,
-            bool fromShown = false)
+            bool fromShown = false, MotionDrawnValues? shown = null)
         {
             if (element == null)
             {
@@ -333,6 +334,7 @@ namespace Velvet
                 DurationSec = durationSec,
                 PerValueDefaults = perValueDefaults,
                 FromShown = fromShown,
+                Shown = shown,
             };
 
             if (type == TransitionType.Spring)
@@ -3523,6 +3525,17 @@ namespace Velvet
             if (!teardown) return;
             StopRunning(element);
             _covered.Remove(element);
+        }
+
+        // Ends an enter with no completion, for a later one to go on from what it leaves (PlayVariantEnter's shown): the pose
+        // it left, and what it drew where it had started to move.
+        internal (string[]? From, MotionDrawnValues? Shown) StopEnter(VisualElement element)
+        {
+            var from = _pendingEnters.GetValueOrDefault(element)?.FromClasses;
+            CancelEnter(element);
+            _interruptedEnters.Remove(element, out var stopped);
+            StopRunning(element);
+            return (from, stopped?.FromClasses == null ? stopped?.Shown : null);
         }
 
         // Takes back an enter that has shown nothing yet, for one to be played in its place.

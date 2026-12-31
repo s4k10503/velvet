@@ -48,6 +48,7 @@ namespace Velvet
             var hides = reached.Component.Props is Activity.Props { Mode: ActivityMode.Hidden };
             // Ahead of the write below, which they are found by.
             if (wasHidden && !hides) _ctx.HeldUpdates.ReleaseHidden(activity, withItself: false);
+            _ctx.HoldsAnActivity = true;
             if (hides) _ctx.MayHideAnActivity = true;
             if (wasHidden != hides)
             {
@@ -110,32 +111,24 @@ namespace Velvet
                 ExpandIn(walk, in reached);
                 return;
             }
-            var fibersBefore = _ctx.BufferPool.RentFiberSet();
-            fibersBefore.UnionWith(walk.NewFibers);
             var reads = new List<IFiberAsyncResource>();
-            PrimaryAttempt? attempt = new PrimaryAttempt(_ctx, walk);
+            var attempt = new PrimaryAttempt(_ctx, walk);
+            var fibersBefore = _ctx.BufferPool.RentFiberSet();
+            var givenUp = false;
             try
             {
-                if (!SuspendsInTheHiddenTier(walk, in reached, reads)) return;
-                if (_ctx.IsAborted) return;
-                var given = attempt;
-                attempt = null;
-                _ctx.ActivityGivenUp = activity;
-                try
-                {
-                    given.GiveUp(fibersBefore, committedProviders: 0, boundaryFiber: null);
-                }
-                finally
-                {
-                    _ctx.ActivityGivenUp = null;
-                }
+                fibersBefore.UnionWith(walk.NewFibers);
+                if (!SuspendsInTheHiddenTier(walk, in reached, reads) || _ctx.IsAborted) return;
+                (givenUp, _ctx.ActivityGivenUp) = (true, activity);
+                attempt.GiveUp(fibersBefore, committedProviders: 0, boundaryFiber: null);
                 activity.PreviousTree = committed?.Children ?? Array.Empty<VNode>();
                 AdoptActivity(walk, activity, committed);
                 AtTheKeptCommit(() => WaitFor(activity, reads));
             }
             finally
             {
-                attempt?.Keep();
+                _ctx.ActivityGivenUp = null;
+                if (!givenUp) attempt.Keep();
                 _ctx.BufferPool.ReturnFiberSet(fibersBefore);
             }
         }
@@ -149,7 +142,6 @@ namespace Velvet
         private bool SuspendsInTheHiddenTier(InlineWalk walk, in ReachedActivity reached, List<IFiberAsyncResource> reads)
         {
             _ctx.OpenSuspensePrimary(retains: true, givesUp: true, declines: false, reached.Fiber, reads);
-            var suspended = false;
             try
             {
                 ExpandIn(walk, in reached);
@@ -158,11 +150,12 @@ namespace Velvet
             {
                 _ctx.MarkSuspensePrimarySuspended();
             }
-            finally
+            catch
             {
-                suspended = _ctx.CloseSuspensePrimary();
+                _ctx.CloseSuspensePrimary();
+                throw;
             }
-            return suspended;
+            return _ctx.CloseSuspensePrimary();
         }
 
         private void AdoptActivity(InlineWalk walk, ComponentFiber activity, ReconcilerContext.CommittedPrimary? committed)

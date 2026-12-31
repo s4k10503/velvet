@@ -2602,6 +2602,13 @@ namespace Velvet
         // Set by the first V.Activity to hide, so a tree with none never searches for one.
         internal bool MayHideAnActivity { get; set; }
 
+        // Set by the first V.Activity, whose children mount behind it.
+        internal bool HoldsAnActivity { get; set; }
+
+        internal ElementSideTable<ActivityMotions.Entry> MotionsInActivities { get; } = new();
+
+        internal ActivityMotions? Motions { get; set; }
+
         // The hidden V.Activity whose render a suspend gives up, while its updates are taken back.
         internal ComponentFiber? ActivityGivenUp { get; set; }
 
@@ -3131,6 +3138,7 @@ namespace Velvet
         // it is the one kept.
         internal void AttachRefsHiddenUnder(VisualElement element)
         {
+            ActivityMotions.Resume(this, element);
             if (_refsDetachedWhileHidden.TryGetValue(element, out var detached) && !HiddenActivities.Hide(detached.Owner))
             {
                 _refsDetachedWhileHidden.Remove(element);
@@ -4595,6 +4603,16 @@ namespace Velvet
             }
         }
 
+        // An exit under way ends where a V.Activity hides it, as Framer Motion's does.
+        internal void SettleExitsHiddenByActivities()
+        {
+            foreach (var (key, state) in PresenceStates)
+            {
+                if (state.ExitWaits.Count == 0 || !HiddenActivities.Hide(key.boundary)) continue;
+                CompleteAfterThePass(() => SettleExitsOf(state), key.boundary, removedBy: null, ExitSettlePhase.Promise);
+            }
+        }
+
         // Retires the whole table, as the owning Reconciler's disposal does.
         internal void RetireAllPresenceStates()
         {
@@ -4656,6 +4674,7 @@ namespace Velvet
             _pureElementSideTables.Enroll(MotionInlineExits);
             _pureElementSideTables.Enroll(MotionChildLabel);
             _pureElementSideTables.Enroll(MotionNodes);
+            _pureElementSideTables.Enroll(MotionsInActivities);
             _pureElementSideTables.Enroll(PresenceChildRoots);
             _pureElementSideTables.Enroll(ElementToLayoutId);
             _pureElementSideTables.Enroll(LayoutIdTimings);

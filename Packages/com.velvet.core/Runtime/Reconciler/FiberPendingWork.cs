@@ -51,10 +51,13 @@ namespace Velvet
         internal static (bool Held, bool IsAnUpdate) TakeHiddenTransitionBelow(ComponentFiber root, HiddenLanes rendered)
         {
             var held = false;
+            // What a hidden V.Activity below root holds is the hidden tier's.
+            var hiddenBy = HiddenActivities.InnermostHiding(root);
             var node = root.PendingWorkBelow ? root.Child : null;
             while (node != null)
             {
-                if (node.IsOffscreen && node.HasCommitted && node.LaneQueue.Contains(FiberUpdatePriority.Transition))
+                if (node.IsOffscreen && node.HasCommitted && node.LaneQueue.Contains(FiberUpdatePriority.Transition)
+                    && ReferenceEquals(HiddenActivities.InnermostHiding(node), hiddenBy))
                 {
                     var isAnUpdate = node.Lanes!.TransitionIsAnUpdate;
                     var isBeyond = isAnUpdate && (rendered.Transitions == 0 || node.QueuedTransitions().Last > rendered.Transitions);
