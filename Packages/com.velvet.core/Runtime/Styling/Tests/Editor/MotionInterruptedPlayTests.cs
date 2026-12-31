@@ -3345,8 +3345,9 @@ namespace Velvet.Tests
             var (before, after) = EndsOf(value);
             var element = Waiting(play, type, before, after);
 
-            // Act
-            PassSlot(type == TransitionType.Spring ? 120 : 500);
+            // Act — the slot ends in a short frame, since a filter runs from the frame before the one that swaps it.
+            for (var ms = 0; ms < 420; ms += 4) Frame(4);
+            Frame(type == TransitionType.Spring ? 120 : 500);
 
             // Assert — NaN where the opacity is not part way.
             Assert.That(WayOf(element, value) - PartWay(element.resolvedStyle.opacity), Is.EqualTo(0f).Within(0.05f));

@@ -39,6 +39,12 @@ namespace Velvet.Tests
                 [StyleLonghand.BorderTopRightRadius] = ((s, f) => s.borderTopRightRadius = 100f * f, r => r.borderTopRightRadius / 100f),
                 [StyleLonghand.BorderBottomRightRadius] = ((s, f) => s.borderBottomRightRadius = 100f * f, r => r.borderBottomRightRadius / 100f),
                 [StyleLonghand.BorderBottomLeftRadius] = ((s, f) => s.borderBottomLeftRadius = 100f * f, r => r.borderBottomLeftRadius / 100f),
+                [StyleLonghand.FlexGrow] = ((s, f) => s.flexGrow = f, r => r.flexGrow),
+                [StyleLonghand.FlexShrink] = ((s, f) => s.flexShrink = f, r => r.flexShrink),
+                [StyleLonghand.BackgroundPositionX] = ((s, f) => s.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Left, 100f * f), r => r.backgroundPositionX.offset.value / 100f),
+                [StyleLonghand.BackgroundPositionY] = ((s, f) => s.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top, 100f * f), r => r.backgroundPositionY.offset.value / 100f),
+                [StyleLonghand.UnityTextOutlineColor] = ((s, f) => s.unityTextOutlineColor = new Color(f, f, f), r => r.unityTextOutlineColor.r),
+                [StyleLonghand.UnityTextOutlineWidth] = ((s, f) => s.unityTextOutlineWidth = 100f * f, r => r.unityTextOutlineWidth / 100f),
                 [StyleLonghand.FlexBasis] = ((s, f) => s.flexBasis = 100f * f, r => r.flexBasis.value / 100f),
             };
 

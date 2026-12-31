@@ -49,12 +49,15 @@ namespace Velvet
             Func<MotionSpringClassParser.SpringPlan, BezierTweenState?> create)
             => durationSec > 0f ? new MotionBesideCurve(durationSec, curve, null, create) : null;
 
-        // Whether a swap between the two poses moves a value UI Toolkit can transition and no driver reads. resting: every class
-        // the element rests with.
-        internal static bool Carries(VisualElement element, string[] fromClasses, string[] toClasses, IEnumerable<string> resting)
+        // Whether moved, of a swap between the two poses, holds a value UI Toolkit can transition and no driver reads.
+        internal static bool Carries(VisualElement element, string[] fromClasses, string[] toClasses,
+            StyleTransitionHold.Moved moved)
         {
-            var moved = StyleTransitionHold.Moved.Between(element, fromClasses, toClasses, resting);
             if (moved.Filter || moved.Backdrop)
+            {
+                return true;
+            }
+            if (element.panel == null && (NamesUnread(fromClasses, toClasses) || NamesUnread(toClasses, fromClasses)))
             {
                 return true;
             }
@@ -72,6 +75,11 @@ namespace Velvet
             }
             return StyleTransitionHold.Moved.Except(moved.Longhands, MotionAtOnce.Longhands.Union(s_shown)).Overlaps(unread);
         }
+
+        // Whether classes, and not others, names one only the sheets of a panel still to come can say what it writes of.
+        private static bool NamesUnread(string[] classes, string[] others)
+            => Array.Exists(classes, cls => Array.IndexOf(others, cls) < 0 && !StyleVariantClass.IsVariant(cls)
+                && !MotionSpringClassParser.Reads(cls) && StyleTransitionHold.Moved.IsKnownToSheetsAlone(cls));
 
         // MotionShownToEnd's.
         private static readonly StyleLonghandSet s_shown = StyleArbitraryLonghands.Of(ArbitraryProperty.Display)

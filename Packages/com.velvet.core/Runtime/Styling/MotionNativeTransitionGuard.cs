@@ -651,6 +651,10 @@ namespace Velvet
         // Indexed by StyleLonghand.
         private static readonly StylePropertyName[] s_longhandNames = LonghandNames();
 
+        // A name no transition utility gives, so that a list holding it is an `all` Exclude has rewritten, which still stands
+        // for the backdrop-filter that no list can name.
+        internal const string NamedByAllAlone = "cursor";
+
         private static StylePropertyName[] LonghandNames()
         {
             var names = new StylePropertyName[StyleUtilityProperties.LonghandCount];

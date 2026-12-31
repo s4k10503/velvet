@@ -894,10 +894,11 @@ namespace Velvet
 
             if (ExitBeside(in play, config) is { } carried)
             {
-                landInline?.Invoke(true);
                 ReleaseHeld(element);
                 CancelExit(element);
                 PlayTransitionExit(in carried);
+                // On the exit's transitions, as the reconciler lands them behind a Tween exit.
+                landInline?.Invoke(true);
                 return;
             }
 
@@ -965,7 +966,9 @@ namespace Velvet
             // What the exit moves is held where the enter left it until the swap, and the rest of the enter runs on.
             var moved = MovedFromEnter(in play);
             var runsOn = _runningOn.ContainsKey(element);
+            if (play.BesideCurve != null) LandInline(in play, lands: true);
             var beside = DriveBeside(in play, moved, delay, null, out var driven, out _);
+            if (play.BesideCurve != null) LandInline(in play, lands: false);
             var drawn = play.Replaced?.Drawn;
             if (beside != null || (moved != null && runsOn))
             {
@@ -2774,9 +2777,12 @@ namespace Velvet
             {
                 return false;
             }
+            var shown = FromPoseShown(in play);
+            var moved = MovedFromEnter(in shown);
             using var themeScope = StyleThemeTokens.Use(Context, play.Element);
-            return MotionBesideCurve.Carries(play.Element, FromPoseShown(in play).FromClasses, play.ToClasses,
-                RestingClassesOf(play.Element));
+            return MotionBesideCurve.Carries(play.Element, shown.FromClasses, play.ToClasses,
+                moved ?? StyleTransitionHold.Moved.Between(play.Element, shown.FromClasses, play.ToClasses,
+                    RestingClassesOf(play.Element)));
         }
 
         // MotionPlaySpan.HeldBy of what UI Toolkit's transitions run beside a spring or bezier play's driver, 0 for none.
