@@ -469,6 +469,49 @@ namespace Velvet.Tests
             Assert.That(completed, Is.EqualTo(expected));
         }
 
+        public enum Played { VariantEnter, VariantExit, ClassicEnter, ClassicExit }
+
+        [TestCase(Played.VariantEnter, TransitionType.Tween)]
+        [TestCase(Played.VariantEnter, TransitionType.Bezier)]
+        [TestCase(Played.VariantExit, TransitionType.Tween)]
+        [TestCase(Played.VariantExit, TransitionType.Bezier)]
+        [TestCase(Played.ClassicEnter, TransitionType.Tween)]
+        [TestCase(Played.ClassicExit, TransitionType.Tween)]
+        [TestCase(Played.ClassicExit, TransitionType.Bezier)]
+        public void Given_APlayWithAZeroDurationAndADelay_When_TimePasses_Then_ItCompletesOnceAsTheDelayEnds(
+            Played played, TransitionType type)
+        {
+            // Arrange — a 0.2 s delay: 160 ms is inside it, 480 ms well past it.
+            var element = AttachedElement("opacity-100");
+            var scheduler = new StyleAnimationScheduler();
+            var completions = 0;
+            var config = new StyleTransitionConfig
+            {
+                Type = type, DurationSec = 0f, DelaySec = 0.2f, EnterFromClass = "opacity-0", EnterToClass = "opacity-100",
+            };
+            var exit = config.WithExitClasses("opacity-100", "opacity-0");
+
+            // Act
+            if (played == Played.VariantEnter)
+            {
+                scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, config, () => completions++);
+            }
+            else if (played == Played.ClassicEnter)
+            {
+                scheduler.PlayEnter(element, config, () => completions++);
+            }
+            else
+            {
+                scheduler.PlayExit(element, exit, () => completions++, restoreFromOnCancel: played == Played.VariantExit);
+            }
+            Ticks(10);
+            var inside = completions;
+            Ticks(20);
+
+            // Assert
+            Assert.That(inside + " then " + completions, Is.EqualTo("0 then 1"));
+        }
+
         // GREEN_ON_BASE(characterization): the base's physics spring holds its start through the delay too.
         [Test]
         public void Given_ASpringVariantEnterWithAZeroDurationAndADelay_When_InsideTheDelay_Then_ItHoldsItsStart()
