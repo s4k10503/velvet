@@ -364,7 +364,7 @@ namespace Velvet
 
         internal static DndSortableSession? TryBegin(DndActiveDrag drag)
         {
-            if (!drag.Context.DraggableBindings.TryGetValue(drag.Source, out var binding))
+            if (!drag.Context.Host.DragAndDrop.DraggableBindings.TryGetValue(drag.Source, out var binding))
             {
                 return null;
             }
@@ -437,7 +437,7 @@ namespace Velvet
         private List<(VisualElement Element, DndDraggableBinding Binding)> Members()
         {
             var members = new List<(VisualElement, DndDraggableBinding)>();
-            foreach (var (element, binding) in _drag.Context.DraggableBindings)
+            foreach (var (element, binding) in _drag.Context.Host.DragAndDrop.DraggableBindings)
             {
                 if (ReferenceEquals(binding.Settings.Sortable?.Store, _store)
                     && ReferenceEquals(DndActiveDrag.FindEnclosingScope(element, _drag.Context, out _), _drag.ScopeElement))

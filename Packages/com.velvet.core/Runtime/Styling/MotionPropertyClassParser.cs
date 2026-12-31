@@ -123,6 +123,50 @@ namespace Velvet
                 || TryParsePresetLength(core, out style);
         }
 
+        // The bracket or `/100` spelling of a stylesheet class, for the same value; null where it has none. A theme colour
+        // has the one element resolves it to, none off a panel.
+        internal static string InlineSpelling(VisualElement element, string className)
+        {
+            var core = StyleArbitraryValueResolver.StripImportant(className, out var important);
+            var spelled = InlineCore(core) ?? InlineThemeColor(element, core);
+            return important && spelled != null ? "!" + spelled : spelled;
+        }
+
+        private static string InlineThemeColor(VisualElement element, string core)
+        {
+            if (element?.panel == null || !s_themeColors.ContainsKey(core)) return null;
+            return TryParseThemeColor(core, MotionSlotContext.ReadImportant(element, null, null), out var style)
+                ? core.Substring(0, core.IndexOf('-') + 1) + "[#" + UnityEngine.ColorUtility.ToHtmlStringRGBA(style.Color) + "]"
+                : null;
+        }
+
+        private static string InlineCore(string core)
+        {
+            if (StyleArbitraryValueResolver.IsInlineResolved(core)) return core;
+            if (StyleArbitraryValueResolver.TryReadStylesheetClass(core, out _, out var form)) return form;
+            if (TryParse(core, out var style)) return IsColor(style.Property) ? core + "/100" : Bracketed(core, style);
+            if (!MotionSpringClassParser.TryParseAxisValue(core, out var axis, out var value)) return null;
+            var magnitude = Number(value);
+            return axis switch
+            {
+                SpringAxis.Opacity => "opacity-[" + magnitude + "]",
+                SpringAxis.Scale => "scale-[" + magnitude + "]",
+                SpringAxis.Rotate => "rotate-[" + magnitude + "deg]",
+                SpringAxis.TranslateX or SpringAxis.TranslateY => null,
+                _ => throw new System.ArgumentOutOfRangeException(nameof(axis), axis, null),
+            };
+        }
+
+        private static string Number(float value) => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+
+        private static string Bracketed(string core, ArbitraryStyle style)
+        {
+            var family = s_bareForms.TryGetValue(core, out var bare) ? bare : core.Substring(0, core.LastIndexOf('-') + 1);
+            var unit = style.Unit == LengthUnit.Percent ? "%" : "px";
+            var spelled = family + "[" + Number(style.Value) + unit + "]";
+            return TryParse(spelled, out var read) && read.Property == style.Property ? spelled : null;
+        }
+
         // A logical side's color drives the physical side it writes (StyleBorderSideColor), whose channel it shares.
         private static ArbitraryProperty PhysicalSide(ArbitraryProperty property)
             => s_physicalSides.TryGetValue(property, out var physical) ? physical : property;
