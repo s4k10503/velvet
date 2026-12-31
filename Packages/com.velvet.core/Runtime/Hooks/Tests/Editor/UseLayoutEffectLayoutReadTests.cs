@@ -42,6 +42,8 @@ namespace Velvet.Tests
     /// <item>A virtual list's row, and a component inside it, commit their layout effects once the list holds the
     /// row.</item>
     /// <item>A commit made from inside the style updater's traversal lays nothing out.</item>
+    /// <item>What a style callback throws as a commit applies the styles goes to the boundary of the layout effect they
+    /// were applied for.</item>
     /// </list>
     /// </summary>
     /// <remarks>
@@ -348,6 +350,22 @@ namespace Velvet.Tests
             // Assert
             Assert.That($"{thrown?.GetType().Name ?? "none"} | {_mountedFromLayoutPass.Count} | {s_widthReadInLayoutEffect}",
                 Is.EqualTo($"none | 1 | {float.NaN}"));
+        }
+
+        // Catching only a TargetInvocationException around the layout in LayoutReads reddens it.
+        [Test]
+        public void Given_AStyleCallbackThatThrows_When_ALayoutEffectsCommitResolvesTheStyles_Then_TheEffectsBoundaryShowsTheError()
+        {
+            // Arrange — the bundled sheet's `.dark` rule declares custom properties, which is what sends the event.
+            var root = _window.rootVisualElement;
+            VelvetStyleUtilities.AttachTo(root);
+
+            // Act
+            _mounted = V.Mount(root, V.ErrorBoundary(static error => V.Label(name: "caught", text: error.Message),
+                new VNode[] { V.Component(ThrowingStyleCallbackRender, key: "styled") }));
+
+            // Assert
+            Assert.That(root.Q<Label>("caught")?.text, Is.EqualTo("style callback"));
         }
 
         // GREEN_ON_BASE(characterization): the base lays out no panel from an update commit at all.
@@ -688,6 +706,24 @@ namespace Velvet.Tests
         private static float s_widthReadInLayoutEffect;
         private static float s_resolvedWidthReadInLayoutEffect;
         private static float s_worldWidthReadInLayoutEffect;
+
+        public sealed class ThrowsOnceWhenStyled : VisualElement
+        {
+            public ThrowsOnceWhenStyled() => RegisterCallback<CustomStyleResolvedEvent>(OnStyle);
+
+            private void OnStyle(CustomStyleResolvedEvent evt)
+            {
+                UnregisterCallback<CustomStyleResolvedEvent>(OnStyle);
+                throw new InvalidOperationException("style callback");
+            }
+        }
+
+        [Component]
+        private static VNode ThrowingStyleCallbackRender()
+        {
+            Hooks.UseLayoutEffect((Func<Action>)(() => null), Array.Empty<object>());
+            return V.Custom<ThrowsOnceWhenStyled>(className: "dark");
+        }
 
         [Component]
         private static VNode MeasuredBoxRender()
