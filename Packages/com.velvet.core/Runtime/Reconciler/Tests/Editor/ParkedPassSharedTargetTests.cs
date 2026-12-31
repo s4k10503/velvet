@@ -116,6 +116,9 @@ namespace Velvet.Tests
         [TestCase("A=ab A! B=pq B! B=pqr A=abc m@0 A=ba A! B!", false, "ab,abpq,mabpq,mbpqa,mbpqar")]
         [TestCase("A=ab A! B=pq B! A=abc B=pqr A! B! B=q B! B=_ B!", false, "ab,abpq,abpqc,abpqcr,abqc,abc")]
         [TestCase("A=ab A! B=pq B! A=a B=p A=ab A! B! A=a A!", false, "ab,abpq,abpq,abp,ap")]
+        [TestCase("A=bc A! B=pt B! m@0 B=ps m@9 A=abc B=prt A! B!", false, "bc,bcpt,mbcpt,bcptm,abcptm,abcprtm")]
+        [TestCase("A=abe A! B=rs B! m@1 A=ace m@5 B=r B=s A! B!", false, "abe,abers,ambers,abersm,acersm,acesm")]
+        [TestCase("A=dc A! B=qsrt B! B=tqs m@2 n@6 m@1 B! m@5 B=qrs B!", false, "dc,dcqsrt,dcmqsrt,dcmqsrnt,dmcqsrnt,dmcntqs,dcntqms,dcnqmrs")]
         [TestCase("A=ab A! B=pq B! A=abc B=pqr m@1 A! B!", true, "ab,abpq,ambpq,ambpqc,ambpqcr")]
         [TestCase("A=ab A! B=pq B! A=abc B=pqr B=pqs A! B!", true, "ab,abpq,abpqc,abpqcs")]
         [TestCase("A=ab A! B=pq B! A=xab B=pqr A=ab A! B!", true, "ab,abpq,abpq,abpqr")]
@@ -124,6 +127,9 @@ namespace Velvet.Tests
         [TestCase("A=ab A! B=pq B! B=pqr A=abc m@0 A=ba A! B!", true, "ab,abpq,mabpq,mbpqa,mbpqar")]
         [TestCase("A=ab A! B=pq B! A=abc B=pqr A! B! B=q B! B=_ B!", true, "ab,abpq,abpqc,abpqcr,abqc,abc")]
         [TestCase("A=ab A! B=pq B! A=a B=p A=ab A! B! A=a A!", true, "ab,abpq,abpq,abp,ap")]
+        [TestCase("A=bc A! B=pt B! m@0 B=ps m@9 A=abc B=prt A! B!", true, "bc,bcpt,mbcpt,bcptm,abcptm,abcprtm")]
+        [TestCase("A=abe A! B=rs B! m@1 A=ace m@5 B=r B=s A! B!", true, "abe,abers,ambers,abersm,acersm,acesm")]
+        [TestCase("A=dc A! B=qsrt B! B=tqs m@2 n@6 m@1 B! m@5 B=qrs B!", true, "dc,dcqsrt,dcmqsrt,dcmqsrnt,dmcqsrnt,dmcntqs,dcntqms,dcnqmrs")]
         public void Given_TwoRootsParkedOnOneTarget_When_BothFinish_Then_TheTargetShowsWhatReactDoes(
             string script, bool ontoRootA, string expected)
         {

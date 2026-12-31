@@ -83,9 +83,10 @@ namespace Velvet.Tests
                 refCallback: letter == 'a' ? _ => onCleanup : null)).ToArray();
 
         // Has other code take the label of the first key into an element of its own while the render that removes it is parked.
-        private static VisualElement MoveIntoAPanelOfItsOwn(Reconciler reconciler, VisualElement root, Action onCleanup)
+        private static VisualElement MoveIntoAPanelOfItsOwn(
+            Reconciler reconciler, VisualElement root, string rows, Action onCleanup)
         {
-            var before = Labels("abcdef", onCleanup);
+            var before = Labels(rows, onCleanup);
             reconciler.Reconcile(root, Array.Empty<VNode>(), before);
             var panel = new VisualElement();
             reconciler.Reconcile(root, before, Labels("bcdef", () => { }), TinyBudgetMs);
@@ -100,7 +101,7 @@ namespace Velvet.Tests
             // Arrange
             var root = new VisualElement();
             using var reconciler = new Reconciler();
-            var panel = MoveIntoAPanelOfItsOwn(reconciler, root, () => { });
+            var panel = MoveIntoAPanelOfItsOwn(reconciler, root, "abcdef", () => { });
 
             // Act
             reconciler.Reconcile(root, Labels("bcdef", () => { }), Labels("bcdefgh", () => { }));
@@ -109,8 +110,10 @@ namespace Velvet.Tests
             Assert.That(string.Concat(panel.Children().Select(child => child.name)), Is.EqualTo("a"));
         }
 
-        [Test]
-        public void Given_ALabelWhoseRemovalIsParked_When_OtherCodeTakesItIntoAnElementOfItsOwnAndTheRenderEnds_Then_ItsRefIsCleanedUp()
+        [TestCase("abcdef")]
+        [TestCase("a")]
+        public void Given_ALabelWhoseRemovalIsParked_When_OtherCodeTakesItIntoAnElementOfItsOwnAndTheRenderEnds_Then_ItsRefIsCleanedUp(
+            string rows)
         {
             // Arrange
             var root = new VisualElement();
@@ -118,7 +121,7 @@ namespace Velvet.Tests
             var cleaned = 0;
 
             // Act
-            MoveIntoAPanelOfItsOwn(reconciler, root, () => cleaned++);
+            MoveIntoAPanelOfItsOwn(reconciler, root, rows, () => cleaned++);
 
             // Assert
             Assert.That(cleaned, Is.EqualTo(1));

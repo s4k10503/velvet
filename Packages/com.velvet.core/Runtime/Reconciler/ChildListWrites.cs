@@ -1047,7 +1047,8 @@ namespace Velvet
             PruneIfEmpty(container);
         }
 
-        // Each row recorded into the container goes behind what stood ahead of it in held, as far as that is left.
+        // Each row recorded into the container goes ahead of the one held has behind it, as React inserts a row ahead of its
+        // next sibling: past what other code put there, and past what the pass given up moved there.
         private static void PutBackWhatOthersRecorded(
             VisualElement container, ContainerRows rows, VisualElement[] held, ReconcilePass givenUp)
         {
@@ -1062,11 +1063,17 @@ namespace Velvet
                     rows.Remove(row);
                 }
             }
-            var next = 0;
-            foreach (var row in held)
+            VisualElement? behind = null;
+            for (var i = held.Length - 1; i >= 0; i--)
             {
-                if (recorded.Contains(row)) rows.Insert(next++, row, ClassifyIn(container, row));
-                else if (rows.PhysicalIndexOf(row) is >= 0 and var at) next = Math.Max(next, at + 1);
+                var row = held[i];
+                if (recorded.Contains(row))
+                {
+                    var at = behind != null ? rows.PhysicalIndexOf(behind) : rows.ToPhysical(int.MaxValue);
+                    rows.Insert(at, row, ClassifyIn(container, row));
+                }
+                else if (!rows.Contains(row) || IsOfOtherCode(row) || givenUp.Placed.Contains(row)) continue;
+                behind = row;
             }
         }
 
