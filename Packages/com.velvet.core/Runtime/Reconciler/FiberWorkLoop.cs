@@ -748,9 +748,9 @@ namespace Velvet
         // (RenderCommitAllocationTests).
         private static void ScheduleStandaloneFlush(ComponentFiber fiber)
         {
-            // MUTANT_SURVIVES(equivalent, equality): the only caller is the branch of ScheduleFlush that a fiber with no Reconciler takes, and the FlushState scheduled below returns at FlushFiber's IsMounted check for it (Mount runs only on a fiber just created, so it is never mounted again), so scheduling it or not changes nothing; Schedule also does nothing for a null MountPoint.
+            // MUTANT_SURVIVES(equivalent, equality): the only caller is the branch of ScheduleFlush that a fiber with no Reconciler takes, and the FlushState scheduled below returns at FlushFiber's IsMounted check for it (Mount runs only on a fiber just created, so it is never mounted again), so scheduling it or not changes nothing; Schedule also does nothing where MountPoint is none.
             if (fiber.MountPoint.IsNone) return;
-            HostSchedulers.For(fiber).Schedule(fiber.MountPoint.ElementOrNull(), () => FlushState(fiber));
+            HostSchedulers.For(fiber).Schedule(fiber.MountPoint, () => FlushState(fiber));
         }
 
         // Flushes the dirty state and runs RenderAndReconcile + the layout-effect commit.
@@ -1535,7 +1535,7 @@ namespace Velvet
             // reads it.
             if (fiber.Reconciler?.HasPendingWork == true)
             {
-                ScheduleNextSlice(mountPoint.Element(), fiber);
+                ScheduleNextSlice(mountPoint, fiber);
                 return false;
             }
             if (resumeContext.SuspendDiscardsWave) return false;
@@ -1549,7 +1549,7 @@ namespace Velvet
 
         // Kept out of ContinueReconcile, whose every call would otherwise build this closure
         // (RenderCommitAllocationTests).
-        private static void ScheduleNextSlice(UnityEngine.UIElements.VisualElement mountPoint, ComponentFiber fiber)
+        private static void ScheduleNextSlice(HostInstance mountPoint, ComponentFiber fiber)
         {
             var host = HostSchedulers.For(fiber);
             host.Schedule(mountPoint, () => host.Run(mountPoint, fiber, ContinueReconcile));

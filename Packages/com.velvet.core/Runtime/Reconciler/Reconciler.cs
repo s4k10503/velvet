@@ -559,7 +559,7 @@ namespace Velvet
                 RingOverlay.DrainPendingPlacements(_ctx);
                 BackdropFilterLayer.DrainPendingPlacements(_ctx);
                 // Same reason: an inherited family is read off the final parent chain (FiberFontScope).
-                _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor);
+                _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
                 _ctx.SyncPortalRowFamilies();
                 // After the placement above, which puts Portals' children onto other panels.
                 _ctx.RelationalTreeWatch.SyncPanels(reconciledInto);
@@ -764,7 +764,7 @@ namespace Velvet
         void IReconcilerBridge.CommitHeldRowLayoutEffects()
         {
             var held = _ctx.HeldRowLayoutEffects.Pop();
-            _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor);
+            _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
             FiberEffects.CommitHeldRowLayoutEffects(_ctx, held);
         }
 

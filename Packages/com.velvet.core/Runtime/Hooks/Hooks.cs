@@ -1339,7 +1339,7 @@ namespace Velvet
                 }
 
                 var subscription = (fiber.Reconciler?.Context.FrameClock ?? PanelFrameClock.Instance).Subscribe(
-                    host.Element(),
+                    host,
                     ticker.Priority,
                     dt =>
                     {

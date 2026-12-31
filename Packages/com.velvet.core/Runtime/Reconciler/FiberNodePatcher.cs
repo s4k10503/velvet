@@ -1718,7 +1718,7 @@ namespace Velvet
                 return;
             }
             PanelHostFactory.SyncDeclaring(layerHost, layer, placeholder.panel, _ctx);
-            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, layerHost.Content);
+            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor.ElementOrNull() ?? placeholder, layerHost.Content);
             if (oldNode.FocusOrder != newNode.FocusOrder)
             {
                 FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, layerHost, newNode.FocusOrder, _ctx);
@@ -1796,7 +1796,7 @@ namespace Velvet
                 return;
             }
             PanelHostFactory.SyncDeclaring(record, null, placeholder.panel, _ctx);
-            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, record.Content);
+            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor.ElementOrNull() ?? placeholder, record.Content);
             if (oldNode.Position != newNode.Position || oldNode.Rotation != newNode.Rotation)
             {
                 record.Document.transform.SetPositionAndRotation(newNode.Position, newNode.Rotation);
@@ -4520,7 +4520,7 @@ namespace Velvet
             {
                 StyleFontResolver.ApplyOnClassChange(element, previous ?? resolved, resolved, _ctx.FontScope);
                 // No pass boundary follows a variant toggle, so the inheritors it queued are settled here.
-                _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor);
+                _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor.ElementOrNull());
             }
             // As ApplyPointerEventsOfList.
             if (_ctx.VirtualListControllers.ContainsKey(element))

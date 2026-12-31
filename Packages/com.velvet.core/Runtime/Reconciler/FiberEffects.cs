@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -700,7 +699,7 @@ namespace Velvet
                 // mounts a fiber only from the call that created it, so the RunEffects scheduled here returns at its
                 // IsMounted check; the flag the removal leaves set is read only above, and whichever way it reads,
                 // nothing it gates runs an effect of an unmounted fiber.
-                ScheduleStandaloneEffectRun(fiber.MountPoint.Element(), fiber);
+                ScheduleStandaloneEffectRun(fiber.MountPoint, fiber);
                 return;
             }
             if (context.PendingPassiveEffectFiberSet.Add(fiber))
@@ -723,10 +722,10 @@ namespace Velvet
 
         // Kept out of ScheduleRunEffects, whose every call would otherwise build this closure
         // (RenderCommitAllocationTests).
-        private static void ScheduleStandaloneEffectRun(VisualElement mountPoint, ComponentFiber fiber)
+        private static void ScheduleStandaloneEffectRun(HostInstance mountPoint, ComponentFiber fiber)
         {
             var host = HostSchedulers.For(fiber);
-            host.Schedule(mountPoint, () => host.Run(fiber.MountPoint.ElementOrNull(), fiber, RunScheduledEffects));
+            host.Schedule(mountPoint, () => host.Run(fiber.MountPoint, fiber, RunScheduledEffects));
         }
 
         private static void RunScheduledEffects(ComponentFiber fiber)
@@ -760,7 +759,7 @@ namespace Velvet
             // Armed only for a registration that actually happened: a context whose scheduler has no anchor
             // must not latch a drain nothing will run. That the production mount path sets the anchor before
             // any fiber stages — so this return is never on it — is held by PassiveEffectDrainArmingTests.
-            if (anchor == null) return;
+            if (anchor.IsNone) return;
             context.PassiveEffectDrainScheduled = true;
             context.PassiveEffectDrainAnchor = anchor;
             context.HostScheduler.Schedule(anchor, context.PassiveEffectDrainCallback ??= PassiveEffectDrainCallback(context));
@@ -790,7 +789,7 @@ namespace Velvet
         // A context with no scheduler anchor, a bare Reconciler, has no flush to wait for and completes at once.
         internal static void StagePassiveCompletion(ReconcilerContext context, Action complete)
         {
-            if (context.BatchScheduler.Anchor == null)
+            if (context.BatchScheduler.Anchor.IsNone)
             {
                 complete();
                 return;

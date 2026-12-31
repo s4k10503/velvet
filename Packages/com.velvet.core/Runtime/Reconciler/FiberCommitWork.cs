@@ -613,7 +613,7 @@ namespace Velvet
             if (fiber.MountPoint.IsNone) return;
             fiber.Reconciler?.Context.BatchScheduler.NoteParkedPass(fiber);
             var host = HostSchedulers.For(fiber);
-            host.Schedule(fiber.MountPoint.ElementOrNull(), () => host.Run(fiber.MountPoint.ElementOrNull(), fiber, FiberWorkLoop.ContinueReconcile));
+            host.Schedule(fiber.MountPoint, () => host.Run(fiber.MountPoint, fiber, FiberWorkLoop.ContinueReconcile));
         }
     }
 }

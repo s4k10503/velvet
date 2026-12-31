@@ -538,7 +538,7 @@ namespace Velvet
                 PanelHostFactory.SyncDeclaring(layerHost, layer, panel, _ctx);
             }
             var target = layerHost.Content;
-            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, target);
+            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor.ElementOrNull() ?? placeholder, target);
             FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, layerHost,
                 layerPortal.FocusOrder, _ctx);
             return target;
@@ -550,7 +550,7 @@ namespace Velvet
             PanelHostFactory.RaiseWorldSpaceHost(record, worldSpaceNode, panel, _ctx);
             _ctx.WorldSpaceBindings[placeholder] = record;
             var target = record.Content;
-            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor ?? placeholder, target);
+            VelvetStyleUtilities.CarryToHost(_ctx.BatchScheduler.Anchor.ElementOrNull() ?? placeholder, target);
             FiberFocusNavigator.ConfigurePortalFocusOrder(placeholder, record,
                 worldSpaceNode.FocusOrder, _ctx);
             return target;

@@ -1,5 +1,4 @@
 using System;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -13,18 +12,25 @@ namespace Velvet
         {
         }
 
-        public void Schedule(VisualElement? on, Action callback) => on?.schedule.Execute(callback);
+        public void Schedule(HostInstance on, Action callback) => on.ElementOrNull()?.schedule.Execute(callback);
 
         public int CurrentPass => PanelSchedulerCallback.Current;
 
-        public HostPass Enter(VisualElement? on) => PanelSchedulerCallback.Enter(on?.panel);
+        public HostPass Enter(HostInstance on) => PanelSchedulerCallback.Enter(on.ElementOrNull()?.panel);
 
         public void Exit(HostPass outer) => PanelSchedulerCallback.Exit(outer);
 
-        public void Run<T>(VisualElement? on, T state, Action<T> body) => PanelSchedulerCallback.Run(on, state, body);
+        public void Run<T>(HostInstance on, T state, Action<T> body) => PanelSchedulerCallback.Run(on.ElementOrNull(), state, body);
 
-        public bool InPassOf(VisualElement? on) => PanelSchedulerCallback.InPassOf(on);
+        public bool InPassOf(HostInstance on) => PanelSchedulerCallback.InPassOf(on.ElementOrNull());
 
-        public bool RunsAlongside(VisualElement? on, VisualElement? beside) => on?.panel != null || beside?.panel == null;
+        public bool RunsAlongside(HostInstance on, HostInstance beside) => on.ElementOrNull()?.panel != null || beside.ElementOrNull()?.panel == null;
+    }
+
+    internal static class HostSchedulers
+    {
+        // A fiber with no reconciler has no context to ask; it schedules on the UI Toolkit panel.
+        internal static IHostScheduler For(ComponentFiber fiber)
+            => fiber.Reconciler?.Context.HostScheduler ?? PanelHostScheduler.Instance;
     }
 }

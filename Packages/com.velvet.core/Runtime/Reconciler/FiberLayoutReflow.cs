@@ -110,7 +110,7 @@ namespace Velvet
         // panel is laid out where a fiber or a ref inside it reads, through that fiber's or element's own panel.
         private static void LayOutContextPanels(ReconcilerContext ctx)
         {
-            EnsureLaidOut(ctx.BatchScheduler.Anchor?.panel);
+            EnsureLaidOut(ctx.BatchScheduler.Anchor.ElementOrNull()?.panel);
             foreach (var host in ctx.LayerHosts.Values) EnsureLaidOut(PanelOf(host));
             foreach (var host in ctx.WorldSpaceBindings.Values) EnsureLaidOut(PanelOf(host));
         }
