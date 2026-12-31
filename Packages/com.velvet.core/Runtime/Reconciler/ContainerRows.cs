@@ -36,8 +36,6 @@ namespace Velvet
             internal int Length;
             internal int Rendered;
             internal int OfPortals;
-            // Those of Rendered that are PortalPlaceholders.
-            internal int Placeholders;
             internal int Anchors;
 
             internal Block(int capacity)
@@ -79,12 +77,12 @@ namespace Velvet
                 Elements[at] = element;
                 Kinds[at] = kind;
                 Length++;
-                Tally(element, kind, 1);
+                Tally(kind, 1);
             }
 
             internal void RemoveAt(int at)
             {
-                Tally(Elements[at], Kinds[at], -1);
+                Tally(Kinds[at], -1);
                 Length--;
                 // MUTANT_SURVIVES(equivalent, boundary): for the last row both copies move no rows.
                 // Each starts at the old length, which neither array is shorter than, so neither throws.
@@ -102,7 +100,6 @@ namespace Velvet
                 Length = 0;
                 Rendered = 0;
                 OfPortals = 0;
-                Placeholders = 0;
                 // MUTANT_SURVIVES(equivalent, line removed): Anchors only lets ToPhysical skip a pointless scan.
                 // ToPhysical is the only code that tests it, and skips a block at zero to spare scanning one with no
                 // row but Invisible ones. Left uncleared, it still counts at least the block's rows that are not
@@ -111,13 +108,9 @@ namespace Velvet
                 Anchors = 0;
             }
 
-            internal void Tally(VisualElement element, RowKind kind, int delta)
+            internal void Tally(RowKind kind, int delta)
             {
-                if (kind == RowKind.Rendered)
-                {
-                    Rendered += delta;
-                    if (element is PortalPlaceholder) Placeholders += delta;
-                }
+                if (kind == RowKind.Rendered) Rendered += delta;
                 if (kind == RowKind.Portal) OfPortals += delta;
                 if (kind != RowKind.Invisible) Anchors += delta;
             }
@@ -193,6 +186,19 @@ namespace Velvet
                 for (var i = 0; i < block.Length; i++)
                 {
                     if (IsShown(block.Kinds[i])) into.Add(block.Elements[i]);
+                }
+            }
+        }
+
+        // ShownRows, each with whether it is a Portal's.
+        internal void ShownRows(List<(VisualElement Row, bool OfAPortal)> into)
+        {
+            for (var b = 0; b < BlockCount; b++)
+            {
+                var block = BlockAt(b);
+                for (var i = 0; i < block.Length; i++)
+                {
+                    if (IsShown(block.Kinds[i])) into.Add((block.Elements[i], block.Kinds[i] == RowKind.Portal));
                 }
             }
         }
@@ -287,28 +293,6 @@ namespace Velvet
                 }
             }
             return 0;
-        }
-
-        // The first slot from slot on whose child is no PortalPlaceholder; the exclusive bound of the slots where there is none.
-        internal int SlotBehindPlaceholders(int slot)
-        {
-            var start = 0;
-            for (var b = 0; b < BlockCount; b++)
-            {
-                var block = BlockAt(b);
-                if (slot < start + block.Rendered && block.Placeholders < block.Rendered)
-                {
-                    var at = start;
-                    for (var i = 0; i < block.Length; i++)
-                    {
-                        if (block.Kinds[i] != RowKind.Rendered) continue;
-                        if (at >= slot && block.Elements[i] is not PortalPlaceholder) return at;
-                        at++;
-                    }
-                }
-                start += block.Rendered;
-            }
-            return _rendered;
         }
 
         // LogicalChildSlots.TryGetPhysical, over the model.
@@ -483,8 +467,8 @@ namespace Velvet
             if (old == kind) return;
             if (old == RowKind.Rendered) _rendered--;
             if (kind == RowKind.Rendered) _rendered++;
-            block.Tally(element, old, -1);
-            block.Tally(element, kind, 1);
+            block.Tally(old, -1);
+            block.Tally(kind, 1);
             block.Kinds[at] = kind;
         }
 

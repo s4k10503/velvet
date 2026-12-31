@@ -47,6 +47,7 @@ namespace Velvet
             try
             {
                 FindStaying(parent, newElements, in range, staying, rows, lastUnit);
+                _host.NoteUnits(newElements, lastUnit);
                 return ReorderToNewElementOrder(parent, newElements, staying, range.ScanStart, rows);
             }
             finally

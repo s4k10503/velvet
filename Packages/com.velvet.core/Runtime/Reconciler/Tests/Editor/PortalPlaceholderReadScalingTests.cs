@@ -69,8 +69,8 @@ namespace Velvet.Tests
             return box.Reads;
         }
 
-        // GREEN_ON_BASE(characterization): the base carries no placeholder past a Portal's rows. Counting the placeholders at
-        // the slot with a ChildListWrites.RowAt each in HostCommitQueue.CarryPlaceholdersOn reddens it.
+        // GREEN_ON_BASE(characterization): the base puts the rows of an element in order nowhere behind its walks.
+        // PortalRowOrder.Settle going over a target once for each row placed reddens it.
         [TestCase(false)]
         [TestCase(true)]
         public void Given_PortalsInTheContainerTheyTarget_When_AsManyRowsArePutAheadOfThemOrTheyTurnRound_Then_TwiceAsManyReadItLessThanTwoAndAHalfTimesAsMuch(
