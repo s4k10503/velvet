@@ -76,7 +76,7 @@ namespace Velvet.Tests
             Assert.That(occupied ? float.NaN : physical, Is.EqualTo(3));
         }
 
-        // GREEN_ON_BASE(characterization): the base answers a slot across an invisible child by its own walk.
+        // GREEN_ON_BASE(refactor): the case puts its rows in as Velvet does, which the base does not tell from any other.
         [Test]
         public void Given_ASpacerBetweenRenderedChildren_When_ASlotBelowAnotherIsAsked_Then_ItIsFoundAcrossTheSpacer()
         {
