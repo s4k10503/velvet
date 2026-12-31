@@ -214,7 +214,7 @@ namespace Velvet
         // which of the two panels ticks first.
         private static readonly ConditionalWeakTable<VisualElement, HostCarry> s_hostCarries = new();
 
-        // One follow per root, so the root's chain is read once a tick however many hosts its tree has.
+        // One follow per root, so one read of the root's chain serves every host its tree has.
         private static readonly ConditionalWeakTable<VisualElement, RootFollow> s_rootFollows = new();
 
         private static void Sync(HostCarry carry)
@@ -376,7 +376,7 @@ namespace Velvet
         }
 
         // Which sheets the chain carries, what each and everything it imports holds, the document roots' classes and
-        // whether the chain is bound to the theme, in one number the follow can compare every tick without allocating.
+        // whether the chain is bound to the theme, in one number the follow can compare without allocating.
         private static int ChainStamp(VisualElement declaringRoot)
         {
             var stamp = 0;
