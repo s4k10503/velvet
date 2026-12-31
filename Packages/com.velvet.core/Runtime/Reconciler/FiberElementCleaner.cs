@@ -151,6 +151,8 @@ namespace Velvet
             // A removal of it threw: it is neither unwrapped, which would remove its inner a second time, nor handed to a
             // pool as that removal left it.
             if (ChildListWrites.RemovalThrew(removed)) return;
+            // Other code has put it somewhere of its own.
+            if (removed.hierarchy.parent != null) return;
             if (!ReferenceEquals(poolable, removed))
             {
                 ChildListWrites.RemoveFromHierarchy(poolable);

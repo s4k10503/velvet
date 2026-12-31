@@ -128,6 +128,9 @@ namespace Velvet
         // The recorded writes that have changed this model and not the live list (ChildListWrites.EndRecording).
         internal int Pending;
 
+        // The passes parked with some of those recorded.
+        internal List<ReconcilePass>? ParkedWriters;
+
         private int BlockCount => _blocks?.Count ?? 1;
 
         private Block BlockAt(int index) => _blocks == null ? _first : _blocks[index];
