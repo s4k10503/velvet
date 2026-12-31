@@ -66,25 +66,13 @@ namespace Velvet.Tests
         private static AnimationSequenceStep To(string label, float durationSec)
             => AnimationSequenceStep.To(label, new StyleTransitionConfig { DurationSec = durationSec });
 
-        [Test]
-        public void Given_ASequenceTenTicksIntoItsFirstHold_When_TimeSecIsRead_Then_ItIsTheTimeElapsed()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(0.5f, TestName = "Given_ASequenceTenTicksIntoItsFirstHold_When_TimeSecIsRead_Then_ItIsTheTimeElapsed")]
+        [TestCase(0.1f, TestName = "Given_ASequenceTenTicksPastAShortFirstHold_When_TimeSecIsRead_Then_ItCountsTheFirstHold")]
+        public void Given_ASequenceTenTicksIn_When_TimeSecIsRead_Then_ItIsTheTimeElapsedAcrossItsHolds(float firstHold)
         {
             // Arrange
-            s_steps = new[] { To("a", 0.5f), To("b", 0.5f) };
-            Mount();
-
-            // Act
-            AdvanceTicks(10);
-
-            // Assert
-            Assert.That(s_controls.TimeSec, Is.EqualTo(0.16f).Within(1e-4f));
-        }
-
-        [Test]
-        public void Given_ASequenceTenTicksPastAShortFirstHold_When_TimeSecIsRead_Then_ItCountsTheFirstHold()
-        {
-            // Arrange
-            s_steps = new[] { To("a", 0.1f), To("b", 0.5f) };
+            s_steps = new[] { To("a", firstHold), To("b", 0.5f) };
             Mount();
 
             // Act

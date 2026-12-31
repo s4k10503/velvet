@@ -159,7 +159,7 @@ namespace Velvet
         // StopPropagation here — a press that never crosses the activation constraint must remain a plain click.
         internal static void Offer(VisualElement source, DndDraggableBinding draggable, ReconcilerContext ctx, EventBase evt)
         {
-            if (draggable.Settings.Disabled || ctx.NoDragElements.Contains(source))
+            if (draggable.Settings.Disabled || ctx.Host.DragAndDrop.NoDragElements.Contains(source))
             {
                 return;
             }
@@ -253,7 +253,7 @@ namespace Velvet
             var ctx = sensorActivation.Context;
             var element = sensorActivation.Element;
             // A sensor may start after its own constraint, by when the draggable may have gone.
-            if (!ctx.DraggableBindings.TryGetValue(element, out var binding)
+            if (!ctx.Host.DragAndDrop.DraggableBindings.TryGetValue(element, out var binding)
                 || !ReferenceEquals(binding, sensorActivation.Binding) || binding.Settings.Disabled
                 || !ReferenceEquals(FindEnclosingScope(element, ctx, out _), sensorActivation.ScopeElement))
             {
@@ -670,7 +670,7 @@ namespace Velvet
         // positioner already joined is skipped.
         private void JoinMountedOverlays()
         {
-            foreach (var (positioner, binding) in _ctx.DragOverlayBindings)
+            foreach (var (positioner, binding) in _ctx.Host.DragAndDrop.DragOverlayBindings)
             {
                 if (HasJoinedOverlay(positioner))
                 {
@@ -731,7 +731,7 @@ namespace Velvet
 
         private void ApplyDragActiveClasses()
         {
-            foreach (var (element, binding) in _ctx.DroppableBindings)
+            foreach (var (element, binding) in _ctx.Host.DragAndDrop.DroppableBindings)
             {
                 if (IsCollisionCandidate(element, binding))
                 {
@@ -899,7 +899,7 @@ namespace Velvet
 
         private DndDroppableRect CandidateRect(VisualElement element, DndDroppableBinding binding, Rect rect)
         {
-            var sortable = _ctx.DraggableBindings.TryGetValue(element, out var draggable)
+            var sortable = _ctx.Host.DragAndDrop.DraggableBindings.TryGetValue(element, out var draggable)
                 ? DndSortableSession.InfoOf(draggable.Settings)
                 : null;
             return new DndDroppableRect(binding.Settings.Id, rect, binding.Settings.Data, binding.Order, sortable);
@@ -908,7 +908,7 @@ namespace Velvet
         private void UpdateCollision()
         {
             _queryBuffer.Clear();
-            foreach (var (element, binding) in _ctx.DroppableBindings)
+            foreach (var (element, binding) in _ctx.Host.DragAndDrop.DroppableBindings)
             {
                 if (!IsCollisionCandidate(element, binding))
                 {
@@ -958,7 +958,7 @@ namespace Velvet
             _appliedOverClasses = null;
             if (winnerId != null)
             {
-                foreach (var (element, binding) in _ctx.DroppableBindings)
+                foreach (var (element, binding) in _ctx.Host.DragAndDrop.DroppableBindings)
                 {
                     if (binding.Settings.Id == winnerId && IsCollisionCandidate(element, binding))
                     {
@@ -1084,7 +1084,7 @@ namespace Velvet
         internal DndKeyboardMove KeyboardMove(KeyCode key)
         {
             _queryBuffer.Clear();
-            foreach (var (element, binding) in _ctx.DroppableBindings)
+            foreach (var (element, binding) in _ctx.Host.DragAndDrop.DroppableBindings)
             {
                 if (!IsCollisionCandidate(element, binding))
                 {
@@ -1499,9 +1499,9 @@ namespace Velvet
             var claimed = false;
             for (var current = target; current != null && current != source && !claimed; current = current.parent)
             {
-                ctx.DraggableBindings.TryGetValue(current, out var inner);
+                ctx.Host.DragAndDrop.DraggableBindings.TryGetValue(current, out var inner);
                 // A disabled draggable never arms, so it claims nothing.
-                claimed = ctx.NoDragElements.Contains(current) || inner is { Settings.Disabled: false };
+                claimed = ctx.Host.DragAndDrop.NoDragElements.Contains(current) || inner is { Settings.Disabled: false };
             }
             return claimed;
         }
@@ -1549,7 +1549,7 @@ namespace Velvet
             => _overBinding != null && _overElement != null
                 ? new DroppableInfo(_overBinding.Settings.Id, _overBinding.Settings.Data, _overElement)
                 {
-                    Sortable = _ctx.DraggableBindings.TryGetValue(_overElement, out var overDraggable)
+                    Sortable = _ctx.Host.DragAndDrop.DraggableBindings.TryGetValue(_overElement, out var overDraggable)
                         ? DndSortableSession.InfoOf(overDraggable.Settings)
                         : null,
                 }
@@ -1580,7 +1580,7 @@ namespace Velvet
         {
             for (var current = element; current != null; current = FiberFocusNavigator.LogicalParentOf(current))
             {
-                if (ctx.DndScopeBindings.TryGetValue(current, out var found))
+                if (ctx.Host.DragAndDrop.DndScopeBindings.TryGetValue(current, out var found))
                 {
                     binding = found;
                     return current;

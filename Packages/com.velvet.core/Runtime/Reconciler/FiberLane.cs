@@ -1,5 +1,14 @@
 namespace Velvet
 {
+    // What the renders of a tree a Suspense hides took up beside the urgent updates, which the one that would show it takes
+    // up too, as React adds a hidden tree's baseLanes to the lanes rendering it: the transitions' updates made up to
+    // Transitions (HookUpdate.Order, 0 where no transition rendered it), and whether a deferred render did.
+    internal readonly record struct HiddenLanes(int Transitions, bool DeferredWork)
+    {
+        internal HiddenLanes Joined(HiddenLanes other)
+            => new(System.Math.Max(Transitions, other.Transitions), DeferredWork || other.DeferredWork);
+    }
+
     // Lane priority + frame-budget math. Pure functions of FiberUpdatePriority
     // (and a fiber's pending lane queue): the highest pending lane, whether a lane flushes on the
     // immediate vs delayed tier, and the per-lane time-slice budget. The scheduling that consumes these
@@ -56,6 +65,16 @@ namespace Velvet
         // only a Transition update waits for a Transition render.
         internal static bool Renders(FiberUpdatePriority renderLane, FiberUpdatePriority updateLane)
             => updateLane != FiberUpdatePriority.Transition || renderLane == FiberUpdatePriority.Transition;
+
+        internal static FiberLaneSet RenderedBy(FiberUpdatePriority renderLane)
+        {
+            var rendered = default(FiberLaneSet);
+            for (var lane = FiberUpdatePriority.Urgent; lane <= FiberUpdatePriority.Transition; lane++)
+            {
+                if (Renders(renderLane, lane)) rendered.Add(lane);
+            }
+            return rendered;
+        }
 
         // Frame budget for a flush of priority. Transition slices against timeSlicedBudgetMs so a
         // large flat-list diff can pause/resume across frames; Urgent and Normal run synchronously

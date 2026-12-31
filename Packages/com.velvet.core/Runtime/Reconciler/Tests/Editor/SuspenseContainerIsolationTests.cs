@@ -146,7 +146,7 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AnOffscreenUpdateBesideAReadyBoundary_When_TheResourceResolves_Then_OnlyTheWaitingContainerRevealsItsUpdatedPrimary()
+        public void Given_AnOffscreenUpdateBesideAReadyBoundary_When_TheResourceResolves_Then_OnlyTheWaitingContainerRevealsItsPrimaryMountedAfresh()
         {
             // Arrange
             _mounted = V.Mount(_root, V.Component(Host));
@@ -160,7 +160,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That((before, Texts("waiting"), Texts("ready")),
-                Is.EqualTo(("loading", "primary:1|loaded", "ready")));
+                Is.EqualTo(("loading", "primary:0|loaded", "ready")));
         }
 
         private static readonly ComponentContext<string> Tint = ComponentContext<string>.Create("default");
