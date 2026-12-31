@@ -34,7 +34,7 @@ namespace Velvet.Tests
             return V.Activity(hidden ? ActivityMode.Hidden : ActivityMode.Visible, new VNode[] { V.Component(Form, key: "form") });
         }
 
-        [Component(Compiler = false)]
+        [Component(Compiler = false, Memoize = true)]
         private static VNode Form()
         {
             var (revised, revise) = Hooks.UseState(false);

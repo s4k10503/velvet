@@ -321,6 +321,24 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_AMotionWithNoInitialMovingToANewLabel_When_ItIsHiddenPartWayAndShown_Then_ItGoesOnFromThere()
+        {
+            // Arrange
+            Mount(false, label => V.Motion(name: "box", variants: s_poses, animate: label, transition: s_linear));
+            Play(2);
+            Set(s_setLabel, "dim");
+            Play(0.5);
+            Set(s_setHidden, true);
+
+            // Act
+            Set(s_setHidden, false);
+            Play(0.5);
+
+            // Assert
+            Assert.That(Opacity, Is.EqualTo(0.55f).Within(1e-3f));
+        }
+
+        [Test]
         public void Given_AMotionThatDoesNotEnterOnMount_When_ItIsHiddenAndShown_Then_ItStaysAtItsPose()
         {
             // Arrange
@@ -572,6 +590,31 @@ namespace Velvet.Tests
             Assert.That(_mounted!.Root.Reconciler!.Context.StyleAnimationScheduler.IsEntering(Root.Q<VisualElement>("box")!), Is.False);
         }
 
+        [Test]
+        public void Given_AHiddenMotionInAnExitingChild_When_TheChildReturns_Then_NothingPlaysInTheActivity()
+        {
+            // Arrange
+            var around = new Dictionary<string, MotionVariant> { ["hidden"] = "", ["visible"] = "", ["out"] = "opacity-0" };
+            var poses = new Dictionary<string, MotionVariant>(s_poses) { ["out"] = "opacity-0" };
+            Mount(false, label => V.AnimatePresence(new[]
+            {
+                label == "gone" ? null : V.Motion(key: "child", variants: around, initial: "hidden", animate: label, exit: "out",
+                    transition: s_linear, children: new VNode[]
+                    {
+                        V.Activity(ActivityMode.Hidden, new VNode[] { V.Motion(name: "box", variants: poses, transition: s_linear) }),
+                    }),
+            }));
+            Play(2);
+            Set(s_setLabel, "gone");
+            Play(0.5);
+
+            // Act
+            Set(s_setLabel, "visible");
+
+            // Assert
+            Assert.That(_mounted!.Root.Reconciler!.Context.StyleAnimationScheduler.IsEntering(Root.Q<VisualElement>("box")!), Is.False);
+        }
+
         [TestCase(AnimatePresenceMode.Sync)]
         [TestCase(AnimatePresenceMode.PopLayout)]
         public void Given_AnExitPartWay_When_ItsActivityIsHiddenAndShown_Then_TheChildIsGoneAndItsExitCompletedOnce(AnimatePresenceMode mode)
@@ -587,7 +630,6 @@ namespace Velvet.Tests
             // Act
             Set(s_setHidden, true);
             Set(s_setHidden, false);
-            Play(2);
 
             // Assert
             Assert.That(Root.Q<VisualElement>("box") == null ? completed : -1, Is.EqualTo(1));
