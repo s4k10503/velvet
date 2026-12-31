@@ -793,7 +793,11 @@ namespace Velvet
                 var seen = MotionShownToEnd.On(element);
                 TakeWholeTime(element, pending);
                 LetGoOfValues(element, pending);
-                if (pending.Spec!.Value.Curve == null) KeepShownBeside(element, toClasses, seen, pending.Spec!.Value);
+                // What drives a spring's or a bezier's other values has it too, unless planned before the sheets were known.
+                if (pending.Spec!.Value.Curve == null || !DrivenByRunningPlay(element, ArbitraryProperty.Display))
+                {
+                    KeepShownBeside(element, toClasses, seen, pending.Spec!.Value);
+                }
                 TakeOff(element, pending.FromClasses, toClasses);
                 StyleAnimationClassUtils.AddClasses(element, toClasses, StyleLayerPriority.Animation, Context,
                     realiseInline: !variantMode);
