@@ -196,6 +196,7 @@ namespace Velvet.Tests
             FiberWorkLoop.IsInDiscreteEvent = urgent;
             s_hide.Invoke(true);
             FiberWorkLoop.IsInDiscreteEvent = false;
+            if (urgent) _mounted!.Root.Reconciler!.Context.BatchScheduler.FlushImmediate();
             Frames(12);
 
             // Assert

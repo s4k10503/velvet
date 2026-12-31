@@ -1183,10 +1183,11 @@ namespace Velvet
 
         // React's task flushes pending passive effects and then renders the highest-priority lanes pending, so an
         // update one of those effects schedules renders ahead of the transition the task was resuming. The entry that
-        // resumes it ran them as it started, and intake is ImmediateIntake from before that entry.
+        // resumes it ran them as it started, and intake is ImmediateIntake from before that entry. A hidden tier's pass
+        // resumes behind an update queued since its last slice as well.
         internal void FlushUpdatesQueuedAheadOfAResume(int intake)
         {
-            if (_immediateIntake != intake) FlushImmediateWork();
+            if (_immediateIntake != intake || ParkedHiddenPass != null) FlushImmediateWork();
         }
 
         // The entry runs the flush as it starts (FiberExecutionContext.Enter).
