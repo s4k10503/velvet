@@ -2148,13 +2148,14 @@ namespace Velvet
             => slots.AwaitsStyles || slots.AwaitsLayout || continued?.PlanStart != null;
 
         // The plan of a play on element, off whose inline translate an axis the pair does not name takes the value it rests
-        // at, as a base translate-y-8 gives beside a pose pair that only touches translate-x.
+        // at, as a base translate-y-8 gives beside a pose pair that only touches translate-x. startsAs: the classes the
+        // element starts with where it does not show them, as under a pose that has landed ahead of its first style pass.
         private MotionSpringClassParser.SpringPlan Plan(VisualElement element, string[] fromClasses, string[] toClasses,
-            MotionSlotContext slots, IMotionPaintLease? paint)
+            MotionSlotContext slots, IMotionPaintLease? paint, string[]? startsAs = null)
         {
             var plan = MotionSpringClassParser.ResolveResting(fromClasses, toClasses, element.style.translate.value, slots);
             plan = StartFromHeld(element, plan, fromClasses, toClasses);
-            MotionShownToEnd.Plan(element, toClasses, slot => DrivenByRunningPlay(element, slot), ref plan);
+            MotionShownToEnd.Plan(element, toClasses, slot => DrivenByRunningPlay(element, slot), ref plan, startsAs);
             plan.Paint = paint;
             return plan;
         }
@@ -2165,9 +2166,10 @@ namespace Velvet
             string[] toClasses, MotionSlotContext slots, IMotionPaintLease? paint, Func<string[]> resting)
         {
             StyleCustomProperties.ReresolveInline(element);
-            var styled = MotionSlotContext.ReadLanded(element, fromClasses, toClasses, Context, resting());
+            var own = resting();
+            var styled = MotionSlotContext.ReadLanded(element, fromClasses, toClasses, Context, own);
             (styled.ForExit, styled.RestingSkew) = (slots.ForExit, slots.RestingSkew);
-            return Plan(element, fromClasses, toClasses, styled, paint);
+            return Plan(element, fromClasses, toClasses, styled, paint, fromClasses.Concat(own).ToArray());
         }
 
         // Reads the element's own classes as a waiting play is planned: those it has by then, or those it has now where

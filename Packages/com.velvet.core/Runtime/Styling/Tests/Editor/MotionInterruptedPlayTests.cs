@@ -396,7 +396,7 @@ namespace Velvet.Tests
             TransitionType type)
         {
             // Arrange
-            s_poses = Poses("opacity-0", "opacity-100", "opacity-0 invisible", Exit(type));
+            s_poses = Poses("opacity-0", "opacity-100 invisible", "opacity-0", Exit(type));
             Mount(Toggler);
             ForcePanelUpdate(Panel);
             Frame(2000);
@@ -408,7 +408,7 @@ namespace Velvet.Tests
             PassSlot(100);
 
             // Assert
-            Assert.That(element.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
+            Assert.That(element.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
         }
 
         // Of the exit's blur the element's filter list shows, 0 with none.
@@ -2750,8 +2750,8 @@ namespace Velvet.Tests
             var type = mover == Mover.RepeatingTween ? TransitionType.Tween : Enum.Parse<TransitionType>(mover.ToString());
             return new StyleTransitionConfig
             {
-                Type = type, DurationSec = 1f, Easing = EasingMode.Linear, BezierX2 = 1f, BezierY2 = 1f,
-                Repeat = mover == Mover.RepeatingTween ? 1f : 0f, PropertyOverrides = overrides.Length > 0 ? overrides : null,
+                Type = type, DurationSec = 1f, DelaySec = 0.5f, Bounce = 0f, Easing = EasingMode.Linear, BezierX1 = 0f,
+                BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f, Repeat = mover == Mover.RepeatingTween ? 1f : 0f, PropertyOverrides = overrides.Length > 0 ? overrides : null,
             };
         }
 

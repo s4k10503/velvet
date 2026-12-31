@@ -16,15 +16,19 @@ namespace Velvet
             => property is ArbitraryProperty.Display or ArbitraryProperty.Visibility;
 
         // drives: whether a play of the element keeps the property already, whose inline value is no one else's then.
+        // startsAs: the classes the play starts from, null for what the element shows.
         internal static void Plan(VisualElement element, string[] toClasses, Func<ArbitraryProperty, bool> drives,
-            ref MotionSpringClassParser.SpringPlan plan)
+            ref MotionSpringClassParser.SpringPlan plan, string[]? startsAs = null)
         {
             Add(ArbitraryProperty.Display, ref plan);
             Add(ArbitraryProperty.Visibility, ref plan);
 
+            bool StartsShown(ArbitraryProperty property)
+                => startsAs == null ? Shows(element, property) : !Hides(element, startsAs, property);
+
             void Add(ArbitraryProperty property, ref MotionSpringClassParser.SpringPlan to)
             {
-                if (Hides(element, toClasses, property) && Shows(element, property)
+                if (Hides(element, toClasses, property) && StartsShown(property)
                     && (IsFree(element, property) || drives(property)))
                 {
                     (to.Lengths ??= new List<MotionSpringClassParser.LengthChannelPlan>())
