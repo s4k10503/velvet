@@ -77,6 +77,8 @@ namespace Velvet.Tests
             Assert.That(LogicalChildSlots.ToPhysical(container, 1), Is.EqualTo(2));
         }
 
+        // GREEN_ON_BASE(refactor): only the class the conversion is called on changed.
+        // Counting the invisible child as a slot reddens it.
         [Test]
         public void Given_AnInvisibleChildBetweenTwoRendered_When_ConvertingItsPhysicalIndex_Then_ItReportsTheSlotItPrecedes()
         {
