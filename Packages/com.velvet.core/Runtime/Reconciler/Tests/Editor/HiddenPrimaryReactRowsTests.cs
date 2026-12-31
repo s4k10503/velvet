@@ -190,8 +190,7 @@ namespace Velvet.Tests
             Assert.That(string.Join("\n", actual.Except(expected)), Is.Empty);
         }
 
-        private const string WithoutActions = @"TOTAL total=19930 passed=19922 failed=8 inconclusive=0 skipped=0
-i|a=p>!p|_,_/_/_>->_,_/p/_>=>=>=>=>=>=
+        private const string WithoutActions = @"i|a=p>!p|_,_/_/_>->_,_/p/_>=>=>=>=>=>=
 n|a=p Tb=ready1>v=ready2>a=none|_,_/_/_>->=>ready2,ready2/_/ready1>=>=>=>=>=>=
 m|v=heavy>Ta=none|->=>=>_,_/p/_>=>=>=>=>=
 h|a=p Tb=q>Tv=ready3>a=none Tb=q2|_,_/_/_>->=>=>=>=>=>=>ready3,ready3/_/q2>=

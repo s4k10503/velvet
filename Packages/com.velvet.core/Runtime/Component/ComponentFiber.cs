@@ -925,10 +925,12 @@ namespace Velvet
             if (Lanes != null && FiberWorkLoop.IsRenderingTransitionLane) Lanes.TransitionIsAnUpdate = false;
             // The render skips the state updates queued here beyond its lane, and a transition's write and the clear of
             // its flag are among them, so the enrolments are kept for the render that applies them.
-            if (!HoldsSkippedStateUpdate() && !HoldsASkippedClear())
-            {
-                DischargeTransitionEnrolments();
-            }
+            if (HoldsSkippedStateUpdate() || HoldsASkippedClear()) return;
+            DischargeTransitionEnrolments();
+            // The render that follows shows what the settle leaves (RequestRenderForSettledTransition).
+            if (Lanes == null) return;
+            Lanes.LanesRequestedSinceReset.Remove(FiberUpdatePriority.Urgent);
+            Lanes.LanesRequestedSinceReset.Remove(FiberUpdatePriority.Normal);
         }
 
         private bool HoldsASkippedClear()

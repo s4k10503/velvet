@@ -234,13 +234,11 @@ namespace Velvet
             return true;
         }
 
-        // One given up at a read of its own waits for that read rather than for a render.
         internal static bool HasATransitionToRender(ComponentFiber fiber)
             => fiber is { IsDirty: true, Lanes: { TransitionIsAnUpdate: true } lanes }
                 && lanes.Queue.Contains(FiberUpdatePriority.Transition)
                 && !(TransitionsWaitForActions && lanes.TransitionHoldsOnlyUpdates)
-                && SuspenseHiding(fiber) == null
-                && fiber.Reconciler?.Context.HeldUpdates.Holds(fiber, FiberUpdatePriority.Transition) != true;
+                && SuspenseHiding(fiber) == null;
 
         // The reads no render of the transitions took up.
         internal static void RetryTheReadsBehind(FiberBatchScheduler scheduler)
