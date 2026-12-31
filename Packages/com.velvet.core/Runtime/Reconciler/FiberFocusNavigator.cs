@@ -524,10 +524,10 @@ namespace Velvet
         }
 
         private static VisualElement? LastFocusableMember(VisualElement scope, FocusScopeBinding binding)
-            => binding.LastFocusedMember is { panel: not null, canGrabFocus: true } last && ScopeContains(scope, last)
-                && !SuspenseHiddenElements.IsAtOrUnderHidden(last)
-                ? last
-                : null;
+        {
+            if (binding.LastFocusedMember is not { panel: not null, canGrabFocus: true } last) return null;
+            return ScopeContains(scope, last) && !SuspenseHiddenElements.IsAtOrUnderHidden(last) ? last : null;
+        }
 
         // The chained-host boundary exit. With requireRingEdge, escapes only when the engine's own move
         // would wrap around the host ring's edge (the normal Tab-past-the-end case); without it, escapes
