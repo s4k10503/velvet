@@ -181,7 +181,7 @@ namespace Velvet
         {
             var cleaner = new FiberElementCleaner(_ctx);
             var patcher = new FiberNodePatcher(_ctx);
-            _ctx.Motions = new ActivityMotions(_ctx, patcher);
+            _ctx.Motions ??= new ActivityMotions(_ctx, patcher);
             var factory = new FiberNodeFactory(_ctx, patcher, cleaner);
             var patchWalk = new NodePatchWalk(_ctx, patcher);
             var childReconciler = new ChildReconciler(_ctx, patcher, patchWalk, factory, cleaner) { Parked = MarkOwnerParked };
