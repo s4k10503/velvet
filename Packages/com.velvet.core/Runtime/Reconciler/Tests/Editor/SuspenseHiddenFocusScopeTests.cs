@@ -203,10 +203,14 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AContainedScopeRevealedAfterItsHideTookTheFocus_When_FocusLandsOutsideBeforeTheNextStylePass_Then_ItsMemberTakesItBack()
+        public void Given_AContainedScopeWhoseMemberASuspenseItselfHid_When_FocusLandsOutsideAheadOfTheStylePassBehindTheReveal_Then_TheMemberTakesItBack()
         {
             // Arrange
-            Mount(() => new VNode[] { V.Button(name: "outside"), Suspending(Contained(false, "member")) });
+            Mount(() => new VNode[]
+            {
+                V.Button(name: "outside"),
+                Scope(false, contain: true, children: new VNode[] { Suspending(V.Button(key: "member", name: "member")) }),
+            });
             Focus("member");
             SuspendUntilTheBlur();
             RevealWithoutATick();

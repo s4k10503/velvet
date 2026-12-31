@@ -889,7 +889,7 @@ namespace Velvet
                 {
                     return false;
                 }
-                // Ahead of the panel's next style pass the revealed members cannot take focus yet.
+                // Ahead of the panel's next style pass, a revealed member that is itself what was hidden cannot take focus.
                 FiberLayoutReflow.TryLayOut(containRoot);
             }
             // Portal content in another panel than the scope's: handed back on the scope's tick, as OnFocusOut
