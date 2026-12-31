@@ -3,8 +3,7 @@ using System;
 
 namespace Velvet
 {
-    // What the host made for one node. The core compares and keeps one, and leaves what is inside to the host.
-    // Default is none.
+    // The core compares and keeps one, and leaves what is inside to the host. Default is none.
     internal readonly struct HostInstance : IEquatable<HostInstance>
     {
         internal HostInstance(object? value) => Value = value;
