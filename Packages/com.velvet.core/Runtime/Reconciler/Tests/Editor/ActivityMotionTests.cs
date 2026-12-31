@@ -59,7 +59,7 @@ namespace Velvet.Tests
         private void Mount(bool hidden, Func<string, VNode?> content)
         {
             s_content = content;
-            _mounted = V.Mount(Root, V.Component(Host, hidden, key: "host"), new MountOptions { MotionClock = _clock });
+            _mounted = V.Mount(Root, V.Component(Host, hidden, key: "host"), new MountOptions { MotionClock = _clock ?? MotionClock.Realtime });
             Settle();
         }
 
