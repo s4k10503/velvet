@@ -3570,6 +3570,355 @@ namespace Velvet.Tests
             return PartWay(Second.resolvedStyle.opacity);
         }
 
+        [Test]
+        public void Given_AnExitWaitingInPlaceOfAnEnter_When_TheChildIsReAdded_Then_ItWaitsTheAnimatePosesDelayAtTheValueShown(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType animate,
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType exit)
+        {
+            // Arrange
+            s_poses = Poses("opacity-0", "", "opacity-0", Exit(exit));
+            s_poses["visible"] = new MotionVariant("opacity-100", Exit(animate, delaySec: 0.5f));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            PassSlot(500);
+            Frame(500);
+            var reached = Second.resolvedStyle.opacity;
+            Remove();
+            Frame(200);
+
+            // Act
+            ReAdd();
+            Frame(300);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(PartWay(reached)).Within(0.02f));
+        }
+
+        private static VNode[] s_household;
+
+        // Family's, its second child given poses of its own, and the two the same nodes in every render.
+        [Component(Compiler = false)]
+        private static VNode Household()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            var labels = new Dictionary<string, MotionVariant> { ["visible"] = "", ["gone"] = "" };
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(children: shown
+                    ? new VNode[]
+                    {
+                        V.Motion(key: "family", variants: labels, animate: "visible", exit: "gone",
+                            transition: new StyleTransitionConfig { DurationSec = 1f, Easing = EasingMode.Linear, StaggerChildrenSec = 0.4f },
+                            children: s_household),
+                    }
+                    : Array.Empty<VNode>()),
+            });
+        }
+
+        private static VNode[] HouseholdLeavingIn(float secondSec)
+        {
+            VNode Leaving(string name, float durationSec) => V.Motion(name: name, transition: s_linearSecond,
+                variants: new Dictionary<string, MotionVariant>
+                {
+                    ["visible"] = "opacity-100",
+                    ["gone"] = new MotionVariant("opacity-0",
+                        new StyleTransitionConfig { DurationSec = durationSec, Easing = EasingMode.Linear }),
+                });
+            return new[] { Leaving("a", 2f), Leaving("b", secondSec) };
+        }
+
+        [TestCase(1f, 0.4f)]
+        [TestCase(0.1f, 0f)]
+        public void Given_AMemoizedChildOfAFamilyLeaving_When_ItIsReAdded_Then_ItWaitsItsSlotWhereItsExitHadIt(
+            float secondSec, float left)
+        {
+            // Arrange
+            s_household = HouseholdLeavingIn(secondSec);
+            MountAtRest(Household);
+            Remove();
+            Frame(500);
+            Frame(500);
+            var reached = Second.resolvedStyle.opacity;
+
+            // Act
+            ReAdd();
+            Frame(300);
+
+            // Assert — NaN where the exit had not brought it there.
+            Assert.That(Second.resolvedStyle.opacity,
+                Is.EqualTo(Math.Abs(reached - left) < 0.1f ? reached : float.NaN).Within(0.02f));
+        }
+
+        [Test]
+        public void Given_AChildWhoseOwnExitHasEndedUnderALongerOne_When_TheFamilyIsReAdded_Then_ItComesBackFromItsExitPose()
+        {
+            // Arrange
+            s_household = HouseholdLeavingIn(0.1f);
+            MountAtRest(Household);
+            Remove();
+            Frame(500);
+            Frame(500);
+            var reached = Second.resolvedStyle.opacity;
+            s_household = HouseholdLeavingIn(0.1f);
+
+            // Act
+            ReAdd();
+            Frame(400);
+            Frame(500);
+
+            // Assert — NaN where the exit had not ended.
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(reached == 0f ? 0.5f : float.NaN).Within(0.05f));
+        }
+
+        // How the Motion of a re-added key is the node the render before it left.
+        public enum Kept
+        {
+            ByTheCompiler,
+            ByUseMemo,
+            ByUseMemoInsideADiv,
+            ByAMemoizedComponent,
+        }
+
+        private static readonly StyleTransitionConfig s_twoSeconds = new() { DurationSec = 2f, Easing = EasingMode.Linear };
+
+        private static readonly Dictionary<string, MotionVariant> s_keptPoses = new()
+        {
+            ["visible"] = new MotionVariant("opacity-100", s_twoSeconds), ["gone"] = new MotionVariant("opacity-0", s_linearSecond),
+        };
+
+        private static readonly Action s_countEntered = () => s_entered++;
+
+        private static VNode KeptMotion()
+            => V.Motion(key: "b", name: "b", variants: s_keptPoses, animate: "visible", exit: "gone", transition: s_linearSecond,
+                onEnterComplete: s_countEntered);
+
+        [Component(Compiler = false)]
+        private static VNode UsingMemo()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            var child = Hooks.UseMemo(KeptMotion, Array.Empty<object>());
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(children: shown ? new[] { child } : Array.Empty<VNode>()),
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode UsingMemoInsideADiv()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            var child = Hooks.UseMemo(KeptMotion, Array.Empty<object>());
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(children: shown ? new VNode[] { V.Div(key: "row", children: new[] { child }) } : Array.Empty<VNode>()),
+            });
+        }
+
+        [Component(Compiler = false, Memoize = true)]
+        private static VNode Card() => KeptMotion();
+
+        [Component]
+        private static VNode CompiledCard()
+            => V.Div(children: new VNode[]
+            {
+                V.Motion(name: "b", variants: s_keptPoses, animate: "visible", exit: "gone", transition: s_linearSecond,
+                    onEnterComplete: s_countEntered),
+            });
+
+        [Component(Compiler = false)]
+        private static VNode HoldingACard() => Holding(Card);
+
+        [Component(Compiler = false)]
+        private static VNode HoldingACompiledCard() => Holding(CompiledCard);
+
+        private static VNode Holding(Func<VNode> card)
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(children: shown ? new VNode[] { V.Component(card, key: "card") } : Array.Empty<VNode>()),
+            });
+        }
+
+        // b half way through its exit of a second.
+        private float KeptHalfExited(Kept kept)
+        {
+            MountAtRest(kept switch
+            {
+                Kept.ByTheCompiler => HoldingACompiledCard,
+                Kept.ByUseMemo => UsingMemo,
+                Kept.ByUseMemoInsideADiv => UsingMemoInsideADiv,
+                Kept.ByAMemoizedComponent => HoldingACard,
+                _ => throw new ArgumentOutOfRangeException(nameof(kept)),
+            });
+            Remove();
+            Frame(500);
+            return PartWay(Second.resolvedStyle.opacity);
+        }
+
+        [Test]
+        public void Given_AnExitHalfWay_When_ItsKeyIsReAddedAsTheSameNode_Then_ItGoesBackInItsAnimatePosesOwnTime([Values] Kept kept)
+        {
+            // Arrange
+            var reached = KeptHalfExited(kept);
+
+            // Act
+            ReAdd();
+            Frame(500);
+
+            // Assert — NaN where the exit was not part way.
+            Assert.That((Second.resolvedStyle.opacity - reached) / (1f - reached), Is.EqualTo(0.25f).Within(0.03f));
+        }
+
+        [Test]
+        public void Given_AnExitHalfWay_When_ItsKeyIsReAddedAsTheSameNode_Then_ItsEnterCompletesOnceItIsBack([Values] Kept kept)
+        {
+            // Arrange
+            var reached = KeptHalfExited(kept);
+            s_entered = 0;
+
+            // Act
+            ReAdd();
+            Frame(100);
+            var underWay = s_entered;
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(float.IsNaN(reached) ? "not part way" : underWay + " then " + s_entered, Is.EqualTo("0 then 1"));
+        }
+
+        // A key whose own exit is over in a tenth of a second and its child's in two.
+        [Component(Compiler = false)]
+        private static VNode LeavingAheadOfItsChild()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(children: shown
+                    ? new VNode[]
+                    {
+                        V.Motion(key: "b", name: "b", variants: s_poses, animate: "visible", exit: "gone", transition: s_transition,
+                            onEnterComplete: s_countEntered, children: s_household),
+                    }
+                    : Array.Empty<VNode>()),
+            });
+        }
+
+        private float LeftAheadOfItsChild(TransitionType type)
+        {
+            s_transition = s_linearSecond;
+            s_household = new VNode[]
+            {
+                V.Motion(name: "child", transition: s_linearSecond, variants: new Dictionary<string, MotionVariant>
+                {
+                    ["visible"] = "w-20", ["gone"] = new MotionVariant("w-10", s_twoSeconds),
+                }),
+            };
+            s_poses = new Dictionary<string, MotionVariant>
+            {
+                ["visible"] = new MotionVariant("opacity-100", Exit(type)),
+                ["gone"] = new MotionVariant("opacity-0", new StyleTransitionConfig { DurationSec = 0.1f, Easing = EasingMode.Linear }),
+            };
+            MountAtRest(LeavingAheadOfItsChild);
+            Remove();
+            Frame(500);
+            Frame(500);
+            return Second.resolvedStyle.opacity;
+        }
+
+        [Test]
+        public void Given_AKeyWhoseOwnExitHasEndedUnderItsChilds_When_ItIsReAdded_Then_ItComesBackFromItsExitPose(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            var reached = LeftAheadOfItsChild(type);
+
+            // Act
+            ReAdd();
+            Frame(500);
+
+            // Assert — NaN where the exit had not ended.
+            Assert.That(Second.resolvedStyle.opacity, Is.EqualTo(reached == 0f ? 0.5f : float.NaN).Within(0.05f));
+        }
+
+        // b's enter from hidden, with a callback.
+        [Component(Compiler = false)]
+        private static VNode ReportingItsEnter()
+        {
+            var (shown, setShown) = Hooks.UseState(true);
+            s_setShown = setShown;
+            return V.Div(children: new VNode[]
+            {
+                V.AnimatePresence(children: shown
+                    ? new VNode[]
+                    {
+                        V.Motion(key: "b", name: "b", variants: s_poses, initial: "hidden", animate: "visible", exit: "gone",
+                            transition: s_transition, onEnterComplete: s_countEntered),
+                    }
+                    : Array.Empty<VNode>()),
+            });
+        }
+
+        // b in the delay of an exit that took the place of its enter of 2 s, part way.
+        private float WaitingToLeaveMidEnter(TransitionType animate, TransitionType exit)
+        {
+            s_poses = Poses("opacity-0", "", "opacity-0", Exit(exit, delaySec: 0.5f));
+            s_poses["visible"] = new MotionVariant("opacity-100", new StyleTransitionConfig
+            {
+                Type = animate, DurationSec = 2f, Easing = EasingMode.Linear, BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
+            });
+            Mount(ReportingItsEnter);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(800);
+            Remove();
+            Frame(200);
+            return PartWay(Second.resolvedStyle.opacity);
+        }
+
+        [Test]
+        public void Given_AnExitWaitingInPlaceOfAnEnter_When_TheChildIsReAdded_Then_ItGoesOnInItsAnimatePosesOwnTime(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType animate,
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType exit)
+        {
+            // Arrange
+            var reached = WaitingToLeaveMidEnter(animate, exit);
+
+            // Act
+            ReAdd();
+            Frame(500);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That((Second.resolvedStyle.opacity - reached) / (1f - reached), Is.EqualTo(0.25f).Within(0.03f));
+        }
+
+        [Test]
+        public void Given_AnExitWaitingInPlaceOfAnEnter_When_TheChildIsReAdded_Then_ItsEnterCompletesOnceItIsThere(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType animate,
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType exit)
+        {
+            // Arrange
+            var reached = WaitingToLeaveMidEnter(animate, exit);
+            s_entered = 0;
+
+            // Act
+            ReAdd();
+            Frame(100);
+            var underWay = s_entered;
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(float.IsNaN(reached) ? "not part way" : underWay + " then " + s_entered, Is.EqualTo("0 then 1"));
+        }
+
         // As in motion.dev, where the animate pose plays again as the exit ends its hold on what it moved.
         [Test]
         public void Given_AnExitHalfWay_When_TheChildIsReAdded_Then_ItGoesBackInItsAnimatePosesOwnTime(

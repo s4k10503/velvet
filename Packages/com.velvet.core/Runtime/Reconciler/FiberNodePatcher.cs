@@ -524,7 +524,7 @@ namespace Velvet
             {
                 // The play-end report stays in the walk, since it reads what the children's patches reported
                 // during theirs; the second half's writes are recorded behind the children's ops.
-                ReportMotionPlayEnd(patch, newNode);
+                ReportMotionPlayEnd(patch.Self, patch.Motion, newNode);
                 _appliers.ApplyClipWrapperOnPatch(motion, patch.Motion.AppliedNew);
                 ReconcileLayoutIdCorrection(motion, newNode, patch.Motion.AppliedNew);
                 var occupant = OuterOfPatched(patch.Slot, patch.Element, motion);
@@ -977,7 +977,8 @@ namespace Velvet
             // re-render that keeps the same label must not re-trigger the stagger.
             var previousChildLabel = _ctx.MotionChildLabel.TryGetValue(element, out var prevChildLabel) ? prevChildLabel : null;
             var childLabelChanged = childLabel != previousChildLabel;
-            var returnsFrom = ReturnsFrom(element, oldVariantClasses, newVariantClasses);
+            var returnsFrom = _ctx.PresenceReturns == null ? null
+                : ReturnsFrom(element, newNode, oldVariantClasses, newVariantClasses);
             // Only touch the map when the label actually changed: an unchanged null already has no entry (the
             // else branch below already removed it last time), and an unchanged non-null value is already
             // stored under this exact key — re-writing/re-removing it every render would just be a wasted
@@ -1022,15 +1023,72 @@ namespace Velvet
         }
 
         // The pose a Motion of a child re-added mid-exit shows, for its animate pose to play from: motion.dev plays the
-        // animate values again as the exit lets go of them. Null for a Motion that is not exiting, and for one whose exit
-        // has yet to leave the pose it returns to.
-        private string[]? ReturnsFrom(VisualElement element, string[] oldVariantClasses, string[] newVariantClasses)
+        // animate values again as the exit lets go of them. Null for a Motion with no exit, and for one whose exit has yet
+        // to leave the pose it returns to and holds no other value.
+        private string[]? ReturnsFrom(VisualElement element, MotionNode node, string[] oldVariantClasses,
+            string[] newVariantClasses)
         {
-            if (_ctx.PresenceReturns == null) return null;
-            if (_ctx.StyleAnimationScheduler.PosesOf(element) is not { IsExit: true, ShowsFrom: false } exit) return null;
-            var left = Array.FindAll(oldVariantClasses, cls => Array.IndexOf(exit.From, cls) < 0
+            string[] from, to;
+            if (_ctx.StyleAnimationScheduler.PosesOf(element) is { IsExit: true } exit)
+            {
+                (from, to) = (exit.From, exit.To);
+                if (exit.ShowsFrom)
+                {
+                    if (!_ctx.StyleAnimationScheduler.ExitHoldsAnUnfinishedPlay(element)) return null;
+                    // The exit has set none of these yet.
+                    to = Array.FindAll(to, cls => !MotionAtOnce.Lands(element, cls));
+                }
+            }
+            else if (CompletedExitOf(element, node) is { } completed)
+            {
+                (from, to) = (completed.ExitFromClasses, completed.ExitToClasses);
+            }
+            else
+            {
+                return null;
+            }
+            var left = Array.FindAll(oldVariantClasses, cls => Array.IndexOf(from, cls) < 0
                 && Array.IndexOf(newVariantClasses, cls) < 0);
-            return Concat(left, exit.To);
+            return Concat(left, to);
+        }
+
+        // The variant exit element has finished while the child it is of waits for another.
+        private StyleTransitionConfig? CompletedExitOf(VisualElement element, MotionNode node)
+            => _ctx.PresenceDescendantExitWaits.TryGetValue(element, out var wait) ? wait.CompletedExitOf(element)
+                : ReferenceEquals(node, _ctx.PresenceAnchorMotion) && _ctx.EnclosingPresenceChild is { } child
+                    && child.State.ExitWaits.TryGetValue(child.Key, out var own) ? own.CompletedAnchorExit
+                : null;
+
+        // The patch of a Motion of the re-added child that its emission left as it was, a memoized one's: its return, if
+        // any, and the frame its children claim their slots from.
+        internal MotionSelfPatch PlanUnpatchedReturn(VisualElement element, MotionNode node, MotionOrchestrationFrame? ambient,
+            OrchestrationStart claimed, MotionPlayback? playback)
+        {
+            using var themeScope = StyleThemeTokens.Use(_ctx, element);
+            var resting = RestingClassSet(element, node.ClassNames);
+            var childLabel = _ctx.MotionChildLabel.GetValueOrDefault(element);
+            MotionVariantResolver.ResolveAppliedAt(node, childLabel ?? node.Initial, out _, out var transition);
+            var from = ReturnsFrom(element, node, resting.VariantClasses, resting.VariantClasses);
+            return WithSlot(new MotionSelfPatch
+            {
+                AppliedNew = resting.Merged, OldVariantClasses = resting.VariantClasses, NewVariantClasses = resting.VariantClasses,
+                Playback = playback, ChildLabel = childLabel,
+                ReturnsFrom = from, ReturnTransition = transition ?? StyleTransitionConfig.None,
+                Returns = _ctx.PresenceReturns,
+            }, element, node, ambient, claimed);
+        }
+
+        // motion in the slot it has among its siblings, with the frame its own children claim theirs from.
+        internal MotionSelfPatch WithSlot(MotionSelfPatch motion, VisualElement element, MotionNode node,
+            MotionOrchestrationFrame? ambient, OrchestrationStart claimed)
+        {
+            (motion.Ambient, motion.ExtraDelay) = (ambient, claimed);
+            motion.ChildOrchestration = motion.ChildLabel == null ? null
+                : ResolveChildOrchestration(node, motion.ReturnTransition, ReplaysLabel(node, motion.ReturnsFrom, ambient),
+                    ambient, claimed, motion.ReturnsFrom ?? motion.OldVariantClasses, motion.NewVariantClasses, element,
+                    _ctx.StyleAnimationScheduler);
+            if (motion.ReturnsFrom == null) motion.ReturnTransition = null;
+            return motion;
         }
 
         // Whether a Motion of a child re-added mid-exit starts its children again, as motion.dev plays the whole animate
@@ -1072,16 +1130,15 @@ namespace Velvet
         // An AfterChildren Motion starts its swap when the plays below it have ended, which the children's
         // patches have reported by now. The report reads those walk-time reports, so it runs in the walk even
         // where the second half's writes are recorded; it returns the delay the recorded play starts with.
-        private OrchestrationStart ReportMotionPlayEnd(in SelfPatch patch, MotionNode newNode)
+        internal OrchestrationStart ReportMotionPlayEnd(VisualElement element, in MotionSelfPatch motion, MotionNode newNode)
         {
-            var motion = patch.Motion;
             var start = MotionOrchestrationWait.PlayStart(motion.ChildOrchestration, motion.ExtraDelay);
-            ReportPlayEnd(patch.Self, newNode, motion.Ambient, motion.ChildOrchestration,
+            ReportPlayEnd(element, newNode, motion.Ambient, motion.ChildOrchestration,
                 motion.PlayedTransition ?? motion.ReturnTransition, start.Sec,
                 motion.ReturnsFrom ?? motion.OldVariantClasses, motion.NewVariantClasses);
             if (motion.ReturnsFrom != null)
             {
-                motion.Returns!.Add(patch.Self,
+                motion.Returns!.Add(element,
                     new ReturnPlay { Motion = motion, BaseClasses = newNode.ClassNames, Start = start });
             }
             return start;
@@ -1090,7 +1147,7 @@ namespace Velvet
         private void PatchMotionPost(in SelfPatch patch, MotionNode oldNode, MotionNode newNode)
         {
             PatchBaseElementPost(patch.Self, oldNode, newNode);
-            var start = ReportMotionPlayEnd(patch, newNode);
+            var start = ReportMotionPlayEnd(patch.Self, patch.Motion, newNode);
             PatchMotionPostWrites(patch, oldNode, newNode, start, wrapperPlaced: false);
         }
 

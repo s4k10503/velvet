@@ -1348,6 +1348,11 @@ namespace Velvet
                 ? (pending.FromClasses!, pending.ToClasses!, pending.ShowsFromClasses, _pendingExits.ContainsKey(element))
                 : null;
 
+        // Whether element's exit holds, until it starts, a value of the unfinished play it took the place of.
+        internal bool ExitHoldsAnUnfinishedPlay(VisualElement element)
+            => _pendingExits.GetValueOrDefault(element) is { } exit
+                && (exit.Hold != null || exit.HeldValues != null || exit.StartsPartWay);
+
         private PendingAnimation? InPlay(VisualElement element)
             => (_pendingExits.GetValueOrDefault(element) ?? _pendingEnters.GetValueOrDefault(element) ?? _held.GetValueOrDefault(element))
                 is { FromClasses: not null, ToClasses: not null } pending ? pending : null;

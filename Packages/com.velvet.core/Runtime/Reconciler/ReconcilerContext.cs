@@ -4013,8 +4013,22 @@ namespace Velvet
 
             internal DescendantStatus StatusOf(int index) => _statuses[index];
 
+            // The variant exit the child's anchor plays, null where it plays none.
+            internal StyleTransitionConfig? AnchorExit { private get; init; }
+
+            internal StyleTransitionConfig? CompletedAnchorExit { get; private set; }
+
+            // The variant exit of a descendant that has completed.
+            internal StyleTransitionConfig? CompletedExitOf(VisualElement element)
+            {
+                var index = IndexOf(element);
+                return _statuses[index] == DescendantStatus.Completed && Descendants[index].RestoresResting
+                    ? Descendants[index].Config : null;
+            }
+
             internal void CompleteAnchor()
             {
+                CompletedAnchorExit = AnchorExit;
                 if (Settles() && TrySettle()) _onSettled();
             }
 
