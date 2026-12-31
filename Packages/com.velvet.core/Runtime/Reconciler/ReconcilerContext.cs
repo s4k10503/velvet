@@ -1994,18 +1994,7 @@ namespace Velvet
         // fired.
         public List<NavigatorPendingAttach> NavigatorPendingAttachHooks { get; } = new();
 
-        // Drag-and-drop registries (V.DndContext / V.Draggable / V.Droppable / V.DragOverlay), keyed by
-        // the carrying element. None are pure side-tables: the draggable binding owns a registered
-        // pointer-down armer, the overlay owns forced inline picking/position state, and all four are
-        // torn down explicitly by FiberElementCleaner and swept by Reconciler.Dispose.
-        public Dictionary<VisualElement, DndScopeBinding> DndScopeBindings { get; } = new();
-        public Dictionary<VisualElement, DndDraggableBinding> DraggableBindings { get; } = new();
-        public Dictionary<VisualElement, DndDroppableBinding> DroppableBindings { get; } = new();
-        // Next DndDroppableBinding.Order; only ever increases.
-        public long NextDroppableOrder;
-        public Dictionary<VisualElement, DndOverlayBinding> DragOverlayBindings { get; } = new();
-        // Elements carrying FiberElementProps.NoDrag. A side-table only: nothing is written to the element.
-        public HashSet<VisualElement> NoDragElements { get; } = new();
+        internal UIToolkitHostContext Host { get; } = new();
 
         // The one live drag session (pending or active) for this tree, owned by DndActiveDrag itself:
         // null = idle. See DndActiveDrag for the state machine.
