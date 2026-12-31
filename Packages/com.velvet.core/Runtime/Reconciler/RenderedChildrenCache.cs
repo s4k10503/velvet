@@ -6,7 +6,7 @@ namespace Velvet
     // The children of containers, each container read once while the cache is held, so a pass resolving many slots or
     // positions in one container reads it once rather than once per question. The slot-th entry of a container's list
     // is the child LogicalChildSlots.TryGetPhysical finds at that slot, and a child's index and slot are what
-    // VisualElement.IndexOf and LogicalChildSlots.ToLogical give for it. Every answer is the container as the cache
+    // VisualElement.IndexOf and ChildListWrites.ToLogical give for it. Every answer is the container as the cache
     // first read it: a change made to its children while the cache is held, by a callback the pass runs, is not seen.
     internal sealed class RenderedChildrenCache
     {
@@ -53,7 +53,7 @@ namespace Velvet
             return _positionOf.TryGetValue((container, child), out var position) ? position.Index : -1;
         }
 
-        // LogicalChildSlots.ToLogical(container, container.IndexOf(child)): 0 where container does not list the child.
+        // ChildListWrites.ToLogical(container, container.IndexOf(child)): 0 where container does not list the child.
         internal int SlotIn(VisualElement container, VisualElement child)
         {
             Of(container);

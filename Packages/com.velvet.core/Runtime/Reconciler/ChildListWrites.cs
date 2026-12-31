@@ -343,13 +343,16 @@ namespace Velvet
             Fill(rows, container);
         }
 
-        // What LogicalChildSlots.Count and ToLogical answer, from the model of the container's content element, which is
-        // built here when the container has children and no model.
+        // What LogicalChildSlots.Count answers, from the model of the container's content element, which is built here when
+        // the container has children and no model.
         internal static int RenderedCount(VisualElement container)
             => SyncedIfAny(AsPlaced(container) ?? ContentOf(container), -1)?.RenderedCount ?? 0;
 
+        // The slot a physical index of the content element is at, which is how many rendered children stand ahead of it. For
+        // an invisible child it is the slot it sits in front of.
         internal static int ToLogical(VisualElement container, int physical)
         {
+            if (physical <= 0) return 0;
             if (AsPlaced(container) is { } portal) return RowsAhead(portal, physical);
             var content = ContentOf(container);
             var count = CountOf(content);

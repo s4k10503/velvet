@@ -355,7 +355,7 @@ namespace Velvet
             }
         }
 
-        // LogicalChildSlots.ToLogical, over the model.
+        // ChildListWrites.ToLogical, over the model.
         internal int ToLogical(int physical)
         {
             // MUTANT_SURVIVES(equivalent, boundary): at physical 0 the limit below is 0, so the loop never runs.

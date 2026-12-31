@@ -143,6 +143,7 @@ namespace Velvet
             {
                 if (rows.KindAt(i) is not (RowKind.Rendered or RowKind.Portal)) continue;
                 var ahead = rows.ElementAt(i);
+                if (ahead is PortalPlaceholder) continue;
                 if (!pass.Placed.Contains(ahead) || ReferenceEquals(ChildListWrites.ContainerOf(ahead), container)
                     || !IsBehind(pass, ahead, row)) break;
                 index = i;
