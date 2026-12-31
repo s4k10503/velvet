@@ -639,7 +639,6 @@ namespace Velvet
         // No retry is requested while a wave renders, so the next walk to reach one of them tries its children again.
         private static void AskTheSuspensesHiding(ComponentFiber fiber, ReconcilerContext context)
         {
-            if (!fiber.HasCommitted) return;
             for (var boundary = SuspenseHiding(fiber); boundary != null; boundary = SuspenseHiding(boundary))
             {
                 boundary.SuspenseAskedAt = context.CountSuspenseWork();
