@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -89,7 +88,7 @@ namespace Velvet
     // the element the memo's output lands in is not part of it. Owner and PortalScope are members for the reason
     // ComponentRegistry's _inlineInstances key carries the same two.
     internal readonly record struct MemoPosition(
-        ComponentFiber? Owner, VisualElement? PortalScope, string? Key, long SlotPath);
+        ComponentFiber? Owner, HostInstance PortalScope, string? Key, long SlotPath);
 
     // Tree position of one inline-expanded ContextProviderNode, used to pair a new-side Provider with the
     // Provider that held the same position on the old side (whose value it must be compared against to decide
@@ -380,7 +379,7 @@ namespace Velvet
         // written in: the key stands in for its own index, and the levels above count as they do for an unkeyed
         // one.
         internal static MemoPosition MemoAt(
-            ComponentFiber? owner, VisualElement? portalScope, string? memoKey, WalkPosition position,
+            ComponentFiber? owner, HostInstance portalScope, string? memoKey, WalkPosition position,
             WalkPosition innerPosition)
             => memoKey != null
                 ? new MemoPosition(owner, portalScope, memoKey, position.SlotPath)

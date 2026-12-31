@@ -1092,7 +1092,7 @@ namespace Velvet.Tests
             var tree = new LogicalElementTree(new ReconcilerContext());
 
             // Act
-            var precedes = tree.Precedes(parent, child);
+            var precedes = tree.Precedes(parent.AsInstance(), child.AsInstance());
 
             // Assert
             Assert.That(precedes, Is.False);
@@ -1108,7 +1108,7 @@ namespace Velvet.Tests
             var tree = new LogicalElementTree(new ReconcilerContext());
 
             // Act
-            var precedes = tree.Precedes(child, parent);
+            var precedes = tree.Precedes(child.AsInstance(), parent.AsInstance());
 
             // Assert
             Assert.That(precedes, Is.True);

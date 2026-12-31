@@ -206,7 +206,7 @@ namespace Velvet
                 return ChildListWrites.ToLogical(container, ChildListWrites.PhysicalIndexOf(container, row));
             }
             // The rows that have left the staging for the target come ahead of the ones still in it.
-            var moved = staging.Rows.IndexOf(row);
+            var moved = staging.Rows.IndexOf(row.AsInstance());
             return moved >= 0 ? moved : staging.Rows.Count + ChildListWrites.PhysicalIndexOf(staging, row);
         }
     }

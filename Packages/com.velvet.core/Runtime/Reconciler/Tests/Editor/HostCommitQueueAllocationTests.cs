@@ -52,7 +52,7 @@ namespace Velvet.Tests.Performance
             var parent = ParentOf(2);
             var child = new VisualElement();
             Action takeOut = () => child.RemoveFromHierarchy();
-            Action insert = () => Host.Insert(parent, parent.childCount, child);
+            Action insert = () => Host.Insert(parent.AsInstance(), parent.childCount, child.AsInstance());
             takeOut();
             insert();
 
@@ -77,7 +77,7 @@ namespace Velvet.Tests.Performance
                 child = children[next++ % children.Count];
                 parent.Add(child);
             };
-            Action remove = () => Host.Remove(parent, child);
+            Action remove = () => Host.Remove(parent.AsInstance(), child.AsInstance());
             putBack();
             remove();
 
@@ -95,9 +95,9 @@ namespace Velvet.Tests.Performance
             var parent = ParentOf(4);
             var children = new List<VisualElement>();
             for (var i = 0; i < 4; i++) children.Add(parent[i]);
-            var newElements = new List<(VisualElement? element, bool isExisting)>
+            var newElements = new List<(HostInstance element, bool isExisting)>
             {
-                (children[3], true), (children[0], true), (children[1], true), (children[2], true),
+                (children[3].AsInstance(), true), (children[0].AsInstance(), true), (children[1].AsInstance(), true), (children[2].AsInstance(), true),
             };
             var anchors = new HashSet<int> { 1, 2, 3 };
             Action putInOrder = () =>
@@ -105,7 +105,7 @@ namespace Velvet.Tests.Performance
                 parent.Clear();
                 foreach (var child in children) parent.Add(child);
             };
-            Action reorder = () => Host.Reorder(parent, newElements, anchors, slotStart: 0);
+            Action reorder = () => Host.Reorder(parent.AsInstance(), newElements, anchors, slotStart: 0);
             putInOrder();
             reorder();
 
@@ -128,7 +128,7 @@ namespace Velvet.Tests.Performance
             var patcher = new FiberNodePatcher(_reconciler.Context);
             var pending = new PendingPatch(patcher, label, new TextNode { Text = "a" }, new TextNode { Text = "b" }, 0);
             // Cleaned since it was recorded, so the op's body is skipped and the case measures the queue alone.
-            _reconciler.Context.CleanedElements[label] = 1;
+            _reconciler.Context.CleanedElements[label.AsInstance()] = 1;
             ChildListWrites.BeginRecording(_reconciler.Context.Pass);
             var pass = _reconciler.Context.Pass;
             Action reset = () =>

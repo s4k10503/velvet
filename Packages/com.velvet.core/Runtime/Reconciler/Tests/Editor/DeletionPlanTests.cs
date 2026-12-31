@@ -42,8 +42,8 @@ namespace Velvet.Tests
         {
             var context = mounted.Root.Reconciler!.Context;
             row = container[0];
-            var deletion = DeletionCommit.Begin(context, new FiberElementCleaner(context), container, slotStart: 0, occupants: null);
-            deletion.AddRemovedRow(0, row, owner: null);
+            var deletion = DeletionCommit.Begin(context, new FiberElementCleaner(context), container.AsInstance(), slotStart: 0, occupants: null);
+            deletion.AddRemovedRow(0, row.AsInstance(), owner: null);
             return deletion;
         }
 
@@ -124,7 +124,7 @@ namespace Velvet.Tests
             {
                 var plan = deletion.BuildPlan(new List<ComponentFiber>(), new HashSet<ComponentFiber>(), oldLength: 1);
                 deletion.Execute();
-                mounted.Root.Reconciler!.Context.HostCommit.Remove(container, row, plan);
+                mounted.Root.Reconciler!.Context.HostCommit.Remove(container.AsInstance(), row.AsInstance(), plan);
             }
             finally
             {

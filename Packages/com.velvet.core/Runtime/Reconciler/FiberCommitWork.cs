@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -48,8 +47,8 @@ namespace Velvet
         // The mount point's rendered child count, in LOGICAL slots — the basis every stored slotStart
         // shares, so an invisible child appearing or disappearing anywhere in the list cancels out of a
         // before/after delta instead of being read as a rendered child arriving or leaving.
-        internal static int LogicalMountPointChildCount(VisualElement? mountPoint)
-            => mountPoint != null ? LogicalChildSlots.Count(mountPoint) : 0;
+        internal static int LogicalMountPointChildCount(HostInstance mountPoint)
+            => !mountPoint.IsNone ? LogicalChildSlots.Count(mountPoint.Element()) : 0;
 
         // Commits an inline-mount fiber's child-count change: its own count and the counts of the fibers
         // whose rows hold its rows, then the recorded starts the change moves — each fiber on the same
@@ -97,7 +96,7 @@ namespace Velvet
         }
 
         private static InlineTenancy? TenancyOf(ComponentFiber fiber)
-            => fiber.MountPoint == null ? null : fiber.Reconciler?.Context.ComponentRegistry.TenancyOf(fiber.MountPoint);
+            => fiber.MountPoint.IsNone ? null : fiber.Reconciler?.Context.ComponentRegistry.TenancyOf(fiber.MountPoint);
 
         // A MountPoint's child-count change across a span of work, less the rows a reconcile nested inside
         // the span already moved the recorded starts for. The span's before/after count includes what a
@@ -106,7 +105,7 @@ namespace Velvet
         // move twice.
         internal readonly struct RowCountWindow
         {
-            private readonly VisualElement? _mountPoint;
+            private readonly HostInstance _mountPoint;
             private readonly InlineTenancy? _tenancy;
             private readonly int _rowsBefore;
             private readonly int _shiftedBefore;
@@ -124,17 +123,17 @@ namespace Velvet
                    - ((_tenancy?.ShiftedRows ?? 0) - _shiftedBefore);
         }
 
-        private static bool IsTenantOf(ComponentFiber? fiber, VisualElement? mountPoint)
+        private static bool IsTenantOf(ComponentFiber? fiber, HostInstance mountPoint)
         {
             // MUTANT_SURVIVES(equivalent, clause removed): a non-inline fiber on a tenant's MountPoint is a root or wrapper.
             // Such a fiber never propagates, is in no tenancy, is never the holder HoldsRowsOf looks for, and
             // carries no Portal placeholder, so walking through it changes nothing any of those read.
-            return fiber != null && fiber.IsInlineMounted && ReferenceEquals(fiber.MountPoint, mountPoint);
+            return fiber != null && fiber.IsInlineMounted && fiber.MountPoint == mountPoint;
         }
 
         private static bool HoldsRowsOf(ComponentFiber outer, ComponentFiber inner)
         {
-            for (var holder = inner.Parent; IsTenantOf(holder, inner.MountPoint!); holder = holder!.Parent)
+            for (var holder = inner.Parent; IsTenantOf(holder, inner.MountPoint); holder = holder!.Parent)
             {
                 if (ReferenceEquals(holder, outer)) return true;
             }
@@ -259,12 +258,12 @@ namespace Velvet
             if (!fiber.IsInlineMounted)
             {
                 return reconciler.ReconcileCatching(
-                    fiber.MountPoint, oldTree, newTree, frameBudgetMs, 0, int.MaxValue, catchingBoundary);
+                    fiber.MountPoint.ElementOrNull(), oldTree, newTree, frameBudgetMs, 0, int.MaxValue, catchingBoundary);
             }
             var rows = new RowCountWindow(fiber);
             var slotLimit = NextInlineSiblingSlotStart(fiber);
             var caught = reconciler.ReconcileCatching(
-                fiber.MountPoint, oldTree, newTree, frameBudgetMs, fiber.MountSlotStart, slotLimit, catchingBoundary);
+                fiber.MountPoint.ElementOrNull(), oldTree, newTree, frameBudgetMs, fiber.MountSlotStart, slotLimit, catchingBoundary);
             reconciler.Context.HostCommit.CloseRows(fiber, rows);
             return caught;
         }
@@ -275,7 +274,7 @@ namespace Velvet
         internal readonly struct PortalScope : IDisposable
         {
             private readonly ReconcilerContext _context;
-            private readonly VisualElement? _enclosing;
+            private readonly HostInstance _enclosing;
             private readonly PlacementUnit? _around;
 
             internal PortalScope(ReconcilerContext context, ComponentFiber fiber)
@@ -316,13 +315,13 @@ namespace Velvet
         }
 
         // The Portal whose children the fiber's rows are among: the fiber's stamp, or the nearest one up its chain.
-        internal static VisualElement? EnclosingPortalOf(ComponentFiber? fiber)
+        internal static HostInstance EnclosingPortalOf(ComponentFiber? fiber)
         {
             for (var holder = fiber; holder != null; holder = holder.Parent)
             {
-                if (holder.OwningPortalPlaceholder != null) return holder.OwningPortalPlaceholder;
+                if (!holder.OwningPortalPlaceholder.IsNone) return holder.OwningPortalPlaceholder;
             }
-            return null;
+            return default;
         }
 
         // Parks the prior committed tree as the baseline a time-sliced reconcile that is still pending resumes
@@ -339,10 +338,10 @@ namespace Velvet
         // (RenderCommitAllocationTests).
         private static void ScheduleParkedPassResume(ComponentFiber fiber)
         {
-            if (fiber.MountPoint == null) return;
+            if (fiber.MountPoint.IsNone) return;
             fiber.Reconciler?.Context.BatchScheduler.NoteParkedPass(fiber);
             var host = HostSchedulers.For(fiber);
-            host.Schedule(fiber.MountHost!, () => host.Run(fiber.MountHost, fiber, FiberWorkLoop.ContinueReconcile));
+            host.Schedule(fiber.MountHost, () => host.Run(fiber.MountHost, fiber, FiberWorkLoop.ContinueReconcile));
         }
     }
 }

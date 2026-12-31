@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -18,7 +17,7 @@ namespace Velvet
         // Bounds the captures held beside the committed one, which _committed keeps whatever this evicts.
         private const int KeptCaptures = 4;
 
-        private static readonly ConditionalWeakTable<VisualElement, DetachedHost> s_ofPlaceholder = new();
+        private static readonly ConditionalWeakTable<object, DetachedHost> s_ofPlaceholder = new();
 
         // A capture names its render's output weakly, or the capture of the enclosing host it was taken under, so a
         // record holds neither its owner's output tree nor a Portal's children: a capture whose tree has been
@@ -48,19 +47,19 @@ namespace Velvet
 
         // What FiberContextSpine finds the container the detached children go into by: a Portal's or WorldSpace's
         // placeholder, or a list's row container.
-        internal VisualElement? Placeholder { get; private set; }
-        internal VisualElement? RowContainer { get; set; }
+        internal HostInstance Placeholder { get; private set; }
+        internal HostInstance RowContainer { get; set; }
 
         // FiberStack.Current where the walk reaches the node: the fiber the detached children parent under while it is
         // mounted.
         internal ComponentFiber? Owner { get; }
 
-        internal static DetachedHost OfPlaceholder(VisualElement placeholder, ComponentFiber? owner)
+        internal static DetachedHost OfPlaceholder(HostInstance placeholder, ComponentFiber? owner)
         {
-            if (!s_ofPlaceholder.TryGetValue(placeholder, out var host))
+            if (!s_ofPlaceholder.TryGetValue(placeholder.Value!, out var host))
             {
                 host = new DetachedHost(owner, takesTops: false) { Placeholder = placeholder };
-                s_ofPlaceholder.Add(placeholder, host);
+                s_ofPlaceholder.Add(placeholder.Value!, host);
             }
             return host;
         }

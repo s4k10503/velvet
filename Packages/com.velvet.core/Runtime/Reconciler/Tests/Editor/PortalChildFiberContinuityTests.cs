@@ -556,10 +556,10 @@ namespace Velvet.Tests
                 "_inlineFiberToKey", BindingFlags.NonPublic | BindingFlags.Instance);
             foreach (DictionaryEntry entry in (IDictionary)field!.GetValue(registry)!)
             {
-                if (!ReferenceEquals(((ComponentFiber)entry.Key).MountPoint, mountPoint)) continue;
+                if (((ComponentFiber)entry.Key).MountPoint != mountPoint.AsInstance()) continue;
                 var key = entry.Value!;
                 var type = key.GetType();
-                return (type.GetField("Item1")!.GetValue(key), type.GetField("Item2")!.GetValue(key),
+                return (type.GetField("Item1")!.GetValue(key), ((HostInstance)type.GetField("Item2")!.GetValue(key)!).Value,
                     type.GetField("Item4")!.GetValue(key), type.GetField("Item5")!.GetValue(key));
             }
             throw new InvalidOperationException("no inline fiber renders into " + mountPoint.name);
@@ -574,7 +574,7 @@ namespace Velvet.Tests
             FiberPortalRegistry.Register("continuity-target", target);
             _mounted = V.Mount(container, V.Component(HostNestedTwinHost, key: "host"));
             _mounted.FlushEffectsForTest();
-            var placeholder = _mounted.Root.Reconciler.Context.PortalState.Keys.Single();
+            var placeholder = _mounted.Root.Reconciler.Context.PortalState.Keys.Single().Value;
 
             // Act
             var inside = InlineKeyForOutputIn(_mounted, target.Q<VisualElement>("portal-wrap"));
@@ -595,7 +595,7 @@ namespace Velvet.Tests
             var registry = mounted.Root.Reconciler.Context.ComponentRegistry;
             var field = registry.GetType().GetField(
                 "_inlineFiberToKey", BindingFlags.NonPublic | BindingFlags.Instance);
-            return ((IDictionary)field!.GetValue(registry)!).Keys.Cast<ComponentFiber>().Select(fiber => fiber.MountPoint)
+            return ((IDictionary)field!.GetValue(registry)!).Keys.Cast<ComponentFiber>().Select(fiber => fiber.MountPoint.ElementOrNull())
                 .Single(point => !ReferenceEquals(point, container) && !ReferenceEquals(point, outside))!;
         }
 
@@ -626,7 +626,7 @@ namespace Velvet.Tests
             FiberPortalRegistry.Register("continuity-target", target);
             _mounted = V.Mount(container, V.Component(ProviderNestedTwinHost, key: "host"));
             _mounted.FlushEffectsForTest();
-            var placeholder = _mounted.Root.Reconciler.Context.PortalState.Keys.Single();
+            var placeholder = _mounted.Root.Reconciler.Context.PortalState.Keys.Single().Value;
 
             var inlineWrap = container.Q<VisualElement>("inline-wrap");
 

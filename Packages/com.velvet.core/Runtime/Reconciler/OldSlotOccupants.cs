@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -18,11 +17,11 @@ namespace Velvet
     // instance until the slice that finishes it, or a fresh pass or Dispose that discards it.
     internal sealed class OldSlotOccupants
     {
-        private readonly List<VisualElement?> _occupants = new();
-        private readonly List<VisualElement?> _resolved = new();
+        private readonly List<HostInstance> _occupants = new();
+        private readonly List<HostInstance> _resolved = new();
         // What the last Resolve or Defer was asked, for EnsureResolved and ResolveAgain, and whether the list has been
         // read for it.
-        private VisualElement? _parent;
+        private HostInstance _parent;
         private int _slotStart;
         private int _count;
         private int _slotLimit;
@@ -34,10 +33,10 @@ namespace Velvet
         internal long TurnPlace { get; private set; }
 
         // The element at the old leaf's slot: a wrapper, a z-layer placeholder or the element itself.
-        internal VisualElement? Occupant(int index) => Entry(_occupants, index, null);
+        internal HostInstance Occupant(int index) => Entry(_occupants, index, default);
 
         // The element a patch of the old leaf is handed (FiberNodePatcher.ResolveWrapped of the occupant).
-        internal VisualElement? Resolved(int index) => Entry(_resolved, index, null);
+        internal HostInstance Resolved(int index) => Entry(_resolved, index, default);
 
         private T Entry<T>(List<T> entries, int index, T none)
         {
@@ -45,13 +44,13 @@ namespace Velvet
             return (uint)index < (uint)entries.Count ? entries[index] : none;
         }
 
-        internal void Resolve(VisualElement parent, int slotStart, int count, int slotLimit, FiberNodePatcher patcher)
+        internal void Resolve(HostInstance parent, int slotStart, int count, int slotLimit, FiberNodePatcher patcher)
         {
             Defer(parent, slotStart, count, slotLimit, patcher);
             Read();
         }
 
-        internal void Defer(VisualElement parent, int slotStart, int count, int slotLimit, FiberNodePatcher patcher)
+        internal void Defer(HostInstance parent, int slotStart, int count, int slotLimit, FiberNodePatcher patcher)
         {
             Clear();
             _parent = parent;
@@ -64,7 +63,7 @@ namespace Velvet
 
         internal void EnsureResolved()
         {
-            if (!_read && _parent != null) Read();
+            if (!_read && !_parent.IsNone) Read();
         }
 
         // The rows the container's model holds at slots [slotStart, slotStart + count), cut off at slotLimit as the
@@ -72,17 +71,17 @@ namespace Velvet
         // are not taken for this container's.
         private void Read()
         {
-            ChildListWrites.Rows(_parent!, _slotStart, Math.Min(_slotStart + _count, _slotLimit), _occupants);
+            ChildListWrites.Rows(_parent, _slotStart, Math.Min(_slotStart + _count, _slotLimit), _occupants);
             for (var i = 0; i < _occupants.Count; i++)
             {
-                _resolved.Add(_patcher!.ResolveWrapped(_occupants[i]!));
+                _resolved.Add(_patcher!.ResolveWrapped(_occupants[i].Element()).AsInstance());
             }
             // MUTANT_SURVIVES(equivalent): an entry padded past the count reads as an index past the entries does.
             // Entry answers such an index with the same null written here.
             while (_occupants.Count < _count)
             {
-                _occupants.Add(null);
-                _resolved.Add(null);
+                _occupants.Add(default);
+                _resolved.Add(default);
             }
             _read = true;
         }
@@ -91,7 +90,7 @@ namespace Velvet
         // (FiberCommitWork.DrainPendingWork finishing a parked fiber the walk renders) takes them from here.
         internal void ResolveAgain()
         {
-            if (_parent == null) return;
+            if (_parent.IsNone) return;
             var turn = TurnPlace;
             Resolve(_parent, _slotStart, _count, _slotLimit, _patcher!);
             TurnPlace = turn;
@@ -101,13 +100,13 @@ namespace Velvet
         // stands under the container the swap is in, so an entry naming it in another container's instance names an
         // element that container's diff removed; a diff removes an old leaf only once the step that takes it has run,
         // or where no step takes it, so that entry is not read again.
-        internal void ReplaceOccupant(VisualElement from, VisualElement to)
+        internal void ReplaceOccupant(HostInstance from, HostInstance to)
         {
             for (var i = 0; i < _occupants.Count; i++)
             {
-                if (!ReferenceEquals(_occupants[i], from)) continue;
+                if (_occupants[i] != from) continue;
                 _occupants[i] = to;
-                _resolved[i] = _patcher!.ResolveWrapped(to);
+                _resolved[i] = _patcher!.ResolveWrapped(to.Element()).AsInstance();
             }
         }
 
@@ -115,7 +114,7 @@ namespace Velvet
         {
             _occupants.Clear();
             _resolved.Clear();
-            _parent = null;
+            _parent = default;
             _slotStart = 0;
             _count = 0;
             _slotLimit = 0;

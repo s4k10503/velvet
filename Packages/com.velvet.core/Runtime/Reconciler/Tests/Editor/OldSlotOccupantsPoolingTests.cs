@@ -161,7 +161,7 @@ namespace Velvet.Tests
             var first = occupants.Occupant(0);
 
             // Assert
-            Assert.That(first, Is.Null);
+            Assert.That(first.IsNone, Is.True);
         }
 
         [Test]
@@ -175,7 +175,7 @@ namespace Velvet.Tests
                 .GetProperty("NodePatcher", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .GetValue(_reconciler);
             var occupants = pool.RentOldSlotOccupants();
-            occupants.Resolve(parent, 1, 2, int.MaxValue, patcher);
+            occupants.Resolve(parent.AsInstance(), 1, 2, int.MaxValue, patcher);
             var fields = typeof(OldSlotOccupants)
                 .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             var unfilled = fields.Where(f => Held(f.GetValue(occupants)) == 0).Select(f => f.Name).ToList();

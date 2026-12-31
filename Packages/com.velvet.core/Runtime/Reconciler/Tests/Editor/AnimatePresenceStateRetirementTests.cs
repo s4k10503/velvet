@@ -993,7 +993,7 @@ namespace Velvet.Tests
         private static string PresenceParentNamesOf(ReconcilerContext ctx)
         {
             var names = new List<string>();
-            foreach (var key in ctx.PresenceStates.Keys) names.Add(key.parent?.name ?? "<none>");
+            foreach (var key in ctx.PresenceStates.Keys) names.Add(key.parent.ElementOrNull()?.name ?? "<none>");
             return string.Join(",", names);
         }
 

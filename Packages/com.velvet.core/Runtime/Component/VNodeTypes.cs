@@ -339,7 +339,7 @@ namespace Velvet
         public bool IsErrorBoundary { get; init; }
 
         internal ComponentFiber Mount(ComponentRegistry registry, VisualElement wrapper)
-            => registry.GetOrCreate(this, wrapper);
+            => registry.GetOrCreate(this, wrapper.AsInstance());
     }
 
     /// <summary>

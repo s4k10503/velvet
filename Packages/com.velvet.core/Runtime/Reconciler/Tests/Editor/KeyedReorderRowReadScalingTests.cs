@@ -46,16 +46,16 @@ namespace Velvet.Tests
                 parent.Add(children[i]);
             }
             var first = count - Moved;
-            var newElements = new List<(VisualElement? element, bool isExisting)>();
-            for (var i = 1; i < Moved; i++) newElements.Add((children[first + i], true));
-            newElements.Add((children[first], true));
+            var newElements = new List<(HostInstance element, bool isExisting)>();
+            for (var i = 1; i < Moved; i++) newElements.Add((children[first + i].AsInstance(), true));
+            newElements.Add((children[first].AsInstance(), true));
             var anchors = new HashSet<int>();
             for (var i = 0; i < Moved - 1; i++) anchors.Add(i);
             var placement = new ChildElementPlacement(new ReconcilerBufferPool(), _reconciler.Context.HostCommit);
             ChildListWrites.PhysicalIndexOf(parent, children[0]);
             foreach (var child in children) child.Hashes = 0;
 
-            placement.ReorderToNewElementOrder(parent, newElements, anchors, slotStart: first);
+            placement.ReorderToNewElementOrder(parent.AsInstance(), newElements, anchors, slotStart: first);
 
             var hashes = 0;
             foreach (var child in children) hashes += child.Hashes;

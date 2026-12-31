@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -15,19 +14,19 @@ namespace Velvet
         private static readonly Stack<DeletionPlan> s_pool = new();
 
         internal readonly List<PreOrderTeardown.Step> Steps = new();
-        internal readonly Dictionary<VisualElement, PlannedRoot> Roots = new();
-        internal readonly Dictionary<VisualElement, DetachedPortal> Portals = new();
+        internal readonly Dictionary<HostInstance, PlannedRoot> Roots = new();
+        internal readonly Dictionary<HostInstance, DetachedPortal> Portals = new();
 
         // The rows of those Portals cleaned up ahead of the cleanup of their placeholder (DeletionCommit.Leave).
-        internal readonly HashSet<VisualElement> CleanedRows = new();
+        internal readonly HashSet<HostInstance> CleanedRows = new();
 
         // The Portal's target and the rows it held there, from the first to the last.
         internal readonly struct DetachedPortal
         {
-            internal readonly VisualElement Target;
-            internal readonly List<VisualElement> Rows;
+            internal readonly HostInstance Target;
+            internal readonly List<HostInstance> Rows;
 
-            internal DetachedPortal(VisualElement target, List<VisualElement> rows)
+            internal DetachedPortal(HostInstance target, List<HostInstance> rows)
             {
                 Target = target;
                 Rows = rows;
@@ -37,32 +36,32 @@ namespace Velvet
         internal readonly struct PlannedRoot
         {
             internal readonly List<ComponentFiber>? Mounted;
-            internal readonly VisualElement Poolable;
+            internal readonly HostInstance Poolable;
 
-            internal PlannedRoot(List<ComponentFiber>? mounted, VisualElement poolable)
+            internal PlannedRoot(List<ComponentFiber>? mounted, HostInstance poolable)
             {
                 Mounted = mounted;
                 Poolable = poolable;
             }
         }
 
-        internal VisualElement? PoolableOf(VisualElement root) => Roots.TryGetValue(root, out var planned) ? planned.Poolable : null;
+        internal HostInstance PoolableOf(HostInstance root) => Roots.TryGetValue(root, out var planned) ? planned.Poolable : default;
 
         // A removal takes its root's entry: the walk is not repeated for a root a plan holds, and a root taken is gone.
-        internal PlannedRoot? Take(VisualElement root) => Roots.Remove(root, out var planned) ? planned : null;
+        internal PlannedRoot? Take(HostInstance root) => Roots.Remove(root, out var planned) ? planned : null;
 
-        internal DetachedPortal? TakePortal(VisualElement placeholder)
+        internal DetachedPortal? TakePortal(HostInstance placeholder)
             => Portals.Remove(placeholder, out var detached) ? detached : null;
 
         // Whether a Portal the deletion detached has its rows inside root, which the cleanup of its placeholder hands to
         // the pools.
-        internal bool EmptiesAPortalBelow(VisualElement root)
+        internal bool EmptiesAPortalBelow(HostInstance root)
         {
             foreach (var portal in Portals.Values)
             {
-                for (VisualElement? at = portal.Target; at != null; at = ChildListWrites.ParentOf(at))
+                for (HostInstance at = portal.Target; !at.IsNone; at = ChildListWrites.ParentOf(at.Element()).AsInstance())
                 {
-                    if (ReferenceEquals(at, root)) return true;
+                    if (at == root) return true;
                 }
             }
             return false;

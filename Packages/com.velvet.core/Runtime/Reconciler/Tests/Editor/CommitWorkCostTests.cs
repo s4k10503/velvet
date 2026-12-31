@@ -181,7 +181,7 @@ namespace Velvet.Tests
             var hidden = new List<(ComponentFiber Fiber, bool Hidden)>();
             FiberTreeTraversal.Visit(mounted.Root, fiber =>
             {
-                if (ReferenceEquals(fiber.MountPoint, container) && fiber.MountSlotCount == 1) hidden.Add((fiber, true));
+                if (fiber.MountPoint == container.AsInstance() && fiber.MountSlotCount == 1) hidden.Add((fiber, true));
             });
             if (hidden.Count != rows) return -1;
             var apply = ApplyOffscreenChangesOf(mounted);

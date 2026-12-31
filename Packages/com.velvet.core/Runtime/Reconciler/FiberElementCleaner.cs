@@ -27,7 +27,7 @@ namespace Velvet
                 return;
             }
 
-            var poolable = plan?.PoolableOf(element) ?? PoolableOccupantOf(element);
+            var poolable = plan?.PoolableOf(element.AsInstance()).ElementOrNull() ?? PoolableOccupantOf(element);
             // A walk whose pass can still be discarded takes nothing down: the teardown is recorded ahead of the
             // removal, and a discard drops both.
             if (ChildListWrites.Undoable)
@@ -90,7 +90,7 @@ namespace Velvet
         private void MarkFibersLeaving(VisualElement element)
         {
             var leaving = _leaving;
-            _ctx.ComponentRegistry.CollectFibersIn(element, ref leaving);
+            _ctx.ComponentRegistry.CollectFibersIn(element.AsInstance(), ref leaving);
             ComponentFiber.BeginDeletion(_leaving);
             _leaving.Clear();
         }
@@ -102,8 +102,9 @@ namespace Velvet
         // discarded subtree is cleaned under, the second of which consults PortalState, which an earlier cleanup mutates.
         internal (VisualElement Poolable, VisualElement? DiscardedRoot) PlanRemoval(VisualElement element, DeletionPlan plan)
         {
-            var poolable = plan.PoolableOf(element) ?? PoolableOccupantOf(element);
-            return (poolable, IsDiscardedAfterCleanup(element, poolable) && !plan.EmptiesAPortalBelow(element) ? element : null);
+            var instance = element.AsInstance();
+            var poolable = plan.PoolableOf(instance).ElementOrNull() ?? PoolableOccupantOf(element);
+            return (poolable, IsDiscardedAfterCleanup(element, poolable) && !plan.EmptiesAPortalBelow(instance) ? element : null);
         }
 
         // The cleanup half of RemoveElement, for a row registered for Teardown before its removal is recorded.
@@ -118,12 +119,12 @@ namespace Velvet
         // through CleanupPortal, which returns the children it holds to the pools after they were cleaned as
         // descendants of this subtree.
         private bool IsDiscardedAfterCleanup(VisualElement element, VisualElement poolable)
-            => PoolKindOf(poolable) == PoolKind.None && !_ctx.PortalState.HasTargetBelow(element);
+            => PoolKindOf(poolable) == PoolKind.None && !_ctx.PortalState.HasTargetBelow(element.AsInstance());
 
         // Removes element by reference rather than at the index it was found at: its cleanup can take a child
         // hosted before it out of the same parent (BackdropFilterLayer.Detach), which moves it down a slot.
         private void RemoveCleaned(VisualElement parent, VisualElement element)
-            => _ctx.HostCommit.RemoveRow(parent, element);
+            => _ctx.HostCommit.RemoveRow(parent.AsInstance(), element.AsInstance());
 
         // Resolves the poolable occupant of a slot: a clip-path-* leaf sits inside a
         // structural wrapper, and the wrapper — not the widget — is the slot's element. Must run
@@ -327,9 +328,10 @@ namespace Velvet
         // nested in it (a portal's children, a relocated element) names its own, so none inherits it.
         private void CleanupElement(VisualElement element, IPanel? panel, VisualElement? discardedRoot, DeletionPlan? plan)
         {
+            var instance = element.AsInstance();
             // A row a container's deletion took down already has nothing of it left to reach.
-            var planned = plan?.Take(element);
-            var mounted = planned.HasValue ? planned.Value.Mounted : DeletionCommit.TakeDownLeaving(_ctx, this, element);
+            var planned = plan?.Take(instance);
+            var mounted = planned.HasValue ? planned.Value.Mounted : DeletionCommit.TakeDownLeaving(_ctx, this, instance);
             var enclosingRoot = _ctx.DiscardedSubtreeRoot;
             _ctx.DiscardedSubtreeRoot = discardedRoot;
             try
@@ -378,21 +380,22 @@ namespace Velvet
         // bindings, once the style group has unbound the element's handlers.
         private void CleanupElementResources(VisualElement element)
         {
+            var instance = element.AsInstance();
             _ctx.ActiveDrag?.ReleaseClassesOf(element);
-            CleanupEffectAndStyleBindingResources(element);
+            CleanupEffectAndStyleBindingResources(element, instance);
             CleanupPaintResources(element);
             CleanupElementDriverResources(element);
             CleanupFocusAndNavigationResources(element);
             CleanupDndResources(element);
             CleanupControllerResources(element);
-            _ctx.PrunePresenceParentElementState(element);
-            _ctx.PruneSuspenseContainerState(element);
-            _ctx.FiberMemoCache.Forget(element);
+            _ctx.PrunePresenceParentElementState(instance);
+            _ctx.PruneSuspenseContainerState(instance);
+            _ctx.FiberMemoCache.Forget(instance);
         }
 
         // Run ahead of the rest of the teardown in the order a deletion's walk reached the element (DeletionCommit), which
         // leaves nothing for the teardown's own call.
-        internal void DetachRef(VisualElement element)
+        internal void DetachRef(HostInstance element)
         {
             // An element leaving inside the pass that created it — a row removed after being created, a
             // speculative orphan rolled back — still owes the setup the walk queued for it. Cancelling it
@@ -420,9 +423,9 @@ namespace Velvet
         // Refs, animation/layout scheduling, the event + component registries, and every
         // manipulator-backed or pure side-table style binding (variants, gap/divide/grid/balance,
         // arbitrary values).
-        private void CleanupEffectAndStyleBindingResources(VisualElement element)
+        private void CleanupEffectAndStyleBindingResources(VisualElement element, HostInstance instance)
         {
-            DetachRef(element);
+            DetachRef(instance);
             _ctx.StyleAnimationScheduler.CancelEnter(element, teardown: true);
             // Teardown-flavored: this element is being released for good (pool return / disposal), not merely
             // interrupted, so an ordinary CancelExit's reversal hand-off (which assumes the element keeps
@@ -451,7 +454,7 @@ namespace Velvet
                 else if (_ctx.DiscardedSubtreeRoot == null && PoolKindOf(button) == PoolKind.Button) _ctx.EventManager.Park(button);
                 else _ctx.EventManager.Forget(button);
             }
-            _ctx.ComponentRegistry.Remove(element);
+            _ctx.ComponentRegistry.Remove(instance);
             RelationalSourceSet.DropDeparted(_ctx, element);
             DetachManipulator(element, _ctx.GestureManipulators);
             DetachManipulator(element, _ctx.VariantManipulators);
@@ -753,17 +756,18 @@ namespace Velvet
         private void CleanupPortal(VisualElement element, DeletionPlan? plan)
         {
             _ctx.PendingHostPlaceholders.Remove(element);
-            if (plan?.TakePortal(element) is { } detached)
+            var instance = element.AsInstance();
+            if (plan?.TakePortal(instance) is { } detached)
             {
-                ReleaseDetachedPortal(element, detached, plan);
+                ReleaseDetachedPortal(instance, detached, plan);
                 return;
             }
-            if (!_ctx.PortalState.TryGetValue(element, out var portalInfo))
+            if (!_ctx.PortalState.TryGetValue(instance, out var portalInfo))
             {
                 return;
             }
 
-            _ctx.PortalState.Remove(element);
+            _ctx.PortalState.Remove(instance);
             if (portalInfo.Container == null)
             {
                 return;
@@ -776,13 +780,14 @@ namespace Velvet
             // the per-element CleanupElement below never reaches its fiber and its effect cleanups would
             // never run (ComponentRegistry.DisposeInlineFibersOwnedByPortal owns why the selection is by
             // the placeholder rather than by the rows being torn out).
-            _ctx.ComponentRegistry.DisposeInlineFibersOwnedByPortal(element);
-            ForgetPortalPlaceholder(element);
+            _ctx.ComponentRegistry.DisposeInlineFibersOwnedByPortal(instance);
+            ForgetPortalPlaceholder(instance);
 
             // Read before any is cleaned: the cleanup of one row can take the rows of a Portal inside it.
             var rows = ChildListWrites.RowsOf(portalInfo.Container);
-            foreach (var child in rows)
+            foreach (var row in rows)
             {
+                var child = row.Element();
                 var poolable = PoolableOccupantOf(child);
                 CleanupElement(child, child.panel, discardedRoot: null, plan);
                 if (ChildListWrites.ParentOf(child) is { } parent) RemoveCleaned(parent, child);
@@ -797,7 +802,7 @@ namespace Velvet
             }
         }
 
-        private void ForgetPortalPlaceholder(VisualElement placeholder)
+        private void ForgetPortalPlaceholder(HostInstance placeholder)
         {
             _ctx.PrunePresencePortalState(placeholder);
             _ctx.PruneSuspenseContainerState(placeholder);
@@ -807,24 +812,25 @@ namespace Velvet
         // The rest of CleanupPortal for a Portal its deletion detached from the model where it decided
         // (DeletionCommit.DetachPortals), which disposes the fibers it owned with
         // the deletion's own, and records its rows' removal beside the others.
-        private void ReleaseDetachedPortal(VisualElement placeholder, DeletionPlan.DetachedPortal detached, DeletionPlan plan)
+        private void ReleaseDetachedPortal(HostInstance placeholder, DeletionPlan.DetachedPortal detached, DeletionPlan plan)
         {
             ForgetPortalPlaceholder(placeholder);
             ReleaseDetachedRows(detached, plan);
         }
 
-        internal void ReleaseDetachedPortalRows(VisualElement placeholder, DeletionPlan plan)
+        internal void ReleaseDetachedPortalRows(HostInstance placeholder, DeletionPlan plan)
         {
             if (plan.TakePortal(placeholder) is { } detached) ReleaseDetachedRows(detached, plan);
         }
 
         private void ReleaseDetachedRows(DeletionPlan.DetachedPortal detached, DeletionPlan plan)
         {
-            ReleaseBridgeIfLastPortalOn(detached.Target);
-            foreach (var child in detached.Rows)
+            ReleaseBridgeIfLastPortalOn(detached.Target.Element());
+            foreach (var row in detached.Rows)
             {
-                if (plan.CleanedRows.Contains(child)) continue;
-                var poolable = plan.PoolableOf(child) ?? PoolableOccupantOf(child);
+                if (plan.CleanedRows.Contains(row)) continue;
+                var child = row.Element();
+                var poolable = plan.PoolableOf(row).ElementOrNull() ?? PoolableOccupantOf(child);
                 CleanupElement(child, child.panel, discardedRoot: null, plan);
                 ReturnOccupantToPool(child, poolable);
             }
@@ -836,23 +842,24 @@ namespace Velvet
         // anything creates the replacements, which would otherwise pair with the departing children.
         internal void ReleasePortalRangeForRetarget(VisualElement placeholder)
         {
-            if (!_ctx.PortalState.TryGetValue(placeholder, out var info))
+            var instance = placeholder.AsInstance();
+            if (!_ctx.PortalState.TryGetValue(instance, out var info))
             {
                 return;
             }
             if (info.Container != null && ChildListWrites.IsRecording)
             {
                 _ctx.PendingHostPlaceholders.Remove(placeholder);
-                DeletionCommit.ReleasePortalRows(_ctx, this, placeholder);
-                ForgetPortalPlaceholder(placeholder);
+                DeletionCommit.ReleasePortalRows(_ctx, this, instance);
+                ForgetPortalPlaceholder(instance);
             }
             else
             {
                 // The departing children are a deletion's, taken down in its order before CleanupPortal releases them.
-                DeletionCommit.TakeDownLeaving(_ctx, this, placeholder);
+                DeletionCommit.TakeDownLeaving(_ctx, this, instance);
                 CleanupPortal(placeholder, plan: null);
             }
-            _ctx.PortalState[placeholder] = info with { Container = null, Target = null };
+            _ctx.PortalState[instance] = info with { Container = null, Target = default };
         }
 
         // The synthetic-bubbling bridge is attached once per resolved TARGET while the Portals sharing that
@@ -865,7 +872,7 @@ namespace Velvet
                 return;
             }
 
-            if (_ctx.PortalState.HasPortalOn(target))
+            if (_ctx.PortalState.HasPortalOn(target.AsInstance()))
             {
                 return;
             }

@@ -62,7 +62,7 @@ namespace Velvet.Tests
 
             // Assert — a row that never rendered names no Portal either, so that reading is a sentinel.
             Assert.That(s_hostlessRow == null ? "no row rendered"
-                    : s_hostlessRow.OwningPortalPlaceholder == null ? "no Portal" : "a Portal",
+                    : s_hostlessRow.OwningPortalPlaceholder.IsNone ? "no Portal" : "a Portal",
                 Is.EqualTo("no Portal"));
         }
     }

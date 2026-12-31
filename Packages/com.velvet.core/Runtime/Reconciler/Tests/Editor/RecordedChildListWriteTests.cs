@@ -45,7 +45,7 @@ namespace Velvet.Tests
             parent.Add(new VisualElement());
             var child = new VisualElement();
             ChildListWrites.BeginRecording(_reconciler.Context.Pass);
-            _reconciler.Context.HostCommit.Insert(parent, 1, child);
+            _reconciler.Context.HostCommit.Insert(parent.AsInstance(), 1, child.AsInstance());
             child.AddToClassList(SilhouetteBoundsSpacer.MarkerClass);
 
             // Act

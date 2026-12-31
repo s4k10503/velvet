@@ -41,7 +41,7 @@ namespace Velvet.Tests
             var parent = ParentOf("a", "b", "c");
 
             // Act
-            Host.Remove(parent, parent[1]);
+            Host.Remove(parent.AsInstance(), parent[1].AsInstance());
 
             // Assert
             Assert.That(Names(parent), Is.EqualTo("a,c"));
@@ -56,7 +56,7 @@ namespace Velvet.Tests
             var parent = ParentOf("a", "b", "c", "d");
 
             // Act
-            Host.Remove(parent, parent[index]);
+            Host.Remove(parent.AsInstance(), parent[index].AsInstance());
 
             // Assert
             Assert.That(Names(parent), Is.EqualTo(expected));
@@ -69,7 +69,7 @@ namespace Velvet.Tests
             var parent = ParentOf("a", "b", "c");
 
             // Act
-            Host.Remove(parent, new VisualElement { name = "x" });
+            Host.Remove(parent.AsInstance(), new VisualElement { name = "x" }.AsInstance());
 
             // Assert
             Assert.That(Names(parent), Is.EqualTo("a,b,c"));
@@ -82,7 +82,7 @@ namespace Velvet.Tests
             var parent = new VisualElement();
 
             // Act + Assert
-            Assert.That(() => Host.Remove(parent, new VisualElement()), Throws.Nothing);
+            Assert.That(() => Host.Remove(parent.AsInstance(), new VisualElement().AsInstance()), Throws.Nothing);
         }
     }
 }

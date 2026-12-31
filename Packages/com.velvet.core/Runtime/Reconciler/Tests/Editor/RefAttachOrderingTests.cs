@@ -432,7 +432,7 @@ namespace Velvet.Tests
 
             // Assert — null where the tree still holds the element, which says nothing about the removal path
             Assert.That(
-                s_selfRemoved is { parent: null } ? refCallbacks.ContainsKey(s_selfRemoved) : (bool?)null, Is.False);
+                s_selfRemoved is { parent: null } ? refCallbacks.ContainsKey(s_selfRemoved.AsInstance()) : (bool?)null, Is.False);
         }
 
         // Resumes a slice at a time up to the boundary where the arrival's setup is queued and its

@@ -348,11 +348,11 @@ namespace Velvet
             Hold(outer, RoleFor(facts!.Value.Z), null, placeholder);
             ctx.ZLayerPlaceholders[placeholder] = outer;
             ctx.PendingPortalMounts.Add(
-                (placeholder, new ZLayerMountNode
+                (placeholder.AsInstance(), new ZLayerMountNode
                 {
                     Real = outer,
                     Owner = ctx.FiberStack.Current,
-                    Portal = ctx.CurrentPortalPlaceholder,
+                    Portal = ctx.CurrentPortalPlaceholder.Element(),
                     Place = ctx.WaveRecords ? ctx.Pass.PlaceBehindRecorded : ReconcilePass.NoPlace,
                 }));
             return placeholder;
@@ -776,7 +776,7 @@ namespace Velvet
             {
                 for (var i = start; i < queue.Count; i++)
                 {
-                    Arrange(ctx, queue[i], ctx.IsParkedParent(queue[i]));
+                    Arrange(ctx, queue[i], ctx.IsParkedParent(queue[i].AsInstance()));
                 }
             }
             finally
@@ -858,7 +858,7 @@ namespace Velvet
             {
                 return;
             }
-            ctx.HostCommit.Realign(parent);
+            ctx.HostCommit.Realign(parent.AsInstance());
             record.Swapped = false;
         }
 

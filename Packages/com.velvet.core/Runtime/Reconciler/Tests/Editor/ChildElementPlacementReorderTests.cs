@@ -41,7 +41,7 @@ namespace Velvet.Tests
         // Wide enough for the row model to keep several blocks and find a child by hash.
         private const int Wide = 300;
 
-        private static (VisualElement Parent, HashedChild[] Children, List<(VisualElement? element, bool isExisting)> NewElements)
+        private static (VisualElement Parent, HashedChild[] Children, List<(HostInstance element, bool isExisting)> NewElements)
             Arranged(int count, int[] newOrder)
         {
             var parent = new VisualElement();
@@ -51,8 +51,8 @@ namespace Velvet.Tests
                 children[i] = new HashedChild();
                 parent.Add(children[i]);
             }
-            var newElements = new List<(VisualElement? element, bool isExisting)>();
-            foreach (var index in newOrder) newElements.Add((children[index], true));
+            var newElements = new List<(HostInstance element, bool isExisting)>();
+            foreach (var index in newOrder) newElements.Add((children[index].AsInstance(), true));
             ChildListWrites.PhysicalIndexOf(parent, children[0]);
             foreach (var child in children) child.Hashes = 0;
             return (parent, children, newElements);
@@ -62,7 +62,7 @@ namespace Velvet.Tests
         {
             var (parent, children, newElements) = Arranged(Wide, newOrder);
             var placement = Placement();
-            placement.ReorderToNewElementOrder(parent, newElements, anchors, slotStart: 0);
+            placement.ReorderToNewElementOrder(parent.AsInstance(), newElements, anchors, slotStart: 0);
             var hashes = 0;
             foreach (var child in children) hashes += child.Hashes;
             return hashes;
@@ -102,7 +102,7 @@ namespace Velvet.Tests
             var placement = Placement();
 
             // Act
-            var outOfCreationOrder = placement.ReorderToNewElementOrder(parent, newElements, new HashSet<int> { 1, 2 }, slotStart: 0);
+            var outOfCreationOrder = placement.ReorderToNewElementOrder(parent.AsInstance(), newElements, new HashSet<int> { 1, 2 }, slotStart: 0);
 
             // Assert
             Assert.That(outOfCreationOrder, Is.True);

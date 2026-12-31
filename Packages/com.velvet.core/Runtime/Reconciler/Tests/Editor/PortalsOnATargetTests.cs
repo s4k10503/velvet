@@ -72,9 +72,9 @@ namespace Velvet.Tests
 
             // Assert
             var on = "";
-            for (var portal = mounted.Root.Reconciler!.Context.PortalState.FirstOn(s_target); portal != null; portal = portal.NextOnTarget)
+            for (var portal = mounted.Root.Reconciler!.Context.PortalState.FirstOn(s_target.AsInstance()); portal != null; portal = portal.NextOnTarget)
             {
-                on += portal.Rows[0].name;
+                on += portal.Rows[0].Element().name;
             }
             Assert.That(on, Is.EqualTo(expected));
         }

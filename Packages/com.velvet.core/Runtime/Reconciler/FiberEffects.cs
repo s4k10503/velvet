@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -590,7 +589,7 @@ namespace Velvet
             tree ??= LogicalElementTree.Rent(ctx);
             var place = tree.PlaceOf(branchOfA, out var behindLast);
             var otherPlace = tree.PlaceOf(branchOfB, out var otherBehindLast);
-            if (place != null && otherPlace != null)
+            if (!place.IsNone && !otherPlace.IsNone)
             {
                 if (tree.PlaceComesAfter(otherPlace, otherBehindLast, place, behindLast)) return true;
                 if (tree.PlaceComesAfter(place, behindLast, otherPlace, otherBehindLast)) return false;
@@ -666,7 +665,7 @@ namespace Velvet
         // (FiberRenderer.Unmount). Each CleanupAll empties the lists it runs, so whichever call comes second finds
         // nothing left.
         internal static void CleanUpDeleted(
-            ComponentFiber fiber, VisualElement? container = null, VisualElement? portal = null)
+            ComponentFiber fiber, HostInstance container = default, HostInstance portal = default)
         {
             FiberWorkLoop.RunAsMutationOrLayoutWork(fiber, static deleted =>
             {
@@ -682,7 +681,7 @@ namespace Velvet
         {
             if (fiber.PendingEffects == null || fiber.PendingEffects.Count == 0) return;
             if (fiber.EffectFlushScheduled) return;
-            if (fiber.MountPoint == null) return;
+            if (fiber.MountPoint.IsNone) return;
             fiber.EffectFlushScheduled = true;
             // Register the fiber into the context-level pending set and schedule a single tree-wide
             // drain (instead of one schedule.Execute(RunEffects) per fiber). The drain runs ALL
@@ -700,7 +699,7 @@ namespace Velvet
                 // mounts a fiber only from the call that created it, so the RunEffects scheduled here returns at its
                 // IsMounted check; the flag the removal leaves set is read only above, and whichever way it reads,
                 // nothing it gates runs an effect of an unmounted fiber.
-                ScheduleStandaloneEffectRun(fiber.MountHost!, fiber);
+                ScheduleStandaloneEffectRun(fiber.MountHost, fiber);
                 return;
             }
             if (context.PendingPassiveEffectFiberSet.Add(fiber))
@@ -723,7 +722,7 @@ namespace Velvet
 
         // Kept out of ScheduleRunEffects, whose every call would otherwise build this closure
         // (RenderCommitAllocationTests).
-        private static void ScheduleStandaloneEffectRun(VisualElement mountPoint, ComponentFiber fiber)
+        private static void ScheduleStandaloneEffectRun(HostInstance mountPoint, ComponentFiber fiber)
         {
             var host = HostSchedulers.For(fiber);
             host.Schedule(mountPoint, () => host.Run(fiber.MountHost, fiber, RunScheduledEffects));
@@ -760,7 +759,7 @@ namespace Velvet
             // Armed only for a registration that actually happened: a context whose scheduler has no anchor
             // must not latch a drain nothing will run. That the production mount path sets the anchor before
             // any fiber stages — so this return is never on it — is held by PassiveEffectDrainArmingTests.
-            if (anchor == null) return;
+            if (anchor.IsNone) return;
             context.PassiveEffectDrainScheduled = true;
             context.PassiveEffectDrainAnchor = anchor;
             context.HostScheduler.Schedule(anchor, context.PassiveEffectDrainCallback ??= PassiveEffectDrainCallback(context));
@@ -790,7 +789,7 @@ namespace Velvet
         // A context with no scheduler anchor, a bare Reconciler, has no flush to wait for and completes at once.
         internal static void StagePassiveCompletion(ReconcilerContext context, Action complete)
         {
-            if (context.BatchScheduler.Anchor == null)
+            if (context.BatchScheduler.Anchor.IsNone)
             {
                 complete();
                 return;
@@ -1148,13 +1147,13 @@ namespace Velvet
         {
             internal readonly ComponentFiber Fiber;
             internal readonly ComponentFiber? Start;
-            internal readonly VisualElement? Container;
+            internal readonly HostInstance Container;
             // The placeholder of the Portal whose children the deleting reconcile was of, if it was one's.
-            internal readonly VisualElement? Portal;
+            internal readonly HostInstance Portal;
             internal readonly Action[] Cleanups;
 
-            internal StagedDeletion(ComponentFiber fiber, ComponentFiber? start, VisualElement? container,
-                VisualElement? portal, Action[] cleanups)
+            internal StagedDeletion(ComponentFiber fiber, ComponentFiber? start, HostInstance container,
+                HostInstance portal, Action[] cleanups)
             {
                 Fiber = fiber;
                 Start = start;
@@ -1168,7 +1167,7 @@ namespace Velvet
         // so they wait for the context's next passive drain (RunStagedDeletions). The delegates leave the fiber now: a
         // remount of it builds its effect list afresh.
         internal static void StageDeletedPassiveCleanups(
-            ComponentFiber fiber, VisualElement? container, VisualElement? portal)
+            ComponentFiber fiber, HostInstance container, HostInstance portal)
         {
             fiber.EffectFlushScheduled = false;
             fiber.PendingEffects?.Clear();
@@ -1241,14 +1240,14 @@ namespace Velvet
             var tree = LogicalElementTree.Rent(context);
             var element = PlaceElement(context, tree, deletion, start);
             var updatedFirst = false;
-            if (element == null || !IsBelow(updated, start))
+            if (element.IsNone || !IsBelow(updated, start))
             {
                 updatedFirst = PrecedesInTreeOrder(updated, start);
             }
             else
             {
                 var place = tree.PlaceOf(updated, out var behindLast);
-                if (place != null)
+                if (!place.IsNone)
                 {
                     updatedFirst = tree.PlaceComesAfter(element, atEnd: false, place, behindLast)
                         || StandsInFrontOf(updated, element, place, behindLast);
@@ -1261,29 +1260,29 @@ namespace Velvet
         // A fiber holding no rows stands in front of the row its slot holds, which is ahead of that row itself, though
         // PlaceOf names the two alike.
         private static bool StandsInFrontOf(
-            ComponentFiber fiber, VisualElement element, VisualElement place, bool behindLast)
+            ComponentFiber fiber, HostInstance element, HostInstance place, bool behindLast)
         {
             if (behindLast) return false;
             // MUTANT_SURVIVES(equivalent, clause removed): a fiber below start that holds rows does not start at an
             // element start rendered.
-            return fiber.MountSlotCount == 0 && ReferenceEquals(place, element);
+            return fiber.MountSlotCount == 0 && place == element;
         }
 
         // What stands for React's parent of the deletion: the container where start's rows hold it, and for a child of
         // a Portal the Portal's placeholder, which stands where the Portal was declared. Null where neither lies under
         // the element start's rows are children of.
-        private static VisualElement? PlaceElement(
+        private static HostInstance PlaceElement(
             ReconcilerContext context, LogicalElementTree tree, in StagedDeletion deletion, ComponentFiber start)
         {
-            var element = deletion.Container is PortalContainer portal ? portal.Placeholder : deletion.Container;
-            if (element == null || !start.IsMounted || start.MountPoint == null) return null;
+            var element = deletion.Container.Value is PortalContainer portal ? portal.Placeholder.AsInstance() : deletion.Container;
+            if (element.IsNone || !start.IsMounted || start.MountPoint.IsNone) return default;
             var rowParent = tree.RowParentOf(start);
-            if (ReferenceEquals(element, rowParent)) return null;
-            for (var e = tree.ParentOf(element); e != null; e = tree.ParentOf(e))
+            if (element == rowParent) return default;
+            for (var e = tree.ParentOf(element); !e.IsNone; e = tree.ParentOf(e))
             {
-                if (ReferenceEquals(e, rowParent)) return element;
+                if (e == rowParent) return element;
             }
-            return null;
+            return default;
         }
 
         private static bool IsBelow(ComponentFiber fiber, ComponentFiber ancestor)
