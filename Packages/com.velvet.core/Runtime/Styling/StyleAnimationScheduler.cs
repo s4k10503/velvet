@@ -2787,7 +2787,18 @@ namespace Velvet
             using var themeScope = StyleThemeTokens.Use(Context, play.Element);
             return MotionBesideCurve.Carries(play.Element, shown.FromClasses, play.ToClasses,
                 moved ?? StyleTransitionHold.Moved.Between(play.Element, shown.FromClasses, play.ToClasses,
-                    RestingClassesOf(play.Element)), awaitsPanel: play.Element is { panel: null, hierarchy: { parent: null } } && !play.IsExit);
+                    RestingClassesOf(play.Element)), awaitsPanel: !play.IsExit && Mounts(play.Element));
+        }
+
+        // Whether element is off a panel and not in the mount's tree yet.
+        private bool Mounts(VisualElement element)
+        {
+            if (element.panel != null) return false;
+            for (var above = element; above != null; above = above.hierarchy.parent)
+            {
+                if (ReferenceEquals(above, Context?.ThemeRoot)) return false;
+            }
+            return true;
         }
 
         // MotionPlaySpan.HeldBy of what UI Toolkit's transitions run beside a spring or bezier play's driver, 0 for none.
