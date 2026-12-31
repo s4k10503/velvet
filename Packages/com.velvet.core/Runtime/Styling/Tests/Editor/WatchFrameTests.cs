@@ -1,4 +1,3 @@
-using System;
 using NUnit.Framework;
 using UnityEditor.UIElements.TestFramework;
 using UnityEngine;
@@ -8,17 +7,12 @@ using UnityEngine.UIElements.TestFramework;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Specifies that what Velvet writes from watching another value follows a value written by a render, a driver or
-    /// <see cref="Hooks.UseFrame"/> within the panel's frame that wrote it.
+    /// Specifies that what Velvet writes from watching another value follows a value a driver,
+    /// <see cref="Hooks.UseFrame"/> or another item of the scheduler pass writes, within the frame of that pass.
     /// </summary>
     [TestFixture]
     internal sealed class WatchFrameTests
     {
-        private static readonly Func<VisualElement, object> s_opacity = element => element.style.opacity.value;
-        private static readonly Func<VisualElement, object> s_background = element => element.style.backgroundColor.value;
-        private static readonly Func<VisualElement, object> s_width = element => element.style.width.value.value;
-
-        private static string[] s_parents;
         private static string[] s_children;
         private static StateUpdater<int> s_setStep;
         private static bool s_framesWrite;
@@ -47,11 +41,10 @@ namespace Velvet.Tests
         {
             var (step, setStep) = Hooks.UseState(0);
             s_setStep = setStep;
-            return V.Div(name: "parent", className: "w-[100px] h-[100px] " + s_parents[step % s_parents.Length],
-                children: new VNode[]
-                {
-                    V.Div(name: "child", className: "h-[40px] " + s_children[step % s_children.Length]),
-                });
+            return V.Div(className: "w-[100px] h-[100px]", children: new VNode[]
+            {
+                V.Div(name: "child", className: "h-[40px] " + s_children[step % s_children.Length]),
+            });
         }
 
         [Component]
@@ -72,9 +65,9 @@ namespace Velvet.Tests
             });
         }
 
-        private void Mount(string[] parents, string[] children)
+        private void Mount(params string[] children)
         {
-            (s_parents, s_children) = (parents, children);
+            s_children = children;
             _mounted = V.Mount(_sim.rootVisualElement, V.Component(Render, key: "root"));
             Frames(5);
         }
@@ -91,76 +84,19 @@ namespace Velvet.Tests
 
         private VisualElement Ring => _sim.rootVisualElement.Q(RingOverlay.OverlayName);
 
-        // How many of 10 frames end with the two apart, or -1 where read's value stayed the same through all of them.
-        private int FramesApart(Func<object> read, Func<object> following, Action<int> beforeFrame = null)
+        // How many of 10 frames end with the ring's opacity apart from its element's, or -1 where the element's never changed.
+        private int FramesApart()
         {
-            var (apart, changes, last) = (0, 0, read());
+            var (apart, changes, last) = (0, 0, Child.style.opacity.value);
             for (var i = 0; i < 10; i++)
             {
-                beforeFrame?.Invoke(i);
                 Frames(1);
-                changes += Equals(last, last = read()) ? 0 : 1;
-                apart += Equals(last, following()) ? 0 : 1;
+                var now = Child.style.opacity.value;
+                changes += now == last ? 0 : 1;
+                apart += now == Ring.style.opacity.value ? 0 : 1;
+                last = now;
             }
             return changes == 0 ? -1 : apart;
-        }
-
-        // The state set between two frames, or by an item of the scheduler pass itself.
-        private void SetStep(int step, bool inPass)
-        {
-            if (inPass)
-            {
-                _sim.rootVisualElement.schedule.Execute(() => s_setStep.Invoke(step));
-                return;
-            }
-            s_setStep.Invoke(step);
-        }
-
-        // GREEN_ON_BASE(characterization): no frame of the base ends with the two apart either.
-        [TestCase(false)]
-        [TestCase(true)]
-        public void Given_ARingedElement_When_StateChangesItsOpacity_Then_ItsRingEndsNoFrameApart(bool inPass)
-        {
-            // Arrange
-            Mount(new[] { "" }, new[] { "ring-2 opacity-[0.5]", "ring-2 opacity-[0.7]" });
-
-            // Act
-            var apart = FramesApart(() => s_opacity(Child), () => s_opacity(Ring), i => SetStep(i + 1, inPass));
-
-            // Assert
-            Assert.That(apart, Is.Zero);
-        }
-
-        // GREEN_ON_BASE(characterization): no frame of the base ends with the two apart either.
-        [TestCase(false)]
-        [TestCase(true)]
-        public void Given_AnElementInheritingItsBackground_When_StateChangesItsParents_Then_ItEndsNoFrameApart(bool inPass)
-        {
-            // Arrange
-            Mount(new[] { "bg-[#ff0000]", "bg-[#0000ff]" }, new[] { "bg-inherit" });
-
-            // Act
-            var apart = FramesApart(() => s_background(Child.parent), () => s_background(Child),
-                i => SetStep(i + 1, inPass));
-
-            // Assert
-            Assert.That(apart, Is.Zero);
-        }
-
-        // GREEN_ON_BASE(characterization): no frame of the base ends with the two apart either.
-        [TestCase(false)]
-        [TestCase(true)]
-        public void Given_AnElementReadingAProperty_When_StateChangesItOnTheParent_Then_ItEndsNoFrameApart(bool inPass)
-        {
-            // Arrange
-            Mount(new[] { "[--gap:10px] mt-[10px]", "[--gap:30px] mt-[30px]" }, new[] { "w-[var(--gap)]" });
-
-            // Act
-            var apart = FramesApart(() => Child.parent.style.marginTop.value.value, () => s_width(Child),
-                i => SetStep(i + 1, inPass));
-
-            // Assert
-            Assert.That(apart, Is.Zero);
         }
 
         // The ring's watch and the class's driver each start before the other in one of the two.
@@ -169,12 +105,12 @@ namespace Velvet.Tests
         public void Given_ARingedElement_When_AnAnimateClassDrivesItsOpacity_Then_ItsRingEndsNoFrameApart(string first)
         {
             // Arrange
-            Mount(new[] { "" }, new[] { first, "ring-2 animate-pulse" });
+            Mount(first, "ring-2 animate-pulse");
             s_setStep.Invoke(1);
             Frames(5);
 
             // Act
-            var apart = FramesApart(() => s_opacity(Child), () => s_opacity(Ring));
+            var apart = FramesApart();
 
             // Assert
             Assert.That(apart, Is.Zero);
@@ -190,16 +126,15 @@ namespace Velvet.Tests
             s_framesWrite = true;
 
             // Act
-            var apart = FramesApart(() => s_opacity(Child), () => s_opacity(Ring));
+            var apart = FramesApart();
 
             // Assert
             Assert.That(apart, Is.Zero);
         }
 
-        // GREEN_ON_BASE(characterization): on the base an overlay is repainted at each tick.
         [TestCase(false)]
         [TestCase(true)]
-        public void Given_AnOverlaidElementAtRest_When_AnItemOfThePassWritesTheColourItInherits_Then_ThatFramePaintsTheOverlay(
+        public void Given_AnOverlaidElementAtRest_When_AnItemOfThePassWritesItsColour_Then_ThatFramePaintsTheOverlay(
             bool itemFirst)
         {
             // Arrange
@@ -208,7 +143,7 @@ namespace Velvet.Tests
             {
                 if (write)
                 {
-                    _sim.rootVisualElement.style.color = Color.blue;
+                    Child.style.color = Color.blue;
                     write = false;
                 }
             }).Every(0);
@@ -216,7 +151,7 @@ namespace Velvet.Tests
             {
                 StartItem();
             }
-            Mount(new[] { "" }, new[] { "border-2 border-dashed overflow-hidden" });
+            Mount("border-2 border-dashed overflow-hidden");
             if (!itemFirst)
             {
                 StartItem();

@@ -1961,6 +1961,13 @@ namespace Velvet
             var portalScope = _ctx.PortalChildKeyScopeHere;
             // A primary the boundary has committed is kept, hidden; one it has not committed is discarded.
             var committed = _ctx.TakeSuspensePrimaryReproduced(boundaryFiber, walk.Parent, portalScope, suspenseAt);
+            var recorded = _ctx.SuspenseRecordAt(boundaryFiber, walk.Parent, portalScope, suspenseAt);
+            if (LeavesThePrimaryWaiting(suspense, boundaryFiber, in recorded))
+            {
+                KeepShowingTheFallback(walk, suspense, boundaryFiber, committed, fallbackPosition);
+                RecordSuspenseDecision(walk, boundaryFiber, portalScope, suspenseAt, recorded);
+                return;
+            }
             var retains = RetainsPrimary(commit, committed, out var declines);
             // Snapshot the fiber set so the post-expansion pending check can be scoped to THIS
             // Suspense's own primary children (the fibers newly added during its expansion).
@@ -1968,8 +1975,10 @@ namespace Velvet
             fibersBefore.UnionWith(walk.NewFibers);
             var primary = new OpenPrimary(_ctx, walk, boundaryFiber, committed, fibersBefore)
             {
-                Waited = _ctx.SuspenseRecordAt(boundaryFiber, walk.Parent, portalScope, suspenseAt) ?? default,
+                Waited = recorded ?? default,
             };
+            var began = _ctx.CountSuspenseWork();
+            var attemptedAt = 0;
             var attempt = retains || (!declines && CanGiveUpAMount(commit, boundaryFiber)) ? new PrimaryAttempt(_ctx, walk) : null;
             bool suspended;
             bool hides;
@@ -1987,14 +1996,15 @@ namespace Velvet
                     var given = attempt;
                     attempt = null;
                     given.GiveUp(fibersBefore, committed?.Providers ?? 0, boundaryFiber);
-                    if (hides) HideCommittedPrimary(in primary);
+                    attemptedAt = began;
+                    if (hides) HideCommittedPrimary(walk, primary.Committed!.Value, primary.Rows, boundaryFiber);
                 }
                 else
                 {
                     TakeRenderedPrimary(in primary, suspended);
                 }
                 if (suspended) OweARetry(in primary, stopped);
-                if (suspended && suspense.Fallback != null) ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
+                if (suspended) ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
             }
             finally
             {
@@ -2002,13 +2012,37 @@ namespace Velvet
                 _ctx.BufferPool.ReturnFiberSet(fibersBefore);
             }
             RecordSuspenseDecision(walk, boundaryFiber, portalScope, suspenseAt,
-                suspended ? FallbackRecordOf(suspense, in primary, hides) : null);
+                suspended ? FallbackRecordOf(suspense, in primary, hides, attemptedAt) : null);
+        }
+
+        // As React bails a Suspense it is handed again: its children are not tried again where nothing has asked for them
+        // since the attempt that suspended.
+        private bool LeavesThePrimaryWaiting(
+            SuspenseNode suspense, ComponentFiber? boundaryFiber, in ReconcilerContext.SuspenseFallbackRecord? recorded)
+            => ReferenceEquals(recorded?.Node, suspense)
+                && recorded?.AttemptedAt > (boundaryFiber?.SuspenseAskedAt ?? 0)
+                // Kept apart from React on purpose: it does not try children it has never shown again for a new Provider
+                // value, so its fallback stays until the read they waited for settles. Trying them shows them sooner.
+                && !_ctx.ContextValueChanged;
+
+        private void KeepShowingTheFallback(InlineWalk walk, SuspenseNode suspense, ComponentFiber? boundaryFiber,
+            ReconcilerContext.CommittedPrimary? committed, WalkPosition fallbackPosition)
+        {
+            _ctx.CarriedReads.KeepSkipped(boundaryFiber, suspense);
+            if (committed is { } hidden)
+            {
+                HideCommittedPrimary(walk, hidden, RowsOf(walk), boundaryFiber);
+                // The old side counted the Providers of the committed primary.
+                walk.NewProviderOrdinal += hidden.Providers;
+            }
+            ExpandSuspenseFallback(walk, suspense.Fallback, fallbackPosition, boundaryFiber);
         }
 
         private ReconcilerContext.SuspenseFallbackRecord FallbackRecordOf(
-            SuspenseNode suspense, in OpenPrimary primary, bool hides)
+            SuspenseNode suspense, in OpenPrimary primary, bool hides, int attemptedAt)
             => new(suspense, hides)
             {
+                AttemptedAt = attemptedAt,
                 Primary = hides ? primary.Committed!.Value.Children : null,
                 Lanes = LanesWith(in primary),
             };
@@ -2066,10 +2100,11 @@ namespace Velvet
             => AnyPrimaryChildStillPending(primary.Walk, primary.FibersBefore)
                 || AnyRowStillPending(primary.Walk, primary.Walk.Commit!, primary.Rows, RowsOf(primary.Walk));
 
-        private void HideCommittedPrimary(in OpenPrimary primary)
+        private void HideCommittedPrimary(
+            InlineWalk walk, ReconcilerContext.CommittedPrimary committed, int from, ComponentFiber? boundaryFiber)
         {
-            var end = AdoptCommittedPrimary(primary.Walk, primary.Committed!.Value, primary.Boundary);
-            SetPrimaryHidden(primary.Walk, primary.Walk.Commit!, primary.Rows, end, primary.Boundary, hidden: true);
+            var end = AdoptCommittedPrimary(walk, committed, boundaryFiber);
+            SetPrimaryHidden(walk, walk.Commit!, from, end, boundaryFiber, hidden: true);
         }
 
         private void TakeRenderedPrimary(in OpenPrimary primary, bool suspended)
@@ -2285,8 +2320,9 @@ namespace Velvet
         }
 
         private void ExpandSuspenseFallback(
-            InlineWalk walk, VNode fallback, WalkPosition fallbackPosition, ComponentFiber? boundaryFiber)
+            InlineWalk walk, VNode? fallback, WalkPosition fallbackPosition, ComponentFiber? boundaryFiber)
         {
+            if (fallback == null) return;
             var enclosingFallbackOwner = _ctx.EnterSuspenseFallback(boundaryFiber);
             try
             {
