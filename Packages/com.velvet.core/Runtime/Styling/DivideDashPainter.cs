@@ -83,7 +83,7 @@ namespace Velvet
             var binding = new DivideDashChildBinding { Child = child, Edge = edge, Style = style };
             binding.OnGenerate = mgc => Draw(mgc, child, binding);
             binding.OnStyleResolved = _ => OnStyleResolved(binding);
-            binding.Tick = child.schedule.Execute(child.MarkDirtyRepaint).Every(0);
+            binding.Tick = child.schedule.Execute(() => FaceBorderOverlay.RepaintWith(child)).Every(0);
             // MUTANT_SURVIVES(equivalent, line removed): the first paint pauses the tick, its target being new
             // and starting no transition, so a tick left running repaints only the frames before that paint.
             binding.Tick.Pause();
@@ -101,7 +101,7 @@ namespace Velvet
         {
             binding.Edge = edge;
             binding.Style = style;
-            child.MarkDirtyRepaint();
+            FaceBorderOverlay.RepaintWith(child);
         }
 
         public static void Detach(VisualElement child, DivideDashChildBinding binding)
@@ -133,7 +133,7 @@ namespace Velvet
         {
             if (binding.Target != PaintColor(binding))
             {
-                binding.Child.MarkDirtyRepaint();
+                FaceBorderOverlay.RepaintWith(binding.Child);
             }
         }
 
@@ -233,7 +233,7 @@ namespace Velvet
                 if (TakeOver(binding))
                 {
                     StyleArbitraryValueResolver.Mask(binding.Child, StyleDivideManipulator.ColorSlot(binding.Edge));
-                    binding.Child.MarkDirtyRepaint();
+                    FaceBorderOverlay.RepaintWith(binding.Child);
                 }
             }
             if (check.Bindings.Count == 0)

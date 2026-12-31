@@ -135,7 +135,7 @@ namespace Velvet
                 var child = element.hierarchy[i];
                 if (s_byElement.TryGetValue(child, out var binding) && InheritsColour(binding.Layers))
                 {
-                    child.MarkDirtyRepaint();
+                    FaceBorderOverlay.RepaintWith(child);
                     // The ring is part of the same box-shadow (DiscardedByInheritance), on bands of its own.
                     if (RingOverlay.TryGet(child) is { } ring)
                     {
@@ -213,7 +213,11 @@ namespace Velvet
             };
             ResolveCornerRadius(element, binding);
 
-            binding.OnGenerate = mgc => Draw(mgc, element, binding);
+            binding.OnGenerate = mgc =>
+            {
+                Draw(mgc, element, binding);
+                PaintedBakes.Settle(element);
+            };
             // Prepend so the shadow quad and the repainted fill/border render BEHIND the element's text
             // (TextElement registers its text callback at construction). generateVisualContent callbacks
             // fire in registration order, later ones painting over earlier — prepending keeps this paint first.
@@ -263,7 +267,7 @@ namespace Velvet
                 static moved =>
                 {
                     SyncBoundsSpacer(moved.Element, moved.Binding);
-                    moved.Element.MarkDirtyRepaint();
+                    FaceBorderOverlay.RepaintWith(moved.Element);
                 });
 
         // Unregisters the callbacks, releases the face suppression (so a pooled / detached upright caster
@@ -286,6 +290,7 @@ namespace Velvet
                 binding.Face.Release(element);
             }
             FaceBorderOverlay.Remove(element);
+            PaintedBakes.Forget(element);
             SilhouetteBoundsSpacer.Remove(element, ref binding.BoundsSpacer);
             s_byElement.Remove(element);
             element.MarkDirtyRepaint();
@@ -338,7 +343,7 @@ namespace Velvet
                 binding.Face.SyncOnPatch(element, classesChanged: true);
             }
 
-            element.MarkDirtyRepaint();
+            FaceBorderOverlay.RepaintWith(element);
         }
 
         // Returns the live binding for an element, or null. Used by the animation scheduler to collect the
@@ -591,6 +596,7 @@ namespace Velvet
 
             // UVs are raw 0..1 (UI Toolkit remaps them into the atlas slot); the texture's alpha carries the
             // SDF antialiasing. texUV.y is flipped (box top samples v = 1) to match the bake orientation.
+            PaintedBakes.Draw(mgc.visualElement, tex);
             var mwd = mgc.Allocate(4, 6, tex);
             mwd.SetNextVertex(new Vertex { position = new Vector3(minX, minY, Vertex.nearZ), tint = tint, uv = new Vector2(0f, 1f) }); // top-left
             mwd.SetNextVertex(new Vertex { position = new Vector3(maxX, minY, Vertex.nearZ), tint = tint, uv = new Vector2(1f, 1f) }); // top-right

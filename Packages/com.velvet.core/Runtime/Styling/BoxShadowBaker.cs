@@ -64,6 +64,12 @@ namespace Velvet
             LinkedListNode<(long shape, long radii, long borders, int w, int h, int skewCenti, long offset)>>
             s_silhouetteLruNodes = new();
 
+        // How many times each bake is drawn on screen (PaintedBakes), and the bakes the cache has let go of while drawn.
+        // Such a bake is destroyed by the last paint to drop it. Rejected: repainting its elements instead, which never
+        // comes to rest while more bakes than the cap are on screen, each repaint evicting another's.
+        private static readonly Dictionary<Texture2D, int> s_holds = new();
+        private static readonly HashSet<Texture2D> s_evictedHeld = new();
+
         private static readonly int BlurRadiusId = Shader.PropertyToID("_BlurRadius");
         private static readonly int ShapeId = Shader.PropertyToID("_Shape");
         private static readonly int ShapeRadiiId = Shader.PropertyToID("_ShapeRadii");
@@ -88,6 +94,12 @@ namespace Velvet
             s_silhouetteCache.Clear();
             s_silhouetteLru.Clear();
             s_silhouetteLruNodes.Clear();
+            foreach (var tex in s_evictedHeld)
+            {
+                if (tex != null) Object.DestroyImmediate(tex);
+            }
+            s_evictedHeld.Clear();
+            s_holds.Clear();
             if (s_material != null)
             {
                 Object.DestroyImmediate(s_material);
@@ -98,10 +110,8 @@ namespace Velvet
 
         // Returns the cached bake of one layer against a caster box, baking it if absent. Keeps the returned key
         // warm in the LRU (touched on hit, re-baked if it was evicted) so a caster re-fetching its own bake never
-        // serves a destroyed texture. NB this only protects the key being fetched: were more than
-        // MaxSilhouetteCacheEntries distinct layers painted in a SINGLE frame, an earlier caster's
-        // already-handed-off texture could be evicted by a later bake that frame. Returns null (the caller paints
-        // nothing) when the shader is unavailable / headless.
+        // serves a destroyed texture; one already painted with is kept by its paint (PaintedBakes). Returns null (the
+        // caller paints nothing) when the shader is unavailable / headless.
         internal static Texture2D? GetOrBakeSilhouette(in ShadowBox box, in ShadowSpec layer, Vector2 skewDeg)
         {
             if (box.Width <= 0f || box.Height <= 0f)
@@ -298,8 +308,9 @@ namespace Velvet
             => new(SpreadRadius(radii.x, spread), SpreadRadius(radii.y, spread),
                 SpreadRadius(radii.z, spread), SpreadRadius(radii.w, spread));
 
-        // Inserts a freshly baked silhouette and evicts the least-recently-used bake (destroying its texture)
-        // when the cache would exceed its cap. A null bake (shader unresolved) is not cached so it re-attempts.
+        // Inserts a freshly baked silhouette and evicts the least-recently-used bake when the cache would exceed its cap, destroying
+        // its texture unless a paint still draws it (LetGo). A null bake (shader unresolved) is not cached so it
+        // re-attempts.
         // Re-storing an already-present key replaces its texture and just refreshes recency (no duplicate node).
         private static void StoreSilhouette(
             (long shape, long radii, long borders, int w, int h, int skewCenti, long offset) key, Texture2D tex)
@@ -312,7 +323,7 @@ namespace Velvet
             {
                 if (existing != null && existing != tex)
                 {
-                    VelvetObjectUtil.Destroy(existing);
+                    LetGo(existing);
                 }
                 s_silhouetteCache[key] = tex;
                 TouchSilhouette(key);
@@ -330,9 +341,36 @@ namespace Velvet
                     s_silhouetteCache.Remove(oldest);
                     if (evicted != null)
                     {
-                        VelvetObjectUtil.Destroy(evicted);
+                        LetGo(evicted);
                     }
                 }
+            }
+        }
+
+        private static void LetGo(Texture2D tex)
+        {
+            if (s_holds.ContainsKey(tex))
+            {
+                s_evictedHeld.Add(tex);
+                return;
+            }
+            VelvetObjectUtil.Destroy(tex);
+        }
+
+        internal static void Hold(Texture2D tex) => s_holds[tex] = s_holds.GetValueOrDefault(tex) + 1;
+
+        internal static void Release(Texture2D tex)
+        {
+            var left = s_holds.GetValueOrDefault(tex) - 1;
+            if (left > 0)
+            {
+                s_holds[tex] = left;
+                return;
+            }
+            s_holds.Remove(tex);
+            if (s_evictedHeld.Remove(tex))
+            {
+                VelvetObjectUtil.Destroy(tex);
             }
         }
 

@@ -195,7 +195,7 @@ namespace Velvet
             s_valueColor!.SetValue(value, colour);
             s_applyValue!.Invoke(accessor, new[] { value });
             _covered &= ~(1 << side);
-            element.MarkDirtyRepaint();
+            FaceBorderOverlay.RepaintWith(element);
         }
 
         // The colour shown on side, for a side in the rule.
@@ -244,7 +244,7 @@ namespace Velvet
                 return;
             }
             s_removeValue!.Invoke(accessor, new[] { s_ids[side] });
-            element.MarkDirtyRepaint();
+            FaceBorderOverlay.RepaintWith(element);
         }
 
         // Lets go of the element's inline rule and keeps this one for the next element.
