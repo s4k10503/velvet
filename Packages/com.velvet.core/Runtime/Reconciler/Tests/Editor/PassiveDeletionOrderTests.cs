@@ -136,6 +136,8 @@ namespace Velvet.Tests
         }
 
         // The component's effect changed while the fallback showed, and the render that reveals it leaves it as it is.
+        // GREEN_ON_BASE(characterization): the base orders these as React does. Taking the ReachTurn call from
+        // ChildListWrites.ApplyOp reddens it.
         [Test]
         public void Given_AnEffectChangedUnderAFallback_When_TheRevealAlsoDeletesBehindTheSuspense_Then_ItsCleanupRunsBetweenTheDeletedOnes()
         {
