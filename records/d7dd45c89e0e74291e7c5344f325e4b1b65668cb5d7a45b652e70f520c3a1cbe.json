@@ -1,0 +1,34 @@
+{
+ "detail": "EditMode: 1 failed among the 87 case(s) that ran the site: Given_InlineChildrenInVirtualListItems_When_ScrolledToADisjointWindow_Then_RecycledChildrenAreReleased",
+ "file": "5384cf94b451dbbbe91da437974bd75ff8e9ce2aa9af1c86d05392a5f626cd2a",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ComponentStateReparityTests.Given_InlineChildrenInVirtualListItems_When_ScrolledToADisjointWindow_Then_RecycledChildrenAreReleased",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/ComponentStateReparityTests.cs": "58fe53f883b80719d12315b00de7533791ae8f5969a59ee0e9c511a8aff2509a",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/FiberExecutionContextTestAccess.cs": "01fd5656127b069cd16cb704c9e880d6ace1c94b3811a1e258c662a405aa4eb2",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/RuntimeStateProbe.cs": "f5d4ec6298d8c5f2eb33b23fa83fc5788fc9c99583dc56c3cdc4243476aa9fce",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  }
+ ],
+ "measured_by": "52925105505",
+ "mutant": {
+  "after": ";",
+  "before": "CleanupElement(row);",
+  "column": 12,
+  "line": 70,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/FiberElementCleaner.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "f2701ae8d2e193a398e558080faeb7bf218f78f677d02bed9c72a2419a9cac22",
+ "verdict": "killed"
+}

@@ -5,7 +5,7 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_ADrivenEnterPartWay_When_AnExitOmitsAValueItMoves_Then_ThatValueGoesOnAsIfNotRemoved(Bezier,Spring,BlankShadow)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "c6945c9ffb4c2f49c0709fb66747c74cd4b82bd1fa3682b543653bb5f8254a46",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -18,7 +18,7 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_ADrivenEnterPartWay_When_AnExitOmitsAValueItMoves_Then_ThatValueGoesOnAsIfNotRemoved(Bezier,Spring,Gradient)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "c6945c9ffb4c2f49c0709fb66747c74cd4b82bd1fa3682b543653bb5f8254a46",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -31,7 +31,7 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_ADrivenEnterPartWay_When_AnExitOmitsAValueItMoves_Then_ThatValueGoesOnAsIfNotRemoved(Bezier,Spring,Shadow)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "c6945c9ffb4c2f49c0709fb66747c74cd4b82bd1fa3682b543653bb5f8254a46",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -44,7 +44,7 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_ADrivenEnterPartWay_When_AnExitOmitsAValueItMoves_Then_ThatValueGoesOnAsIfNotRemoved(Bezier,Tween,BlankShadow)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "c6945c9ffb4c2f49c0709fb66747c74cd4b82bd1fa3682b543653bb5f8254a46",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -57,7 +57,7 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_ADrivenEnterPartWay_When_AnExitOmitsAValueItMoves_Then_ThatValueGoesOnAsIfNotRemoved(Bezier,Tween,Gradient)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "c6945c9ffb4c2f49c0709fb66747c74cd4b82bd1fa3682b543653bb5f8254a46",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -70,7 +70,7 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_ADrivenEnterPartWay_When_AnExitOmitsAValueItMoves_Then_ThatValueGoesOnAsIfNotRemoved(Bezier,Tween,Shadow)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "c6945c9ffb4c2f49c0709fb66747c74cd4b82bd1fa3682b543653bb5f8254a46",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -83,7 +83,7 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_ADrivenEnterPartWay_When_AnExitOmitsAValueItMoves_Then_ThatValueGoesOnAsIfNotRemoved(Spring,Spring,BlankShadow)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "c6945c9ffb4c2f49c0709fb66747c74cd4b82bd1fa3682b543653bb5f8254a46",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -96,7 +96,7 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_ADrivenEnterPartWay_When_AnExitOmitsAValueItMoves_Then_ThatValueGoesOnAsIfNotRemoved(Spring,Spring,Gradient)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "c6945c9ffb4c2f49c0709fb66747c74cd4b82bd1fa3682b543653bb5f8254a46",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -109,7 +109,7 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_ADrivenEnterPartWay_When_AnExitOmitsAValueItMoves_Then_ThatValueGoesOnAsIfNotRemoved(Spring,Spring,Shadow)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "c6945c9ffb4c2f49c0709fb66747c74cd4b82bd1fa3682b543653bb5f8254a46",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -122,7 +122,7 @@
   {
    "case": "Velvet.Tests.MotionInterruptedPlayTests.Given_ADrivenEnterPartWay_When_AnExitOmitsAValueItMoves_Then_ThatValueGoesOnAsIfNotRemoved(Spring,Tween,BlankShadow)",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "c6945c9ffb4c2f49c0709fb66747c74cd4b82bd1fa3682b543653bb5f8254a46",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/MotionInterruptedPlayTests.cs": "df083c0dcdd44b960594d6e55cac109483ec0015d1b0d75b8dbf86e661bd9c75",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -133,7 +133,7 @@
    }
   }
  ],
- "measured_by": "52285354797",
+ "measured_by": "52925105505",
  "mutant": {
   "after": "==",
   "before": "!=",
@@ -147,6 +147,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "tests": "f2701ae8d2e193a398e558080faeb7bf218f78f677d02bed9c72a2419a9cac22",
  "verdict": "killed"
 }

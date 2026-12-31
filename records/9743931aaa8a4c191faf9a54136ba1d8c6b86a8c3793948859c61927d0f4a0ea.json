@@ -1,0 +1,30 @@
+{
+ "detail": "EditMode: 1 failed among the 89 case(s) that ran the site: Given_AStaggeredChildMidwayOnABezier_When_ItsLabelChangesToAnInstantSpringAndItsStaggerRuns_Then_ItLands",
+ "file": "6fa9cb37f4460ae7f4e16b12de38bfd483822fdecd7138b9ab2ffd3b451c3781",
+ "killers": [
+  {
+   "case": "Velvet.Tests.InstantSpringStaggerTests.Given_AStaggeredChildMidwayOnABezier_When_ItsLabelChangesToAnInstantSpringAndItsStaggerRuns_Then_ItLands",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/InstantSpringStaggerTests.cs": "f6c758dc6ea5161897cf96c5fd347cfdb67796eeb552e9152b6ed42e9530574a",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52925105505",
+ "mutant": {
+  "after": ";",
+  "before": "LandAtStart(element, pending, host);",
+  "column": 24,
+  "line": 2123,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleAnimationScheduler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "f2701ae8d2e193a398e558080faeb7bf218f78f677d02bed9c72a2419a9cac22",
+ "verdict": "killed"
+}

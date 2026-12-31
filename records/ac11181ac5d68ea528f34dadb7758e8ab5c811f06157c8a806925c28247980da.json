@@ -5,7 +5,7 @@
   {
    "case": "Velvet.Tests.GestureClassManipulatorTests.Given_HoveredAndTappedElement_When_BothClassesUpdated_Then_SwapsBothStatesClasses",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/GestureClassManipulatorTests.cs": "c291ee76d5540c199ab679dd9a3b7a81757bff952f76cda9c96eec5d28431313",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/GestureClassManipulatorTests.cs": "a2b87e14ba4c719da677da541c1ce231cc525386dab2cb0c2e5cdc0e989a5712",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -20,7 +20,7 @@
   {
    "case": "Velvet.Tests.GestureClassManipulatorTests.Given_TappedElement_When_TapClassesUpdated_Then_SwapsOldTapForNew",
    "files": {
-    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/GestureClassManipulatorTests.cs": "c291ee76d5540c199ab679dd9a3b7a81757bff952f76cda9c96eec5d28431313",
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/GestureClassManipulatorTests.cs": "a2b87e14ba4c719da677da541c1ce231cc525386dab2cb0c2e5cdc0e989a5712",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
     "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -33,7 +33,7 @@
    }
   }
  ],
- "measured_by": "52285354797",
+ "measured_by": "52925105505",
  "mutant": {
   "after": ";",
   "before": "Replace(oldTap, _tapClasses, ActivePriority, before);",
@@ -47,6 +47,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "tests": "f2701ae8d2e193a398e558080faeb7bf218f78f677d02bed9c72a2419a9cac22",
  "verdict": "killed"
 }

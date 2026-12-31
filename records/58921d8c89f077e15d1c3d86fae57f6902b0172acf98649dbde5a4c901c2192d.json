@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "6b186042a7712d9dcd5c286624da56ffef1b733613c516ce7217afe386ad15f4",
+ "killers": [],
+ "measured_by": "52925105505",
+ "mutant": {
+  "after": "",
+  "before": " || refChanged",
+  "column": 28,
+  "line": 221,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentRegistry.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "f2701ae8d2e193a398e558080faeb7bf218f78f677d02bed9c72a2419a9cac22",
+ "verdict": "survived"
+}
