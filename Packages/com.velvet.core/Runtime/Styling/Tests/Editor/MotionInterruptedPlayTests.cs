@@ -1658,11 +1658,12 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ATweenHalfWayOutOfASkew_When_ALabelWithoutOneInterruptsIt_Then_TheSkewRunsOn()
+        public void Given_ATweenHalfWayOutOfASkew_When_ALabelWithoutOneInterruptsIt_Then_TheSkewRunsOn(
+            [Values("opacity-50", "opacity-50 scale-100", "opacity-50 scale-50")] string next)
         {
             // Arrange
             var element = Waiting(Play.LabelChange, Exit(TransitionType.Tween), "skew-x-[20deg]", "");
-            s_poses["third"] = new MotionVariant("opacity-50", Exit(TransitionType.Tween));
+            s_poses["third"] = new MotionVariant(next, Exit(TransitionType.Tween));
             PassSlot(500);
 
             // Act
@@ -1671,6 +1672,73 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Shows(element, Painted.Skew), Is.EqualTo(5.7f).Within(0.7f));
+        }
+
+        [Test]
+        public void Given_ATweenHalfWayOutOfASkew_When_ALabelThatScalesItIsHalfWay_Then_TheScaleIsHalfWay()
+        {
+            // Arrange
+            var element = Waiting(Play.LabelChange, Exit(TransitionType.Tween), "skew-x-[20deg]", "");
+            s_poses["third"] = new MotionVariant("opacity-50 scale-50", Exit(TransitionType.Tween));
+            PassSlot(200);
+
+            // Act
+            SetLabel("third");
+            PassSlot(500);
+
+            // Assert — NaN where the skew has ended.
+            var skewed = AuthoredTransform.TryGetSkew(element, out _, out _);
+            Assert.That(skewed ? AuthoredTransform.Scale(element).value.value.x : float.NaN, Is.EqualTo(0.75f).Within(0.03f));
+        }
+
+        // Of 1, how far a waiting label's scale or rotation has gone from the pose shown to the one named after it.
+        private static float Turned(VisualElement element, bool rotates)
+            => rotates ? 1f - (AuthoredTransform.Rotate(element).value.angle.ToDegrees() / 45f)
+                : 1.5f - AuthoredTransform.Scale(element).value.value.x;
+
+        [TestCase("scale-150", "scale-100", "scale-50 skew-x-6")]
+        [TestCase("rotate-45", "", "skew-x-6")]
+        public void Given_ALabelChangeNotSwappedYet_When_ASkewingOneFollows_Then_ItPlaysFromThePoseShown(
+            string shown, string skipped, string next)
+        {
+            // Arrange
+            s_poses = new Dictionary<string, MotionVariant>
+            {
+                ["hidden"] = "opacity-0 " + shown, ["visible"] = "opacity-100 " + skipped, ["third"] = "opacity-50 " + next,
+            };
+            Mount(Labelled);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            SetLabel("visible");
+            Frame(100);
+
+            // Act
+            SetLabel("third");
+            PassSlot(500);
+
+            // Assert
+            Assert.That(Turned(Second, rotates: skipped == ""), Is.EqualTo(0.5f).Within(0.03f));
+        }
+
+        [TestCase(300, 0.0f)]
+        [TestCase(1000, 0.5f)]
+        public void Given_ASkewedTweenEnterWaitingForItsSlot_When_AnExitWithoutTheSkewReplacesIt_Then_TheAngleWaitsOutTheSlot(
+            int laterMs, float expected)
+        {
+            // Arrange
+            s_poses = Poses("opacity-0 skew-x-[20deg]", "opacity-100", "opacity-0", new StyleTransitionConfig { DurationSec = 3f });
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(100);
+            var element = Second;
+
+            // Act
+            Remove();
+            for (var ms = laterMs - 100; ms > 0; ms -= 10) Frame(10);
+
+            // Assert — NaN where the element draws no skew.
+            Assert.That(1f - (Shows(element, Painted.Skew) / 20f), Is.EqualTo(expected).Within(0.03f));
         }
 
         [Test]
