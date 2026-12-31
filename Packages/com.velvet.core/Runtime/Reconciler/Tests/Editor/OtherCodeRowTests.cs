@@ -140,7 +140,8 @@ namespace Velvet.Tests
             return V.Fragment(Enumerable.Range(0, count).Select(i => V.Div(name: name + i, key: i.ToString())).ToArray());
         }
 
-        // GREEN_ON_BASE(characterization): the base reads where a Portal's row stands, not its distance from the first one.
+        // GREEN_ON_BASE(characterization): the base goes by the rows themselves, twice over. It reddens where both
+        // ChildListWrites.TryGetPhysical counts from the Portal's first row and PortalRowOrder.Settle does nothing.
         [Test]
         public void Given_AChildOtherCodePutBetweenTheRowsOfAPortal_When_TheComponentsOnEitherSideGrowInTurn_Then_EachRowStandsWithItsOwn()
         {
