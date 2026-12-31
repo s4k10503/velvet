@@ -17,19 +17,23 @@ namespace Velvet
     }
 
     // A CSS <easing-function> Velvet runs: a cubic-bezier() curve, or steps(n, jump); or a curve mirrored as motion-utils'
-    // mirrorEasing mirrors one, which MotionEasing gives backInOut.
+    // mirrorEasing mirrors one, which MotionEasing gives backInOut; or a spring's progress (MotionBesideCurve).
     internal readonly struct EaseFunction : IEquatable<EaseFunction>
     {
         public readonly BezierCurve Curve;
         public readonly int Steps;
         public readonly StepJump Jump;
+        private readonly Func<float, float>? _run;
 
-        private EaseFunction(BezierCurve curve, int steps, StepJump jump)
+        private EaseFunction(BezierCurve curve, int steps, StepJump jump, Func<float, float>? run = null)
         {
             Curve = curve;
             Steps = steps;
             Jump = jump;
+            _run = run;
         }
+
+        public static EaseFunction OfRun(Func<float, float> run) => new(default, 0, StepJump.End, run);
 
         public bool IsSteps => Steps > 0;
 
@@ -50,6 +54,7 @@ namespace Velvet
 
         public float Evaluate(float t)
         {
+            if (_run != null) return _run(t);
             if (Steps < 0)
             {
                 // MUTANT_SURVIVES(equivalent, boundary): both halves give 0.5 at 0.5.
@@ -84,12 +89,12 @@ namespace Velvet
         private float OnCurve(float t) => CubicBezierEvaluator.Evaluate(Curve.X1, Curve.Y1, Curve.X2, Curve.Y2, t);
 
         public bool Equals(EaseFunction other)
-            => Steps == other.Steps && Jump == other.Jump && Curve.X1 == other.Curve.X1 && Curve.Y1 == other.Curve.Y1
+            => _run == other._run && Steps == other.Steps && Jump == other.Jump && Curve.X1 == other.Curve.X1 && Curve.Y1 == other.Curve.Y1
                 && Curve.X2 == other.Curve.X2 && Curve.Y2 == other.Curve.Y2;
 
         public override bool Equals(object? obj) => obj is EaseFunction other && Equals(other);
 
-        public override int GetHashCode() => HashCode.Combine(Curve.X1, Curve.Y1, Curve.X2, Curve.Y2, Steps, Jump);
+        public override int GetHashCode() => HashCode.Combine(Curve.X1, Curve.Y1, Curve.X2, Curve.Y2, Steps, Jump, _run);
     }
 
     // The cubic-beziers one source gives the ease-in, ease-out and ease-in-out keywords.
@@ -262,6 +267,8 @@ namespace Velvet
             // The repeat of the latest tween NoteTween saw, and the PropertyOverrides entries it lists.
             public MotionRepeat TweenRepeat;
             public IReadOnlyList<StylePropertyTransition>? TweenOverrides;
+            // What each value no entry names eases by in place of the keyword's curve; null for a tween's own.
+            public EaseFunction? TweenCurve;
             // The name and start of each transition a carry can take over that ran as that tween began
             // (RunningStyleTransition.Running).
             public List<(string Name, double StartSec)>? RunningAtTween;
@@ -350,6 +357,7 @@ namespace Velvet
         {
             if (MotionTweenTiming.PlaysCurve(element))
             {
+                if (TweenCurveOf(element, property) is { } given) return given;
                 return MotionEasing.FunctionOf(resolved, OnWebAnimations(element, property));
             }
             if (!s_bindings.TryGetValue(element, out var binding))
@@ -384,6 +392,7 @@ namespace Velvet
             if (MotionTweenTiming.PlaysCurve(element))
             {
                 return RanAtTween(element, property, startSec) ? curve
+                    : TweenCurveOf(element, property) is { } given ? given.Evaluate
                     : MotionEasing.InPlaceOfEngineCurve(curve, OnWebAnimations(element, property)) ?? curve;
             }
             if (!s_bindings.TryGetValue(element, out var binding) || !binding.Registered
@@ -395,15 +404,20 @@ namespace Velvet
             return ToShaped(element, binding)(curve) ?? curve;
         }
 
+        private static EaseFunction? TweenCurveOf(VisualElement element, string? property)
+            => s_bindings.TryGetValue(element, out var binding) && (property == null || !binding.HasEntryFor(property))
+                ? binding.TweenCurve : null;
+
         private static bool RanAtTween(VisualElement element, string property, double startSec)
             => s_bindings.TryGetValue(element, out var binding) && binding.RunningAtTween?.Contains((property, startSec)) == true;
 
         // For an element whose transitions a Motion's tween on that repeat and those entries is about to time, which UI
         // Toolkit then runs; listened to until NoteTweenEnded finds no tween left playing on it.
         internal static void NoteTween(VisualElement element, MotionRepeat repeat,
-            IReadOnlyList<StylePropertyTransition>? overrides)
+            IReadOnlyList<StylePropertyTransition>? overrides, EaseFunction? curve)
         {
             var binding = s_bindings.GetValue(element, static _ => new Binding());
+            binding.TweenCurve = curve;
             binding.Tweened = true;
             binding.TweenRepeat = repeat;
             binding.TweenOverrides = overrides;
@@ -470,8 +484,9 @@ namespace Velvet
                 {
                     continue;
                 }
+                var given = classes == null ? TweenCurveOf(element, name.ToString()) : null;
                 if (RunningStyleTransition.Retime(element, name,
-                        classes ?? (OnWebAnimations(element, name.ToString()) ? s_engineToAcceleratedMotion : s_engineToMotion))
+                        given is { } curve ? _ => curve.Evaluate : classes ?? (OnWebAnimations(element, name.ToString()) ? s_engineToAcceleratedMotion : s_engineToMotion))
                     is { } run)
                 {
                     NoteRun(binding.Run ??= new(), run);

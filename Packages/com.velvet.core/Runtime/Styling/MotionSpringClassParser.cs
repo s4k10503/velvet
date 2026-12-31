@@ -1207,6 +1207,20 @@ namespace Velvet
             public StyleLonghandSet AutoLonghands;
         }
 
+        // Whether a driver moves what className writes, or leaves it as it does a -auto length.
+        internal static bool Reads(string className)
+        {
+            var read = ReadToken(className, null);
+            if (read.HasAxisValue || read.BothTranslateAxes || read.HasProperty || !read.AutoLonghands.IsEmpty) return true;
+            if (MotionPropertyClassParser.IsThemeColor(className)) return true;
+            if (FiberPaintLeases.Named(new[] { className }) != FiberPaintLeases.Layer.None) return true;
+            var core = StyleArbitraryValueResolver.StripImportant(className, out _);
+            if (!StyleArbitraryValueResolver.TryParse(core, out var style)) return false;
+            return style.Property is ArbitraryProperty.Opacity or ArbitraryProperty.Rotate or ArbitraryProperty.Scale
+                or ArbitraryProperty.ScaleX or ArbitraryProperty.ScaleY or ArbitraryProperty.Translate
+                or ArbitraryProperty.TranslateX or ArbitraryProperty.TranslateY;
+        }
+
         private static TokenReading ReadToken(string className, MotionSlotContext? context)
         {
             var read = new TokenReading();

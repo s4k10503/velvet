@@ -85,8 +85,7 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   that has not finished start from the pose the element shows, on a driven clock too; a preset's exit-from classes
   are not applied. An exit replacing an unfinished enter holds the opacity, translate, scale, rotation, size, color,
   filter and backdrop it names where the enter had brought them until its stagger and delay have passed, and exits
-  from there on its own timing, one it leaves where the enter was taking it included, which for a filter or a backdrop
-  only a `Tween` exit does; what it does not name runs on to where the enter was taking it, whichever transition type either has: on
+  from there on its own timing, one it leaves where the enter was taking it included; what it does not name runs on to where the enter was taking it, whichever transition type either has: on
   the enter's own timing, a paint layer and a skew among it. Where the enter was still waiting for its slot, what a
   driver runs goes on to wait that slot, and what UI Toolkit's transition runs starts from the moment of the exit. That
   holds value by value, so an exit that changes the left padding of a `p-16` leaves the other three sides to go on, one
@@ -462,9 +461,8 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   cost as the lengths above.
 - **Font size and letter spacing:** `text-[20px]` and `tracking-[2px]`, and the named font sizes, which read the
   bundled scale (`text-xs` … `text-9xl` from `_tokens.uss`), so a `text-sm` → `text-2xl` delta animates. `tracking-normal`
-  is a pixel length of zero. The other tracking presets are not driven: `tracking-wide` is an em length measured on
-  the element, as `tracking-[0.025em]` is, which a play does not carry, so a delta through one lands instantly.
-  Reach for the pixel bracket when you want the spacing to move.
+  is a pixel length of zero. The other tracking presets are em lengths measured on the element, as `tracking-[0.025em]`
+  is, which the driver does not read (*What a driver does not read* below).
 - **A project's theme variables.** A class whose value a project's sheet declares (`--spacing`, `--spacing-gutter`,
   `--text-lg`, …) is read as the value it resolves to on the element, so `p-4` and `p-gutter` animate to what they show
   at rest. The value is read when the play starts: a theme changed during the play leaves its target alone, and the
@@ -541,8 +539,12 @@ missing or cannot be invoked, the play uses the ordinary inline or resolved star
   go.
 - **Not driven,** each because the class alone yields no number to interpolate or because another
   subsystem owns the slot: `-auto` lengths (`w-auto`, `top-auto`) are modes, not magnitudes (a `-auto` start
-  reads from the layout and animates, and a `-auto` target is read as above); `filter-*` transitions by its own
-  path ([styling-filters.md](styling-filters.md#transitions)).
+  reads from the layout and animates, and a `-auto` target is read as above).
+- **What a driver does not read** (`blur-*` and the other filters, `backdrop-*`, `grow`, an em letter spacing, a class only
+  a project's sheet declares) moves on UI Toolkit's transition beside the driver, along the play's own curve: the
+  cubic-bezier for its duration, or the spring as Framer Motion runs one on a value it cannot count, from 0 to 100 percent
+  of the way. A play that repeats, is on a playback or is on another clock (*Clocks* below), and an exit inside a
+  `PopLayout` ghost, land such a value with the pose.
 - A target-only uniform scale lands instantly when the sampled x and y scale values differ. The edge
   a `divide-dashed` or `divide-dotted` divider draws is sampled as the color its dash takes.
 - **Percentage translate** (`translate-x-1/2`, `translate-x-full`, `translate-1/2`, `translate-full`, `translate-x-[50%]`)

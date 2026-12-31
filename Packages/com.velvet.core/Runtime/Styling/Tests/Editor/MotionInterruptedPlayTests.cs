@@ -32,6 +32,7 @@ namespace Velvet.Tests
         private static Dictionary<string, MotionVariant> s_poses;
         private static string s_className;
         private static MotionVariant s_parentThird;
+        private static StyleTransitionConfig s_parentTransition;
         private static StateUpdater<bool> s_setShown;
         private static StateUpdater<string> s_setLabel;
 
@@ -48,6 +49,7 @@ namespace Velvet.Tests
             s_poses = null;
             s_className = null;
             s_parentThird = "";
+            s_parentTransition = null;
         }
 
         public override void TearDown()
@@ -119,7 +121,7 @@ namespace Velvet.Tests
 
         private static VNode Parent(string label, string initial)
         {
-            var orchestration = new StyleTransitionConfig
+            var orchestration = s_parentTransition ?? new StyleTransitionConfig
             {
                 DurationSec = 1f, Easing = EasingMode.Linear, DelayChildrenSec = 0.5f,
             };
@@ -3250,17 +3252,86 @@ namespace Velvet.Tests
                 _ => Blur(element) / 8f,
             };
 
-        // The second child half way through an enter of a second to a pose, whose exit names that value too or takes it back.
-        private VisualElement PartWayTo(Undriven value, bool back)
+        private (string Before, string After) EndsOf(Undriven value)
         {
             AttachSheet(".app-tight { letter-spacing: 0px; } .app-tracked { letter-spacing: 10px; }");
-            var (before, after) = value switch
+            return value switch
             {
                 Undriven.Backdrop => ("backdrop-brightness-100", "backdrop-brightness-0"),
                 Undriven.LetterSpacing => ("app-tight", "app-tracked"),
                 Undriven.GrowByItsShorthand => ("grow-0", "grow"),
                 _ => ("blur-[0px]", "blur-[8px]"),
             };
+        }
+
+        [Test]
+        public void Given_APoseWithAValueNoDriverReads_When_ASpringOrABezierPlaysToIt_Then_TheValueKeepsUpWithTheOpacity(
+            [Values] Play play, [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values(Undriven.Blur, Undriven.Backdrop, Undriven.LetterSpacing)] Undriven value)
+        {
+            // Arrange
+            var (before, after) = EndsOf(value);
+            var element = Waiting(play, type, before, after);
+
+            // Act
+            PassSlot(type == TransitionType.Spring ? 120 : 500);
+
+            // Assert — NaN where the opacity is not part way.
+            Assert.That(WayOf(element, value) - PartWay(element.resolvedStyle.opacity), Is.EqualTo(0f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AParentWhosePoseMovesOnlyAFilter_When_ItsChildrenWaitForIt_Then_TheyStartOnceItHasPlayed(
+            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            s_parentThird = "blur-[8px]";
+            s_parentTransition = new StyleTransitionConfig
+            {
+                Type = type, DurationSec = 1f, BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
+                When = TransitionWhen.BeforeChildren,
+            };
+            s_poses = new Dictionary<string, MotionVariant>
+            {
+                ["hidden"] = "opacity-0", ["visible"] = "opacity-0", ["third"] = "opacity-100",
+            };
+            Mount(Labelled);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+
+            // Act
+            SetLabel("third");
+            Frame(FrameMs);
+            Frame(300);
+
+            // Assert — NaN where the parent has not begun.
+            var parent = _window.rootVisualElement.Q("app-parent");
+            Assert.That(Blur(parent) > 0.5f ? Second.resolvedStyle.opacity : float.NaN, Is.EqualTo(0f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base's spring exit, which leaves the blur to land, lasts as long. Have
+        // WaitsForBeside return false and this reddens: the child leaves with its blur.
+        [Test]
+        public void Given_ASpringExitWhoseBlurRestsAheadOfItsTranslate_When_TheBlurHasRested_Then_TheChildIsStillThere()
+        {
+            // Arrange
+            s_staggerSec = 0f;
+            s_poses = Poses("opacity-0", "opacity-100", "translate-x-[4000px] blur-[8px]",
+                new StyleTransitionConfig { Type = TransitionType.Spring, Stiffness = 100f, Damping = 4f });
+            MountAtRest(Toggler);
+
+            // Act
+            Remove();
+            for (var i = 0; i < 40; i++) Frame(100);
+
+            // Assert
+            Assert.That(Second, Is.Not.Null);
+        }
+
+        // The second child half way through an enter of a second to a pose, whose exit names that value too or takes it back.
+        private VisualElement PartWayTo(Undriven value, bool back, TransitionType type = TransitionType.Tween)
+        {
+            var (before, after) = EndsOf(value);
             var entry = value switch
             {
                 Undriven.BlurByAnEntry => "filter",
@@ -3268,10 +3339,10 @@ namespace Velvet.Tests
                 _ => null,
             };
             s_transition = entry == null
-                ? s_linearSecond
+                ? Exit(type)
                 : new StyleTransitionConfig
                 {
-                    DurationSec = 4f, Easing = EasingMode.Linear,
+                    Type = type, DurationSec = 4f, Easing = EasingMode.Linear,
                     PropertyOverrides = new[] { new StylePropertyTransition(entry, durationSec: 1f, easing: EasingMode.Linear) },
                 };
             (s_staggerSec, s_poses) = (0f, Poses("opacity-0 " + before, "opacity-100 " + after, "opacity-0 " + (back ? before : after), s_transition));
@@ -3284,10 +3355,10 @@ namespace Velvet.Tests
 
         [Test]
         public void Given_AnEnterPartWay_When_AnExitNamesWhereItTakesAValueNoDriverReads_Then_TheValueGoesThereInTheExitsTime(
-            [Values] Undriven value)
+            [Values] Undriven value, [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type)
         {
             // Arrange
-            var element = PartWayTo(value, back: false);
+            var element = PartWayTo(value, back: false, type);
             var reached = PartWay(WayOf(element, value));
 
             // Act
@@ -3301,10 +3372,11 @@ namespace Velvet.Tests
 
         // As in motion.dev, where an animation back runs for the duration it is given.
         [Test]
-        public void Given_AnEnterPartWay_When_AnExitTakesAValueBack_Then_TheValueGoesBackInTheExitsTime([Values] Undriven value)
+        public void Given_AnEnterPartWay_When_AnExitTakesAValueBack_Then_TheValueGoesBackInTheExitsTime([Values] Undriven value,
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type)
         {
             // Arrange
-            var element = PartWayTo(value, back: true);
+            var element = PartWayTo(value, back: true, type);
             var reached = PartWay(WayOf(element, value));
 
             // Act

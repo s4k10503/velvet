@@ -78,6 +78,8 @@ namespace Velvet
             // Whether a spring play runs each channel on the transition Framer picks for its type
             // (StyleTransitionConfig.PerValueDefaults).
             internal bool PerValueDefaults { get; init; }
+            // Set on a spring or bezier play that UI Toolkit's transitions run beside the driver.
+            internal MotionBesideCurve? BesideCurve { get; init; }
         }
 
         // What an enter CancelEnter stopped leaves to the exit that replaces it.
@@ -343,6 +345,11 @@ namespace Velvet
 
             if (type == TransitionType.Spring)
             {
+                if (WithSpringBeside(in play, stiffness, damping, mass, springSettleSec, springDescription) is { } sprung)
+                {
+                    PlayEnterInternal(in sprung, sprung.DurationSec, sprung.Easing, variantMode: true, propertyOverrides);
+                    return;
+                }
                 StartSpringVariant(FromPoseShown(in play), stiffness, damping, mass, springSettleSec, springDescription);
                 return;
             }
@@ -350,6 +357,11 @@ namespace Velvet
             if (type == TransitionType.Bezier && (durationSec != 0f || StylePropertyTransition.AnyAnimates(propertyOverrides)
                 || LandsOnceWaited(in play, durationSec)))
             {
+                if (WithBezierBeside(in play, new BezierCurve(bezierX1, bezierY1, bezierX2, bezierY2), durationSec) is { } curved)
+                {
+                    PlayEnterInternal(in curved, curved.DurationSec, curved.Easing, variantMode: true, propertyOverrides);
+                    return;
+                }
                 StartBezierVariant(FromPoseShown(in play), bezierX1, bezierY1, bezierX2, bezierY2, durationSec);
                 return;
             }
@@ -412,7 +424,7 @@ namespace Velvet
             {
                 DurationSec = durationSec, Easing = easing, DelaySec = play.DelaySec, DelayOffsetSec = delayOffsetSec,
                 AllProperties = variantMode, PropertyOverrides = propertyOverrides, OrchestrationSec = play.OrchestrationSec,
-                Repeat = play.Repeat, AtOnce = AtOnceOf(in play),
+                Repeat = play.Repeat, AtOnce = AtOnceOf(in play), Curve = play.BesideCurve?.Curve,
             };
             StopKeeping(element);
             var (durationList, delayList) = ApplyTransitionsFrom(element, drawn, spec, out var timing);
@@ -777,7 +789,7 @@ namespace Velvet
                 var seen = MotionShownToEnd.On(element);
                 TakeWholeTime(element, pending);
                 LetGoOfValues(element, pending);
-                KeepShownBeside(element, toClasses, seen, pending.Spec!.Value);
+                if (pending.Spec!.Value.Curve == null) KeepShownBeside(element, toClasses, seen, pending.Spec!.Value);
                 TakeOff(element, pending.FromClasses, toClasses);
                 StyleAnimationClassUtils.AddClasses(element, toClasses, StyleLayerPriority.Animation, Context,
                     realiseInline: !variantMode);
@@ -788,7 +800,7 @@ namespace Velvet
             // The CSS opacity transition is now firing — start sampling the caster's opacity each frame so its
             // ring band fades in lockstep with it.
             RingCoFadeCoordinator.StartRingCoFadeTick(pending);
-            if (pending.Beside is { } beside) StartBezierTick(element, beside);
+            if (pending.Beside is { } beside) StartBeside(element, beside);
 
             // Step 3: after the duration, restore the element's transition timing. Classic enter also removes the
             // transient to-classes; variantMode KEEPS them (they are the persistent resting variant). Sized from the
@@ -799,8 +811,10 @@ namespace Velvet
             // it actually finishes.
             var durationMs = (long)SlowestPropertyTimeoutMs(pending.DurationList, pending.DelayList)
                 + AnimationGraceMs;
-            var timeout = host.schedule.Execute(() =>
+            IVisualElementScheduledItem? timeout = null;
+            timeout = host.schedule.Execute(() =>
             {
+                if (WaitsForBeside(pending, timeout!)) return;
                 if (_pendingEnters.Remove(element, out var completed))
                 {
                     if (!variantMode)
@@ -874,6 +888,15 @@ namespace Velvet
                 LandInline = landInline,
             };
 
+            if (ExitBeside(in play, config) is { } carried)
+            {
+                landInline?.Invoke(true);
+                ReleaseHeld(element);
+                CancelExit(element);
+                PlayTransitionExit(in carried);
+                return;
+            }
+
             // A spring landing at once takes the zero-duration path below.
             if (config.Type == TransitionType.Spring && !config.LandsAtOnceAfter(play.AdditionalDelaySec))
             {
@@ -932,6 +955,7 @@ namespace Velvet
                 OrchestrationSec = play.OrchestrationSec,
                 Repeat = play.Repeat,
                 AtOnce = AtOnceOf(in play),
+                Curve = play.BesideCurve?.Curve,
             };
             StopKeeping(element);
             // What the exit moves is held where the enter left it until the swap, and the rest of the enter runs on.
@@ -1054,7 +1078,7 @@ namespace Velvet
             // stable host so its ring band fades out in lockstep (and keeps ticking through any
             // reconcile-reorder detach of the exiting ghost, which is why the host is not the ghost).
             RingCoFadeCoordinator.StartRingCoFadeTick(pending);
-            if (pending.Beside is { } beside) StartBezierTick(element, beside);
+            if (pending.Beside is { } beside) StartBeside(element, beside);
 
             // Step 3: invoke onComplete after the duration. Sized from the SLOWEST animating property
             // (SlowestPropertyTimeoutMs) rather than just the top-level DurationSec/DelaySec: a variant
@@ -1063,8 +1087,10 @@ namespace Velvet
             // while that slower property is still mid-tween.
             var durationMs = (long)SlowestPropertyTimeoutMs(pending.DurationList, pending.DelayList)
                 + AnimationGraceMs;
-            var timeout = host.schedule.Execute(() =>
+            IVisualElementScheduledItem? timeout = null;
+            timeout = host.schedule.Execute(() =>
             {
+                if (WaitsForBeside(pending, timeout!)) return;
                 if (_pendingExits.Remove(element, out var completed))
                 {
                     RingCoFadeCoordinator.EndRingCoFade(completed);
@@ -2631,6 +2657,7 @@ namespace Velvet
             {
                 GiveUpNamed(element, play.FromClasses, play.ToClasses, transitions: true);
             }
+            paints |= play.BesideCurve != null;
             if (longhands.IsEmpty && !paints && !MayConvert(in play))
             {
                 return null;
@@ -2642,31 +2669,156 @@ namespace Velvet
             var lease = paints ? Context?.PaintLeases?.Open(element, drawnFrom, planTo, play.IsExit) : null;
             var plan = Plan(element, drawnFrom, planTo, slots, lease, play.Seen);
             // UI Toolkit converts by the parent's border box, and a percentage is of its content box.
-            plan = MotionSpringClassParser.Keeping(plan, longhands.Union(plan.Converts));
+            if (play.BesideCurve == null) plan = MotionSpringClassParser.Keeping(plan, longhands.Union(plan.Converts));
             if (plan.IsEmpty)
             {
                 return null;
             }
             driven = MotionSpringClassParser.Longhands(plan);
-            var timing = new DrivenTweenTiming(play.DelaySec, play.DurationSec, play.Easing, play.PropertyOverrides,
-                play.OrchestrationSec);
-            var state = Skewing(BezierTweenDriver.CreateTween(plan, timing))!;
-            (state.ElapsedSec, state.AtStart) = (-(timing.StartDelaySec + delay.OffsetSec), true);
-            // What the transition's own list says.
-            state.DelayBaseSec += delay.OffsetSec;
-            state.LeavesTransitions = true;
-            GestureChannelMask.MarkExit(state, play.IsExit);
-            ContinueBezier(in play, state, context, drawn);
+            var spring = Skewing(play.BesideCurve?.Spring(plan));
+            var state = spring != null ? null : BesideBezier(in play, plan, delay.OffsetSec, context, drawn);
+            if (spring != null)
+            {
+                GestureChannelMask.MarkExit(spring, play.IsExit);
+                ContinueSpring(in play, spring, context, drawn);
+            }
             GiveUp(element, driven, plan.SkewX != null, plan.SkewY != null, axes);
-            MotionAxisShare.Share(state, axes, RunningOn(element).Select(static on => State(on)!));
             var beside = new PendingAnimation
             {
-                AnimatingElement = element, Bezier = state, StartsPartWay = play.ReplacesEnter, IsExit = play.IsExit,
+                AnimatingElement = element, Spring = spring, Bezier = state, StartsPartWay = play.ReplacesEnter,
+                IsExit = play.IsExit, Settles = play.BesideCurve != null,
+                PreRollSec = play.BesideCurve == null ? 0f : Math.Max(0f, -(delay.OffsetSec + play.DelaySec
+                    + StylePropertyTransition.EarliestAfterSec(play.PropertyOverrides, play.DelaySec, play.OrchestrationSec))),
             };
+            MotionAxisShare.Share(State(beside)!, axes, RunningOn(element).Select(static on => State(on)!));
             AddRunning(element, beside);
             // As RewriteAfterLanding.
             Context?.PendingCompletions.Add(new ReconcilerContext.PendingCompletion(() => ReassertRunning(element), null, null));
             return beside;
+        }
+
+        // The driver's state of what a Tween, or a Bezier with a curve beside it, leaves to it.
+        private BezierTweenState BesideBezier(in VariantPlay play, MotionSpringClassParser.SpringPlan plan, float offsetSec,
+            MotionSlotContext? context, MotionDrawnValues? drawn)
+        {
+            var state = Skewing(play.BesideCurve?.Bezier(plan));
+            if (state == null)
+            {
+                var timing = new DrivenTweenTiming(play.DelaySec, play.DurationSec, play.Easing, play.PropertyOverrides,
+                    play.OrchestrationSec);
+                state = Skewing(BezierTweenDriver.CreateTween(plan, timing))!;
+                state.ElapsedSec = -(timing.StartDelaySec + offsetSec);
+                // What the transition's own list says.
+                state.DelayBaseSec += offsetSec;
+            }
+            (state.AtStart, state.LeavesTransitions) = (true, true);
+            GestureChannelMask.MarkExit(state, play.IsExit);
+            ContinueBezier(in play, state, context, drawn);
+            return state;
+        }
+
+        // play with its spring beside UI Toolkit's transitions, for a value no driver reads; null where the driver plays it
+        // all.
+        private VariantPlay? WithSpringBeside(in VariantPlay play, float stiffness, float damping, float mass,
+            double? settleSec, DurationSpringDescription? description)
+        {
+            if (!CarriesBeside(in play)) return null;
+            // Copied out because a lambda cannot capture an `in` parameter.
+            var (defaults, overrides) = (play.PerValueDefaults, play.PropertyOverrides);
+            var (delaySec, orchestrationSec) = (play.DelaySec, play.OrchestrationSec);
+            return On(in play, MotionBesideCurve.OfSpring((stiffness, damping, mass), settleSec, defaults,
+                plan => MotionSpringDriver.WithOverrides(
+                    MotionSpringDriver.Create(plan, stiffness, damping, mass, default, settleSec, description, defaults),
+                    overrides, delaySec, orchestrationSec)));
+        }
+
+        private VariantPlay? WithBezierBeside(in VariantPlay play, BezierCurve curve, float durationSec)
+        {
+            if (!CarriesBeside(in play) || !ValidateBezierParameters(curve.X1, curve.Y1, curve.X2, curve.Y2, durationSec))
+            {
+                return null;
+            }
+            var (overrides, delaySec, orchestrationSec) = (play.PropertyOverrides, play.DelaySec, play.OrchestrationSec);
+            return On(in play, MotionBesideCurve.OfBezier(curve, durationSec,
+                plan => BezierTweenDriver.WithOverrides(
+                    BezierTweenDriver.Create(plan, curve.X1, curve.Y1, curve.X2, curve.Y2, durationSec), overrides, delaySec,
+                    orchestrationSec)));
+        }
+
+        private static VariantPlay? On(in VariantPlay play, MotionBesideCurve? curve)
+            => curve == null ? null
+                : play with { BesideCurve = curve, DurationSec = curve.DurationSec, Easing = StyleEaseCurve.NearestMode(curve.Curve) };
+
+        private VariantPlay? ExitBeside(in VariantPlay play, StyleTransitionConfig config)
+        {
+            if (config.Type == TransitionType.Spring && !config.LandsAtOnceAfter(play.AdditionalDelaySec))
+            {
+                return config.ExitSpring is { } physics
+                    ? WithSpringBeside(in play, physics.Stiffness, physics.Damping, physics.Mass, null, null)
+                    : WithSpringBeside(in play, config.Stiffness, config.Damping, config.Mass, config.SpringSettleSec,
+                        config.SpringDescription);
+            }
+            return config.Type == TransitionType.Bezier ? WithBezierBeside(in play, ExitCurveOf(config), config.DurationSec) : null;
+        }
+
+        // Whether UI Toolkit's transitions can run a spring or bezier play's value no driver reads: on the panel's time, once,
+        // and where no detach ends them.
+        private bool CarriesBeside(in VariantPlay play)
+        {
+            if (!Clock.StepsOnPanelTime || play.Playback != null || play.Repeat.Count > 0f || play.RestingClasses == null
+                || (play.IsExit && InsidePinnedGhost(play.Element)))
+            {
+                return false;
+            }
+            using var themeScope = StyleThemeTokens.Use(Context, play.Element);
+            return MotionBesideCurve.Carries(play.Element, play.FromClasses, play.ToClasses, RestingClassesOf(play.Element));
+        }
+
+        // MotionPlaySpan.HeldBy of what UI Toolkit's transitions run beside a spring or bezier play's driver, 0 for none.
+        internal double BesideSpanSec(VisualElement element, StyleTransitionConfig config, string[]? fromClasses, string[]? toClasses)
+        {
+            var play = new VariantPlay
+            {
+                Element = element, FromClasses = fromClasses ?? Array.Empty<string>(),
+                ToClasses = toClasses ?? Array.Empty<string>(), RestingClasses = Array.Empty<string>(),
+                Repeat = config.PlayedRepeat, PropertyOverrides = config.PropertyOverrides, DelaySec = config.DelaySec,
+                PerValueDefaults = config.PerValueDefaults,
+            };
+            var beside = config.Type == TransitionType.Spring && !config.LandsAtOnceAfter(0f)
+                ? WithSpringBeside(in play, config.Stiffness, config.Damping, config.Mass, config.SpringSettleSec,
+                    config.SpringDescription)
+                : config.Type == TransitionType.Bezier
+                    ? WithBezierBeside(in play, new BezierCurve(config.BezierX1, config.BezierY1, config.BezierX2, config.BezierY2),
+                        config.DurationSec)
+                    : null;
+            return beside is { } carried ? config.DelaySec + carried.DurationSec : 0.0;
+        }
+
+        private void StartBeside(VisualElement element, PendingAnimation beside)
+        {
+            if (beside.Spring != null)
+            {
+                StartSpringTick(element, beside, beside.PreRollSec);
+                return;
+            }
+            StartBezierTick(element, beside, beside.PreRollSec);
+        }
+
+        // Has the completion of a play wait on for a spring beside it that rests after the transitions do.
+        private bool WaitsForBeside(PendingAnimation pending, IVisualElementScheduledItem timeout)
+        {
+            if (pending.Beside is not { Settles: true, Settled: false } beside) return false;
+            if (!RunningOn(pending.AnimatingElement!).Contains(beside)) return false;
+            timeout.ExecuteLater(StyleAnimateDriver.TickMs);
+            return true;
+        }
+
+        // Whether pending is beside an exit's transitions, where it stays until that exit completes, which its cancel can still
+        // turn back.
+        private bool StaysBeside(VisualElement element, PendingAnimation pending)
+        {
+            pending.Settled = true;
+            return ReferenceEquals(_pendingExits.GetValueOrDefault(element)?.Beside, pending);
         }
 
         private static bool MayConvert(in VariantPlay play)
@@ -2707,8 +2859,7 @@ namespace Velvet
         // back, or stops it where there is none.
         private void TurnBack(VisualElement element, PendingAnimation beside, bool reverses)
         {
-            var state = beside.Bezier!;
-            var fromWait = state.Tick == null;
+            var fromWait = TickOf(beside) == null;
             if (!RunningOn(element).Contains(beside))
             {
                 return;
@@ -2720,10 +2871,23 @@ namespace Velvet
                 ReassertHeld(element);
                 return;
             }
-            BezierTweenDriver.Retarget(state, fromWait);
+            beside.Settled = false;
+            if (beside.Spring is { } spring)
+            {
+                if (fromWait) MotionSpringDriver.Halt(spring);
+                MotionSpringDriver.Retarget(spring);
+            }
+            else
+            {
+                BezierTweenDriver.Retarget(beside.Bezier!, fromWait);
+            }
             ReassertRunning(element);
-            if (fromWait) StartBezierTick(element, beside);
+            beside.PreRollSec = 0f;
+            if (fromWait) StartBeside(element, beside);
         }
+
+        private static IVisualElementScheduledItem? TickOf(PendingAnimation pending)
+            => pending.Spring != null ? pending.Spring.Tick : pending.Bezier!.Tick;
 
         private static readonly StyleLonghandSet s_transform =
             StyleLonghandSet.Of(StyleLonghand.Scale).Union(StyleLonghandSet.Of(StyleLonghand.Rotate));
@@ -2764,10 +2928,13 @@ namespace Velvet
         private static IReadOnlyList<StylePropertyTransition>? VariantOverrides(StyleTransitionConfig config, bool variant)
             => variant ? config.PropertyOverrides : null;
 
+        private static BezierCurve ExitCurveOf(StyleTransitionConfig config)
+            => config.ExitBezier ?? new BezierCurve(config.BezierX1, config.BezierY1, config.BezierX2, config.BezierY2);
+
         // Deferred-to-attach when off-panel, same as the spring exit.
         private void StartBezierExit(in VariantPlay play, StyleTransitionConfig config)
         {
-            var curve = config.ExitBezier ?? new BezierCurve(config.BezierX1, config.BezierY1, config.BezierX2, config.BezierY2);
+            var curve = ExitCurveOf(config);
             StartBezierVariant(in play, curve.X1, curve.Y1, curve.X2, curve.Y2, config.DurationSec);
         }
 
@@ -2986,7 +3153,7 @@ namespace Velvet
 
             for (var remaining = preRollSec; remaining > 0f; remaining -= PreRollStepSec)
             {
-                if (MotionSpringDriver.Step(element, state, Math.Min(remaining, PreRollStepSec)))
+                if (MotionSpringDriver.Step(element, state, Math.Min(remaining, PreRollStepSec)) && !StaysBeside(element, pending))
                 {
                     FinishSpring(element, pending, state);
                     return;
@@ -3008,7 +3175,7 @@ namespace Velvet
                     return;
                 }
 
-                if (MotionSpringDriver.Step(element, state, dt))
+                if (MotionSpringDriver.Step(element, state, dt) && !StaysBeside(element, pending))
                 {
                     FinishSpring(element, pending, state);
                 }
@@ -3098,7 +3265,7 @@ namespace Velvet
 
             RingCoFadeCoordinator.StartRingCoFadeTick(pending);
 
-            if (preRollSec > 0f && BezierTweenDriver.Step(element, state, preRollSec))
+            if (preRollSec > 0f && BezierTweenDriver.Step(element, state, preRollSec) && !StaysBeside(element, pending))
             {
                 FinishBezier(element, pending, state);
                 return;
@@ -3119,9 +3286,7 @@ namespace Velvet
                     return;
                 }
 
-                // What runs beside an exit's transition stays until that exit completes, which its cancel can still turn back.
-                if (BezierTweenDriver.Step(element, state, dt)
-                    && !ReferenceEquals(_pendingExits.GetValueOrDefault(element)?.Beside, pending))
+                if (BezierTweenDriver.Step(element, state, dt) && !StaysBeside(element, pending))
                 {
                     FinishBezier(element, pending, state);
                 }
@@ -4131,6 +4296,9 @@ namespace Velvet
 
             // MotionAtOnce.Names of the play.
             public List<StylePropertyName>? AtOnce { get; init; }
+
+            // MotionBesideCurve.Curve.
+            public EaseFunction? Curve { get; init; }
         }
 
         private (List<TimeValue> durationList, List<TimeValue>? delayList) ApplyTransitionStyles(
@@ -4140,7 +4308,7 @@ namespace Velvet
                 (spec.DurationSec, spec.Easing, spec.DelaySec, spec.DelayOffsetSec);
             var (allProperties, propertyOverrides) = (spec.AllProperties, spec.PropertyOverrides);
             timing = MotionTweenTiming.Begin(element);
-            StyleEaseCurve.NoteTween(element, spec.Repeat, allProperties ? propertyOverrides : null);
+            StyleEaseCurve.NoteTween(element, spec.Repeat, allProperties ? propertyOverrides : null, spec.Curve);
             // Per-property overrides extend the "all" catch-all with an explicit property list — reachable only
             // where a variant swap would otherwise set transition-property: all (allProperties), matching the
             // contract documented on StyleTransitionConfig.PropertyOverrides. Every other combination (no
@@ -4741,7 +4909,7 @@ namespace Velvet
             var reverses = !forTeardown && animateReversal && element.panel != null;
             // An enter's goes on with what no play since moves, once it has started.
             var beside = pending.Beside;
-            if (beside != null && (beside.IsExit || beside.Bezier!.Tick == null))
+            if (beside != null && (beside.IsExit || TickOf(beside) == null))
             {
                 TurnBack(element, beside, reverses && beside.IsExit);
             }
@@ -4976,6 +5144,11 @@ namespace Velvet
             // What a driver moves of a play UI Toolkit's transition runs (DriveBeside), and has that planned again on the styled
             // element ahead of the swap; null where it was.
             public PendingAnimation? Beside;
+            // Of what runs beside a play's transitions: how far in it starts, whether the play completes only once this has come
+            // to rest, and whether it has.
+            public float PreRollSec;
+            public bool Settles;
+            public bool Settled;
             public Action? PlanBeside;
             // The poses a cancelled exit's reversal takes the element from and back to.
             public (string[] From, string[] To)? Undoes;
