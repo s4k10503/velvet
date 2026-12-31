@@ -750,6 +750,21 @@ namespace Velvet
             }
         }
 
+        // In the lanes it has queued. A Normal render of one that has the Transition lane alone would take up none of what it
+        // was asked for.
+        internal static void ScheduleAgain(ComponentFiber fiber)
+        {
+            var queued = fiber.LaneQueue;
+            if (queued.Count == 0)
+            {
+                fiber.IsDirty = false;
+                RequestRenderFromHook(fiber);
+                return;
+            }
+            if (queued.Min != FiberUpdatePriority.Transition) ScheduleFlush(fiber, queued.Min);
+            if (queued.Contains(FiberUpdatePriority.Transition)) ScheduleFlush(fiber, FiberUpdatePriority.Transition);
+        }
+
         // Kept out of ScheduleFlush, whose every call would otherwise build this closure
         // (RenderCommitAllocationTests).
         private static void ScheduleStandaloneFlush(ComponentFiber fiber)

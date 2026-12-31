@@ -2437,11 +2437,7 @@ namespace Velvet
                     AddOffscreenChange(commit, fiber, hidden: false);
                     // FlushState deferred this fiber's update while it was hidden and left nothing scheduled, and the walk
                     // revealing it renders no update of a transition it is not itself rendering.
-                    if (fiber.IsDirty)
-                    {
-                        fiber.IsDirty = false;
-                        FiberWorkLoop.RequestRenderFromHook(fiber);
-                    }
+                    if (fiber.IsDirty) FiberWorkLoop.ScheduleAgain(fiber);
                 }
             }
         }

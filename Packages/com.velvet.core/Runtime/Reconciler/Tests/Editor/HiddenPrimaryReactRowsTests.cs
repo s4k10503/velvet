@@ -196,6 +196,8 @@ namespace Velvet.Tests
         private const string WithoutActions = @"i|a=p>!p|_,_/_/_>->_,_/p/_>=>=>=>=>=>=
 n|a=p Tb=ready1>v=ready2>a=none|_,_/_/_>->=>ready2,ready2/_/ready1>=>=>=>=>=>=
 m|v=heavy>Ta=none|->=>=>_,_/p/_>=>=>=>=>=
+h|a=p>!p Tv=heavy2|_,_/_/_>->heavy2,ready0/p/_>=>=>=>=>=>heavy2,heavy2/p/_
+h|a=p Tb=q>Tv=heavy>a=none Tb=ready2|_,_/_/_>->=>heavy,ready0/_/ready2>=>heavy,heavy/_/ready2>=>=>=>=
 h|a=p Tb=q>Tv=ready3>a=none Tb=q2|_,_/_/_>->=>=>=>=>=>=>ready3,ready3/_/q2>=
 d|a=p v=ready2>Tv=heavy>a=none v=heavy2|_,_/_/_>->=>heavy,ready0/_/_>=>=>=>=>=>heavy2,heavy2/_/_
 i|a=p v=heavy>Tb=ready1>a=none v=ready3|_,_/_/_>->=>ready3,ready3/_/ready1>=>=>=>=>=>=
