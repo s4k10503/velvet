@@ -2499,7 +2499,7 @@ namespace Velvet
             return FiberPaintLeases.WithoutBlank(fromClasses, after.ToArray());
         }
 
-        // What of an exit UI Toolkit's transition cannot move, for the driver to: the box it takes away; a skew
+        // What of an exit UI Toolkit's transition cannot move, for the driver to: the box or the visibility it takes away; a skew
         // angle and the scale and rotate it is composed into, an exit's own or that of an enter running on; a paint layer
         // such an enter draws; and the translate or the scale the exit moves along one axis (axes) while the enter takes it
         // along the other.
@@ -2512,10 +2512,7 @@ namespace Velvet
             {
                 longhands = longhands.Union(StyleLonghandSet.Of(longhand));
             }
-            if (MotionShownToEnd.TakesBoxAway(play.Element, play.ToClasses))
-            {
-                longhands = longhands.Union(StyleArbitraryLonghands.Of(ArbitraryProperty.Display));
-            }
+            longhands = longhands.Union(MotionShownToEnd.TakenAway(play.Element, play.ToClasses));
             var skews = TweenDrivesSkew(in play, play.DurationSec);
             var running = RunningOn(play.Element);
             if (skews || (moved?.Longhands.Overlaps(s_transform) == true && running.Any(static on => State(on)!.DrawsSkew)))

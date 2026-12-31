@@ -61,9 +61,6 @@ namespace Velvet
             return taken;
         }
 
-        internal static bool TakesBoxAway(VisualElement element, string[] toClasses)
-            => Hides(element, toClasses, ArbitraryProperty.Display);
-
         // Has what was seen of element stay so over classes that take it away, and says whether it did.
         internal static bool Keep(VisualElement element, string[] classes, Seen seen)
         {
