@@ -221,6 +221,7 @@ namespace Velvet.Tests
             s_otherSource.TrySetResult(5);
             FlushTwice(mounted);
             mounted.GetSchedulerForTest().DrainDelayedForTest();
+            mounted.DrainForTest();
 
             // Assert — a host whose transition was not given up reads as no content, which the expected label is not in
             var shown = givenUp ? Texts() : "not given up";
@@ -240,6 +241,7 @@ namespace Velvet.Tests
             s_otherSource.TrySetResult(5);
             FlushTwice(mounted);
             mounted.GetSchedulerForTest().DrainDelayedForTest();
+            mounted.DrainForTest();
 
             // Act
             s_sources[0].TrySetResult(7);

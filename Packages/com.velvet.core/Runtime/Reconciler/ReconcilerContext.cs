@@ -2614,9 +2614,6 @@ namespace Velvet
             SuspendDeclinedByRevealedBoundary = false;
         }
 
-        // The component of the innermost primary open on the walk.
-        internal ComponentFiber? OpenPrimaryBoundary => _suspensePrimaries.Count == 0 ? null : _suspensePrimaries[^1].Boundary;
-
         private sealed class SuspensePrimaryFrame
         {
             internal SuspensePrimaryFrame(

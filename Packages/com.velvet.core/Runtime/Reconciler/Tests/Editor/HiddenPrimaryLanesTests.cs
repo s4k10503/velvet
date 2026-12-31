@@ -143,6 +143,27 @@ namespace Velvet.Tests
         }
 
         [Component(Compiler = false)]
+        private static VNode DefersAKeyAroundASuspense()
+        {
+            var (key, setKey) = Hooks.UseState("none");
+            s_set["key"] = setKey;
+            var deferred = Hooks.UseDeferredValue(key);
+            return V.Suspense(fallback: V.Label(text: "-"), children: new VNode[]
+            {
+                V.Component(ReadsItsProp, deferred, key: "key"),
+                V.Component(ReadsItsStateBesideAProp, ("a", deferred), key: "a"),
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode ReadsItsStateBesideAProp((string Name, string Key) props)
+        {
+            var (state, setState) = Hooks.UseState("none");
+            s_set[props.Name] = setState;
+            return V.Label(text: props.Name + ":" + state + "," + props.Key);
+        }
+
+        [Component(Compiler = false)]
         private static VNode ReadsItsProp(string key)
         {
             Read(key);
@@ -167,11 +188,13 @@ namespace Velvet.Tests
             return V.Label(text: value + "," + deferred);
         }
 
+        private MountedTree MountBesideTheStarter(VNode tree)
+            => V.Mount(_root, V.Fragment(children: new VNode?[] { V.Component(Starter), tree }));
+
         // One event for each part of steps: "a=q" sets a's state, "Ta=q" does in a transition, "!q" settles that
         // read, and "act" starts an async action and "end" ends it.
         private static void Play(MountedTree mounted, string steps)
         {
-            using var starter = V.Mount(new VisualElement(), V.Component(Starter));
             foreach (var step in steps.Split('>'))
             {
                 foreach (var part in step.Split(' ')) Do(part);
@@ -218,22 +241,14 @@ namespace Velvet.Tests
             TestName = "Given_ATransitionRenderedWhileHidden_When_AnUpdateComesWithAnotherTransition_Then_OnlyTheRenderedOneIsShown")]
         [TestCase("a=p Tb=ready1>act>a=none", "none,none a:none b:ready1",
             TestName = "Given_ATransitionRenderedWhileHiddenBeforeAnAsyncAction_When_AnUpdateComesDuringTheAction_Then_TheTransitionIsShown")]
-        [TestCase("a=p>act>Tb=ready1>a=none", "-",
-            TestName = "Given_ATransitionOfAHiddenChildDuringAnAsyncAction_When_AnUpdateComesBeforeTheActionEnds_Then_TheFallbackStays")]
-        [TestCase("a=p>act>a=none Tb=ready1", "none,none a:none b:none",
-            TestName = "Given_ASuspenseHidingItsChildrenDuringAnAsyncAction_When_AnUpdateComesWithATransition_Then_TheChildrenAreShownWithoutTheTransition")]
-        [TestCase("a=p>act>Ta=none", "none,none a:none b:none",
-            TestName = "Given_ASuspenseHidingItsChildrenDuringAnAsyncAction_When_ATransitionPutsBackTheStateTheyWereShownWith_Then_TheyAreShown")]
-        [TestCase("a=p v=heavy>act>Tb=ready1>!p>end", "-",
-            TestName = "Given_ADeferredValueThatSuspendsWhileHidden_When_TheChildrenRenderAgainAsTheLastActionEnds_Then_TheFallbackStays")]
+        [TestCase("a=p>act>Tb=ready1>a=none", "none,none a:none b:none",
+            TestName = "Given_ATransitionOfAHiddenChildDuringAnAsyncAction_When_AnUpdateComesBeforeTheActionEnds_Then_TheChildrenAreShownWithoutTheTransition")]
         [TestCase("a=p>!p Tv=heavy", "heavy,ready0 a:p b:none",
             TestName = "Given_ASuspenseHidingItsChildren_When_TheirReadSettlesWithATransition_Then_TheTransitionRendersFirst")]
-        [TestCase("a=p>act>!p Tv=heavy>end", "heavy,ready0 a:p b:none",
-            TestName = "Given_ATransitionOfAHiddenChildDuringAnAsyncAction_When_TheActionEnds_Then_ItsDeferredValueIsTheInitialValue")]
         public void WhatTheLastOfTheEventsShows(string events, string shown)
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(TwoReadersBesideADeferredOne));
+            using var mounted = MountBesideTheStarter(V.Component(TwoReadersBesideADeferredOne));
             Drain(mounted);
 
             // Act
@@ -249,7 +264,7 @@ namespace Velvet.Tests
         public void Given_ASuspenseHidingItsChildren_When_ATransitionUpdatesTheOneBehindTheReadThatWaits_Then_ThatOneIsNotRendered()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(TwoReadersBesideADeferredOne));
+            using var mounted = MountBesideTheStarter(V.Component(TwoReadersBesideADeferredOne));
             Drain(mounted);
             Play(mounted, "a=p");
 
@@ -273,7 +288,7 @@ namespace Velvet.Tests
         public void WhatATransitionBesideTheReadShows(Holder holder, string key, string shown)
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HoldsAStateAroundASuspense, holder));
+            using var mounted = MountBesideTheStarter(V.Component(HoldsAStateAroundASuspense, holder));
             Drain(mounted);
             Play(mounted, "a=p");
 
@@ -284,30 +299,13 @@ namespace Velvet.Tests
             Assert.That(_root.DisplayedLabelTexts(" "), Is.EqualTo(shown));
         }
 
-        // GREEN_ON_BASE(characterization): the base renders hidden children for no update. FiberWorkLoop.SuspendOnTheActions
-        // letting the body run on reddens it.
-        [Test]
-        public void Given_ATransitionOfAHiddenChildDuringAnAsyncAction_When_AnUpdateReachesThatChild_Then_TheReadBehindItsStateIsNotStarted()
-        {
-            // Arrange
-            using var mounted = V.Mount(_root, V.Component(TwoReadersBesideADeferredOne));
-            Drain(mounted);
-            Play(mounted, "a=p>act>Tb=q");
-
-            // Act
-            Play(mounted, "a=none");
-
-            // Assert
-            Assert.That(s_reads.Keys, Is.EquivalentTo(new[] { "p" }));
-        }
-
         // GREEN_ON_BASE(characterization): the base mounts it with that value too.
         // ReconcilerContext.RendersDeferredWork taking an update's render for a deferred one reddens it.
         [Test]
         public void Given_ASuspenseShownInATransitionWhoseFallbackDefers_When_TheReadSettles_Then_TheChildBehindItMountsWithItsInitialValue()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(ADeferredReaderBehindAPendingOne));
+            using var mounted = MountBesideTheStarter(V.Component(ADeferredReaderBehindAPendingOne));
             Play(mounted, "Tshown=yes");
 
             // Act
@@ -317,11 +315,28 @@ namespace Velvet.Tests
             Assert.That(string.Join(" ", s_rendered), Is.EqualTo("none,ready0 none,none"));
         }
 
+        // GREEN_ON_BASE(characterization): the base shows it too. HookUpdateQueueSlot.Process throwing the suspend signal where
+        // it leaves an update to the async actions reddens it.
+        [Test]
+        public void Given_AShownChildHoldingAnUpdateOfAnAsyncAction_When_ADeferredValueReachesItsProps_Then_ItIsShown()
+        {
+            // Arrange
+            using var mounted = MountBesideTheStarter(V.Component(DefersAKeyAroundASuspense));
+            Drain(mounted);
+            Play(mounted, "act>Ta=ready1");
+
+            // Act
+            Play(mounted, "key=ready2");
+
+            // Assert
+            Assert.That(_root.DisplayedLabelTexts(" "), Is.EqualTo("read:ready2 a:none,ready2"));
+        }
+
         [Test]
         public void Given_AComponentThatDefersItsPropWithAnInitialValue_When_ADeferredRenderMountsIt_Then_ItRendersOnceWithTheProp()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(MountsWhereItsOwnDeferredValueArrives));
+            using var mounted = MountBesideTheStarter(V.Component(MountsWhereItsOwnDeferredValueArrives));
 
             // Act
             Play(mounted, "key=x");

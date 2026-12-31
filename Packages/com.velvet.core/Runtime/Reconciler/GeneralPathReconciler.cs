@@ -2013,14 +2013,22 @@ namespace Velvet
                 Lanes = LanesWith(in primary),
             };
 
+        // As in React, hidden children one of which holds a transition that waits for the async actions put a deferred
+        // value off anew, though an earlier attempt rendered it.
+        private HiddenLanes LanesOfAnAttempt(in OpenPrimary primary)
+        {
+            var lanes = LanesWith(in primary);
+            return lanes.DeferredWork && FiberWorkLoop.AnyHiddenByWaitsForActions(primary.Boundary)
+                ? lanes with { DeferredWork = false } : lanes;
+        }
+
         // What the render in progress leaves the hidden children to have been rendered in.
         private HiddenLanes LanesWith(in OpenPrimary primary)
         {
             var lanes = FiberWorkLoop.HiddenLanes.Joined(primary.Waited.Lanes);
             if (!FiberWorkLoop.IsRenderingTransitionLane) return lanes;
-            var rendersUpdates = FiberWorkLoop.IsRenderingAnUpdate || !FiberWorkLoop.TransitionsWaitForActions;
             return lanes.Joined(new HiddenLanes(
-                rendersUpdates ? FiberWorkLoop.TransitionUpdates : 0, _ctx.RendersDeferredWork));
+                FiberWorkLoop.TransitionsWaitForActions ? 0 : FiberWorkLoop.TransitionUpdates, _ctx.RendersDeferredWork));
         }
 
         // The Suspense a walk is expanding, and where the walk stood ahead of its children. FibersBefore is the pool's.
@@ -2090,7 +2098,6 @@ namespace Velvet
         {
             if (primary.Boundary is not { } boundary) return;
             var owed = _ctx.RetriesOwed;
-            FiberWorkLoop.TakeBackFromTheActions(boundary);
             FiberWorkLoop.TakeTheReadBehindTheTransitions(boundary);
             var held = FiberPendingWork.TakeHiddenTransitionBelow(boundary, LanesWith(in primary));
             stopped |= owed.Count > primary.RetriesOwed;
@@ -2298,7 +2305,7 @@ namespace Velvet
         {
             _ctx.OpenSuspensePrimary(retains, givesUp, _ctx.FiberStack.Current);
             var enclosingLanes = FiberWorkLoop.HiddenLanes;
-            FiberWorkLoop.HiddenLanes = primary.Committed is { Hidden: true } ? LanesWith(in primary) : enclosingLanes.Joined(primary.Waited.Lanes);
+            FiberWorkLoop.HiddenLanes = primary.Committed is { Hidden: true } ? LanesOfAnAttempt(in primary) : enclosingLanes.Joined(primary.Waited.Lanes);
             stopped = false;
             bool suspended;
             try
