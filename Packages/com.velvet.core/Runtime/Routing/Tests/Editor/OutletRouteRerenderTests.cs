@@ -59,6 +59,16 @@ namespace Velvet.Tests
             return V.Label(name: "route", text: "non-memo-route");
         }
 
+        // Reads what React Router's useParams and useOutletContext read, which an Outlet's render leaves as it was.
+        [Component(Compiler = false)]
+        private static VNode ReadingRouteRender()
+        {
+            s_nonMemoRouteRenderCount++;
+            _ = Hooks.UseParams();
+            _ = Hooks.UseOutletContext<object>();
+            return V.Label(name: "route", text: "reading-route");
+        }
+
         // Memoized route Component, which a remount renders all the same.
         [Component(Memoize = true)]
         private static VNode MemoRouteRender()
@@ -160,6 +170,22 @@ namespace Velvet.Tests
             // Assert
             Assert.That(s_nonMemoRouteRenderCount, Is.EqualTo(1),
                 "A non-memo route Component handed the node it last rendered from is not rendered again");
+        }
+
+        // GREEN_ON_BASE(characterization): an Outlet's render changes neither value the route reads.
+        [Test]
+        public void Given_ARouteReadingItsParamsAndOutletContext_When_TheLayoutRendersAgain_Then_ItDoesNotRenderAgain()
+        {
+            // Arrange
+            var router = BuildRouterFor(ReadingRouteRender);
+            using var mounted = MountLayoutWithRouter(router, LayoutWithOutletRender);
+
+            // Act
+            s_layoutSetTick!.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(s_nonMemoRouteRenderCount, Is.EqualTo(1));
         }
 
         [Test]

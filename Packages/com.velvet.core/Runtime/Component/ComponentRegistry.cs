@@ -198,7 +198,7 @@ namespace Velvet
                 // Bail key: ComponentPropsComparer's shallow per-member comparison, or a custom
                 // areEqual predicate supplied via V.Memo. That comparer owns why a record's own
                 // Equals is the wrong key here.
-                propsChanged = !PropsEqual(existingFiber.Props, node.Props, node.AreEqual);
+                propsChanged = !renderedFromThisNode && !PropsEqual(existingFiber.Props, node.Props, node.AreEqual);
             }
             else
             {
