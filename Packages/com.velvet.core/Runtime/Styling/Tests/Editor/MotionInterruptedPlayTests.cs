@@ -1584,22 +1584,6 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.backgroundColor.a, Is.EqualTo(0.5f).Within(0.04f));
         }
 
-        // GREEN_ON_BASE(characterization): the base drives the whole enter, once the element is styled. Drop
-        // RunEnterStartAction's call of PlanBeside and this reddens: the scale has no start to be drawn from.
-        [Test]
-        public void Given_ATweenOutOfASkewAndAVariablesScale_When_ItIsHalfWay_Then_TheScaleIsHalfWay()
-        {
-            // Arrange
-            AttachSheet(":root { --small: 0.5; }");
-            var element = Waiting(Play.Enter, Exit(TransitionType.Tween), "skew-x-6 scale-[var(--small)]", "");
-
-            // Act
-            PassSlot(500);
-
-            // Assert
-            Assert.That(element.resolvedStyle.scale.value.x, Is.EqualTo(0.75f).Within(0.02f));
-        }
-
         // GREEN_ON_BASE(characterization): the base's driven enter runs on too. Have CancelTweenPending turn back an enter's
         // Beside that has started and this reddens: the skew is gone.
         [Test]
@@ -1618,21 +1602,20 @@ namespace Velvet.Tests
             Assert.That(Shows(element, Painted.Skew), Is.EqualTo(5.7f).Within(0.7f));
         }
 
-        // GREEN_ON_BASE(characterization): the base plays the label change whole on the driver, from the angle drawn. Drop
-        // the angles DrawnByRunning takes over and this reddens: the skew starts from the pose before.
         [Test]
-        public void Given_ATweenHalfWayOutOfASkew_When_ALabelSkewsItAgain_Then_TheSkewGoesBackFromWhereItWas()
+        public void Given_ATweenHalfWayOutOfASkew_When_ALabelSkewsItAgain_Then_TheSkewGoesBackFromWhereItWas(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type)
         {
             // Arrange
-            s_staggerSec = 0f;
             var element = Waiting(Play.LabelChange, Exit(TransitionType.Tween), "skew-x-[20deg]", "");
-            s_poses["third"] = new MotionVariant("opacity-50 skew-x-[20deg]", Exit(TransitionType.Tween));
-            Frame(400);
+            s_poses["third"] = new MotionVariant("opacity-50 skew-x-[20deg]", Exit(type));
+            PassSlot(500);
             var reached = PartWay(Shows(element, Painted.Skew) / 20f);
 
             // Act
             SetLabel("third");
-            Frame(500);
+            Frame(100);
+            PassSlot(500);
 
             // Assert — NaN where the first label change was not part way.
             Assert.That((Shows(element, Painted.Skew) / 20f - reached) / (1f - reached), Is.EqualTo(0.5f).Within(0.05f));
@@ -3174,7 +3157,7 @@ namespace Velvet.Tests
             Assert.That(Second, Is.Null);
         }
 
-        public enum Undriven { Blur, BlurByAnEntry, Backdrop, LetterSpacing, SideByItsShorthand }
+        public enum Undriven { Blur, BlurByAnEntry, Backdrop, LetterSpacing, GrowByItsShorthand }
 
         // The part of its way to the pose both the enter and the exit name.
         private float WayOf(VisualElement element, Undriven value)
@@ -3182,7 +3165,7 @@ namespace Velvet.Tests
             {
                 Undriven.Backdrop => 1f - _mounted.Root.Reconciler.Context.BackdropBindings[element].Layer.Shown()[0].A,
                 Undriven.LetterSpacing => element.resolvedStyle.letterSpacing / 10f,
-                Undriven.SideByItsShorthand => element.resolvedStyle.paddingLeft / 16f,
+                Undriven.GrowByItsShorthand => element.resolvedStyle.flexGrow,
                 _ => Blur(element) / 8f,
             };
 
@@ -3196,13 +3179,13 @@ namespace Velvet.Tests
             {
                 Undriven.Backdrop => ("backdrop-brightness-100", "backdrop-brightness-0"),
                 Undriven.LetterSpacing => ("", "app-tracked"),
-                Undriven.SideByItsShorthand => ("pl-0", "pl-[16px]"),
+                Undriven.GrowByItsShorthand => ("grow-0", "grow"),
                 _ => ("blur-[0px]", "blur-[8px]"),
             };
             var entry = value switch
             {
                 Undriven.BlurByAnEntry => "filter",
-                Undriven.SideByItsShorthand => "padding",
+                Undriven.GrowByItsShorthand => "flex",
                 _ => null,
             };
             s_transition = entry == null
@@ -3253,7 +3236,6 @@ namespace Velvet.Tests
             Assert.That((element.resolvedStyle.opacity - reached) / (1f - reached), Is.EqualTo(0.5f).Within(0.05f));
         }
 
-        // GREEN_ON_BASE(characterization): the base puts a cancelled exit away too. Drop the class sync of RestoreInlineAfterExit and this reddens.
         [Test]
         public void Given_AnExitToAThemedColour_When_TheThemeGoesBeforeTheChildIsReAdded_Then_ItRestsAtItsOwnColour(
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)

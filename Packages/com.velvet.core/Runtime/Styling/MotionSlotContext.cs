@@ -475,6 +475,9 @@ namespace Velvet
         // The skew angles the element rests at, which a play's skew channels run toward or away from.
         public (float X, float Y) RestingSkew { get; set; }
 
+        // The skew angles the element shows, for a play that goes on from what is shown; null for any other.
+        public (float X, float Y)? ShownSkew { get; set; }
+
         // A gesture channel holds slot: its value is protected from the swap, as Framer Motion keeps a value a gesture
         // state sets out of the element's animate and variants while the state is on.
         public bool HoldsGesture(ArbitraryProperty slot)

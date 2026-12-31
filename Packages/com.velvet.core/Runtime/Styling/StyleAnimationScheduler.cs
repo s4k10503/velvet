@@ -2193,7 +2193,7 @@ namespace Velvet
             StyleCustomProperties.ReresolveInline(element);
             var own = resting();
             var styled = MotionSlotContext.ReadLanded(element, fromClasses, toClasses, Context, own);
-            (styled.ForExit, styled.RestingSkew) = (slots.ForExit, slots.RestingSkew);
+            (styled.ForExit, styled.RestingSkew, styled.ShownSkew) = (slots.ForExit, slots.RestingSkew, slots.ShownSkew);
             return Plan(element, fromClasses, toClasses, styled, paint, MotionShownToEnd.Under(element, fromClasses.Concat(own).ToArray()));
         }
 
@@ -3338,8 +3338,11 @@ namespace Velvet
             {
                 return resting;
             }
-            return AuthoredTransform.TryGetSkew(element, out var x, out var y) ? (x, y) : default;
+            return SkewOn(element);
         }
+
+        private static (float X, float Y) SkewOn(VisualElement element)
+            => AuthoredTransform.TryGetSkew(element, out var x, out var y) ? (x, y) : default;
 
         private FiberSkewApplier? _skewDriver;
 
@@ -3366,6 +3369,7 @@ namespace Velvet
             slots.ForExit = play.IsExit;
             slots.FromRest = play.ReplacesEnter;
             slots.RestingSkew = RestingSkew(play.Element);
+            if (play.FromShown) slots.ShownSkew = SkewOn(play.Element);
             return (context, slots);
         }
 
@@ -4423,13 +4427,9 @@ namespace Velvet
         // DrawnByRunning for a play between two poses, of what those name.
         private MotionDrawnValues? DrawnByRunning(VisualElement element, string[] fromClasses, string[] toClasses,
             MotionDrawnValues? over)
-        {
-            if (!_runningOn.ContainsKey(element)) return over;
-            var drawn = DrawnByRunning(element, null)!;
-            var named = drawn.Only(Named(element, fromClasses, toClasses));
-            (named.SkewX, named.SkewY) = (drawn.SkewX, drawn.SkewY);
-            return named.With(over);
-        }
+            => _runningOn.ContainsKey(element)
+                ? DrawnByRunning(element, null)!.Only(Named(element, fromClasses, toClasses)).With(over)
+                : over;
 
         private StyleLonghandSet Named(VisualElement element, string[] fromClasses, string[] toClasses)
         {

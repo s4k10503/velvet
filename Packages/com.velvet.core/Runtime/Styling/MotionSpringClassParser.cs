@@ -305,7 +305,8 @@ namespace Velvet
 
         // The skew channels of a swap. An axis neither side writes rests where it is; one a side writes runs between
         // that side's angle and the other side's, which is the element's resting angle (MotionSlotContext.RestingSkew)
-        // for an enter's to-side and an exit's from-side, and zero where the other side does not write it.
+        // for an enter's to-side and an exit's from-side, and zero where the other side does not write it. An enter that
+        // goes on from what is shown starts from that angle instead (MotionSlotContext.ShownSkew).
         private static void PairSkew(string[]? fromClasses, string[]? toClasses, MotionSlotContext? context,
             ref SpringPlan plan)
         {
@@ -316,13 +317,15 @@ namespace Velvet
             var written = (From: StyleSkewClass.WrittenAngles(fromClasses), To: StyleSkewClass.WrittenAngles(toClasses));
             var resting = context?.RestingSkew ?? default;
             var exit = context?.ForExit == true;
-            plan.SkewX = PairSkewAxis(written.From.X, written.To.X, resting.X, exit);
-            plan.SkewY = PairSkewAxis(written.From.Y, written.To.Y, resting.Y, exit);
+            var shown = context?.ShownSkew;
+            plan.SkewX = PairSkewAxis(shown?.X, written.From.X, written.To.X, resting.X, exit);
+            plan.SkewY = PairSkewAxis(shown?.Y, written.From.Y, written.To.Y, resting.Y, exit);
         }
 
-        private static (float from, float to)? PairSkewAxis(float? from, float? to, float resting, bool exit)
+        private static (float from, float to)? PairSkewAxis(float? shown, float? from, float? to, float resting, bool exit)
         {
-            var start = exit ? resting : from ?? (to != null ? 0f : resting);
+            if (from == null && to == null) return null;
+            var start = exit ? resting : shown ?? from ?? 0f;
             var end = exit ? to ?? (from != null ? 0f : resting) : to ?? resting;
             return start == end ? null : (start, end);
         }
