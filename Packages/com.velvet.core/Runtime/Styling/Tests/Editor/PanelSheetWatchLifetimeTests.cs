@@ -83,11 +83,11 @@ namespace Velvet.Tests
             // Arrange
             using var mounted = MountOnAnElementOfItsOwn();
             var poll = Read<PanelTicker.Poll>(Watch(_host.Panel), "Poll");
-            _probe.Tick(passes: 5);
+            _probe.Tick(passes: 5, everyMs: 10);
             var before = PanelPollProbe.LastRunOf(poll);
 
             // Act
-            _probe.Tick(passes: 5);
+            _probe.Tick(passes: 5, everyMs: 10);
 
             // Assert
             Assert.That(PanelPollProbe.LastRunOf(poll), Is.EqualTo(before > 0 ? before : -2));
