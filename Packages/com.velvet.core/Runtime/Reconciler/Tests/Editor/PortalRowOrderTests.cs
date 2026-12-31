@@ -28,8 +28,8 @@ namespace Velvet.Tests
             s_target = null;
         }
 
-        // "r1" is an element, "p1" a Portal, "f1" a Fragment and "c1" a component, each keyed by that name and with its
-        // children in brackets.
+        // "r1" is an element, "p1" a Portal, "f1" a Fragment, "c1" a component and "s1" a Suspense, each keyed by that name
+        // and with its children in brackets. "x1" is a component that suspends for good.
         private static VNode[] Parse(string tree, ref int at)
         {
             var nodes = new List<VNode>();
@@ -55,6 +55,8 @@ namespace Velvet.Tests
                     'r' => V.Div(name: key, key: key, children: children),
                     'p' => V.Portal(s_target!, key: key, children: children),
                     'f' => V.Fragment(key: key, children: children),
+                    's' => V.Suspense(fallback: V.Fragment(children: System.Array.Empty<VNode>()), children: children, key: key),
+                    'x' => V.Component(Suspends, key: key),
                     _ => V.Component(RendersItsChildren, children, key: key),
                 });
             }
@@ -63,6 +65,13 @@ namespace Velvet.Tests
 
         [Component]
         private static VNode RendersItsChildren(VNode[] children) => V.Fragment(children: children);
+
+        [Component]
+        private static VNode Suspends()
+        {
+            Hooks.Use<int>(static _ => new VelvetTaskCompletionSource<int>().Task, 0);
+            return V.Div();
+        }
 
         [Component]
         private static VNode TheContainer()
@@ -99,6 +108,12 @@ namespace Velvet.Tests
         [TestCase(Target.AnotherElement, "p1[r2 p3[r4]] | p1[r2 r5 p3[r4 r6]]", "r2 r4 r5 r6")]
         [TestCase(Target.AnotherElement, "p0[p1[r2] r3]", "r2 r3")]
         [TestCase(Target.AnotherElement, "r0 | r0 p1[f2[r3 p4[r5] r6]]", "r5 r3 r6")]
+        [TestCase(Target.TheContainer, "f0 c2 | c2 f0[r3 p4[r5]]", "r5 r3")]
+        [TestCase(Target.TheContainer, "c0 f2 | f2 c0[r3 p4[r5]]", "r5 r3")]
+        [TestCase(Target.TheContainer, "f0[f1 f2] | f0[f2 f1[r3 p4[r5]]]", "r5 r3")]
+        [TestCase(Target.TheContainer,
+            "r0 s1[p2[r3]] p4[r5] p6 | r0 s1[p2[r3 r7]] p4[r5] p6 | r0 s1[p2[r7 r3] x8] p4[r5] p6[r9] | r0 s1[p2[r7 r3] x8] p4[r8 r5] p6[r9]",
+            "r0 r3 r8 r5 r7 r9")]
         public void Given_PortalsThatShareAnElement_When_EachTreeIsRendered_Then_TheRowsStandWhereReactPutsThem(
             Target target, string trees, string expected)
         {

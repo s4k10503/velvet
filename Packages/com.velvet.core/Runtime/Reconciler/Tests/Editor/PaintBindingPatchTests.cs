@@ -199,29 +199,16 @@ namespace Velvet.Tests
             Assert.That(Binding(scope, scope.Root[0]).CornerRadii.x, Is.EqualTo(16f));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's skew cases, constants and skew-angle helper were deleted, and none of them is read here.
-        [Test]
-        public void Given_NoShadowClass_When_Reconciled_Then_NoPaintBindingIsCreated()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("rounded-2xl", TestName = "Given_NoShadowClass_When_Reconciled_Then_NoPaintBindingIsCreated")]
+        [TestCase("shadow-none", TestName = "Given_ShadowNone_When_Reconciled_Then_NoPaintBindingIsCreated")]
+        public void Given_NoShadow_When_Reconciled_Then_NoPaintBindingIsCreated(string className)
         {
             // Arrange
             using var scope = new ReconcilerScope();
 
             // Act
-            Mount(scope, new VNode[] { V.Div(className: "rounded-2xl", name: "plain") });
-
-            // Assert
-            Assert.That(BoxShadowSilhouette.TryGet(scope.Root[0]), Is.Null);
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; the fixture's skew cases, constants and skew-angle helper were deleted, and none of them is read here.
-        [Test]
-        public void Given_ShadowNone_When_Reconciled_Then_NoPaintBindingIsCreated()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-
-            // Act
-            Mount(scope, new VNode[] { V.Div(className: "shadow-none", name: "plain") });
+            Mount(scope, new VNode[] { V.Div(className: className, name: "plain") });
 
             // Assert
             Assert.That(BoxShadowSilhouette.TryGet(scope.Root[0]), Is.Null);

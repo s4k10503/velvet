@@ -224,8 +224,10 @@ namespace Velvet.Tests
                 }
                 : new VNode[] { V.Div(name: "c1", className: "w-[40px] h-[40px] bg-inherit", key: "c1") });
 
-        [Test]
-        public void Given_TwoInheritorsOfOneParent_When_TheParentsBackgroundChanges_Then_TheFirstFollowsIt()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("c1", TestName = "Given_TwoInheritorsOfOneParent_When_TheParentsBackgroundChanges_Then_TheFirstFollowsIt")]
+        [TestCase("c2", TestName = "Given_TwoInheritorsOfOneParent_When_TheParentsBackgroundChanges_Then_TheSecondFollowsIt")]
+        public void Given_TwoInheritorsOfOneParent_When_TheParentsBackgroundChanges_Then_EachFollowsIt(string inheritor)
         {
             _mounted = V.Mount(_window.rootVisualElement, TwoInheritors("bg-[#ff0000]"));
             var parent = _window.rootVisualElement.Q<VisualElement>("parent");
@@ -234,20 +236,7 @@ namespace Velvet.Tests
             _mounted.Render(TwoInheritors("bg-[#0000ff]"));
             ForcePanelUpdate(parent.panel);
 
-            Assert.That(_window.rootVisualElement.Q<VisualElement>("c1").style.backgroundColor.value, Is.EqualTo(Color.blue));
-        }
-
-        [Test]
-        public void Given_TwoInheritorsOfOneParent_When_TheParentsBackgroundChanges_Then_TheSecondFollowsIt()
-        {
-            _mounted = V.Mount(_window.rootVisualElement, TwoInheritors("bg-[#ff0000]"));
-            var parent = _window.rootVisualElement.Q<VisualElement>("parent");
-            ForcePanelUpdate(parent.panel);
-
-            _mounted.Render(TwoInheritors("bg-[#0000ff]"));
-            ForcePanelUpdate(parent.panel);
-
-            Assert.That(_window.rootVisualElement.Q<VisualElement>("c2").style.backgroundColor.value, Is.EqualTo(Color.blue));
+            Assert.That(_window.rootVisualElement.Q<VisualElement>(inheritor).style.backgroundColor.value, Is.EqualTo(Color.blue));
         }
 
         [Test]
@@ -414,8 +403,10 @@ namespace Velvet.Tests
 
         // Two inheritors under a parent whose background transitions: the transition events once kept one entry per
         // parent, so only the last inheritor sampled and unmounting it stopped the other.
-        [Test]
-        public void Given_TwoInheritorsUnderATransitioningParent_When_ItEnds_Then_TheFirstReachesTheEndColour()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("c1", TestName = "Given_TwoInheritorsUnderATransitioningParent_When_ItEnds_Then_TheFirstReachesTheEndColour")]
+        [TestCase("c2", TestName = "Given_TwoInheritorsUnderATransitioningParent_When_ItEnds_Then_TheSecondReachesTheEndColour")]
+        public void Given_TwoInheritorsUnderATransitioningParent_When_ItEnds_Then_EachReachesTheEndColour(string inheritor)
         {
             _mounted = V.Mount(_window.rootVisualElement, TwoInheritors("bg-[#ff0000]"));
             var parent = _window.rootVisualElement.Q<VisualElement>("parent");
@@ -436,32 +427,7 @@ namespace Velvet.Tests
             EditorPanelTestHelpers.DriveSchedulerOnce(parent.panel);
             ForcePanelUpdate(parent.panel);
 
-            Assert.That(_window.rootVisualElement.Q<VisualElement>("c1").style.backgroundColor.value, Is.EqualTo(Color.blue));
-        }
-
-        [Test]
-        public void Given_TwoInheritorsUnderATransitioningParent_When_ItEnds_Then_TheSecondReachesTheEndColour()
-        {
-            _mounted = V.Mount(_window.rootVisualElement, TwoInheritors("bg-[#ff0000]"));
-            var parent = _window.rootVisualElement.Q<VisualElement>("parent");
-            ForcePanelUpdate(parent.panel);
-            var now = 100.0;
-            var clock = new double[] { now };
-            EditorPanelTestHelpers.SetPanelTimeFunction(parent.panel, () => clock[0]);
-            parent.style.transitionProperty = new System.Collections.Generic.List<StylePropertyName> { new("background-color") };
-            parent.style.transitionDuration = new System.Collections.Generic.List<TimeValue> { new(2f, TimeUnit.Second) };
-            parent.style.transitionTimingFunction = new System.Collections.Generic.List<EasingFunction> { new(EasingMode.Linear) };
-            ForcePanelUpdate(parent.panel);
-            EditorPanelTestHelpers.DriveAnimationsOnce(parent.panel);
-
-            parent.style.backgroundColor = Color.blue;
-            ForcePanelUpdate(parent.panel);
-            clock[0] += 3.0;
-            EditorPanelTestHelpers.DriveAnimationsOnce(parent.panel);
-            EditorPanelTestHelpers.DriveSchedulerOnce(parent.panel);
-            ForcePanelUpdate(parent.panel);
-
-            Assert.That(_window.rootVisualElement.Q<VisualElement>("c2").style.backgroundColor.value, Is.EqualTo(Color.blue));
+            Assert.That(_window.rootVisualElement.Q<VisualElement>(inheritor).style.backgroundColor.value, Is.EqualTo(Color.blue));
         }
 
         // The parent's background fades red to blue over two seconds, the panel's clock set by the case.

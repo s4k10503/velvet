@@ -21,7 +21,7 @@ Packages/com.velvet.core/Runtime/Hooks/QueryKey.cs	1
 Packages/com.velvet.core/Runtime/Hooks/QueryStructuralSharing.cs	5
 Packages/com.velvet.core/Runtime/Hooks/StateUpdater.cs	1
 Packages/com.velvet.core/Runtime/Hooks/TransitionStarter.cs	1
-Packages/com.velvet.core/Runtime/Reconciler/CarriedReads.cs	1
+Packages/com.velvet.core/Runtime/Reconciler/CarriedReads.cs	3
 Packages/com.velvet.core/Runtime/Reconciler/ChildElementPlacement.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/ChildListWrites.cs	23
 Packages/com.velvet.core/Runtime/Reconciler/ChildReconciler.cs	3
@@ -35,12 +35,12 @@ Packages/com.velvet.core/Runtime/Reconciler/FiberClipPathApplier.cs	2
 Packages/com.velvet.core/Runtime/Reconciler/FiberContextSpine.cs	2
 Packages/com.velvet.core/Runtime/Reconciler/FiberElementCleaner.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberEventBindingManager.cs	2
-Packages/com.velvet.core/Runtime/Reconciler/FiberFocusNavigator.cs	17
+Packages/com.velvet.core/Runtime/Reconciler/FiberFocusNavigator.cs	16
 Packages/com.velvet.core/Runtime/Reconciler/FiberGestureApplier.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberGradientApplier.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberKeying.cs	1
 Packages/com.velvet.core/Runtime/Reconciler/FiberLayoutReflow.cs	2
-Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs	18
+Packages/com.velvet.core/Runtime/Reconciler/FiberNodePatcher.cs	17
 Packages/com.velvet.core/Runtime/Reconciler/FiberOutletScope.cs	2
 Packages/com.velvet.core/Runtime/Reconciler/FiberPaintLeases.cs	5
 Packages/com.velvet.core/Runtime/Reconciler/FiberPropApplier.cs	1
@@ -67,6 +67,7 @@ Packages/com.velvet.core/Runtime/Styling/BezierTweenDriver.cs	5
 Packages/com.velvet.core/Runtime/Styling/BorderPreflight.cs	6
 Packages/com.velvet.core/Runtime/Styling/BundledClassTransform.cs	2
 Packages/com.velvet.core/Runtime/Styling/CancelledTransitionEvents.cs	1
+Packages/com.velvet.core/Runtime/Styling/DefaultFamilyRoots.cs	1
 Packages/com.velvet.core/Runtime/Styling/DivideDashPainter.cs	8
 Packages/com.velvet.core/Runtime/Styling/GradientBackground.cs	2
 Packages/com.velvet.core/Runtime/Styling/LayoutIdLook.cs	1
@@ -91,7 +92,7 @@ Packages/com.velvet.core/Runtime/Styling/SilhouetteFace.cs	2
 Packages/com.velvet.core/Runtime/Styling/StyleAnimateClass.cs	6
 Packages/com.velvet.core/Runtime/Styling/StyleAnimateDriver.cs	1
 Packages/com.velvet.core/Runtime/Styling/StyleAnimationClassUtils.cs	3
-Packages/com.velvet.core/Runtime/Styling/StyleAnimationScheduler.cs	24
+Packages/com.velvet.core/Runtime/Styling/StyleAnimationScheduler.cs	22
 Packages/com.velvet.core/Runtime/Styling/StyleArbitraryValueResolver.cs	70
 Packages/com.velvet.core/Runtime/Styling/StyleBackdropClass.cs	4
 Packages/com.velvet.core/Runtime/Styling/StyleBackgroundPositionValueParser.cs	1

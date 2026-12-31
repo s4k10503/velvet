@@ -872,7 +872,7 @@ namespace Velvet
         // shows ranks at the play's priority, one a play takes off that the reconciled array names is withheld
         // from it, and any add restores a withheld token. A class put on at the base priority rests there, so it
         // is the reconciled array's again. Returns whether the composition changed.
-        internal bool TrackPlayGate(VisualElement element, string token, long priority, bool on)
+        internal bool TrackPlayGate(VisualElement element, string token, long priority, bool on, bool important = false)
         {
             if (!StyleVariantPayload.IsVariantGateToken(token))
             {
@@ -881,7 +881,9 @@ namespace Velvet
             if (on)
             {
                 var shown = priority != StyleLayerPriority.Base
-                    && TrackVariantGateClass(element, token, priority, StyleVariantPayload.NoDeclaration, on: true);
+                    && TrackVariantGateClass(element,
+                        important && StyleVariantPayload.IsImportanceAware(token) ? "!" + token : token, priority,
+                        StyleVariantPayload.NoDeclaration, on: true);
                 return RestoreWithheld(element, token) | shown;
             }
             var hidden = UntrackPlayGate(element, token);
@@ -896,10 +898,11 @@ namespace Velvet
 
         // Drops the slot a play's class holds, at whichever of the two play bands it was shown in.
         private bool UntrackPlayGate(VisualElement element, string token)
-            => TrackVariantGateClass(element, token, StyleLayerPriority.Animation, StyleVariantPayload.NoDeclaration,
-                    on: false)
-                | TrackVariantGateClass(element, token, StyleLayerPriority.Exit, StyleVariantPayload.NoDeclaration,
-                    on: false);
+            => Untrack(element, token, StyleLayerPriority.Animation) | Untrack(element, token, StyleLayerPriority.Exit);
+
+        private bool Untrack(VisualElement element, string token, long priority)
+            => TrackVariantGateClass(element, token, priority, StyleVariantPayload.NoDeclaration, on: false)
+                | TrackVariantGateClass(element, "!" + token, priority, StyleVariantPayload.NoDeclaration, on: false);
 
         private bool RestoreWithheld(VisualElement element, string token)
             => VariantGateClasses.TryGetValue(element, out var state) && state.Withhold(token, on: false);
@@ -1291,18 +1294,7 @@ namespace Velvet
         // fired.
         public List<NavigatorPendingAttach> NavigatorPendingAttachHooks { get; } = new();
 
-        // Drag-and-drop registries (V.DndContext / V.Draggable / V.Droppable / V.DragOverlay), keyed by
-        // the carrying element. None are pure side-tables: the draggable binding owns a registered
-        // pointer-down armer, the overlay owns forced inline picking/position state, and all four are
-        // torn down explicitly by FiberElementCleaner and swept by Reconciler.Dispose.
-        public Dictionary<VisualElement, DndScopeBinding> DndScopeBindings { get; } = new();
-        public Dictionary<VisualElement, DndDraggableBinding> DraggableBindings { get; } = new();
-        public Dictionary<VisualElement, DndDroppableBinding> DroppableBindings { get; } = new();
-        // Next DndDroppableBinding.Order; only ever increases.
-        public long NextDroppableOrder;
-        public Dictionary<VisualElement, DndOverlayBinding> DragOverlayBindings { get; } = new();
-        // Elements carrying FiberElementProps.NoDrag. A side-table only: nothing is written to the element.
-        public HashSet<VisualElement> NoDragElements { get; } = new();
+        internal UIToolkitHostContext Host { get; } = new();
 
         // The one live drag session (pending or active) for this tree, owned by DndActiveDrag itself:
         // null = idle. See DndActiveDrag for the state machine.
@@ -1743,11 +1735,29 @@ namespace Velvet
 
         internal int SuspensePrimaryDepth => _suspensePrimaries.Count;
 
-        // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; boundary
-        // is the fiber rendering it.
-        internal void OpenSuspensePrimary(bool retains, ComponentFiber? boundary)
+        // How the render in progress takes a suspend, which React decides by lane: a transition stops at one.
+        internal SuspendedPrimary SuspendedPrimary { get; set; }
+
+        internal SuspendedPrimary SuspendedPrimaryHere
+            => FiberWorkLoop.IsRenderingTransitionLane ? SuspendedPrimary.Stops : SuspendedPrimary;
+
+        // The boundaries whose children are to render again behind the commit that shows their fallbacks
+        // (FiberWave.CommitDeferred).
+        internal readonly List<(ComponentFiber Boundary, OwedRetry Retry)> RetriesOwed = new();
+
+        // Whether UseDeferredValue takes the value itself where it mounts: in a deferred render, and in one of a tree a
+        // deferred render took up while it was hidden, but in no update's.
+        internal bool RendersDeferredWork
+            => SuspendedPrimary != SuspendedPrimary.StopsThenRendersOn
+                && (FiberWorkLoop.IsRenderingTransitionLane || FiberWorkLoop.HiddenLanes.DeferredWork);
+
+        // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; givesUp
+        // whether it can take the whole of an attempt back, which holding a suspend relies on; boundary is the fiber
+        // rendering it.
+        internal void OpenSuspensePrimary(bool retains, bool givesUp, ComponentFiber? boundary)
         {
-            _suspensePrimaries.Add(new SuspensePrimaryFrame(retains, boundary, SuspenseFallbackOwner));
+            var holds = givesUp && SuspendedPrimaryHere == SuspendedPrimary.RendersOn;
+            _suspensePrimaries.Add(new SuspensePrimaryFrame(retains, holds, boundary, SuspenseFallbackOwner));
             SuspenseFallbackOwner = null;
         }
 
@@ -1851,12 +1861,12 @@ namespace Velvet
 
         internal BoundaryRemounts Remounts { get; }
 
-        // Whether the innermost open primary takes a suspend where it is raised rather than at its own expansion,
-        // which it does only where it retains, so that the rest of that primary still renders.
+        // Whether the innermost open primary takes a suspend where it is raised rather than at its own expansion, so that
+        // the rest of that primary still renders.
         internal bool HoldSuspendInPrimary()
         {
             var last = _suspensePrimaries.Count - 1;
-            if (last < 0 || !_suspensePrimaries[last].Retains) return false;
+            if (last < 0 || !_suspensePrimaries[last].Holds) return false;
             MarkSuspensePrimarySuspended();
             return true;
         }
@@ -1869,14 +1879,17 @@ namespace Velvet
 
         private sealed class SuspensePrimaryFrame
         {
-            internal SuspensePrimaryFrame(bool retains, ComponentFiber? boundary, ComponentFiber? enclosingFallbackOwner)
+            internal SuspensePrimaryFrame(
+                bool retains, bool holds, ComponentFiber? boundary, ComponentFiber? enclosingFallbackOwner)
             {
                 Retains = retains;
+                Holds = holds;
                 Boundary = boundary;
                 EnclosingFallbackOwner = enclosingFallbackOwner;
             }
 
             internal bool Retains { get; }
+            internal bool Holds { get; }
             internal ComponentFiber? Boundary { get; }
             internal ComponentFiber? EnclosingFallbackOwner { get; }
             internal bool Suspended { get; set; }
@@ -2847,6 +2860,8 @@ namespace Velvet
             // The children the hidden primary was committed from, where those of Node are what the attempt that suspended
             // rendered. Null where none is hidden.
             internal VNode?[]? Primary { get; init; }
+
+            internal HiddenLanes Lanes { get; init; }
         }
 
         internal readonly record struct BoundaryRecords(

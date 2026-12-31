@@ -183,9 +183,6 @@ namespace Velvet
             _ctx.Pass.Journal.RecordSubsumed(existingFiber, in committed);
             var renderedFromThisNode = ReferenceEquals(existingFiber.SourceNode, node);
             existingFiber.ExternalRef = node.ExternalRef;
-            // V.Component<TProps> overload allocates a fresh closure each render that captures
-            // the latest props; sync Body so the next render sees the current values.
-            existingFiber.Body = node.Body;
             existingFiber.SourceNode = node;
             existingFiber.SourceTree = _ctx.CurrentFiberTree;
             // Only a memoized component bails a parent-driven re-render on shallow-equal props. Memoization is
@@ -198,7 +195,21 @@ namespace Velvet
                 // Bail key: ComponentPropsComparer's shallow per-member comparison, or a custom
                 // areEqual predicate supplied via V.Memo. That comparer owns why a record's own
                 // Equals is the wrong key here.
-                propsChanged = !PropsEqual(existingFiber.Props, node.Props, node.AreEqual);
+                try
+                {
+                    // Props no commit has shown are not compared: React mounts such a component again rather than update it.
+                    propsChanged = !renderedFromThisNode
+                        && (!existingFiber.HasCommitted
+                            || !PropsEqual(existingFiber.Props, node.Props, node.AreEqual));
+                }
+                catch (Exception exception)
+                {
+                    // React's component stack for it starts above the component, which has not begun to render.
+                    ComponentBoundarySearch.PropagateException(
+                        existingFiber, existingFiber.Parent, exception, isRenderError: true);
+                    reusedAsIs = false;
+                    return existingFiber;
+                }
             }
             else
             {
@@ -207,12 +218,15 @@ namespace Velvet
                 // returned, say, or one in the committed output of a fiber that rendered nothing in this pass.
                 propsChanged = !renderedFromThisNode || FiberPendingWork.HasOwn(existingFiber);
             }
-            if (propsChanged || refChanged) existingFiber.RenderBodyBesideRetry();
-            if (propsChanged)
+            if (propsChanged || refChanged)
             {
+                existingFiber.RenderBodyBesideRetry();
+                // Body closes over the props, so a component whose props compared equal keeps both: a render of its own
+                // is given the props it last rendered with.
+                existingFiber.Body = node.Body;
                 existingFiber.Props = node.Props;
-                if (isMemoized) existingFiber.InvalidateMemoCache();
             }
+            if (propsChanged && isMemoized) existingFiber.InvalidateMemoCache();
 
             // A parked pass of the fiber's own renders a memoized component too, as it does a plain one. One reached after
             // a primary being hidden has suspended stays parked, for its resume (FiberWorkLoop.ContinueReconcile).
@@ -268,7 +282,15 @@ namespace Velvet
         // React bails a component whose only pending lanes the render does not include.
         private static bool WaitsForATransition(ComponentFiber fiber)
             => fiber.RenderCount > 0 && fiber.LaneQueue.Count > 0
-                && !FiberLane.Renders(FiberWorkLoop.RenderLane, fiber.LaneQueue.Min);
+                && !FiberLane.Renders(FiberWorkLoop.RenderLane, fiber.LaneQueue.Min)
+                && !JoinsTheHiddenLanes(fiber);
+
+        private static bool JoinsTheHiddenLanes(ComponentFiber fiber)
+        {
+            var hidden = FiberWorkLoop.HiddenLanes;
+            if (hidden.Transitions == 0) return hidden.DeferredWork && !fiber.Lanes!.TransitionIsAnUpdate;
+            return fiber.QueuedTransitions().First <= hidden.Transitions;
+        }
 
         private ComponentFiber CreateAndMountFiber(ComponentNode node, object identity, in FiberMountSite site)
         {
@@ -395,7 +417,7 @@ namespace Velvet
         private void RegisterFiber(in FiberMountSite site, object identity, ComponentFiber fiber)
         {
             var anchor = site.Anchor;
-            if (ChildListWrites.Undoable) _ctx.Pass.Mounted.Add(new MountedInPass(fiber, site.PositionKey, identity));
+            if (ChildListWrites.Undoable) _ctx.Pass.Mounted.Add(new MountedInPass(fiber, site.PositionKey, identity, _ctx.ComponentContextStack.Frame.EnclosingCapture));
             // Written from the same source on both halves of GetOrCreate — see the carry half in
             // ReconcileExistingFiber for why one write cannot serve.
             fiber.OwningPortalPlaceholder = _ctx.CurrentPortalPlaceholder;
@@ -897,7 +919,7 @@ namespace Velvet
         // What a discarded pass mounted and no element it created holds: a component mounted into an element that stays.
         internal void DisposeMounts(List<MountedInPass> mounted)
         {
-            foreach (var (fiber, _, _) in mounted)
+            foreach (var (fiber, _, _, _) in mounted)
             {
                 if (!fiber.IsDisposed) DisposeFiberInternal(fiber);
             }

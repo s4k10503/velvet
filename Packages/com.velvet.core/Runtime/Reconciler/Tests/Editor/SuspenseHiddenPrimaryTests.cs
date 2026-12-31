@@ -65,7 +65,6 @@ namespace Velvet.Tests
             s_setListOther = default;
             s_rowSource = null;
             s_countingRenders = 0;
-            s_afterRenders = 0;
             s_setAbandonTick = default;
             s_setOwnSibling = default;
             s_outsideSource = null;
@@ -388,9 +387,8 @@ namespace Velvet.Tests
                 "A boundary's catch takes the hidden primary back, and nothing hides an element after it");
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
-        // Before that, as refactor: only how this case spells its MountOptions changed.
-        // OnCaughtError is now set as the init property the options take, which the base's record accepts too.
+        // GREEN_ON_BASE(characterization): the base renders the component behind the suspended one in the same pass.
+        // FiberWorkLoop.RequestOwedRetry asking for nothing reddens it.
         [Test]
         public void Given_ABoundaryAboveASuspenseOwnerCatchingAnElementCallbackErrorInAPrimaryItHides_When_ThatRenderCommits_Then_TheCatchIsReported()
         {
@@ -402,7 +400,7 @@ namespace Velvet.Tests
             // Act
             s_setCatchTick.Invoke(1);
             mounted.FlushStateForTest();
-            mounted.FlushEffectsForTest();
+            mounted.DrainForTest();
 
             // Assert — the factory's runs are read with it, since a callback that never ran is reported by nobody
             Assert.That((s_catchFactoryRuns, reports), Is.EqualTo((1, 1)),
@@ -517,20 +515,6 @@ namespace Velvet.Tests
             // Assert
             Assert.That(s_countingRenders - rendersBefore, Is.EqualTo(0),
                 "The reveal bails out on a hidden component nothing changed for");
-        }
-
-        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
-        // Before that, as characterization: the base stops a boundary's first render at the component that suspends.
-        // What this pins is that a boundary that has shown nothing does not hold the suspend to render on.
-        [Test]
-        public void Given_ABoundaryThatHasNotShownItsChildren_When_AChildSuspends_Then_TheSiblingAfterItIsNotRenderedInThatPass()
-        {
-            // Act
-            using var mounted = V.Mount(_root, V.Component(SiblingAfterHostRender, key: "sibling-after-host"));
-
-            // Assert
-            Assert.That(s_afterRenders, Is.EqualTo(0),
-                "A Suspense that discards its first render's children stops that render where it suspends");
         }
 
         // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
@@ -1580,25 +1564,6 @@ namespace Velvet.Tests
                         V.Component(ReaderRender, key: "reader"),
                     }),
             });
-
-        private static int s_afterRenders;
-
-        [Component(Compiler = false)]
-        private static VNode AfterRender()
-        {
-            s_afterRenders++;
-            return V.Label(text: "after");
-        }
-
-        [Component]
-        private static VNode SiblingAfterHostRender()
-            => V.Suspense(
-                fallback: V.Label(text: "loading"),
-                children: new VNode[]
-                {
-                    V.Component(TickReaderRender, 1, key: "pending"),
-                    V.Component(AfterRender, key: "after"),
-                });
 
         private static StateUpdater<int> s_setAbandonTick;
         private static StateUpdater<int> s_setOwnSibling;

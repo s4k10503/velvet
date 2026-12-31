@@ -241,15 +241,18 @@ namespace Velvet.Tests
             Assert.That(InlineWhiteSpace(label), Is.EqualTo((StyleKeyword.Undefined, WhiteSpace.PreWrap)));
         }
 
-        [Test]
-        public void Given_TextNowrapUnderPreWrap_When_Reconciled_Then_TheLabelKeepsPreservingAndStopsWrapping()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("whitespace-pre-wrap", TestName = "Given_TextNowrapUnderPreWrap_When_Reconciled_Then_TheLabelKeepsPreservingAndStopsWrapping")]
+        [TestCase("whitespace-pre-line", TestName = "Given_TextNowrapUnderPreLine_When_Reconciled_Then_TheLabelKeepsItsBreaksAndStopsWrapping")]
+        public void Given_TextNowrapUnderAPreservingParent_When_Reconciled_Then_TheLabelKeepsPreservingAndStopsWrapping(
+            string parentClass)
         {
             // Arrange
             using var scope = new ReconcilerScope();
 
             // Act
             var label = MountAndFindLabel(scope,
-                V.Div(className: "whitespace-pre-wrap", V.Label(className: "text-nowrap", text: "a\n  b")));
+                V.Div(className: parentClass, V.Label(className: "text-nowrap", text: "a\n  b")));
 
             // Assert
             Assert.That(InlineWhiteSpace(label), Is.EqualTo((StyleKeyword.Undefined, WhiteSpace.Pre)));
@@ -266,20 +269,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(InlineWhiteSpace(label), Is.EqualTo((StyleKeyword.Undefined, WhiteSpace.NoWrap)));
-        }
-
-        [Test]
-        public void Given_TextNowrapUnderPreLine_When_Reconciled_Then_TheLabelKeepsItsBreaksAndStopsWrapping()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-
-            // Act
-            var label = MountAndFindLabel(scope,
-                V.Div(className: "whitespace-pre-line", V.Label(className: "text-nowrap", text: "a\n  b")));
-
-            // Assert
-            Assert.That(InlineWhiteSpace(label), Is.EqualTo((StyleKeyword.Undefined, WhiteSpace.Pre)));
         }
 
         [Test]

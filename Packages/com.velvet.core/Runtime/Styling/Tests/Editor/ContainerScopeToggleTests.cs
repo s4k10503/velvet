@@ -158,36 +158,24 @@ namespace Velvet.Tests
             Assert.That(payload, Is.EqualTo((true, false)));
         }
 
-        [Test]
-        public void Given_AnAttachedLeafWithoutAContainerVariant_When_ItsClassNameGainsOne_Then_ItTakesEffectAtOnce()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("p-2", "@md:bg-wide", false, true,
+            TestName = "Given_AnAttachedLeafWithoutAContainerVariant_When_ItsClassNameGainsOne_Then_ItTakesEffectAtOnce")]
+        [TestCase("@md:bg-wide", "p-2", true, false, TestName = "Given_AnAttachedMdLeaf_When_ItsClassNameLosesTheVariant_Then_ThePayloadGoes")]
+        public void Given_AnAttachedLeaf_When_ItsClassNameGainsOrLosesAContainerVariant_Then_ThePayloadFollows(
+            string firstClasses, string nextClasses, bool appliedFirst, bool appliedNext)
         {
             // Arrange
-            using var store = new ScopeStore(OuterScope, PlainNarrow, "p-2");
+            using var store = new ScopeStore(OuterScope, PlainNarrow, firstClasses);
             var leaf = MountScope(store, "@container");
             var before = leaf.ClassListContains("bg-wide");
 
             // Act
-            store.SetLeaf("@md:bg-wide");
+            store.SetLeaf(nextClasses);
             Drain();
 
             // Assert
-            Assert.That((before, leaf.ClassListContains("bg-wide")), Is.EqualTo((false, true)));
-        }
-
-        [Test]
-        public void Given_AnAttachedMdLeaf_When_ItsClassNameLosesTheVariant_Then_ThePayloadGoes()
-        {
-            // Arrange
-            using var store = new ScopeStore(OuterScope, PlainNarrow, "@md:bg-wide");
-            var leaf = MountScope(store, "@container");
-            var before = leaf.ClassListContains("bg-wide");
-
-            // Act
-            store.SetLeaf("p-2");
-            Drain();
-
-            // Assert
-            Assert.That((before, leaf.ClassListContains("bg-wide")), Is.EqualTo((true, false)));
+            Assert.That((before, leaf.ClassListContains("bg-wide")), Is.EqualTo((appliedFirst, appliedNext)));
         }
 
         [Test]

@@ -449,7 +449,8 @@ namespace Velvet
             OrchestrationStart start, MotionPlayback? playback, ComponentFiber? owner)
         {
             _patcher.LandInlineHold(element);
-            var onSwap = _patcher.HoldInlineForEnter(element, motionNode.ClassNames, enter.From!, enter.Transition!);
+            var onSwap = _patcher.HoldInlineForEnter(element, motionNode.ClassNames, enter.From!, enter.Transition!,
+                start);
             _ctx.StyleAnimationScheduler.PlayVariantEnter(element, enter.From, enter.To, enter.Transition!,
                 _ctx.EnterCompletion(motionNode, owner), start.SlotSec, onSwap, playback: playback,
                 waitSec: start.WaitSec);
@@ -819,6 +820,8 @@ namespace Velvet
                 _ctx.ComponentRegistry.DiscardSuspendedMountUnder(childContainer, _ctx.SuspendingReader);
                 return;
             }
+            // The attempt it was created in is taken back whole (PassSpan).
+            if (_ctx.Pass.Span != null && ChildListWrites.Undoable) _ctx.Pass.Unfinished.Add(element);
             if (_ctx.PendingHostPlaceholders.Count == 0) return;
             foreach (var placeholder in new List<VisualElement>(_ctx.PendingHostPlaceholders))
             {

@@ -22,6 +22,12 @@ namespace Velvet.Tests
             ["shown"] = "opacity-100",
         };
 
+        private static readonly Dictionary<string, MotionVariant> s_placed = new()
+        {
+            ["hidden"] = "opacity-0",
+            ["shown"] = "opacity-100 absolute",
+        };
+
         private static StateUpdater<bool> s_setPresent;
         private static StyleTransitionConfig s_transition;
         private static bool s_entered;
@@ -58,6 +64,12 @@ namespace Velvet.Tests
         [Component]
         private static VNode Entering() => V.Motion(name: "entering", variants: s_fade, initial: "hidden", animate: "shown",
             transition: s_transition, onEnterComplete: () => s_entered = true);
+
+        // The child sets its keyword as the parent's play ends, and its own delay outlasts the test.
+        [Component]
+        private static VNode Placing() => V.Motion(variants: s_fade, initial: "hidden", animate: "shown",
+            transition: new StyleTransitionConfig { DurationSec = 0.5f, When = TransitionWhen.BeforeChildren },
+            children: new VNode[] { V.Motion(name: "placed", variants: s_placed, transition: s_transition) });
 
         [Component]
         private static VNode Leaving()
@@ -130,6 +142,30 @@ namespace Velvet.Tests
 
             // Assert — false where the enter was over before the swap or the host kept its panel.
             Assert.That(underWay && Replaced && s_entered, Is.True);
+        }
+
+        // GREEN_ON_BASE(characterization): the base schedules the end of the wait on the top of the host's tree.
+        // Pass `element.panel.visualTree` to SetAtOnceBehindTheWait and none of them sets the keyword.
+        [UnityTest]
+        [TestCase(TransitionType.Tween, ExpectedResult = null)]
+        [TestCase(TransitionType.Spring, ExpectedResult = null)]
+        [TestCase(TransitionType.Bezier, ExpectedResult = null)]
+        public IEnumerator Given_AKeywordBehindAWaitInAHost_When_TheEngineReplacesTheHostsPanelDuringTheWait_Then_TheKeywordIsSet(
+            TransitionType type)
+        {
+            // Arrange
+            s_transition = new StyleTransitionConfig { Type = type, DurationSec = 0.5f, DelaySec = 60f };
+            MountInLayer(V.Component(Placing, key: "placing"));
+            for (var i = 0; i < 3; i++) yield return null;
+            var placed = _oldRoot.Q("placed");
+            var waits = !placed.ClassListContains("absolute");
+
+            // Act
+            yield return ReplacePanel();
+            yield return Until(() => placed.ClassListContains("absolute"));
+
+            // Assert — false where nothing waited or the host kept its panel.
+            Assert.That(waits && Replaced && placed.ClassListContains("absolute"), Is.True);
         }
 
         [UnityTest]

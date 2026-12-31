@@ -29,24 +29,13 @@ namespace Velvet.Tests
             return element;
         }
 
-        [Test]
-        public void Given_NestedContainers_When_AnUnnamedQueryResolves_Then_TheNearestIsFound()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("@container", TestName = "Given_NestedContainers_When_AnUnnamedQueryResolves_Then_TheNearestIsFound")]
+        [TestCase("@container/side", TestName = "Given_ANamedContainerBelowAnUnnamedOne_When_AnUnnamedQueryResolves_Then_TheNearestOfAnyNameIsFound")]
+        public void Given_NestedContainers_When_AnUnnamedQueryResolves_Then_TheNearestIsFoundWhateverItsName(string nearest)
         {
             // Arrange
-            var leaf = Chain("@container", "@container", "");
-
-            // Act
-            var container = StyleResponsiveScope.ResolveContainer(leaf, "");
-
-            // Assert
-            Assert.That(container, Is.SameAs(leaf.parent));
-        }
-
-        [Test]
-        public void Given_ANamedContainerBelowAnUnnamedOne_When_AnUnnamedQueryResolves_Then_TheNearestOfAnyNameIsFound()
-        {
-            // Arrange
-            var leaf = Chain("@container", "@container/side", "");
+            var leaf = Chain("@container", nearest, "");
 
             // Act
             var container = StyleResponsiveScope.ResolveContainer(leaf, "");

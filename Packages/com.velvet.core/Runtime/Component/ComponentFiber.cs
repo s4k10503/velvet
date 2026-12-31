@@ -11,6 +11,35 @@ namespace Velvet
     }
 
     /// <summary>
+    /// What a render does where the children of a Suspense suspend, in the order one request outranks another waiting on
+    /// the same component.
+    /// </summary>
+    internal enum SuspendedPrimary
+    {
+        /// <summary>Renders the siblings after the component that suspended as well.</summary>
+        RendersOn,
+
+        /// <summary>Stops at the first component that suspends.</summary>
+        Stops,
+
+        /// <summary>Stops, and asks for a <see cref="RendersOn"/> render once the fallback has committed.</summary>
+        StopsThenRendersOn,
+    }
+
+    /// <summary>The render the children of a Suspense are owed once its fallback has committed.</summary>
+    internal enum OwedRetry
+    {
+        /// <summary>One that goes on past the component that suspended.</summary>
+        RendersOn,
+
+        /// <summary>That of a value <c>UseDeferredValue</c> put off.</summary>
+        DeferredValue,
+
+        /// <summary>That of a transition's update.</summary>
+        Transition,
+    }
+
+    /// <summary>
     /// Bitmask over the three <see cref="FiberUpdatePriority"/> values, used as the per-fiber pending-lane
     /// set. The priority space is fixed at exactly 3 members (Urgent=0 .. Transition=2), and this type sits
     /// on the scheduler's hottest path (<see cref="FiberWorkLoop.ScheduleRerender"/> /
@@ -64,6 +93,13 @@ namespace Velvet
             }
         }
 
+        internal static FiberLaneSet Of(FiberUpdatePriority priority)
+        {
+            var lanes = default(FiberLaneSet);
+            lanes.Add(priority);
+            return lanes;
+        }
+
         internal void UnionWith(FiberLaneSet other) => _mask |= other._mask;
 
         internal readonly bool Contains(FiberUpdatePriority priority) => (_mask & (1 << (int)priority)) != 0;
@@ -105,6 +141,10 @@ namespace Velvet
         /// </summary>
         internal void RetainAll(FiberLaneSet lanes) => _mask &= lanes._mask;
 
+        internal void ExceptWith(FiberLaneSet other) => _mask &= (byte)~other._mask;
+
+        internal readonly bool Overlaps(FiberLaneSet other) => (_mask & other._mask) != 0;
+
         internal void Clear() => _mask = 0;
     }
 
@@ -122,11 +162,15 @@ namespace Velvet
         public FiberLaneSet LanesRequestedSinceReset;
         // The Stopwatch timestamp the pending transition's expiry counts from, 0 before one is queued.
         public long TransitionPendingSince;
+        // Whether the pending transition lane holds an update, where otherwise it holds only what UseDeferredValue put off.
+        public bool TransitionIsAnUpdate;
         // Whether the fiber waits in FiberWorkLoop for the async actions in flight.
         public bool WaitsForActions;
         // Whether updates of transitions, and not a value UseDeferredValue defers or a retry, are all the queued
         // Transition lane is for.
         public bool TransitionHoldsOnlyUpdates;
+        // Whether the retry of a settled read is all the queued Urgent and Normal lanes are for.
+        public bool ImmediateLaneIsARead;
 
         public void Clear()
         {
@@ -135,6 +179,7 @@ namespace Velvet
             TransitionPendingSince = 0;
             WaitsForActions = false;
             TransitionHoldsOnlyUpdates = false;
+            ImmediateLaneIsARead = false;
         }
     }
 
@@ -390,7 +435,7 @@ namespace Velvet
             var recorded = journal?.RecordBodyWrite(
                 kept: () =>
                 {
-                    if (IsOffscreen) journal.ReplacedWhileHidden(this);
+                    if (IsOffscreen) journal.LetReplacedReadsGoOnceShown(this);
                     else DisposeSetAside(index, inTransition);
                 },
                 givenUp: () => GiveUpReplacement(index, existing, stashedBefore, setAsideBefore));
@@ -651,13 +696,28 @@ namespace Velvet
 
         private bool _isDirty;
 
-        // What a Suspense's retry has asked of this fiber since its last render (FiberWorkLoop.RequestSuspenseRetry).
-        internal SuspenseRetry SuspenseRetry { get; set; }
+        // The lanes a Suspense's retry asked this fiber for (FiberWorkLoop.RequestSuspenseRetry), and those of them that
+        // render its body for work beside the retry.
+        internal FiberLaneSet RetryLanes;
+        internal FiberLaneSet RetryBodyLanes;
+
+        // How the render a retry asks for takes a suspend.
+        internal SuspendedPrimary RetriedPrimary { get; set; }
+
+        // Whether the render an enclosing walk has just made walked the committed output in place of the body, so its nodes
+        // are the committed ones.
+        internal bool WalkedCommittedOutput { get; set; }
+
+        // The component whose Suspense renders its children again once a read this fiber took up settles (CarriedReads).
+        internal ComponentFiber? RetriedByItsReads { get; set; }
 
         // Work of the fiber's own, or new inputs: a retry that was to walk the committed output renders the body.
-        internal void RenderBodyBesideRetry()
+        internal void RenderBodyBesideRetry() => RetryBodyLanes = RetryLanes;
+
+        internal void RenderBodyBesideRetry(FiberLaneSet lanes)
         {
-            if (SuspenseRetry == SuspenseRetry.WalkOnly) SuspenseRetry = SuspenseRetry.WithRender;
+            lanes.RetainAll(RetryLanes);
+            RetryBodyLanes.UnionWith(lanes);
         }
 
         /// <summary>
@@ -794,7 +854,7 @@ namespace Velvet
         {
             // Work that waits for the async actions in flight is not committed.
             if (Lanes is not { WaitsForActions: true }
-                && !(FiberWorkLoop.TransitionsWaitForActions && HoldsStateUpdateBeyond(FiberUpdatePriority.Transition)))
+                && !(FiberWorkLoop.TransitionsWaitForActions && QueuedTransitions().Last > 0))
             {
                 DischargeTransitionEnrolments();
             }
@@ -864,17 +924,21 @@ namespace Velvet
         internal void OpenSubsumedRenderWindow()
         {
             Lanes?.LanesRequestedSinceReset.Clear();
+            if (Lanes != null && FiberWorkLoop.IsRenderingTransitionLane) Lanes.TransitionIsAnUpdate = false;
             // The render skips the state updates queued here beyond its lane, and a transition's write and the clear of
             // its flag are among them, so the enrolments are kept for the render that applies them.
-            if (!HoldsStateUpdateBeyond(FiberWorkLoop.RenderLane) && !HoldsAClearBeyond(FiberWorkLoop.RenderLane))
-            {
-                DischargeTransitionEnrolments();
-            }
+            if (HoldsSkippedStateUpdate() || HoldsASkippedClear()) return;
+            DischargeTransitionEnrolments();
+            // The render that follows shows what the settle leaves (RequestRenderForSettledTransition).
+            if (Lanes == null) return;
+            Lanes.LanesRequestedSinceReset.Remove(FiberUpdatePriority.Urgent);
+            Lanes.LanesRequestedSinceReset.Remove(FiberUpdatePriority.Normal);
         }
 
-        private bool HoldsAClearBeyond(FiberUpdatePriority lane)
+        private bool HoldsASkippedClear()
         {
-            if (FiberWorkLoop.TakesUp(lane, FiberUpdatePriority.Transition) || EnrolledTransitionSlots == null) return false;
+            if (EnrolledTransitionSlots == null || FiberWorkLoop.HiddenLanes.Transitions > 0) return false;
+            if (FiberWorkLoop.TakesUp(FiberWorkLoop.RenderLane, FiberUpdatePriority.Transition)) return false;
             foreach (var slot in EnrolledTransitionSlots)
             {
                 if (ReferenceEquals(slot.DeclaringFiber, this)) return true;
@@ -882,14 +946,23 @@ namespace Velvet
             return false;
         }
 
-        private bool HoldsStateUpdateBeyond(FiberUpdatePriority lane)
+        private bool HoldsSkippedStateUpdate()
         {
             if (StateSlots == null) return false;
             foreach (var slot in StateSlots)
             {
-                if (slot.HoldsUpdateBeyond(lane)) return true;
+                if (slot.HoldsSkippedUpdate()) return true;
             }
             return false;
+        }
+
+        // The Order of the first and of the last of the transitions' updates queued here, 0 where there is none.
+        internal (int First, int Last) QueuedTransitions()
+        {
+            var (first, last) = (0, 0);
+            if (StateSlots == null) return (first, last);
+            foreach (var slot in StateSlots) slot.ReadQueuedTransitions(ref first, ref last);
+            return (first, last);
         }
 
         /// <summary>
@@ -1284,6 +1357,9 @@ namespace Velvet
         internal Action<ErrorBoundaryResetDetails>? OnErrorBoundaryReset { get; set; }
 
         internal QueuedErrorBoundaryReset QueuedReset { get; set; }
+
+        // Where one queued on the Transition lane stands among the transitions' updates (FiberWorkLoop.TransitionUpdates).
+        internal int QueuedResetOrder { get; set; }
 
         // A boundary the framework renders for its own purposes (RouteErrorBoundary, an Await's), which
         // Hooks.UseErrorBoundary passes over as react-error-boundary's context passes over React Router's.

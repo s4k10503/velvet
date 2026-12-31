@@ -558,7 +558,7 @@ namespace Velvet
             var target = portal.Destination!;
             var content = ContentOf(target);
             var index = PortalRowOrder.IndexOfAStaged(pass, content, ToPhysical(target, int.MaxValue), row);
-            pass.Placed.Add(row);
+            pass.Place(row);
             InsertCore(content, index, row, new Into(target, portal));
         }
 
@@ -1040,7 +1040,7 @@ namespace Velvet
                     }
                 }
                 index = Math.Min(index, rows.TotalCount);
-                if (!into.ViaHierarchy) pass.Placed.Add(child);
+                if (!into.ViaHierarchy) pass.Place(child);
                 MoveToPortal(pass, child, into.Portal, index);
                 rows.Insert(index, child, kind ?? ClassifyIn(container, child));
                 held = true;
@@ -1299,7 +1299,7 @@ namespace Velvet
             rows.Insert(index, row, kind);
             pass.PlacedAhead.Add(container);
             pass.Shifted.Add(container);
-            if (!pass.Placed.Add(row)) return;
+            if (!pass.Place(row)) return;
             RecordMove(ReconcilePass.OpKind.RemoveAt, from);
             RecordMove(ReconcilePass.OpKind.Insert, index);
 

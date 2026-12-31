@@ -130,11 +130,16 @@ namespace Velvet.Tests
             Assert.That(ZBandProbe.PaintOrder(Rows), Is.EqualTo("a,b,c"));
         }
 
-        [Test]
-        public void Given_AVirtualListRowWithAZIndex_When_AScrollBringsItIntoTheRange_Then_ItPaintsInFrontOfTheRowsAfterIt()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("relative z-10", "a,c,b",
+            TestName = "Given_AVirtualListRowWithAZIndex_When_AScrollBringsItIntoTheRange_Then_ItPaintsInFrontOfTheRowsAfterIt")]
+        [TestCase("relative -z-10", "b,a,c",
+            TestName = "Given_AVirtualListRowWithANegativeZIndex_When_AScrollBringsItIntoTheRange_Then_ItPaintsBehindTheOtherRows")]
+        public void Given_AVirtualListRowWithAZIndex_When_AScrollBringsItIntoTheRange_Then_ItPaintsAtItsZIndex(
+            string classes, string expected)
         {
             // Arrange — no viewport height set, so the host's mount renders no range.
-            s_classes = "relative z-10";
+            s_classes = classes;
             using var mounted = V.Mount(_root, V.Component(ListHost, key: "host"));
             var controller = mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()];
 
@@ -142,7 +147,7 @@ namespace Velvet.Tests
             controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
 
             // Assert
-            Assert.That(ZBandProbe.PaintOrder(Rows), Is.EqualTo("a,c,b"));
+            Assert.That(ZBandProbe.PaintOrder(Rows), Is.EqualTo(expected));
         }
 
         // GREEN_ON_BASE(characterization): the base patches a row a scroll places again outside a pass and decides its
@@ -162,21 +167,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(ZBandProbe.PaintOrder(Rows), Is.EqualTo("b,a"));
-        }
-
-        [Test]
-        public void Given_AVirtualListRowWithANegativeZIndex_When_AScrollBringsItIntoTheRange_Then_ItPaintsBehindTheOtherRows()
-        {
-            // Arrange — no viewport height set, so the host's mount renders no range.
-            s_classes = "relative -z-10";
-            using var mounted = V.Mount(_root, V.Component(ListHost, key: "host"));
-            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[_root.Q<ScrollView>()];
-
-            // Act — a range rendered from a scroll, outside any pass.
-            controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 200f);
-
-            // Assert
-            Assert.That(ZBandProbe.PaintOrder(Rows), Is.EqualTo("b,a,c"));
         }
 
         [Test]

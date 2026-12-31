@@ -419,8 +419,12 @@ namespace Velvet.Tests
             Assert.That(result, Is.EqualTo("btn v-secondary"));
         }
 
-        [Test]
-        public void Given_CompoundVariant_When_AllConditionsMatch_Then_CompoundClassAppended()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("lg", "btn bg-blue text-lg uppercase font-bold",
+            TestName = "Given_CompoundVariant_When_AllConditionsMatch_Then_CompoundClassAppended")]
+        [TestCase("sm", "btn bg-blue text-sm", TestName = "Given_CompoundVariant_When_OnlySomeConditionsMatch_Then_CompoundClassOmitted")]
+        public void Given_ACompoundVariant_When_Applied_Then_ItsClassIsAppendedOnlyWhereAllItsConditionsMatch(
+            string size, string expected)
         {
             // Arrange
             var sut = new StyleRecipe(
@@ -438,35 +442,10 @@ namespace Velvet.Tests
                 });
 
             // Act
-            var result = sut.Apply(("visual", "primary"), ("size", "lg"));
+            var result = sut.Apply(("visual", "primary"), ("size", size));
 
             // Assert
-            Assert.That(result, Is.EqualTo("btn bg-blue text-lg uppercase font-bold"));
-        }
-
-        [Test]
-        public void Given_CompoundVariant_When_OnlySomeConditionsMatch_Then_CompoundClassOmitted()
-        {
-            // Arrange
-            var sut = new StyleRecipe(
-                "btn",
-                new Dictionary<string, Dictionary<string, string>>
-                {
-                    ["visual"] = new() { ["primary"] = "bg-blue", ["danger"] = "bg-red" },
-                    ["size"] = new() { ["sm"] = "text-sm", ["lg"] = "text-lg" },
-                },
-                compoundVariants: new[]
-                {
-                    new StyleRecipe.CompoundVariant(
-                        new Dictionary<string, string> { ["visual"] = "primary", ["size"] = "lg" },
-                        "uppercase font-bold")
-                });
-
-            // Act
-            var result = sut.Apply(("visual", "primary"), ("size", "sm"));
-
-            // Assert
-            Assert.That(result, Is.EqualTo("btn bg-blue text-sm"));
+            Assert.That(result, Is.EqualTo(expected));
         }
 
         [Test]

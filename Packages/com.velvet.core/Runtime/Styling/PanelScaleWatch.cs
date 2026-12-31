@@ -7,8 +7,8 @@ namespace Velvet
 {
     // Calls back the elements that snap a length to the panel's device pixels (a border width written in pixels)
     // once the panel's scale is not what they snapped to: when the element attaches to a panel, including another
-    // one, and when the panel it is on changes scale. UI Toolkit raises no event for a scale change, so one scheduled
-    // item per panel compares the scale, and only a change walks the elements registered on that panel.
+    // one, and when the panel it is on changes scale. UI Toolkit raises no event for a scale change, so one poll per
+    // panel (PanelTicker) compares the scale while an element is registered on it, and only a change walks those elements.
     internal static class PanelScaleWatch
     {
         private const long TickMs = 16;
@@ -27,7 +27,7 @@ namespace Velvet
         {
             // One reference per tracked element: Join adds it once per panel and Untrack and Tick take it out.
             public readonly List<WeakReference<VisualElement>> Elements = new();
-            public IVisualElementScheduledItem Item = null!;
+            public PanelTicker.Poll? Poll;
             public float Scale;
         }
 
@@ -69,7 +69,7 @@ namespace Velvet
                 s_entries.Remove(element);
                 if (entry.Watched != null && s_watches.TryGetValue(entry.Watched, out var watch))
                 {
-                    watch.Elements.Remove(entry.Reference);
+                    Leave(watch, entry);
                 }
                 entry.Watched = null;
             }
@@ -92,23 +92,43 @@ namespace Velvet
             }
             if (entry.Watched != null && s_watches.TryGetValue(entry.Watched, out var previous))
             {
-                previous.Elements.Remove(entry.Reference);
+                Leave(previous, entry);
             }
             entry.Watched = panel;
             if (!s_watches.TryGetValue(panel, out var watch))
             {
-                watch = StartWatch(panel);
+                watch = new Watch();
+                s_watches.Add(panel, watch);
             }
             watch.Elements.Add(entry.Reference);
+            if (watch.Poll == null)
+            {
+                StartPoll(panel, watch);
+            }
         }
 
         // Kept out of Join for the same reason as Enter.
-        private static Watch StartWatch(IPanel panel)
+        private static void StartPoll(IPanel panel, Watch watch)
         {
-            var watch = new Watch { Scale = panel.scaledPixelsPerPoint };
-            watch.Item = panel.visualTree.schedule.Execute(() => Tick(panel, watch)).Every(TickMs);
-            s_watches.Add(panel, watch);
-            return watch;
+            watch.Scale = panel.scaledPixelsPerPoint;
+            // At every interval rather than on a change: reading the scale costs what reading the version would.
+            watch.Poll = PanelTicker.Start(panel, () => Tick(panel, watch), TickMs, onChange: false);
+        }
+
+        private static void Leave(Watch watch, Entry entry)
+        {
+            watch.Elements.Remove(entry.Reference);
+            StopPollWhereEmpty(watch);
+        }
+
+        private static void StopPollWhereEmpty(Watch watch)
+        {
+            if (watch.Elements.Count > 0)
+            {
+                return;
+            }
+            watch.Poll?.Stop();
+            watch.Poll = null;
         }
 
         private static void Tick(IPanel panel, Watch watch)
@@ -135,6 +155,7 @@ namespace Velvet
                 }
                 Run(element, entry);
             }
+            StopPollWhereEmpty(watch);
         }
     }
 }

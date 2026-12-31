@@ -19,32 +19,19 @@ namespace Velvet.Tests
             return StyleTextEffectResolver.DisplayedText(scope.Reconciler.Context, label);
         }
 
-        // GREEN_ON_BASE(characterization): the base runs the full pass for every created leaf; this holds the skipped one to its result.
-        [Test]
-        public void Given_ALabelWithNoEffectClass_When_Created_Then_ItShowsItsText()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("p-2", "hi", TestName = "Given_ALabelWithNoEffectClass_When_Created_Then_ItShowsItsText")]
+        [TestCase("uppercase", "HI", TestName = "Given_ALabelWithAnEffectClass_When_Created_Then_ItShowsTheEffect")]
+        public void Given_ALabel_When_Created_Then_ItShowsItsTextThroughItsEffect(string className, string expected)
         {
             // Arrange
             using var scope = new ReconcilerScope();
 
             // Act
-            var shown = ShownBy(scope, V.Label(className: "p-2", text: "hi"));
+            var shown = ShownBy(scope, V.Label(className: className, text: "hi"));
 
             // Assert
-            Assert.AreEqual("hi", shown);
-        }
-
-        // GREEN_ON_BASE(characterization): the base runs the full pass for every created leaf; this holds the leaf that must not skip it.
-        [Test]
-        public void Given_ALabelWithAnEffectClass_When_Created_Then_ItShowsTheEffect()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-
-            // Act
-            var shown = ShownBy(scope, V.Label(className: "uppercase", text: "hi"));
-
-            // Assert
-            Assert.AreEqual("HI", shown);
+            Assert.AreEqual(expected, shown);
         }
 
         // GREEN_ON_BASE(characterization): the base resolves the ancestor's effect onto the leaf as well; this holds the skipped leaf to it.

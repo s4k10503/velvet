@@ -4992,6 +4992,10 @@ namespace Velvet
                 case ArbitraryProperty.Flex:
                     WriteFlex(element, style);
                     return;
+                case ArbitraryProperty.Display:
+                case ArbitraryProperty.Visibility:
+                    MotionShownToEnd.Write(element, style.Property, style.Value);
+                    return;
                 case ArbitraryProperty.AspectRatio:
                     ClipPathLayoutBox.StyleFor(element, style.Property).aspectRatio = style.Keyword == StyleKeyword.Undefined
                         ? new StyleRatio(style.Value)
@@ -5231,7 +5235,7 @@ namespace Velvet
         // lower-priority layer is re-applied; the layer-bypassing form pairs with the ApplyInline above.
         internal static void ClearInline(VisualElement element, ArbitraryProperty property)
         {
-            if (TryClearDedicatedSlot(element, property))
+            if (MotionShownToEnd.TryClear(element, property) || TryClearDedicatedSlot(element, property))
             {
                 return;
             }
