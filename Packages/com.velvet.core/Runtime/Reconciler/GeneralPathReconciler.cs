@@ -2018,9 +2018,8 @@ namespace Velvet
         {
             var lanes = FiberWorkLoop.HiddenLanes.Joined(primary.Waited.Lanes);
             if (!FiberWorkLoop.IsRenderingTransitionLane) return lanes;
-            var rendersUpdates = FiberWorkLoop.IsRenderingAnUpdate || !FiberWorkLoop.TransitionsWaitForActions;
             return lanes.Joined(new HiddenLanes(
-                rendersUpdates ? FiberWorkLoop.TransitionUpdates : 0, _ctx.RendersDeferredWork));
+                FiberWorkLoop.TransitionsWaitForActions ? 0 : FiberWorkLoop.TransitionUpdates, _ctx.RendersDeferredWork));
         }
 
         // The Suspense a walk is expanding, and where the walk stood ahead of its children. FibersBefore is the pool's.
@@ -2090,7 +2089,6 @@ namespace Velvet
         {
             if (primary.Boundary is not { } boundary) return;
             var owed = _ctx.RetriesOwed;
-            FiberWorkLoop.TakeBackFromTheActions(boundary);
             FiberWorkLoop.TakeTheReadBehindTheTransitions(boundary);
             var held = FiberPendingWork.TakeHiddenTransitionBelow(boundary, LanesWith(in primary));
             stopped |= owed.Count > primary.RetriesOwed;

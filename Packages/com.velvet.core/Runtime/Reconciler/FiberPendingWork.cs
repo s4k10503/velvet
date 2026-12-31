@@ -47,7 +47,7 @@ namespace Velvet
         }
 
         // The transition work that the hidden fibers below root which have been shown hold and no render of them in rendered
-        // took up.
+        // took up. An update that waits for the async actions in flight is left to them, whose end asks for this render.
         internal static (bool Held, bool IsAnUpdate) TakeHiddenTransitionBelow(ComponentFiber root, HiddenLanes rendered)
         {
             var held = false;
@@ -58,8 +58,9 @@ namespace Velvet
                 {
                     var isAnUpdate = node.Lanes!.TransitionIsAnUpdate;
                     var isBeyond = isAnUpdate && (rendered.Transitions == 0 || node.QueuedTransitions().Last > rendered.Transitions);
-                    if (isBeyond) return (true, true);
-                    held |= !isAnUpdate && !rendered.DeferredWork;
+                    if (isBeyond && !FiberWorkLoop.TransitionsWaitForActions) return (true, true);
+                    var holdsADeferral = isBeyond ? !FiberWorkLoop.LeavesTheTransitionToTheActions(node) : !isAnUpdate;
+                    held |= holdsADeferral && !rendered.DeferredWork;
                 }
                 node = node.PendingWorkBelow && node.Child != null ? node.Child : NextOutside(node, root);
             }
