@@ -25,8 +25,6 @@ namespace Velvet
             _render = render;
         }
 
-        internal bool Contains(ComponentFiber fiber) => _queued.Contains(fiber);
-
         internal void Enqueue(ComponentFiber fiber)
         {
             if (!_queued.Contains(fiber)) _queued.Add(fiber);

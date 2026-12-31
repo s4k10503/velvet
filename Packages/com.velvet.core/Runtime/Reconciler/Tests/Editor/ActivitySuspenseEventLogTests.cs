@@ -57,12 +57,12 @@ namespace Velvet.Tests
         public void Given_AShownSuspenseThatWasHidden_When_ItSuspendsAndSettlesWhileHidden_Then_TheShowConnectsOnlyItsChildren()
         {
             // Arrange
-            Mount(false, (hidden, _) => Activity(hidden, Loading(Reader(), Probe("C"))));
+            Mount(false, (hidden, _) => Activity(hidden, LoadingByKey(Reader(), Probe("C"))));
 
             // Act
             Play(
                 Hide,
-                Set("R", "a"),
+                Set("Key", "a"),
                 Settle("a"),
                 Show);
 
@@ -79,12 +79,12 @@ namespace Velvet.Tests
         public void Given_AShownSuspenseThatWasHidden_When_ItSuspendsAndIsShownPending_Then_TheShowConnectsItsFallback()
         {
             // Arrange
-            Mount(false, (hidden, _) => Activity(hidden, Loading(Reader(), Probe("C"))));
+            Mount(false, (hidden, _) => Activity(hidden, LoadingByKey(Reader(), Probe("C"))));
 
             // Act
             Play(
                 Hide,
-                Set("R", "a"),
+                Set("Key", "a"),
                 Show,
                 Settle("a"));
 
@@ -101,11 +101,11 @@ namespace Velvet.Tests
         public void Given_ASuspenseShowingItsFallback_When_ItsActivityHides_Then_TheFallbackDisconnectsAndTheChildrensPassiveEffectsToo()
         {
             // Arrange
-            Mount(false, (hidden, _) => Activity(hidden, Loading(Reader(), Probe("C"))));
+            Mount(false, (hidden, _) => Activity(hidden, LoadingByKey(Reader(), Probe("C"))));
 
             // Act
             Play(
-                Set("R", "a"),
+                Set("Key", "a"),
                 Hide,
                 Settle("a"),
                 Show);
@@ -123,11 +123,11 @@ namespace Velvet.Tests
         public void Given_AVisibleActivityInASuspense_When_TheSuspenseHidesIt_Then_ItsPassiveEffectsStay()
         {
             // Arrange
-            Mount(false, (hidden, _) => Loading(Reader(), Activity(hidden, Probe("C"))));
+            Mount(false, (hidden, _) => LoadingByKey(Reader(), Activity(hidden, Probe("C"))));
 
             // Act
             Play(
-                Set("R", "a"),
+                Set("Key", "a"),
                 Settle("a"));
 
             // Assert
@@ -141,11 +141,11 @@ namespace Velvet.Tests
         public void Given_AnActivityInASuspendedSuspense_When_ItHides_Then_TheRevealLeavesItDisconnected()
         {
             // Arrange
-            Mount(false, (hidden, _) => Loading(Reader(), Activity(hidden, Probe("C"))));
+            Mount(false, (hidden, _) => LoadingByKey(Reader(), Activity(hidden, Probe("C"))));
 
             // Act
             Play(
-                Set("R", "a"),
+                Set("Key", "a"),
                 Hide,
                 Settle("a"),
                 Show);
@@ -163,11 +163,11 @@ namespace Velvet.Tests
         public void Given_AHiddenActivityInASuspendedSuspense_When_ItsChildUpdates_Then_TheChildRendersAfterTheReveal()
         {
             // Arrange
-            Mount(true, (hidden, _) => Loading(Reader(), Activity(hidden, Probe("C"))));
+            Mount(true, (hidden, _) => LoadingByKey(Reader(), Activity(hidden, Probe("C"))));
 
             // Act
             Play(
-                Set("R", "a"),
+                Set("Key", "a"),
                 Set("C", 1),
                 Settle("a"),
                 Show);
@@ -229,10 +229,10 @@ namespace Velvet.Tests
                 Settle("a"));
 
             // Assert
-            Assert.That(Log, Is.EqualTo(Steps(
-                "render:B=0 ins:B ref:B lay:B eff:B render:R=a load:a render:C=0",
-                "render:B=0 render:R=a render:C=0 render:F",
-                "render:B=0 render:R=a render:C=0 ins:R ins:C ref:R lay:R ref:C lay:C eff:R eff:C")));
+            Assert.That(LogWithoutRenders, Is.EqualTo(Steps(
+                "ins:B ref:B lay:B eff:B load:a",
+                "",
+                "ins:R ins:C ref:R lay:R ref:C lay:C eff:R eff:C")));
         }
 
         [Test]

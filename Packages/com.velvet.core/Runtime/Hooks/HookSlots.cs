@@ -302,6 +302,10 @@ namespace Velvet
         public object?[]? LastDeps { get; set; }
         public object?[]? NextDeps { get; set; }
         public Action? Cleanup { get; set; }
+
+        // Orders the slots of a component as it declares its hooks: its first render makes them in that order.
+        public long MadeAt { get; } = ++s_made;
+        private static long s_made;
     }
 
     internal sealed class HookIdSlot
@@ -967,6 +971,9 @@ namespace Velvet
         // or suspends, an attempt a render-phase update re-runs, and a render a Suspense gives up never reach it, so
         // nothing they read reaches a notification or the passive effects an earlier commit left pending.
         public abstract void Commit();
+
+        // The passive effect whose cleanup unsubscribes.
+        public abstract HookEffectSlot Subscribing { get; }
     }
 
     internal sealed class HookStoreSlot<TStore, TSel> : HookStoreSlot
@@ -981,6 +988,7 @@ namespace Velvet
         public TSel RenderedValue = default!;
         public IDisposable? Subscription;
         public HookEffectSlot SubscribeEffect = null!;
+        public override HookEffectSlot Subscribing => SubscribeEffect;
         public HookEffectSlot? CatchUpEffect;
 
         public void Render(Func<TStore, TSel> selector, IEqualityComparer<TSel> comparer, TSel value)
@@ -1025,11 +1033,13 @@ namespace Velvet
 #if UNITY_EDITOR
         public bool ReportedUncachedSnapshot;
 #endif
-        private HookEffectSlot? _subscribeEffect;
+        public override HookEffectSlot Subscribing { get; }
         private HookEffectSlot? _checkEffect;
         private Action? _unsubscribe;
         private Action? _release;
         private bool _promoted;
+
+        public HookExternalStoreSlot() => Subscribing = new HookEffectSlot { EffectFactory = RunSubscribe };
 
         // Queued on the fiber's pending passive effects, which a render that fails or is discarded truncates,
         // so such a render subscribes nothing. A commit that subscribes queues no check: the subscription
@@ -1043,8 +1053,7 @@ namespace Velvet
 
             if (Subscribe == null || !Subscribe.Equals(subscribe))
             {
-                _subscribeEffect ??= new HookEffectSlot { EffectFactory = RunSubscribe };
-                if (!pendingEffects.Contains(_subscribeEffect)) pendingEffects.Add(_subscribeEffect);
+                if (!pendingEffects.Contains(Subscribing)) pendingEffects.Add(Subscribing);
             }
             else if (!_promoted || !ObjectIs.AreEqual(Value, value) || !GetSnapshot.Equals(getSnapshot))
             {

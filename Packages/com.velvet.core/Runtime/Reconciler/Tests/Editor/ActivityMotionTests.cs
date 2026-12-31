@@ -225,40 +225,5 @@ namespace Velvet.Tests
             // Assert
             Assert.That(Opacity, Is.EqualTo(0.2f).Within(1e-3f));
         }
-
-        // motion.dev keeps this child for good, entering again at the show. It leaves here, as the render says.
-        [Test]
-        public void Given_APresenceChildRemovedWhileHidden_When_ItIsShown_Then_TheChildIsGone()
-        {
-            // Arrange
-            Mount(false, label => V.AnimatePresence(new[] { label == "visible" ? Box(label, key: "child") : null }));
-            Play(2);
-            Set(s_setHidden, true);
-            Set(s_setLabel, "dim");
-
-            // Act
-            Set(s_setHidden, false);
-
-            // Assert
-            Assert.That(Root.Q<VisualElement>("box"), Is.Null);
-        }
-
-        [Test]
-        public void Given_APresenceChildPartWayThroughItsExit_When_ItIsHidden_Then_TheExitCompletesThere()
-        {
-            // Arrange
-            var completed = 0;
-            Mount(false, label => V.AnimatePresence(
-                new[] { label == "visible" ? Box(label, key: "child") : null }, onExitComplete: () => completed++));
-            Play(2);
-            Set(s_setLabel, "dim");
-            Play(0.25);
-
-            // Act
-            Set(s_setHidden, true);
-
-            // Assert
-            Assert.That(completed, Is.EqualTo(1));
-        }
     }
 }

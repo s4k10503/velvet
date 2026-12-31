@@ -138,7 +138,7 @@ namespace Velvet
             if (fiber.PassiveEffectsHidden)
             {
                 fiber.PassiveEffectsHidden = false;
-                if (fiber.Effects != null) QueueAll(fiber.Effects, fiber.PendingEffects ??= new List<HookEffectSlot>());
+                if (PassiveEffectsOf(fiber) is { } effects) QueueAll(effects, fiber.PendingEffects ??= new List<HookEffectSlot>());
             }
             if (fiber.ImperativeHandleSlots != null)
             {
@@ -164,12 +164,22 @@ namespace Velvet
             pending.InsertRange(0, effects);
         }
 
+        // With the subscriptions the store hooks make, which are passive effects of React's.
+        private static List<HookEffectSlot>? PassiveEffectsOf(ComponentFiber fiber)
+        {
+            if (fiber.StoreSlots is not { Count: > 0 } stores) return fiber.Effects;
+            var effects = fiber.Effects == null ? new List<HookEffectSlot>() : new List<HookEffectSlot>(fiber.Effects);
+            foreach (var store in stores) effects.Add(store.Subscribing);
+            effects.Sort(static (first, second) => first.MadeAt.CompareTo(second.MadeAt));
+            return effects;
+        }
+
         // React disconnects the passive effects of a tree an Activity hides, behind the layout effects of that commit.
         internal static void DisconnectPassiveEffects(ComponentFiber fiber, ReconcilerContext ctx)
         {
             if (fiber.PassiveEffectsHidden) return;
             fiber.PassiveEffectsHidden = true;
-            var cleanups = TakeCleanups(fiber.Effects);
+            var cleanups = TakeCleanups(PassiveEffectsOf(fiber));
             if (cleanups == null) return;
             ctx.PendingPassiveDeletions.Add(new StagedDeletion(fiber, fiber.Parent, container: null, portal: null, cleanups));
             ArmPassiveDrain(ctx);

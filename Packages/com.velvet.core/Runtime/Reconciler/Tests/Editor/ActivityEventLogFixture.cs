@@ -17,6 +17,8 @@ namespace Velvet.Tests
     {
         protected static readonly ComponentContext<int> s_context = ComponentContext<int>.Create(0);
 
+        private static readonly ComponentContext<string?> s_key = ComponentContext<string?>.Create(null);
+
         private static readonly Dictionary<string, VelvetTaskCompletionSource<string>> s_reads = new();
 
         private readonly EventLogRenderer _renderer;
@@ -137,6 +139,16 @@ namespace Velvet.Tests
         protected static VNode Loading(params VNode[] children)
             => V.Suspense(fallback: V.Component(FallbackRender), children: children);
 
+        // The component that renders the Suspense gives the Reader in it another key.
+        protected static VNode LoadingByKey(params VNode[] children) => V.Component(LoadingByKeyRender, children);
+
+        [Component(Compiler = false)]
+        private static VNode LoadingByKeyRender(VNode[] children)
+        {
+            var (key, _) = EventLog.UseState<string?>("Key", null);
+            return V.Provider(s_key, key, new[] { Loading(children) });
+        }
+
         [Component(Compiler = false)]
         private static VNode FallbackRender()
         {
@@ -151,7 +163,8 @@ namespace Velvet.Tests
         private static VNode ReaderRender(string first)
         {
             var log = EventLog.UseLog();
-            var (key, _) = EventLog.UseState("R", first);
+            var (own, _) = EventLog.UseState("R", first);
+            var key = Hooks.UseContext(s_key) ?? own;
             EventLog.UseRender("R", key);
             Hooks.Use(() =>
             {
