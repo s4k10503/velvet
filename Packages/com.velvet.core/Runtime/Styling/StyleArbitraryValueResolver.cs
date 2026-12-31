@@ -3073,7 +3073,7 @@ namespace Velvet
             // moving under a held color slot has to repaint the element.
             if (holds.HoldsAny(slots & s_colorSlots))
             {
-                element.MarkDirtyRepaint();
+                FaceBorderOverlay.RepaintWith(element);
             }
         }
 
