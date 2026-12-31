@@ -1,6 +1,5 @@
 using NUnit.Framework;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -40,7 +39,7 @@ namespace Velvet.Tests
         {
             var (_, setTick) = Hooks.UseState(0);
             s_setTick = setTick;
-            return V.Custom<VisualElement>(name: "box", children: new VNode[] { V.Component(Row, 0, key: "k0") });
+            return V.Div(name: "box", children: new VNode[] { V.Component(Row, 0, key: "k0") });
         }
 
         // GREEN_ON_BASE(characterization): the base already renders a component reached with another node here; no case asserted it before.
@@ -48,13 +47,11 @@ namespace Velvet.Tests
         public void Given_APlainComponentInABailedRowLastRenderedFromAnotherNode_When_TheParentReRenders_Then_ItRendersAgain()
         {
             // Arrange
-            var root = new VisualElement();
-            using var mounted = V.Mount(root, V.Component(List));
+            using var mounted = TestRenderer.Create(V.Component(List));
             s_innerFiber.SourceNode = V.Component(Inner);
 
             // Act
-            s_setTick.Invoke(t => t + 1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_setTick.Invoke(t => t + 1));
 
             // Assert
             Assert.That(s_innerRenders, Is.EqualTo(2));

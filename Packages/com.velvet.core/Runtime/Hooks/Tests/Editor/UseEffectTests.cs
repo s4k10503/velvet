@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
-using UnityEngine.UIElements;
 using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -21,19 +21,16 @@ namespace Velvet.Tests
     /// </list>
     /// </summary>
     /// <remarks>
-    /// Uses the <c>[Component] static VNode</c> + <c>V.Mount</c> + static-field exposure pattern. Per-region static
+    /// Uses the <c>[Component] static VNode</c> + <c>TestRenderer.Create</c> + static-field exposure pattern. Per-region static
     /// fields are reset together in <see cref="SetUp"/> via <c>Reset{Region}()</c> helpers, using the
     /// <c>s_{componentName}{FieldName}</c> prefix to avoid collisions across components in the same fixture.
     /// </remarks>
     [TestFixture]
     internal sealed class UseEffectTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             ResetEffectRecorder();
             ResetRenderPhasePassiveEffect();
             ResetOrderRecorder();
@@ -48,15 +45,13 @@ namespace Velvet.Tests
         public void Given_NoDeps_When_RerenderedAndFlushed_Then_RunsCleanupThenSetup()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(EveryRenderEffectRender, key: "every"));
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(EveryRenderEffectRender, key: "every"));
+            mounted.Act();
             Assume.That(s_everyRenderRunLog, Is.EqualTo(new[] { "effect" }),
                 "Precondition: the initial render ran the deps-omitted effect once");
 
             // Act
-            s_everyRenderSetTick.Invoke(1);
-            mounted.FlushStateForTest();
-            mounted.FlushEffectsForTest();
+            mounted.Act(() => s_everyRenderSetTick.Invoke(1));
 
             // Assert
             Assert.That(s_everyRenderRunLog, Is.EqualTo(new[] { "effect", "cleanup", "effect" }),
@@ -67,15 +62,13 @@ namespace Velvet.Tests
         public void Given_NoDeps_When_RerenderedMultipleTimes_Then_RunsCleanupThenSetupEachTime()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(EveryRenderEffectRender, key: "every"));
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(EveryRenderEffectRender, key: "every"));
+            mounted.Act();
 
             // Act
             for (var i = 1; i <= 3; i++)
             {
-                s_everyRenderSetTick.Invoke(i);
-                mounted.FlushStateForTest();
-                mounted.FlushEffectsForTest();
+                mounted.Act(() => s_everyRenderSetTick.Invoke(i));
             }
 
             // Assert
@@ -92,13 +85,11 @@ namespace Velvet.Tests
         public void Given_NoDepsVsEmptyDeps_When_Rerendered_Then_OnlyDepsOmittedReRuns()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(EveryRenderVsMountOnlyRender, key: "compare"));
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(EveryRenderVsMountOnlyRender, key: "compare"));
+            mounted.Act();
 
             // Act
-            s_everyRenderSetTick.Invoke(1);
-            mounted.FlushStateForTest();
-            mounted.FlushEffectsForTest();
+            mounted.Act(() => s_everyRenderSetTick.Invoke(1));
 
             // Assert
             Assert.That(s_everyRenderRunLog, Is.EqualTo(new[] { "every", "mount-only", "cleanup-every", "every" }),
@@ -109,15 +100,13 @@ namespace Velvet.Tests
         public void Given_NoDeps_FuncIDisposableOverload_When_Rerendered_Then_DisposesBeforeReExecution()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(EveryRenderDisposableRender, key: "every-disposable"));
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(EveryRenderDisposableRender, key: "every-disposable"));
+            mounted.Act();
             Assume.That(s_everyRenderDisposableLog, Is.EqualTo(new[] { "create:0" }),
                 "Precondition: the initial render created the first disposable with no prior instance to dispose");
 
             // Act
-            s_everyRenderSetTick.Invoke(1);
-            mounted.FlushStateForTest();
-            mounted.FlushEffectsForTest();
+            mounted.Act(() => s_everyRenderSetTick.Invoke(1));
 
             // Assert
             Assert.That(s_everyRenderDisposableLog, Is.EqualTo(new[] { "create:0", "dispose:0", "create:1" }),
@@ -133,7 +122,7 @@ namespace Velvet.Tests
             s_effectRecorderDeps = new object[] { 0 };
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(EffectRecorderRender, key: "effect"));
+            using var mounted = TestRenderer.Create(V.Component(EffectRecorderRender, key: "effect"));
 
             // Assert — the async effect is deferred until effects are flushed
             Assert.That(s_effectRecorderRunLog, Is.Empty, "The async effect does not run during Mount");
@@ -144,10 +133,10 @@ namespace Velvet.Tests
         {
             // Arrange
             s_effectRecorderDeps = new object[] { 0 };
-            using var mounted = V.Mount(_root, V.Component(EffectRecorderRender, key: "effect"));
+            using var mounted = TestRenderer.Create(V.Component(EffectRecorderRender, key: "effect"));
 
             // Act
-            mounted.FlushEffectsForTest();
+            mounted.Act();
 
             // Assert
             Assert.That(s_effectRecorderRunLog, Is.EqualTo(new[] { "effect" }), "Flushing runs the mount effect once");
@@ -158,13 +147,11 @@ namespace Velvet.Tests
         {
             // Arrange
             s_effectRecorderDeps = new object[] { 0 };
-            using var mounted = V.Mount(_root, V.Component(EffectRecorderRender, key: "effect"));
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(EffectRecorderRender, key: "effect"));
+            mounted.Act();
 
             // Act
-            s_effectRecorderSetTick.Invoke(1);
-            mounted.FlushStateForTest();
-            mounted.FlushEffectsForTest();
+            mounted.Act(() => s_effectRecorderSetTick.Invoke(1));
 
             // Assert
             Assert.That(s_effectRecorderRunLog, Is.EqualTo(new[] { "effect" }), "Stable deps do not re-run the effect");
@@ -175,14 +162,12 @@ namespace Velvet.Tests
         {
             // Arrange
             s_effectRecorderDeps = new object[] { 0 };
-            using var mounted = V.Mount(_root, V.Component(EffectRecorderRender, key: "effect"));
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(EffectRecorderRender, key: "effect"));
+            mounted.Act();
 
             // Act
             s_effectRecorderDeps = new object[] { 1 };
-            s_effectRecorderSetTick.Invoke(1);
-            mounted.FlushStateForTest();
-            mounted.FlushEffectsForTest();
+            mounted.Act(() => s_effectRecorderSetTick.Invoke(1));
 
             // Assert
             Assert.That(s_effectRecorderRunLog, Is.EqualTo(new[] { "effect", "cleanup", "effect" }),
@@ -194,8 +179,8 @@ namespace Velvet.Tests
         {
             // Arrange
             s_effectRecorderDeps = new object[] { 0 };
-            var mounted = V.Mount(_root, V.Component(EffectRecorderRender, key: "effect"));
-            mounted.FlushEffectsForTest();
+            var mounted = TestRenderer.Create(V.Component(EffectRecorderRender, key: "effect"));
+            mounted.Act();
 
             // Act
             mounted.Dispose();
@@ -209,12 +194,12 @@ namespace Velvet.Tests
         {
             // Arrange — the unmount runs the pending mount effect before it cleans it up, as React's root.unmount() does
             s_effectRecorderDeps = new object[] { 0 };
-            var mounted = V.Mount(_root, V.Component(EffectRecorderRender, key: "effect"));
+            var mounted = TestRenderer.Create(V.Component(EffectRecorderRender, key: "effect"));
             var ranBeforeTheUnmount = s_effectRecorderRunLog.Count;
             mounted.Dispose();
 
             // Act
-            mounted.FlushEffectsForTest();
+            mounted.Act();
 
             // Assert — null where the effect ran before the unmount
             Assert.That(ranBeforeTheUnmount == 0 ? s_effectRecorderRunLog : null,
@@ -226,12 +211,10 @@ namespace Velvet.Tests
         {
             // Arrange
             s_effectRecorderDeps = new object[] { 0 };
-            using var mounted = V.Mount(_root, V.Component(EffectRecorderRender, key: "effect"));
+            using var mounted = TestRenderer.Create(V.Component(EffectRecorderRender, key: "effect"));
 
             // Act — re-render before the mount effect has been flushed
-            s_effectRecorderSetTick.Invoke(1);
-            mounted.FlushStateForTest();
-            mounted.FlushEffectsForTest();
+            mounted.Act(() => s_effectRecorderSetTick.Invoke(1));
 
             // Assert
             Assert.That(s_effectRecorderRunLog, Is.EqualTo(new[] { "effect" }),
@@ -246,16 +229,14 @@ namespace Velvet.Tests
             // every render would invalidate the effect and a fire-and-forget chain would have its
             // CancellationTokenSource cancelled mid-flight. Three re-renders exercise the comparison repeatedly.
             s_effectRecorderDeps = new object[] { "stable" };
-            using var mounted = V.Mount(_root, V.Component(EffectRecorderRender, key: "effect"));
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(EffectRecorderRender, key: "effect"));
+            mounted.Act();
 
             // Act
             for (var i = 1; i <= 3; i++)
             {
                 s_effectRecorderDeps = new object[] { "stable" };
-                s_effectRecorderSetTick.Invoke(i);
-                mounted.FlushStateForTest();
-                mounted.FlushEffectsForTest();
+                mounted.Act(() => s_effectRecorderSetTick.Invoke(i));
             }
 
             // Assert
@@ -275,14 +256,12 @@ namespace Velvet.Tests
             // is a changed dep (compared by instance, not by content), so the effect re-runs. A structural
             // comparer would wrongly freeze the effect. Contrast with the string-value case above.
             s_effectRecorderDeps = new object[] { new EffectDepRecord("x") };
-            using var mounted = V.Mount(_root, V.Component(EffectRecorderRender, key: "effect"));
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(EffectRecorderRender, key: "effect"));
+            mounted.Act();
 
             // Act
             s_effectRecorderDeps = new object[] { new EffectDepRecord("x") };
-            s_effectRecorderSetTick.Invoke(1);
-            mounted.FlushStateForTest();
-            mounted.FlushEffectsForTest();
+            mounted.Act(() => s_effectRecorderSetTick.Invoke(1));
 
             // Assert
             Assert.That(s_effectRecorderRunLog, Is.EqualTo(new[] { "effect", "cleanup", "effect" }),
@@ -295,10 +274,10 @@ namespace Velvet.Tests
             // Arrange — initial mount does not perform a setup→cleanup→setup double-invoke; cleanup runs
             // only at unmount or on a deps change.
             s_effectRecorderDeps = new object[] { 0 };
-            using var mounted = V.Mount(_root, V.Component(EffectRecorderRender, key: "effect"));
+            using var mounted = TestRenderer.Create(V.Component(EffectRecorderRender, key: "effect"));
 
             // Act
-            mounted.FlushEffectsForTest();
+            mounted.Act();
 
             // Assert
             Assert.That(s_effectRecorderRunLog, Is.EqualTo(new[] { "effect" }),
@@ -310,13 +289,11 @@ namespace Velvet.Tests
         {
             // Arrange — effect runs are scoped to the owning fiber's deps comparison, not the parent's
             // lifecycle. Mount + flush so the child effect runs once.
-            using var mounted = V.Mount(_root, V.Component(ParentWithChildEffectRender, key: "parent"));
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(ParentWithChildEffectRender, key: "parent"));
+            mounted.Act();
 
             // Act — re-render the parent while the child's deps are unchanged
-            s_setParentRerenderTick.Invoke(1);
-            mounted.FlushStateForTest();
-            mounted.FlushEffectsForTest();
+            mounted.Act(() => s_setParentRerenderTick.Invoke(1));
 
             // Assert
             Assert.That(s_effectRecorderRunLog, Is.EqualTo(new[] { "effect" }),
@@ -329,9 +306,9 @@ namespace Velvet.Tests
             // Arrange + Act — UseEffect cleanup runs the user-provided cleanup exactly once on unmount.
             // The cleanup here only Cancels the CTS (never Disposes it), so an observer downstream of the
             // token can still read IsCancellationRequested. Mount + flush (setup runs) then dispose (cleanup runs).
-            using (var mounted = V.Mount(_root, V.Component(CtsCancellationRender, key: "cts-only")))
+            using (var mounted = TestRenderer.Create(V.Component(CtsCancellationRender, key: "cts-only")))
             {
-                mounted.FlushEffectsForTest();
+                mounted.Act();
             }
 
             // Assert — the Token.Register callback reads IsCancellationRequested successfully. Had cleanup
@@ -344,12 +321,12 @@ namespace Velvet.Tests
         public void Given_BothLayoutAndEffectScheduled_When_EffectsFlushed_Then_EffectRunsAfterLayout()
         {
             // Arrange — the layout effect fires synchronously inside Mount, before the async effect
-            using var mounted = V.Mount(_root, V.Component(OrderRecorderRender, key: "order"));
+            using var mounted = TestRenderer.Create(V.Component(OrderRecorderRender, key: "order"));
             Assume.That(s_orderRecorderRunLog, Is.EqualTo(new[] { "layout" }),
                 "Precondition: the layout effect fired synchronously inside Mount");
 
             // Act
-            mounted.FlushEffectsForTest();
+            mounted.Act();
 
             // Assert
             Assert.That(s_orderRecorderRunLog, Is.EqualTo(new[] { "layout", "effect" }),
@@ -360,8 +337,8 @@ namespace Velvet.Tests
         public void Given_RenderPhaseSetState_When_Mounted_Then_RendersExactlyTwice()
         {
             // Arrange + Act — render-phase setState re-runs Render() once before commit
-            using var mounted = V.Mount(_root, V.Component(RenderPhasePassiveEffectRender, key: "render-phase"));
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(RenderPhasePassiveEffectRender, key: "render-phase"));
+            mounted.Act();
 
             // Assert
             Assert.That(s_renderPhasePassiveRenderCount, Is.EqualTo(2),
@@ -372,8 +349,8 @@ namespace Velvet.Tests
         public void Given_RenderPhaseSetState_When_EffectsFlushed_Then_PassiveEffectRunsOnce()
         {
             // Arrange + Act
-            using var mounted = V.Mount(_root, V.Component(RenderPhasePassiveEffectRender, key: "render-phase"));
-            mounted.FlushEffectsForTest();
+            using var mounted = TestRenderer.Create(V.Component(RenderPhasePassiveEffectRender, key: "render-phase"));
+            mounted.Act();
             Assume.That(s_renderPhasePassiveRenderCount, Is.EqualTo(2),
                 "Precondition: render-phase setState re-ran Render() once before commit");
 

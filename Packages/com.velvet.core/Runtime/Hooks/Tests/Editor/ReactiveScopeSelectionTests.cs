@@ -5,8 +5,7 @@ using System.Reflection;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using NUnit.Framework;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -461,11 +460,10 @@ namespace Velvet.Tests
         public void Given_AStateObjectsField_When_AnEqualObjectIsSet_Then_TheLabelReadingTheFieldIsNotBuiltAgain()
         {
             // Arrange
-            using var mounted = V.Mount(new VisualElement(), V.Component(ReadsAFieldOfAStateObject, key: "field"));
+            using var mounted = TestRenderer.Create(V.Component(ReadsAFieldOfAStateObject, key: "field"));
 
             // Act
-            s_setItem(new NamedItem("n"));
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_setItem(new NamedItem("n")));
 
             // Assert
             Assert.That(new[] { s_calls[0], s_calls[1] }, Is.EqualTo(new[] { 1, 1 }));

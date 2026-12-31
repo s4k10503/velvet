@@ -2,8 +2,7 @@ using System;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine.TestTools;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -21,19 +20,16 @@ namespace Velvet.Tests
     /// </list>
     /// </summary>
     /// <remarks>
-    /// Uses the <c>[Component] static VNode</c> + <c>V.Mount</c> + static-field exposure pattern. Per-region static fields
+    /// Uses the <c>[Component] static VNode</c> + <c>TestRenderer.Create</c> + static-field exposure pattern. Per-region static fields
     /// are reset together in <see cref="SetUp"/> via <c>Reset{Region}()</c> helpers, and use the
     /// <c>s_{componentName}{FieldName}</c> prefix to avoid collisions across components in the same fixture.
     /// </remarks>
     [TestFixture]
     internal sealed class UseStateTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             ResetCounter();
             ResetTwoCounters();
             ResetConditional();
@@ -48,7 +44,7 @@ namespace Velvet.Tests
             s_counterInitial = 42;
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(CounterRender, key: "counter"));
+            using var mounted = TestRenderer.Create(V.Component(CounterRender, key: "counter"));
 
             // Assert
             Assert.AreEqual(42, s_counterLastValue);
@@ -59,11 +55,10 @@ namespace Velvet.Tests
         {
             // Arrange
             s_counterInitial = 0;
-            using var mounted = V.Mount(_root, V.Component(CounterRender, key: "counter"));
+            using var mounted = TestRenderer.Create(V.Component(CounterRender, key: "counter"));
 
             // Act
-            s_counterSetter.Invoke(7);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_counterSetter.Invoke(7));
 
             // Assert
             Assert.AreEqual(7, s_counterLastValue);
@@ -74,12 +69,11 @@ namespace Velvet.Tests
         {
             // Arrange
             s_counterInitial = 0;
-            using var mounted = V.Mount(_root, V.Component(CounterRender, key: "counter"));
+            using var mounted = TestRenderer.Create(V.Component(CounterRender, key: "counter"));
             Assume.That(s_counterRenderCount, Is.EqualTo(1), "Precondition: the first render happened once");
 
             // Act
-            s_counterSetter.Invoke(7);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_counterSetter.Invoke(7));
 
             // Assert
             Assert.AreEqual(2, s_counterRenderCount);
@@ -90,12 +84,11 @@ namespace Velvet.Tests
         {
             // Arrange
             s_counterInitial = 0;
-            using var mounted = V.Mount(_root, V.Component(CounterRender, key: "counter"));
+            using var mounted = TestRenderer.Create(V.Component(CounterRender, key: "counter"));
             var firstSetter = s_counterSetter;
 
             // Act
-            s_counterSetter.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_counterSetter.Invoke(1));
 
             // Assert
             Assert.AreSame(firstSetter, s_counterSetter, "Setter reference is identical after re-render");
@@ -106,12 +99,11 @@ namespace Velvet.Tests
         {
             // Arrange
             s_counterInitial = 5;
-            using var mounted = V.Mount(_root, V.Component(CounterRender, key: "counter"));
+            using var mounted = TestRenderer.Create(V.Component(CounterRender, key: "counter"));
             var renderCountBefore = s_counterRenderCount;
 
             // Act
-            s_counterSetter.Invoke(5);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_counterSetter.Invoke(5));
 
             // Assert
             Assert.AreEqual(renderCountBefore, s_counterRenderCount, "Setting an equal value schedules no re-render");
@@ -121,11 +113,10 @@ namespace Velvet.Tests
         public void Given_TwoStateSlots_When_FirstSlotUpdated_Then_SecondSlotUnchanged()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(TwoCountersRender, key: "two"));
+            using var mounted = TestRenderer.Create(V.Component(TwoCountersRender, key: "two"));
 
             // Act
-            s_twoCountersSetA.Invoke(10);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_twoCountersSetA.Invoke(10));
             Assume.That(s_twoCountersA, Is.EqualTo(10), "Precondition: updating the first slot took effect");
 
             // Assert
@@ -136,11 +127,10 @@ namespace Velvet.Tests
         public void Given_TwoStateSlots_When_SecondSlotUpdated_Then_FirstSlotUnchanged()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(TwoCountersRender, key: "two"));
+            using var mounted = TestRenderer.Create(V.Component(TwoCountersRender, key: "two"));
 
             // Act
-            s_twoCountersSetB.Invoke(20);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_twoCountersSetB.Invoke(20));
             Assume.That(s_twoCountersB, Is.EqualTo(20), "Precondition: updating the second slot took effect");
 
             // Assert
@@ -152,11 +142,10 @@ namespace Velvet.Tests
         {
             // Arrange — the hook count grows on the second render, which violates the slot-count invariant
             LogAssert.Expect(UnityEngine.LogType.Exception, new Regex("InvalidOperationException"));
-            using var mounted = V.Mount(_root, V.Component(ConditionalHookRender, key: "conditional"));
+            using var mounted = TestRenderer.Create(V.Component(ConditionalHookRender, key: "conditional"));
 
             // Act
-            s_conditionalHookSetExtra.Invoke(true);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_conditionalHookSetExtra.Invoke(true));
 
             // Assert — LogAssert.Expect verifies the exception was logged
         }
@@ -166,11 +155,10 @@ namespace Velvet.Tests
         {
             // Arrange
             LogAssert.Expect(UnityEngine.LogType.Exception, new Regex("InvalidOperationException"));
-            using var mounted = V.Mount(_root, V.Component(TypeMismatchRender, key: "typemismatch"));
+            using var mounted = TestRenderer.Create(V.Component(TypeMismatchRender, key: "typemismatch"));
 
             // Act
-            s_typeMismatchSetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_typeMismatchSetTick.Invoke(1));
 
             // Assert — LogAssert.Expect verifies the exception was logged
         }
@@ -180,11 +168,10 @@ namespace Velvet.Tests
         {
             // Arrange
             LogAssert.Expect(UnityEngine.LogType.Exception, new Regex(@"UseStateTests\.TypeMismatchRender: UseState type changed"));
-            using var mounted = V.Mount(_root, V.Component(TypeMismatchRender, key: "typemismatch-decltype"));
+            using var mounted = TestRenderer.Create(V.Component(TypeMismatchRender, key: "typemismatch-decltype"));
 
             // Act
-            s_typeMismatchSetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_typeMismatchSetTick.Invoke(1));
 
             // Assert — LogAssert.Expect verifies the exception message names the declaring component
         }
@@ -194,11 +181,10 @@ namespace Velvet.Tests
         {
             // Arrange
             s_updaterInitial = 10;
-            using var mounted = V.Mount(_root, V.Component(UpdaterRender, key: "updater"));
+            using var mounted = TestRenderer.Create(V.Component(UpdaterRender, key: "updater"));
 
             // Act
-            s_updaterUpdater.Invoke(prev => prev + 5);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_updaterUpdater.Invoke(prev => prev + 5));
 
             // Assert
             Assert.AreEqual(15, s_updaterLastValue,
@@ -210,12 +196,11 @@ namespace Velvet.Tests
         {
             // Arrange
             s_updaterInitial = 0;
-            using var mounted = V.Mount(_root, V.Component(UpdaterRender, key: "updater"));
+            using var mounted = TestRenderer.Create(V.Component(UpdaterRender, key: "updater"));
             var firstUpdater = s_updaterUpdater;
 
             // Act
-            s_updaterUpdater.Invoke(prev => prev + 1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_updaterUpdater.Invoke(prev => prev + 1));
 
             // Assert
             Assert.AreSame(firstUpdater, s_updaterUpdater, "Updater reference is identical after re-render");
@@ -226,13 +211,15 @@ namespace Velvet.Tests
         {
             // Arrange
             s_updaterInitial = 0;
-            using var mounted = V.Mount(_root, V.Component(UpdaterRender, key: "updater"));
+            using var mounted = TestRenderer.Create(V.Component(UpdaterRender, key: "updater"));
 
             // Act — three updaters in the same frame; each reads the previous updater's result
-            s_updaterUpdater.Invoke(prev => prev + 1); // 0 → 1
-            s_updaterUpdater.Invoke(prev => prev + 10); // 1 → 11
-            s_updaterUpdater.Invoke(prev => prev * 2); // 11 → 22
-            mounted.FlushStateForTest();
+            mounted.Act(() =>
+            {
+                s_updaterUpdater.Invoke(prev => prev + 1); // 0 → 1
+                s_updaterUpdater.Invoke(prev => prev + 10); // 1 → 11
+                s_updaterUpdater.Invoke(prev => prev * 2); // 11 → 22
+            });
 
             // Assert
             Assert.AreEqual(22, s_updaterLastValue,
@@ -244,15 +231,13 @@ namespace Velvet.Tests
         {
             // Arrange — capture an updater reference, then move the slot value forward to 100
             s_updaterInitial = 1;
-            using var mounted = V.Mount(_root, V.Component(UpdaterRender, key: "updater"));
+            using var mounted = TestRenderer.Create(V.Component(UpdaterRender, key: "updater"));
             var capturedUpdater = s_updaterUpdater;
-            s_updaterUpdater.Invoke(_ => 100);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_updaterUpdater.Invoke(_ => 100));
             Assume.That(s_updaterLastValue, Is.EqualTo(100), "Precondition: the slot value is already 100");
 
             // Act — invoke via the stale captured reference
-            capturedUpdater.Invoke(prev => prev + 1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => capturedUpdater.Invoke(prev => prev + 1));
 
             // Assert
             Assert.AreEqual(101, s_updaterLastValue,
@@ -264,12 +249,11 @@ namespace Velvet.Tests
         {
             // Arrange
             s_updaterInitial = 5;
-            using var mounted = V.Mount(_root, V.Component(UpdaterRender, key: "updater"));
+            using var mounted = TestRenderer.Create(V.Component(UpdaterRender, key: "updater"));
             var renderCountBefore = s_updaterRenderCount;
 
             // Act — an updater returning the same value uses the same equality check as the setter
-            s_updaterUpdater.Invoke(prev => prev);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_updaterUpdater.Invoke(prev => prev));
 
             // Assert
             Assert.AreEqual(renderCountBefore, s_updaterRenderCount,
@@ -281,7 +265,7 @@ namespace Velvet.Tests
         {
             // Arrange
             s_updaterInitial = 0;
-            using var mounted = V.Mount(_root, V.Component(UpdaterRender, key: "updater"));
+            using var mounted = TestRenderer.Create(V.Component(UpdaterRender, key: "updater"));
 
             // Act + Assert
             Assert.Throws<ArgumentNullException>(() => s_updaterUpdater.Invoke(null));
@@ -430,7 +414,7 @@ namespace Velvet.Tests
             ResetLazyState();
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(LazyStateRender, key: "lazy"));
+            using var mounted = TestRenderer.Create(V.Component(LazyStateRender, key: "lazy"));
 
             // Assert
             Assert.That(s_lazyFactoryInvokeCount, Is.EqualTo(1),
@@ -444,7 +428,7 @@ namespace Velvet.Tests
             ResetLazyState();
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(LazyStateRender, key: "lazy"));
+            using var mounted = TestRenderer.Create(V.Component(LazyStateRender, key: "lazy"));
 
             // Assert
             Assert.That(s_lazyLastValue, Is.EqualTo(123), "The initial value comes from the factory result");
@@ -455,12 +439,11 @@ namespace Velvet.Tests
         {
             // Arrange
             ResetLazyState();
-            using var mounted = V.Mount(_root, V.Component(LazyStateRender, key: "lazy"));
+            using var mounted = TestRenderer.Create(V.Component(LazyStateRender, key: "lazy"));
             Assume.That(s_lazyFactoryInvokeCount, Is.EqualTo(1), "Precondition: the factory ran once on the first render");
 
             // Act
-            s_lazySetter.Invoke(999);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_lazySetter.Invoke(999));
             Assume.That(s_lazyLastValue, Is.EqualTo(999), "Precondition: the setter scheduled a re-render");
 
             // Assert

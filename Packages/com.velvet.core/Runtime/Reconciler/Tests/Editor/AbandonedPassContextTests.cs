@@ -2,8 +2,7 @@ using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -21,12 +20,9 @@ namespace Velvet.Tests
         private static StateUpdater<int> s_setOwn;
         private static VelvetTaskCompletionSource<int> s_source;
 
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             s_setShowReader = default;
             s_startShowing = default;
             s_setOwn = default;
@@ -39,16 +35,14 @@ namespace Velvet.Tests
         {
             // Arrange
             LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
-            using var mounted = V.Mount(_root, V.Component(OwnerRender, key: "owner"));
-            s_startShowing.Invoke(() => s_setShowReader.Invoke(true));
-            mounted.FlushStateForTest();
+            using var mounted = TestRenderer.Create(V.Component(OwnerRender, key: "owner"));
+            mounted.Act(() => s_startShowing.Invoke(() => s_setShowReader.Invoke(true)));
 
             // Act — the consumer's own urgent update, which leaves the suspended transition waiting
-            s_setOwn.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_setOwn.Invoke(1));
 
             // Assert
-            Assert.That(_root.DisplayedLabelTexts("|"), Is.EqualTo("provided:1"));
+            Assert.That(mounted.ToString(), Is.EqualTo("<Label>\n  \"provided:1\"\n</Label>"));
         }
 
         [Component(Compiler = false)]

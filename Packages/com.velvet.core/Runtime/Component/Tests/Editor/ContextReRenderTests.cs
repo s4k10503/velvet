@@ -1,7 +1,6 @@
 using System;
 using NUnit.Framework;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -31,7 +30,7 @@ namespace Velvet.Tests
     /// </list>
     /// </summary>
     /// <remarks>
-    /// Uses the <c>[Component] static VNode</c> + <c>V.Mount</c> + static-field exposure pattern. Each
+    /// Uses the <c>[Component] static VNode</c> + <c>TestRenderer.Create</c> + static-field exposure pattern. Each
     /// isolated-re-render consumer exposes a local-state bumper that triggers an isolated re-render and
     /// records the value it last read from context. The live-tracking parents each expose a setter over the
     /// Provider value itself; five parent variants exist and each test mounts exactly one, so sharing the
@@ -43,12 +42,9 @@ namespace Velvet.Tests
         private static readonly ComponentContext<string> ThemeContext = ComponentContext<string>.Create("default");
         private static readonly ComponentContext<int> CountContext = ComponentContext<int>.Create(0);
 
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             s_consumerLastSeen = null;
             s_consumerBump = default;
             s_consumerRenderCount = 0;
@@ -69,13 +65,12 @@ namespace Velvet.Tests
         public void Given_DirectProvider_When_ConsumerReRendersOnOwnSetState_Then_StillReadsProvidedValue()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(DirectProviderHostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(DirectProviderHostRender, key: "host"));
             Assume.That(s_consumerLastSeen, Is.EqualTo("provided"), "Precondition: the consumer reads the Provider value on mount");
             var renderCountAtStart = s_consumerRenderCount;
 
             // Act
-            s_consumerBump.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_consumerBump.Invoke(1));
             Assume.That(s_consumerRenderCount, Is.GreaterThan(renderCountAtStart),
                 "Precondition: the consumer actually re-rendered on its own setState");
 
@@ -88,12 +83,11 @@ namespace Velvet.Tests
         public void Given_DeepProvider_When_ConsumerReRendersOnOwnSetState_Then_ReadsAncestorValueAcrossElementScopes()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(DeepProviderHostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(DeepProviderHostRender, key: "host"));
             Assume.That(s_consumerLastSeen, Is.EqualTo("deep"), "Precondition: the deep consumer reads the Provider value on mount");
 
             // Act
-            s_consumerBump.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_consumerBump.Invoke(1));
 
             // Assert
             Assert.That(s_consumerLastSeen, Is.EqualTo("deep"),
@@ -104,12 +98,11 @@ namespace Velvet.Tests
         public void Given_MaskingProviders_When_ConsumerReRendersOnOwnSetState_Then_ReadsNearestValue()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(MaskingProviderHostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(MaskingProviderHostRender, key: "host"));
             Assume.That(s_consumerLastSeen, Is.EqualTo("inner"), "Precondition: the consumer reads the inner Provider value on mount");
 
             // Act
-            s_consumerBump.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_consumerBump.Invoke(1));
 
             // Assert
             Assert.That(s_consumerLastSeen, Is.EqualTo("inner"),
@@ -120,15 +113,14 @@ namespace Velvet.Tests
         public void Given_StackedDistinctContexts_When_ConsumerReRendersOnOwnSetState_Then_ReadsBothLiveValues()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(MultiContextHostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(MultiContextHostRender, key: "host"));
             Assume.That(
                 (s_consumerLastSeen, s_secondCtxLastSeen),
                 Is.EqualTo(("theme-v", 7)),
                 "Precondition: the consumer reads both Provider values on mount");
 
             // Act
-            s_consumerBump.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_consumerBump.Invoke(1));
 
             // Assert
             Assert.That(
@@ -141,12 +133,11 @@ namespace Velvet.Tests
         public void Given_NoProvider_When_ConsumerReRendersOnOwnSetState_Then_ReadsDefaultValue()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(NoProviderHostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(NoProviderHostRender, key: "host"));
             Assume.That(s_consumerLastSeen, Is.EqualTo("default"), "Precondition: the consumer reads the default on mount");
 
             // Act
-            s_consumerBump.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_consumerBump.Invoke(1));
 
             // Assert
             Assert.That(s_consumerLastSeen, Is.EqualTo("default"),
@@ -246,13 +237,12 @@ namespace Velvet.Tests
         public void Given_ConsumerUsingContext_When_ProviderValueChanges_Then_ConsumerObservesNewValue()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(ProviderParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(ProviderParentRender, key: "parent"));
             Assume.That(s_consumerHasMounted, Is.True, "Precondition: the consumer mounted");
             Assume.That(s_consumerLastSeenValue, Is.EqualTo("initial"), "Precondition: the consumer first saw the initial value");
 
             // Act
-            s_parentSetValue.Invoke("updated");
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_parentSetValue.Invoke("updated"));
 
             // Assert
             Assert.That(s_consumerLastSeenValue, Is.EqualTo("updated"),
@@ -263,13 +253,12 @@ namespace Velvet.Tests
         public void Given_ConsumerBehindMemoizedSubtree_When_ProviderValueChanges_Then_ConsumerObservesNewValue()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(MemoizedProviderParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(MemoizedProviderParentRender, key: "parent"));
             Assume.That(s_consumerHasMounted, Is.True, "Precondition: the consumer mounted");
             Assume.That(s_consumerLastSeenValue, Is.EqualTo("initial"), "Precondition: the consumer first saw the initial value");
 
             // Act
-            s_parentSetValue.Invoke("updated");
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_parentSetValue.Invoke("updated"));
 
             // Assert
             Assert.That(s_consumerLastSeenValue, Is.EqualTo("updated"),
@@ -282,14 +271,13 @@ namespace Velvet.Tests
         public void Given_PlainNonConsumerSibling_When_ProviderValueChanges_Then_SiblingReRendersWithParent()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(UncompiledMixedChildrenParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(UncompiledMixedChildrenParentRender, key: "parent"));
             Assume.That(s_consumerHasMounted, Is.True, "Precondition: the consumer mounted");
             Assume.That(s_nonConsumerHasMounted, Is.True, "Precondition: the sibling mounted");
             var nonConsumerRenderCountAtStart = s_nonConsumerRenderCount;
 
             // Act
-            s_parentSetValue.Invoke("updated");
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_parentSetValue.Invoke("updated"));
 
             // Assert
             Assert.That(s_nonConsumerRenderCount, Is.EqualTo(nonConsumerRenderCountAtStart + 1),
@@ -307,16 +295,14 @@ namespace Velvet.Tests
         public void Given_AProviderValueChangedAfterMount_When_TheConsumerReRendersOnItsOwnSetState_Then_ItReadsTheChangedValue()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(SettableProviderSelfBumpingHostRender, key: "host"));
+            using var mounted = TestRenderer.Create(V.Component(SettableProviderSelfBumpingHostRender, key: "host"));
             var atMount = s_consumerLastSeen;
-            s_parentSetValue.Invoke("changed");
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_parentSetValue.Invoke("changed"));
             var afterChange = s_consumerLastSeen;
             var rendersBeforeBump = s_consumerRenderCount;
 
             // Act
-            s_consumerBump.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_consumerBump.Invoke(1));
 
             // Assert — the two earlier readings are folded in because "changed" below is vacuous without
             // them: it is also what a Provider that never moved off that value would report. The render
@@ -342,14 +328,13 @@ namespace Velvet.Tests
         public void Given_MemoizedNonConsumerSibling_When_ProviderValueChanges_Then_SiblingIsNotForceRendered()
         {
             // Arrange — a memoized sibling with unchanged props that does not read the context
-            using var mounted = V.Mount(_root, V.Component(MemoizedNonConsumerParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(MemoizedNonConsumerParentRender, key: "parent"));
             Assume.That(s_consumerHasMounted, Is.True, "Precondition: the consumer mounted");
             Assume.That(s_nonConsumerHasMounted, Is.True, "Precondition: the sibling mounted");
             var nonConsumerRenderCountAtStart = s_nonConsumerRenderCount;
 
             // Act
-            s_parentSetValue.Invoke("updated");
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_parentSetValue.Invoke("updated"));
 
             // Assert
             Assert.That(s_nonConsumerRenderCount, Is.EqualTo(nonConsumerRenderCountAtStart),

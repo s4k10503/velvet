@@ -3,8 +3,7 @@ using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -34,12 +33,9 @@ namespace Velvet.Tests
     [TestFixture]
     internal sealed class UseImperativeHandleTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             ResetHandle();
             ResetRefSwitcher();
             ResetFactoryToggle();
@@ -54,7 +50,7 @@ namespace Velvet.Tests
             s_handleFactory = () => { s_handleFactoryCallCount++; return handle; };
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(HandleRender, componentRef: handleRef, key: "h"));
+            using var mounted = TestRenderer.Create(V.Component(HandleRender, componentRef: handleRef, key: "h"));
 
             // Assert
             Assert.That(s_handleFactoryCallCount, Is.EqualTo(1), "The factory runs once on the first render");
@@ -69,7 +65,7 @@ namespace Velvet.Tests
             s_handleFactory = () => handle;
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(HandleRender, componentRef: handleRef, key: "h"));
+            using var mounted = TestRenderer.Create(V.Component(HandleRender, componentRef: handleRef, key: "h"));
 
             // Assert
             Assert.That(handleRef.Current, Is.SameAs(handle), "The produced handle is assigned to the parent ref");
@@ -83,11 +79,10 @@ namespace Velvet.Tests
             var handleRef = new Ref<IFocusable>();
             s_handleFactory = () => { s_handleFactoryCallCount++; return handle; };
             s_handleDeps = new object[] { 42 };
-            using var mounted = V.Mount(_root, V.Component(HandleRender, componentRef: handleRef, key: "h"));
+            using var mounted = TestRenderer.Create(V.Component(HandleRender, componentRef: handleRef, key: "h"));
 
             // Act — deps stay equal across the re-render
-            s_handleSetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_handleSetTick.Invoke(1));
 
             // Assert
             Assert.That(s_handleFactoryCallCount, Is.EqualTo(1), "Unchanged deps do not re-invoke the factory");
@@ -102,13 +97,12 @@ namespace Velvet.Tests
             var handleRef = new Ref<IFocusable>();
             s_handleFactory = () => { s_handleFactoryCallCount++; return first; };
             s_handleDeps = new object[] { 1 };
-            using var mounted = V.Mount(_root, V.Component(HandleRender, componentRef: handleRef, key: "h"));
+            using var mounted = TestRenderer.Create(V.Component(HandleRender, componentRef: handleRef, key: "h"));
 
             // Act — change both the factory result and the deps
             s_handleFactory = () => { s_handleFactoryCallCount++; return second; };
             s_handleDeps = new object[] { 2 };
-            s_handleSetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_handleSetTick.Invoke(1));
 
             // Assert
             Assert.That(s_handleFactoryCallCount, Is.EqualTo(2), "Changed deps re-invoke the factory");
@@ -123,14 +117,13 @@ namespace Velvet.Tests
             var handleRef = new Ref<IFocusable>();
             s_handleFactory = () => first;
             s_handleDeps = new object[] { 1 };
-            using var mounted = V.Mount(_root, V.Component(HandleRender, componentRef: handleRef, key: "h"));
+            using var mounted = TestRenderer.Create(V.Component(HandleRender, componentRef: handleRef, key: "h"));
             Assume.That(handleRef.Current, Is.SameAs(first), "Precondition: the first handle was assigned");
 
             // Act
             s_handleFactory = () => second;
             s_handleDeps = new object[] { 2 };
-            s_handleSetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_handleSetTick.Invoke(1));
 
             // Assert
             Assert.That(handleRef.Current, Is.SameAs(second), "The rebuilt handle is assigned to the parent ref");
@@ -142,13 +135,12 @@ namespace Velvet.Tests
             // Arrange — mount builds the handle once for the committed dep ["settled"]; the discarded attempt's dep
             // "transient" never builds a handle during render (factory call and ref write are deferred to settle).
             var handleRef = new Ref<IFocusable>();
-            using var mounted = V.Mount(
-                _root, V.Component(RenderPhaseOscillationHandleRender, componentRef: handleRef, key: "osc"));
+            using var mounted = TestRenderer.Create(
+                V.Component(RenderPhaseOscillationHandleRender, componentRef: handleRef, key: "osc"));
             Assume.That(s_oscHandleFactoryCount, Is.EqualTo(1), "Precondition: mount built the handle once");
 
             // Act
-            s_oscHandleSetPhase.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_oscHandleSetPhase.Invoke(1));
             Assume.That(s_oscHandleRenderCount, Is.EqualTo(3), "Precondition: 1 mount + 2 render-phase attempts (phase 1 -> 2)");
 
             // Assert
@@ -161,14 +153,13 @@ namespace Velvet.Tests
         {
             // Arrange
             var handleRef = new Ref<IFocusable>();
-            using var mounted = V.Mount(
-                _root, V.Component(RenderPhaseOscillationHandleRender, componentRef: handleRef, key: "osc"));
+            using var mounted = TestRenderer.Create(
+                V.Component(RenderPhaseOscillationHandleRender, componentRef: handleRef, key: "osc"));
             var committedHandle = handleRef.Current;
             Assume.That(committedHandle, Is.Not.Null, "Precondition: mount assigned the committed handle");
 
             // Act
-            s_oscHandleSetPhase.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_oscHandleSetPhase.Invoke(1));
 
             // Assert
             Assert.That(handleRef.Current, Is.SameAs(committedHandle),
@@ -184,14 +175,16 @@ namespace Velvet.Tests
             var secondRef = new Ref<IFocusable>();
             s_handleFactory = () => handle;
             s_refSwitcherChildRef = firstRef;
-            using var mounted = V.Mount(_root, V.Component(RefSwitcherParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(RefSwitcherParentRender, key: "parent"));
             Assume.That(firstRef.Current, Is.SameAs(handle), "Precondition: the handle is assigned to the first ref");
 
             // Act — the parent swaps the child's componentRef, then the child re-renders so the hook observes it
             s_refSwitcherChildRef = secondRef;
-            s_refSwitcherSetTick.Invoke(1);
-            s_handleSetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() =>
+            {
+                s_refSwitcherSetTick.Invoke(1);
+                s_handleSetTick.Invoke(1);
+            });
 
             // Assert
             Assert.That(firstRef.Current, Is.Null, "The old ref is cleared when the parent swaps the ref");
@@ -206,13 +199,15 @@ namespace Velvet.Tests
             var secondRef = new Ref<IFocusable>();
             s_handleFactory = () => handle;
             s_refSwitcherChildRef = firstRef;
-            using var mounted = V.Mount(_root, V.Component(RefSwitcherParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(RefSwitcherParentRender, key: "parent"));
 
             // Act
             s_refSwitcherChildRef = secondRef;
-            s_refSwitcherSetTick.Invoke(1);
-            s_handleSetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() =>
+            {
+                s_refSwitcherSetTick.Invoke(1);
+                s_handleSetTick.Invoke(1);
+            });
 
             // Assert
             Assert.That(secondRef.Current, Is.SameAs(handle), "The handle is assigned into the new ref");
@@ -226,14 +221,16 @@ namespace Velvet.Tests
             var handleRef = new Ref<IFocusable>();
             s_handleFactory = () => handle;
             s_refSwitcherChildRef = handleRef;
-            using var mounted = V.Mount(_root, V.Component(RefSwitcherParentRender, key: "parent"));
+            using var mounted = TestRenderer.Create(V.Component(RefSwitcherParentRender, key: "parent"));
             Assume.That(handleRef.Current, Is.SameAs(handle), "Precondition: the handle is assigned to the ref");
 
             // Act — the parent nulls the child's componentRef, then the child re-renders
             s_refSwitcherChildRef = null;
-            s_refSwitcherSetTick.Invoke(1);
-            s_handleSetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() =>
+            {
+                s_refSwitcherSetTick.Invoke(1);
+                s_handleSetTick.Invoke(1);
+            });
 
             // Assert
             Assert.That(handleRef.Current, Is.Null, "Resetting componentRef to null detaches the hook from the old ref");
@@ -247,7 +244,7 @@ namespace Velvet.Tests
             s_handleFactory = () => { s_handleFactoryCallCount++; return handle; };
 
             // Act — no componentRef supplied
-            using var mounted = V.Mount(_root, V.Component(HandleRender, key: "h"));
+            using var mounted = TestRenderer.Create(V.Component(HandleRender, key: "h"));
 
             // Assert
             Assert.That(s_handleFactoryCallCount, Is.EqualTo(1), "Without a ref the hook still evaluates the factory");
@@ -261,7 +258,7 @@ namespace Velvet.Tests
             var handleRef = new Ref<IFocusable>();
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(NullFactoryRender, componentRef: handleRef, key: "null-factory"));
+            using var mounted = TestRenderer.Create(V.Component(NullFactoryRender, componentRef: handleRef, key: "null-factory"));
 
             // Assert — LogAssert.Expect verifies the exception was logged
         }
@@ -273,13 +270,12 @@ namespace Velvet.Tests
             var handle = new FocusableHandle();
             var handleRef = new Ref<IFocusable>();
             s_factoryToggleFactory = () => handle;
-            using var mounted = V.Mount(_root, V.Component(FactoryToggleRender, componentRef: handleRef, key: "toggle"));
+            using var mounted = TestRenderer.Create(V.Component(FactoryToggleRender, componentRef: handleRef, key: "toggle"));
 
             // Act
             s_factoryToggleFactory = null;
             LogAssert.Expect(LogType.Exception, new Regex("ArgumentNullException"));
-            s_factoryToggleSetTick.Invoke(1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_factoryToggleSetTick.Invoke(1));
 
             // Assert — LogAssert.Expect verifies the exception was logged
         }
@@ -291,7 +287,7 @@ namespace Velvet.Tests
             var handle = new FocusableHandle();
             var handleRef = new Ref<IFocusable>();
             s_handleFactory = () => handle;
-            var mounted = V.Mount(_root, V.Component(HandleRender, componentRef: handleRef, key: "h"));
+            var mounted = TestRenderer.Create(V.Component(HandleRender, componentRef: handleRef, key: "h"));
             Assume.That(handleRef.Current, Is.SameAs(handle), "Precondition: the handle is assigned before unmount");
 
             // Act

@@ -1,6 +1,5 @@
 using NUnit.Framework;
-using UnityEngine.UIElements;
-using Velvet.TestUtilities;
+using Velvet.TestUtilities.Rendering;
 
 namespace Velvet.Tests
 {
@@ -15,18 +14,15 @@ namespace Velvet.Tests
     /// </list>
     /// </summary>
     /// <remarks>
-    /// Uses the <c>[Component] static VNode</c> + <c>V.Mount</c> + static-field exposure pattern. Per-region static
+    /// Uses the <c>[Component] static VNode</c> + <c>TestRenderer.Create</c> + static-field exposure pattern. Per-region static
     /// fields are reset together in <see cref="SetUp"/> via <c>Reset{Region}()</c> helpers.
     /// </remarks>
     [TestFixture]
     internal sealed class UseIdTests
     {
-        private VisualElement _root;
-
         [SetUp]
         public void SetUp()
         {
-            _root = new VisualElement();
             ResetCapture();
         }
 
@@ -35,12 +31,11 @@ namespace Velvet.Tests
         {
             // Arrange
             s_capturePrefix = null;
-            using var mounted = V.Mount(_root, V.Component(CaptureIdRender, key: "id-stable"));
+            using var mounted = TestRenderer.Create(V.Component(CaptureIdRender, key: "id-stable"));
             var firstId = s_capturedId;
 
             // Act
-            s_forceUpdateSetter.Invoke(s_forceUpdateValue + 1);
-            mounted.FlushStateForTest();
+            mounted.Act(() => s_forceUpdateSetter.Invoke(s_forceUpdateValue + 1));
 
             // Assert
             Assert.That(s_capturedId, Is.EqualTo(firstId),
@@ -54,9 +49,9 @@ namespace Velvet.Tests
             s_capturePrefix = null;
 
             // Act — mount the first, snapshot its id before the second mount overwrites the captured field
-            using var mountedA = V.Mount(_root, V.Component(CaptureIdRender, key: "id-a"));
+            using var mountedA = TestRenderer.Create(V.Component(CaptureIdRender, key: "id-a"));
             var idA = s_capturedId;
-            using var mountedB = V.Mount(new VisualElement(), V.Component(CaptureIdRender, key: "id-b"));
+            using var mountedB = TestRenderer.Create(V.Component(CaptureIdRender, key: "id-b"));
             var idB = s_capturedId;
 
             // Assert
@@ -67,7 +62,7 @@ namespace Velvet.Tests
         public void Given_TwoCallSites_When_Mounted_Then_IdsDiffer()
         {
             // Arrange + Act
-            using var mounted = V.Mount(_root, V.Component(TwoIdsRender, key: "two-ids"));
+            using var mounted = TestRenderer.Create(V.Component(TwoIdsRender, key: "two-ids"));
 
             // Assert
             Assert.That(s_twoIdsFirst, Is.Not.EqualTo(s_twoIdsSecond),
@@ -81,7 +76,7 @@ namespace Velvet.Tests
             s_capturePrefix = null;
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(CaptureIdRender, key: "id-standard"));
+            using var mounted = TestRenderer.Create(V.Component(CaptureIdRender, key: "id-standard"));
 
             // Assert
             Assert.That(s_capturedId, Does.StartWith(":r").And.EndWith(":"),
@@ -95,7 +90,7 @@ namespace Velvet.Tests
             s_capturePrefix = "myform";
 
             // Act
-            using var mounted = V.Mount(_root, V.Component(CaptureIdRender, key: "id-prefixed"));
+            using var mounted = TestRenderer.Create(V.Component(CaptureIdRender, key: "id-prefixed"));
 
             // Assert
             Assert.That(s_capturedId, Does.StartWith("myform:r").And.EndWith(":"),
