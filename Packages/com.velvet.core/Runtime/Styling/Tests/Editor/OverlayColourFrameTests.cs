@@ -29,8 +29,8 @@ namespace Velvet.Tests
             s_setChanged = setChanged;
             return V.Div(className: "w-[100px] h-[100px] " + (changed ? s_changedParent : s_parent), children: new VNode[]
             {
-                V.Div(className: "w-[40px] h-[20px]"),
                 V.Div(name: "child", className: "w-[40px] h-[40px] overflow-hidden " + (changed ? s_changedChild : s_child)),
+                V.Div(className: "w-[40px] h-[20px]"),
             });
         }
 
@@ -86,6 +86,20 @@ namespace Velvet.Tests
 
             // Act
             StyleArbitraryValueResolver.ApplyDriven(element, new ArbitraryStyle(ArbitraryProperty.BorderColor, Color.blue));
+            ForcePanelUpdate(element.panel);
+
+            // Assert
+            Assert.That(_paints, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void Given_AnOverlaidShadowInheritingItsColour_When_OnlyItsParentsColourChanges_Then_TheNextUpdatePaintsTheOverlay()
+        {
+            // Arrange
+            var element = Mount("shadow-red-500", "shadow-[0_0_0_8px] shadow-inherit");
+
+            // Act
+            BoxShadowSilhouette.RecordDeclaredColours(element.parent, new[] { "shadow-blue-500" });
             ForcePanelUpdate(element.panel);
 
             // Assert
