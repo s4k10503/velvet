@@ -3,11 +3,13 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using UnityEngine.UIElements;
+using UnityEngine.UIElements.Experimental;
 
 namespace Velvet
 {
-    // The polls Velvet keeps on a panel, run by one item of the panel's scheduler. The item runs only while a poll is
-    // started.
+    // The polls Velvet keeps on a panel, run once a frame while a poll is started: one at an interval by an item of the
+    // panel's scheduler, and one that waits for a change by an animation of the panel, which runs after the whole
+    // scheduler pass. A render, an effect or a driver writes from an item of its own, on either side of any other.
     internal sealed class PanelTicker
     {
         // How long a poll that waits for a change goes unrun on a panel that reports none. An edit of a stylesheet in
@@ -26,6 +28,8 @@ namespace Velvet
         private uint _scaleMoves;
         private float _scale;
         private IVisualElementScheduledItem? _item;
+        private ValueAnimation<float>? _afterItems;
+        private long _now;
 
         private PanelTicker(IPanel panel)
         {
@@ -44,6 +48,8 @@ namespace Velvet
             private long? _ranAt;
             private uint? _seen;
             private bool _settled;
+
+            internal bool WaitsForChange => _onChange;
 
             internal bool Stopped { get; private set; }
 
@@ -99,21 +105,38 @@ namespace Velvet
             if (_polls.Count == 0)
             {
                 _item!.Pause();
+                _afterItems?.Stop();
                 return;
             }
+            _now = state.now;
+            Run(waitingForChange: false);
+            _afterItems ??= _root.experimental.animation.Start(0f, 1f, int.MaxValue, (_, _) => AfterItems()).KeepAlive();
+            if (!_afterItems.isRunning)
+            {
+                _afterItems.Start();
+            }
+        }
+
+        private void AfterItems()
+        {
             var scale = _root.scaledPixelsPerPoint;
             if (scale != _scale)
             {
                 _scale = scale;
                 _scaleMoves++;
             }
-            // A poll started by one of these runs from the next pass on, as an item scheduled during a pass does.
+            Run(waitingForChange: true);
+        }
+
+        private void Run(bool waitingForChange)
+        {
+            // A poll started by one of these runs from the next frame on, as an item scheduled during a pass does.
             var count = _polls.Count;
             for (var i = 0; i < count; i++)
             {
-                if (!_polls[i].Stopped)
+                if (!_polls[i].Stopped && _polls[i].WaitsForChange == waitingForChange)
                 {
-                    _polls[i].Tick(state.now, _version);
+                    _polls[i].Tick(_now, _version);
                 }
             }
         }

@@ -37,7 +37,8 @@ namespace Velvet.TestUtilities
         /// Pumps the panel's internal timer scheduler once — the same call a live panel issues once per
         /// frame — so an EditMode fixture can drive <c>schedule.Execute</c> items deterministically (the
         /// batchmode PlayerLoop never ticks them). The scheduler is internal engine surface, reached by
-        /// walking the panel's type chain for its <c>scheduler</c> property.
+        /// walking the panel's type chain for its <c>scheduler</c> property. The polls <c>PanelTicker</c> runs
+        /// after the pass run after it here as well.
         /// </summary>
         public static void DriveSchedulerOnce(IPanel panel)
         {
@@ -66,6 +67,21 @@ namespace Velvet.TestUtilities
             finally
             {
                 throttling.SetValue(scheduler, wasDisabled);
+            }
+            RunPollsAfterThePass(panel);
+        }
+
+        // By reflection and silent where the member is missing, since base-red builds this file against a base without it.
+        // PanelTickerTests fails when it is not found.
+        private static void RunPollsAfterThePass(IPanel panel)
+        {
+            var tickers = typeof(PanelTicker).GetField("s_tickers", BindingFlags.NonPublic | BindingFlags.Static)?
+                .GetValue(null);
+            var args = new object[] { panel, null };
+            if (tickers != null && (bool)tickers.GetType().GetMethod("TryGetValue")!.Invoke(tickers, args))
+            {
+                typeof(PanelTicker).GetMethod("AfterItems", BindingFlags.NonPublic | BindingFlags.Instance)?
+                    .Invoke(args[1], null);
             }
         }
 
