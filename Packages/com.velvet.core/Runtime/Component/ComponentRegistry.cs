@@ -252,10 +252,10 @@ namespace Velvet
                 // reaching it renders it again. A Suspense that catches it commits its fallback with the
                 // pass, whose output gave the fiber these inputs.
                 committed.WriteTo(existingFiber);
-                throw;
+                if (site.IsInline || !_ctx.GoesOnPastASuspend()) throw;
             }
             // As CreateAndMountFiber's: the row stays with the output it last committed.
-            catch (FiberSuspendSignal) when (!site.IsInline && _ctx.HoldSuspendInPrimary())
+            catch (FiberSuspendSignal) when (!site.IsInline && _ctx.GoesOnPastASuspend())
             {
             }
             return existingFiber;
@@ -312,7 +312,7 @@ namespace Velvet
                 // GeneralPathReconciler.ExpandComponentInline takes an inline one's: the row mounts with no output.
                 // Its resolve asks for its render, which GeneralPathReconciler.SetPrimaryHidden asks for again when it
                 // reveals the row, as for any dirty fiber.
-                if (!isInline && _ctx.HoldSuspendInPrimary()) return fiber;
+                if (!isInline && _ctx.GoesOnPastASuspend()) return fiber;
                 // A pass the signal abandons has committed nothing of this fiber, so the next pass reaching it
                 // renders it rather than bailing on the props this mount was given. Under a Suspense that catches
                 // the signal, the boundary's reveal renders it instead — see ReconcileExistingFiber.

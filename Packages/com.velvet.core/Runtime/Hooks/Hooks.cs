@@ -2221,6 +2221,7 @@ namespace Velvet
                 default:
                     fiber.Reconciler!.Context.SuspendingReader = fiber;
                     fiber.Reconciler.Context.SuspendingRead = resource;
+                    fiber.Reconciler.Context.WaveSuspends.Add((fiber, resource));
                     FiberPendingWork.MarkAncestors(fiber);
                     throw FiberSuspendSignal.Instance;
             }

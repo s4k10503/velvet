@@ -2491,10 +2491,10 @@ namespace Velvet
         // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; givesUp
         // whether it can take the whole of an attempt back, which holding a suspend relies on; boundary is the fiber
         // rendering it.
-        internal void OpenSuspensePrimary(bool retains, bool givesUp, ComponentFiber? boundary)
+        internal void OpenSuspensePrimary(bool retains, bool givesUp, bool declines, ComponentFiber? boundary)
         {
             var holds = givesUp && SuspendedPrimaryHere == SuspendedPrimary.RendersOn;
-            _suspensePrimaries.Add(new SuspensePrimaryFrame(retains, holds, boundary, SuspenseFallbackOwner));
+            _suspensePrimaries.Add(new SuspensePrimaryFrame(retains, holds, declines, boundary, SuspenseFallbackOwner));
             SuspenseFallbackOwner = null;
         }
 
@@ -2578,6 +2578,20 @@ namespace Velvet
         // Whether the wave such a suspend stopped rendered a transition.
         internal bool SuspendedInTransition { get; set; }
 
+        // What suspended in the wave, each a read whose settling can take the wave further.
+        internal readonly List<(ComponentFiber Reader, IFiberAsyncResource Read)> WaveSuspends = new();
+
+        // Set where an error ends a wave already given up, so that nothing on the way to its owner takes the signal.
+        internal bool GivenUpWaveStops { get; set; }
+
+        internal void ForgetTheGiveUp()
+        {
+            SuspendDiscardsWave = false;
+            GivenUpWaveStops = false;
+            SuspendedPass = null;
+            WaveSuspends.Clear();
+        }
+
         internal bool WaveCanBeGivenUp => WaveOpen && WaveRecords;
 
         internal HeldUpdates HeldUpdates { get; } = new();
@@ -2608,6 +2622,12 @@ namespace Velvet
             return true;
         }
 
+        // Whether a suspend raised here lets the walk go on: into the rest of the primary that holds it, or into the rest
+        // of a pass that commits nothing, as React renders the siblings of what suspended for the reads they start.
+        internal bool GoesOnPastASuspend() => HoldSuspendInPrimary() || FiberRenderer.GoesOnInAPassGivenUp(this);
+
+        internal bool EveryOpenPrimaryDeclines => _suspensePrimaries.TrueForAll(static frame => frame.Declines);
+
         internal void MarkSuspensePrimarySuspended()
         {
             _suspensePrimaries[^1].Suspended = true;
@@ -2620,16 +2640,18 @@ namespace Velvet
         private sealed class SuspensePrimaryFrame
         {
             internal SuspensePrimaryFrame(
-                bool retains, bool holds, ComponentFiber? boundary, ComponentFiber? enclosingFallbackOwner)
+                bool retains, bool holds, bool declines, ComponentFiber? boundary, ComponentFiber? enclosingFallbackOwner)
             {
                 Retains = retains;
                 Holds = holds;
+                Declines = declines;
                 Boundary = boundary;
                 EnclosingFallbackOwner = enclosingFallbackOwner;
             }
 
             internal bool Retains { get; }
             internal bool Holds { get; }
+            internal bool Declines { get; }
             internal ComponentFiber? Boundary { get; }
             internal ComponentFiber? EnclosingFallbackOwner { get; }
             internal bool Suspended { get; set; }

@@ -30,7 +30,7 @@ namespace Velvet
             ctx.DeferDrainLayoutEffects = true;
             ctx.Pass.HoldsCaptures = true;
             ctx.Pass.Journal.Hold(ctx.NextCaughtErrorSequence);
-            ctx.ResumePass();
+            if (!ctx.ResumePass()) ctx.WaveSuspends.Clear();
         }
 
         // Applies the pass the wave's renders recorded into, commits the hook state they staged, routes what the
@@ -42,14 +42,16 @@ namespace Velvet
         {
             ctx.WaveOpen = false;
             ctx.WaveRecords = false;
-            if (ctx.SuspendDiscardsWave)
+            var parks = !force && ctx.Pass.Recording && ctx.HasParkedRender;
+            if (ctx.SuspendDiscardsWave && !(parks && !ctx.GivenUpWaveStops))
             {
                 ctx.SuspendDiscardsWave = false;
+                ctx.GivenUpWaveStops = false;
                 ctx.WaveHasVariantRegions.Clear();
                 FiberWorkLoop.DiscardSuspendedPass(ctx);
                 return;
             }
-            if (!force && ctx.Pass.Recording && ctx.HasParkedRender)
+            if (parks)
             {
                 ctx.SuspendPass();
                 return;
