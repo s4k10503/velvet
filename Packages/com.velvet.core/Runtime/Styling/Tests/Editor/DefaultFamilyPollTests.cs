@@ -46,6 +46,7 @@ namespace Velvet.Tests
             _host.Dispose();
         }
 
+        // GREEN_ON_BASE(refactor): the base starts and stops this poll the same way, from code of its own.
         [Test]
         public void Given_AHeldElement_When_TheStillPanelTicksOn_Then_ThePollDoesNotRunAgain()
         {
@@ -61,6 +62,7 @@ namespace Velvet.Tests
             Assert.That(_probe.LastRun, Is.EqualTo(before > 0 ? before : -2));
         }
 
+        // GREEN_ON_BASE(refactor): the base starts and stops this poll the same way, from code of its own.
         [Test]
         public void Given_AHeldElement_When_ItIsDecidedAgain_Then_OnePollRuns()
         {
@@ -74,6 +76,7 @@ namespace Velvet.Tests
             Assert.That(_probe.Running, Is.EqualTo(1));
         }
 
+        // GREEN_ON_BASE(refactor): the base starts and stops this poll the same way, from code of its own.
         [Test]
         public void Given_AnElementAttachingWithItsParent_When_TheParentsHandlerHoldsIt_Then_OnePollRuns()
         {
@@ -89,6 +92,7 @@ namespace Velvet.Tests
             Assert.That(_probe.Running, Is.EqualTo(1));
         }
 
+        // GREEN_ON_BASE(refactor): the base starts and stops this poll the same way, from code of its own.
         [Test]
         public void Given_AHeldElement_When_ItLeavesThePanel_Then_ItsPollHasStopped()
         {
@@ -103,6 +107,7 @@ namespace Velvet.Tests
             Assert.That(before == 1 ? _probe.Running : -1, Is.Zero);
         }
 
+        // GREEN_ON_BASE(refactor): the base starts and stops this poll the same way, from code of its own.
         [Test]
         public void Given_AHeldElementWhoseDefaultFamilyWasTakenAway_When_ItIsSetAgain_Then_OnePollRuns()
         {

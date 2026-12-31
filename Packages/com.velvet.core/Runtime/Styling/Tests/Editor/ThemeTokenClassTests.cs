@@ -946,6 +946,7 @@ namespace Velvet.Tests
             Assert.That(context.CustomPropertyClasses.ContainsKey(leaf), Is.False);
         }
 
+        // GREEN_ON_BASE(refactor): the base stops this poll at the disposal too.
         [Test]
         public void Given_AMountDisposed_When_ItsScopePollIsObserved_Then_ItIsNoLongerStarted()
         {
