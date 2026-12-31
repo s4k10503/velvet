@@ -143,7 +143,7 @@ namespace Velvet
                     () =>
                     {
                         _ctx.BeginStoreSnapshotWave();
-                        FiberWave.Open(_ctx);
+                        FiberWave.Open(_ctx, owner: null);
                     },
                     () =>
                     {
@@ -531,6 +531,7 @@ namespace Velvet
                 _ctx.Pass.ForgetPlaced();
                 _ctx.PendingSettles.Clear();
                 _ctx.CleanedElements.Clear();
+                _ctx.CarriedReads.DisposeDropped();
                 // MUTANT_SURVIVES(equivalent): the set is read only for a placeholder the placement has just dequeued,
                 // and each placeholder is queued once, where FiberNodeFactory creates it, so an entry outliving
                 // the queue cleared above is never read again; what keeping it costs is holding the element.
@@ -828,7 +829,7 @@ namespace Velvet
         {
             UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A VirtualList range ran with no entry on the stack.");
             if (_ctx.SharedReconcileDepth > 0) return false;
-            FiberWave.Open(_ctx);
+            FiberWave.Open(_ctx, host);
             ChildListWrites.BeginRecording(_ctx.Pass);
             _ctx.Pass.BeginSegment(host);
             _ctx.SharedReconcileDepth++;
@@ -836,12 +837,14 @@ namespace Velvet
             return true;
         }
 
-        void IReconcilerBridge.EndRangeForController(VisualElement container)
+        bool IReconcilerBridge.EndRangeForController(VisualElement container)
         {
             _ctx.SharedReconcileDepth--;
             _ctx.RangeBracketDepth = 0;
             PointerEventsScope.NoteReconciledInto(_ctx, container);
+            var givenUp = _ctx.SuspendDiscardsWave;
             FiberWave.End(_ctx);
+            return givenUp;
         }
 
         void IReconcilerBridge.CommitRangeForController() => FiberWave.Commit(_ctx);
@@ -1291,7 +1294,8 @@ namespace Velvet
             // used on cleanup: the structural / has-[.class]: / data- / aria- rules and their attribute
             // store, supports-, the Motion applied-classes, child label and node, the presence-child roots,
             // the layout-id map, the four text tables, the per-child claims, the variant gate classes, and
-            // the z-layer host and member maps — ReconcilerContext's own enrolment list is the set, and this reaches all of it.
+            // the z-layer host and member maps. The set is what ReconcilerContext's constructor enrols, its host
+            // sections' tables included.
             // It runs last, after every loop above, for the claims specifically: the child-variant, gap,
             // divide and grid manipulators each turn a value off only on a child whose claim is still
             // their own, so emptying those tables ahead of a loop would make every release in it a no-op.

@@ -103,7 +103,7 @@ namespace Velvet
             var context = fiber.Reconciler!.Context;
             if (opensWave)
             {
-                FiberWave.Open(context);
+                FiberWave.Open(context, fiber);
                 context.Pass.Journal.RecordFirstRender(fiber);
             }
             try
@@ -434,6 +434,7 @@ namespace Velvet
             // (Portal child / VirtualList item render) if it is again a detached-top fiber.
             fiber.DetachedMountContext = null;
 
+            if (fiber.IsDisposed) fiber.Reconciler?.Context.CarriedReads.Drop(fiber);
             fiber.PreviousTree = null;
             fiber.SourceNode = null;
             fiber.SourceTree = null;
@@ -1007,9 +1008,54 @@ namespace Velvet
             context.SuspendedInTransition = transitionPass;
         }
 
+        // Whether the wave gives itself up at a suspend that no Suspense shows a fallback for, and renders on. One whose
+        // Suspense is above the pass stops instead, since the wave behind it renders the updates again from there.
+        internal static bool GoesOnInAPassGivenUp(ReconcilerContext context)
+        {
+            if (!context.WaveCanBeGivenUp || context.GivenUpWaveStops || !context.EveryOpenPrimaryDeclines) return false;
+            var (reader, read) = (context.SuspendingReader, context.SuspendingRead);
+            if (reader == null || read == null) return false;
+            if (!context.SuspendDiscardsWave && !GivesTheWaveUp(context)) return false;
+            context.WaveSuspends.Add((reader, read));
+            return true;
+        }
+
+        private static bool GivesTheWaveUp(ReconcilerContext context)
+        {
+            if (context.PassOwner is not { } owner) return false;
+            var transitionPass = FiberWorkLoop.IsRenderingTransitionLane;
+            var declines = context.SuspensePrimaryDepth > 0;
+            var boundary = declines ? null : ComponentBoundarySearch.FindSuspenseBoundaryAbove(owner);
+            if (boundary != null)
+            {
+                if (!KeepsItsPrimary(owner, boundary, transitionPass)) return false;
+                declines = true;
+            }
+            context.SuspendDeclinedByRevealedBoundary = declines;
+            SuspendWithoutBoundary(owner, transitionPass);
+            return true;
+        }
+
+        // A render error met in a wave already given up. A transition's waits with the wave, unless a boundary its own walk
+        // renders takes it; an update's is shown at once where the boundary taking it replaces all that suspended.
+        internal static void MeetTheGiveUp(ReconcilerContext? context, ComponentFiber? boundary)
+        {
+            if (context is not { WaveOpen: true, SuspendDiscardsWave: true, SuspendedPass: { } given }) return;
+            if (boundary != null && !context.SuspendedInTransition
+                && context.WaveSuspends.TrueForAll(suspend => BoundaryRemounts.IsAtOrBelow(suspend.Reader, boundary)))
+            {
+                context.ForgetTheGiveUp();
+                return;
+            }
+            if (boundary != null && BoundaryRemounts.IsAtOrBelow(boundary, given.Owner)) return;
+            context.GivenUpWaveStops = true;
+            throw FiberSuspendSignal.Instance;
+        }
+
         private static void SuspendWithoutBoundary(ComponentFiber fiber, bool transitionPass)
         {
             var context = fiber.Reconciler!.Context;
+            if (context.SuspendDiscardsWave) return;
             if (context.WaveCanBeGivenUp)
             {
                 GiveUpTheWave(context, fiber, transitionPass, boundary: null);
@@ -1087,11 +1133,13 @@ namespace Velvet
             var held = fiber.Reconciler!.Context.HeldUpdates;
             var retriesATransition = held.TransitionWaitsForAReadOf(fiber);
             held.ReleaseSettled();
-            // The transition renders the value where it commits; a render here would show it ahead of that.
-            if (retriesATransition) return;
             var boundary = fiber.IsOffscreen
                 ? fiber.OffscreenUnder
                 : ComponentBoundarySearch.FindSuspenseBoundaryAbove(fiber);
+            // The transition renders the value where it commits; a render here would show it ahead of that. A Suspense
+            // on its fallback waits for the read whatever the transition does.
+            if (retriesATransition
+                && (boundary == null || !fiber.Reconciler!.Context.IsBoundaryShowingFallback(boundary))) return;
             if (boundary == null)
             {
                 // What React retries is the work that suspended on this read, released above; with none waiting on it,

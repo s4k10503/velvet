@@ -5,7 +5,7 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Specifies ReconcilerContext.RelationalVariantSources, the index from a relational source element to the
+    /// Specifies StylingState.RelationalVariantSources, the index from a relational source element to the
     /// source sets hooking it: an element no set hooks any more leaves the index, so a pooled element is not
     /// held by it, and a source a later render keeps is hooked once rather than once per render. GWT, one
     /// assert per case.
@@ -61,13 +61,13 @@ namespace Velvet.Tests
             // Arrange
             var ctx = Mount();
             var near = _window.rootVisualElement.Q<Toggle>("near");
-            var heldBefore = ctx.RelationalVariantSources.ContainsKey(near);
+            var heldBefore = ctx.Host.Styling.RelationalVariantSources.ContainsKey(near);
 
             // Act
             Change(s => s with { NearMarked = false });
 
             // Assert
-            Assert.That((heldBefore, ctx.RelationalVariantSources.ContainsKey(near)), Is.EqualTo((true, false)));
+            Assert.That((heldBefore, ctx.Host.Styling.RelationalVariantSources.ContainsKey(near)), Is.EqualTo((true, false)));
         }
 
         [Test]
@@ -83,7 +83,7 @@ namespace Velvet.Tests
 
             // Assert — the render count is a term: both renders must have run.
             Assert.That(
-                (_window.rootVisualElement.Q<Label>("child").text, ctx.RelationalVariantSources[near].Count),
+                (_window.rootVisualElement.Q<Label>("child").text, ctx.Host.Styling.RelationalVariantSources[near].Count),
                 Is.EqualTo(("2", 1)));
         }
     }

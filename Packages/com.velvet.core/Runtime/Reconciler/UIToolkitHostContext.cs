@@ -8,6 +8,44 @@ namespace Velvet
     internal sealed class UIToolkitHostContext
     {
         internal DragAndDropState DragAndDrop { get; } = new();
+        internal StylingState Styling { get; } = new();
+    }
+
+    internal sealed class StylingState
+    {
+        // Each element's own parsed text-transform, text-decoration, whitespace and leading
+        // (StyleTextEffectResolver), which the cascade reads.
+        public ElementSideTable<TextEffect> TextEffects { get; } = new();
+
+        // Two of the three per-child claim tables, the third being ReconcilerContext.ChildVariantOwners —
+        // StyleChildOwnership owns why they exist and why they are split by property domain rather than by
+        // manipulator. Each is enrolled because its value is a claim marker: the manipulators' own lifetimes are
+        // held elsewhere, so dropping the entry is the whole of a claim's teardown.
+        //
+        // The child's own box — the margins StyleGapManipulator writes, and the width plus four margins
+        // StyleGridManipulator writes. Shared by those two because a grid container and a gap container
+        // write the same margin slots on whichever child they hold.
+        public ElementSideTable<Manipulator> ChildBoxOwners { get; } = new();
+
+        // The divider border StyleDivideManipulator writes on a child, along with the dashed-stroke paint
+        // binding that rides on the same edge.
+        public ElementSideTable<Manipulator> ChildDividerOwners { get; } = new();
+
+        // The RelationalSourceSets hooking each relational source element (see RelationalSourceSet).
+        public Dictionary<VisualElement, List<RelationalSourceSet>> RelationalVariantSources { get; } = new();
+
+        // Elements this context put children into, or may have changed a pointer-events utility under, since the
+        // pointer-events scopes were last walked: the element each top-level pass reconciled into, each Portal
+        // target a mount or patch reconciled into, and the mount target and Portal targets a request outside a pass
+        // names (PointerEventsScope.NoteReconciledInto). Every walk (PointerEventsScope.WalkAll) empties it.
+        public HashSet<VisualElement> PointerEventsAnchors { get; } = new();
+
+        internal void Enroll(ElementSideTables pure)
+        {
+            pure.Enroll(TextEffects);
+            pure.Enroll(ChildBoxOwners);
+            pure.Enroll(ChildDividerOwners);
+        }
     }
 
     internal sealed class DragAndDropState

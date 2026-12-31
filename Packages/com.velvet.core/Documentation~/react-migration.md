@@ -1202,10 +1202,12 @@ render — nothing of the render commits. The nearest boundary above the updated
 updated component renders again inside it. With no boundary above it, the Editor logs a warning and, as in React,
 every component it rendered keeps the output, props, state and effects it last committed, the ones it mounted
 are gone, and the updates that asked for it wait, a transition's with `isPending` still true. That covers the other
-components that rendered with it, and every slice of a time-sliced render. The updates render again when the read that
-stopped the render settles, or with the next update made outside a render; a transition's wait apart from the others',
-so an urgent update meanwhile renders without them. A resource read by a component the render mounted is kept for the
-render that mounts it again, and is cancelled once a render commits without that component or its parent unmounts.
+components that rendered with it, and every slice of a time-sliced render. The render goes on past the
+component that suspended, as React's does, so the reads of the components behind it start too. The updates render
+again when one of the reads the render suspended on settles, or with the next update made outside a render; a
+transition's wait apart from the others', so an urgent update meanwhile renders without them. A resource read by a
+component the render mounted is kept for the render that mounts it again, and is cancelled once a render commits
+without that component or its parent unmounts.
 A range a scroll brings into a `V.VirtualList` waits the same way: the rows shown before the scroll stay until the
 read settles.
 
@@ -1217,9 +1219,11 @@ boundary catches the error inside that render and the Suspense reveals the error
 retry does.
 
 A `Hooks.UseTransition` update whose render suspends a `V.Suspense` that shows its children does not swap them for
-the fallback. The Suspense gives that render up, so the children stay as they were and `isPending` stays true; the
-update renders again when the resource settles, and an error the resource faults with reaches the error boundary
-above. The warning above is not logged for this case, and a boundary above the updated component that shows its children is not asked to render either. A boundary that shows no children yet, and an update that is
+the fallback. The render is given up once it has gone on through the children behind the one that suspended, whose
+reads start with its own, so the children stay as they were and `isPending` stays true; the update renders again as
+each of those resources settles, and shows the children when none is left. An error that no boundary the updated
+component renders catches ends such a render, and is handled once the reads ahead of it have settled. An error the
+resource faults with reaches the error boundary above. The warning above is not logged for this case, and a boundary above the updated component that shows its children is not asked to render either. A boundary that shows no children yet, and an update that is
 not a transition's, show the fallback. This holds when the Suspense is rendered by the component the transition
 updates or by one it renders; an update made by a component below the Suspense still shows the fallback.
 

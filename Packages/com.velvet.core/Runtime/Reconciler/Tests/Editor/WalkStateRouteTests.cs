@@ -43,7 +43,7 @@ namespace Velvet.Tests
         {
             "PendingHostPlaceholders", "PendingPortalMounts", "TreeRestyleSeeds", "PendingSettles",
             "PendingZLayerResorts", "ParkedDiffParents", "ParkedRowChecks", "DeferredInlineLayoutEffectFibers",
-            "_suspensePrimaries", "RetriesOwed", "ParkedRenders", "PendingCaughtErrorReports",
+            "_suspensePrimaries", "RetriesOwed", "WaveSuspends", "ParkedRenders", "PendingCaughtErrorReports",
             "BoundariesOwedCaptures", "PendingPassiveEffectFibers", "PendingPassiveEffectFiberSet",
             "PassiveEffectFibersHeldByParkedPass", "OutletScopes", "OpenOldInstances", "_boundaryReproduced",
             "_boundaryRetirable", "_boundaryReRendered", "_suspensePrimariesReproduced", "PendingDrainLayoutEffects",
@@ -74,7 +74,7 @@ namespace Velvet.Tests
             "_scrollRequestVersion",
         };
 
-        // GREEN_ON_BASE(characterization): the base has no field of the name this branch adds, which excuses nothing there.
+        // GREEN_ON_BASE(characterization): the base has no WaveSuspends, so naming it excuses nothing there.
         // A List field added to ReconcilerContext under a name in none of the lists reddens it.
         [Test]
         public void Given_TheContextsCollections_When_EachIsAskedForItsWayBack_Then_NoneIsWithoutOne()

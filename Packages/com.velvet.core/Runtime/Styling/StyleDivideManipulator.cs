@@ -13,7 +13,7 @@ namespace Velvet
     // Lifecycle mirrors StyleGapManipulator: the reconciler attaches one per divide container, keeps it
     // in ReconcilerContext.DivideManipulators, and removes it on cleanup / dispose.
     // UnregisterCallbacksFromTarget clears what it still owns, on the same terms the gap manipulator's
-    // header states, against ReconcilerContext.ChildDividerOwners.
+    // header states, against StylingState.ChildDividerOwners.
     // Re-application has the same three sources as the gap manipulator:
     // the reconciler's post-child-reconcile call (the panel-independent path that also covers EditMode),
     // GeometryChangedEvent (child add / remove / reorder from an unrelated reconcile), and
@@ -61,7 +61,7 @@ namespace Velvet
 
         // Every child this manipulator has written a divider border to. On each Apply / Clear any tracked
         // element no longer a current child is offered for release; whether it loses the border is the
-        // claim's answer, not this list's — see ReconcilerContext.ChildDividerOwners.
+        // claim's answer, not this list's — see StylingState.ChildDividerOwners.
         private readonly List<VisualElement> _bordered = new();
         // The children in flex order, refilled by each Apply.
         private readonly List<VisualElement> _flow = new();
@@ -222,7 +222,7 @@ namespace Velvet
                 // Ahead of the mask a dashed divider puts on the edge, so the layer is the colour the dash paints.
                 BorderPreflight.SetDivided(child, isDivider);
                 ApplyToChild(child, edge, isDivider);
-                StyleChildOwnership.Claim(_ctx.ChildDividerOwners, child, this);
+                StyleChildOwnership.Claim(_ctx.Host.Styling.ChildDividerOwners, child, this);
                 _bordered.Add(child);
             }
 
@@ -582,7 +582,7 @@ namespace Velvet
             _bordered.Clear();
         }
 
-        // The claim in ReconcilerContext.ChildDividerOwners decides this, not the tracked list, and every
+        // The claim in StylingState.ChildDividerOwners decides this, not the tracked list, and every
         // turn-off on a child that has LEFT the container goes through here. The hand-backs that land on
         // CURRENT children do not ask — ClearEdge clears an edge this pass is about to rewrite, and the
         // last child's own pass hands the no-divider edge back. The dash paint goes with the border:
@@ -590,7 +590,7 @@ namespace Velvet
         // detach the other.
         private void ReleaseBordered(VisualElement child)
         {
-            if (StyleChildOwnership.TryRelease(_ctx.ChildDividerOwners, child, this))
+            if (StyleChildOwnership.TryRelease(_ctx.Host.Styling.ChildDividerOwners, child, this))
             {
                 var carried = DetachDash(child);
                 BorderPreflight.SetDivided(child, false);
