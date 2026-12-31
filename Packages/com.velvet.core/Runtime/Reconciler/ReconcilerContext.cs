@@ -51,12 +51,13 @@ namespace Velvet
         protected override void ValueChanged(PortalRecord before, PortalRecord after)
         {
             if (before.Target == after.Target && ReferenceEquals(before.Container, after.Container)) return;
-            if (!before.Target.IsNone && before.Container is PortalContainer leaving) TakeOff(before.Target, leaving);
-            if (!after.Target.IsNone && after.Container is PortalContainer joining) PutOn(after.Target, joining);
+            TakeOff(before.Target, before.Container);
+            PutOn(after.Target, after.Container);
         }
 
-        private void PutOn(HostInstance target, PortalContainer container)
+        private void PutOn(HostInstance target, PortalContainer? container)
         {
+            if (target.IsNone || container == null) return;
             if (!_on.TryGetValue(target, out var on))
             {
                 _on[target] = (container, container);
@@ -67,8 +68,9 @@ namespace Velvet
             _on[target] = (on.First, container);
         }
 
-        private void TakeOff(HostInstance target, PortalContainer container)
+        private void TakeOff(HostInstance target, PortalContainer? container)
         {
+            if (target.IsNone || container == null) return;
             var (first, last) = _on[target];
             var (previous, next) = (container.PreviousOnTarget, container.NextOnTarget);
             container.PreviousOnTarget = container.NextOnTarget = null;
