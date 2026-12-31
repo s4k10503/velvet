@@ -307,16 +307,6 @@ namespace Velvet
             "UnityEngine.UIElements.BaseVisualElementPanel", "styleAnimationSystem",
             "UnityEngine.UIElements.IStylePropertyAnimationSystem");
 
-        // PanelTicker's step of a panel's transitions.
-        internal static readonly EngineMember AnimationSystemAllValues = Field(UIElements, AnimationSystemType,
-            "m_AllValues", "System.Collections.Generic.List`1[" + AnimationSystemType + "+Values]");
-
-        internal static readonly EngineMember AnimationValuesUpdate = Method(UIElements,
-            AnimationSystemType + "+Values", "Update", "System.Void", "System.Double");
-
-        internal static readonly EngineMember PanelClockSeconds = Method(UIElements,
-            "UnityEngine.UIElements.BaseVisualElementPanel", "TimeSinceStartupSeconds", "System.Double");
-
         internal static readonly EngineMember AnimationSystemValues = Field(UIElements, AnimationSystemType,
             "m_PropertyToValues", "System.Collections.Generic.Dictionary`2[" + StylePropertyIdShape + ","
             + AnimationSystemType + "+Values]");
@@ -886,21 +876,15 @@ namespace Velvet
         // A delegate over the property's getter bound to target; null where the member does not resolve, target is not
         // of the type declaring it, or the runtime refuses the bind.
         internal TGetter? ResolveGetterOn<TGetter>(object target) where TGetter : Delegate
-            => BoundOn<TGetter>(ResolveProperty()?.GetMethod, target);
-
-        // As ResolveGetterOn, of a method.
-        internal TMethod? ResolveMethodOn<TMethod>(object target) where TMethod : Delegate
-            => BoundOn<TMethod>(ResolveMethod(), target);
-
-        private static TDelegate? BoundOn<TDelegate>(MethodInfo? method, object target) where TDelegate : Delegate
         {
-            if (method == null || !method.DeclaringType!.IsInstanceOfType(target))
+            var getter = ResolveProperty()?.GetMethod;
+            if (getter == null || !getter.DeclaringType!.IsInstanceOfType(target))
             {
                 return null;
             }
             try
             {
-                return (TDelegate)Delegate.CreateDelegate(typeof(TDelegate), target, method);
+                return (TGetter)Delegate.CreateDelegate(typeof(TGetter), target, getter);
             }
             catch (ArgumentException)
             {
