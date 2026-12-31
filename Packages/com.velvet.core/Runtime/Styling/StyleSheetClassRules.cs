@@ -17,13 +17,13 @@ namespace Velvet
         private static readonly PropertyInfo? s_rules = EngineMember.StyleSheetRules.ResolveProperty();
         private static readonly PropertyInfo? s_properties = EngineMember.StyleRuleProperties.ResolveProperty();
         private static readonly PropertyInfo? s_name = EngineMember.StylePropertyName.ResolveProperty();
-        private static readonly PropertyInfo? s_values = EngineMember.StylePropertyValues.ResolveProperty();
         private static readonly PropertyInfo? s_complex = EngineMember.StyleRuleComplexSelectors.ResolveProperty();
         private static readonly PropertyInfo? s_selectors = EngineMember.StyleComplexSelectorSelectors.ResolveProperty();
         private static readonly PropertyInfo? s_relationship = EngineMember.StyleSelectorPreviousRelationship.ResolveProperty();
         private static readonly PropertyInfo? s_parts = EngineMember.StyleSelectorParts.ResolveProperty();
         private static readonly PropertyInfo? s_value = EngineMember.StyleSelectorPartValue.ResolveProperty();
         private static readonly PropertyInfo? s_type = EngineMember.StyleSelectorPartType.ResolveProperty();
+        private static readonly PropertyInfo? s_values = EngineMember.StylePropertyValues.ResolveProperty();
 
         private sealed class Compound
         {
