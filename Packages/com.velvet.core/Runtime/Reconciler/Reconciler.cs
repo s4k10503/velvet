@@ -1289,7 +1289,8 @@ namespace Velvet
             // used on cleanup: the structural / has-[.class]: / data- / aria- rules and their attribute
             // store, supports-, the Motion applied-classes, child label and node, the presence-child roots,
             // the layout-id map, the four text tables, the per-child claims, the variant gate classes, and
-            // the z-layer host and member maps — ReconcilerContext's own enrolment list is the set, and this reaches all of it.
+            // the z-layer host and member maps. The set is what ReconcilerContext's constructor enrols, its host
+            // sections' tables included.
             // It runs last, after every loop above, for the claims specifically: the child-variant, gap,
             // divide and grid manipulators each turn a value off only on a child whose claim is still
             // their own, so emptying those tables ahead of a loop would make every release in it a no-op.
