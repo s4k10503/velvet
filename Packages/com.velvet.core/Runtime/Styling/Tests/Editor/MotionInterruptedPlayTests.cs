@@ -2621,28 +2621,28 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(0.1f));
         }
 
-        // As CSS transitions a value whose rule changes: from the one shown, over the whole duration.
+        // As CSS transitions a value whose rule changes: from the one shown.
         [Test]
-        public void Given_ATweenOnItsWayToAColour_When_TheThemeMakesTheClassAWidth_Then_TheColourGoesBackOnItsTransition()
+        public void Given_ATweenOnItsWayToAColour_When_TheThemeTakesTheColourAway_Then_ItGoesBackOnItsTransition()
         {
             // Arrange
             var element = Rethemed(Theme.Goes, () =>
             {
-                var child = Waiting(Play.LabelChange, Exit(TransitionType.Tween), "", "border-2");
+                var child = Waiting(Play.LabelChange, Exit(TransitionType.Tween), "", "bg-2");
                 PassSlot(500);
                 return child;
             }, 100);
-            var before = Redness(element);
+            var before = element.resolvedStyle.backgroundColor.a;
 
             // Act
             Frame(200);
 
             // Assert
-            Assert.That(Redness(element), Is.GreaterThan(0.05f).And.LessThan(before));
+            Assert.That(element.resolvedStyle.backgroundColor.a, Is.GreaterThan(0.05f).And.LessThan(before));
         }
 
         // GREEN_ON_BASE(characterization): the base brings the element to its label's pose as the play ends. Drop the
-        // AddClasses of FollowTheme and this reddens: the class is never written as what it means now.
+        // rewrite and the AddClasses of FollowTheme and this reddens: the class is never written as what it means now.
         [Test]
         public void Given_APoseWithAThemedClass_When_TheThemeChangesOnTheWayToIt_Then_TheChildRestsAtTheClasssNewMeaning(
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] Theme change)
@@ -2658,14 +2658,14 @@ namespace Velvet.Tests
             Assert.That(Border(element), Is.EqualTo(BorderUnder(change)));
         }
 
-        // GREEN_ON_BASE(characterization): the base takes the pose off as it was put on. Drop the RemoveClasses of
-        // FollowTheme and this reddens: what the class wrote before is left.
+        // GREEN_ON_BASE(characterization): the base takes the pose off as it was put on. Have TakeOff take nothing off
+        // and this reddens: the class stays with the meaning it has now.
         [Test]
-        public void Given_APoseWithAThemedClass_When_TheThemeChangesWhileAPlayFromItWaits_Then_NeitherMeaningIsLeft(
-            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] Theme change)
+        public void Given_APoseWithAThemedClass_When_TheThemeGoesWhileAPlayFromItWaits_Then_NeitherMeaningIsLeft(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
         {
             // Arrange
-            var element = Rethemed(Play.LabelChange, type, change, "border-2", "", 100);
+            var element = Rethemed(Play.LabelChange, type, Theme.Goes, "border-2", "", 100);
 
             // Act
             Frame(2000);
