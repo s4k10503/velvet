@@ -4,6 +4,7 @@ using UnityEditor.UIElements.TestFramework;
 using UnityEngine;
 using UnityEngine.UIElements;
 using UnityEngine.UIElements.TestFramework;
+using Velvet.TestUtilities;
 
 namespace Velvet.Tests
 {
@@ -234,8 +235,12 @@ namespace Velvet.Tests
         {
             const string className = "shadow-md transition-colors duration-1000 ease-linear ";
             Mount(20, className + "bg-black", className + "bg-white");
-            Frames(10, 20);
+            // Past the duration, so that nothing the mount started still moves the panel.
+            Frames(100, 20);
             s_setStep.Invoke(1);
+            _mounted.FlushStateForTest();
+            // Ahead of the frame's polls, as a layout effect that reads a layout has it.
+            FiberLayoutReflow.TryApplyStyles(_sim.panel);
         }
 
         // GREEN_ON_BASE(characterization): the base carries the colour by the time of its last frame, and has one on every
