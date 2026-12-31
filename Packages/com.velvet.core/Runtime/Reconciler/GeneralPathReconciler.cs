@@ -2013,6 +2013,15 @@ namespace Velvet
                 Lanes = LanesWith(in primary),
             };
 
+        // As in React, hidden children one of which holds a transition that waits for the async actions put a deferred
+        // value off anew, though an earlier attempt rendered it.
+        private HiddenLanes LanesOfAnAttempt(in OpenPrimary primary)
+        {
+            var lanes = LanesWith(in primary);
+            return lanes.DeferredWork && FiberWorkLoop.AnyHiddenByWaitsForActions(primary.Boundary)
+                ? lanes with { DeferredWork = false } : lanes;
+        }
+
         // What the render in progress leaves the hidden children to have been rendered in.
         private HiddenLanes LanesWith(in OpenPrimary primary)
         {
@@ -2296,7 +2305,7 @@ namespace Velvet
         {
             _ctx.OpenSuspensePrimary(retains, givesUp, _ctx.FiberStack.Current);
             var enclosingLanes = FiberWorkLoop.HiddenLanes;
-            FiberWorkLoop.HiddenLanes = primary.Committed is { Hidden: true } ? LanesWith(in primary) : enclosingLanes.Joined(primary.Waited.Lanes);
+            FiberWorkLoop.HiddenLanes = primary.Committed is { Hidden: true } ? LanesOfAnAttempt(in primary) : enclosingLanes.Joined(primary.Waited.Lanes);
             stopped = false;
             bool suspended;
             try

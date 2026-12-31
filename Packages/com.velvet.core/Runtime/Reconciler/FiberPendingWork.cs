@@ -59,8 +59,9 @@ namespace Velvet
                     var isAnUpdate = node.Lanes!.TransitionIsAnUpdate;
                     var isBeyond = isAnUpdate && (rendered.Transitions == 0 || node.QueuedTransitions().Last > rendered.Transitions);
                     if (isBeyond && !FiberWorkLoop.TransitionsWaitForActions) return (true, true);
-                    var holdsADeferral = isBeyond ? !FiberWorkLoop.LeavesTheTransitionToTheActions(node) : !isAnUpdate;
+                    var holdsADeferral = isBeyond ? !node.Lanes.TransitionHoldsOnlyUpdates : !isAnUpdate;
                     held |= holdsADeferral && !rendered.DeferredWork;
+                    if (isBeyond) FiberWorkLoop.LeavesTheTransitionToTheActions(node);
                 }
                 node = node.PendingWorkBelow && node.Child != null ? node.Child : NextOutside(node, root);
             }

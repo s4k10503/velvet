@@ -397,6 +397,15 @@ namespace Velvet
             s_waitingForActions.Add(fiber);
         }
 
+        internal static bool AnyHiddenByWaitsForActions(ComponentFiber? boundary)
+        {
+            foreach (var fiber in s_waitingForActions)
+            {
+                if (SuspenseHiding(fiber) is { } hiding && ReferenceEquals(hiding, boundary)) return true;
+            }
+            return false;
+        }
+
         // An action that never ends would otherwise keep every component that waited for it.
         internal static void ForgetWaitForActions(ComponentFiber unmounted)
         {
