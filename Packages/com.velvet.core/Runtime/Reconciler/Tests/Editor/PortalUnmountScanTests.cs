@@ -191,10 +191,10 @@ namespace Velvet.Tests
         {
             s_initial = count;
             s_target = target;
-            // A pooled deletion's table hashes a lookup only once an entry has been put in it, so each count starts with no
+            // A pooled deletion's tables hash a lookup only once an entry has been put in them, so each count starts with no
             // instance that another one, or another fixture, left.
-            var pool = typeof(DeletionCommit).GetField("s_pool", BindingFlags.Static | BindingFlags.NonPublic);
-            ((Stack<DeletionCommit>)pool.GetValue(null)).Clear();
+            EmptyPool<DeletionCommit>();
+            EmptyPool<DeletionPlan>();
             using var mounted = V.Mount(new VisualElement(), V.Component(host));
             mounted.DrainForTest();
             arrange(mounted);
@@ -202,6 +202,12 @@ namespace Velvet.Tests
             s_setCount.Invoke(0);
             mounted.DrainForTest();
             return read() - before;
+        }
+
+        private static void EmptyPool<T>()
+        {
+            var pool = typeof(T).GetField("s_pool", BindingFlags.Static | BindingFlags.NonPublic);
+            ((Stack<T>)pool.GetValue(null)).Clear();
         }
 
         private static int TargetReadsWhileUnmounting(int count)
