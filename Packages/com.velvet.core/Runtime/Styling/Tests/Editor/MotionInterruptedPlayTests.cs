@@ -3723,11 +3723,15 @@ namespace Velvet.Tests
 
         [Component]
         private static VNode CompiledCard()
-            => V.Div(children: new VNode[]
+        {
+            // The compiler keys a body only on a prop or a hook value it reads.
+            var (name, _) = Hooks.UseState("b");
+            return V.Div(children: new VNode[]
             {
-                V.Motion(name: "b", variants: s_keptPoses, animate: "visible", exit: "gone", transition: s_linearSecond,
+                V.Motion(name: name, variants: s_keptPoses, animate: "visible", exit: "gone", transition: s_linearSecond,
                     onEnterComplete: s_countEntered),
             });
+        }
 
         [Component(Compiler = false)]
         private static VNode HoldingACard() => Holding(Card);
