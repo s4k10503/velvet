@@ -100,7 +100,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base queues the update for a render of its own too.
-        // Taking the lanes off the queue once the render has ended, rather than ahead of it, reddens this.
+        // Emptying the queue and clearing IsDirty once the render has ended, rather than ahead of it, reddens this.
         [Test]
         public void Given_AComponentWithAnUpdateWaiting_When_ItsChildUpdatesItWhileThatRenders_Then_TheChildsUpdateIsShown()
         {
