@@ -135,24 +135,23 @@ namespace Velvet.Tests
             Settle();
         }
 
-        [Test]
-        public void Given_AnEmWidthUnderATwelvePixelFont_When_Settled_Then_ItIsTwentyFourPixelsWide()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("text-[12px] w-[300px] h-[200px]", "w-[2em] h-[10px]", 24f,
+            TestName = "Given_AnEmWidthUnderATwelvePixelFont_When_Settled_Then_ItIsTwentyFourPixelsWide")]
+        [TestCase("text-[12px] w-[300px] h-[200px]", "w-[2em]", 24f,
+            TestName = "Given_AnEmWidthAsTheOnlyArbitraryValue_When_Settled_Then_ItIsTwentyFourPixelsWide")]
+        [TestCase("w-[300px] h-[100px]", "w-[min(50%,100px)] h-[10px]", 100f,
+            TestName = "Given_AMinOfAPercentageAndPixels_When_ThePixelsAreSmaller_Then_TheWidthIsThePixels")]
+        [TestCase("w-[300px] h-[100px]", "w-[clamp(50px,10%,80px)] h-[10px]", 50f,
+            TestName = "Given_AClampWhosePreferredPercentageIsBelowItsMinimum_When_Settled_Then_TheWidthIsTheMinimum")]
+        public void Given_AWidthRelativeToTheParent_When_Settled_Then_ItIsMeasuredInPixels(
+            string parentClasses, string childClasses, float width)
         {
             // Act
-            Mount("text-[12px] w-[300px] h-[200px]", "w-[2em] h-[10px]");
+            Mount(parentClasses, childClasses);
 
             // Assert
-            Assert.That(Child.layout.width, Is.EqualTo(24f).Within(0.01f));
-        }
-
-        [Test]
-        public void Given_AnEmWidthAsTheOnlyArbitraryValue_When_Settled_Then_ItIsTwentyFourPixelsWide()
-        {
-            // Act
-            Mount("text-[12px] w-[300px] h-[200px]", "w-[2em]");
-
-            // Assert
-            Assert.That(Child.layout.width, Is.EqualTo(24f).Within(0.01f));
+            Assert.That(Child.layout.width, Is.EqualTo(width).Within(0.01f));
         }
 
         [Test]
@@ -165,18 +164,23 @@ namespace Velvet.Tests
             Assert.That(Child.layout.height, Is.EqualTo(24f).Within(0.01f));
         }
 
-        [Test]
-        public void Given_AnEmWidth_When_TheInheritedFontGrows_Then_ItIsRemeasured()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("text-[12px] w-[300px] h-[200px]", "w-[2em] h-[10px]", "text-[20px] w-[300px] h-[200px]", 40f,
+            TestName = "Given_AnEmWidth_When_TheInheritedFontGrows_Then_ItIsRemeasured")]
+        [TestCase("w-[300px] h-[100px]", "w-[calc(50%+10px)] h-[10px]", "w-[200px] h-[100px]", 110f,
+            TestName = "Given_APercentagePlusPixelsWidth_When_TheParentNarrows_Then_ItIsRemeasured")]
+        public void Given_AWidthRelativeToTheParent_When_TheParentChanges_Then_ItIsRemeasured(
+            string parentClasses, string childClasses, string nextParentClasses, float width)
         {
             // Arrange
-            Mount("text-[12px] w-[300px] h-[200px]", "w-[2em] h-[10px]");
+            Mount(parentClasses, childClasses);
 
             // Act
-            s_parentClass.Set("text-[20px] w-[300px] h-[200px]");
+            s_parentClass.Set(nextParentClasses);
             Settle();
 
             // Assert
-            Assert.That(Child.layout.width, Is.EqualTo(40f).Within(0.01f));
+            Assert.That(Child.layout.width, Is.EqualTo(width).Within(0.01f));
         }
 
         [Test]
@@ -820,40 +824,6 @@ namespace Velvet.Tests
             // Assert — NaN unless the native percentage measured something.
             var expected = Native.layout.width > 0f ? Native.layout.width + 1f : float.NaN;
             Assert.That(Child.layout.width, Is.EqualTo(expected).Within(0.01f));
-        }
-
-        [Test]
-        public void Given_APercentagePlusPixelsWidth_When_TheParentNarrows_Then_ItIsRemeasured()
-        {
-            // Arrange
-            Mount("w-[300px] h-[100px]", "w-[calc(50%+10px)] h-[10px]");
-
-            // Act
-            s_parentClass.Set("w-[200px] h-[100px]");
-            Settle();
-
-            // Assert
-            Assert.That(Child.layout.width, Is.EqualTo(110f).Within(0.01f));
-        }
-
-        [Test]
-        public void Given_AMinOfAPercentageAndPixels_When_ThePixelsAreSmaller_Then_TheWidthIsThePixels()
-        {
-            // Act
-            Mount("w-[300px] h-[100px]", "w-[min(50%,100px)] h-[10px]");
-
-            // Assert
-            Assert.That(Child.layout.width, Is.EqualTo(100f).Within(0.01f));
-        }
-
-        [Test]
-        public void Given_AClampWhosePreferredPercentageIsBelowItsMinimum_When_Settled_Then_TheWidthIsTheMinimum()
-        {
-            // Act
-            Mount("w-[300px] h-[100px]", "w-[clamp(50px,10%,80px)] h-[10px]");
-
-            // Assert
-            Assert.That(Child.layout.width, Is.EqualTo(50f).Within(0.01f));
         }
 
         // The leading length parameters of the element's inline filter functions, the one of a blur and the three of a

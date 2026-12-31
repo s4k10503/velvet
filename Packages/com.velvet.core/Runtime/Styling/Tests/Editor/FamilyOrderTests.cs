@@ -438,30 +438,18 @@ namespace Velvet.Tests
             Assert.That(element.style.fontSize.value.value, Is.EqualTo(16f));
         }
 
-        [Test]
-        public void Given_ANarrowerSliceInsetWrittenBeforeAWiderOne_When_Reconciled_Then_TheNarrowerHoldsTheTop()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("slice-t-[2] slice-y-[8]",
+            TestName = "Given_ANarrowerSliceInsetWrittenBeforeAWiderOne_When_Reconciled_Then_TheNarrowerHoldsTheTop")]
+        [TestCase("slice-y-[8] slice-t-[2]", TestName = "Given_ANarrowerSliceInsetWrittenAfterAWiderOne_When_Reconciled_Then_TheNarrowerHoldsTheTop")]
+        public void Given_ANarrowerSliceInsetBesideAWiderOne_When_Reconciled_Then_TheNarrowerHoldsTheTop(string classes)
         {
             // Arrange
             using var reconciler = new Reconciler();
             var root = new VisualElement();
 
             // Act
-            var element = MountOne(reconciler, root, "slice-t-[2] slice-y-[8]");
-
-            // Assert
-            Assert.That((element.style.unitySliceTop.value, element.style.unitySliceBottom.value), Is.EqualTo((2, 8)));
-        }
-
-        // GREEN_ON_BASE(characterization): the base lets the inset written last hold the top, which here is the narrower one.
-        [Test]
-        public void Given_ANarrowerSliceInsetWrittenAfterAWiderOne_When_Reconciled_Then_TheNarrowerHoldsTheTop()
-        {
-            // Arrange
-            using var reconciler = new Reconciler();
-            var root = new VisualElement();
-
-            // Act
-            var element = MountOne(reconciler, root, "slice-y-[8] slice-t-[2]");
+            var element = MountOne(reconciler, root, classes);
 
             // Assert
             Assert.That((element.style.unitySliceTop.value, element.style.unitySliceBottom.value), Is.EqualTo((2, 8)));
