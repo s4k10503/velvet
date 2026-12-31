@@ -4423,9 +4423,13 @@ namespace Velvet
         // DrawnByRunning for a play between two poses, of what those name.
         private MotionDrawnValues? DrawnByRunning(VisualElement element, string[] fromClasses, string[] toClasses,
             MotionDrawnValues? over)
-            => _runningOn.ContainsKey(element)
-                ? DrawnByRunning(element, null)!.Only(Named(element, fromClasses, toClasses)).With(over)
-                : over;
+        {
+            if (!_runningOn.ContainsKey(element)) return over;
+            var drawn = DrawnByRunning(element, null)!;
+            var named = drawn.Only(Named(element, fromClasses, toClasses));
+            (named.SkewX, named.SkewY) = (drawn.SkewX, drawn.SkewY);
+            return named.With(over);
+        }
 
         private StyleLonghandSet Named(VisualElement element, string[] fromClasses, string[] toClasses)
         {

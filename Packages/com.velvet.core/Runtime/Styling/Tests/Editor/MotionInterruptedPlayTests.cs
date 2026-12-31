@@ -1618,6 +1618,26 @@ namespace Velvet.Tests
             Assert.That(Shows(element, Painted.Skew), Is.EqualTo(5.7f).Within(0.7f));
         }
 
+        // GREEN_ON_BASE(characterization): the base plays the label change whole on the driver, from the angle drawn. Drop
+        // the angles DrawnByRunning takes over and this reddens: the skew starts from the pose before.
+        [Test]
+        public void Given_ATweenHalfWayOutOfASkew_When_ALabelSkewsItAgain_Then_TheSkewGoesBackFromWhereItWas()
+        {
+            // Arrange
+            s_staggerSec = 0f;
+            var element = Waiting(Play.LabelChange, Exit(TransitionType.Tween), "skew-x-[20deg]", "");
+            s_poses["third"] = new MotionVariant("opacity-50 skew-x-[20deg]", Exit(TransitionType.Tween));
+            Frame(400);
+            var reached = PartWay(Shows(element, Painted.Skew) / 20f);
+
+            // Act
+            SetLabel("third");
+            Frame(500);
+
+            // Assert — NaN where the first label change was not part way.
+            Assert.That((Shows(element, Painted.Skew) / 20f - reached) / (1f - reached), Is.EqualTo(0.5f).Within(0.05f));
+        }
+
         // GREEN_ON_BASE(characterization): the base leaves the exit whole to UI Toolkit's transition. Drop DriveBeside's
         // write to LeavesTransitions and this reddens: the color lands with the swap.
         [Test]
