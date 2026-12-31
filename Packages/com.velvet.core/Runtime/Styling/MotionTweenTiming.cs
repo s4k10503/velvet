@@ -74,6 +74,20 @@ namespace Velvet
             Apply(element.style, hold);
         }
 
+        // What gives play the lists it has now, and transition-property names; nothing once it has ended.
+        internal static System.Action PutBack(VisualElement element, Play play, StyleList<StylePropertyName> names)
+        {
+            var (duration, delay, curve) = (play.Duration, play.Delay, play.Curve);
+            return () =>
+            {
+                if (!s_holds.TryGetValue(element, out var hold) || !hold.Plays.Contains(play)) return;
+                Adopt(element.style, hold);
+                (play.Duration, play.Delay, play.Curve) = (duration, delay, curve);
+                element.style.transitionProperty = names;
+                Apply(element.style, hold);
+            };
+        }
+
         // Copies, as Write takes them. A null list leaves that slot to the element's own.
         internal static void Narrow(VisualElement element, List<TimeValue>? duration, List<EasingFunction>? curve,
             List<TimeValue>? delay)

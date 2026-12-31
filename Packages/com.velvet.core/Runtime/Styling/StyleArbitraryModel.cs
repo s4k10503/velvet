@@ -387,6 +387,11 @@ namespace Velvet
         // stands for: right anchors the axis and the offset is measured from it.
         BackgroundPosition,
 
+        // Whether the element has a box and shows, which a play that takes either away keeps until its end
+        // (MotionShownToEnd). Value is the share of the play that is done, in percent. No class parses to either.
+        Display,
+        Visibility,
+
         // The StyleOverrides members only stylesheet rules also write, layered so an important rule outranks them
         // as it does the other members. No class parses to either.
         BackgroundRepeat, // background-repeat (Value = the x Repeat, Value2 = the y Repeat)
