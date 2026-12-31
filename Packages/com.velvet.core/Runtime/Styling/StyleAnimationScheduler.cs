@@ -2782,7 +2782,7 @@ namespace Velvet
             using var themeScope = StyleThemeTokens.Use(Context, play.Element);
             return MotionBesideCurve.Carries(play.Element, shown.FromClasses, play.ToClasses,
                 moved ?? StyleTransitionHold.Moved.Between(play.Element, shown.FromClasses, play.ToClasses,
-                    RestingClassesOf(play.Element)));
+                    RestingClassesOf(play.Element)), awaitsPanel: play.Element.panel == null && !play.IsExit);
         }
 
         // MotionPlaySpan.HeldBy of what UI Toolkit's transitions run beside a spring or bezier play's driver, 0 for none.

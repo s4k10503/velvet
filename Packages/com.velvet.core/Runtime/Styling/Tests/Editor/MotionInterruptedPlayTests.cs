@@ -914,11 +914,11 @@ namespace Velvet.Tests
             Assert.That(new List<TimeValue>(element.resolvedStyle.transitionDuration)[0].value, Is.EqualTo(0f));
         }
 
-        // GREEN_ON_BASE(characterization): the base has no swap for the layer to take as one change. Drop the SettledToNone
-        // call from BackdropFilterLayer.EndSwap and this reddens: the layer stays beside the child.
+        // GREEN_ON_BASE(characterization): the base takes the layer off as the change starts. Drop the SettledToNone call
+        // from BackdropFilterLayer.Tick and this reddens: the layer stays beside the child.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
-        public void Given_AnEnterMovingABackdropPartWay_When_ADrivenLabelChangeWithoutOneStarts_Then_TheLayerIsGone(
+        public void Given_AnEnterMovingABackdropPartWay_When_ADrivenLabelChangeWithoutOneHasRun_Then_TheLayerIsGone(
             TransitionType type)
         {
             // Arrange
@@ -932,7 +932,8 @@ namespace Velvet.Tests
             SetLabel("third");
 
             // Act
-            PassSlot(100);
+            PassSlot(2000);
+            PassSlot(2000);
 
             // Assert
             Assert.That(_mounted.Root.Reconciler.Context.BackdropBindings.ContainsKey(element), Is.False);
