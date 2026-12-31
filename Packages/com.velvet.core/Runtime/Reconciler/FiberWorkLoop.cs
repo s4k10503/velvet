@@ -1038,7 +1038,7 @@ namespace Velvet
                 RenderLane = wasRenderLane;
                 (IsRenderingAnUpdate, HiddenLanes) = (wasUpdate, wasHiddenLanes);
             }
-            if (fiber.Reconciler is { } reconciler && (reconciler.HasPendingWork || reconciler.Context.SuspendDiscardsWave)) return false;
+            if (fiber.Reconciler is { HasPendingWork: true } or { Context: { SuspendDiscardsWave: true } }) return false;
             if (fiber.PendingReconcileDrainsTransitionWork) fiber.SettleTransitionPending();
             FlushOwedSettleRenders(s_owedSettleRenders!);
             return true;

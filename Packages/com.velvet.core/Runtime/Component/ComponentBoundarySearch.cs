@@ -106,10 +106,7 @@ namespace Velvet
         private static void PropagateFrom(ComponentFiber? first, ComponentFiber? throwingFiber, Exception exception,
             bool isRenderError, bool inCommit, ErrorInfo? asCaptured = null)
         {
-            if (isRenderError && !inCommit && throwingFiber?.Reconciler?.Context is { SuspendDiscardsWave: true } context)
-            {
-                FiberRenderer.MeetTheGiveUp(context, NearestCatcher(first));
-            }
+            if (isRenderError && !inCommit) FiberRenderer.MeetTheGiveUp(throwingFiber?.Reconciler?.Context, NearestCatcher(first));
             var current = first;
             while (current != null)
             {

@@ -1011,7 +1011,8 @@ namespace Velvet
         internal static bool GoesOnInAPassGivenUp(ReconcilerContext context)
         {
             if (!context.WaveCanBeGivenUp || context.GivenUpWaveStops || !context.EveryOpenPrimaryDeclines) return false;
-            if (context.SuspendingReader is not { } reader || context.SuspendingRead is not { } read) return false;
+            var (reader, read) = (context.SuspendingReader, context.SuspendingRead);
+            if (reader == null || read == null) return false;
             if (!context.SuspendDiscardsWave && !GivesTheWaveUp(context)) return false;
             context.WaveSuspends.Add((reader, read));
             return true;
@@ -1022,7 +1023,8 @@ namespace Velvet
             if ((context.Pass.Journal.Owner ?? FiberWorkLoop.TransitionDrainFiber) is not { } owner) return false;
             var transitionPass = FiberWorkLoop.IsRenderingTransitionLane;
             var declines = context.SuspensePrimaryDepth > 0;
-            if (!declines && ComponentBoundarySearch.FindSuspenseBoundaryAbove(owner) is { } boundary)
+            var boundary = declines ? null : ComponentBoundarySearch.FindSuspenseBoundaryAbove(owner);
+            if (boundary != null)
             {
                 if (!KeepsItsPrimary(owner, boundary, transitionPass)) return false;
                 declines = true;
@@ -1034,9 +1036,9 @@ namespace Velvet
 
         // A render error met in a wave already given up. A transition's waits with the wave, unless a boundary its own walk
         // renders takes it; an update's is shown at once where the boundary taking it replaces all that suspended.
-        internal static void MeetTheGiveUp(ReconcilerContext context, ComponentFiber? boundary)
+        internal static void MeetTheGiveUp(ReconcilerContext? context, ComponentFiber? boundary)
         {
-            if (!context.WaveOpen || !context.SuspendDiscardsWave || context.SuspendedPass is not { } given) return;
+            if (context is not { WaveOpen: true, SuspendDiscardsWave: true, SuspendedPass: { } given }) return;
             if (boundary != null && !context.SuspendedInTransition
                 && context.WaveSuspends.TrueForAll(suspend => IsAtOrBelow(suspend.Reader, boundary)))
             {
