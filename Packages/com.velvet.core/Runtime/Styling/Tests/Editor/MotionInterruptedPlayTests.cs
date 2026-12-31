@@ -1675,10 +1675,11 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_ATweenHalfWayOutOfASkew_When_ALabelThatScalesItIsHalfWay_Then_TheScaleIsHalfWay()
+        public void Given_ATweenPartWayOutOfASkew_When_ALabelThatScalesItIsHalfWay_Then_TheScaleIsHalfWay()
         {
             // Arrange
-            var element = Waiting(Play.LabelChange, Exit(TransitionType.Tween), "skew-x-[20deg]", "");
+            var element = Waiting(Play.LabelChange, new StyleTransitionConfig { DurationSec = 4f, Easing = EasingMode.Linear },
+                "skew-x-[20deg]", "");
             s_poses["third"] = new MotionVariant("opacity-50 scale-50", Exit(TransitionType.Tween));
             PassSlot(200);
 
@@ -1731,9 +1732,10 @@ namespace Velvet.Tests
         {
             // Arrange
             s_poses = Poses("opacity-0 skew-x-[20deg]", "opacity-100", "opacity-0", new StyleTransitionConfig { DurationSec = 3f });
+            s_shownFirst = false;
             Mount(Toggler);
-            ForcePanelUpdate(Panel);
             Frame(FrameMs);
+            ReAdd();
             Frame(100);
             var element = Second;
 
