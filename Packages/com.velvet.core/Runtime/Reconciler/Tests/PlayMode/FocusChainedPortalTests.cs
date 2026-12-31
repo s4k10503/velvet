@@ -201,7 +201,7 @@ namespace Velvet.Tests
                 V.Button(name: "p1"),
                 V.Suspense(key: "suspense", fallback: V.Label(text: "loading"), children: new VNode[]
                 {
-                    V.Button(name: "p2"),
+                    V.Div(children: new VNode[] { V.Button(name: "p2") }),
                     V.Component(Reader, key: "reader"),
                 }),
             }),

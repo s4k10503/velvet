@@ -203,6 +203,24 @@ namespace Velvet.Tests
         }
 
         [Test]
+        public void Given_AContainedScopeRevealedAfterItsHideTookTheFocus_When_FocusLandsOutsideBeforeTheNextStylePass_Then_ItsMemberTakesItBack()
+        {
+            // Arrange
+            Mount(() => new VNode[] { V.Button(name: "outside"), Suspending(Contained(false, "member")) });
+            Focus("member");
+            SuspendUntilTheBlur();
+            RevealWithoutATick();
+            var member = _window.rootVisualElement.Q("member");
+            var focusable = member.canGrabFocus;
+
+            // Act
+            _window.rootVisualElement.Q("outside").Focus();
+
+            // Assert
+            Assert.That(focusable ? "already styled" : Focused, Is.EqualTo("member"));
+        }
+
+        [Test]
         public void Given_AShownContainedScopeWhoseOnlyMemberASuspenseHidAndRevealed_When_FocusLandsOutside_Then_TheMemberTakesItBack()
         {
             // Arrange
@@ -257,7 +275,6 @@ namespace Velvet.Tests
             Assert.That(before == "nothing" ? Focused : "held by " + before, Is.EqualTo("opener"));
         }
 
-        // GREEN_ON_BASE(characterization): the base restores nothing for a scope that does not hold the focus.
         [Test]
         public void Given_AHiddenContainedScopeThatLostTheFocus_When_AHandlerFocusesAnElementAndUnmountsIt_Then_ThatElementKeepsTheFocus()
         {
@@ -283,7 +300,6 @@ namespace Velvet.Tests
             Assert.That(root.Q("member") == null ? Focused : "still mounted", Is.EqualTo("outside"));
         }
 
-        // GREEN_ON_BASE(characterization): the base moves no focus at a reveal, whatever holds it.
         [Test]
         public void Given_FocusMovedOutsideWhileASuspenseHidAContainedScope_When_ItIsRevealed_Then_TheFocusStaysOutside()
         {
@@ -312,14 +328,15 @@ namespace Velvet.Tests
             });
             Focus("member");
             Suspend();
-            var whileHidden = Focused;
+            var before = Focused;
             Reveal();
+            before += " " + Focused;
 
             // Act
             _window.rootVisualElement.Q("outside").Focus();
 
             // Assert
-            Assert.That(whileHidden == "fallback" ? Focused : "never held", Is.EqualTo("member"));
+            Assert.That(before == "fallback nothing" ? Focused : "was " + before, Is.EqualTo("member"));
         }
 
         [Test]
@@ -356,7 +373,7 @@ namespace Velvet.Tests
         public void Given_WhatASuspenseHides_When_TabReachesIt_Then_FocusMovesOnPastIt(bool inAGroup, string className)
         {
             // Arrange
-            var hidden = V.Button(key: "member", name: "member", className: className);
+            VNode hidden = className == "" ? Box("member") : V.Button(key: "member", name: "member", className: className);
             Mount(() => new VNode[]
             {
                 V.Button(name: "outside"),
@@ -421,11 +438,16 @@ namespace Velvet.Tests
             EditorPanelTestHelpers.DriveSchedulerOnce(_window.rootVisualElement.panel);
         }
 
-        private void Reveal()
+        private void RevealWithoutATick()
         {
             s_pending.TrySetResult(1);
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
             _mounted.FlushStateForTest();
+        }
+
+        private void Reveal()
+        {
+            RevealWithoutATick();
             EditorPanelTestHelpers.DriveSchedulerOnce(_window.rootVisualElement.panel);
         }
 

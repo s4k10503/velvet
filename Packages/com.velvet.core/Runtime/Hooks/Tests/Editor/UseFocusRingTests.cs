@@ -252,6 +252,28 @@ namespace Velvet.Tests
 
         // The panel names the list as its focused element while something inside the list holds the focus.
         [Test]
+        public void Given_AFocusedRingInsideAListView_When_ItsElementUnmountsWhileTheComponentSurvives_Then_IsFocusedReturnsToFalse()
+        {
+            // Arrange
+            var list = new ListView();
+            _host.Root.Add(list);
+            _mounted = V.Mount(list.Q<ScrollView>().contentContainer, V.Component(CollapsingRingHost, key: "root"));
+            _host.Root.Q<VisualElement>("target").Focus();
+            _mounted.FlushStateForTest();
+            var lit = s_ring.IsFocused;
+
+            // Act
+            s_setShowTarget.Invoke(false);
+            _mounted.FlushStateForTest();
+            EditorPanelTestHelpers.DriveSchedulerOnce(_host.Panel);
+            _mounted.FlushStateForTest();
+
+            // Assert
+            Assert.That(lit ? s_ring.IsFocused : (bool?)null, Is.False);
+        }
+
+        // GREEN_ON_BASE(characterization): the base's ref cleanup leaves the flag of a ring inside a list as it was.
+        [Test]
         public void Given_AFocusedRingInsideAListView_When_ASuspenseHidesAndRevealsItBeforeALayoutPass_Then_IsFocusedStaysTrue()
         {
             // Arrange

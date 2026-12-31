@@ -8,3 +8,5 @@
   Once revealed, the scope pulls the next focus that lands outside it back in, and one that lost its focus to the
   hide and closes with nothing focused gives the focus back under `restoreFocus`.
 - Tab moves on past what a `V.Suspense` hides instead of losing the focus to it.
+- `UseFocusRing` clears its state when the focused element unmounts inside a `ListView`, whose panel names the list as
+  its focused element.
