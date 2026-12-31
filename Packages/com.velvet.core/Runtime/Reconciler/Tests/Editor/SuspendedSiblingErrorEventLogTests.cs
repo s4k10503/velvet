@@ -19,7 +19,6 @@ namespace Velvet.Tests
         private static Dictionary<string, VelvetTaskCompletionSource<int>> s_sources;
         private static Dictionary<string, CancellationToken> s_tokens;
         private static Func<VNode[]> s_mounted;
-        private static ComponentFiber s_sliced;
         private static Boundary s_boundary;
         private static bool s_suspense;
         private static bool s_throws;
@@ -107,28 +106,6 @@ namespace Velvet.Tests
             EventLog.UseRender("Host", key);
             return V.Div(children: key == 0 ? Array.Empty<VNode>() : s_mounted());
         }
-
-        // Three of the rows are Portals, since a component among them would leave the render in one slice.
-        [Component(Compiler = false)]
-        private static VNode SlicedHost()
-        {
-            s_sliced = FiberAmbientStack.Current;
-            var (key, _) = EventLog.UseState("Key", 0);
-            EventLog.UseTransition("Host");
-            EventLog.UseRender("Host", key);
-            var rows = new VNode[key == 0 ? 1 : 41];
-            for (var i = 0; i < rows.Length; i++) rows[i] = V.Label(text: "row-" + i);
-            if (key == 0) return V.Fragment(children: rows);
-            rows[20] = InAPortal(V.Component(Around, ReaderOf("A"), key: "around"));
-            rows[25] = InAPortal(CatchingAround(V.Component(Bad, key, key: "bad")));
-            rows[30] = InAPortal(ReaderOf("B"));
-            return V.Fragment(children: rows);
-        }
-
-        [Component(Compiler = false)]
-        private static VNode Around(VNode below) => V.Div(children: new[] { below });
-
-        private static VNode InAPortal(VNode child) => V.Portal(new UnityEngine.UIElements.VisualElement(), new[] { child });
 
         private MountedTree MountAndMountInATransition(Func<VNode[]> mountedByIt)
         {
@@ -325,27 +302,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(s_tokens["A"].IsCancellationRequested, Is.True);
-        }
-
-        [Test]
-        public void Given_AComponentWhoseChildReadsInALaterSlice_When_ABoundaryBesideItCatches_Then_TheReadBehindBothStarts()
-        {
-            // Arrange
-            s_throws = true;
-            using var mounted = MountHost(V.Component(SlicedHost, key: "host"));
-            _log.Transition("Host").Invoke(() => _log.Setter<int>("Key").Invoke(1));
-            mounted.GetSchedulerForTest().DrainImmediateForTest();
-
-            // Act
-            s_sliced.FlushStateWithTinyBudgetForTest();
-            for (var slices = 0; slices < 100 && s_sliced.HasPendingReconcileWorkForTest(); slices++)
-            {
-                FiberWorkLoop.ContinueReconcile(s_sliced);
-            }
-
-            // Assert
-            Assert.That(FromTheFirstRenderOfTheUpdate(), Is.EqualTo(
-                "render:Host=1 render:A=1 load:A render:Bad=1 render:B=1 load:B"));
         }
 
         [TestCase(true, "caught:O:bad")]

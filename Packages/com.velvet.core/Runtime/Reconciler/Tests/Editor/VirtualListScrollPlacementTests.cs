@@ -43,6 +43,8 @@ namespace Velvet.Tests
         private static readonly List<string> s_readsStarted = new();
         private static TransitionStarter s_start;
         private static StateUpdater<bool> s_setReads;
+        private static ComponentFiber s_sliced;
+        private static VisualElement s_secondTarget;
 
         [SetUp]
         public void SetUp()
@@ -54,6 +56,7 @@ namespace Velvet.Tests
             (s_otherList, s_written, s_rowRead, s_renderedInside, s_rowRenders, s_scrollTargets) =
                 (null, null, null, null, 0, new[] { 49, 50 });
             s_readsStarted.Clear();
+            s_secondTarget = new VisualElement();
             s_rowsSeenByRow = null;
             s_rowElementsSeenByRow = null;
             s_rowsSeenInRender = null;
@@ -133,6 +136,53 @@ namespace Velvet.Tests
             (_, s_start) = Hooks.UseTransition();
             s_setReads = setReads;
             return V.Div(children: new VNode[] { ListOfReaders(), V.Component(ReadsForever, reads, key: "reads") });
+        }
+
+        private sealed record StartedRead(string Name, bool Reads);
+
+        [Component(Compiler = false)]
+        private static VNode StartsARead(StartedRead props)
+        {
+            Hooks.Use(_ =>
+            {
+                if (!props.Reads) return VelvetTask.FromResult("");
+                s_readsStarted.Add(props.Name);
+                return s_resource.Task;
+            }, props.Reads);
+            return V.Label();
+        }
+
+        [Component(Compiler = false)]
+        private static VNode RowAroundAStartedRead(bool reads) => V.Div(className: "row", children: new VNode[]
+        {
+            V.Component(StartsARead, new StartedRead("row", reads)),
+        });
+
+        [Component(Compiler = false)]
+        private static VNode ThrowsOnce(bool throws) => throws ? throw new InvalidOperationException("thrown") : V.Label();
+
+        [Component(Compiler = false, IsErrorBoundary = true)]
+        private static VNode CatchesWhatThrows(bool throws)
+        {
+            Hooks.UseFallback(static _ => V.Label());
+            return V.Component(ThrowsOnce, throws);
+        }
+
+        // Two of the rows are Portals, since a component among them would leave the render in one slice.
+        [Component(Compiler = false)]
+        private static VNode SlicedHostOfAList()
+        {
+            s_sliced = FiberAmbientStack.Current;
+            var (reads, setReads) = Hooks.UseState(false);
+            (_, s_start) = Hooks.UseTransition();
+            s_setReads = setReads;
+            var rows = new VNode[41];
+            for (var i = 0; i < rows.Length; i++) rows[i] = V.Label(text: "row-" + i + reads);
+            rows[20] = V.VirtualList(new[] { "a" }, item => item, itemHeight: 10f,
+                renderer: item => V.Component(RowAroundAStartedRead, reads, key: item), overscan: 0);
+            rows[25] = V.Portal(s_target, new VNode[] { V.Component(CatchesWhatThrows, reads) });
+            rows[30] = V.Portal(s_secondTarget, new VNode[] { V.Component(StartsARead, new StartedRead("behind", reads)) });
+            return V.Fragment(children: rows);
         }
 
         private static VNode SuspendingPortal() => V.Portal(s_target, new VNode[] { V.Component(PendingRead) });
@@ -326,6 +376,29 @@ namespace Velvet.Tests
             // Assert
             Assert.That(string.Join(",", s_readsStarted), Is.EqualTo("a,b"));
             mounted.Dispose();
+        }
+
+        [Test]
+        public void Given_ARowWhoseChildReadsInALaterSlice_When_ABoundaryBehindTheListCatches_Then_TheReadBehindBothStarts()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Warning, new Regex("no Suspense boundary"));
+            using var mounted = V.Mount(_root, V.Component(SlicedHostOfAList, key: "host"));
+            var controller = mounted.Root.Reconciler.Context.VirtualListControllers[List];
+            ScrollerAt(controller, value: 0f, viewportHeight: 10f);
+            controller.UpdateVisibleRange(scrollY: 0f, viewportHeight: 10f);
+            s_start.Invoke(() => s_setReads.Invoke(true));
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
+
+            // Act
+            s_sliced.FlushStateWithTinyBudgetForTest();
+            for (var slices = 0; slices < 100 && s_sliced.HasPendingReconcileWorkForTest(); slices++)
+            {
+                FiberWorkLoop.ContinueReconcile(s_sliced);
+            }
+
+            // Assert
+            Assert.That(string.Join(",", s_readsStarted), Is.EqualTo("row,behind"));
         }
 
         [Test]
