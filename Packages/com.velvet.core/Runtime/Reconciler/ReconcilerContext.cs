@@ -1190,7 +1190,7 @@ namespace Velvet
         // in the string the leaf shows (StyleTextEffectResolver). StylingState.TextEffects holds each element's OWN
         // parsed effect (the cascade source, now four axes — Leading rides the same table, see LeadingUnit);
         // TextRawText holds the text the app gave, captured at the text-set seams so the effect re-applies
-        // idempotently. TextWhitespaceOwned is a THIRD table, set-shaped (a Dictionary with a trivial bool
+        // idempotently. TextWhitespaceOwned is set-shaped (a Dictionary with a trivial bool
         // value): presence means this element's CURRENT inline style.whiteSpace was written by the resolver
         // itself, so a later resolve that writes nothing clears only what the resolver owns — never a
         // value set directly by other means (e.g. a refCallback, a pattern the framework treats as legitimate
@@ -1200,10 +1200,10 @@ namespace Velvet
 
         // The string a text leaf shows when the resolver has handed the engine one other than the leaf's text
         // (StyleTextEffectResolver.ShowText), with the text it was made from. Absent while the leaf shows its
-        // text. Pure like the three above.
+        // text. Pure too.
         public ElementSideTable<(string Raw, string Shown)> TextRendered { get; } = new();
 
-        // A FOURTH pure table, set-shaped like TextWhitespaceOwned: presence means the reconciler made this
+        // Pure, and set-shaped like TextWhitespaceOwned: presence means the reconciler made this
         // element for a TextNode, so its own reconcile applies no class of its own — ever, not merely not
         // yet. That is what lets the variant re-sync resolve a parent's [&>*]: payload for it from the
         // payload alone: for every other element an absent reconciled array means "its own pass has not run

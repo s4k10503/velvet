@@ -136,7 +136,7 @@ namespace Velvet.Tests
             Assert.That((subjects.Count >= 4, string.Join("\n", silent)), Is.EqualTo((true, string.Empty)),
                 "these track children by reference and reset a value on one that has left, with nothing "
                 + "asking whether the value is still theirs; route every turn-off through "
-                + OwnershipTypeName + " against a claim table on ReconcilerContext");
+                + OwnershipTypeName + " against a claim table the element sweep clears");
         }
 
         // GREEN_ON_BASE(characterization): the base already passes this; the branch changed only the
