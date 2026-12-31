@@ -243,7 +243,7 @@ namespace Velvet.Tests
         [TestCase("a#c%d ad#c%", "a|p|r|d|c")]
         [TestCase("%a#", "p|r|a")]
         [TestCase("a#& ab#&", "a|p|b")]
-        [TestCase("a#%c a#&c ab#&c", "a|b|c|p")]
+        [TestCase("a#%c a#&c ab#&c", "a|p|b|c")]
         public void Given_PortalsInTheContainerTheyTarget_When_RowsArePutAheadOfThemThere_Then_EachGoesAheadOfTheRowBehindThemOrToTheEnd(
             string renders, string expected)
         {
