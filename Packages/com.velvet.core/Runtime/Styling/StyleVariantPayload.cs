@@ -182,7 +182,7 @@ namespace Velvet
             SignalToggles(ctx, control, gateChanged, boxChanged ? box : null, positionChanged, containerChanged);
             if (minimumChanged)
             {
-                ctx?.RescanFlexMinSize(control);
+                ctx?.Host.Styling.RescanFlexMinSize(control);
             }
 
             SilhouetteFaceStash.NotifyClassesChanged(control);

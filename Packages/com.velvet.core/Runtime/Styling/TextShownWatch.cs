@@ -12,7 +12,7 @@ namespace Velvet
     // mesh generation.
     //
     // One per leaf whose shown string differs from its text or carries a tag, keyed in
-    // ReconcilerContext.TextShownWatches. Not a pure side-table for the reason TextOverlineBindings is not: an
+    // StylingState.TextShownWatches. Not a pure side-table for the reason TextOverlineBindings is not: an
     // entry owns a live delegate.
     internal sealed class TextShownWatch
     {
@@ -35,7 +35,7 @@ namespace Velvet
 
         public static void Sync(ReconcilerContext ctx, TextElement element, bool wanted)
         {
-            ctx.TextShownWatches.TryGetValue(element, out var watch);
+            ctx.Host.Styling.TextShownWatches.TryGetValue(element, out var watch);
             if (!wanted)
             {
                 if (watch != null)
@@ -47,7 +47,7 @@ namespace Velvet
             if (watch == null)
             {
                 watch = new TextShownWatch(ctx, element);
-                ctx.TextShownWatches[element] = watch;
+                ctx.Host.Styling.TextShownWatches[element] = watch;
                 element.generateVisualContent += watch._onGenerate;
             }
             watch.Record();
@@ -55,7 +55,7 @@ namespace Velvet
 
         public static void Detach(ReconcilerContext ctx, VisualElement element)
         {
-            if (ctx.TextShownWatches.Remove(element, out var watch))
+            if (ctx.Host.Styling.TextShownWatches.Remove(element, out var watch))
             {
                 element.generateVisualContent -= watch._onGenerate;
             }
@@ -92,7 +92,7 @@ namespace Velvet
         private void Rebuild()
         {
             _pending = false;
-            if (_ctx.TextShownWatches.ContainsKey(_element))
+            if (_ctx.Host.Styling.TextShownWatches.ContainsKey(_element))
             {
                 StyleTextEffectResolver.ReapplyElement(_ctx, _element);
             }

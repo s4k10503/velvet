@@ -128,7 +128,7 @@ namespace Velvet.Tests
 
             // Assert — the leaf carries no class of its own, so the style reached it by inheritance.
             Assert.That(
-                scope.Reconciler.Context.TextBalanceManipulators.ContainsKey(scope.Root.Q<Label>()), Is.True);
+                scope.Reconciler.Context.Host.Styling.TextBalanceManipulators.ContainsKey(scope.Root.Q<Label>()), Is.True);
         }
 
         [Test]
@@ -139,14 +139,14 @@ namespace Velvet.Tests
             var tree1 = new VNode[] { V.Div(className: "text-balance", V.Label(text: "hello")) };
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), tree1);
             var leaf = scope.Root.Q<Label>();
-            var attached = scope.Reconciler.Context.TextBalanceManipulators.ContainsKey(leaf);
+            var attached = scope.Reconciler.Context.Host.Styling.TextBalanceManipulators.ContainsKey(leaf);
 
             // Act
             var tree2 = new VNode[] { V.Div(className: "", V.Label(text: "hello")) };
             scope.Reconciler.Reconcile(scope.Root, tree1, tree2);
 
             // Assert — the attachment rides along: a reconciler that attached nothing removes nothing.
-            Assert.That((attached, scope.Reconciler.Context.TextBalanceManipulators.ContainsKey(leaf)),
+            Assert.That((attached, scope.Reconciler.Context.Host.Styling.TextBalanceManipulators.ContainsKey(leaf)),
                 Is.EqualTo((true, false)));
         }
 

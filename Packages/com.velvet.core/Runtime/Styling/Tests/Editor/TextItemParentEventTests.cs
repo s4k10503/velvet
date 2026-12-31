@@ -66,7 +66,7 @@ namespace Velvet.Tests
                 + e.resolvedStyle.borderLeftWidth + e.resolvedStyle.borderRightWidth;
 
         private static StyleFlexMinSizeManipulator ManipulatorOf(ReconcilerScope scope, Label label)
-            => ReconcilerContextProbe.Of(scope).FlexMinSizeManipulators[label];
+            => ReconcilerContextProbe.Of(scope).Host.Styling.FlexMinSizeManipulators[label];
 
         private static T Read<T>(StyleFlexMinSizeManipulator manipulator, string name)
         {

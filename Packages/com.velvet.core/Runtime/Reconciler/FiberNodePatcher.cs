@@ -283,8 +283,8 @@ namespace Velvet
                 }
                 else
                 {
-                    _ctx.TextRawText.Remove(element);
-                    _ctx.TextRendered.Remove(element);
+                    _ctx.Host.Styling.TextRawText.Remove(element);
+                    _ctx.Host.Styling.TextRendered.Remove(element);
                     // The element stays MOUNTED across this transition (no pool cycle), so
                     // ReconcilerContext.ClearElementSideTables never runs for it, and with no raw text left
                     // to resolve from, StyleTextEffectResolver.ApplyToElement can never run for it again
@@ -292,7 +292,7 @@ namespace Velvet
                     // was carrying, leaking it forever. Mirrors FiberElementPoolReset's unconditional
                     // whiteSpace null on the pool-RETURN path, scoped to just the element the resolver
                     // actually wrote to (see StyleTextEffectResolver's type comment for the ownership rule).
-                    if (_ctx.TextWhitespaceOwned.Remove(element))
+                    if (_ctx.Host.Styling.TextWhitespaceOwned.Remove(element))
                     {
                         element.style.whiteSpace = StyleKeyword.Null;
                     }
@@ -300,15 +300,15 @@ namespace Velvet
                     // type comment): with no raw text left, ApplyToElement can never run again to detach it,
                     // so a generateVisualContent subscription this element carried would otherwise survive
                     // forever on an element that no longer has any text to decorate at all.
-                    if (_ctx.TextOverlineBindings.TryGetValue(element, out var overlineBinding))
+                    if (_ctx.Host.Styling.TextOverlineBindings.TryGetValue(element, out var overlineBinding))
                     {
                         TextOverlineSilhouette.Detach(element, overlineBinding);
-                        _ctx.TextOverlineBindings.Remove(element);
+                        _ctx.Host.Styling.TextOverlineBindings.Remove(element);
                     }
                     TextShownWatch.Detach(_ctx, element);
                     // Likewise the line-breaking manipulator, whose events would otherwise keep re-deriving
                     // a leaf the resolver can no longer resolve.
-                    if (_ctx.TextBalanceManipulators.Remove(element, out var balanceBreaker))
+                    if (_ctx.Host.Styling.TextBalanceManipulators.Remove(element, out var balanceBreaker))
                     {
                         element.RemoveManipulator(balanceBreaker);
                     }
@@ -602,7 +602,7 @@ namespace Velvet
         // behind the ops recorded so far.
         internal void ApplyStructuralVariantsAtCommit(VisualElement container)
         {
-            if (ChildListWrites.IsRecording && _ctx.StructuralVariants.Count > 0)
+            if (ChildListWrites.IsRecording && _ctx.Host.Styling.StructuralVariants.Count > 0)
             {
                 ChildListWrites.RecordPatchTail(new PendingPatch(this, container, _ctx.CleanupSerial));
                 return;
@@ -2794,7 +2794,7 @@ namespace Velvet
             }
 
             public Dictionary<VisualElement, StyleVariantManipulator> Table(ReconcilerContext ctx)
-                => ctx.VariantManipulators;
+                => ctx.Host.Styling.VariantManipulators;
 
             public StyleVariantManipulator Create(ReconcilerContext ctx)
                 => new StyleVariantManipulator(ctx, _payloads, _declarations);
@@ -2821,7 +2821,7 @@ namespace Velvet
             }
 
             public Dictionary<VisualElement, StyleConditionalVariantManipulator> Table(ReconcilerContext ctx)
-                => ctx.ConditionalVariantManipulators;
+                => ctx.Host.Styling.ConditionalVariantManipulators;
 
             public StyleConditionalVariantManipulator Create(ReconcilerContext ctx)
                 => new StyleConditionalVariantManipulator(ctx, _responsive, _dark,
@@ -2841,7 +2841,7 @@ namespace Velvet
             }
 
             public Dictionary<VisualElement, StyleContainerVariantManipulator> Table(ReconcilerContext ctx)
-                => ctx.ContainerVariantManipulators;
+                => ctx.Host.Styling.ContainerVariantManipulators;
 
             public StyleContainerVariantManipulator Create(ReconcilerContext ctx)
                 => new StyleContainerVariantManipulator(ctx, _bindings);
@@ -2860,7 +2860,7 @@ namespace Velvet
             }
 
             public Dictionary<VisualElement, StyleRelationalVariantManipulator> Table(ReconcilerContext ctx)
-                => ctx.RelationalVariantManipulators;
+                => ctx.Host.Styling.RelationalVariantManipulators;
 
             public StyleRelationalVariantManipulator Create(ReconcilerContext ctx)
                 => new StyleRelationalVariantManipulator(ctx, _configs);
@@ -2886,7 +2886,7 @@ namespace Velvet
             }
 
             public Dictionary<VisualElement, StyleHasVariantManipulator> Table(ReconcilerContext ctx)
-                => ctx.HasVariantManipulators;
+                => ctx.Host.Styling.HasVariantManipulators;
 
             public StyleHasVariantManipulator Create(ReconcilerContext ctx)
                 => new StyleHasVariantManipulator(ctx, _checked, _focus,
@@ -2941,7 +2941,7 @@ namespace Velvet
         private readonly struct CompositeFlowOp : IManipulatorOp<StyleCompositeFlowManipulator>
         {
             public Dictionary<VisualElement, StyleCompositeFlowManipulator> Table(ReconcilerContext ctx)
-                => ctx.CompositeFlowManipulators;
+                => ctx.Host.Styling.CompositeFlowManipulators;
 
             public StyleCompositeFlowManipulator Create(ReconcilerContext ctx)
                 => new StyleCompositeFlowManipulator(ctx);
@@ -3257,31 +3257,31 @@ namespace Velvet
                 {
                     if (!string.IsNullOrEmpty(className) && StyleThemeClass.MayBeFamilyShapedAsWritten(className))
                     {
-                        _ctx.ThemedClasses[element] = new StyleThemeTokens.ThemedClassList(classNames!,
+                        _ctx.Host.Styling.ThemedClasses[element] = new StyleThemeTokens.ThemedClassList(classNames!,
                             AsWritten(element, classNames!), scope);
                         return;
                     }
                 }
             }
-            _ctx.ThemedClasses.Remove(element);
+            _ctx.Host.Styling.ThemedClasses.Remove(element);
         }
 
         // Brings element from the scope from to the one the mount reads now: its own class list and the pose a play shows on it.
         internal void FollowTheme(VisualElement element, StyleThemeTokens.Scope from)
         {
-            if (_ctx.ThemeScope is not { } now)
+            if (_ctx.Host.Styling.ThemeScope is not { } now)
             {
                 return;
             }
             // An earlier element's passes can have dropped this one's record.
-            var tracked = _ctx.ThemedClasses.TryGetValue(element, out var before);
+            var tracked = _ctx.Host.Styling.ThemedClasses.TryGetValue(element, out var before);
             if (tracked && ReferenceEquals(before.Scope, now))
             {
                 return;
             }
             if (!from.DecidesClasses && !now.DecidesClasses)
             {
-                if (tracked) _ctx.ThemedClasses[element] = new StyleThemeTokens.ThemedClassList(before.Declared, before.Written, now);
+                if (tracked) _ctx.Host.Styling.ThemedClasses[element] = new StyleThemeTokens.ThemedClassList(before.Declared, before.Written, now);
                 return;
             }
             using var batch = StyleTransitionBehavior.Batch();
@@ -3445,16 +3445,16 @@ namespace Velvet
         // The tables ApplyVariantManipulators' passes write, so an element a previous render configured is still
         // visited by the passes that take its entries out.
         private bool HoldsVariantState(VisualElement element)
-            => _ctx.VariantManipulators.ContainsKey(element)
-                || _ctx.ConditionalVariantManipulators.ContainsKey(element)
-                || _ctx.ContainerVariantManipulators.ContainsKey(element)
-                || _ctx.RelationalVariantManipulators.ContainsKey(element)
-                || _ctx.HasVariantManipulators.ContainsKey(element)
-                || _ctx.StructuralVariants.ContainsKey(element)
-                || _ctx.HasClassVariants.ContainsKey(element)
-                || _ctx.AttributeVariants.ContainsKey(element)
-                || _ctx.SupportsVariants.ContainsKey(element)
-                || _ctx.CustomPropertyClasses.ContainsKey(element);
+            => _ctx.Host.Styling.VariantManipulators.ContainsKey(element)
+                || _ctx.Host.Styling.ConditionalVariantManipulators.ContainsKey(element)
+                || _ctx.Host.Styling.ContainerVariantManipulators.ContainsKey(element)
+                || _ctx.Host.Styling.RelationalVariantManipulators.ContainsKey(element)
+                || _ctx.Host.Styling.HasVariantManipulators.ContainsKey(element)
+                || _ctx.Host.Styling.StructuralVariants.ContainsKey(element)
+                || _ctx.Host.Styling.HasClassVariants.ContainsKey(element)
+                || _ctx.Host.Styling.AttributeVariants.ContainsKey(element)
+                || _ctx.Host.Styling.SupportsVariants.ContainsKey(element)
+                || _ctx.Host.Styling.CustomPropertyClasses.ContainsKey(element);
 
         // A class of the element's own, no variant, that may be a custom-property token once StripImportant has copied it.
         private static bool MayBeOwnCustomPropertyToken(string cls)
@@ -3489,7 +3489,7 @@ namespace Velvet
                     }
                 }
             }
-            _ctx.CustomPropertyClasses.TryGetValue(element, out var previous);
+            _ctx.Host.Styling.CustomPropertyClasses.TryGetValue(element, out var previous);
             if (previous == null && tokens == null)
             {
                 return;
@@ -3512,11 +3512,11 @@ namespace Velvet
             }
             if (tokens == null)
             {
-                _ctx.CustomPropertyClasses.Remove(element);
+                _ctx.Host.Styling.CustomPropertyClasses.Remove(element);
             }
             else
             {
-                _ctx.CustomPropertyClasses[element] = tokens;
+                _ctx.Host.Styling.CustomPropertyClasses[element] = tokens;
             }
             // Recorded before a reader leaves, since what it hands its layer back to is this render's literals.
             StyleCustomProperties.RecordClasses(element, classNames ?? Array.Empty<string>());
@@ -3608,46 +3608,46 @@ namespace Velvet
 
         private static void ReleaseHasClassVariants(ReconcilerContext ctx, VisualElement element)
         {
-            if (!ctx.HasClassVariants.TryGetValue(element, out var rules)) return;
+            if (!ctx.Host.Styling.HasClassVariants.TryGetValue(element, out var rules)) return;
             foreach (var rule in rules)
             {
                 StyleVariantPayload.Apply(element, rule.Payloads, false, StyleLayerPriority.Has, ctx,
                     declarations: rule.Declarations);
             }
-            ctx.HasClassVariants.Remove(element);
+            ctx.Host.Styling.HasClassVariants.Remove(element);
         }
 
         private static void ReleaseAttributeVariants(ReconcilerContext ctx, VisualElement element)
         {
-            if (!ctx.AttributeVariants.TryGetValue(element, out var rules)) return;
+            if (!ctx.Host.Styling.AttributeVariants.TryGetValue(element, out var rules)) return;
             foreach (var rule in rules)
             {
                 StyleVariantPayload.Apply(element, rule.Payloads, false, StyleLayerPriority.AttributeOf(rule.Ns), ctx,
                     declarations: rule.Declarations);
             }
-            ctx.AttributeVariants.Remove(element);
+            ctx.Host.Styling.AttributeVariants.Remove(element);
         }
 
         private static void ReleaseSupportsVariants(ReconcilerContext ctx, VisualElement element)
         {
-            if (!ctx.SupportsVariants.TryGetValue(element, out var rules)) return;
+            if (!ctx.Host.Styling.SupportsVariants.TryGetValue(element, out var rules)) return;
             foreach (var rule in rules)
             {
                 StyleVariantPayload.Apply(element, rule.Payloads, false, StyleLayerPriority.Supports, ctx,
                     declarations: rule.Declarations);
             }
-            ctx.SupportsVariants.Remove(element);
+            ctx.Host.Styling.SupportsVariants.Remove(element);
         }
 
         private static void ReleaseStructuralVariants(ReconcilerContext ctx, VisualElement element)
         {
-            if (!ctx.StructuralVariants.TryGetValue(element, out var rules)) return;
+            if (!ctx.Host.Styling.StructuralVariants.TryGetValue(element, out var rules)) return;
             foreach (var rule in rules)
             {
                 StyleVariantPayload.Apply(element, rule.Payloads, false, rule.Priority, ctx,
                     declarations: rule.Declarations);
             }
-            ctx.StructuralVariants.Remove(element);
+            ctx.Host.Styling.StructuralVariants.Remove(element);
         }
 
         // Registers (or clears) the element's has-[.class]: rules in the context side-table, re-deriving them
@@ -3686,7 +3686,7 @@ namespace Velvet
             {
                 return;
             }
-            _ctx.HasClassVariants[element] = rules;
+            _ctx.Host.Styling.HasClassVariants[element] = rules;
             s_hasContexts.Add(_ctx);
 
             // Evaluate now when children are already placed — the normal create / patch paths reconcile
@@ -3775,11 +3775,11 @@ namespace Velvet
         // separately by the settled-flush sweep (RefreshHasVariants).
         internal void ApplyHasClassVariants(VisualElement element)
         {
-            if (element == null || _ctx.HasClassVariants.Count == 0)
+            if (element == null || _ctx.Host.Styling.HasClassVariants.Count == 0)
             {
                 return;
             }
-            if (_ctx.HasClassVariants.TryGetValue(element, out var rules))
+            if (_ctx.Host.Styling.HasClassVariants.TryGetValue(element, out var rules))
             {
                 EvaluateHasClass(_ctx, element, rules);
             }
@@ -3794,11 +3794,11 @@ namespace Velvet
         // has- manipulator exists anywhere.
         internal void ApplyHasVariantManipulators(VisualElement element)
         {
-            if (element == null || _ctx.HasVariantManipulators.Count == 0)
+            if (element == null || _ctx.Host.Styling.HasVariantManipulators.Count == 0)
             {
                 return;
             }
-            if (_ctx.HasVariantManipulators.TryGetValue(element, out var manipulator))
+            if (_ctx.Host.Styling.HasVariantManipulators.TryGetValue(element, out var manipulator))
             {
                 manipulator.Rescan();
             }
@@ -3839,11 +3839,11 @@ namespace Velvet
                 for (var i = 0; i < s_hasContexts.Count; i++)
                 {
                     if (!s_hasContexts.TryGet(i, out var holder)) continue;
-                    foreach (var kv in holder.HasClassVariants)
+                    foreach (var kv in holder.Host.Styling.HasClassVariants)
                     {
                         EvaluateHasClass(holder, kv.Key, kv.Value);
                     }
-                    foreach (var kv in holder.HasVariantManipulators)
+                    foreach (var kv in holder.Host.Styling.HasVariantManipulators)
                     {
                         kv.Value.Rescan();
                     }
@@ -3892,7 +3892,7 @@ namespace Velvet
         // pass is making is not finished.
         internal static void RefreshHasClassVariantsOn(ReconcilerContext ctx, IPanel panel)
         {
-            foreach (var kv in ctx.HasClassVariants)
+            foreach (var kv in ctx.Host.Styling.HasClassVariants)
             {
                 if (!ReferenceEquals(kv.Key.panel, panel)) continue;
                 foreach (var rule in kv.Value)
@@ -3925,7 +3925,7 @@ namespace Velvet
             {
                 for (var i = 0; i < s_hasContexts.Count; i++)
                 {
-                    if (!s_hasContexts.TryGet(i, out var holder) || !holder.HasClassVariants.TryGetValue(e, out var rules))
+                    if (!s_hasContexts.TryGet(i, out var holder) || !holder.Host.Styling.HasClassVariants.TryGetValue(e, out var rules))
                     {
                         continue;
                     }
@@ -3995,11 +3995,11 @@ namespace Velvet
             for (var i = 0; i < s_hasContexts.Count; i++)
             {
                 if (!s_hasContexts.TryGet(i, out var ctx)) continue;
-                if (ctx.HasClassVariants.TryGetValue(element, out var rules))
+                if (ctx.Host.Styling.HasClassVariants.TryGetValue(element, out var rules))
                 {
                     EvaluateHasClass(ctx, element, rules);
                 }
-                if (ctx.HasVariantManipulators.TryGetValue(element, out var manipulator))
+                if (ctx.Host.Styling.HasVariantManipulators.TryGetValue(element, out var manipulator))
                 {
                     manipulator.Rescan();
                 }
@@ -4054,8 +4054,8 @@ namespace Velvet
             {
                 return;
             }
-            _ctx.AttributeVariants[element] = rules;
-            _ctx.DataAttributes.TryGetValue(element, out var store);
+            _ctx.Host.Styling.AttributeVariants[element] = rules;
+            _ctx.Host.Styling.DataAttributes.TryGetValue(element, out var store);
             EvaluateAttributes(_ctx, element, store, rules);
         }
 
@@ -4069,20 +4069,20 @@ namespace Velvet
             // Only an element with attribute-variant rules needs a store: the store exists solely to be
             // matched against those rules. An element that carries Data/Aria props but no data-/aria- variant
             // has nothing to evaluate, so skip building a store for it (and drop any stale one).
-            if (!_ctx.AttributeVariants.TryGetValue(element, out var rules))
+            if (!_ctx.Host.Styling.AttributeVariants.TryGetValue(element, out var rules))
             {
-                _ctx.DataAttributes.Remove(element);
+                _ctx.Host.Styling.DataAttributes.Remove(element);
                 return;
             }
 
             var store = BuildAttributeStore(props);
             if (store == null)
             {
-                _ctx.DataAttributes.Remove(element);
+                _ctx.Host.Styling.DataAttributes.Remove(element);
             }
             else
             {
-                _ctx.DataAttributes[element] = store;
+                _ctx.Host.Styling.DataAttributes[element] = store;
             }
             EvaluateAttributes(_ctx, element, store, rules);
         }
@@ -4174,7 +4174,7 @@ namespace Velvet
             {
                 return;
             }
-            _ctx.SupportsVariants[element] = rules;
+            _ctx.Host.Styling.SupportsVariants[element] = rules;
 
             // Always-applied: the property is, by construction, one the author is using on a fixed engine.
             foreach (var rule in rules)
@@ -4222,7 +4222,7 @@ namespace Velvet
             {
                 return;
             }
-            _ctx.StructuralVariants[element] = rules;
+            _ctx.Host.Styling.StructuralVariants[element] = rules;
 
             // Evaluate immediately if already placed (a patch / child-only re-render). Resolve the OUTER slot
             // element (the wrapper, when this element is shadow-/clip-wrapped) so the position is the real
@@ -4281,7 +4281,7 @@ namespace Velvet
             // every anchor again. An unplaced anchor is matched over its own rows.
             if (container.userData is ItemMountPlace place && ChildListWrites.ParentOf(container) is { } list)
             {
-                if (_ctx.StructuralVariants.Count == 0 || ApplyStructuralVariantsInPlace(container, place))
+                if (_ctx.Host.Styling.StructuralVariants.Count == 0 || ApplyStructuralVariantsInPlace(container, place))
                 {
                     return;
                 }
@@ -4330,7 +4330,7 @@ namespace Velvet
         private static void ApplyStructuralVariantsOf(ReconcilerContext ctx, VisualElement container,
             List<HostInstance> slotOccupants, List<HostInstance> expanded)
         {
-            if (ctx.StructuralVariants.Count == 0)
+            if (ctx.Host.Styling.StructuralVariants.Count == 0)
             {
                 return;
             }
@@ -4365,7 +4365,7 @@ namespace Velvet
                 // shadow / clip-path WRAPPER either way).
                 var inner = WrapperInfrastructure.InnerOf(ctx,
                     ctx.ZLayerPlaceholders.TryGetValue(slotOccupant, out var real) ? real : slotOccupant);
-                if (ctx.StructuralVariants.TryGetValue(inner, out var rules))
+                if (ctx.Host.Styling.StructuralVariants.TryGetValue(inner, out var rules))
                 {
                     (ruled ??= new()).Add((inner, offset + slot, rules));
                 }
@@ -4471,10 +4471,10 @@ namespace Velvet
         // realises the payload. TypographyHasNoStylesheetRuleTests fails if a sheet ever declares one.
         internal void ApplyFontLayer(VisualElement element, string[] oldClassNames, string[] newClassNames)
             => StyleFontResolver.ApplyOnClassChange(element, oldClassNames,
-                ResolveGateClasses(element, newClassNames), _ctx.FontScope);
+                ResolveGateClasses(element, newClassNames), _ctx.Host.Styling.FontScope);
 
         internal void ApplyFontLayerOnCreate(VisualElement element, string[] classNames)
-            => StyleFontResolver.ApplyIfPresent(element, ResolveGateClasses(element, classNames), _ctx.FontScope);
+            => StyleFontResolver.ApplyIfPresent(element, ResolveGateClasses(element, classNames), _ctx.Host.Styling.FontScope);
 
         internal void ApplyTextEffectsOnCreate(VisualElement element, string[] classNames)
             => StyleTextEffectResolver.ApplyOnCreate(_ctx, element, ResolveGateClasses(element, classNames));
@@ -4496,7 +4496,7 @@ namespace Velvet
             // container is recorded as it is created or patched (RecordVariantGateSource), so its payload paints
             // from the first frame. A TextNode's element applies no class of its own at any render, so an empty
             // array is its reconciled one rather than a stand-in, and the passes below read it as recorded.
-            var isTextNode = _ctx.TextNodeElements.ContainsKey(element);
+            var isTextNode = _ctx.Host.Styling.TextNodeElements.ContainsKey(element);
             var reconciled = state?.Reconciled ?? (isTextNode ? System.Array.Empty<string>() : null);
             var previous = state?.Resolved;
             var resolved = reconciled == null ? LiveClasses(element)
@@ -4518,9 +4518,9 @@ namespace Velvet
             // predecessor than a patch would.
             if (reconciled != null)
             {
-                StyleFontResolver.ApplyOnClassChange(element, previous ?? resolved, resolved, _ctx.FontScope);
+                StyleFontResolver.ApplyOnClassChange(element, previous ?? resolved, resolved, _ctx.Host.Styling.FontScope);
                 // No pass boundary follows a variant toggle, so the inheritors it queued are settled here.
-                _ctx.FontScope.Drain(_ctx.BatchScheduler.Anchor);
+                _ctx.Host.Styling.FontScope.Drain(_ctx.BatchScheduler.Anchor);
             }
             // As ApplyPointerEventsOfList.
             if (_ctx.VirtualListControllers.ContainsKey(element))
@@ -4618,14 +4618,14 @@ namespace Velvet
             {
                 return;
             }
-            if (_ctx.FlexMinSizeManipulators.TryGetValue(element, out var existing))
+            if (_ctx.Host.Styling.FlexMinSizeManipulators.TryGetValue(element, out var existing))
             {
                 existing.Refresh(classNames);
                 return;
             }
             var manipulator = new StyleFlexMinSizeManipulator(_ctx, classNames);
             element.AddManipulator(manipulator);
-            _ctx.FlexMinSizeManipulators[element] = manipulator;
+            _ctx.Host.Styling.FlexMinSizeManipulators[element] = manipulator;
         }
 
         // The class source every gate-driven pass reads: the reconciled array, followed by each gate token a
@@ -4985,7 +4985,7 @@ namespace Velvet
             var mode = StylePointerEventsClass.HasPointerEventsClass(classNames)
                 ? StylePointerEventsClass.Read(classNames)
                 : PointerEventsMode.Inherit;
-            var scopes = _ctx.PointerEventsScopes;
+            var scopes = _ctx.Host.Styling.PointerEventsScopes;
             if (scopes.TryGetValue(element, out var existing))
             {
                 if (existing.Mode == mode)

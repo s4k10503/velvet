@@ -89,7 +89,7 @@ namespace Velvet
                 Toggle(lit, false, priority);
                 Toggle(next, true, priority);
             }
-            else if (!StyleThemeClass.SameAcross(lit, next, before, _ctx!.ThemeScope!))
+            else if (!StyleThemeClass.SameAcross(lit, next, before, _ctx!.Host.Styling.ThemeScope!))
             {
                 StyleThemeTokens.Swap(before, _ctx, target, on => Toggle(on ? next : lit, on, priority));
             }

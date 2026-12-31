@@ -943,7 +943,7 @@ namespace Velvet.Tests
             EditorPanelTestHelpers.DriveSchedulerOnce(leaf.panel);
 
             // Assert
-            Assert.That(context.CustomPropertyClasses.ContainsKey(leaf), Is.False);
+            Assert.That(context.Host.Styling.CustomPropertyClasses.ContainsKey(leaf), Is.False);
         }
 
         // GREEN_ON_BASE(refactor): the base stops this poll at the disposal too.
@@ -976,7 +976,7 @@ namespace Velvet.Tests
             var probe = new PanelPollProbe(host.Panel);
             // As far apart as the poll's own interval, so each pass is one it could run at.
             probe.Tick(passes: 3, everyMs: 100);
-            var poll = mounted.Root.Reconciler.Context.ThemeScope.Poll;
+            var poll = mounted.Root.Reconciler.Context.Host.Styling.ThemeScope.Poll;
             var before = PanelPollProbe.LastRunOf(poll);
 
             // Act

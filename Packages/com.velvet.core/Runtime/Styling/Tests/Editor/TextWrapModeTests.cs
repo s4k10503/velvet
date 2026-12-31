@@ -167,7 +167,7 @@ namespace Velvet.Tests
             MountAndFindLabel(scope, V.Label(className: cls, text: "hello"));
 
             // Assert
-            Assert.That(scope.Reconciler.Context.TextBalanceManipulators.Count, Is.EqualTo(1));
+            Assert.That(scope.Reconciler.Context.Host.Styling.TextBalanceManipulators.Count, Is.EqualTo(1));
         }
 
         [TestCase("text-balance text-pretty", "Pretty")]
@@ -218,7 +218,7 @@ namespace Velvet.Tests
         // Which line breaking the label's manipulator runs, or "none" without one.
         private static string NarrowingOf(ReconcilerScope scope, VisualElement element)
         {
-            if (!scope.Reconciler.Context.TextBalanceManipulators.TryGetValue(element, out var manipulator))
+            if (!scope.Reconciler.Context.Host.Styling.TextBalanceManipulators.TryGetValue(element, out var manipulator))
             {
                 return "none";
             }
@@ -349,7 +349,7 @@ namespace Velvet.Tests
                 V.Div(className: "[&>*]:whitespace-normal", V.Label(className: "text-balance", text: "hello")));
 
             // Assert
-            Assert.That((label.ClassListContains("text-balance"), scope.Reconciler.Context.TextBalanceManipulators.Count),
+            Assert.That((label.ClassListContains("text-balance"), scope.Reconciler.Context.Host.Styling.TextBalanceManipulators.Count),
                 Is.EqualTo((true, 1)));
         }
     }

@@ -456,16 +456,16 @@ namespace Velvet
             }
             _ctx.ComponentRegistry.Remove(instance);
             RelationalSourceSet.DropDeparted(_ctx, element);
-            DetachManipulator(element, _ctx.GestureManipulators);
-            DetachManipulator(element, _ctx.VariantManipulators);
-            DetachManipulator(element, _ctx.ConditionalVariantManipulators);
-            DetachManipulator(element, _ctx.ContainerVariantManipulators);
-            DetachManipulator(element, _ctx.RelationalVariantManipulators);
+            DetachManipulator(element, _ctx.Host.Styling.GestureManipulators);
+            DetachManipulator(element, _ctx.Host.Styling.VariantManipulators);
+            DetachManipulator(element, _ctx.Host.Styling.ConditionalVariantManipulators);
+            DetachManipulator(element, _ctx.Host.Styling.ContainerVariantManipulators);
+            DetachManipulator(element, _ctx.Host.Styling.RelationalVariantManipulators);
             // has-[:checked]: / has-[:focus]: own an event manipulator (descendant-event-driven); detach it.
-            DetachManipulator(element, _ctx.HasVariantManipulators);
+            DetachManipulator(element, _ctx.Host.Styling.HasVariantManipulators);
             // Must run before ClearElementSideTables: that drops the claim, after which the [&>*]: container
             // that applied the payloads can no longer release them from this element.
-            if (_ctx.ChildVariantOwners.TryGetValue(element, out var variantOwner))
+            if (_ctx.Host.Styling.ChildVariantOwners.TryGetValue(element, out var variantOwner))
             {
                 ((StyleChildVariantManipulator)variantOwner).ReleasePayloads(element);
             }
@@ -484,16 +484,16 @@ namespace Velvet
             // stacked dark:'s process-wide VelvetTheme.DarkModeChanged), which would otherwise outlive unmount.
             _ctx.DetachStackedVariants(element);
             DetachManipulator(element, _ctx.GapManipulators);
-            DetachManipulator(element, _ctx.CompositeFlowManipulators);
+            DetachManipulator(element, _ctx.Host.Styling.CompositeFlowManipulators);
             DetachManipulator(element, _ctx.DivideManipulators);
             DetachManipulator(element, _ctx.GridManipulators);
-            DetachManipulator(element, _ctx.TextBalanceManipulators);
-            DetachManipulator(element, _ctx.FlexMinSizeManipulators);
+            DetachManipulator(element, _ctx.Host.Styling.TextBalanceManipulators);
+            DetachManipulator(element, _ctx.Host.Styling.FlexMinSizeManipulators);
             DetachManipulator(element, _ctx.ChildVariantManipulators);
-            if (_ctx.PointerEventsScopes.TryGetValue(element, out var pointerEvents))
+            if (_ctx.Host.Styling.PointerEventsScopes.TryGetValue(element, out var pointerEvents))
             {
                 pointerEvents.Release();
-                _ctx.PointerEventsScopes.Remove(element);
+                _ctx.Host.Styling.PointerEventsScopes.Remove(element);
             }
             // Before the pool return, which resets a control's own picking mode and not its internals'.
             PointerEventsScope.ReleaseTorn(element);
@@ -571,17 +571,17 @@ namespace Velvet
                 DivideDashPainter.Detach(element, divideDashBinding);
                 _ctx.DivideDashBindings.Remove(element);
             }
-            if (_ctx.TextOverlineBindings.TryGetValue(element, out var overlineBinding))
+            if (_ctx.Host.Styling.TextOverlineBindings.TryGetValue(element, out var overlineBinding))
             {
                 TextOverlineSilhouette.Detach(element, overlineBinding);
-                _ctx.TextOverlineBindings.Remove(element);
+                _ctx.Host.Styling.TextOverlineBindings.Remove(element);
             }
-            if (_ctx.LeadingLengthProbes.TryGetValue(element, out var leadingProbe))
+            if (_ctx.Host.Styling.LeadingLengthProbes.TryGetValue(element, out var leadingProbe))
             {
                 LeadingLengthProbe.Detach(_ctx, element, leadingProbe);
             }
             TextShownWatch.Detach(_ctx, element);
-            _ctx.FontScope.Forget(element);
+            _ctx.Host.Styling.FontScope.Forget(element);
             StyleTransitionBehavior.Unwatch(element);
             if (_ctx.GradientBackgrounds.TryGetValue(element, out var gradientBinding))
             {
