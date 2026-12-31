@@ -62,8 +62,11 @@ namespace Velvet.Tests
             Assert.That(delays is { Count: 2 } ? delays[1].value : float.NaN, Is.EqualTo(-100f));
         }
 
-        [Test]
-        public void Given_ABezierVariantEnterWithANegativeDelay_When_Started_Then_ItShowsThatFarIntoItsRun()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(0.5f, 1e-4f, TestName = "Given_ABezierVariantEnterWithANegativeDelay_When_Started_Then_ItShowsThatFarIntoItsRun")]
+        [TestCase(0.0005f, 1e-6f, TestName = "Given_ABezierEnterWithASubMillisecondNegativeDelay_When_Started_Then_ItPreservesTheOffset")]
+        public void Given_ABezierEnterWithANegativeDelay_When_Started_Then_ItShowsThatFarIntoItsRun(
+            float elapsed, float tolerance)
         {
             // Arrange
             var element = MountOnRealPanel();
@@ -71,14 +74,14 @@ namespace Velvet.Tests
             var config = new StyleTransitionConfig
             {
                 Type = TransitionType.Bezier, BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
-                DurationSec = 1f, DelaySec = -0.5f,
+                DurationSec = 1f, DelaySec = -elapsed,
             };
 
             // Act
             scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, config);
 
             // Assert
-            Assert.That(element.style.opacity.value, Is.EqualTo(0.5f).Within(1e-4f));
+            Assert.That(element.style.opacity.value, Is.EqualTo(elapsed).Within(tolerance));
         }
 
         [Test]
@@ -128,25 +131,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(completed, Is.True);
-        }
-
-        [Test]
-        public void Given_ABezierEnterWithASubMillisecondNegativeDelay_When_Started_Then_ItPreservesTheOffset()
-        {
-            // Arrange
-            var element = MountOnRealPanel();
-            var scheduler = _scheduler = new StyleAnimationScheduler();
-            var config = new StyleTransitionConfig
-            {
-                Type = TransitionType.Bezier, BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
-                DurationSec = 1f, DelaySec = -0.0005f,
-            };
-
-            // Act
-            scheduler.PlayVariantEnter(element, new[] { "opacity-0" }, new[] { "opacity-100" }, config);
-
-            // Assert
-            Assert.That(element.style.opacity.value, Is.EqualTo(0.0005f).Within(1e-6f));
         }
 
         [Test]

@@ -30,10 +30,16 @@ its subtree the scope. Four independent knobs, mirroring React Aria's props:
   scopes are live at once — in one panel, across panels, or across mounted trees — the one created
   later wins: a landing in it stands, and a landing in the older one is pulled back. A scope nested
   in another is created before the scope around it when both mount in the same render.
+  A scope whose elements a `V.Suspense` hides contains nothing while they are hidden, which leaves the focus
+  to the contained scope around it, and focus is not pulled back to a hidden member of a scope still shown.
+  A contained scope that lost its focus to a hide does not take it back at the reveal, but once shown again it
+  pulls the next landing outside it back in, Tab from nothing included, where that landing is in a panel the
+  scope's own mounted tree renders into.
 - **`restoreFocus`** — when the scope unmounts while holding focus, focus returns to the element
   that held focus when the scope mounted, React Aria's `nodeToRestore`, skipped if that element is
   gone or can no longer take focus (an unmounted one is dropped rather than chased into pool reuse).
-  Pair with `contain` for dialogs.
+  A contained scope that a `V.Suspense` hide took the focus from returns it too, when focus has not been back in
+  it and nothing holds the focus as it unmounts. Pair with `contain` for dialogs.
 - **`autoFocus`** — on mount, the scope's first focusable descendant takes focus (skipped when
   focus already sits inside). A scope mounted inside a `V.Suspense` that is hiding its children takes
   focus when the boundary reveals it. A scope that mounts after its parent takes focus when it mounts. Mount-once, like React's `autoFocus`: a reorder that moves the scope
@@ -79,6 +85,10 @@ Three focus-related element props ride `FiberElementProps` alongside the existin
 `TabIndex` (positive values sort ahead of 0 in the sequential ring; -1 is covered above),
 `DelegatesFocus` (focusing the element forwards to its first focusable child), and `FocusScope`
 (the settings record behind the scope knobs above).
+
+A pointer press focuses the nearest element that can take focus, from the one pressed upwards, and clears the
+focus when there is none. When that element declares `DelegatesFocus` and the focus is already inside it, the
+focus stays where it is, as in a shadow host with `delegatesFocus`.
 
 `Focusable`, `TabIndex` and `DelegatesFocus` are restored rather than coalesced when a later render
 stops declaring one: dropping the prop hands the element back the value it was constructed with, so a

@@ -404,34 +404,24 @@ namespace Velvet.Tests
             Assert.That((child.style.paddingLeft.value.value, child.style.paddingTop.value.value), Is.EqualTo((8f, 1f)));
         }
 
-        [Test]
-        public void Given_ASplitPaddingReaderAndALaterAxisAdded_When_Rendered_Then_TheAxisTakesItsSides()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("[--p:1px_2px] p-(--p)", "[--p:1px_2px] p-(--p) px-[8px]", 8f,
+            TestName = "Given_ASplitPaddingReaderAndALaterAxisAdded_When_Rendered_Then_TheAxisTakesItsSides")]
+        [TestCase("[--p:1px_2px] p-(--p) px-[8px]", "[--p:1px_2px] p-(--p)", 2f,
+            TestName = "Given_ASplitPaddingReaderAndALaterAxisRemoved_When_Rendered_Then_TheSidesComeBack")]
+        public void Given_ASplitPaddingReader_When_ALaterAxisComesOrGoes_Then_ItsSidesFollow(
+            string firstClasses, string nextClasses, float left)
         {
             // Arrange
-            MountSwitchable("[--p:1px_2px] p-(--p)", "");
+            MountSwitchable(firstClasses, "");
             var outer = _window.rootVisualElement.Q<VisualElement>("outer");
 
             // Act
-            s_setOuter.Invoke("[--p:1px_2px] p-(--p) px-[8px]");
+            s_setOuter.Invoke(nextClasses);
             _mounted.Root.Reconciler.Context.BatchScheduler.DrainImmediateForTest();
 
             // Assert
-            Assert.That((outer.style.paddingLeft.value.value, outer.style.paddingTop.value.value), Is.EqualTo((8f, 1f)));
-        }
-
-        [Test]
-        public void Given_ASplitPaddingReaderAndALaterAxisRemoved_When_Rendered_Then_TheSidesComeBack()
-        {
-            // Arrange
-            MountSwitchable("[--p:1px_2px] p-(--p) px-[8px]", "");
-            var outer = _window.rootVisualElement.Q<VisualElement>("outer");
-
-            // Act
-            s_setOuter.Invoke("[--p:1px_2px] p-(--p)");
-            _mounted.Root.Reconciler.Context.BatchScheduler.DrainImmediateForTest();
-
-            // Assert
-            Assert.That((outer.style.paddingLeft.value.value, outer.style.paddingTop.value.value), Is.EqualTo((2f, 1f)));
+            Assert.That((outer.style.paddingLeft.value.value, outer.style.paddingTop.value.value), Is.EqualTo((left, 1f)));
         }
 
         [Test]

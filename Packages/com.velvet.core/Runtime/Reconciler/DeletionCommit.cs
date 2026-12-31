@@ -31,6 +31,7 @@ namespace Velvet
         private readonly List<VisualElement> _rootsInOrder = new();
         private readonly List<VisualElement> _metPortals = new();
         private readonly Dictionary<VisualElement, (int First, int End)> _metUnder = new();
+        private readonly List<VisualElement> _portalRowsRead = new();
         // The rows of each Portal DetachPortals detached, from its first to its last, with the component whose output held the removed row the Portal sat in.
         private readonly Dictionary<VisualElement, (List<VisualElement> Rows, ComponentFiber? Owner)>
             _portalRows = new();
@@ -496,10 +497,9 @@ namespace Velvet
                     {
                         var placeholder = _metPortals[read];
                         Ctx.ComponentRegistry.CollectInlineFibersOwnedByPortal(placeholder, ref owned);
-                        foreach (var row in ChildListWrites.RowsOf(Ctx.PortalState.GetValueOrDefault(placeholder).Container))
-                        {
-                            AddRowAsRoot(row);
-                        }
+                        _portalRowsRead.Clear();
+                        ChildListWrites.RowsOf(Ctx.PortalState.GetValueOrDefault(placeholder).Container, _portalRowsRead);
+                        foreach (var row in _portalRowsRead) AddRowAsRoot(row);
                     }
                 }
             }
@@ -641,6 +641,7 @@ namespace Velvet
             ClearAndTrim(_rootsInOrder);
             ClearAndTrim(_metPortals);
             ClearAndTrim(_metUnder);
+            ClearAndTrim(_portalRowsRead);
             ClearAndTrim(_portalRows);
             ClearAndTrim(_rowOwners);
             ClearAndTrim(_orphans);

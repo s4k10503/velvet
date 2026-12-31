@@ -77,6 +77,8 @@ namespace Velvet.Tests
             Assert.That(LogicalChildSlots.ToPhysical(container, 1), Is.EqualTo(2));
         }
 
+        // GREEN_ON_BASE(refactor): only the class the conversion is called on changed.
+        // Counting the invisible child as a slot reddens it.
         [Test]
         public void Given_AnInvisibleChildBetweenTwoRendered_When_ConvertingItsPhysicalIndex_Then_ItReportsTheSlotItPrecedes()
         {
@@ -84,7 +86,7 @@ namespace Velvet.Tests
             var container = Container(Rendered("a"), Invisible(), Rendered("b"));
 
             // Assert — one rendered child precedes it, so it sits in front of slot 1.
-            Assert.That(LogicalChildSlots.ToLogical(container, 1), Is.EqualTo(1));
+            Assert.That(ChildListWrites.ToLogical(container, 1), Is.EqualTo(1));
         }
 
         [Test]
@@ -214,9 +216,8 @@ namespace Velvet.Tests
         [Test]
         public void Given_AMidListInvisibleChild_When_AChildIsAppendedOnTheGeneralPath_Then_ItLandsLast()
         {
-            // The general path has no fast paths at all — FinalizeGeneralCommit always ends in
-            // ComputeAnchorsAndReorder — so a plain append reaches the same anchor there. A single null child
-            // is enough to take that path, since RequiresInlineExpansion includes null.
+            // The general path has no fast paths at all, so a plain append reaches the same anchor there. A single
+            // null child is enough to take that path, since RequiresInlineExpansion includes null.
             using var scope = new ReconcilerScope();
             var before = new VNode?[] { null, V.Div(name: "a", key: "a"), V.Div(name: "b", key: "b") };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), before);

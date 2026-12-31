@@ -528,6 +528,8 @@ namespace Velvet
             return DelayChildrenSec + StaggerSec * effective;
         }
 
+        internal bool StaggersChildren => DelayChildrenSec != 0f || StaggerSec != 0f;
+
         /// <summary>
         /// Exit / enter sequencing. Defaults to <see cref="AnimatePresenceMode.Sync"/> (exit and enter overlap).
         /// <see cref="AnimatePresenceMode.Wait"/> renders only the exiting children until in-flight exits finish.

@@ -36,6 +36,8 @@ namespace Velvet
         // capture takes none.
         private readonly bool _takesTops;
 
+        internal bool IsList => _takesTops;
+
         private static readonly List<KeyValuePair<object, object>> s_pushed = new();
 
         internal DetachedHost(ComponentFiber? owner, bool takesTops)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.Editor;
@@ -30,6 +31,7 @@ namespace Velvet.Tests
         private static StyleTransitionConfig s_transition;
         private static Dictionary<string, MotionVariant> s_poses;
         private static string s_className;
+        private static MotionVariant s_parentThird;
         private static StateUpdater<bool> s_setShown;
         private static StateUpdater<string> s_setLabel;
 
@@ -45,6 +47,7 @@ namespace Velvet.Tests
             s_transition = s_linearSecond;
             s_poses = null;
             s_className = null;
+            s_parentThird = "";
         }
 
         public override void TearDown()
@@ -122,7 +125,7 @@ namespace Velvet.Tests
             };
             var parent = new Dictionary<string, MotionVariant>
             {
-                ["hidden"] = "", ["visible"] = "", ["third"] = "", ["fourth"] = "",
+                ["hidden"] = "", ["visible"] = "", ["third"] = s_parentThird, ["fourth"] = "",
             };
             return V.Motion(variants: parent, initial: initial, animate: label, transition: orchestration,
                 enterOnMount: initial != null,
@@ -388,15 +391,16 @@ namespace Velvet.Tests
             Assert.That(_mounted.Root.Reconciler.Context.BackdropBindings[element].Layer.Shown()[0].A, Is.EqualTo(1f));
         }
 
-        // GREEN_ON_BASE(characterization): the base changes the class then too. Drop the LandAtStart call
-        // from the two delayed starts and this reddens: the class never lands.
+        // GREEN_ON_BASE(characterization): the base shows the child at the slot too, by taking the whole resting pose off,
+        // the exit naming its visibility or not. Drop the LandAtStart call from the two delayed starts and this reddens: the
+        // class never lands.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
         public void Given_AChildAtRest_When_AStaggeredDrivenExitsSlotPasses_Then_ItsUnanimatedClassesHaveChanged(
             TransitionType type)
         {
             // Arrange
-            s_poses = Poses("opacity-0", "opacity-100", "opacity-0 invisible", Exit(type));
+            s_poses = Poses("opacity-0", "opacity-100 invisible", "opacity-0 visible", Exit(type));
             Mount(Toggler);
             ForcePanelUpdate(Panel);
             Frame(2000);
@@ -408,7 +412,7 @@ namespace Velvet.Tests
             PassSlot(100);
 
             // Assert
-            Assert.That(element.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
+            Assert.That(element.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
         }
 
         // Of the exit's blur the element's filter list shows, 0 with none.
@@ -743,6 +747,7 @@ namespace Velvet.Tests
                 ["hidden"] = "opacity-0 invisible", ["visible"] = "opacity-100",
                 ["third"] = new MotionVariant("opacity-50", StyleTransitionConfig.None),
             };
+            s_parentThird = new MotionVariant("", StyleTransitionConfig.None);
             Mount(Labelled);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
@@ -876,20 +881,21 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base has no swap for the layer to take as one change. Drop the SettledToNone
-        // call from BackdropFilterLayer.EndSwap and this reddens: the layer stays beside the exiting child.
+        // call from BackdropFilterLayer.EndSwap and this reddens: the layer stays beside the child.
         [TestCase(TransitionType.Spring)]
         [TestCase(TransitionType.Bezier)]
-        public void Given_AnEnterMovingABackdropPartWay_When_ADrivenExitWithoutOneStarts_Then_TheLayerIsGone(
+        public void Given_AnEnterMovingABackdropPartWay_When_ADrivenLabelChangeWithoutOneStarts_Then_TheLayerIsGone(
             TransitionType type)
         {
             // Arrange
-            s_poses = Poses("opacity-0 backdrop-brightness-100", "opacity-100 backdrop-brightness-0", "opacity-0", Exit(type));
+            s_poses = Poses("opacity-0 backdrop-brightness-100", "opacity-100 backdrop-brightness-0", "");
+            s_poses["third"] = new MotionVariant("opacity-0", Exit(type));
             Mount(Toggler);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
             PassSlot(500);
             var element = Second;
-            Remove();
+            SetLabel("third");
 
             // Act
             PassSlot(100);
@@ -1164,13 +1170,16 @@ namespace Velvet.Tests
                 Is.EqualTo(PartWay(reached) + 0.308f).Within(0.02f));
         }
 
+        // GREEN_ON_BASE(characterization): the base holds it too. Have StyleTransitionHold.Moved.Between read no class
+        // under the two poses and this reddens: a scale of one counts as none, so the change moves nothing.
         [Test]
-        public void Given_AnApplicationsClassOnTheChild_When_AnExitUncoversTheValueItWrites_Then_ThatValueIsHeld()
+        public void Given_AnApplicationsClassOnTheChild_When_ALabelChangeUncoversTheValueItWrites_Then_ThatValueIsHeld()
         {
             // Arrange
             AttachSheet(".app-small { scale: 0.25 0.25; }");
             s_className = "app-small";
-            s_poses = Poses("opacity-0 scale-50", "opacity-100 scale-100", "opacity-0", Exit(TransitionType.Tween));
+            s_poses = Poses("opacity-0 scale-50", "opacity-100 scale-100", "");
+            s_poses["third"] = new MotionVariant("opacity-0", Exit(TransitionType.Tween, delaySec: 0.5f));
             Mount(Toggler);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
@@ -1179,7 +1188,7 @@ namespace Velvet.Tests
             var reached = (element.resolvedStyle.scale.value.x - 0.5f) / 0.5f;
 
             // Act
-            Remove();
+            SetLabel("third");
             Frame(300);
 
             // Assert — NaN where the enter was not part way.
@@ -1900,16 +1909,16 @@ namespace Velvet.Tests
         // FinishesOnLanding's Finish call and this reddens.
         [Test]
         public void Given_ADrivenEnterWithNothingToAnimate_When_ItsDelayPasses_Then_ItsClassHasChanged(
-            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] bool over)
+            [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
         {
             // Arrange
-            MountHiding(type, over);
+            MountHiding(type, over: true);
 
             // Act
             PassSlot(100);
 
             // Assert
-            Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(over ? Visibility.Visible : Visibility.Hidden));
+            Assert.That(Second.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
         }
 
         // The second child, on an exit to gone that replaces the enter it waits for 100 ms in.
@@ -2117,10 +2126,14 @@ namespace Velvet.Tests
 
         // The child under a play that waits half a second, from a pose naming one class to one naming the other.
         private VisualElement Waiting(Play play, TransitionType type, string from, string to)
+            => Waiting(play, Driven(type), from, to, Exit(type));
+
+        private VisualElement Waiting(Play play, StyleTransitionConfig transition, string from, string to,
+            StyleTransitionConfig exit = null)
         {
-            s_transition = Driven(type);
+            s_transition = transition;
             (from, to) = ("opacity-0 " + from, "opacity-100 " + to);
-            s_poses = play == Play.Exit ? Poses(from, from, to, Exit(type)) : Poses(from, to, "");
+            s_poses = play == Play.Exit ? Poses(from, from, to, exit ?? transition) : Poses(from, to, "");
             Mount(play == Play.LabelChange ? Labelled : Toggler);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
@@ -2150,8 +2163,10 @@ namespace Velvet.Tests
             Assert.That(element.resolvedStyle.position, Is.EqualTo(Position.Absolute));
         }
 
+        // GREEN_ON_BASE(characterization): the base takes it off too. Have SetAtOnce take nothing off and this reddens.
         [Test]
-        public void Given_APoseWithoutTheKeywordOfTheLast_When_ThePlayToItWaits_Then_TheKeywordIsGone([Values] Play play,
+        public void Given_APoseWithoutTheKeywordOfTheLast_When_ThePlayToItWaits_Then_TheKeywordIsGone(
+            [Values(Play.Enter, Play.LabelChange)] Play play,
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
         {
             // Act
@@ -2190,8 +2205,11 @@ namespace Velvet.Tests
 
         // b, which waits half a second for another's play, and then as long again for its own delay, ms after they mount.
         private VisualElement Behind(TransitionWhen when, Runs runs, float repeat, params long[] frames)
+            => Behind("absolute", when, runs, repeat, frames);
+
+        private VisualElement Behind(string visible, TransitionWhen when, Runs runs, float repeat, params long[] frames)
         {
-            (s_poses, s_other) = (Poses("opacity-0", "opacity-100 absolute", ""), new StyleTransitionConfig
+            (s_poses, s_other) = (Poses("opacity-0", "opacity-100 " + visible, ""), new StyleTransitionConfig
             {
                 DurationSec = 0.5f, Easing = EasingMode.Linear, When = when, Repeat = repeat,
             });
@@ -2504,6 +2522,689 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Second.resolvedStyle.transformOrigin.x, Is.EqualTo(100f).Within(0.01f));
+        }
+
+        public enum Theme { Comes, Goes }
+
+        // border-2 is a width until a sheet declares the colour 2.
+        private static string Border(VisualElement element)
+            => element.resolvedStyle.borderLeftWidth + (Redness(element) > 0.9f ? " red" : Redness(element) < 0.1f ? " plain" : " between");
+
+        private static float Redness(VisualElement element)
+            => element.resolvedStyle.borderLeftColor.r - element.resolvedStyle.borderLeftColor.g;
+
+        private static string BorderUnder(Theme change) => change == Theme.Comes ? "0 red" : "2 plain";
+
+        // The child under a play from one pose to another whose theme changes ms into it, half a second of which is its delay.
+        private VisualElement Rethemed(Play play, TransitionType type, Theme change, string from, string to, long ms)
+            => Rethemed(change, () => Waiting(play, Exit(type), from, to), ms);
+
+        private VisualElement Rethemed(Theme change, Func<VisualElement> waiting, long ms, string token = "2",
+            string rules = "")
+        {
+            AttachSheet(":root { --color-" + token + ": #ff0000; }" + rules);
+            if (change == Theme.Comes) Panel.visualTree.styleSheets.Remove(_applicationSheet);
+            var element = waiting();
+            if (ms > 100) Frame(ms - 100);
+            if (change == Theme.Comes) Panel.visualTree.styleSheets.Add(_applicationSheet);
+            else Panel.visualTree.styleSheets.Remove(_applicationSheet);
+            ForcePanelUpdate(Panel);
+            Frame(110);
+            Frame(FrameMs);
+            return element;
+        }
+
+        [Test]
+        public void Given_APoseWithAThemedClass_When_TheThemeChangesWhileAPlayFromItWaits_Then_TheChildShowsTheNewMeaning(
+            [Values] Play play, [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values] Theme change)
+        {
+            // Act
+            var element = Rethemed(play, type, change, "border-2", "", 100);
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo(BorderUnder(change)));
+        }
+
+        [Test]
+        public void Given_APresetWithAThemedClass_When_TheThemeChangesWhileItsEnterWaits_Then_TheChildShowsTheNewMeaning(
+            [Values] Theme change)
+        {
+            // Arrange
+            s_transition = new StyleTransitionConfig
+            {
+                DurationSec = 1f, Easing = EasingMode.Linear, EnterFromClass = "opacity-0 border-2", EnterToClass = "opacity-100",
+            };
+
+            // Act
+            var element = Rethemed(change, () =>
+            {
+                Mount(Toggler);
+                ForcePanelUpdate(Panel);
+                Frame(100);
+                return Second;
+            }, 100);
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo(BorderUnder(change)));
+        }
+
+        [Test]
+        public void Given_AWaitingPoseWithAThemedClass_When_TheSheetTransitionsAnotherValueToo_Then_TheChildShowsTheNewMeaning(
+            [Values] Play play, [Values] Theme change)
+        {
+            // Arrange
+            s_className = "app-tinted";
+
+            // Act
+            var element = Rethemed(change, () => Waiting(play, Exit(TransitionType.Tween), "border-2", ""), 100,
+                rules: " .app-tinted { background-color: #0000ff; }");
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo(BorderUnder(change)));
+        }
+
+        public enum Interrupting { Exit, Label }
+
+        // GREEN_ON_BASE(characterization): the base leaves a waiting play as it is. Have ShowAtOnce end the transition of every
+        // longhand, those the interrupted play still has included, and the Tween rows redden: the value is let go.
+        [Test]
+        public void Given_AWaitHoldingAnInterruptedPlay_When_TheThemeChangesNoClassOfIt_Then_TheValueIsStillHeld(
+            [Values] Interrupting by, [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            var waits = new MotionVariant("opacity-0", Exit(type, delaySec: 0.5f));
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100", "", Exit(type)));
+            (s_poses["gone"], s_poses["third"]) = (waits, waits);
+
+            // Act
+            var element = Rethemed(Theme.Comes, () =>
+            {
+                Mount(Toggler);
+                ForcePanelUpdate(Panel);
+                Frame(FrameMs);
+                Frame(500);
+                var child = Second;
+                if (by == Interrupting.Exit) Remove();
+                else SetLabel("third");
+                return child;
+            }, 100);
+
+            // Assert
+            Assert.That(element.resolvedStyle.opacity, Is.EqualTo(0.5f).Within(0.1f));
+        }
+
+        // As CSS transitions a value whose rule changes: from the one shown.
+        // GREEN_ON_BASE(characterization): the base's class takes its new meaning on the element's transitions. Have ShowAtOnce
+        // go on where the play shows its to-pose and this reddens: the colour is gone at once.
+        [Test]
+        public void Given_ATweenOnItsWayToAColour_When_TheThemeTakesTheColourAway_Then_ItGoesBackOnItsTransition()
+        {
+            // Arrange
+            var element = Rethemed(Theme.Goes, () =>
+            {
+                var child = Waiting(Play.LabelChange, Exit(TransitionType.Tween), "", "bg-2");
+                PassSlot(500);
+                return child;
+            }, 100);
+            var before = element.resolvedStyle.backgroundColor.a;
+
+            // Act
+            Frame(200);
+
+            // Assert
+            Assert.That(element.resolvedStyle.backgroundColor.a, Is.GreaterThan(0.05f).And.LessThan(before));
+        }
+
+        // GREEN_ON_BASE(characterization): the base brings the element to its label's pose as the play ends. Drop the
+        // rewrite and the AddClasses of FollowTheme and this reddens: the class is never written as what it means now.
+        [Test]
+        public void Given_APoseWithAThemedClass_When_TheThemeChangesOnTheWayToIt_Then_TheChildRestsAtTheClasssNewMeaning(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] Theme change)
+        {
+            // Arrange
+            var element = Rethemed(Play.LabelChange, type, change, "", "border-2", 800);
+
+            // Act
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo(BorderUnder(change)));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the pose off as it was put on. Have TakeOff take nothing off
+        // and this reddens: the class stays with the meaning it has now.
+        [Test]
+        public void Given_APoseWithAThemedClass_When_TheThemeGoesWhileAPlayFromItWaits_Then_NeitherMeaningIsLeft(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            var element = Rethemed(Play.LabelChange, type, Theme.Goes, "border-2", "", 100);
+
+            // Act
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo("0 plain"));
+        }
+
+        // A cancelled play holds what it moved at the start, over the classes of the pose it was to.
+        // GREEN_ON_BASE(characterization): the base has the element's own classes follow. Drop the rewrite and the AddClasses of
+        // FollowTheme and this reddens: the class is never written as what it means now.
+        [Test]
+        public void Given_APlayHeldWhereItStarted_When_TheThemeChanges_Then_ItsClassTakesTheNewMeaning(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] Theme change)
+        {
+            // Act
+            var element = Rethemed(change, () =>
+            {
+                var playback = new MotionPlayback();
+                var child = Waiting(Play.LabelChange, Exit(type).WithPlayback(playback), "", "border-2");
+                Frame(600);
+                playback.CancelPlays();
+                return child;
+            }, 100);
+
+            // Assert
+            Assert.That(Border(element), Is.EqualTo(BorderUnder(change)));
+        }
+
+        // text-center is a keyword, which a play sets ahead of its delay, until a sheet declares the colour center.
+        [Test]
+        public void Given_AKeywordSetAheadOfTheDelay_When_TheThemeChanges_Then_ItIsSetWhereItStandsForOne(
+            [Values] Play play, [Values] Theme change)
+        {
+            // Act
+            var element = Rethemed(change, () => Waiting(play, Exit(TransitionType.Tween), "", "text-center"), 100, "center");
+
+            // Assert
+            Assert.That(element.resolvedStyle.unityTextAlign,
+                Is.EqualTo(change == Theme.Comes ? UnityEngine.TextAnchor.UpperLeft : UnityEngine.TextAnchor.MiddleCenter));
+        }
+
+        // GREEN_ON_BASE(characterization): the base brings no pose to a changed theme. Drop PoseShown's look at AtOnceWaits
+        // and this reddens: the alignment is set while the play waits.
+        [Test]
+        public void Given_APoseWithAColourBehindAnotherPlay_When_TheThemeMakesItAKeyword_Then_TheKeywordIsNotSet([Values] Runs runs)
+        {
+            // Act
+            var element = Rethemed(Theme.Goes,
+                () => Behind("text-center", TransitionWhen.BeforeChildren, runs, 0f, 100), 100, "center");
+
+            // Assert
+            Assert.That(element.resolvedStyle.unityTextAlign, Is.EqualTo(UnityEngine.TextAnchor.UpperLeft));
+        }
+
+        // A driver goes on to a colour it was already moving to.
+        [Test]
+        public void Given_AnExitPoseWithAThemedClass_When_TheThemeChangesOnTheWayToIt_Then_TheChildLeavesInTheNewColour(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values] Theme change, [Values(100, 800)] int ms)
+        {
+            // Arrange
+            var element = Rethemed(Play.Exit, type, change, "", "border-2", ms);
+
+            // Act
+            Frame(1350 - ms);
+
+            // Assert
+            Assert.That(Redness(element),
+                change == Theme.Comes || type != TransitionType.Tween ? Is.GreaterThan(0.3f) : Is.LessThan(0.3f));
+        }
+
+        public enum Mover { Tween, RepeatingTween, Spring, Bezier }
+
+        private static StyleTransitionConfig On(Mover mover, params StylePropertyTransition[] overrides)
+        {
+            var type = mover == Mover.RepeatingTween ? TransitionType.Tween : Enum.Parse<TransitionType>(mover.ToString());
+            return new StyleTransitionConfig
+            {
+                Type = type, DurationSec = 1f, Bounce = 0f, Easing = EasingMode.Linear, BezierX1 = 0f, BezierY1 = 0f,
+                BezierX2 = 1f, BezierY2 = 1f, Repeat = mover == Mover.RepeatingTween ? 1f : 0f,
+                PropertyOverrides = overrides.Length > 0 ? overrides : null,
+            };
+        }
+
+        // "gone" for an element out of the tree, without a box or unseen.
+        private static string Seen(VisualElement element)
+            => element.panel != null && element.resolvedStyle.display == DisplayStyle.Flex
+                && element.resolvedStyle.visibility == Visibility.Visible ? "shown" : "gone";
+
+        // Whether the child is part way in its opacity, or at the end of the play.
+        private static string Reach(VisualElement element)
+            => element.resolvedStyle.opacity is > 0.02f and < 0.98f ? " part way" : " at an end";
+
+        // The child under a play that takes it away, once its wait is over.
+        private VisualElement TakenAway(Play play, Mover mover, string by, params StylePropertyTransition[] overrides)
+        {
+            AttachSheet(".app-gone { display: none; } .app-unseen { visibility: hidden; }");
+            var transition = On(mover, overrides);
+            var element = Waiting(play, transition, "", by, transition);
+            Frame(400);
+            Frame(2 * FrameMs);
+            return element;
+        }
+
+        [Test]
+        public void Given_APoseThatTakesTheChildAway_When_ThePlayToItRuns_Then_TheChildGoesAtItsEnd([Values] Play play,
+            [Values] Mover mover, [Values("hidden", "invisible", "app-gone", "app-unseen")] string by)
+        {
+            // Arrange
+            var element = TakenAway(play, mover, by);
+
+            // Act
+            Frame(300);
+            var midway = Seen(element) + Reach(element);
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(midway + ", " + Seen(element), Is.EqualTo("shown part way, gone"));
+        }
+
+        [Test]
+        public void Given_ADurationOfItsOwnForTheBox_When_ThePlayToAPoseWithoutOneRuns_Then_TheChildGoesAtThatTime(
+            [Values] Play play, [Values(Mover.Tween, Mover.Bezier)] Mover mover)
+        {
+            // Arrange
+            var element = TakenAway(play, mover, "hidden",
+                new StylePropertyTransition("display", durationSec: 0.4f, easing: EasingMode.Linear),
+                new StylePropertyTransition("opacity", durationSec: 1f, easing: EasingMode.Linear));
+
+            // Act
+            Frame(200);
+            var before = Seen(element) + Reach(element);
+            Frame(400);
+
+            // Assert
+            Assert.That(before + ", " + Seen(element) + Reach(element), Is.EqualTo("shown part way, gone part way"));
+        }
+
+        [Test]
+        public void Given_APlayThatIsTakingTheChildAway_When_AnotherLabelWaitsItsDelay_Then_TheChildIsStillShown(
+            [Values] Mover mover, [Values("hidden", "invisible")] string by, [Values("", "hidden")] string next)
+        {
+            // Arrange
+            var element = TakenAway(Play.LabelChange, mover, by);
+            s_poses["third"] = "opacity-50 " + next;
+            Frame(300);
+
+            // Act
+            SetLabel("third");
+            Frame(200);
+
+            // Assert
+            Assert.That(Seen(element), Is.EqualTo("shown"));
+        }
+
+        [Test]
+        public void Given_APlayThatIsTakingTheChildAway_When_AnExitThatDoesSoTooInterruptsIt_Then_TheChildIsShownUntilThatEnds(
+            [Values] Mover mover, [Values("hidden", "invisible")] string by)
+        {
+            // Arrange
+            var element = TakenAway(Play.Enter, mover, by);
+            s_poses["gone"] = new MotionVariant("opacity-50 " + by, On(mover));
+            Frame(300);
+
+            // Act — past the end of the enter, within the exit.
+            Remove();
+            Frame(1000);
+            var before = Seen(element);
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(before + ", " + Seen(element), Is.EqualTo("shown, gone"));
+        }
+
+        [Test]
+        public void Given_APlayThatIsTakingTheChildAway_When_ASuspenseHidesTheChild_Then_ItIsHidden([Values] Mover mover)
+        {
+            // Arrange
+            var element = TakenAway(Play.Enter, mover, "hidden");
+            Frame(300);
+            var midway = Seen(element);
+
+            // Act
+            SuspenseHiddenElements.Hide(element);
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(midway + ", " + Seen(element), Is.EqualTo("shown, gone"));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode GappedRow()
+            => V.Div(className: "flex gap-4", children: new VNode[]
+            {
+                V.Motion(name: "b", variants: s_poses, initial: "hidden", animate: "visible", transition: s_transition),
+                V.Div(name: "after"),
+            });
+
+        [Test]
+        public void Given_AGappedRow_When_ItsFirstItemIsOnTheWayToNoBox_Then_TheGapGoesWithTheItem([Values] Mover mover)
+        {
+            // Arrange
+            (s_transition, s_poses) = (On(mover), Poses("opacity-0 w-10 h-10", "opacity-100 w-10 h-10 hidden", ""));
+            Mount(GappedRow);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(2 * FrameMs);
+            var after = _window.rootVisualElement.Q("after");
+
+            // Act
+            Frame(400);
+            var midway = after.resolvedStyle.marginLeft;
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(midway + " then " + after.resolvedStyle.marginLeft, Is.EqualTo("16 then 0"));
+        }
+
+        // A play of no duration whose opacity waits the slot the play is handed, or an entry's own delay in its place.
+        private static StyleTransitionConfig NoDuration(TransitionType type, bool byEntry)
+            => new()
+            {
+                Type = type, DurationSec = 0f,
+                PropertyOverrides = byEntry
+                    ? new[] { new StylePropertyTransition("opacity", durationSec: 0f, easing: EasingMode.Linear, delaySec: 0.7f) }
+                    : null,
+            };
+
+        [Test]
+        public void Given_APlayOfNoDuration_When_ItsDelayRuns_Then_TheChildHoldsItsPoseAndLandsAsItEnds(
+            [Values] Play play, [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type, [Values] bool byEntry)
+        {
+            // Arrange — an exiting child that has left the tree has landed.
+            var element = Waiting(play, NoDuration(type, byEntry), "", "");
+            float Reached() => element.panel == null ? 1f : element.resolvedStyle.opacity;
+
+            // Act
+            Frame(300);
+            var before = Reached();
+            Frame(400);
+            Frame(2 * FrameMs);
+
+            // Assert
+            Assert.That(before + " then " + Reached(), Is.EqualTo("0 then 1"));
+        }
+
+        [Test]
+        public void Given_AMountEnterOfNoDurationWhoseWidthIsWrittenInline_When_ItsSlotRuns_Then_TheWidthLandsAsItEnds(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            (s_transition, s_poses) = (NoDuration(type, byEntry: false), Poses("w-[20px]", "w-[120px]", ""));
+            Mount(Entering);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+
+            // Act
+            Frame(300);
+            var before = Second.resolvedStyle.width;
+            Frame(400);
+            Frame(2 * FrameMs);
+
+            // Assert
+            Assert.That(before + " then " + Second.resolvedStyle.width, Is.EqualTo("20 then 120"));
+        }
+
+        // The child, ms into an exit from a pose of rest to one that names gone and its opacity.
+        private VisualElement Leaving(TransitionType type, string rest, string gone, long ms)
+        {
+            AttachSheet(".app-wide { width: 80px; min-height: 30px; background-color: #ff0000; }");
+            (s_staggerSec, s_poses) = (0f, Poses("", "opacity-100 " + rest, "opacity-0 " + gone, Exit(type)));
+            MountAtRest(Toggler);
+            var element = Second;
+            Remove();
+            Frame(ms);
+            return element;
+        }
+
+        private static string Shown(VisualElement element, string value)
+        {
+            var style = element.resolvedStyle;
+            return element.panel == null ? "unmounted" : value switch
+            {
+                "width" => style.width.ToString("0.#"),
+                "colour" => UnityEngine.ColorUtility.ToHtmlStringRGBA(style.backgroundColor),
+                "position" => style.position.ToString(),
+                "x" => style.translate.x.ToString("0.#"),
+                "scale y" => style.scale.value.y.ToString("0.##"),
+                "padding" => style.paddingRight + " " + style.paddingTop,
+                "minimum" => style.minHeight.value.ToString("0.#"),
+                "picking" => element.pickingMode.ToString(),
+                "blur" => string.Join(",", style.filter.Select(function => function.type.ToString())),
+                _ => throw new ArgumentOutOfRangeException(value),
+            };
+        }
+
+        [Test]
+        public void Given_ARestingPoseWithAValueTheExitPoseOmits_When_TheExitRuns_Then_TheValueStays(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("w-[80px]||width|80", "w-20||width|80", "app-wide||width|80", "bg-[#ff0000]||colour|FF0000FF",
+                "absolute||position|Absolute", "translate-x-[40px]|translate-y-[40px]|x|40", "scale-50|scale-x-0|scale y|0.5",
+                "p-4|pl-0|padding|16 16", "p-[16px]|pl-0|padding|16 16", "blur-sm||blur|Blur",
+                "app-wide|w-0|minimum|30", "app-wide|w-0|colour|FF0000FF", "app-wide|bg-[#0000ff]|width|80", "app-wide|bg-primary|width|80",
+                "!p-4|pl-0|padding|16 16", "pointer-events-none|ring-2|picking|Ignore")] string omitted)
+        {
+            // Arrange
+            var parts = omitted.Split('|');
+
+            // Act
+            var element = Leaving(type, parts[0], parts[1], 500);
+
+            // Assert
+            Assert.That(Shown(element, parts[2]), Is.EqualTo(parts[3]));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the whole resting pose off. Have StyleTransitionHold.Moved.GivingWay
+        // answer no class and this reddens: the width stays.
+        [Test]
+        public void Given_ARestingPoseWithAValueTheExitPoseNames_When_TheExitRuns_Then_TheValueLeaves(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("w-[80px]|w-0", "w-20|w-0", "w-20|w-[0px]", "app-wide|w-0", "w-[80px] w-20|w-0")] string named)
+        {
+            // Arrange
+            var parts = named.Split('|');
+
+            // Act
+            var element = Leaving(type, parts[0], parts[1], 950);
+
+            // Assert
+            Assert.That(element.resolvedStyle.width, Is.LessThan(20f));
+        }
+
+        [Test]
+        public void Given_ARestingPoseWithSeveralValuesOfAClass_When_TheExitNamesOne_Then_ThatOneLeaves(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("app-wide|w-0|width", "app-wide|bg-white|green", "app-wide|bg-primary|red", "!p-4|pl-0|left")] string named)
+        {
+            // Arrange
+            var parts = named.Split('|');
+
+            // Act
+            var element = Leaving(type, parts[0], parts[1], 500);
+
+            // Assert — the part of its way it has left.
+            Assert.That(element.panel == null ? float.NaN : parts[2] switch
+            {
+                "width" => element.resolvedStyle.width / 80f,
+                "red" => element.resolvedStyle.backgroundColor.r,
+                "green" => 1f - element.resolvedStyle.backgroundColor.g,
+                _ => element.resolvedStyle.paddingLeft / 16f,
+            }, Is.LessThan(0.75f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base takes the whole resting pose off. Have
+        // StyleTransitionHold.Moved.Outranking answer exit as it is and this reddens: the resting token goes on outranking
+        // the exit's.
+        [Test]
+        public void Given_ARestingPoseWithAnImportantGateToken_When_TheExitNamesItsFamily_Then_TheExitsApplies()
+        {
+            // Act
+            var element = Leaving(TransitionType.Tween, "!pointer-events-none", "pointer-events-auto", 500);
+
+            // Assert
+            Assert.That(Shown(element, "picking"), Is.EqualTo("Position"));
+        }
+
+        // As in motion.dev, where an exit that animates nothing is over as it starts.
+        [Test]
+        public void Given_AnExitPoseThatNamesNothing_When_TheChildIsRemoved_Then_ItLeavesAtOnce(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            (s_staggerSec, s_poses) = (0f, Poses("", "opacity-100 w-[80px]", "", Exit(type)));
+            MountAtRest(Toggler);
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(Second, Is.Null);
+        }
+
+        // As in motion.dev, which animates no value already where its target is.
+        [Test]
+        public void Given_AnExitPoseTheChildRestsAt_When_TheChildIsRemoved_Then_ItLeavesAtOnce(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("opacity-100", "opacity-100 translate-x-[16px]")] string gone)
+        {
+            // Arrange
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100 translate-x-4", gone, Exit(type)));
+            MountAtRest(Toggler);
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(Second, Is.Null);
+        }
+
+        // As above, beside a value the exit leaves alone that is important.
+        [Test]
+        public void Given_AnImportantValueTheExitPoseOmits_When_AChildRestingAtTheRestIsRemoved_Then_ItLeavesAtOnce(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("opacity-100", "opacity-100 p-4")] string gone)
+        {
+            // Arrange
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100 !p-4", gone, Exit(type)));
+            MountAtRest(Toggler);
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(Second, Is.Null);
+        }
+
+        public enum Undriven { Blur, BlurByAnEntry, Backdrop, LetterSpacing }
+
+        // The part of its way to the pose both the enter and the exit name.
+        private float WayOf(VisualElement element, Undriven value)
+            => value switch
+            {
+                Undriven.Backdrop => 1f - _mounted.Root.Reconciler.Context.BackdropBindings[element].Layer.Shown()[0].A,
+                Undriven.LetterSpacing => element.resolvedStyle.letterSpacing / 10f,
+                _ => Blur(element) / 8f,
+            };
+
+        [Test]
+        public void Given_AnEnterPartWay_When_AnExitNamesWhereItTakesAValueNoDriverReads_Then_TheValueGoesThereInTheExitsTime(
+            [Values] Undriven value)
+        {
+            // Arrange
+            AttachSheet(".app-tracked { letter-spacing: 10px; }");
+            var (before, after) = value switch
+            {
+                Undriven.Backdrop => ("backdrop-brightness-100", "backdrop-brightness-0"),
+                Undriven.LetterSpacing => ("", "app-tracked"),
+                _ => ("blur-[0px]", "blur-[8px]"),
+            };
+            s_transition = value == Undriven.BlurByAnEntry
+                ? new StyleTransitionConfig
+                {
+                    DurationSec = 1f, Easing = EasingMode.Linear,
+                    PropertyOverrides = new[] { new StylePropertyTransition("filter", durationSec: 1f, easing: EasingMode.Linear) },
+                }
+                : s_linearSecond;
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0 " + before, "opacity-100 " + after, "opacity-0 " + after, s_transition));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(500);
+            var element = Second;
+            var reached = PartWay(WayOf(element, value));
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That((WayOf(element, value) - reached) / (1f - reached), Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AnEnterPartWay_When_AnExitNamesWhereTheEnterTakesAValue_Then_TheValueGoesThereInTheExitsTime(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType enter,
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType exit)
+        {
+            // Arrange
+            (s_staggerSec, s_transition) = (0f, Exit(enter));
+            s_poses = Poses("opacity-0", "opacity-100", "opacity-100 scale-50", Exit(exit));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(500);
+            var element = Second;
+            var reached = PartWay(element.resolvedStyle.opacity);
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That((element.resolvedStyle.opacity - reached) / (1f - reached), Is.EqualTo(0.5f).Within(0.05f));
+        }
+
+        [Test]
+        public void Given_AnExitThatOmitsAValue_When_TheChildIsReAddedMidWay_Then_TheValueHasStayed(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("w-[80px]", "w-20", "app-wide")] string rest)
+        {
+            // Arrange
+            var element = Leaving(type, rest, "", 500);
+            var leaving = Shown(element, "width");
+
+            // Act
+            ReAdd();
+
+            // Assert
+            Assert.That(leaving + " then " + Shown(element, "width"), Is.EqualTo("80 then 80"));
+        }
+
+        [Test]
+        public void Given_AnExitThatOmitsAValue_When_TheChildLeavesAPopLayout_Then_TheValueStays(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("bg-[#ff0000]", "bg-red-500")] string rest)
+        {
+            // Arrange
+            s_mode = AnimatePresenceMode.PopLayout;
+
+            // Act
+            var element = Leaving(type, rest, "", 500);
+
+            // Assert
+            Assert.That(element.resolvedStyle.backgroundColor.a, Is.EqualTo(1f));
         }
 
         private static IDisposable DarkScope()

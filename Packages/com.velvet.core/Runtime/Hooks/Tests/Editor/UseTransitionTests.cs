@@ -321,8 +321,6 @@ namespace Velvet.Tests
 
         #endregion
 
-        // Each lane drains in a flush of its own, so how many flushes leave the transition's alone depends on what
-        // was queued ahead of it.
         private static void FlushUntilOnlyTheTransitionLaneIsLeft(MountedTree mounted, ComponentFiber fiber)
         {
             for (var flushes = 0;
@@ -949,12 +947,12 @@ namespace Velvet.Tests
                 "The indicator comes down on the commit that renders the transition's content");
         }
 
-        // The parent is built without the compiler, so its commit hands the child a new node and renders it.
+        // GREEN_ON_BASE(characterization): the base renders a child handed the same node for its own transition update.
         [Test]
         public void Given_AChildsTransitionOnTheParentsState_When_TheParentCommitsIt_Then_TheChildRendersOnce()
         {
             // Arrange — the child is pending, and the commit has both the parent's new output and the cleared flag for it
-            using var mounted = V.Mount(_root, V.Component(UncompiledPropSetterParentRender, key: "prop-setter-parent"));
+            using var mounted = V.Mount(_root, V.Component(PropSetterParentRender, key: "prop-setter-parent"));
             s_propSetterChildStart.Invoke(() => s_propSetterChildSetCount.Invoke(1));
             s_propSetterChildSetTick.Invoke(1);
             FiberWorkLoop.FlushState(s_propSetterChildFiber);
@@ -1026,18 +1024,6 @@ namespace Velvet.Tests
 
         [Component]
         private static VNode PropSetterParentRender()
-        {
-            s_propSetterParentFiber = FiberAmbientStack.Current;
-            var (count, setCount) = Hooks.UseState(0);
-            return V.Div(children: new VNode[]
-            {
-                V.Label(name: "prop-setter-out", text: count.ToString()),
-                V.Component(PropSetterChildRender, setCount, key: "prop-setter-child"),
-            });
-        }
-
-        [Component(Compiler = false)]
-        private static VNode UncompiledPropSetterParentRender()
         {
             s_propSetterParentFiber = FiberAmbientStack.Current;
             var (count, setCount) = Hooks.UseState(0);

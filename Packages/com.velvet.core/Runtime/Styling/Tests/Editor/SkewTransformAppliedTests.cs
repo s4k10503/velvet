@@ -17,27 +17,16 @@ namespace Velvet.Tests
         private static (bool Transformed, StyleKeyword Rotate) Read(ReconcilerScope scope, VisualElement card)
             => (scope.Reconciler.Context.SkewTransformed.ContainsKey(card), card.style.rotate.keyword);
 
-        [Test]
-        public void Given_APlainSkew_When_Mounted_Then_ItIsTheElementsTransform()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("skew-x-12", TestName = "Given_APlainSkew_When_Mounted_Then_ItIsTheElementsTransform")]
+        [TestCase("skew-x-12 rotate-45", TestName = "Given_ASkewBesideARotate_When_Mounted_Then_ItIsTheElementsTransform")]
+        public void Given_ASkew_When_Mounted_Then_ItIsTheElementsTransform(string classes)
         {
             // Arrange
             using var scope = new ReconcilerScope();
 
             // Act
-            var card = Mount(scope, "skew-x-12");
-
-            // Assert
-            Assert.That(Read(scope, card), Is.EqualTo((true, StyleKeyword.Undefined)));
-        }
-
-        [Test]
-        public void Given_ASkewBesideARotate_When_Mounted_Then_ItIsTheElementsTransform()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-
-            // Act
-            var card = Mount(scope, "skew-x-12 rotate-45");
+            var card = Mount(scope, classes);
 
             // Assert
             Assert.That(Read(scope, card), Is.EqualTo((true, StyleKeyword.Undefined)));
@@ -63,38 +52,26 @@ namespace Velvet.Tests
                 Is.EqualTo(SkewCompositeMath.Composite(rotateDeg, scaleX, scaleY, xDeg, yDeg)).Within(1e-4f));
         }
 
-        [Test]
-        public void Given_ASkewedElement_When_ARotateClassIsAddedByAPatch_Then_TheSlotsCarryTheComposite()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("skew-x-12", "skew-x-12 rotate-45", 45f,
+            TestName = "Given_ASkewedElement_When_ARotateClassIsAddedByAPatch_Then_TheSlotsCarryTheComposite")]
+        [TestCase("skew-x-12 rotate-45", "skew-x-12", 0f,
+            TestName = "Given_ASkewBesideARotate_When_TheRotateClassIsRemovedByAPatch_Then_TheSlotsCarryTheShear")]
+        public void Given_ASkewedElement_When_ARotateClassComesOrGoes_Then_TheSlotsCarryWhatIsLeft(
+            string firstClasses, string nextClasses, float degrees)
         {
             // Arrange
             using var scope = new ReconcilerScope();
-            var first = new VNode[] { V.Div(className: "skew-x-12", name: "card") };
+            var first = new VNode[] { V.Div(className: firstClasses, name: "card") };
             scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), first);
             var card = scope.Root.Q<VisualElement>("card");
 
             // Act
-            scope.Reconciler.Reconcile(scope.Root, first, new VNode[] { V.Div(className: "skew-x-12 rotate-45", name: "card") });
+            scope.Reconciler.Reconcile(scope.Root, first, new VNode[] { V.Div(className: nextClasses, name: "card") });
 
             // Assert
             Assert.That(SkewCompositeMath.Drawn(card),
-                Is.EqualTo(SkewCompositeMath.Composite(45f, 1f, 1f, 12f, 0f)).Within(1e-4f));
-        }
-
-        [Test]
-        public void Given_ASkewBesideARotate_When_TheRotateClassIsRemovedByAPatch_Then_TheSlotsCarryTheShear()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-            var first = new VNode[] { V.Div(className: "skew-x-12 rotate-45", name: "card") };
-            scope.Reconciler.Reconcile(scope.Root, System.Array.Empty<VNode>(), first);
-            var card = scope.Root.Q<VisualElement>("card");
-
-            // Act
-            scope.Reconciler.Reconcile(scope.Root, first, new VNode[] { V.Div(className: "skew-x-12", name: "card") });
-
-            // Assert
-            Assert.That(SkewCompositeMath.Drawn(card),
-                Is.EqualTo(SkewCompositeMath.Composite(0f, 1f, 1f, 12f, 0f)).Within(1e-4f));
+                Is.EqualTo(SkewCompositeMath.Composite(degrees, 1f, 1f, 12f, 0f)).Within(1e-4f));
         }
 
         [TestCase(true, 45f, TestName = "Given_ASkewedElement_When_AVariantPutsARotateOn_Then_TheSlotsCarryTheComposite")]

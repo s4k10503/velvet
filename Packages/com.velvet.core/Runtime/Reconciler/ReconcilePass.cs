@@ -63,8 +63,31 @@ namespace Velvet
         // what the pass takes off again where it applies.
         internal readonly Dictionary<VisualElement, int> PendingContainers = new();
         internal readonly HashSet<VisualElement> Created = new();
-        // The rows the pass has put into a container it did not create (ChildListWrites.TurnIndex).
+        // The rows the pass has put into a container it did not create, and the new or moved unit each stands in where it is
+        // in one, the outermost among those of its container (PortalRowOrder).
         internal readonly HashSet<VisualElement> Placed = new();
+        internal readonly Dictionary<VisualElement, PlacementUnit> PlacedIn = new();
+
+        // False where the pass had put it there already.
+        internal bool Place(VisualElement row)
+        {
+            if (!Placed.Add(row)) return false;
+            Span?.KeepPlaced(row);
+            return true;
+        }
+
+        internal void PlaceIn(VisualElement row, PlacementUnit unit)
+        {
+            PlacedIn.TryGetValue(row, out var before);
+            Span?.KeepUnit(row, before);
+            PlacedIn[row] = unit;
+        }
+
+        internal void ForgetPlaced()
+        {
+            Placed.Clear();
+            PlacedIn.Clear();
+        }
 
         // Raised once a render of the pass can park, from when what the walk writes outside the ops is recorded in
         // Undo so that discarding the pass can take it back.

@@ -43,7 +43,7 @@ namespace Velvet.Tests
         {
             "PendingHostPlaceholders", "PendingPortalMounts", "TreeRestyleSeeds", "PendingSettles",
             "PendingZLayerResorts", "ParkedDiffParents", "ParkedRowChecks", "DeferredInlineLayoutEffectFibers",
-            "_suspensePrimaries", "ParkedRenders", "PendingCaughtErrorReports",
+            "_suspensePrimaries", "RetriesOwed", "WaveSuspends", "ParkedRenders", "PendingCaughtErrorReports",
             "BoundariesOwedCaptures", "PendingPassiveEffectFibers", "PendingPassiveEffectFiberSet",
             "PassiveEffectFibersHeldByParkedPass", "OutletScopes", "OpenOldInstances", "_boundaryReproduced",
             "_boundaryRetirable", "_boundaryReRendered", "_suspensePrimariesReproduced", "PendingDrainLayoutEffects",
@@ -74,6 +74,8 @@ namespace Velvet.Tests
             "_scrollRequestVersion",
         };
 
+        // GREEN_ON_BASE(characterization): the base has no WaveSuspends, so naming it excuses nothing there.
+        // A List field added to ReconcilerContext under a name in none of the lists reddens it.
         [Test]
         public void Given_TheContextsCollections_When_EachIsAskedForItsWayBack_Then_NoneIsWithoutOne()
         {
@@ -81,14 +83,16 @@ namespace Velvet.Tests
             using var reconciler = new Reconciler();
             var context = reconciler.Context;
             var named = new HashSet<string>(s_writtenAtTheCommit.Concat(s_endedByTheDiscard).Concat(s_trueOfAnyRender));
-            var fields = FieldsOf(typeof(ReconcilerContext)).ToList();
-            var copied = fields.Where(field => IsA(field.FieldType, typeof(WalkCopy<>)))
-                .Select(field => CopiedBy(field.GetValue(context))).ToList();
+            var host = FieldsOf(typeof(UIToolkitHostContext)).Select(section => section.GetValue(context.Host));
+            var fields = host.Prepend(context)
+                .SelectMany(owner => FieldsOf(owner.GetType()).Select(field => (Field: field, Value: field.GetValue(owner)))).ToList();
+            var copied = fields.Where(held => IsA(held.Field.FieldType, typeof(WalkCopy<>)))
+                .Select(held => CopiedBy(held.Value)).ToList();
 
             // Act
-            var without = fields.Where(field => IsCollection(field.FieldType) && !IsLogged(field.FieldType)
-                    && !copied.Any(live => ReferenceEquals(live, field.GetValue(context))))
-                .Select(NameOf).Where(name => !named.Contains(name));
+            var without = fields.Where(held => IsCollection(held.Field.FieldType) && !IsLogged(held.Field.FieldType)
+                    && !copied.Any(live => ReferenceEquals(live, held.Value)))
+                .Select(held => NameOf(held.Field)).Where(name => !named.Contains(name));
 
             // Assert
             Assert.That(string.Join(", ", without), Is.Empty,
@@ -96,7 +100,7 @@ namespace Velvet.Tests
                 + "ElementSideTable, or name it above with why it needs neither");
         }
 
-        // GREEN_ON_BASE(characterization): the base's presence state has the same fields.
+        // GREEN_ON_BASE(characterization): the presence state keeps the base's fields here.
         // Adding a mutable field to ReconcilerContext.PresenceBoundaryState reddens it.
         [Test]
         public void Given_TheStateOfAPresence_When_ItsFieldsAreRead_Then_TheyAreTheOnesItsCheckpointPutsBack()
@@ -114,7 +118,7 @@ namespace Velvet.Tests
             }), "a field added here joins PresenceBoundaryState.Checkpoint, and then this list");
         }
 
-        // GREEN_ON_BASE(characterization): the base's list controller has the same fields.
+        // GREEN_ON_BASE(characterization): the list controller keeps the base's fields here.
         // Adding a mutable field to FiberVirtualListController reddens it.
         [Test]
         public void Given_AVirtualListsController_When_ItsMutableFieldsAreRead_Then_TheyAreTheOnesItsCheckpointPutsBack()

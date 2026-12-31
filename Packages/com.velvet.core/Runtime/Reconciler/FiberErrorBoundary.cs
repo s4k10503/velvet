@@ -620,7 +620,11 @@ namespace Velvet
         internal static void QueueReset(ComponentFiber boundary)
         {
             if (!FiberWorkLoop.IsInTransitionScope) boundary.QueuedReset = QueuedErrorBoundaryReset.AnyLane;
-            else if (boundary.QueuedReset == QueuedErrorBoundaryReset.None) boundary.QueuedReset = QueuedErrorBoundaryReset.TransitionLane;
+            else if (boundary.QueuedReset == QueuedErrorBoundaryReset.None)
+            {
+                (boundary.QueuedReset, boundary.QueuedResetOrder) =
+                    (QueuedErrorBoundaryReset.TransitionLane, ++FiberWorkLoop.TransitionUpdates);
+            }
             FiberWorkLoop.RequestRenderFromHook(boundary);
         }
 
@@ -632,7 +636,8 @@ namespace Velvet
             {
                 case QueuedErrorBoundaryReset.None:
                     return;
-                case QueuedErrorBoundaryReset.TransitionLane when !FiberWorkLoop.IsRenderingTransitionUpdates:
+                case QueuedErrorBoundaryReset.TransitionLane when !FiberWorkLoop.IsRenderingTransitionUpdates
+                    && !FiberWorkLoop.HiddenChildrenTookUp(fiber.QueuedResetOrder):
                     FiberWorkLoop.RequestRenderOfTransition(fiber);
                     return;
             }

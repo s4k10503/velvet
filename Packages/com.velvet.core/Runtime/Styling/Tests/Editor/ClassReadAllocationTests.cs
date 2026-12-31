@@ -70,56 +70,18 @@ namespace Velvet.Tests
             Assert.That(blocks, Is.GreaterThan(0));
         }
 
-        // GREEN_ON_BASE(characterization): the base reads the shape without a copy too.
-        [Test]
-        public void Given_ADashedClassNoThemeFamilyOpens_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("flex-row", TestName = "Given_ADashedClassNoThemeFamilyOpens_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated")]
+        [TestCase("-mt-2", TestName = "Given_ANegativeThemeFamilyClass_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated")]
+        [TestCase("[&>*]:mt-2",
+            TestName = "Given_AnArbitraryVariantOverAThemeFamilyClass_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated")]
+        [TestCase("hover:flex-row",
+            TestName = "Given_AVariantOverAClassNoThemeFamilyOpens_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated")]
+        [TestCase("hover:text-red-500", TestName = "Given_AVariantOverAThemeFamilyClass_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated")]
+        public void Given_AClass_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated(string className)
         {
             // Act
-            var blocks = WarmBlocks(() => StyleThemeClass.MayBeFamilyShapedAsWritten("flex-row"));
-
-            // Assert
-            Assert.That(blocks, Is.Zero);
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads the shape without a copy too.
-        [Test]
-        public void Given_ANegativeThemeFamilyClass_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated()
-        {
-            // Act
-            var blocks = WarmBlocks(() => StyleThemeClass.MayBeFamilyShapedAsWritten("-mt-2"));
-
-            // Assert
-            Assert.That(blocks, Is.Zero);
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads the shape without a copy too.
-        [Test]
-        public void Given_AnArbitraryVariantOverAThemeFamilyClass_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated()
-        {
-            // Act
-            var blocks = WarmBlocks(() => StyleThemeClass.MayBeFamilyShapedAsWritten("[&>*]:mt-2"));
-
-            // Assert
-            Assert.That(blocks, Is.Zero);
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads the shape without a copy too.
-        [Test]
-        public void Given_AVariantOverAClassNoThemeFamilyOpens_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated()
-        {
-            // Act
-            var blocks = WarmBlocks(() => StyleThemeClass.MayBeFamilyShapedAsWritten("hover:flex-row"));
-
-            // Assert
-            Assert.That(blocks, Is.Zero);
-        }
-
-        // GREEN_ON_BASE(characterization): the base reads the shape without a copy too.
-        [Test]
-        public void Given_AVariantOverAThemeFamilyClass_When_AskedWhetherItMayBeAThemeClass_Then_NothingIsAllocated()
-        {
-            // Act
-            var blocks = WarmBlocks(() => StyleThemeClass.MayBeFamilyShapedAsWritten("hover:text-red-500"));
+            var blocks = WarmBlocks(() => StyleThemeClass.MayBeFamilyShapedAsWritten(className));
 
             // Assert
             Assert.That(blocks, Is.Zero);

@@ -22,22 +22,23 @@ namespace Velvet.Tests
             return V.Label(text: "reader");
         }
 
-        // The one inside it suspends once this one has rendered, which is where its place among the rows is noted.
         [Component(Compiler = false)]
-        private static VNode HoldsTheReader(bool waits) => V.Component(Reader, waits);
+        private static VNode LosesItsRow(bool lost) => lost ? null : V.Label(text: "row");
 
+        // The render that suspends has LosesItsRow stand ahead of the row that stays, with no row of its own to be placed by.
         [Component(Compiler = false)]
         private static VNode ASuspenseBehindARowThatComes()
         {
             var (flipped, setFlipped) = Hooks.UseState(false);
             s_setFlipped = setFlipped;
             var still = V.Label(key: "still", name: "still");
-            var reader = V.Component(HoldsTheReader, flipped, key: "reader");
-            return V.Div(children: new VNode?[]
+            var loses = V.Component(LosesItsRow, flipped, key: "loses");
+            var reader = V.Component(Reader, flipped, key: "reader");
+            return V.Div(children: new VNode[]
             {
                 flipped ? V.Label(key: "comes") : null,
                 V.Suspense(key: "s", fallback: V.Label(text: "-"),
-                    children: flipped ? new VNode[] { reader, still } : new VNode[] { still, reader }),
+                    children: flipped ? new VNode[] { loses, still, reader } : new VNode[] { still, loses, reader }),
             });
         }
 

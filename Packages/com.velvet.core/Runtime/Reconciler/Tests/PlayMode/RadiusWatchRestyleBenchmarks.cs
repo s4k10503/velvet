@@ -76,32 +76,32 @@ namespace Velvet.Tests.Performance
             yield return null;
         }
 
-        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; this change loads the theme the Button cases read.
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; its arm check holds behaviour the base already has.
         [UnityTest, Performance]
         public IEnumerator RestyleFrames_1000DivsUnderARadiusRule() => Run(watched: true);
 
-        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; this change loads the theme the Button cases read.
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; its arm check holds behaviour the base already has.
         [UnityTest, Performance]
         public IEnumerator RestyleFrames_1000DivsUnderNoRadiusRule() => Run(watched: false);
 
         // The buttons are matched by the engine theme's radius rules, which are watched like any other. In the second case
         // the watch sheets are taken off the panel's root and the window's after the mount, which leaves the same elements
         // and the same theme without the property.
-        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; this change loads the theme the Button cases read.
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; its arm check holds behaviour the base already has.
         [UnityTest, Performance]
         public IEnumerator RestyleFrames_1000ButtonsUnderTheEngineTheme() => Run(watched: true, buttons: true);
 
-        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; this change loads the theme the Button cases read.
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; its arm check holds behaviour the base already has.
         [UnityTest, Performance]
         public IEnumerator RestyleFrames_1000ButtonsUnderTheEngineThemeWithoutWatchSheets() => Run(watched: false, buttons: true);
 
         // Frames in which nothing changes, over the same Divs, with the panel's watch over the stylesheets of its ancestors
-        // running as it does and with its scheduled item paused: the idle cost of the watch the radius fit asks for.
-        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; this change loads the theme the Button cases read.
+        // running as it does and with nothing left for it to watch: the idle cost of the watch the radius fit asks for.
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; its arm check holds behaviour the base already has.
         [UnityTest, Performance]
         public IEnumerator IdleFrames_1000DivsWithTheSheetWatch() => Run(watched: false, idle: true);
 
-        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; this change loads the theme the Button cases read.
+        // GREEN_ON_BASE(characterization): a benchmark asserts nothing about its numbers, so the base runs it green; its arm check holds behaviour the base already has.
         [UnityTest, Performance]
         public IEnumerator IdleFrames_1000DivsWithTheSheetWatchPaused() => Run(watched: false, idle: true, pauseWatch: true);
 
@@ -207,7 +207,7 @@ namespace Velvet.Tests.Performance
             }
         }
 
-        // Pauses the scheduled item of the panel's watch, which BorderPreflight keeps.
+        // Stops the poll of the panel's watch, which BorderPreflight starts only along with the watch.
         private static void PauseSheetWatch(IPanel panel)
         {
             var statics = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
@@ -217,8 +217,7 @@ namespace Velvet.Tests.Performance
             {
                 throw new InvalidOperationException("the panel has no sheet watch: nothing asked for one");
             }
-            var item = args[1].GetType().GetField("Item")!.GetValue(args[1]) as IVisualElementScheduledItem;
-            item!.Pause();
+            ((PanelTicker.Poll)args[1].GetType().GetField("Poll")!.GetValue(args[1])!).Stop();
         }
 
         private static void TakeOffWatchSheets(VisualElement element)

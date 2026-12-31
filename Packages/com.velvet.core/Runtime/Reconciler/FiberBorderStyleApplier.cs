@@ -113,7 +113,7 @@ namespace Velvet
             }
             if (changed)
             {
-                element.MarkDirtyRepaint();
+                FaceBorderOverlay.RepaintWith(element);
             }
         }
 

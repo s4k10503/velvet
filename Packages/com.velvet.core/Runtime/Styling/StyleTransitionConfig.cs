@@ -192,19 +192,19 @@ namespace Velvet
 
         // Framer's animateMotionValue makes a transition with a zero duration and no repeat delay instant before it
         // reads the type, so a spring given a duration of exactly 0 and no repeat delay is, physics knobs or not.
-        // An instant animation still waits out its delay, so only one with none lands at once (SpringLandsAtOnce); a
+        // An instant animation still waits out its delay, so only one with none lands at once (LandsAtOnceAfter); a
         // delayed one holds its start and lands when the delay ends.
         internal bool SpringIsInstant => Type == TransitionType.Spring && _durationSec == 0f && RepeatDelaySec == 0f;
 
-        // The repeat a variant play on this config plays: none for an instant spring, as Framer's instant animation
+        // The repeat a variant play on this config plays: none for an instant one, as Framer's instant animation
         // repeats nothing.
-        internal MotionRepeat PlayedRepeat => SpringIsInstant ? default : MotionRepeat.Of(this);
+        internal MotionRepeat PlayedRepeat => IsInstant ? default : MotionRepeat.Of(this);
 
-        internal bool SpringLandsAtOnce => SpringLandsAtOnceAfter(0f);
+        internal bool IsInstant => Type == TransitionType.Spring ? SpringIsInstant : DurationSec == 0f;
 
-        // additionalDelaySec: the stagger a caller adds to DelaySec, which an instant spring waits out as well.
-        internal bool SpringLandsAtOnceAfter(float additionalDelaySec)
-            => SpringIsInstant && DelaySec + additionalDelaySec <= 0f;
+        // additionalDelaySec: the stagger a caller adds to DelaySec, which an instant play waits out as well.
+        internal bool LandsAtOnceAfter(float additionalDelaySec)
+            => IsInstant && DelaySec + additionalDelaySec <= 0f && !StylePropertyTransition.AnyWaits(PropertyOverrides);
 
         // The transition a sequence step plays this one on. Framer's sequence hands a spring's duration to the
         // spring itself rather than making it instant, and the spring holds a zero duration at 0.01 s, which a
@@ -297,7 +297,7 @@ namespace Velvet
         /// <see cref="Stiffness"/>, <see cref="Damping"/> and <see cref="Mass"/> is set, it describes the spring
         /// together with <see cref="Bounce"/>, as Framer Motion's spring <c>duration</c> does: a pass of the play
         /// ends on its target once this long has passed (held between 0.01 and 10 seconds). A value of exactly 0
-        /// lands any spring on its target as soon as its <see cref="DelaySec"/> has run, where
+        /// lands any play on its target as soon as its <see cref="DelaySec"/> and its stagger have run, a spring where
         /// <see cref="RepeatDelaySec"/> is 0; a spring setting any of the three physics knobs ignores any other
         /// duration.
         /// </summary>
@@ -486,6 +486,11 @@ namespace Velvet
         /// </summary>
         internal bool HasExitAnimation => Type == TransitionType.Spring || DurationSec > 0f
             || (DurationSec == 0f && StylePropertyTransition.AnyAnimates(PropertyOverrides));
+
+        // HasExitAnimation, or an exit that lands its pose once a delay has run. held: whether the exit is given a
+        // stagger or a wait besides its own delay.
+        internal bool PlaysExit(bool toAPose, bool held)
+            => HasExitAnimation || (IsInstant && toAPose && (held || !LandsAtOnceAfter(0f)));
 
         // Undecided, since one config serves mounts of any theme.
         private string[]? _enterFromClasses;
@@ -811,6 +816,14 @@ namespace Velvet
             return animates;
         }
 
+        // Whether an entry holds its value back by a delay of its own.
+        internal static bool AnyWaits(IReadOnlyList<StylePropertyTransition>? overrides)
+        {
+            var waits = false;
+            foreach (var entry in overrides ?? Array.Empty<StylePropertyTransition>()) waits |= entry.DelaySec > 0f;
+            return waits;
+        }
+
         // Whether an entry runs its value on a default transition that UI Toolkit's own transition cannot express.
         internal static bool AnyUndefined(IReadOnlyList<StylePropertyTransition>? overrides)
         {
@@ -869,7 +882,7 @@ namespace Velvet
         /// driven by a per-frame tick that writes inline styles directly — off the same resolved channel plan,
         /// so its channel scope is <see cref="Spring"/>'s exactly. The curve drives both enter and exit unless
         /// <see cref="StyleTransitionConfig.ExitBezier"/> gives an exit its own, and a channel a <see cref="StyleTransitionConfig.PropertyOverrides"/> entry names runs that entry's timing. A zero
-        /// <see cref="StyleTransitionConfig.DurationSec"/> completes immediately with no animation, exactly like a
+        /// <see cref="StyleTransitionConfig.DurationSec"/> lands as its delay ends with no animation, exactly like a
         /// zero-duration <see cref="Tween"/>.
         /// </summary>
         Bezier,

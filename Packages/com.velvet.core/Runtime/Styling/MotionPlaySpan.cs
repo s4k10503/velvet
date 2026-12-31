@@ -59,10 +59,11 @@ namespace Velvet
             {
                 case TransitionType.Bezier:
                     // A zero duration lands the pose at once, as a play with no channel does, so its repeat delay
-                    // never runs. The built state measures an entry's default spring over the channel's own travel.
+                    // never runs, but its entries run. The built state measures an entry's default spring over the
+                    // channel's own travel.
                     return config.DurationSec > 0f || config.DurationSec == 0f && StylePropertyTransition.AnyAnimates(config.PropertyOverrides)
                         ? BezierEndSec(config, plan)
-                        : 0.0;
+                        : OverridesEndSec(config);
                 case TransitionType.Spring:
                     // An instant spring ends where its delay does, its entries aside.
                     if (config.SpringIsInstant)

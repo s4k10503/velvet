@@ -471,6 +471,7 @@ namespace Velvet.Tests
         private const int PortalAt = 20;
         private static ComponentFiber s_sliceHost;
         private static int s_sliceReaderRenders;
+        private static bool s_sliceFallbackReads;
         private static VisualElement s_portalTarget;
 
         [Component(Compiler = false)]
@@ -481,12 +482,19 @@ namespace Velvet.Tests
             return V.Label(text: "read:" + read);
         }
 
+        [Component(Compiler = false)]
+        private static VNode SliceWithoutARead()
+        {
+            s_sliceReaderRenders++;
+            return V.Label(text: "no-read");
+        }
+
         [Component(Compiler = false, IsErrorBoundary = true)]
         private static VNode SliceBoundary(int tick)
         {
             Hooks.UseFallback(_ => V.Fragment(new VNode[]
             {
-                V.Component(SliceSourceRead, key: "read"),
+                s_sliceFallbackReads ? V.Component(SliceSourceRead, key: "read") : V.Component(SliceWithoutARead, key: "read"),
                 V.Component(StoreCounter, key: "counter"),
             }));
             return V.Fragment(new VNode[]
@@ -516,10 +524,12 @@ namespace Velvet.Tests
             return V.Fragment(children: children);
         }
 
-        [Test]
-        public void Given_ABoundaryInAPortalALaterSliceReaches_When_ItCatchesAndItsFallbackSuspendsAndTheTreeUnmounts_Then_TheShownComponentsStoreSubscriptionIsGone()
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Given_ABoundaryInAPortalALaterSliceReaches_When_ItCatchesAndTheTreeUnmountsAheadOfTheCommit_Then_TheShownComponentsStoreSubscriptionIsGone(bool fallbackSuspends)
         {
             // Arrange
+            s_sliceFallbackReads = fallbackSuspends;
             s_portalTarget = new VisualElement { name = "portal-target" };
             var mounted = V.Mount(_root, V.Component(SliceHost, key: "host"), CaughtErrors.Unlogged);
             mounted.FlushEffectsForTest();

@@ -660,29 +660,31 @@ namespace Velvet.Tests
             Assert.That(HostChildCount, Is.EqualTo(0));
         }
 
+        // GREEN_ON_BASE(characterization): the base waits for the key added too. Have
+        // GeneralPathReconciler.StandsAtExit answer true and this reddens: every exit is over as it starts.
         [TestCase("wrapper")]
         [TestCase("top")]
         public void Given_AnInnerKeyAddedWhileTheOuterChildLeaves_When_ItsExitOutlastsTheOthers_Then_TheOuterChildWaitsForItAndEachCallbackRunsOnce(
             string shape)
         {
-            // Arrange — 2s exits: x began its exit at the outer removal, z mounts leaving 160ms later.
+            // Arrange — 2s exits: x began its exit at the outer removal, s mounts leaving 160ms later.
             s_innerDurationSec = 2f;
             using var mounted = MountSettled(shape);
             s_outerKeys.Set(string.Empty);
             Drain(mounted);
             Frames(10);
-            s_innerKeys.Set("xz");
+            s_innerKeys.Set("xs");
             Drain(mounted);
 
-            // Act — 2080ms after the outer removal: x's exit is over and z's is not.
+            // Act — 2080ms after the outer removal: x's exit is over and s's is not.
             Frames(120);
             Drain(mounted);
-            var whileZExits = (HostChildCount, s_innerCompleted, s_outerCompleted);
+            var whileSExits = (HostChildCount, s_innerCompleted, s_outerCompleted);
             Frames(40);
             Drain(mounted);
 
             // Assert
-            Assert.That((whileZExits, (HostChildCount, s_innerCompleted, s_outerCompleted)),
+            Assert.That((whileSExits, (HostChildCount, s_innerCompleted, s_outerCompleted)),
                 Is.EqualTo(((1, 0, 0), (0, 1, 1))));
         }
 

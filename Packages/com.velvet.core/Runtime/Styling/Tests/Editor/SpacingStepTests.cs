@@ -503,29 +503,20 @@ namespace Velvet.Tests
             Assert.That((height.value, height.unit), Is.EqualTo((100f, LengthUnit.Percent)));
         }
 
-        [Test]
-        public void Given_ABaseLonghandAndAPoseShorthandStep_When_TheMotionMerges_Then_ThePoseHoldsTheTop()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("p-13", "pt-[8px]", "on", TestName = "Given_ABaseLonghandAndAPoseShorthandStep_When_TheMotionMerges_Then_ThePoseHoldsTheTop")]
+        [TestCase("p-13", "pt-2", "on",
+            TestName = "Given_AClassBaseLonghandAndAnInlinePoseShorthandStep_When_TheMotionMerges_Then_ThePoseHoldsTheTop")]
+        [TestCase("pt-2", "p-13", "off", TestName = "Given_AnInlineBaseShorthandStepAndNoPoseNaming_When_TheMotionMerges_Then_TheBaseHoldsTheTop")]
+        public void Given_ABaseAndAPoseHoldingAStep_When_TheMotionMerges_Then_ThePoseInForceElseTheBaseHoldsTheTop(
+            string poseClasses, string baseClasses, string pose)
         {
             // Arrange
             var root = new VisualElement();
-            var variants = new System.Collections.Generic.Dictionary<string, MotionVariant> { ["on"] = "p-13" };
+            var variants = new System.Collections.Generic.Dictionary<string, MotionVariant> { ["on"] = poseClasses };
 
             // Act
-            using var mounted = V.Mount(root, V.Motion(name: "leaf", className: "pt-[8px]", variants: variants, animate: "on", enterOnMount: false, transition: StyleTransition.Fade));
-
-            // Assert
-            Assert.That(root.Q<VisualElement>("leaf").style.paddingTop.value.value, Is.EqualTo(52f));
-        }
-
-        [Test]
-        public void Given_AClassBaseLonghandAndAnInlinePoseShorthandStep_When_TheMotionMerges_Then_ThePoseHoldsTheTop()
-        {
-            // Arrange
-            var root = new VisualElement();
-            var variants = new System.Collections.Generic.Dictionary<string, MotionVariant> { ["on"] = "p-13" };
-
-            // Act
-            using var mounted = V.Mount(root, V.Motion(name: "leaf", className: "pt-2", variants: variants, animate: "on", enterOnMount: false, transition: StyleTransition.Fade));
+            using var mounted = V.Mount(root, V.Motion(name: "leaf", className: baseClasses, variants: variants, animate: pose, enterOnMount: false, transition: StyleTransition.Fade));
 
             // Assert
             Assert.That(root.Q<VisualElement>("leaf").style.paddingTop.value.value, Is.EqualTo(52f));
@@ -558,20 +549,6 @@ namespace Velvet.Tests
             // Assert
             var style = root.Q<VisualElement>("leaf").style;
             Assert.That((style.paddingTop.value.value, style.paddingLeft.value.value), Is.EqualTo((8f, 52f)));
-        }
-
-        [Test]
-        public void Given_AnInlineBaseShorthandStepAndNoPoseNaming_When_TheMotionMerges_Then_TheBaseHoldsTheTop()
-        {
-            // Arrange
-            var root = new VisualElement();
-            var variants = new System.Collections.Generic.Dictionary<string, MotionVariant> { ["on"] = "pt-2" };
-
-            // Act
-            using var mounted = V.Mount(root, V.Motion(name: "leaf", className: "p-13", variants: variants, animate: "off", enterOnMount: false, transition: StyleTransition.Fade));
-
-            // Assert
-            Assert.That(root.Q<VisualElement>("leaf").style.paddingTop.value.value, Is.EqualTo(52f));
         }
 
         [Test]

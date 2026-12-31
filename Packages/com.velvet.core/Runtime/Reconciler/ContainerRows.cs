@@ -190,6 +190,19 @@ namespace Velvet
             }
         }
 
+        // ShownRows, each with whether it is a Portal's.
+        internal void ShownRows(List<(VisualElement Row, bool OfAPortal)> into)
+        {
+            for (var b = 0; b < BlockCount; b++)
+            {
+                var block = BlockAt(b);
+                for (var i = 0; i < block.Length; i++)
+                {
+                    if (IsShown(block.Kinds[i])) into.Add((block.Elements[i], block.Kinds[i] == RowKind.Portal));
+                }
+            }
+        }
+
         private static bool IsShown(RowKind kind) => kind is RowKind.Rendered or RowKind.Portal;
 
         internal VisualElement? FirstElement => _total == 0 ? null : BlockAt(0).Elements[0];
@@ -342,7 +355,7 @@ namespace Velvet
             }
         }
 
-        // LogicalChildSlots.ToLogical, over the model.
+        // ChildListWrites.ToLogical, over the model.
         internal int ToLogical(int physical)
         {
             // MUTANT_SURVIVES(equivalent, boundary): at physical 0 the limit below is 0, so the loop never runs.

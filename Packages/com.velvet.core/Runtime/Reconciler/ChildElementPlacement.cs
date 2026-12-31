@@ -47,6 +47,7 @@ namespace Velvet
             try
             {
                 FindStaying(parent, newElements, in range, staying, rows, lastUnit);
+                _host.NoteUnits(newElements, lastUnit);
                 return ReorderToNewElementOrder(parent, newElements, staying, range.ScanStart, rows);
             }
             finally
@@ -119,20 +120,25 @@ namespace Velvet
 
         // React's placeChild: a kept child stays unless one ahead of it that stayed was behind it. A unit is one of its
         // children whether or not it has rows, so a row can move past one that has none; and what a moved unit holds all
-        // stood ahead of the child that has it move, so asking it of every unit and row in turn moves that too.
+        // stood ahead of the child that has it move, so asking it of every unit and row in turn moves that too. Units that
+        // start at one place, as those with no rows do, stand in the order the old side held them in.
         private void StayInOrder(List<int> places, List<int> starts, HashSet<int> staying, PlacementUnit? lastUnit)
         {
             for (var unit = lastUnit; unit != null; unit = unit.Earlier) _units.Add(unit);
             var next = _units.Count - 1;
             var last = 0;
+            var lastOrder = -1;
             for (var i = 0; i <= places.Count; i++)
             {
                 for (; next >= 0 && _units[next].FirstRow <= i; next--)
                 {
-                    var start = _units[next].IsNew ? -1 : StartOf(_units[next], places, starts);
+                    var unit = _units[next];
+                    var start = unit.IsNew ? -1 : StartOf(unit, places, starts);
                     if (start < 0) continue;
-                    _units[next].IsMoved = start < last;
-                    last = Math.Max(last, start);
+                    unit.IsMoved = start < last || (start == last && unit.OldOrder < lastOrder);
+                    if (unit.IsMoved) continue;
+                    last = start;
+                    lastOrder = unit.OldOrder;
                 }
                 if (i == places.Count || places[i] < last) continue;
                 staying.Add(i);

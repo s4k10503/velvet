@@ -65,36 +65,26 @@ namespace Velvet.Tests
             return caster;
         }
 
-        // GREEN_ON_BASE(characterization): main already carries the behaviour this case pins.
-        [Test]
-        public void Given_ASkewBesideAStylesheetRotate_When_ItIsDrawn_Then_TheMatrixIsTheRotateComposedWithTheSkew()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("w-[200px] h-[48px] skew-x-12 sheet-rotated", 20f, 1f,
+            TestName = "Given_ASkewBesideAStylesheetRotate_When_ItIsDrawn_Then_TheMatrixIsTheRotateComposedWithTheSkew")]
+        [TestCase("w-[200px] h-[48px] skew-x-12 sheet-scaled", 0f, 1.2f,
+            TestName = "Given_ASkewBesideAStylesheetScale_When_ItIsDrawn_Then_TheMatrixIsTheScaleComposedWithTheSkew")]
+        [TestCase("w-[200px] h-[48px] skew-x-12 sheet-rotated rotate-[10deg]", 10f, 1f,
+            TestName = "Given_ASkewBesideAStylesheetRotateAndAnInlineRotate_When_ItIsDrawn_Then_TheInlineRotateIsComposed")]
+        public void Given_ASkewBesideAStylesheetTransform_When_ItIsDrawn_Then_TheTransformInForceIsComposedWithTheSkew(
+            string classes, float degrees, float scale)
         {
             // Arrange
             var rules = Rules();
             Attach(rules);
-            var caster = Mount("w-[200px] h-[48px] skew-x-12 sheet-rotated");
+            var caster = Mount(classes);
 
             // Act
             var drawn = Measured(rules, caster);
 
             // Assert
-            Assert.That(drawn, Is.EqualTo(SkewCompositeMath.Composite(20f, 1f, 1f, 12f, 0f)).Within(1e-3f));
-        }
-
-        // GREEN_ON_BASE(characterization): main already carries the behaviour this case pins.
-        [Test]
-        public void Given_ASkewBesideAStylesheetScale_When_ItIsDrawn_Then_TheMatrixIsTheScaleComposedWithTheSkew()
-        {
-            // Arrange
-            var rules = Rules();
-            Attach(rules);
-            var caster = Mount("w-[200px] h-[48px] skew-x-12 sheet-scaled");
-
-            // Act
-            var drawn = Measured(rules, caster);
-
-            // Assert
-            Assert.That(drawn, Is.EqualTo(SkewCompositeMath.Composite(0f, 1.2f, 1.2f, 12f, 0f)).Within(1e-3f));
+            Assert.That(drawn, Is.EqualTo(SkewCompositeMath.Composite(degrees, scale, scale, 12f, 0f)).Within(1e-3f));
         }
 
         // GREEN_ON_BASE(characterization): main already carries the behaviour this case pins.
@@ -130,22 +120,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Measured(rules, caster), Is.EqualTo(SkewCompositeMath.Composite(0f, 1f, 1f, 12f, 0f)).Within(1e-3f));
-        }
-
-        // GREEN_ON_BASE(characterization): main already carries the behaviour this case pins.
-        [Test]
-        public void Given_ASkewBesideAStylesheetRotateAndAnInlineRotate_When_ItIsDrawn_Then_TheInlineRotateIsComposed()
-        {
-            // Arrange
-            var rules = Rules();
-            Attach(rules);
-            var caster = Mount("w-[200px] h-[48px] skew-x-12 sheet-rotated rotate-[10deg]");
-
-            // Act
-            var drawn = Measured(rules, caster);
-
-            // Assert
-            Assert.That(drawn, Is.EqualTo(SkewCompositeMath.Composite(10f, 1f, 1f, 12f, 0f)).Within(1e-3f));
         }
     }
 }

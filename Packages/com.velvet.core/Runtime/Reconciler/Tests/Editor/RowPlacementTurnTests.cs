@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
@@ -141,6 +143,35 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(log, Is.EqualTo("ins:A[xAB] lay-x:A[xAB] ins:B[xAyB] lay-x:B[xAyB]"));
+        }
+
+        [Component]
+        private static VNode TwoRows() => V.Fragment(new[] { Plain("p"), Plain("q") });
+
+        [Component]
+        private static VNode ThrowsOnceUpdated(bool updated) => updated ? throw new InvalidOperationException("thrown") : null;
+
+        // Dropping `commit.ForgetUnitsFrom(preCount, _ctx.Pass.Around);` reddens it.
+        [Test]
+        public void Given_ABoundaryThatShowsItsFallbackAheadOfAFragmentTurnedRound_When_TheTurnsInTheFragmentRun_Then_EachFindsTheRowsAheadOfItPlaced()
+        {
+            // Arrange
+            LogAssert.Expect(LogType.Exception, "InvalidOperationException: thrown");
+
+            // Act
+            var log = LogOfTheUpdate(updated => new VNode[]
+            {
+                V.ErrorBoundary(_ => Plain("f"), new VNode[]
+                {
+                    V.Component(TwoRows, key: "two"),
+                    V.Component(ThrowsOnceUpdated, updated, key: "throws"),
+                }, key: "boundary"),
+                V.Fragment((updated ? new[] { "X", "C", "Y" } : new[] { "Y", "C", "X" })
+                    .Select(name => Look(name, updated)).ToArray(), key: "w"),
+            });
+
+            // Assert
+            Assert.That(log, Is.EqualTo("ins:X[YCfX] lay-x:X[YCfX] ins:C[YfXC] lay-x:C[YfXC] ins:Y[fXCY] lay-x:Y[fXCY]"));
         }
 
         private static VNode Wrap(string kind, params VNode[] children)

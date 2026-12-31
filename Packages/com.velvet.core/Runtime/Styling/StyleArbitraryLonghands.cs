@@ -145,6 +145,9 @@ namespace Velvet
             Set(sets, ArbitraryProperty.BackgroundPosition, StyleLonghand.BackgroundPositionX,
                 StyleLonghand.BackgroundPositionY);
 
+            Set(sets, ArbitraryProperty.Display, StyleLonghand.Display);
+            Set(sets, ArbitraryProperty.Visibility, StyleLonghand.Visibility);
+
             return sets;
         }
 
