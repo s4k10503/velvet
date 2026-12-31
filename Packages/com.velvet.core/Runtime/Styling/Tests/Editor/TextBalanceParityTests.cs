@@ -1,4 +1,3 @@
-using System.Reflection;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 
@@ -165,14 +164,6 @@ namespace Velvet.Tests
         }
 
         private static int GetManipulatorCount(Reconciler reconciler)
-        {
-            var ctxField = typeof(Reconciler).GetField("_ctx", BindingFlags.NonPublic | BindingFlags.Instance);
-            Assert.That(ctxField, Is.Not.Null, "_ctx field not found");
-            var ctx = ctxField.GetValue(reconciler);
-            var prop = ctx.GetType().GetProperty("TextBalanceManipulators");
-            Assert.That(prop, Is.Not.Null, "TextBalanceManipulators property not found");
-            var dict = prop.GetValue(ctx) as System.Collections.IDictionary;
-            return dict?.Count ?? 0;
-        }
+            => ReconcilerContextProbe.Of(reconciler).Host.Styling.TextBalanceManipulators.Count;
     }
 }
