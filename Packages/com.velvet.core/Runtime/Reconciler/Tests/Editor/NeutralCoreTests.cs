@@ -36,7 +36,7 @@ namespace Velvet.Tests
         }
 
         // Reading an attribute's enum argument resolves the enum, whatever assembly declares it.
-        private static DefaultAssemblyResolver LoadedAssemblies()
+        internal static DefaultAssemblyResolver LoadedAssemblies()
         {
             var resolver = new DefaultAssemblyResolver();
             var directories = typeof(V).Assembly.GetReferencedAssemblies().Select(System.Reflection.Assembly.Load)
@@ -118,16 +118,16 @@ namespace Velvet.Tests
 
         private static string SourceName(TypeDefinition type) => type.Name.Split('`')[0];
 
-        private static IEnumerable<TypeDefinition> WithNested(TypeDefinition type)
+        internal static IEnumerable<TypeDefinition> WithNested(TypeDefinition type)
             => type.NestedTypes.SelectMany(WithNested).Prepend(type);
 
-        private static bool IsUIToolkit(TypeReference type)
+        internal static bool IsUIToolkit(TypeReference type)
         {
             while (type.DeclaringType != null) type = type.DeclaringType;
             return type.Namespace == UIToolkit || type.Namespace.StartsWith(UIToolkit + ".", StringComparison.Ordinal);
         }
 
-        private static IEnumerable<TypeReference> Named(TypeDefinition type)
+        internal static IEnumerable<TypeReference> Named(TypeDefinition type)
             => type.NestedTypes.Where(nested => nested.Name.StartsWith("<", StringComparison.Ordinal))
                 .SelectMany(WithNested)
                 .Prepend(type)

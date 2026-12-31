@@ -1,0 +1,124 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+
+namespace Velvet.TestUtilities.Rendering
+{
+    /// <summary>
+    /// The host scheduler of one tree, whose passes run when a test asks. A callback waits while the instance it was
+    /// registered on is out of the tree.
+    /// </summary>
+    internal sealed class TestHostScheduler : IHostScheduler
+    {
+        private const int MaxPasses = 1000;
+
+        private static readonly FieldInfo s_handoffs =
+            typeof(VelvetMainThread).GetField("_pending", BindingFlags.Static | BindingFlags.NonPublic)
+            ?? throw new MissingFieldException(typeof(VelvetMainThread).FullName, "_pending");
+
+        private readonly Func<HostInstance, bool> _isAttached;
+        private readonly List<(HostInstance On, Action Callback)> _waiting = new();
+        private int _brackets;
+        private object? _served;
+        private int _acts;
+
+        internal TestHostScheduler(Func<HostInstance, bool> isAttached) => _isAttached = isAttached;
+
+        public int CurrentPass { get; private set; }
+
+        public void Schedule(HostInstance on, Action callback)
+        {
+            if (!on.IsNone) _waiting.Add((on, callback));
+        }
+
+        // A number no earlier bracket had: FiberBatchScheduler takes an admission it made under the same one for its own.
+        public HostPass Enter(HostInstance on)
+        {
+            var outer = new HostPass(CurrentPass, _served);
+            CurrentPass = ++_brackets;
+            _served = Serves(on) ? this : null;
+            return outer;
+        }
+
+        public void Exit(HostPass outer) => (CurrentPass, _served) = (outer.Id, outer.Host);
+
+        public void Run<T>(HostInstance on, T state, Action<T> body)
+        {
+            var outer = Enter(on);
+            try
+            {
+                body(state);
+            }
+            finally
+            {
+                Exit(outer);
+            }
+        }
+
+        public bool InPassOf(HostInstance on) => _served != null && Serves(on);
+
+        public bool RunsAlongside(HostInstance on, HostInstance beside) => Serves(on) || !Serves(beside);
+
+        /// <summary>
+        /// Runs the callbacks registered before this call, in that order. One registered while it runs waits for the next
+        /// pass, and what one throws leaves those behind it registered.
+        /// </summary>
+        /// <returns>Whether any ran.</returns>
+        internal bool RunPass()
+        {
+            var ran = false;
+            var at = 0;
+            for (var left = _waiting.Count; left > 0; left--)
+            {
+                var (on, callback) = _waiting[at];
+                if (!Serves(on))
+                {
+                    at++;
+                    continue;
+                }
+                _waiting.RemoveAt(at);
+                ran = true;
+                callback();
+            }
+            return ran;
+        }
+
+        /// <summary>
+        /// Runs <paramref name="action"/>, then the passes and what was handed to the main thread, until neither
+        /// holds anything that can run. A nested call leaves that to the outermost one, as React's <c>act</c> does. It
+        /// runs no frame of a <see cref="TestFrameClock"/>.
+        /// </summary>
+        internal void Act(Action action)
+        {
+            _acts++;
+            try
+            {
+                action();
+            }
+            finally
+            {
+                _acts--;
+            }
+            if (_acts > 0) return;
+            for (var passes = 0; Step(); passes++)
+            {
+                if (passes == MaxPasses) throw new InvalidOperationException($"The tree still had work after {MaxPasses} passes.");
+            }
+        }
+
+        /// <summary>
+        /// Runs what was handed to the main thread, then one pass, which takes a parked render
+        /// one slice further.
+        /// </summary>
+        /// <returns>Whether there was anything to run.</returns>
+        internal bool Step()
+        {
+            var handedOff = ((ICollection)s_handoffs.GetValue(null)).Count > 0;
+            VelvetMainThread.RunHandoffs();
+            return RunPass() || handedOff;
+        }
+
+        private bool Serves(HostInstance on) => !on.IsNone && _isAttached(on);
+    }
+}
