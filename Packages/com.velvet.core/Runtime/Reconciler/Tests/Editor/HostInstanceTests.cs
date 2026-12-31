@@ -48,7 +48,7 @@ namespace Velvet.Tests
             Assert.That(same, Is.False);
         }
 
-        // Two boxes of one instance are two objects, so an identity test or a table of objects that takes one never finds it.
+        // An identity test against a boxed instance, or its look-up in a table of elements, matches nothing.
         [Test]
         public void Given_TheRuntimeAssembly_When_ItsMethodsAreRead_Then_NoneBoxesAnInstance()
         {
