@@ -70,6 +70,7 @@ Packages/com.velvet.core/Runtime/Styling/BezierTweenDriver.cs	5
 Packages/com.velvet.core/Runtime/Styling/BorderPreflight.cs	6
 Packages/com.velvet.core/Runtime/Styling/BundledClassTransform.cs	2
 Packages/com.velvet.core/Runtime/Styling/CancelledTransitionEvents.cs	1
+Packages/com.velvet.core/Runtime/Styling/DefaultFamilyRoots.cs	1
 Packages/com.velvet.core/Runtime/Styling/DivideDashPainter.cs	8
 Packages/com.velvet.core/Runtime/Styling/GradientBackground.cs	2
 Packages/com.velvet.core/Runtime/Styling/LayoutIdLook.cs	1
