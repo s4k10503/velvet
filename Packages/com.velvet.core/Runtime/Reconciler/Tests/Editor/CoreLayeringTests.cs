@@ -28,7 +28,7 @@ namespace Velvet.Tests
             RegexOptions.Compiled | RegexOptions.Singleline);
 
         private static readonly Regex TypeDeclaration = new(
-            @"\b(?:record\s+(?:class|struct)|class|struct|interface|enum|record)\s+@?(\w+)|\bdelegate\s+[^;(]*?\b(\w+)\s*(?:<[^;(]*>)?\s*\(",
+            @"\b(?:record\s+(?:class|struct)|class|struct|interface|enum|record)\s+@?(\w+)|\bdelegate\s+(?:\([^;]*?\)|[^;(])*?\b(\w+)\s*(?:<[^;(]*>)?\s*\(",
             RegexOptions.Compiled);
 
         internal static string Redacted(string path)

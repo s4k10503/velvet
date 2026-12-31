@@ -21,12 +21,35 @@ namespace Velvet.Tests
         private const string UIToolkit = "UnityEngine.UIElements";
 
         private ModuleDefinition _runtime = null!;
+        private DefaultAssemblyResolver _resolver = null!;
 
         [SetUp]
-        public void SetUp() => _runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
+        public void SetUp()
+            => _runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location,
+                new ReaderParameters { AssemblyResolver = _resolver = LoadedAssemblies() });
 
         [TearDown]
-        public void TearDown() => _runtime.Dispose();
+        public void TearDown()
+        {
+            _runtime.Dispose();
+            _resolver.Dispose();
+        }
+
+        // Reading an attribute's enum argument resolves the enum, whatever assembly declares it.
+        private static DefaultAssemblyResolver LoadedAssemblies()
+        {
+            var resolver = new DefaultAssemblyResolver();
+            var directories = typeof(V).Assembly.GetReferencedAssemblies().Select(System.Reflection.Assembly.Load)
+                .Concat(AppDomain.CurrentDomain.GetAssemblies())
+                .Where(loaded => !loaded.IsDynamic && !string.IsNullOrEmpty(loaded.Location))
+                .Select(loaded => Path.GetDirectoryName(loaded.Location))
+                .Distinct();
+            foreach (var directory in directories)
+            {
+                resolver.AddSearchDirectory(directory);
+            }
+            return resolver;
+        }
 
         [Test]
         public void Given_TheSourcesOfTheCore_When_TheTypesTheyDeclareAreLookedUp_Then_EachIsReadFromTheAssembly()
