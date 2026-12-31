@@ -865,12 +865,16 @@ namespace Velvet.Tests
             Assert.That(position, Is.EqualTo(0.125f).Within(1e-4f));
         }
 
-        [Test]
-        public void Given_ListsWhosePositionsDifferBeyondTheBox_When_Compared_Then_TheyAreNotEqual()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("bg-linear-[to_right,#000000,#ffffff_150%]", "bg-linear-[to_right,#000000,#ffffff_200%]",
+            TestName = "Given_ListsWhosePositionsDifferBeyondTheBox_When_Compared_Then_TheyAreNotEqual")]
+        [TestCase("bg-linear-[to_right,#000000,25%,#ffffff]", "bg-linear-[to_right,#000000,75%,#ffffff]",
+            TestName = "Given_ListsDifferingInAHint_When_Compared_Then_TheyAreNotEqual")]
+        public void Given_ListsDifferingInOnePosition_When_Compared_Then_TheyAreNotEqual(string one, string other)
         {
             // Arrange
-            StyleGradientClass.TryExtract(new[] { "bg-linear-[to_right,#000000,#ffffff_150%]" }, out var a);
-            StyleGradientClass.TryExtract(new[] { "bg-linear-[to_right,#000000,#ffffff_200%]" }, out var b);
+            StyleGradientClass.TryExtract(new[] { one }, out var a);
+            StyleGradientClass.TryExtract(new[] { other }, out var b);
 
             // Act
             var equal = a.Equals(b);
@@ -1046,20 +1050,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(GradientBackground.NeedsAbsoluteSize(spec), Is.True);
-        }
-
-        [Test]
-        public void Given_ListsDifferingInAHint_When_Compared_Then_TheyAreNotEqual()
-        {
-            // Arrange
-            StyleGradientClass.TryExtract(new[] { "bg-linear-[to_right,#000000,25%,#ffffff]" }, out var a);
-            StyleGradientClass.TryExtract(new[] { "bg-linear-[to_right,#000000,75%,#ffffff]" }, out var b);
-
-            // Act
-            var equal = a.Equals(b);
-
-            // Assert
-            Assert.That(equal, Is.False);
         }
 
         #endregion
@@ -1326,28 +1316,17 @@ namespace Velvet.Tests
             Assert.That(equal, Is.False);
         }
 
-        [Test]
-        public void Given_FiveStopListsDifferingInTheFourthColour_When_Compared_Then_TheyAreNotEqual()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("bg-linear-[90deg,#0f172a_0%,#0f172a_45%,#ffffff_50%,#ff0000_55%,#0f172a_100%]",
+            TestName = "Given_FiveStopListsDifferingInTheFourthColour_When_Compared_Then_TheyAreNotEqual")]
+        [TestCase("bg-linear-[90deg,#0f172a_0%,#0f172a_40%,#ffffff_50%,#0f172a_55%,#0f172a_100%]",
+            TestName = "Given_FiveStopListsDifferingInTheSecondPosition_When_Compared_Then_TheyAreNotEqual")]
+        public void Given_FiveStopListsDifferingInOneStop_When_Compared_Then_TheyAreNotEqual(string other)
         {
             // Arrange
             StyleGradientClass.TryExtract(new[] { HighlightList }, out var a);
             StyleGradientClass.TryExtract(
-                new[] { "bg-linear-[90deg,#0f172a_0%,#0f172a_45%,#ffffff_50%,#ff0000_55%,#0f172a_100%]" }, out var b);
-
-            // Act
-            var equal = a.Equals(b);
-
-            // Assert
-            Assert.That(equal, Is.False);
-        }
-
-        [Test]
-        public void Given_FiveStopListsDifferingInTheSecondPosition_When_Compared_Then_TheyAreNotEqual()
-        {
-            // Arrange
-            StyleGradientClass.TryExtract(new[] { HighlightList }, out var a);
-            StyleGradientClass.TryExtract(
-                new[] { "bg-linear-[90deg,#0f172a_0%,#0f172a_40%,#ffffff_50%,#0f172a_55%,#0f172a_100%]" }, out var b);
+                new[] { other }, out var b);
 
             // Act
             var equal = a.Equals(b);

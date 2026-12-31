@@ -144,43 +144,30 @@ namespace Velvet.Tests
             Assert.That(ordinals, Is.EqualTo(new[] { 1, 0, 1 }));
         }
 
-        [Test]
-        public void Given_ARepeatedHoverVariant_When_ComparedWithOneHover_Then_ThePropertyOrderDecides()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("hover:hover:h-[10px]", "hover:w-[20px]", 0, 1,
+            TestName = "Given_ARepeatedHoverVariant_When_ComparedWithOneHover_Then_ThePropertyOrderDecides")]
+        [TestCase("[&:nth-child(1)]:h-[10px]", "[&:first-child]:w-[20px]", 1, 0,
+            TestName = "Given_TwoArbitraryStructuralSelectors_When_TheirPropertiesDisagree_Then_TheSelectorOrdersFirst")]
+        [TestCase("[&>*]:h-[10px]", "w-[20px]", 1, 0,
+            TestName = "Given_AChildAndAnUnwrappedRule_When_TheirPropertiesDisagree_Then_TheChildVariantOrdersLater")]
+        [TestCase("[&:first-child]:opacity-[0.5]", "[&:first-child]:w-[20px]", 1, 0,
+            TestName = "Given_OneSelectorOnOpacityAndWidth_When_Ordered_Then_PropertyOrderPrecedesCandidateOrder")]
+        [TestCase("hover:font-bold", "hover:w-[20px]", 1, 0,
+            TestName = "Given_AnUnlistedFontPropertyAndWidth_When_Ordered_Then_TheListedPropertyComesFirst")]
+        [TestCase("data-[state=a]:w-[20px]", "data-[state=z]:h-[10px]", 0, 1,
+            TestName = "Given_TwoValuesForOneDataKey_When_PropertiesDisagree_Then_TheAttributeValueOrdersFirst")]
+        public void Given_TwoRules_When_Ordered_Then_TheOrdinalsFollowTheRuleOrder(
+            string first, string second, int firstOrdinal, int secondOrdinal)
         {
             // Arrange
-            var names = new[] { "hover:hover:h-[10px]", "hover:w-[20px]" };
+            var names = new[] { first, second };
 
             // Act
             var ordinals = StyleRuleOrder.OrdinalsOf(names);
 
             // Assert
-            Assert.That(ordinals, Is.EqualTo(new[] { 0, 1 }));
-        }
-
-        [Test]
-        public void Given_TwoArbitraryStructuralSelectors_When_TheirPropertiesDisagree_Then_TheSelectorOrdersFirst()
-        {
-            // Arrange
-            var names = new[] { "[&:nth-child(1)]:h-[10px]", "[&:first-child]:w-[20px]" };
-
-            // Act
-            var ordinals = StyleRuleOrder.OrdinalsOf(names);
-
-            // Assert
-            Assert.That(ordinals, Is.EqualTo(new[] { 1, 0 }));
-        }
-
-        [Test]
-        public void Given_AChildAndAnUnwrappedRule_When_TheirPropertiesDisagree_Then_TheChildVariantOrdersLater()
-        {
-            // Arrange
-            var names = new[] { "[&>*]:h-[10px]", "w-[20px]" };
-
-            // Act
-            var ordinals = StyleRuleOrder.OrdinalsOf(names);
-
-            // Assert
-            Assert.That(ordinals, Is.EqualTo(new[] { 1, 0 }));
+            Assert.That(ordinals, Is.EqualTo(new[] { firstOrdinal, secondOrdinal }));
         }
 
         [TestCase(false)]
@@ -206,32 +193,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(width, Is.EqualTo(10f));
-        }
-
-        [Test]
-        public void Given_OneSelectorOnOpacityAndWidth_When_Ordered_Then_PropertyOrderPrecedesCandidateOrder()
-        {
-            // Arrange
-            var names = new[] { "[&:first-child]:opacity-[0.5]", "[&:first-child]:w-[20px]" };
-
-            // Act
-            var ordinals = StyleRuleOrder.OrdinalsOf(names);
-
-            // Assert
-            Assert.That(ordinals, Is.EqualTo(new[] { 1, 0 }));
-        }
-
-        [Test]
-        public void Given_AnUnlistedFontPropertyAndWidth_When_Ordered_Then_TheListedPropertyComesFirst()
-        {
-            // Arrange
-            var names = new[] { "hover:font-bold", "hover:w-[20px]" };
-
-            // Act
-            var ordinals = StyleRuleOrder.OrdinalsOf(names);
-
-            // Assert
-            Assert.That(ordinals, Is.EqualTo(new[] { 1, 0 }));
         }
 
         [TestCase(false)]
@@ -278,19 +239,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(width, Is.EqualTo(10f));
-        }
-
-        [Test]
-        public void Given_TwoValuesForOneDataKey_When_PropertiesDisagree_Then_TheAttributeValueOrdersFirst()
-        {
-            // Arrange
-            var names = new[] { "data-[state=a]:w-[20px]", "data-[state=z]:h-[10px]" };
-
-            // Act
-            var ordinals = StyleRuleOrder.OrdinalsOf(names);
-
-            // Assert
-            Assert.That(ordinals, Is.EqualTo(new[] { 0, 1 }));
         }
 
         // GREEN_ON_BASE(characterization): an unchanged tracked gate already avoids a redundant resolver callback.

@@ -164,18 +164,22 @@ namespace Velvet.Tests
             Assert.That(normalized, Is.Null);
         }
 
-        [Test]
-        public void Given_ABottomBorderColouredByAProjectToken_When_Mounted_Then_OnlyTheBottomEdgeTakesIt()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("border-2 border-slate-300 border-b-brandtest", "FF0066",
+            TestName = "Given_ABottomBorderColouredByAProjectToken_When_Mounted_Then_OnlyTheBottomEdgeTakesIt")]
+        [TestCase("border-2 border-slate-300 border-b-primary", "155DFC",
+            TestName = "Given_ABuiltInSemanticColourOnABorderSide_When_Mounted_Then_TheSideTakesTheTokenAndTheOthersKeepTheShorthand")]
+        public void Given_OneBorderSideColouredByAToken_When_Mounted_Then_OnlyThatSideTakesIt(string classes, string bottom)
         {
             // Arrange
             AttachSheets(true);
 
             // Act
-            var leaf = Mount("border-2 border-slate-300 border-b-brandtest");
+            var leaf = Mount(classes);
 
             // Assert
             Assert.That(new[] { Rgb(leaf.style.borderBottomColor), ColorUtility.ToHtmlStringRGB(leaf.resolvedStyle.borderTopColor) },
-                Is.EqualTo(new[] { "FF0066", "CAD5E2" }));
+                Is.EqualTo(new[] { bottom, "CAD5E2" }));
         }
 
         [Test]
@@ -195,20 +199,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Rgb(leaf.style.backgroundColor), Is.EqualTo("00FF00"));
-        }
-
-        [Test]
-        public void Given_ABuiltInSemanticColourOnABorderSide_When_Mounted_Then_TheSideTakesTheTokenAndTheOthersKeepTheShorthand()
-        {
-            // Arrange
-            AttachSheets(true);
-
-            // Act
-            var leaf = Mount("border-2 border-slate-300 border-b-primary");
-
-            // Assert
-            Assert.That(new[] { Rgb(leaf.style.borderBottomColor), ColorUtility.ToHtmlStringRGB(leaf.resolvedStyle.borderTopColor) },
-                Is.EqualTo(new[] { "155DFC", "CAD5E2" }));
         }
 
         [Test]
@@ -356,15 +346,18 @@ namespace Velvet.Tests
             Assert.That(leaf.ClassListContains("bg-red-500"), Is.False);
         }
 
-        [Test]
-        public void Given_TheColorNamespaceSetToInitial_When_APaletteOpacityFormIsMounted_Then_NoColourIsApplied()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("bg-red-500/50", TestName = "Given_TheColorNamespaceSetToInitial_When_APaletteOpacityFormIsMounted_Then_NoColourIsApplied")]
+        [TestCase("bg-primary/50",
+            TestName = "Given_AColourDeclaredAfterTheColorNamespaceWasSetToInitial_When_ABundledOpacityFormIsMounted_Then_NoColourIsApplied")]
+        public void Given_TheColorNamespaceSetToInitial_When_AnOpacityFormIsMounted_Then_NoColourIsApplied(string className)
         {
             // Arrange
             AttachSheets(true);
             Attach(ClearedSheet);
 
             // Act
-            var leaf = Mount("bg-red-500/50");
+            var leaf = Mount(className);
 
             // Assert
             Assert.That(leaf.style.backgroundColor.value, Is.EqualTo(new Color(0f, 0f, 0f, 0f)));
@@ -476,8 +469,12 @@ namespace Velvet.Tests
             Assert.That(normalized, Is.EqualTo("bg-[color:var(--color-brandtest)]"));
         }
 
-        [Test]
-        public void Given_AContainerSizeDeclared_When_ItsQueryIsRead_Then_TheThresholdIsTheDeclaredLength()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("@widetest", 1600f, TestName = "Given_AContainerSizeDeclared_When_ItsQueryIsRead_Then_TheThresholdIsTheDeclaredLength")]
+        [TestCase("@min-3xltest/*viewport", 1920f,
+            TestName = "Given_ABreakpointASheetDeclares_When_ItsQueryIsRead_Then_TheThresholdIsTheDeclaredLength")]
+        public void Given_AThresholdASheetDeclares_When_ItsQueryIsRead_Then_ItIsTheDeclaredLength(
+            string variant, float threshold)
         {
             // Arrange
             AttachSheets(false);
@@ -487,12 +484,12 @@ namespace Velvet.Tests
             float px;
             using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
             {
-                StyleContainerQuery.TryParse("@widetest", out var query);
+                StyleContainerQuery.TryParse(variant, out var query);
                 px = query.Px;
             }
 
             // Assert
-            Assert.That(px, Is.EqualTo(1600f));
+            Assert.That(px, Is.EqualTo(threshold));
         }
 
         [Test]
@@ -612,25 +609,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(name, Is.EqualTo(expected));
-        }
-
-        [Test]
-        public void Given_ABreakpointASheetDeclares_When_ItsQueryIsRead_Then_TheThresholdIsTheDeclaredLength()
-        {
-            // Arrange
-            AttachSheets(false);
-            _mounted = V.Mount(_window.rootVisualElement, V.Div());
-
-            // Act
-            float px;
-            using (StyleThemeTokens.Pass(_mounted.Root.Reconciler.Context))
-            {
-                StyleContainerQuery.TryParse("@min-3xltest/*viewport", out var query);
-                px = query.Px;
-            }
-
-            // Assert
-            Assert.That(px, Is.EqualTo(1920f));
         }
 
         [Test]
@@ -850,20 +828,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(parsed, Is.False);
-        }
-
-        [Test]
-        public void Given_AColourDeclaredAfterTheColorNamespaceWasSetToInitial_When_ABundledOpacityFormIsMounted_Then_NoColourIsApplied()
-        {
-            // Arrange
-            AttachSheets(true);
-            Attach(ClearedSheet);
-
-            // Act
-            var leaf = Mount("bg-primary/50");
-
-            // Assert
-            Assert.That(leaf.style.backgroundColor.value, Is.EqualTo(new Color(0f, 0f, 0f, 0f)));
         }
 
         // GREEN_ON_BASE(refactor): the base tells the mount in the poll's own tick, and this branch in the one after it.

@@ -435,29 +435,17 @@ namespace Velvet.Tests
             Assert.That(written ? label.style.minWidth.value.value : float.NaN, Is.EqualTo(4f).Within(0.01f));
         }
 
-        [Test]
-        public void Given_ALabelWithABracketCalcPercentWidth_When_ItsParentShrinksAndOnlyItsParentsGeometryEventFires_Then_ItsMinWidthFollowsTheWidth()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("shrink-0 w-[calc(50%+2px)]",
+            TestName = "Given_ALabelWithABracketCalcPercentWidth_When_ItsParentShrinksAndOnlyItsParentsGeometryEventFires_Then_ItsMinWidthFollowsTheWidth")]
+        [TestCase("shrink-0 size-[calc(50%+2px)]",
+            TestName = "Given_ALabelWithABracketCalcPercentSizeInARow_When_ItsParentShrinksAndOnlyItsParentsGeometryEventFires_Then_ItsMinWidthFollowsTheSize")]
+        public void Given_ALabelWithABracketCalcPercentInARow_When_ItsParentShrinksAndOnlyItsParentsGeometryEventFires_Then_ItsMinWidthFollows(
+            string classes)
         {
             // Arrange
             using var scope = new ReconcilerScope();
-            var label = MountPolled(scope, RowParent, "shrink-0 w-[calc(50%+2px)]");
-            var parent = label.parent;
-            var written = IsPixels(label.style.width, 1002f);
-
-            // Act
-            ResizeParent(parent, true);
-            FireGeometry(parent);
-
-            // Assert — NaN where the resolver never wrote the percentage as pixels, which the expected value is not.
-            Assert.That(written ? label.style.minWidth.value.value : float.NaN, Is.EqualTo(4f).Within(0.01f));
-        }
-
-        [Test]
-        public void Given_ALabelWithABracketCalcPercentSizeInARow_When_ItsParentShrinksAndOnlyItsParentsGeometryEventFires_Then_ItsMinWidthFollowsTheSize()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-            var label = MountPolled(scope, RowParent, "shrink-0 size-[calc(50%+2px)]");
+            var label = MountPolled(scope, RowParent, classes);
             var parent = label.parent;
             var written = IsPixels(label.style.width, 1002f);
 
@@ -486,29 +474,17 @@ namespace Velvet.Tests
             Assert.That(written ? label.style.minHeight.value.value : float.NaN, Is.EqualTo(3f).Within(0.01f));
         }
 
-        [Test]
-        public void Given_ALabelWithABracketCalcPercentHeight_When_ItsParentShrinksAndOnlyItsParentsGeometryEventFires_Then_ItsMinHeightFollowsTheHeight()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("h-[calc(50%+2px)]",
+            TestName = "Given_ALabelWithABracketCalcPercentHeight_When_ItsParentShrinksAndOnlyItsParentsGeometryEventFires_Then_ItsMinHeightFollowsTheHeight")]
+        [TestCase("size-[calc(50%+2px)]",
+            TestName = "Given_ALabelWithABracketCalcPercentSizeInAColumn_When_ItsParentShrinksAndOnlyItsParentsGeometryEventFires_Then_ItsMinHeightFollowsTheSize")]
+        public void Given_ALabelWithABracketCalcPercentInAColumn_When_ItsParentShrinksAndOnlyItsParentsGeometryEventFires_Then_ItsMinHeightFollows(
+            string classes)
         {
             // Arrange
             using var scope = new ReconcilerScope();
-            var label = MountPolled(scope, ColumnParent, "h-[calc(50%+2px)]");
-            var parent = label.parent;
-            var written = IsPixels(label.style.height, 1002f);
-
-            // Act
-            ResizeParent(parent, false);
-            FireGeometry(parent);
-
-            // Assert — NaN where the resolver never wrote the percentage as pixels, which the expected value is not.
-            Assert.That(written ? label.style.minHeight.value.value : float.NaN, Is.EqualTo(3f).Within(0.01f));
-        }
-
-        [Test]
-        public void Given_ALabelWithABracketCalcPercentSizeInAColumn_When_ItsParentShrinksAndOnlyItsParentsGeometryEventFires_Then_ItsMinHeightFollowsTheSize()
-        {
-            // Arrange
-            using var scope = new ReconcilerScope();
-            var label = MountPolled(scope, ColumnParent, "size-[calc(50%+2px)]");
+            var label = MountPolled(scope, ColumnParent, classes);
             var parent = label.parent;
             var written = IsPixels(label.style.height, 1002f);
 
