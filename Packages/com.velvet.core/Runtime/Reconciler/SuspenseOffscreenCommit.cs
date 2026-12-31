@@ -91,6 +91,7 @@ namespace Velvet
                     Ctx.AttachRefsHiddenUnder(element);
                 }
                 FocusScopeDriver.FireDeferredAutoFocus(Ctx);
+                FiberFocusNavigator.PullBackAfterReveal();
             }
             foreach (var (fiber, hidden) in _afterTheWalk)
             {

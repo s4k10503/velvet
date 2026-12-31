@@ -185,7 +185,7 @@ namespace Velvet
         // For a consumer hooked onto an element that can already hold the focus, which sends no FocusEvent for it.
         public void ReadFocus()
         {
-            if (_target != null && ReferenceEquals(_target.focusController?.focusedElement, _target))
+            if (_target is { hasFocusPseudoState: true })
             {
                 OnFocus();
             }

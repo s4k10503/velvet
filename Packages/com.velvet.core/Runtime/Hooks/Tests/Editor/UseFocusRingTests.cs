@@ -213,10 +213,10 @@ namespace Velvet.Tests
             });
 
         // Whether the element was hidden in between.
-        private bool HideAndRevealTheFocusedRing()
+        private bool HideAndRevealTheFocusedRing(VisualElement parent = null)
         {
             s_pending = new VelvetTaskCompletionSource<int>();
-            _mounted = V.Mount(_host.Root, V.Component(SuspendingRingHost, key: "root"));
+            _mounted = V.Mount(parent ?? _host.Root, V.Component(SuspendingRingHost, key: "root"));
             PressAKey();
             _host.Root.Q<VisualElement>("target").Focus();
             _mounted.FlushStateForTest();
@@ -248,6 +248,21 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(hidden ? s_ring.IsFocusVisible : (bool?)null, Is.True);
+        }
+
+        // The panel names the list as its focused element while something inside the list holds the focus.
+        [Test]
+        public void Given_AFocusedRingInsideAListView_When_ASuspenseHidesAndRevealsItBeforeALayoutPass_Then_IsFocusedStaysTrue()
+        {
+            // Arrange
+            var list = new ListView();
+            _host.Root.Add(list);
+
+            // Act
+            var hidden = HideAndRevealTheFocusedRing(list.Q<ScrollView>().contentContainer);
+
+            // Assert
+            Assert.That(hidden ? s_ring.IsFocused : (bool?)null, Is.True);
         }
 
         [Component]

@@ -44,6 +44,8 @@ namespace Velvet
         // what the setting held then, so neither a keyed reorder's re-attach nor a post-mount settings
         // flip can ever fire it again.
         public bool AutoFocusFired;
+        // Focus left this contained scope and has not been back in it.
+        public bool AwaitsFocus;
         public EventCallback<AttachToPanelEvent>? OnAttach;
         public ReconcilerContext? Context;
         public VisualElement? PortalPlaceholder;
@@ -489,18 +491,16 @@ namespace Velvet
             // Entering a SingleTabStop scope from outside: the group is one tab stop, so the move lands on
             // the member last used, else the group's first member — from either direction (the WAI-ARIA
             // composite contract; a backward move's raw prediction would be the group's ring-LAST).
-            var panelRing = new VisualElementFocusRing(move.PanelRoot);
-            var entryPredicted =
-                panelRing.GetNextFocusable(focused, ToRingDirection(move.Forward)) as VisualElement;
-            if (entryPredicted == null)
+            var direction = ToRingDirection(move.Forward);
+            if (new ScopeRing(move.PanelRoot).Next(focused, direction) is not { } entryPredicted)
             {
                 return;
             }
             // Focus sitting in a group never reaches this mode, so a group the prediction lands in is entered
-            // from outside. Landing == predicted: the engine's own move already enters at the group's correct
+            // from outside. Landing == the engine's prediction: its own move already enters at the group's correct
             // stop (a forward move's raw prediction IS the group's ring-first), or lands outside any group.
             var landing = ResolveScopeEntryTarget(entryPredicted, ctx);
-            if (!ReferenceEquals(landing, entryPredicted))
+            if (!ReferenceEquals(landing, new VisualElementFocusRing(move.PanelRoot).GetNextFocusable(focused, direction)))
             {
                 Redirect(move.Evt, move.Panel, landing);
             }
@@ -547,12 +547,12 @@ namespace Velvet
             var direction = ToRingDirection(move.Forward);
             if (requireRingEdge)
             {
-                var hostRing = new VisualElementFocusRing(move.PanelRoot);
-                var predicted = hostRing.GetNextFocusable(focused, direction);
-                // GetNextFocusable(null, right) is the ring's first element and (null, left) its last, so a
+                var hostRing = new ScopeRing(move.PanelRoot);
+                var predicted = hostRing.Next(focused, direction);
+                // Next(null, right) is the ring's first element and (null, left) its last, so a
                 // predicted move landing there is exactly the wrap this escape replaces. A single-element
                 // host wraps onto itself and still escapes, which is the correct chained behavior.
-                var ringEdge = hostRing.GetNextFocusable(null, direction);
+                var ringEdge = hostRing.Next(null, direction);
                 if (predicted == null || !ReferenceEquals(predicted, ringEdge))
                 {
                     return false;
@@ -607,9 +607,9 @@ namespace Velvet
             var direction = ToRingDirection(move.Forward);
             if (requireRingEdge)
             {
-                var ring = new VisualElementFocusRing(move.PanelRoot);
-                var predicted = ring.GetNextFocusable(move.Focused, direction);
-                if (predicted == null || !ReferenceEquals(predicted, ring.GetNextFocusable(null, direction)))
+                var ring = new ScopeRing(move.PanelRoot);
+                var predicted = ring.Next(move.Focused, direction);
+                if (predicted == null || !ReferenceEquals(predicted, ring.Next(null, direction)))
                 {
                     return false;
                 }
@@ -617,7 +617,7 @@ namespace Velvet
             for (var step = 1; step < panels.Count; step++)
             {
                 var index = ((at + (move.Forward ? step : -step)) % panels.Count + panels.Count) % panels.Count;
-                if (new VisualElementFocusRing(panels[index]).GetNextFocusable(null, direction) is not VisualElement edge
+                if (new ScopeRing(panels[index]).Next(null, direction) is not { } edge
                     || !edge.canGrabFocus)
                 {
                     continue;
@@ -662,8 +662,7 @@ namespace Velvet
                 return landing;
             }
             var hostRoot = record.Document.rootVisualElement;
-            return new VisualElementFocusRing(hostRoot.panel?.visualTree ?? hostRoot)
-                .GetNextFocusable(null, ToRingDirection(forward)) as VisualElement ?? landing;
+            return new ScopeRing(hostRoot.panel?.visualTree ?? hostRoot).Next(null, ToRingDirection(forward)) ?? landing;
         }
 
         // Resolves the chained placeholder owning `panel`'s ring-edge escape. The registry is keyed by the
@@ -694,8 +693,8 @@ namespace Velvet
                 return false;
             }
             var direction = ToRingDirection(move.Forward);
-            var ring = new VisualElementFocusRing(move.PanelRoot);
-            var predicted = ring.GetNextFocusable(move.Focused, direction) as VisualElement;
+            var ring = new ScopeRing(move.PanelRoot);
+            var predicted = ring.Next(move.Focused, direction);
             var landing = LogicalNeighbour(ring, move.Focused, predicted, direction, ctx);
             if (landing == null || ReferenceEquals(landing, predicted) || !landing.canGrabFocus)
             {
@@ -709,7 +708,7 @@ namespace Velvet
         // relocated element is skipped, since that element is entered through its placeholder (SkipRelocated). A
         // move that leaves a relocated element — focused's own, or one around it — leaves it at its declared
         // slot, so the walk starts over from that element's placeholder, once per relocated element it leaves.
-        private static VisualElement? LogicalNeighbour(VisualElementFocusRing ring, VisualElement focused,
+        private static VisualElement? LogicalNeighbour(in ScopeRing ring, VisualElement focused,
             VisualElement? predicted, FocusChangeDirection direction, ReconcilerContext ctx)
         {
             var landing = SkipRelocated(ring, predicted, direction, ctx, from: focused);
@@ -717,7 +716,7 @@ namespace Velvet
             var guard = MaxRingWalk;
             while (scope != null && (landing == null || !scope.Contains(landing)) && guard-- > 0)
             {
-                landing = SkipRelocated(ring, ring.GetNextFocusable(placeholder, direction) as VisualElement, direction,
+                landing = SkipRelocated(ring, ring.Next(placeholder, direction), direction,
                     ctx, from: placeholder!);
                 scope = scope.parent == null ? null : FindEnclosingZLayerReal(scope.parent, ctx, out placeholder);
             }
@@ -727,14 +726,14 @@ namespace Velvet
         // Walks the ring on from landing while it lands inside a relocated element that does not hold `from`: such
         // an element is entered through its placeholder, never where it paints. Bounded like the SingleTabStop exit
         // walk so a pathological ring cannot spin this forever.
-        private static VisualElement? SkipRelocated(VisualElementFocusRing ring, VisualElement? landing,
+        private static VisualElement? SkipRelocated(in ScopeRing ring, VisualElement? landing,
             FocusChangeDirection direction, ReconcilerContext ctx, VisualElement from)
         {
             var guard = MaxRingWalk;
             while (landing != null && guard-- > 0
                 && FindEnclosingZLayerReal(landing, ctx, out _) is { } relocated && !relocated.Contains(from))
             {
-                landing = ring.GetNextFocusable(landing, direction) as VisualElement;
+                landing = ring.Next(landing, direction);
             }
             return landing;
         }
@@ -771,9 +770,7 @@ namespace Velvet
                 return;
             }
             var backward = evt.direction == VisualElementFocusChangeDirection.left;
-            var hostRing = new VisualElementFocusRing(hostRoot.panel?.visualTree ?? hostRoot);
-            var entry = hostRing.GetNextFocusable(null,
-                backward ? VisualElementFocusChangeDirection.left : VisualElementFocusChangeDirection.right) as VisualElement;
+            var entry = new ScopeRing(hostRoot.panel?.visualTree ?? hostRoot).Next(null, ToRingDirection(!backward));
             if (entry != null)
             {
                 ResolveScopeEntryTarget(entry, ctx).Focus();
@@ -793,8 +790,7 @@ namespace Velvet
                 return;
             }
             var backward = evt.direction == VisualElementFocusChangeDirection.left;
-            var entry = new VisualElementFocusRing(real).GetNextFocusable(null,
-                backward ? VisualElementFocusChangeDirection.left : VisualElementFocusChangeDirection.right) as VisualElement;
+            var entry = new ScopeRing(real).Next(null, ToRingDirection(!backward));
             if (entry != null)
             {
                 ResolveScopeEntryTarget(entry, ctx).Focus();
@@ -867,6 +863,7 @@ namespace Velvet
             for (var walk = new ScopeWalk(target, ctx, logical: false); walk.MoveNext();)
             {
                 walk.Binding.LastFocusedMember = target;
+                walk.Binding.AwaitsFocus = false;
             }
         }
 
@@ -1048,7 +1045,16 @@ namespace Velvet
         // other is pulled back like focus that went nowhere.
         private static void OnFocusOut(FocusOutEvent evt, ReconcilerContext ctx)
         {
-            if (evt.relatedTarget != null || evt.target is not VisualElement leaving)
+            if (evt.target is not VisualElement leaving)
+            {
+                return;
+            }
+            // Ahead of the landing, whose FocusIn clears it for the scopes it is in.
+            for (var walk = new ScopeWalk(leaving, ctx, logical: false); walk.MoveNext();)
+            {
+                walk.Binding.AwaitsFocus |= walk.Binding.Settings.Contain;
+            }
+            if (evt.relatedTarget != null)
             {
                 return;
             }
@@ -1109,6 +1115,45 @@ namespace Velvet
                 elsewhere?.Blur();
                 back.Focus();
             });
+        }
+
+        // A pull-back finds nothing to focus while a Suspense hides the member that lost the focus, so the commit that
+        // reveals it asks for one more, a tick on so that a fallback the same commit removes has let go of the focus.
+        internal static void PullBackAfterReveal()
+        {
+            if (NewestScopeAwaitingFocus(out _) is not { } awaiting || PanelHostContent.TreeOf(awaiting) is not { } root)
+            {
+                return;
+            }
+            root.schedule.Execute(() =>
+            {
+                if (NewestScopeAwaitingFocus(out var binding) is not { } scope || FocusedElementAnywhere(binding!.Context!) != null)
+                {
+                    return;
+                }
+                FiberLayoutReflow.TryLayOut(scope);
+                (LastFocusableMember(scope, binding) ?? FocusScopeDriver.FindFirstFocusableInScope(scope))?.Focus();
+            });
+        }
+
+        private static VisualElement? NewestScopeAwaitingFocus(out FocusScopeBinding? newest)
+        {
+            VisualElement? scope = null;
+            newest = null;
+            foreach (var ctx in s_attachedContexts)
+            {
+                foreach (var (candidate, binding) in ctx.FocusScopeBindings)
+                {
+                    if (binding.AwaitsFocus && candidate.panel != null && Contains(candidate, binding)
+                        && !SuspenseHiddenElements.IsAtOrUnderHidden(binding.LastFocusedMember)
+                        && (newest == null || binding.Sequence > newest.Sequence))
+                    {
+                        scope = candidate;
+                        newest = binding;
+                    }
+                }
+            }
+            return scope;
         }
 
         internal static bool IsLogicallyWithin(VisualElement element, VisualElement scope)
@@ -1255,6 +1300,11 @@ namespace Velvet
             held = root.panel?.focusController?.focusedElement as VisualElement;
             return held != null && (held == root || root.Contains(held));
         }
+
+        // Whether the focus is a closing scope's to give back: it is in the scope, or it left the scope and is
+        // nowhere now, as React Aria restores while the scope is its active one and the body holds the focus.
+        internal static bool OwnsTheFocus(VisualElement scope, FocusScopeBinding binding, ReconcilerContext ctx)
+            => IsFocusedWithinScope(scope) || (binding.AwaitsFocus && FocusedElementAnywhere(ctx) == null);
 
         // IsFocusedElementWithin for a scope, whose content a range holds between its sentinels.
         internal static bool IsFocusedWithinScope(VisualElement scope)
@@ -1444,10 +1494,12 @@ namespace Velvet
                 return candidate != null && Holds(candidate) ? candidate : null;
             }
 
-            // The engine's ring holds what a Suspense hid until the panel's next layout pass.
+            // The engine's ring holds what a Suspense hid until the panel's next layout pass, and the placeholder of a
+            // z-managed element it hid for as long as the hide lasts.
             private bool Holds(VisualElement candidate)
                 => (_range == null || FocusScopeRange.Contains(_range, candidate))
-                    && !SuspenseHiddenElements.IsAtOrUnderHidden(candidate);
+                    && !SuspenseHiddenElements.IsAtOrUnderHidden(candidate)
+                    && !SuspenseHiddenElements.IsAtOrUnderHidden(RelocatedRealOf(candidate));
         }
 
         private static FocusChangeDirection ToRingDirection(bool forward)
