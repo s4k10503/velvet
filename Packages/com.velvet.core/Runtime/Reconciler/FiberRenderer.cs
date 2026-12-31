@@ -1040,23 +1040,14 @@ namespace Velvet
         {
             if (context is not { WaveOpen: true, SuspendDiscardsWave: true, SuspendedPass: { } given }) return;
             if (boundary != null && !context.SuspendedInTransition
-                && context.WaveSuspends.TrueForAll(suspend => IsAtOrBelow(suspend.Reader, boundary)))
+                && context.WaveSuspends.TrueForAll(suspend => BoundaryRemounts.IsAtOrBelow(suspend.Reader, boundary)))
             {
                 context.ForgetTheGiveUp();
                 return;
             }
-            if (boundary != null && IsAtOrBelow(boundary, given.Owner)) return;
+            if (boundary != null && BoundaryRemounts.IsAtOrBelow(boundary, given.Owner)) return;
             context.GivenUpWaveStops = true;
             throw FiberSuspendSignal.Instance;
-        }
-
-        private static bool IsAtOrBelow(ComponentFiber fiber, ComponentFiber ancestor)
-        {
-            for (var at = fiber; at != null; at = at.Parent)
-            {
-                if (ReferenceEquals(at, ancestor)) return true;
-            }
-            return false;
         }
 
         private static void SuspendWithoutBoundary(ComponentFiber fiber, bool transitionPass)
