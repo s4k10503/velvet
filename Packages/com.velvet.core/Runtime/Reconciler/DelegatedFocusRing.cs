@@ -85,7 +85,7 @@ namespace Velvet
 
         private static bool KeepsFocus(VisualElement? pressed, VisualElement? focused)
         {
-            if (focused == null || !focused.canGrabFocus)
+            if (focused == null || !focused.canGrabFocus || SuspenseHiddenElements.IsAtOrUnderHidden(focused))
             {
                 return false;
             }

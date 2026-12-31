@@ -192,6 +192,64 @@ namespace Velvet.Tests
             Assert.That((litWhileFocused, s_ring.IsFocusVisible), Is.EqualTo((true, false)));
         }
 
+        private static StateUpdater<bool> s_suspend;
+        private static VelvetTaskCompletionSource<int> s_pending;
+
+        [Component]
+        private static VNode Reader()
+        {
+            var (suspended, setSuspended) = Hooks.UseState(false);
+            s_suspend = setSuspended;
+            var value = Hooks.Use<int>(_ => suspended ? s_pending.Task : VelvetTask.FromResult(0), suspended);
+            return V.Label(text: "reader:" + value);
+        }
+
+        [Component]
+        private static VNode SuspendingRingHost()
+            => V.Suspense(fallback: V.Label(text: "loading"), children: new VNode[]
+            {
+                V.Div(name: "primary", children: new VNode[] { V.Component(RingHost, key: "ring") }),
+                V.Component(Reader, key: "reader"),
+            });
+
+        // Whether the element was hidden in between.
+        private bool HideAndRevealTheFocusedRing()
+        {
+            s_pending = new VelvetTaskCompletionSource<int>();
+            _mounted = V.Mount(_host.Root, V.Component(SuspendingRingHost, key: "root"));
+            PressAKey();
+            _host.Root.Q<VisualElement>("target").Focus();
+            _mounted.FlushStateForTest();
+            s_suspend.Invoke(true);
+            _mounted.FlushStateForTest();
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            var hidden = _host.Root.Q<VisualElement>("primary").style.display == DisplayStyle.None;
+            s_pending.TrySetResult(1);
+            _mounted.GetSchedulerForTest().DrainImmediateForTest();
+            _mounted.FlushStateForTest();
+            return hidden;
+        }
+
+        [Test]
+        public void Given_AFocusedRing_When_ASuspenseHidesAndRevealsItBeforeALayoutPass_Then_IsFocusedStaysTrue()
+        {
+            // Act
+            var hidden = HideAndRevealTheFocusedRing();
+
+            // Assert
+            Assert.That(hidden ? s_ring.IsFocused : (bool?)null, Is.True);
+        }
+
+        [Test]
+        public void Given_AFocusVisibleRing_When_ASuspenseHidesAndRevealsItBeforeALayoutPass_Then_IsFocusVisibleStaysTrue()
+        {
+            // Act
+            var hidden = HideAndRevealTheFocusedRing();
+
+            // Assert
+            Assert.That(hidden ? s_ring.IsFocusVisible : (bool?)null, Is.True);
+        }
+
         [Component]
         private static VNode SwappingRingHost()
         {

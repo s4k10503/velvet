@@ -30,6 +30,8 @@ its subtree the scope. Four independent knobs, mirroring React Aria's props:
   scopes are live at once — in one panel, across panels, or across mounted trees — the one created
   later wins: a landing in it stands, and a landing in the older one is pulled back. A scope nested
   in another is created before the scope around it when both mount in the same render.
+  A scope whose elements a `V.Suspense` hides contains nothing until they are revealed, which leaves the focus
+  to the contained scope around it, and focus is not pulled back to a hidden member of a scope still shown.
 - **`restoreFocus`** — when the scope unmounts while holding focus, focus returns to the element
   that held focus when the scope mounted, React Aria's `nodeToRestore`, skipped if that element is
   gone or can no longer take focus (an unmounted one is dropped rather than chased into pool reuse).

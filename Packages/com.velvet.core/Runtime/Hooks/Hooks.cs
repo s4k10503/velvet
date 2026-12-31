@@ -1586,6 +1586,7 @@ namespace Velvet
                     }
                 });
                 signals.Hook(element, seedChecked: false, registerChecked: false);
+                signals.ReadFocus();
                 return () =>
                 {
                     signals.Unhook();

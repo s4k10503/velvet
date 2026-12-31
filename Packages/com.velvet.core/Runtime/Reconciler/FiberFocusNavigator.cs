@@ -518,13 +518,15 @@ namespace Velvet
             {
                 return candidate;
             }
-            var last = binding!.LastFocusedMember;
-            if (last != null && last.panel != null && ScopeContains(root, last) && last.canGrabFocus)
-            {
-                return last;
-            }
-            return new ScopeRing(root).Next(null, VisualElementFocusChangeDirection.right) ?? candidate;
+            return LastFocusableMember(root, binding!)
+                ?? new ScopeRing(root).Next(null, VisualElementFocusChangeDirection.right) ?? candidate;
         }
+
+        private static VisualElement? LastFocusableMember(VisualElement scope, FocusScopeBinding binding)
+            => binding.LastFocusedMember is { panel: not null, canGrabFocus: true } last && ScopeContains(scope, last)
+                && !SuspenseHiddenElements.IsAtOrUnderHidden(last)
+                ? last
+                : null;
 
         // The chained-host boundary exit. With requireRingEdge, escapes only when the engine's own move
         // would wrap around the host ring's edge (the normal Tab-past-the-end case); without it, escapes
@@ -894,11 +896,8 @@ namespace Velvet
                 SchedulePullBack(containRoot, binding, relatedTarget, ctx);
                 return true;
             }
-            var back = binding.LastFocusedMember;
-            if (back == null || back.panel == null || !ScopeContains(containRoot, back) || !back.canGrabFocus)
-            {
-                back = new ScopeRing(containRoot).Next(null, VisualElementFocusChangeDirection.right);
-            }
+            var back = LastFocusableMember(containRoot, binding)
+                ?? new ScopeRing(containRoot).Next(null, VisualElementFocusChangeDirection.right);
             if (back == null)
             {
                 return false;
@@ -1080,7 +1079,7 @@ namespace Velvet
                 if (containRoot.panel == null
                     || !ctx.FocusScopeBindings.TryGetValue(containRoot, out var binding)
                     || !ReferenceEquals(binding, armedBinding)
-                    || !binding.Settings.Contain)
+                    || !Contains(containRoot, binding))
                 {
                     return;
                 }
@@ -1098,11 +1097,7 @@ namespace Velvet
                 {
                     return;
                 }
-                var back = binding.LastFocusedMember;
-                if (back == null || back.panel == null || !ScopeContains(containRoot, back) || !back.canGrabFocus)
-                {
-                    back = FocusScopeDriver.FindFirstFocusableInScope(containRoot);
-                }
+                var back = LastFocusableMember(containRoot, binding) ?? FocusScopeDriver.FindFirstFocusableInScope(containRoot);
                 if (back == null)
                 {
                     return;
@@ -1133,7 +1128,7 @@ namespace Velvet
         {
             for (var walk = new ScopeWalk(landing, only: null, logical: true); walk.MoveNext();)
             {
-                if (walk.Binding.Settings.Contain)
+                if (Contains(walk.Scope, walk.Binding))
                 {
                     // MUTANT_SURVIVES(equivalent, boundary): equal sequences are `scope` itself, and a
                     // landing whose nearest contain scope that is lies logically within it, which both
@@ -1275,6 +1270,9 @@ namespace Velvet
         internal static bool ScopeContains(VisualElement scope, VisualElement element)
             => scope is FocusScopeStart start ? FocusScopeRange.Contains(start, element) : scope.Contains(element);
 
+        private static bool Contains(VisualElement scope, FocusScopeBinding binding)
+            => binding.Settings.Contain && !SuspenseHiddenElements.IsAtOrUnderHidden(scope);
+
         // The nearest scope whose settings CONTAIN — an element inside a plain or SingleTabStop scope nested
         // in a modal still belongs to the modal's containment.
         private static VisualElement? FindEnclosingContainScopeRoot(
@@ -1282,7 +1280,7 @@ namespace Velvet
         {
             for (var walk = new ScopeWalk(element, ctx, logical: false); walk.MoveNext();)
             {
-                if (walk.Binding.Settings.Contain)
+                if (Contains(walk.Scope, walk.Binding))
                 {
                     binding = walk.Binding;
                     return walk.Scope;
@@ -1299,7 +1297,7 @@ namespace Velvet
         {
             for (var walk = new ScopeWalk(element, ctx, logical: true); walk.MoveNext();)
             {
-                if (walk.Binding.Settings.Contain)
+                if (Contains(walk.Scope, walk.Binding))
                 {
                     binding = walk.Binding;
                     return walk.Scope;
@@ -1433,13 +1431,9 @@ namespace Velvet
             internal VisualElement? Next(VisualElement? from, FocusChangeDirection direction)
             {
                 var candidate = _ring.GetNextFocusable(from, direction) as VisualElement;
-                if (_range == null)
-                {
-                    return candidate;
-                }
                 var first = candidate;
                 var guard = MaxRingWalk;
-                while (candidate != null && !FocusScopeRange.Contains(_range, candidate) && guard-- > 0)
+                while (candidate != null && !Holds(candidate) && guard-- > 0)
                 {
                     candidate = _ring.GetNextFocusable(candidate, direction) as VisualElement;
                     if (ReferenceEquals(candidate, first))
@@ -1447,8 +1441,13 @@ namespace Velvet
                         return null;
                     }
                 }
-                return candidate != null && FocusScopeRange.Contains(_range, candidate) ? candidate : null;
+                return candidate != null && Holds(candidate) ? candidate : null;
             }
+
+            // The engine's ring holds what a Suspense hid until the panel's next layout pass.
+            private bool Holds(VisualElement candidate)
+                => (_range == null || FocusScopeRange.Contains(_range, candidate))
+                    && !SuspenseHiddenElements.IsAtOrUnderHidden(candidate);
         }
 
         private static FocusChangeDirection ToRingDirection(bool forward)
@@ -1633,16 +1632,21 @@ namespace Velvet
             FocusScopeRange.AppendContent(start, content);
             foreach (var child in content)
             {
-                if (IsFirstFocusable(child))
+                if (FindFirstFocusableFrom(child) is { } first)
                 {
-                    return child;
-                }
-                if (FindFirstFocusableInSubtree(child) is { } nested)
-                {
-                    return nested;
+                    return first;
                 }
             }
             return null;
+        }
+
+        private static VisualElement? FindFirstFocusableFrom(VisualElement element)
+        {
+            if (SuspenseHiddenElements.IsHidden(element))
+            {
+                return null;
+            }
+            return IsFirstFocusable(element) ? element : FindFirstFocusableInSubtree(element);
         }
 
         private static bool IsFirstFocusable(VisualElement element)
@@ -1653,15 +1657,9 @@ namespace Velvet
             var count = root.hierarchy.childCount;
             for (var i = 0; i < count; i++)
             {
-                var child = root.hierarchy[i];
-                if (IsFirstFocusable(child))
+                if (FindFirstFocusableFrom(root.hierarchy[i]) is { } first)
                 {
-                    return child;
-                }
-                var nested = FindFirstFocusableInSubtree(child);
-                if (nested != null)
-                {
-                    return nested;
+                    return first;
                 }
             }
             return null;
