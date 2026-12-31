@@ -1,0 +1,31 @@
+{
+ "detail": "EditMode: 1 failed: Given_AnEnterThatWaitsForItsElementsStyles_When_TheRenderThatMountsItIsGivenUp_Then_TheElementKeepsNoSheetOfTheWait",
+ "file": "d6a17954e960b5e5e22b293bc825c97543f3227099c7cb357b01a2f6ad32cb4d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.DiscardedMotionStyleTests.Given_AnEnterThatWaitsForItsElementsStyles_When_TheRenderThatMountsItIsGivenUp_Then_TheElementKeepsNoSheetOfTheWait",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/DiscardedMotionStyleTests.cs": "096625b7bf19e33fc417b31212645fb7a7e96c064880b1e70895d924b8973172",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae"
+   }
+  }
+ ],
+ "measured_by": "52859010014",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 53,
+  "line": 518,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleThemeTokens.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

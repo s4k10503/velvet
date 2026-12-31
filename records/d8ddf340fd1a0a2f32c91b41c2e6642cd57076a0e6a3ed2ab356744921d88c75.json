@@ -1,0 +1,116 @@
+{
+ "detail": "EditMode: 10 failed: Given_TheShippedAssemblies_When_TheirCallGraphIsRead_Then_NoAssemblyVisibleMethodIsUnreachable, Given_APortalRowNamingAFamily_When_ARenderTakesTheFamilyClassOff_Then_TheRowCarriesTheDefaultFamilyBeforeThePanelUpdates, Given_APortalRowNamingAFamily_When_ARenderTakesTheFamilyClassOff_Then_TheRowResolvesTheDefaultFamily",
+ "file": "e5c7be79ae558a1642b34ad4943965f8664d1c942856a4349bb42b95c3db25bd",
+ "killers": [
+  {
+   "case": "Velvet.Tests.DefaultFamilyScopePanelTests.Given_APortalRowNamingAFamily_When_ARenderTakesTheFamilyClassOff_Then_TheRowCarriesTheDefaultFamilyBeforeThePanelUpdates",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/DefaultFamilyScopePanelTests.cs": "c78fc9507624f508cc8fa7ccc46f9fa09519692da3247d8201d2d85b8c0c17c6",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
+   }
+  },
+  {
+   "case": "Velvet.Tests.DefaultFamilyScopePanelTests.Given_APortalRowNamingAFamily_When_ARenderTakesTheFamilyClassOff_Then_TheRowResolvesTheDefaultFamily",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/DefaultFamilyScopePanelTests.cs": "c78fc9507624f508cc8fa7ccc46f9fa09519692da3247d8201d2d85b8c0c17c6",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
+   }
+  },
+  {
+   "case": "Velvet.Tests.FontFamilyFacesPanelTests.Given_ALabelWhoseLegacyFontWriteWasCopiedByALineBoxFont_When_ItsFontClassIsRemoved_Then_TheWriteIsTakenOff",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/FontFamilyFacesPanelTests.cs": "a8851e3e7e2ba4d2f85b5738b40e526c0d2011aa96fce463e986c40257367d7f",
+    "Packages/com.velvet.core/TestUtilities/CallbackRegistryProbe.cs": "4ac8fc3f649426af994aed9c0e339fad2aeaee821bb887625c427dbc49a63792",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1"
+   }
+  },
+  {
+   "case": "Velvet.Tests.InheritedFontFamilyPanelTests.Given_ABoldLabelInAFamilyContainer_When_TheContainerDropsItsFamilyClass_Then_TheLabelFallsBackToTheDefaultFamily",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedFontFamilyPanelTests.cs": "20c4cba9bc6a93248dea7bf429db0f240f40be7b287c3ee2b73fa2a9d0610d99",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
+   }
+  },
+  {
+   "case": "Velvet.Tests.InheritedFontFamilyPanelTests.Given_ALabelWhoseInlineFontTheBoldClassReplacedAndALineBoxCopyOfThatWrite_When_TheFontClassIsRemoved_Then_TheAuthorsInlineFontIsBack",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedFontFamilyPanelTests.cs": "20c4cba9bc6a93248dea7bf429db0f240f40be7b287c3ee2b73fa2a9d0610d99",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
+   }
+  },
+  {
+   "case": "Velvet.Tests.InheritedFontFamilyPanelTests.Given_ALabelWhoseInlineFontTheBoldClassReplaced_When_TheFontClassIsRemoved_Then_TheAuthorsInlineFontIsBack",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/InheritedFontFamilyPanelTests.cs": "20c4cba9bc6a93248dea7bf429db0f240f40be7b287c3ee2b73fa2a9d0610d99",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
+   }
+  },
+  {
+   "case": "Velvet.Tests.StyleFontTests.Given_AVariantOnlyAddressFont_When_HoverStartsAndEnds_Then_TheCachedAssetAppliesAndClears",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/StyleFontTests.cs": "e38385cc978240633f83f38cfc44374fce294c092f2d22455e24f8ffcee97552",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.UncalledRuntimeMemberTests.Given_TheShippedAssemblies_When_TheirCallGraphIsRead_Then_NoAssemblyVisibleMethodIsUnreachable",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Component/Tests/Editor/UncalledRuntimeMemberTests.cs": "60bd57285e73ac27e4ef7dc25ca75ad041d9a148e352a1e585eb23e774bb9665"
+   }
+  },
+  {
+   "case": "Velvet.Tests.VariantDeclinedLayerPanelTests.Given_AnAddressedFontBehindDark_When_TheThemeTurnsDarkAndBack_Then_ItIsTheFontOnlyMeanwhile",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/VariantDeclinedLayerPanelTests.cs": "cffcfa51e52dd99295691aced382ab2364f01f5ebb7d60dde96170e72646df22",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  },
+  {
+   "case": "Velvet.Tests.VariantGatedTypographyThemeTests.Given_ADarkGatedFontFamilyApplied_When_TheThemeTurnsLight_Then_TheAssetIsCleared",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/VariantGatedTypographyPassTests.cs": "2b5fb8a2c62aa0a8f2993f7cbf1d0085aae4482ce22d911d62b728dad8d686cc",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/RenderedTextProbe.cs": "1eb2072fc3aef248a139379b3ca65d395e5e267af058df5603edf70feaab20f8",
+    "Packages/com.velvet.core/TestUtilities/StyleUtilityTableProbe.cs": "58593d5382fa23d3309ac2c37e52681c1ac9f00e9cc3f7b201711b900e539707",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  }
+ ],
+ "measured_by": "52859010014",
+ "mutant": {
+  "after": ";",
+  "before": "InlineFontLedger.TakeOff(element);",
+  "column": 12,
+  "line": 176,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleFontResolver.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

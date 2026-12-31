@@ -1,0 +1,62 @@
+{
+ "detail": "EditMode: 4 failed among the 13 case(s) that ran the site: Given_APositionSpelling_When_Parsed_Then_EachAxisTakesItsAnchorAndOffset(\"bg-position-[center_top_1rem]\",\"Center 0 Top 16\"), Given_APositionSpelling_When_Parsed_Then_EachAxisTakesItsAnchorAndOffset(\"bg-position-[top_5px_left]\",\"Left 0 Top 5\"), Given_APositionSpelling_When_Parsed_Then_EachAxisTakesItsAnchorAndOffset(\"bg-[position:center_top]\",\"Center 0 Top 0\")",
+ "file": "96f13b003270308d1773660189d5274e8eea95fc100c546116c6a2d4cb434571",
+ "killers": [
+  {
+   "case": "Velvet.Tests.BackgroundPositionUtilityTests.Given_APositionSpelling_When_Parsed_Then_EachAxisTakesItsAnchorAndOffset(\"bg-[center_top]\",\"Center 0 Top 0\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/BackgroundPositionUtilityTests.cs": "80ab5426ecf1b02a77109624dcdbb317981241290175490b53f85169bb2b49a5",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.BackgroundPositionUtilityTests.Given_APositionSpelling_When_Parsed_Then_EachAxisTakesItsAnchorAndOffset(\"bg-[position:center_top]\",\"Center 0 Top 0\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/BackgroundPositionUtilityTests.cs": "80ab5426ecf1b02a77109624dcdbb317981241290175490b53f85169bb2b49a5",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.BackgroundPositionUtilityTests.Given_APositionSpelling_When_Parsed_Then_EachAxisTakesItsAnchorAndOffset(\"bg-position-[center_top_1rem]\",\"Center 0 Top 16\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/BackgroundPositionUtilityTests.cs": "80ab5426ecf1b02a77109624dcdbb317981241290175490b53f85169bb2b49a5",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.BackgroundPositionUtilityTests.Given_APositionSpelling_When_Parsed_Then_EachAxisTakesItsAnchorAndOffset(\"bg-position-[top_5px_left]\",\"Left 0 Top 5\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/BackgroundPositionUtilityTests.cs": "80ab5426ecf1b02a77109624dcdbb317981241290175490b53f85169bb2b49a5",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "52859010014",
+ "mutant": {
+  "after": "false",
+  "before": "true",
+  "column": 23,
+  "line": 190,
+  "operator": "literal",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleBackgroundPositionValueParser.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed among the 283 case(s) that ran the site: Given_AComponentInAPortalDeclaredInsideAScope_When_FocusFirstIsCalled_Then_TheScopesFirstMemberTakesFocus",
+ "file": "8b84570f88c4df84b76f7694ca3064483c40050fee4e1daf9c809620c69fedf2",
+ "killers": [
+  {
+   "case": "Velvet.Tests.UseFocusManagerTests.Given_AComponentInAPortalDeclaredInsideAScope_When_FocusFirstIsCalled_Then_TheScopesFirstMemberTakesFocus",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Hooks/Tests/Editor/UseFocusManagerTests.cs": "8de89deaa3dfb52c6f400dbad0f6a0742db77059e307fd0bf362b6b7fda90a3f",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/FocusScopeElement.cs": "caee04a0e47cefaac0d9a6a30491bbf026426ccdbc1185e3ac842f7d698edb34",
+    "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26"
+   }
+  }
+ ],
+ "measured_by": "52859010014",
+ "mutant": {
+  "after": ";",
+  "before": "fiber.MountPoint = target;",
+  "column": 16,
+  "line": 466,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Component/ComponentRegistry.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

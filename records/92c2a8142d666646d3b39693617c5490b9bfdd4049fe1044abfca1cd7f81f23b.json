@@ -1,0 +1,29 @@
+{
+ "detail": "EditMode: 1 failed among the 168 case(s) that ran the site: Given_AnAnchoredElementWithNothingButAZIndex_When_AnotherWithAnotherZIndexIsMounted_Then_BothStandInTheTree",
+ "file": "9634c42b14134444ca629c167b42b8f56d8f85512ea69de331361c8ffc064298",
+ "killers": [
+  {
+   "case": "Velvet.Tests.AnchoredTests.Given_AnAnchoredElementWithNothingButAZIndex_When_AnotherWithAnotherZIndexIsMounted_Then_BothStandInTheTree",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/AnchoredTests.cs": "e4a0eb0b7b0b84f9f78dbcf8ab4300cbf0b9c6fbbe48039623b35563f035b7ae",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/MotionSimulatedPanelTestsBase.cs": "319b26852fbe6c4376e12d0d0c9e76d0ced9d71ce1cae10efb9b3d4871118db3"
+   }
+  }
+ ],
+ "measured_by": "52859010014",
+ "mutant": {
+  "after": "==",
+  "before": "!=",
+  "column": 62,
+  "line": 344,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Reconciler/ChildReconciler.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

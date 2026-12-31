@@ -1,0 +1,124 @@
+{
+ "detail": "EditMode: line removed stood for the line, arithmetic did not compile: 17 failed: Given_ABaseRadiusAndAPoseRadiusSharingACorner_When_TheMotionMerges_Then_ThePoseHoldsTheSharedCorners(\"rounded-l-[4px]\",\"rounded-t-[16px]\",\"16,16,0,4\"), Given_ABaseRadiusAndAPoseRadiusSharingACorner_When_TheMotionMerges_Then_ThePoseHoldsTheSharedCorners(\"rounded-r-[4px]\",\"rounded-t-[16px]\",\"16,16,4,0\"), Given_ABaseRadiusAndAPoseRadiusSharingACorner_When_TheMotionMerges_Then_ThePoseHoldsTheSharedCorners(\"rounded-b-[4px]\",\"rounded-l-[16px]\",\"16,0,4,16\")",
+ "file": "d5d870469817ad14d1ca1417ec6df43e166daa76a0e5d385dccfb92b40b95c4b",
+ "killers": [
+  {
+   "case": "Velvet.Tests.RadiusPrecedenceTests.Given_ABaseRadiusAndAPoseRadiusSharingACorner_When_TheMotionMerges_Then_ThePoseHoldsTheSharedCorners(\"rounded-b-[4px]\",\"rounded-l-[16px]\",\"16,0,4,16\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/RadiusPrecedenceTests.cs": "0b73a829e739a2d8aa35b94bf1ce703251dce4f5b7052e9ffab44bc8ba8ff1dc",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RadiusPrecedenceTests.Given_ABaseRadiusAndAPoseRadiusSharingACorner_When_TheMotionMerges_Then_ThePoseHoldsTheSharedCorners(\"rounded-b-[4px]\",\"rounded-r-[16px]\",\"0,16,16,4\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/RadiusPrecedenceTests.cs": "0b73a829e739a2d8aa35b94bf1ce703251dce4f5b7052e9ffab44bc8ba8ff1dc",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RadiusPrecedenceTests.Given_ABaseRadiusAndAPoseRadiusSharingACorner_When_TheMotionMerges_Then_ThePoseHoldsTheSharedCorners(\"rounded-l-[4px]\",\"rounded-t-[16px]\",\"16,16,0,4\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/RadiusPrecedenceTests.cs": "0b73a829e739a2d8aa35b94bf1ce703251dce4f5b7052e9ffab44bc8ba8ff1dc",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RadiusPrecedenceTests.Given_ABaseRadiusAndAPoseRadiusSharingACorner_When_TheMotionMerges_Then_ThePoseHoldsTheSharedCorners(\"rounded-r-[4px]\",\"rounded-se-[8px]\",\"0,8,4,0\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/RadiusPrecedenceTests.cs": "0b73a829e739a2d8aa35b94bf1ce703251dce4f5b7052e9ffab44bc8ba8ff1dc",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RadiusPrecedenceTests.Given_ABaseRadiusAndAPoseRadiusSharingACorner_When_TheMotionMerges_Then_ThePoseHoldsTheSharedCorners(\"rounded-r-[4px]\",\"rounded-t-[16px]\",\"16,16,4,0\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/RadiusPrecedenceTests.cs": "0b73a829e739a2d8aa35b94bf1ce703251dce4f5b7052e9ffab44bc8ba8ff1dc",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RadiusPrecedenceTests.Given_ABaseRadiusAndAPoseRadiusSharingACorner_When_TheMotionMerges_Then_ThePoseHoldsTheSharedCorners(\"rounded-t-[4px]\",\"rounded-ss-[8px]\",\"8,4,0,0\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/RadiusPrecedenceTests.cs": "0b73a829e739a2d8aa35b94bf1ce703251dce4f5b7052e9ffab44bc8ba8ff1dc",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RadiusPrecedenceTests.Given_BaseAndPoseRadii_When_ThePoseOverlapsTheBaseWithoutContainingIt_Then_TheBaseKeepsTheCornersTheyLeave(\"!rounded-l-[4px]\",\"!rounded-t-[16px]\",\"!rounded-bl-[4px]\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/RadiusPrecedenceTests.cs": "0b73a829e739a2d8aa35b94bf1ce703251dce4f5b7052e9ffab44bc8ba8ff1dc",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RadiusPrecedenceTests.Given_BaseAndPoseRadii_When_ThePoseOverlapsTheBaseWithoutContainingIt_Then_TheBaseKeepsTheCornersTheyLeave(\"hover:rounded-l-[4px]\",\"hover:rounded-t-[16px]\",\"hover:rounded-bl-[4px]\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/RadiusPrecedenceTests.cs": "0b73a829e739a2d8aa35b94bf1ce703251dce4f5b7052e9ffab44bc8ba8ff1dc",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RadiusPrecedenceTests.Given_BaseAndPoseRadii_When_ThePoseOverlapsTheBaseWithoutContainingIt_Then_TheBaseKeepsTheCornersTheyLeave(\"rounded-[8px]\",\"rounded-t-[4px]\",\"rounded-br-[8px] rounded-bl-[8px]\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/RadiusPrecedenceTests.cs": "0b73a829e739a2d8aa35b94bf1ce703251dce4f5b7052e9ffab44bc8ba8ff1dc",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  },
+  {
+   "case": "Velvet.Tests.RadiusPrecedenceTests.Given_BaseAndPoseRadii_When_ThePoseOverlapsTheBaseWithoutContainingIt_Then_TheBaseKeepsTheCornersTheyLeave(\"rounded-b-[4px]\",\"rounded-l-[16px]\",\"rounded-br-[4px]\")",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Styling/Tests/Editor/RadiusPrecedenceTests.cs": "0b73a829e739a2d8aa35b94bf1ce703251dce4f5b7052e9ffab44bc8ba8ff1dc",
+    "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
+    "Packages/com.velvet.core/TestUtilities/PanelPhaseTimings.cs": "6a783014738e6aacdade94f0ef490c3e5299f67d1109606959c277841c7eef26",
+    "Packages/com.velvet.core/TestUtilities/PanelTestBase.cs": "49bf5e210ff301f45b0290afb910d9f08bb884155bfd49d6e9a4ac4d714cef8f",
+    "Packages/com.velvet.core/TestUtilities/TestGraphics.cs": "8cddb0b34843eed1bd7954f1ace6933058b82bbdc6ca3a1af39700abcead66ff"
+   }
+  }
+ ],
+ "measured_by": "52859010014",
+ "mutant": {
+  "after": "-",
+  "before": "+",
+  "column": 51,
+  "line": 324,
+  "operator": "arithmetic",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleSpacingPrecedence.cs",
+  "shadowed": [
+   "line removed"
+  ]
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": "line removed",
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

@@ -1,0 +1,32 @@
+{
+ "detail": "EditMode: 1 failed: Given_ADisposedRoot_When_ItsTargetIsAskedForItsThemeScope_Then_ItHasNone",
+ "file": "d6a17954e960b5e5e22b293bc825c97543f3227099c7cb357b01a2f6ad32cb4d",
+ "killers": [
+  {
+   "case": "Velvet.Tests.ExecutionContextEntryTests.Given_ADisposedRoot_When_ItsTargetIsAskedForItsThemeScope_Then_ItHasNone",
+   "files": {
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/ExecutionContextEntryTests.cs": "5ee0b9b4bea7fc003ef4d9ff3cae5b2a83e33c61f402458d8d6f6e0078f30c39",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
+    "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
+    "Packages/com.velvet.core/TestUtilities/ReconcilerScope.cs": "96e1fadf3c954d4391a1ffc90fbeca1b85189a5007ecf3a0bf4d1d9cbe9130d1",
+    "Packages/com.velvet.core/TestUtilities/VisualElementTestExtensions.cs": "954f48e838941a09e12de4dfaaec41fe93adbcc3c9d5885d67d764aaea2493f5"
+   }
+  }
+ ],
+ "measured_by": "52859010014",
+ "mutant": {
+  "after": "!=",
+  "before": "==",
+  "column": 19,
+  "line": 280,
+  "operator": "equality",
+  "path": "Packages/com.velvet.core/Runtime/Styling/StyleThemeTokens.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "EditMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "killed"
+}

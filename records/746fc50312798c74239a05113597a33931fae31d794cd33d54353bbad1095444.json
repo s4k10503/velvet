@@ -1,0 +1,21 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "c732348ba76719d1d9bb2b5ac9f2d46c5d737d2bdcfd8397d9c5c22f13da85cd",
+ "killers": [],
+ "measured_by": "52859010014",
+ "mutant": {
+  "after": ";",
+  "before": "_element.RemoveFromClassList(MarkerClass);",
+  "column": 12,
+  "line": 57,
+  "operator": "line removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/FirstStylePass.cs",
+  "shadowed": []
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}

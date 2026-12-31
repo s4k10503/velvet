@@ -1,13 +1,13 @@
 {
- "detail": "EditMode: 1 failed among the 84 case(s) that ran the site: Given_ParkedPassCreatingRowsUnderAFamilyContainer_When_Resumed_Then_EveryBoldLabelResolvesThatFamily",
+ "detail": "EditMode: 1 failed among the 107 case(s) that ran the site: Given_ParkedPassCreatingRowsUnderAFamilyContainer_When_Resumed_Then_EveryBoldLabelResolvesThatFamily",
  "file": "4228ec748ad50d522abbd11bed32dd09ab9520e33392040ffe9ca722bccfe2cc",
  "killers": [
   {
    "case": "Velvet.Tests.TimeSlicedFiberTests.Given_ParkedPassCreatingRowsUnderAFamilyContainer_When_Resumed_Then_EveryBoldLabelResolvesThatFamily",
    "files": {
-    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/TimeSlicedFiberTests.cs": "d16f86d1751decdd946024fd89a5fc009aa144b02209ac1f1abe67a6e4c0b26d",
+    "Packages/com.velvet.core/Runtime/Reconciler/Tests/Editor/TimeSlicedFiberTests.cs": "70ec9fb254c1160fc250d8f4a329370ac7463ca70d8f062f6654b6c26a5d6368",
     "Packages/com.velvet.core/TestUtilities/EditorPanelTestHelpers.cs": "18b6b404187836003ea0db593918596c4ed3d84ab35733a088284926133a8987",
-    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "ad7c579678d4dd1a5554d7748bb2c2e3e03b7bf2a7200d4987fa3c2b69384a1f",
+    "Packages/com.velvet.core/TestUtilities/FiberBatchSchedulerTestExtensions.cs": "e8623b2f29033555b31b0a04116ea41b7e760606d136b648aedbb63f2433c6c7",
     "Packages/com.velvet.core/TestUtilities/FiberExecutionContextTestAccess.cs": "01fd5656127b069cd16cb704c9e880d6ace1c94b3811a1e258c662a405aa4eb2",
     "Packages/com.velvet.core/TestUtilities/HeadlessEditorPanelHost.cs": "c9d6223736a116118e1e1fac201b7fa7039a9bf5fb09fe7784ac08f6dfc94397",
     "Packages/com.velvet.core/TestUtilities/MountedTreeTestExtensions.cs": "ecaee7447e342d6fd7cd601acaac6774a7220b2a3add9a0f24d793d37a5733ae",
@@ -15,7 +15,7 @@
    }
   }
  ],
- "measured_by": "45337772381",
+ "measured_by": "52859010014",
  "mutant": {
   "after": "!=",
   "before": "==",
@@ -32,6 +32,6 @@
  "platform": "EditMode",
  "schema": 3,
  "stood": null,
- "tests": "b6d55c00a5e6200f1ee82e12baca3f58974259546fbac6143571e82567d50926",
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
  "verdict": "killed"
 }

@@ -1,0 +1,23 @@
+{
+ "detail": "EditMode survived; PlayMode: -",
+ "file": "6d958dd6e7d893ce24ac46f71be58be7597d40dcf3f5571eb6ed3c82bab2eaac",
+ "killers": [],
+ "measured_by": "52859010014",
+ "mutant": {
+  "after": "",
+  "before": " && !context.AwaitsStyles",
+  "column": 53,
+  "line": 243,
+  "operator": "clause removed",
+  "path": "Packages/com.velvet.core/Runtime/Styling/MotionSlotContext.cs",
+  "shadowed": [
+   "logic"
+  ]
+ },
+ "mutator": 10,
+ "platform": "PlayMode",
+ "schema": 3,
+ "stood": null,
+ "tests": "3ef07f61957421aa092ff3f06f77d895821e060fe4f17ce892e699b812effd1d",
+ "verdict": "survived"
+}
