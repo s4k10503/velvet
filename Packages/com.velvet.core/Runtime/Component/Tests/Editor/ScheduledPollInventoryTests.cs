@@ -57,8 +57,6 @@ namespace Velvet.Tests
 
         private static readonly Regex Repeats = new(@"\.\s*Every\s*\(", RegexOptions.Compiled);
 
-        // GREEN_ON_BASE(construction): both sides are in the runtime this case is written against; an item added to any
-        // file fails it.
         [Test]
         public void Given_TheRuntimeSources_When_ScannedForRepeatingItems_Then_EachIsListed()
         {
