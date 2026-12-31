@@ -22,6 +22,7 @@ namespace Velvet.TestUtilities
         /// <summary>
         /// The properties of a context and of each section of its host context, each with the object that holds it.
         /// </summary>
+        // Bypasses: nothing — it only finds, by reflection, what the context holds.
         internal static IEnumerable<(object Owner, PropertyInfo Property)> StatePropertiesForTest(
             this ReconcilerContext context)
             => PropertiesOf(typeof(UIToolkitHostContext))
