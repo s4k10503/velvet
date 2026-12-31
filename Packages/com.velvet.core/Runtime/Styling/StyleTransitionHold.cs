@@ -40,6 +40,9 @@ namespace Velvet
             // The axes the swap keeps its translate and its scale to; of one class, those it writes alone.
             internal MotionLoneAxes Axes { get; set; }
 
+            // Those of Longhands both poses give one value, which a style pass finds nothing to start a transition for.
+            internal StyleLonghandSet Renewed { get; private set; }
+
             // One class of a pose, or of the element's own: what it writes, its value, and whether that is the value
             // the element has with no class writing it.
             private readonly struct Token
@@ -61,8 +64,10 @@ namespace Velvet
                 public readonly bool IsUnset;
             }
 
-            // The values a swap of from for to changes. resting: every class the element rests with.
-            internal static Moved Between(VisualElement element, string[] from, string[] to, IEnumerable<string> resting)
+            // The values a swap of from for to changes. resting: every class the element rests with. restarts: what to gives
+            // the value it had counts too, as a play in place of an unfinished one takes it over.
+            internal static Moved Between(VisualElement element, string[] from, string[] to, IEnumerable<string> resting,
+                bool restarts = false)
             {
                 var plain = element.GetType() == typeof(VisualElement) || element is SkewPick.VisualElement;
                 var (before, after) = (Read(element, from, plain), Read(element, to, plain));
@@ -71,6 +76,8 @@ namespace Velvet
                 // A class whose writes are unknown may change what no other class of the two poses writes.
                 var unknown = Differ(before, after, under, static cls => cls._anything);
                 bool Changes(System.Func<Moved, bool> writes)
+                    => (restarts && after.Exists(cls => writes(cls.Writes))) || Swaps(writes);
+                bool Swaps(System.Func<Moved, bool> writes)
                     => before.Exists(cls => writes(cls.Writes)) || after.Exists(cls => writes(cls.Writes))
                         ? Differ(before, after, under, writes)
                         : unknown;
@@ -89,12 +96,14 @@ namespace Velvet
                     if (Changes(cls => cls._longhands.Contains(longhand)))
                     {
                         moved._longhands = moved._longhands.Union(StyleLonghandSet.Of(longhand));
+                        if (!Swaps(cls => cls._longhands.Contains(longhand))) moved.Renewed = moved.Renewed.Union(StyleLonghandSet.Of(longhand));
                     }
                 }
                 // Whether the swap changes the longhand where what writes its other axis alone is left out.
                 bool Slides(StyleLonghand longhand, ArbitraryProperty other)
                 {
                     List<Token> Leaving(List<Token> tokens) => tokens.FindAll(cls => cls.Axis != other);
+                    if (restarts && Leaving(after).Exists(cls => cls.Writes._longhands.Contains(longhand))) return true;
                     return Differ(Leaving(before), Leaving(after), Leaving(under), cls => cls._longhands.Contains(longhand));
                 }
                 ArbitraryProperty? Lone(StyleLonghand longhand, ArbitraryProperty x, ArbitraryProperty y)
@@ -107,6 +116,15 @@ namespace Velvet
                     Lone(StyleLonghand.Translate, ArbitraryProperty.TranslateX, ArbitraryProperty.TranslateY),
                     Lone(StyleLonghand.Scale, ArbitraryProperty.ScaleX, ArbitraryProperty.ScaleY));
                 return moved;
+            }
+
+            // Whether the two name the same values.
+            internal static bool Same(string[] from, string[] to)
+            {
+                var (before, after) = (new HashSet<string>(), new HashSet<string>());
+                foreach (var cls in MotionPresetClasses.Expand(from)) before.Add(FiberNodePatcher.ValueKey(cls));
+                foreach (var cls in MotionPresetClasses.Expand(to)) after.Add(FiberNodePatcher.ValueKey(cls));
+                return before.SetEquals(after);
             }
 
             // Skips a class under a variant prefix, such as hover:scale-105, and one a play sets as it starts.

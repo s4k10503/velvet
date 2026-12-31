@@ -3222,7 +3222,7 @@ namespace Velvet
             bool staggers)
         {
             var anchor = FiberNodeFactory.FindFirstMotionDescendant(node);
-            return ExitPlays(anchor, staggers)
+            return ExitPlays(anchor, state.MotionElements.GetValueOrDefault(key), staggers)
                 || CollectDescendantExits(state, key, anchor, into: null, staggers) > 0
                 || PropagatingPresenceHoldsChildren(state, key);
         }
@@ -3450,7 +3450,7 @@ namespace Velvet
                 exitPoseClass = hasPose ? pose.ClassName : null;
                 played = hasPose ? ExitFrom(element, exitTransition, exitPoseClass) : exitTransition;
                 var held = walk.Staggers || !claimed.IsZero;
-                if (hasPose ? PoseExitPlays(played, held) : ClassicExitPlays(played, held))
+                if (hasPose ? PoseExitPlays(played, element, held) : ClassicExitPlays(played, held))
                 {
                     if (!ReferenceEquals(motion, walk.Anchor))
                     {
@@ -3673,7 +3673,7 @@ namespace Velvet
             var descendants = new List<ReconcilerContext.PresenceDescendantExit>();
             var anchorStart = new AnchorExitStart();
             CollectDescendantExits(state, key, ghostMotionNode, descendants, staggers, anchorStart);
-            var anchorPlays = ExitPlays(ghostMotionNode, staggers || !anchorStart.Start.IsZero);
+            var anchorPlays = ExitPlays(ghostMotionNode, ghostMotionElement, staggers || !anchorStart.Start.IsZero);
             var inners = PresencesRunningExitsUnder(state, key);
             if (!anchorPlays && descendants.Count == 0 && inners == null)
             {
@@ -4579,17 +4579,33 @@ namespace Velvet
         internal static StyleTransitionConfig? ResolveEnterTransition(MotionNode? motion)
             => TryResolveVariantInitial(motion, out _, out _, out var transition) ? transition : motion?.Transition;
 
-        private static bool ExitPlays(MotionNode? motion, bool held)
-            => TryResolveExitVariant(motion, out _, out var exitClass, out var pose)
+        // element: motion's, null where none is known.
+        private bool ExitPlays(MotionNode? motion, VisualElement? element, bool held)
+        {
+            if (!TryResolveExitVariant(motion, out _, out var exitClass, out var pose))
+            {
+                return ClassicExitPlays(motion?.Transition, held);
+            }
+            return element == null
                 ? V.ParseClassNames(exitClass).Length > 0 && pose?.PlaysExit(toAPose: true, held) == true
-                : ClassicExitPlays(motion?.Transition, held);
+                : PoseExitPlays(ExitFrom(element, pose, exitClass), element, held);
+        }
 
         private static bool ClassicExitPlays(StyleTransitionConfig? transition, bool held)
             => transition?.PlaysExit(NamesExitClasses(transition), held) == true;
 
         // transition: ExitBetween's.
-        private static bool PoseExitPlays(StyleTransitionConfig? transition, bool held)
-            => transition != null && NamesExitClasses(transition) && transition.PlaysExit(toAPose: true, held);
+        private bool PoseExitPlays(StyleTransitionConfig? transition, VisualElement element, bool held)
+            => transition != null && NamesExitClasses(transition) && transition.PlaysExit(toAPose: true, held)
+                && !StandsAtExit(transition, element);
+
+        // As motion.dev animates no value that is where its target is and not on its way.
+        private bool StandsAtExit(StyleTransitionConfig transition, VisualElement element)
+        {
+            using var themeScope = StyleThemeTokens.Use(_ctx, element);
+            return StyleTransitionHold.Moved.Same(transition.ExitFromClasses, transition.ExitToClasses)
+                && _ctx.StyleAnimationScheduler.IsAtRest(element);
+        }
 
         private static bool NamesExitClasses(StyleTransitionConfig transition)
             => transition.ExitFromClasses.Length + transition.ExitToClasses.Length > 0;

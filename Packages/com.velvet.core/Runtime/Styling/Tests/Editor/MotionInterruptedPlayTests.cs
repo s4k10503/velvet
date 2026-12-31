@@ -3068,6 +3068,48 @@ namespace Velvet.Tests
             Assert.That(Second, Is.Null);
         }
 
+        // As in motion.dev, which animates no value already where its target is.
+        [Test]
+        public void Given_AnExitPoseTheChildRestsAt_When_TheChildIsRemoved_Then_ItLeavesAtOnce(
+            [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
+            [Values("opacity-100", "opacity-100 translate-x-[16px]")] string gone)
+        {
+            // Arrange
+            (s_staggerSec, s_poses) = (0f, Poses("opacity-0", "opacity-100 translate-x-4", gone, Exit(type)));
+            MountAtRest(Toggler);
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(Second, Is.Null);
+        }
+
+        [Test]
+        public void Given_AnEnterPartWay_When_AnExitNamesWhereTheEnterTakesAValue_Then_TheValueGoesThereInTheExitsTime(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType enter,
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType exit)
+        {
+            // Arrange
+            (s_staggerSec, s_transition) = (0f, Exit(enter));
+            s_poses = Poses("opacity-0", "opacity-100", "opacity-100 scale-50", Exit(exit));
+            Mount(Toggler);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(500);
+            var element = Second;
+            var reached = PartWay(element.resolvedStyle.opacity);
+
+            // Act
+            Remove();
+            Frame(FrameMs);
+            Frame(500);
+
+            // Assert — NaN where the enter was not part way.
+            Assert.That((element.resolvedStyle.opacity - reached) / (1f - reached), Is.EqualTo(0.5f).Within(0.05f));
+        }
+
         [Test]
         public void Given_AnExitThatOmitsAValue_When_TheChildIsReAddedMidWay_Then_TheValueHasStayed(
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type,
