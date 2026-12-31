@@ -1048,9 +1048,11 @@ namespace Velvet
             {
                 (into ??= new List<ComponentFiber>()).Add(wrapped);
             }
-            for (var i = 0; i < ChildListWrites.HierarchyCount(element.ElementOrNull()); i++)
+            var host = element.Element();
+            var count = ChildListWrites.HierarchyCount(host);
+            for (var i = 0; i < count; i++)
             {
-                CollectFibersInSubtree(ChildListWrites.HierarchyChild(element.Element(), i).AsInstance(), ref into);
+                CollectFibersInSubtree(ChildListWrites.HierarchyChild(host, i).AsInstance(), ref into);
             }
         }
 

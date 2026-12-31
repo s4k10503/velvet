@@ -208,7 +208,9 @@ namespace Velvet
             try
             {
                 // Copied first: a cleanup can change the children.
-                for (var i = 0; i < ChildListWrites.HierarchyCount(element.ElementOrNull()); i++) children.Add(ChildListWrites.HierarchyChild(element.Element(), i).AsInstance());
+                var host = element.Element();
+                var count = ChildListWrites.HierarchyCount(host);
+                for (var i = 0; i < count; i++) children.Add(ChildListWrites.HierarchyChild(host, i).AsInstance());
                 foreach (var child in children)
                 {
                     // Reached where it is declared instead: a relocated element at its placeholder, and a Portal's row,

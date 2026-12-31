@@ -254,11 +254,12 @@ namespace Velvet
         internal bool HasTargetBelow(HostInstance root)
         {
             if (_rangesOn.Count == 0) return false;
-            var count = ChildListWrites.HierarchyCount(root.ElementOrNull());
+            var host = root.Element();
+            var count = ChildListWrites.HierarchyCount(host);
             for (var i = 0; i < count; i++)
             {
-                var child = ChildListWrites.HierarchyChild(root.Element(), i);
-                if (_rangesOn.ContainsKey(child.AsInstance()) || HasTargetBelow(child.AsInstance())) return true;
+                var child = ChildListWrites.HierarchyChild(host, i).AsInstance();
+                if (_rangesOn.ContainsKey(child) || HasTargetBelow(child)) return true;
             }
             return false;
         }

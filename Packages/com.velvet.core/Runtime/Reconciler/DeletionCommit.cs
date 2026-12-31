@@ -542,10 +542,11 @@ namespace Velvet
         private void MeetPortalsUnder(HostInstance element)
         {
             if (Ctx.PortalState.ContainsKey(element) && _portalsUnderRoots.Add(element)) _metPortals.Add(element);
-            var count = ChildListWrites.HierarchyCount(element.ElementOrNull());
+            var host = element.Element();
+            var count = ChildListWrites.HierarchyCount(host);
             for (var i = 0; i < count; i++)
             {
-                var child = ChildListWrites.HierarchyChild(element.Element(), i);
+                var child = ChildListWrites.HierarchyChild(host, i);
                 if (FiberZLayerCoordinator.PlaceholderOf(Ctx, child) != null) continue;
                 MeetPortalsUnder(child.AsInstance());
                 if (Ctx.ZLayerPlaceholders.TryGetValue(child, out var real)) MeetPortalsUnder(real.AsInstance());
