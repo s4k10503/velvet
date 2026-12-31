@@ -207,7 +207,7 @@ namespace Velvet.Tests.Performance
             }
         }
 
-        // Empties the panel's watch, which BorderPreflight keeps and stops at the next run that finds nothing in it.
+        // Stops the poll of the panel's watch, which BorderPreflight starts only along with the watch.
         private static void PauseSheetWatch(IPanel panel)
         {
             var statics = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
@@ -217,7 +217,7 @@ namespace Velvet.Tests.Performance
             {
                 throw new InvalidOperationException("the panel has no sheet watch: nothing asked for one");
             }
-            ((IList)args[1].GetType().GetField("Ancestors")!.GetValue(args[1])!).Clear();
+            ((PanelTicker.Poll)args[1].GetType().GetField("Poll")!.GetValue(args[1])!).Stop();
         }
 
         private static void TakeOffWatchSheets(VisualElement element)

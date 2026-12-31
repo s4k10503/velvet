@@ -146,29 +146,39 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AnElementTheScaleWatchTracks_When_ItIsUntracked_Then_ThePanelsScalePollHasStopped()
+        public void Given_APollWithAnInterval_When_ThePanelTicksTwiceAtOneTime_Then_ItRunsOnce()
         {
             // Arrange
-            var element = new VisualElement();
-            _host.Root.Add(element);
-            var owner = new object();
-            PanelScaleWatch.Track(element, owner, _ => { });
-            var watch = WatchOf(typeof(PanelScaleWatch), "s_watches");
-            var poll = (PanelTicker.Poll)watch.GetType().GetField("Poll").GetValue(watch);
+            PanelTicker.Start(_host.Panel, () => _runs++, everyMs: 15, onChange: false);
 
             // Act
-            PanelScaleWatch.Untrack(element, owner);
+            Tick(passes: 2, everyMs: 0);
 
             // Assert
-            Assert.That(poll.Stopped, Is.True);
+            Assert.That(_runs, Is.EqualTo(1));
         }
 
-        private object WatchOf(System.Type type, string table)
+        [Test]
+        public void Given_APanelsOnlyPollStopped_When_ThePanelTicks_Then_ItsScheduledItemIsPaused()
         {
-            var watches = type.GetField(table, BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            // Arrange
+            PanelTicker.Start(_host.Panel, () => { }, everyMs: 0, onChange: false).Stop();
+
+            // Act
+            Tick(passes: 1, everyMs: 10);
+
+            // Assert
+            Assert.That(ScheduledItem().isActive, Is.False);
+        }
+
+        private IVisualElementScheduledItem ScheduledItem()
+        {
+            var tickers = typeof(PanelTicker).GetField("s_tickers", BindingFlags.NonPublic | BindingFlags.Static)
+                .GetValue(null);
             var args = new object[] { _host.Panel, null };
-            watches.GetType().GetMethod("TryGetValue").Invoke(watches, args);
-            return args[1];
+            tickers.GetType().GetMethod("TryGetValue").Invoke(tickers, args);
+            return (IVisualElementScheduledItem)typeof(PanelTicker)
+                .GetField("_item", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(args[1]);
         }
     }
 }

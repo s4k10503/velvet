@@ -479,14 +479,14 @@ namespace Velvet
         {
             public readonly System.Collections.Generic.List<Ancestor> Ancestors = new();
             public readonly ConditionalWeakTable<VisualElement, Ancestor> Known = new();
-            public PanelTicker.Poll? Poll;
+            public PanelTicker.Poll Poll = null!;
         }
 
         private static readonly ConditionalWeakTable<IPanel, SheetWatch> s_sheetWatches = new();
 
         // One poll per panel (PanelTicker) compares the stylesheets of the ancestors of the elements that attached on it,
-        // and asks the elements under an ancestor again once its stylesheets change. It runs only while such an ancestor
-        // is alive on the panel, and until the last mount on the panel is disposed (StopWatchingSheets). It also has
+        // and asks the elements under an ancestor again once its stylesheets change. It runs from the first element
+        // that attaches until the last mount on the panel is disposed (StopWatchingSheets). It also has
         // RadiusWatchSheets attach the watch sheets of an ancestor again once its stylesheets change, for
         // CornerRadiusFit.
         internal static void WatchSheets(VisualElement element, bool self = false)
@@ -500,6 +500,7 @@ namespace Velvet
             {
                 watch = new SheetWatch();
                 s_sheetWatches.Add(panel, watch);
+                StartPoll(panel, watch);
             }
             for (var ancestor = self ? element : element.hierarchy.parent; ancestor != null && !watch.Known.TryGetValue(ancestor, out _);
                  ancestor = ancestor.hierarchy.parent)
@@ -507,10 +508,6 @@ namespace Velvet
                 var entry = new Ancestor(ancestor, SheetsOf(ancestor));
                 watch.Known.Add(ancestor, entry);
                 watch.Ancestors.Add(entry);
-            }
-            if (watch.Poll == null)
-            {
-                StartPoll(panel, watch);
             }
         }
 
@@ -523,7 +520,7 @@ namespace Velvet
         {
             if (s_sheetWatches.TryGetValue(panel, out var watch))
             {
-                watch.Poll?.Stop();
+                watch.Poll.Stop();
                 s_sheetWatches.Remove(panel);
             }
         }
@@ -570,11 +567,6 @@ namespace Velvet
                     entry.Fingerprint = fingerprint;
                     (changed ??= new()).Add(element);
                 }
-            }
-            if (watch.Ancestors.Count == 0)
-            {
-                watch.Poll?.Stop();
-                watch.Poll = null;
             }
             if (changed != null)
             {

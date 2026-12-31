@@ -50,11 +50,7 @@ namespace Velvet
                 Element = new WeakReference<VisualElement>(element);
                 Tick = () =>
                 {
-                    if (!Element.TryGetTarget(out var held))
-                    {
-                        StopPoll();
-                        return;
-                    }
+                    if (!Element.TryGetTarget(out var held)) return;
 
                     if (ChainStamp(held) != Stamp)
                     {
@@ -65,11 +61,7 @@ namespace Velvet
 
             public void StartPoll(IPanel panel) => Poll = PanelTicker.Start(panel, Tick, 0, onChange: true);
 
-            public void StopPoll()
-            {
-                Poll?.Stop();
-                Poll = null;
-            }
+            public void StopPoll() => Poll?.Stop();
         }
 
         private static readonly ConditionalWeakTable<VisualElement, Root> s_roots = new();
@@ -245,8 +237,6 @@ namespace Velvet
 
         private static void Unfollow(VisualElement element, Root root)
         {
-            if (!root.Followed) return;
-
             root.Followed = false;
             element.UnregisterCallback(s_onAttached);
             element.UnregisterCallback(s_onDetached);
