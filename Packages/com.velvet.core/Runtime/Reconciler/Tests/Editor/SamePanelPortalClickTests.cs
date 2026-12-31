@@ -196,8 +196,13 @@ namespace Velvet.Tests
             Assert.That((s_betweenFires, s_fires), Is.EqualTo((1, 1)));
         }
 
-        [Test]
-        public void Given_TwoPortalsOnOneTargetUnderTwoButtons_When_AClickIsDispatchedOnTheSecondsChild_Then_OnlyItsButtonFires()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("second-child", 0, 1,
+            TestName = "Given_TwoPortalsOnOneTargetUnderTwoButtons_When_AClickIsDispatchedOnTheSecondsChild_Then_OnlyItsButtonFires")]
+        [TestCase("first-child", 1, 0,
+            TestName = "Given_TwoPortalsOnOneTargetUnderTwoButtons_When_AClickIsDispatchedOnTheFirstsChild_Then_OnlyItsButtonFires")]
+        public void Given_TwoPortalsOnOneTargetUnderTwoButtons_When_AClickIsDispatchedOnAChild_Then_OnlyItsButtonFires(
+            string child, int firstFires, int secondFires)
         {
             // Arrange
             var target = RegisteredTarget("shared-target");
@@ -210,30 +215,10 @@ namespace Velvet.Tests
             }));
 
             // Act
-            Dispatch(ClickEvent.GetPooled(), target.Q<VisualElement>("second-child"));
+            Dispatch(ClickEvent.GetPooled(), target.Q<VisualElement>(child));
 
             // Assert
-            Assert.That((s_betweenFires, s_fires), Is.EqualTo((0, 1)));
-        }
-
-        [Test]
-        public void Given_TwoPortalsOnOneTargetUnderTwoButtons_When_AClickIsDispatchedOnTheFirstsChild_Then_OnlyItsButtonFires()
-        {
-            // Arrange
-            var target = RegisteredTarget("shared-target");
-            _mounted = V.Mount(_root, V.Div(children: new VNode[]
-            {
-                V.Button(onClick: () => s_betweenFires++,
-                    children: new VNode[] { V.Portal("shared-target", children: new VNode[] { V.Div(name: "first-child") }) }),
-                V.Button(onClick: () => s_fires++,
-                    children: new VNode[] { V.Portal("shared-target", children: new VNode[] { V.Div(name: "second-child") }) }),
-            }));
-
-            // Act
-            Dispatch(ClickEvent.GetPooled(), target.Q<VisualElement>("first-child"));
-
-            // Assert
-            Assert.That((s_betweenFires, s_fires), Is.EqualTo((1, 0)));
+            Assert.That((s_betweenFires, s_fires), Is.EqualTo((firstFires, secondFires)));
         }
 
         // GREEN_ON_BASE(characterization): the base bridges no click, so the Button's onClick is not called there.
