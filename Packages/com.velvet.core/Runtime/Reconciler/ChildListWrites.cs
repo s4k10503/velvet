@@ -58,12 +58,16 @@ namespace Velvet
             => s_metOtherCode && s_ofOtherCode.TryGetValue(element, out _);
 
         // Every write of Velvet's own is in the model as it is made, so what the live list holds and neither the model nor
-        // a pass with writes to apply knows was put there by other code. An element Velvet rendered is its own wherever
-        // other code puts it.
+        // a pass with writes to apply knows was put there by other code, and what the model alone holds was taken out by it.
+        // An element Velvet rendered is its own wherever other code puts it.
         private static void NoteRowsOfOtherCode(VisualElement container, ContainerRows? known, ReconcilePass? pass = null)
         {
             if (container is PortalContainer { Staged: false }) return;
             known?.CopyTo(s_known);
+            foreach (var row in s_known)
+            {
+                if (!ReferenceEquals(row.hierarchy.parent, container) && !IsRecorded(known, pass, row)) NoteTakenOut(row);
+            }
             for (var i = 0; i < container.hierarchy.childCount; i++)
             {
                 var child = container.hierarchy[i];
@@ -72,6 +76,27 @@ namespace Velvet
                 s_metOtherCode = true;
             }
             s_known.Clear();
+        }
+
+        // The rows other code took out of the container they were rendered into.
+        private static readonly ConditionalWeakTable<VisualElement, object> s_takenOut = new();
+
+        // Read ahead of the table, as s_metOtherCode is.
+        private static bool s_anyTakenOut;
+
+        private static void NoteTakenOut(VisualElement row)
+        {
+            s_takenOut.AddOrUpdate(row, s_marked);
+            s_anyTakenOut = true;
+        }
+
+        // Whether a row a walk lets go of is container's to remove or was taken out of it by other code, which leaves the
+        // row's cleanup to the walk still. Answers the second once for each time the row is taken out.
+        internal static bool HoldsOrLost(VisualElement container, VisualElement row)
+        {
+            var content = ContentOf(container);
+            if (s_rows.TryGetValue(content, out _)) Synced(content, -1);
+            return (s_anyTakenOut && s_takenOut.Remove(row)) || PhysicalIndexOf(container, row) >= 0;
         }
 
         // Whether the pass, or one parked with writes into the container rows is the model of, has a write of row to apply.
@@ -279,7 +304,9 @@ namespace Velvet
         {
             for (var i = portal.Rows.Count - 1; i >= 0; i--)
             {
-                if (!Holds(portal, portal.Rows[i])) portal.Rows.RemoveAt(i);
+                if (Holds(portal, portal.Rows[i])) continue;
+                NoteTakenOut(portal.Rows[i]);
+                portal.Rows.RemoveAt(i);
             }
         }
 

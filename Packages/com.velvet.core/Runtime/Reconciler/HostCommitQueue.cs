@@ -51,15 +51,14 @@ namespace Velvet
         }
 
         // Takes element out of parent with everything it holds released (FiberElementCleaner). Nothing is done
-        // where element is no longer parent's child. owner is the component whose output held element (OwnerOfARemoval),
+        // where element is no longer parent's to remove. owner is the component whose output held element (OwnerOfARemoval),
         // and turn where the walk that lets it go began (OldSlotOccupants.TurnPlace).
         internal void Remove(VisualElement parent, VisualElement element, DeletionPlan? plan = null,
             ComponentFiber? owner = null, long turn = ReconcilePass.NoPlace)
         {
-            var at = ChildListWrites.PhysicalIndexOf(parent, element);
-            if (at < 0) return;
+            if (!ChildListWrites.HoldsOrLost(parent, element)) return;
             using var removing = new ChildListWrites.RemovalOwnerScope(OwnerOfARemoval(owner));
-            _cleaner.RemoveElement(parent, at, plan, turn);
+            _cleaner.RemoveElement(parent, element, plan, turn);
         }
 
         // The child-list write of a row FiberElementCleaner has taken down. The element's return to its pool waits for

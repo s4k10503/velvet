@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine.UIElements;
+using Velvet.TestUtilities;
 
 namespace Velvet.Tests
 {
@@ -12,7 +13,7 @@ namespace Velvet.Tests
     /// other code changes the element meanwhile. The orders are what React 19.2.3 gives for the same commits.
     /// </summary>
     [TestFixture]
-    internal sealed class ParkedPassSharedTargetTests
+    internal sealed class ParkedPassSharedTargetTests : PanelTestBase
     {
         private const double TinyBudgetMs = 1e-6;
 
@@ -24,6 +25,8 @@ namespace Velvet.Tests
             private VNode[] _committed = Array.Empty<VNode>();
             private VNode[] _next = Array.Empty<VNode>();
             private string _letters = "";
+
+            internal Root(VisualElement panel) => panel.Add(_host);
 
             internal VisualElement FirstChild => _host[0];
 
@@ -69,11 +72,13 @@ namespace Velvet.Tests
         // "A=ab" starts a render of root A with those rows and parks it, giving up one parked before, "A!" finishes it, and
         // "m@1" has other code put the child of that name at the index, or take it out for "m@-". Gives the children after
         // each of the last two kinds. The element is one of its own, or the one root A renders its rows in.
-        internal static string Play(string script, bool ontoRootA)
+        internal static string Play(string script, bool ontoRootA, VisualElement panel)
         {
+            panel.Clear();
             VisualElement? target = ontoRootA ? null : new VisualElement();
-            using var a = new Root();
-            using var b = new Root();
+            if (target != null) panel.Add(target);
+            using var a = new Root(panel);
+            using var b = new Root(panel);
             var shown = new List<string>();
             foreach (var part in script.Split(' '))
             {
@@ -123,7 +128,7 @@ namespace Velvet.Tests
             string script, bool ontoRootA, string expected)
         {
             // Act
-            var shown = Play(script, ontoRootA);
+            var shown = Play(script, ontoRootA, _window.rootVisualElement);
 
             // Assert
             Assert.That(shown, Is.EqualTo(expected));

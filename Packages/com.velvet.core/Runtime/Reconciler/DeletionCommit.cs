@@ -153,11 +153,11 @@ namespace Velvet
         // (AddCleanup) instead of making them. They do wherever a pass records.
         internal bool DefersTeardown => _deferred;
 
-        // Registers a removed row of the container for Teardown to clean up, where it is still the container's child, with
-        // the component whose output held it.
+        // Registers a removed row of the container for Teardown to clean up, where it is still the container's to remove,
+        // with the component whose output held it.
         internal void AddCleanup(VisualElement parent, VisualElement element, ComponentFiber? owner)
         {
-            if (ChildListWrites.PhysicalIndexOf(parent, element) < 0) return;
+            if (!ChildListWrites.HoldsOrLost(parent, element)) return;
             var (poolable, discardedRoot) = _cleaner.PlanRemoval(element, _deletion);
             _cleanups.Add((parent, element, poolable, discardedRoot, owner));
         }

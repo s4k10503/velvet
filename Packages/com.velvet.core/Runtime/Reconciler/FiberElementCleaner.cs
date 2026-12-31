@@ -18,15 +18,9 @@ namespace Velvet
         }
 
         // `plan` is the deletion that took the element down ahead of its removal, where one did.
-        public void RemoveElement(VisualElement parent, int index, DeletionPlan? plan = null,
+        public void RemoveElement(VisualElement parent, VisualElement element, DeletionPlan? plan = null,
             long turn = ReconcilePass.NoPlace)
         {
-            var element = ChildListWrites.ElementAtPhysical(parent, index);
-            if (element == null)
-            {
-                return;
-            }
-
             var poolable = plan?.PoolableOf(element) ?? PoolableOccupantOf(element);
             // A walk whose pass can still be discarded takes nothing down: the teardown is recorded ahead of the
             // removal, and a discard drops both.

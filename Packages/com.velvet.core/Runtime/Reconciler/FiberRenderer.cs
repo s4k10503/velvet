@@ -366,8 +366,8 @@ namespace Velvet
             FiberEffects.CleanUpDeleted(fiber);
 
             // While a time-sliced reconcile is pending, PreviousTree diverges
-            // from the actual DOM contents; FiberElementCleaner.RemoveElement silently skips
-            // out-of-range indices so only existing elements are removed. Any pending
+            // from the actual DOM contents; HostCommitQueue.Remove passes over a row that is not
+            // the container's to remove. Any pending
             // PendingIndexedState is cleared at the top of this Reconcile call.
             // Terminal teardown (Dispose sets the flag before calling here): state slots never serve a remount.
             if (fiber.IsDisposed) fiber.StateSlots?.Clear();
