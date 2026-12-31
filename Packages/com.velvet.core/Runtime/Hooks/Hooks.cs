@@ -1333,12 +1333,12 @@ namespace Velvet
                 // Resolved inside the effect factory: MountPoint is unset while rendering and assigned
                 // by commit time, and this passive effect runs after the commit has painted.
                 var host = fiber.MountPoint;
-                if (host.IsNone)
+                if (host.IsNone || fiber.Reconciler is not { } reconciler)
                 {
                     return null;
                 }
 
-                var subscription = (fiber.Reconciler?.Context.FrameClock ?? PanelFrameClock.Instance).Subscribe(
+                var subscription = reconciler.Context.FrameClock.Subscribe(
                     host,
                     ticker.Priority,
                     dt =>
@@ -1356,8 +1356,7 @@ namespace Velvet
                             // the nearest error boundary must receive user-callback failures either way.
                             ComponentBoundarySearch.PropagateException(fiber, ex);
                         }
-                    },
-                    fiber.Reconciler?.Context.StyleAnimationScheduler.Clock);
+                    });
                 ticker.Subscription = subscription;
                 return subscription.Dispose;
             }, Array.Empty<object>());

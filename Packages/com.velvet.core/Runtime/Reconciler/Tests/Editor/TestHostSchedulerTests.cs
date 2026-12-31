@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using Velvet.TestUtilities.Rendering;
 
@@ -90,6 +91,32 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(inPass, Is.False);
+        }
+
+        [Test]
+        public void Given_ASliceOfTwoAsks_When_ARenderAsksFourTimes_Then_ItYieldsAtEverySecond()
+        {
+            // Arrange
+            _scheduler.AsksPerSlice = 2;
+
+            // Act
+            var yields = Enumerable.Range(0, 4).Select(_ => _scheduler.ShouldYield(0, 0)).ToList();
+
+            // Assert
+            Assert.That(yields, Is.EqualTo(new[] { false, true, false, true }));
+        }
+
+        [Test]
+        public void Given_NoSliceLength_When_ARenderAsksPastItsBudget_Then_ItGoesOn()
+        {
+            // Arrange
+            _scheduler.Now = 100;
+
+            // Act
+            var yields = _scheduler.ShouldYield(sliceStart: 0, budget: 5);
+
+            // Assert
+            Assert.That(yields, Is.False);
         }
 
         [Test]

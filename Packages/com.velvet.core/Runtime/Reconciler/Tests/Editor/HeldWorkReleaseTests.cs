@@ -1612,7 +1612,7 @@ namespace Velvet.Tests
             LogAssert.Expect(LogType.Assert, "A reconcile pass ran with no entry on the stack.");
 
             // Act
-            TestDelegate act = () => _holder.ReconcileCatching(new VisualElement(), Array.Empty<VNode>(),
+            TestDelegate act = () => _holder.ReconcileCatching(new VisualElement().AsInstance(), Array.Empty<VNode>(),
                 new VNode[] { V.Div() }, 0, 0, int.MaxValue);
 
             // Assert

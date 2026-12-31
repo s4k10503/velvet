@@ -10,7 +10,7 @@ namespace Velvet
     /// VNode diffing engine.
     /// Compares the old and new VNode arrays and updates the VisualElement tree with minimal mutations.
     /// </summary>
-    internal sealed class Reconciler : IDisposable, IReconcilerBridge, IReconcilerHost
+    internal sealed class Reconciler : IDisposable, IReconcilerBridge, IReconcilerHost, IHostCallbacks
     {
         private static readonly ProfilerMarker s_reconcileMarker = new("Velvet.Reconcile");
         private static readonly ProfilerMarker s_continueReconcileMarker = new("Velvet.ContinueReconcile");
@@ -43,7 +43,7 @@ namespace Velvet
             }
         }
 
-        private FiberNodePatcher NodePatcher
+        internal FiberNodePatcher NodePatcher
         {
             get
             {
@@ -61,7 +61,7 @@ namespace Velvet
             }
         }
 
-        private FiberElementCleaner ElementCleaner
+        internal FiberElementCleaner ElementCleaner
         {
             get
             {
@@ -96,7 +96,12 @@ namespace Velvet
         internal bool OwnsContext => _ownsContext;
 
         public Reconciler()
-            : this(new ReconcilerContext(), ownsContext: true)
+            : this(static callbacks => new UIToolkitHost((Reconciler)callbacks))
+        {
+        }
+
+        internal Reconciler(Func<IHostCallbacks, HostConfig> makeHost)
+            : this(new ReconcilerContext(), makeHost)
         {
         }
 
@@ -110,25 +115,27 @@ namespace Velvet
         /// side maps) are unified at the root.
         /// </summary>
         internal Reconciler(ReconcilerContext sharedContext)
-            : this(sharedContext ?? throw new ArgumentNullException(nameof(sharedContext)), ownsContext: false)
+            : this(sharedContext ?? throw new ArgumentNullException(nameof(sharedContext)), makeHost: null)
         {
         }
 
-        private Reconciler(ReconcilerContext ctx, bool ownsContext)
+        // makeHost: null where the context is another Reconciler's.
+        private Reconciler(ReconcilerContext ctx, Func<IHostCallbacks, HostConfig>? makeHost)
         {
             _ctx = ctx;
-            _ownsContext = ownsContext;
+            _ownsContext = makeHost != null;
             // The root builds its parts now rather than at first use: constructing them is what assigns the
             // context's PaintLeases, ClipPathReResolve and VariantGatedReSync.
-            if (ownsContext)
+            if (makeHost != null)
             {
                 BuildParts();
-                _ctx.HostConfig = new UIToolkitHost(_ctx, NodePatcher, ElementCleaner);
+                _ctx.HostConfig = makeHost(this);
+                _ctx.BatchScheduler.Host = _ctx.HostConfig.Scheduler;
             }
             // The root Reconciler owns the bridge so internal elements (FiberVirtualListController etc.)
             // can re-enter the reconciler via _ctx.ReconcilerBridge. Inherited contexts already have a
             // bridge assigned; skipping the set avoids the fail-fast double-call check.
-            if (ownsContext)
+            if (_ownsContext)
             {
                 _ctx.Root = this;
                 _ctx.SetReconcilerBridge(this);
@@ -172,6 +179,8 @@ namespace Velvet
                     });
             }
         }
+
+        void IHostCallbacks.RunDiscrete(Action handler) => FiberDiscreteEventScope.Run(handler, _ctx.BatchScheduler);
 
         // The fiber whose output this instance reconciles; FiberRenderer writes it when the fiber mounts.
         internal ComponentFiber? Owner { get; set; }
@@ -243,7 +252,7 @@ namespace Velvet
             FiberExecutionContext.Enter(_ctx.BatchScheduler, request, static s =>
             {
                 FiberWorkLoop.InterruptParkedPass(s.Reconciler._ctx, urgent: true, superseding: s.Reconciler);
-                s.Reconciler.ReconcileCatching(s.Parent, s.Old, s.New, s.Budget, s.Start, s.Limit);
+                s.Reconciler.ReconcileCatching(s.Parent.AsInstance(), s.Old, s.New, s.Budget, s.Start, s.Limit);
             });
         }
 
@@ -251,13 +260,14 @@ namespace Velvet
         // this reconcile and handed back, for the boundary to show its fallback once the reconcile has returned.
         // The catch sits in the try whose finally ends a top-level pass, ahead of that finally: it completes the enters
         // the pass queued and places the Portals' children, and neither may run under the catch.
-        internal BoundaryCaughtSignal? ReconcileCatching(VisualElement? parent, VNode?[] oldChildren,
+        internal BoundaryCaughtSignal? ReconcileCatching(HostInstance parent, VNode?[] oldChildren,
             VNode?[] newChildren, double frameBudgetMs, int slotStart, int slotLimit,
             ComponentFiber? catchingBoundary = null)
         {
             if (_ctx.IsDisposed) { return null; }
 
             var isTopLevel = _ctx.SharedReconcileDepth == 0;
+            var element = parent.ElementOrNull();
 
             ProfilerMarker.AutoScope profilerScope = default;
             if (isTopLevel)
@@ -265,7 +275,7 @@ namespace Velvet
                 UnityEngine.Debug.Assert(FiberExecutionContext.IsSet, "A reconcile pass ran with no entry on the stack.");
                 profilerScope = s_reconcileMarker.Auto();
                 if (!JoinsTheWavesPass()) ChildListWrites.BeginPass();
-                _ctx.RelationalTreeWatch.Watch(parent?.panel);
+                _ctx.RelationalTreeWatch.Watch(element?.panel);
                 BeginOrJoinPass();
                 if (frameBudgetMs > 0) _ctx.Pass.Discardable = true;
             }
@@ -285,7 +295,7 @@ namespace Velvet
                     catchingBoundary);
                 // A parent that no CreateElement or PatchNode is running for (the mount host, or one only a
                 // wrapper-less component re-renders into) gets no post-children structural pass of its own.
-                NodePatcher.ApplyStructuralVariantsAtCommit(parent);
+                NodePatcher.ApplyStructuralVariantsAtCommit(element);
                 walked = true;
             }
             finally
@@ -297,7 +307,7 @@ namespace Velvet
                     {
                         try
                         {
-                            FinishTopLevelPass(parent ?? _ctx.MainPanelRoot, walked);
+                            FinishTopLevelPass(parent.Or(_ctx.MainPanelRoot.AsInstance()), walked);
                         }
                         finally
                         {
@@ -320,20 +330,20 @@ namespace Velvet
             return caught;
         }
 
-        private BoundaryCaughtSignal? ReconcileChildren(VisualElement? parent, VNode?[] oldChildren,
+        private BoundaryCaughtSignal? ReconcileChildren(HostInstance parent, VNode?[] oldChildren,
             VNode?[] newChildren, double frameBudgetMs, int slotStart, int slotLimit,
             ComponentFiber? catchingBoundary = null)
         {
             if (catchingBoundary == null)
             {
-                ChildPass.Reconcile(parent.AsInstance(), oldChildren, newChildren, frameBudgetMs, slotStart, slotLimit);
+                ChildPass.Reconcile(parent, oldChildren, newChildren, frameBudgetMs, slotStart, slotLimit);
                 return null;
             }
             var completionsBefore = _ctx.PendingCompletions.Count;
             catchingBoundary.CatchesInTheWalk = true;
             try
             {
-                ChildPass.Reconcile(parent.AsInstance(), oldChildren, newChildren, frameBudgetMs, slotStart, slotLimit);
+                ChildPass.Reconcile(parent, oldChildren, newChildren, frameBudgetMs, slotStart, slotLimit);
                 return null;
             }
             catch (BoundaryCaughtSignal signal) when (ReferenceEquals(signal.Boundary, catchingBoundary))
@@ -358,8 +368,9 @@ namespace Velvet
         // top-level Reconcile happens to run.
         //
         // Inside a wave the pass is the wave's and ends where the wave does (FiberWave.End).
-        private void FinishTopLevelPass(VisualElement? reconciledInto, bool walked)
+        private void FinishTopLevelPass(HostInstance reconciledInto, bool walked)
         {
+            var element = reconciledInto.ElementOrNull();
             TakeAbort();
             if (_ctx.WaveRecords && HasPendingWork) _ctx.Pass.NoteSegmentParked(Owner);
             if (walked && HasPendingWork && !_ctx.ParkedRenders.Contains(this)) _ctx.ParkedRenders.Add(this);
@@ -367,7 +378,7 @@ namespace Velvet
             {
                 if (walked && _ctx.HasParkedRender)
                 {
-                    if (reconciledInto != null) PointerEventsScope.NoteReconciledInto(_ctx, reconciledInto);
+                    if (element != null) PointerEventsScope.NoteReconciledInto(_ctx, element);
                     _ctx.SuspendPass();
                     return;
                 }
@@ -375,7 +386,7 @@ namespace Velvet
                 ChildListWrites.VerifyPass(_ctx, IsParked);
                 return;
             }
-            if (reconciledInto != null) PointerEventsScope.NoteReconciledInto(_ctx, reconciledInto);
+            if (element != null) PointerEventsScope.NoteReconciledInto(_ctx, element);
         }
 
         private bool JoinsTheWavesPass() => _ctx.WaveRecords && _ctx.Pass.Recording;
@@ -391,7 +402,7 @@ namespace Velvet
         internal void FinishWavePass()
         {
             var parked = WaveParkedAWalk();
-            FinishPass(reconciledInto: null);
+            FinishPass(into: default);
             ChildListWrites.VerifyPass(_ctx, parked);
         }
 
@@ -436,11 +447,10 @@ namespace Velvet
         // FinishTopLevelPass less the aborted-pass reading its callers take of the pass they ran.
         //
         // The pass of a wave keeps what its ops, placements and Portal mounts threw for the wave to route (FiberWave.End).
-        private void FinishPass(VisualElement? reconciledInto)
+        private void FinishPass(HostInstance into)
         {
             var wave = _ctx.Pass.Segments.Count > 0 ? _ctx.Pass : null;
             var host = _ctx.HostConfig;
-            var into = reconciledInto.AsInstance();
             host.At(HostStep.BeforeWrites);
             _ctx.ParkedRenders.Clear();
             // The flag stops sibling work inside the walk that just ended, and what runs below is commit work.
@@ -683,7 +693,7 @@ namespace Velvet
                     {
                         // A resume keeps no record of the element its pass reconciles into; the tree's own
                         // mount target is above every element the resume can insert outside a Portal.
-                        FinishTopLevelPass(_ctx.MainPanelRoot, resumed);
+                        FinishTopLevelPass(_ctx.MainPanelRoot.AsInstance(), resumed);
                     }
                     else
                     {

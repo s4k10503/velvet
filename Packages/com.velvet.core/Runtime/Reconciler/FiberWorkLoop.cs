@@ -674,9 +674,9 @@ namespace Velvet
 
             // A coalesced re-add keeps the clock, and so does the lane a parked pass asks for again: the transition
             // has been pending since it was first queued.
-            if (priority == FiberUpdatePriority.Transition && enrolled && fiber.Reconciler?.HasPendingWork != true)
+            if (priority == FiberUpdatePriority.Transition && enrolled && fiber.Reconciler is { HasPendingWork: false } reconciler)
             {
-                lanes.TransitionPendingSince = System.Diagnostics.Stopwatch.GetTimestamp();
+                lanes.TransitionPendingSince = reconciler.Context.HostScheduler.Now;
             }
 
             if (!fiber.IsDirty)
@@ -711,13 +711,9 @@ namespace Velvet
         // delayed tier. A FlushState takes the lanes its render folds in (FiberLane.Renders).
         internal static void ScheduleFlush(ComponentFiber fiber, FiberUpdatePriority priority)
         {
+            // Only an unmounted fiber has none.
             var scheduler = fiber.Reconciler?.Context.BatchScheduler;
-            if (scheduler == null)
-            {
-                // MUTANT_SURVIVES(equivalent, line removed): this branch is taken only by a fiber with no Reconciler, which only an unmounted fiber lacks, and the FlushState that ScheduleStandaloneFlush schedules returns at FlushFiber's IsMounted check for such a fiber; Mount runs only on a fiber just created (ComponentRegistry.CreateAndMountFiber, V.Mount), so an unmounted one is never mounted again before the scheduled call runs.
-                ScheduleStandaloneFlush(fiber);
-                return;
-            }
+            if (scheduler == null) return;
 
             if (FiberLane.SchedulesOnImmediateTier(priority))
             {
@@ -742,15 +738,6 @@ namespace Velvet
             }
             if (queued.Min != FiberUpdatePriority.Transition) ScheduleFlush(fiber, queued.Min);
             if (queued.Contains(FiberUpdatePriority.Transition)) ScheduleFlush(fiber, FiberUpdatePriority.Transition);
-        }
-
-        // Kept out of ScheduleFlush, whose every call would otherwise build this closure
-        // (RenderCommitAllocationTests).
-        private static void ScheduleStandaloneFlush(ComponentFiber fiber)
-        {
-            // MUTANT_SURVIVES(equivalent, equality): the only caller is the branch of ScheduleFlush that a fiber with no Reconciler takes, and the FlushState scheduled below returns at FlushFiber's IsMounted check for it (Mount runs only on a fiber just created, so it is never mounted again), so scheduling it or not changes nothing; Schedule also does nothing where MountPoint is none.
-            if (fiber.MountPoint.IsNone) return;
-            HostSchedulers.For(fiber).Schedule(fiber.MountPoint, () => FlushState(fiber));
         }
 
         // Flushes the dirty state and runs RenderAndReconcile + the layout-effect commit.
@@ -1552,7 +1539,7 @@ namespace Velvet
         // (RenderCommitAllocationTests).
         private static void ScheduleNextSlice(HostInstance mountPoint, ComponentFiber fiber)
         {
-            var host = HostSchedulers.For(fiber);
+            var host = fiber.Reconciler!.Context.HostScheduler;
             host.Schedule(mountPoint, () => host.Run(mountPoint, fiber, ContinueReconcile));
         }
 

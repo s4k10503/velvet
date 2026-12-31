@@ -8,14 +8,31 @@ namespace Velvet.TestUtilities.Rendering
     /// <c>host:</c> entry of an <see cref="EventLog"/>. A Portal's place in its parent is a row and records nothing.
     /// </summary>
     // A member that overrides nothing stands for an operation HostConfig does not declare yet.
-    internal sealed class TestHost : HostConfig
+    internal class TestHost : HostConfig
     {
         private readonly EventLog _log;
         private readonly Dictionary<string, TestNode> _portalTargets = new();
 
-        internal TestHost(EventLog log) => _log = log;
+        internal TestHost(EventLog log)
+        {
+            _log = log;
+            Container = new HostInstance(Root);
+            Passes = new TestHostScheduler(IsAttached);
+            Frames = new TestFrameClock(Passes, Container, IsAttached);
+        }
 
-        internal TestNode Container { get; } = TestNode.Container();
+        internal TestNode Root { get; } = TestNode.Container();
+        internal TestHostScheduler Passes { get; }
+        internal TestFrameClock Frames { get; }
+        internal bool Disposed { get; private set; }
+
+        internal override HostInstance Container { get; }
+
+        internal override IHostScheduler Scheduler => Passes;
+
+        internal override IFrameClock FrameClock => Frames;
+
+        public override void Dispose() => Disposed = true;
 
         internal override int RowCount(HostInstance parent) => Unwrap(parent).Rows.Count;
 

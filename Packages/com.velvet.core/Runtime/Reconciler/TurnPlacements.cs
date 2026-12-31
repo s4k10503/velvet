@@ -187,17 +187,17 @@ namespace Velvet
         // Where a boundary's catch earlier in the apply has unmounted the component, it has no mount point.
         private void PlaceUpToTheEndOf(ComponentFiber fiber, PlacementUnit? unit, ref ExceptionDispatchInfo? first)
         {
-            if (!fiber.IsMounted || fiber.MountPoint.IsNone) return;
+            if (!fiber.IsMounted || fiber.MountPoint.ElementOrNull() is not { } mount) return;
             Plan();
             // Null where no walk reached the component, unit then being one around a component above it.
             var walked = OutOfRuns(unit);
             var self = walked is { IsRun: false, IsConstruct: false } && ReferenceEquals(walked.Fiber, fiber) ? walked : null;
             if (!fiber.IsInlineMounted)
             {
-                PlaceAbove(fiber.MountPoint.Element(), through: true, unit, ref first);
+                PlaceAbove(mount, through: true, unit, ref first);
                 return;
             }
-            var container = ChildListWrites.ContentOf(fiber.MountPoint.Element());
+            var container = ChildListWrites.ContentOf(mount);
             var end = fiber.MountSlotCount > 0
                 ? SpotOfSlot(container, fiber.MountSlotStart + fiber.MountSlotCount - 1) + 1
                 : SpotOfSlot(container, fiber.MountSlotStart);

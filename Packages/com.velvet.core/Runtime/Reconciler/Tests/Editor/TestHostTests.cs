@@ -19,7 +19,7 @@ namespace Velvet.Tests
         {
             _log = new EventLog();
             _host = new TestHost(_log);
-            _root = new HostInstance(_host.Container);
+            _root = _host.Container;
         }
 
         private HostInstance Append(HostInstance parent, VNode node)
@@ -39,7 +39,7 @@ namespace Velvet.Tests
             Append(panel, V.Text("line"));
 
             // Act
-            var snapshot = _host.Container.ToString();
+            var snapshot = _host.Root.ToString();
 
             // Assert
             Assert.That(snapshot, Is.EqualTo(string.Join("\n",
@@ -59,7 +59,7 @@ namespace Velvet.Tests
             Append(_root, V.Div(name: "after"));
 
             // Act
-            var snapshot = _host.Container.ToString();
+            var snapshot = _host.Root.ToString();
 
             // Assert
             Assert.That(snapshot, Is.EqualTo("<VisualElement name=\"after\"/>"));
@@ -104,7 +104,7 @@ namespace Velvet.Tests
             _host.InsertBefore(_root, last, first);
 
             // Assert
-            Assert.That(_host.Container.ToString(), Is.EqualTo("<VisualElement name=\"b\"/>\n<VisualElement name=\"a\"/>"));
+            Assert.That(_host.Root.ToString(), Is.EqualTo("<VisualElement name=\"b\"/>\n<VisualElement name=\"a\"/>"));
         }
 
         [Test]
@@ -163,7 +163,7 @@ namespace Velvet.Tests
             _host.SetHidden(row, true);
 
             // Assert
-            Assert.That(_host.Container.ToString(), Is.EqualTo("<VisualElement name=\"a\" hidden/>"));
+            Assert.That(_host.Root.ToString(), Is.EqualTo("<VisualElement name=\"a\" hidden/>"));
         }
 
         [Test]

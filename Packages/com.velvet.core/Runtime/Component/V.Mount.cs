@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using UnityEngine.UIElements;
 
@@ -48,20 +49,29 @@ namespace Velvet
             if (target == null) throw new ArgumentNullException(nameof(target));
             if (tree == null) throw new ArgumentNullException(nameof(tree));
             if (options == null) throw new ArgumentNullException(nameof(options));
+            return Mount(callbacks => new UIToolkitHost((Reconciler)callbacks, target, options.MotionClock), tree, options,
+                rootFiber => Wire(target, tree, rootFiber));
+        }
+
+        // Mounts onto the host makeHost builds. wire runs once the first render has, or at once where that render is
+        // held, and what it returns is disposed ahead of the unmount.
+        internal static MountedTree Mount(Func<IHostCallbacks, HostConfig> makeHost, VNode tree, MountOptions options,
+            Func<ComponentFiber, IDisposable>? wire = null)
+        {
             var root = new RootTree(tree);
             var rootFiber = FiberRenderer.CreateRoot(root.Render);
             rootFiber.IsMountRoot = true;
             rootFiber.FallbackFactory = s_renderNothing;
-            FiberRenderer.SetupMount(rootFiber, target.AsInstance(), onCaughtError: options.OnCaughtError,
-                onUncaughtError: options.OnUncaughtError, motionClock: options.MotionClock);
+            FiberRenderer.SetupRoot(rootFiber, makeHost, options.OnCaughtError, options.OnUncaughtError);
+            var context = rootFiber.Reconciler!.Context;
             if (FiberExecutionContext.IsSet)
             {
                 FiberRenderer.HoldFirstRender(rootFiber);
-                return Wire(target, tree, rootFiber, root);
+                return new MountedTree(rootFiber, root, context.HostConfig, wire?.Invoke(rootFiber));
             }
             // The handle is made inside the entry, so what is held while the root renders runs once it exists.
-            return FiberExecutionContext.Enter(rootFiber.Reconciler!.Context.BatchScheduler,
-                (Target: target, Tree: tree, Fiber: rootFiber, Root: root), static mount =>
+            return FiberExecutionContext.Enter(context.BatchScheduler,
+                (Host: context.HostConfig, Wire: wire, Fiber: rootFiber, Root: root), static mount =>
                 {
                     try
                     {
@@ -69,15 +79,15 @@ namespace Velvet
                     }
                     catch
                     {
-                        // No handle reaches the caller to dispose, so the clock the mount took is released here.
-                        mount.Fiber.Reconciler?.Context.StyleAnimationScheduler.ReleaseClock();
+                        // No handle reaches the caller to dispose.
+                        mount.Host.Dispose();
                         throw;
                     }
-                    return Wire(mount.Target, mount.Tree, mount.Fiber, mount.Root);
+                    return new MountedTree(mount.Fiber, mount.Root, mount.Host, mount.Wire?.Invoke(mount.Fiber));
                 });
         }
 
-        private static MountedTree Wire(VisualElement target, VNode tree, ComponentFiber rootFiber, RootTree root)
+        private static IDisposable Wire(VisualElement target, VNode tree, ComponentFiber rootFiber)
         {
             var ctx = rootFiber.Reconciler!.Context;
             ctx.MainPanelRoot = target;
@@ -98,7 +108,19 @@ namespace Velvet
 #if UNITY_EDITOR
             DevTools.VelvetDevToolsRegistry.Register(rootFiber, ResolveDevToolsLabel(tree, target));
 #endif
-            return new MountedTree(rootFiber, root, sheetWatch, focusScrub, defaultFamily, transitionBehavior);
+            return new PanelHolds(sheetWatch, focusScrub, defaultFamily, transitionBehavior);
+        }
+
+        private sealed class PanelHolds : IDisposable
+        {
+            private readonly IDisposable[] _holds;
+
+            internal PanelHolds(params IDisposable[] holds) => _holds = holds;
+
+            public void Dispose()
+            {
+                foreach (var hold in _holds) hold.Dispose();
+            }
         }
 
         internal sealed class RootTree
@@ -143,21 +165,16 @@ namespace Velvet
     {
         internal readonly ComponentFiber Root;
         private readonly V.RootTree _tree;
-        private readonly IDisposable _sheetWatch;
-        private readonly IDisposable _focusScrub;
-        private readonly IDisposable _defaultFamily;
-        private readonly IDisposable _transitionBehavior;
+        private readonly HostConfig _host;
+        private readonly IDisposable? _holds;
         private bool _disposed;
 
-        internal MountedTree(ComponentFiber root, V.RootTree tree, IDisposable sheetWatch, IDisposable focusScrub,
-            IDisposable defaultFamily, IDisposable transitionBehavior)
+        internal MountedTree(ComponentFiber root, V.RootTree tree, HostConfig host, IDisposable? holds)
         {
             Root = root ?? throw new ArgumentNullException(nameof(root));
             _tree = tree;
-            _sheetWatch = sheetWatch;
-            _focusScrub = focusScrub;
-            _defaultFamily = defaultFamily;
-            _transitionBehavior = transitionBehavior;
+            _host = host;
+            _holds = holds;
         }
 
         // React's root.render(element): the new tree is reconciled against the committed one, so a component
@@ -182,10 +199,7 @@ namespace Velvet
         {
             if (_disposed) return;
             _disposed = true;
-            _sheetWatch.Dispose();
-            _focusScrub.Dispose();
-            _defaultFamily.Dispose();
-            _transitionBehavior.Dispose();
+            _holds?.Dispose();
             // Unmounting a root is terminal — subsequent hook setters / async
             // continuations must not resurrect the tree. FiberRenderer.Dispose sets IsDisposed
             // before unmounting so IsDisposed-gated closures (UseMutation continuations,
@@ -214,9 +228,7 @@ namespace Velvet
             {
                 FiberWorkLoop.InterruptParkedPass(state.Context, urgent: true);
                 FiberRenderer.DisposeWork(state.Tree.Root);
-                StyleThemeTokens.Release(state.Context);
-                // After the unmount, which releases what the tree itself holds.
-                DefaultFamilyRoots.StopSheetWatchesWithoutRoots();
+                state.Tree._host.Dispose();
                 if (state.Context != null) FiberErrorBoundary.ReportErrorsDuringDisposal(state.Context);
             });
         }

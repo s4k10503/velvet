@@ -256,7 +256,10 @@ namespace Velvet
 
         // Appends the rendered children at slots [slotStart, end) to into, as OldSlotOccupants reads them.
         internal static void Rows(HostInstance container, int slotStart, int end, List<HostInstance> into)
-            => SyncedIfAny(ContentOf(container.Element()), -1)?.Rows(slotStart, end, into);
+        {
+            if (container.ElementOrNull() is not { } element) return;
+            SyncedIfAny(ContentOf(element), -1)?.Rows(slotStart, end, into);
+        }
 
         // The rendered child holding the slot, or null where none does: what TryGetPhysical finds, read as the element.
         internal static VisualElement? RowAt(VisualElement container, int logical)

@@ -15,7 +15,7 @@ namespace Velvet.TestUtilities.Rendering
         internal TestFrameClock(TestHostScheduler scheduler, HostInstance root, Func<HostInstance, bool> isAttached)
             => (_scheduler, _root, _isAttached) = (scheduler, root, isAttached);
 
-        public IFrameSubscription Subscribe(HostInstance on, int priority, Action<float> onFrame, object? clock)
+        public IFrameSubscription Subscribe(HostInstance on, int priority, Action<float> onFrame)
         {
             var subscription = new Subscription(this, on, priority, onFrame);
             _subscriptions.Add(subscription);

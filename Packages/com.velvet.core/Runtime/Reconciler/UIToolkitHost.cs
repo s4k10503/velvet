@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using UnityEngine.UIElements;
 
 namespace Velvet
 {
@@ -11,11 +12,41 @@ namespace Velvet
         private readonly FiberElementCleaner _cleaner;
         private readonly Stack<StyleThemeTokens.Restore> _themes = new();
 
-        internal UIToolkitHost(ReconcilerContext ctx, FiberNodePatcher patcher, FiberElementCleaner cleaner)
+        // A Reconciler built on its own has no container: it is handed one with each reconcile.
+        internal UIToolkitHost(Reconciler core, VisualElement? container = null, MotionClock? motionClock = null)
         {
-            _ctx = ctx;
-            _patcher = patcher;
-            _cleaner = cleaner;
+            _ctx = core.Context;
+            _patcher = core.NodePatcher;
+            _cleaner = core.ElementCleaner;
+            Container = container.AsInstance();
+            FrameClock = new PanelFrameClock(_ctx.StyleAnimationScheduler);
+            if (container != null)
+            {
+                ReadThemeFrom(container);
+                SharedRowContainers.NotePlacer(this, _ctx, container);
+            }
+            if (motionClock != null) _ctx.StyleAnimationScheduler.MountOn(motionClock);
+        }
+
+        internal override HostInstance Container { get; }
+
+        internal override IHostScheduler Scheduler => PanelHostScheduler.Instance;
+
+        internal override IFrameClock FrameClock { get; }
+
+        internal void ReadThemeFrom(VisualElement root)
+        {
+            _ctx.ThemeRoot = root;
+            StyleThemeTokens.RegisterMount(root, _ctx);
+        }
+
+        public override void Dispose()
+        {
+            // Released with the tree already, but for one whose first render threw.
+            _ctx.StyleAnimationScheduler.ReleaseClock();
+            StyleThemeTokens.Release(_ctx);
+            // After the unmount, which releases what the tree itself holds.
+            DefaultFamilyRoots.StopSheetWatchesWithoutRoots();
         }
 
         internal override int RowCount(HostInstance parent) => LiveRows.Count(parent.Element());

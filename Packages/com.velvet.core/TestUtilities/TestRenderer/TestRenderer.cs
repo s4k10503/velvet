@@ -4,30 +4,40 @@ using System.Linq;
 namespace Velvet.TestUtilities.Rendering
 {
     /// <summary>
-    /// A renderer that names no UI Toolkit type: its host, the scheduler and the clock the tree runs on, and what a test
-    /// drives them with. Each instance is a tree of its own, and shares no Portal target with another.
+    /// A tree on a renderer that names no UI Toolkit type: its host, and what a test drives it with. Each is a tree of its
+    /// own, and shares no Portal target with another. Disposing it unmounts the tree.
     /// </summary>
-    internal sealed class TestRenderer
+    internal sealed class TestRenderer : IDisposable
     {
-        internal TestRenderer(EventLog log)
+        private readonly MountedTree _tree;
+        private readonly IHostCallbacks _core;
+
+        private TestRenderer(MountedTree tree, TestHost host, IHostCallbacks core) => (_tree, Host, _core) = (tree, host, core);
+
+        /// <summary>
+        /// Mounts <paramref name="tree"/> and renders it once. Its passive effects wait for the first <see cref="Act"/>.
+        /// </summary>
+        internal static TestRenderer Create(VNode tree, MountOptions? options = null, EventLog? log = null)
         {
-            Host = new TestHost(log);
-            Scheduler = new TestHostScheduler(TestHost.IsAttached);
-            Clock = new TestFrameClock(Scheduler, new HostInstance(Host.Container), TestHost.IsAttached);
+            TestHost? host = null;
+            IHostCallbacks? core = null;
+            var mounted = V.Mount(callbacks =>
+            {
+                core = callbacks;
+                return host = new TestHost(log ?? new EventLog());
+            }, tree, options ?? new MountOptions());
+            return new TestRenderer(mounted, host!, core!);
         }
 
         internal TestHost Host { get; }
-        internal TestHostScheduler Scheduler { get; }
-        internal TestFrameClock Clock { get; }
-
-        /// <summary>The queue of the mounted tree, which a discrete event flushes.</summary>
-        internal FiberBatchScheduler? Updates { get; set; }
 
         /// <inheritdoc cref="TestHostScheduler.Act"/>
-        internal void Act(Action action) => Scheduler.Act(action);
+        internal void Act(Action? action = null) => Host.Passes.Act(action);
 
         /// <inheritdoc cref="TestHostScheduler.Step"/>
-        internal bool Step() => Scheduler.Step();
+        internal bool Step() => Host.Passes.Step();
+
+        public void Dispose() => _tree.Dispose();
 
         /// <summary>
         /// Runs the handlers <paramref name="node"/> has under <paramref name="eventId"/>
@@ -50,10 +60,10 @@ namespace Velvet.TestUtilities.Rendering
         {
             var handlers = node.Events.Where(binding => binding.EventId == eventId).Select(handlerOf).OfType<Action>().ToList();
             if (handlers.Count == 0) throw new InvalidOperationException($"{node.Label} handles no {eventId}.");
-            FiberDiscreteEventScope.Run(() => handlers.ForEach(static handler => handler()), Updates);
+            _core.RunDiscrete(() => handlers.ForEach(static handler => handler()));
         }
 
         /// <summary>The snapshot of what the container holds.</summary>
-        public override string ToString() => Host.Container.ToString();
+        public override string ToString() => Host.Root.ToString();
     }
 }

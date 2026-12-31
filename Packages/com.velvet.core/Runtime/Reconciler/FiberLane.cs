@@ -36,10 +36,9 @@ namespace Velvet
 
         internal static bool IsTransitionExpired(ComponentFiber fiber)
         {
-            var since = fiber.Lanes?.TransitionPendingSince ?? 0;
-            return since != 0
-                && System.Diagnostics.Stopwatch.GetTimestamp() - since
-                    >= System.Diagnostics.Stopwatch.Frequency / 1000 * TransitionExpirationMs;
+            return fiber.Lanes?.TransitionPendingSince is { } since
+                && fiber.Reconciler is { } reconciler
+                && reconciler.Context.HostScheduler.Now - since >= TransitionExpirationMs;
         }
 
         // The highest-priority pending lane on the fiber (lowest enum value wins); Transition when the

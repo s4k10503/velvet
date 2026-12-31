@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 
 namespace Velvet
 {
@@ -14,6 +15,10 @@ namespace Velvet
 
         public void Schedule(HostInstance on, Action callback) => on.ElementOrNull()?.schedule.Execute(callback);
 
+        public double Now => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
+
+        public bool ShouldYield(double sliceStart, double budget) => Now - sliceStart > budget;
+
         public int CurrentPass => PanelSchedulerCallback.Current;
 
         public HostPass Enter(HostInstance on) => PanelSchedulerCallback.Enter(on.ElementOrNull()?.panel);
@@ -25,12 +30,5 @@ namespace Velvet
         public bool InPassOf(HostInstance on) => PanelSchedulerCallback.InPassOf(on.ElementOrNull());
 
         public bool RunsAlongside(HostInstance on, HostInstance beside) => on.ElementOrNull()?.panel != null || beside.ElementOrNull()?.panel == null;
-    }
-
-    internal static class HostSchedulers
-    {
-        // A fiber with no reconciler has no context to ask; it schedules on the UI Toolkit panel.
-        internal static IHostScheduler For(ComponentFiber fiber)
-            => fiber.Reconciler?.Context.HostScheduler ?? PanelHostScheduler.Instance;
     }
 }

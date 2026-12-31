@@ -690,7 +690,7 @@ namespace Velvet.Tests
             {
                 V.Div(name: "host", refCallback: _ =>
                 {
-                    Reconciler.ReconcileCatching(Root, first, rebound, 0, 0, int.MaxValue);
+                    Reconciler.ReconcileCatching(Root.AsInstance(), first, rebound, 0, 0, int.MaxValue);
                     return null;
                 }),
             };

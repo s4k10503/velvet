@@ -29,6 +29,14 @@ namespace Velvet.Tests
                 _failing = failing;
             }
 
+            internal override HostInstance Container => _inner.Container;
+
+            internal override IHostScheduler Scheduler => _inner.Scheduler;
+
+            internal override IFrameClock FrameClock => _inner.FrameClock;
+
+            public override void Dispose() => _inner.Dispose();
+
             internal override int RowCount(HostInstance parent) => _inner.RowCount(parent);
 
             internal override HostInstance RowAt(HostInstance parent, int index) => _inner.RowAt(parent, index);
@@ -68,6 +76,14 @@ namespace Velvet.Tests
             private readonly HostConfig _inner;
 
             internal LayoutFailingHost(HostConfig inner) => _inner = inner;
+
+            internal override HostInstance Container => _inner.Container;
+
+            internal override IHostScheduler Scheduler => _inner.Scheduler;
+
+            internal override IFrameClock FrameClock => _inner.FrameClock;
+
+            public override void Dispose() => _inner.Dispose();
 
             internal override int RowCount(HostInstance parent) => _inner.RowCount(parent);
 

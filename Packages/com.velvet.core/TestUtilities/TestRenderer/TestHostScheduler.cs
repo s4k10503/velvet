@@ -19,11 +19,28 @@ namespace Velvet.TestUtilities.Rendering
 
         private readonly Func<HostInstance, bool> _isAttached;
         private readonly List<(HostInstance On, Action Callback)> _waiting = new();
+        private int _asked;
         private int _brackets;
         private object? _served;
         private int _acts;
 
         internal TestHostScheduler(Func<HostInstance, bool> isAttached) => _isAttached = isAttached;
+
+        /// <summary>The time in milliseconds, which only a test moves.</summary>
+        public double Now { get; set; }
+
+        /// <summary>
+        /// How many times a render that may stop part way is asked before it does: 0 for never. The time it took and
+        /// the budget it was given count for nothing.
+        /// </summary>
+        internal int AsksPerSlice { get; set; }
+
+        public bool ShouldYield(double sliceStart, double budget)
+        {
+            if (AsksPerSlice == 0 || ++_asked < AsksPerSlice) return false;
+            _asked = 0;
+            return true;
+        }
 
         public int CurrentPass { get; private set; }
 
@@ -89,12 +106,12 @@ namespace Velvet.TestUtilities.Rendering
         /// holds anything that can run. A nested call leaves that to the outermost one, as React's <c>act</c> does. It
         /// runs no frame of a <see cref="TestFrameClock"/>.
         /// </summary>
-        internal void Act(Action action)
+        internal void Act(Action? action = null)
         {
             _acts++;
             try
             {
-                action();
+                action?.Invoke();
             }
             finally
             {
@@ -109,7 +126,7 @@ namespace Velvet.TestUtilities.Rendering
 
         /// <summary>
         /// Runs what was handed to the main thread, then one pass, which takes a parked render
-        /// one slice further.
+        /// one slice further (<see cref="AsksPerSlice"/>).
         /// </summary>
         /// <returns>Whether there was anything to run.</returns>
         internal bool Step()

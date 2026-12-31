@@ -26,7 +26,7 @@ namespace Velvet.Tests
         }
 
         private IFrameSubscription Subscribe(string name, int priority)
-            => _clock.Subscribe(s_host, priority, _ => _ticked.Add(name), null);
+            => _clock.Subscribe(s_host, priority, _ => _ticked.Add(name));
 
         [Test]
         public void Given_SubscriptionsOfTwoPriorities_When_AFrameRuns_Then_TheLowerRunsFirstAndEqualsInTheirOrder()
@@ -48,7 +48,7 @@ namespace Velvet.Tests
         {
             // Arrange
             IFrameSubscription? behind = null;
-            _clock.Subscribe(s_host, 0, _ => behind!.Dispose(), null);
+            _clock.Subscribe(s_host, 0, _ => behind!.Dispose());
             behind = Subscribe("behind", 1);
 
             // Act
@@ -77,7 +77,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var inPass = false;
-            _clock.Subscribe(s_host, 0, _ => inPass = _scheduler.InPassOf(s_host), null);
+            _clock.Subscribe(s_host, 0, _ => inPass = _scheduler.InPassOf(s_host));
 
             // Act
             _clock.Tick(0.1f);

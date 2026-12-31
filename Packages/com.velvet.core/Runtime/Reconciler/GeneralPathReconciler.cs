@@ -1733,13 +1733,13 @@ namespace Velvet
         // The rows of a container the pass creates are in it already, which leaves no turn in it anything to place.
         private PlacementUnit? OpenUnit(InlineWalk walk, ComponentFiber? fiber, bool isConstruct, bool isNew)
         {
-            if (walk.Commit is not { } commit || walk.Parent.IsNone || !_ctx.WaveRecords || !ChildListWrites.IsRecording) return null;
-            var parent = walk.Parent;
-            if (parent.Value is not PortalStaging && ChildListWrites.IsCreatedByThePass(parent.Element())) return null;
+            if (walk.Commit is not { } commit || walk.Parent.ElementOrNull() is not { } parent) return null;
+            if (!_ctx.WaveRecords || !ChildListWrites.IsRecording) return null;
+            if (parent is not PortalStaging && ChildListWrites.IsCreatedByThePass(parent)) return null;
             var pass = _ctx.Pass;
             var unit = pass.RentUnit();
             unit.Outer = pass.Around;
-            unit.Container = ChildListWrites.ContentOf(parent.Element());
+            unit.Container = ChildListWrites.ContentOf(parent);
             unit.Fiber = fiber;
             unit.IsNew = isNew;
             unit.IsConstruct = isConstruct;

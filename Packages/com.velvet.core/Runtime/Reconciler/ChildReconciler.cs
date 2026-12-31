@@ -34,11 +34,11 @@ namespace Velvet
         // Inline-expansion + live-context commit path (Component/Provider/Fragment/Suspense/Memo/
         // AnimatePresence containers). The fast Indexed/Keyed diff below handles flat host-leaf lists.
         private readonly GeneralPathReconciler _general;
-        // Stopwatch for frame-budget measurement.
+        // IHostScheduler.Now as the running slice began.
         // Recursive invocations through IReconcilerHost.ReconcileChildren always run with
-        // frameBudgetMs=0, so Restart() is never called twice. Violating this assumption distorts
+        // frameBudgetMs=0, so it is never written twice. Violating this assumption distorts
         // the outer budget measurement.
-        private Stopwatch? _stopwatch;
+        private double _sliceStart;
 
         // Suspended state of time-sliced reconciliation.
         // null indicates no suspension (the normal state).
@@ -438,7 +438,7 @@ namespace Velvet
             {
                 // Logical, the basis every consumer of PortalState.SlotStart shares.
                 staging.SlotStart = LogicalChildSlots.Count(target);
-                SharedRowContainers.NotePlacer(_ctx, target);
+                SharedRowContainers.NotePlacer(_ctx.HostConfig, _ctx, target);
                 PointerEventsScope.NoteReconciledInto(_ctx, target);
                 FiberZLayerCoordinator.NoteChildrenReconciled(_ctx, target);
             }
@@ -848,8 +848,7 @@ namespace Velvet
 
             if (frameBudgetMs > 0)
             {
-                _stopwatch ??= new Stopwatch();
-                _stopwatch.Restart();
+                _sliceStart = _ctx.HostScheduler.Now;
             }
 
             // A phase that parked handed the occupants to the parked state.
@@ -895,6 +894,8 @@ namespace Velvet
             }
         }
 
+        private bool SliceIsOver(double frameBudgetMs) => _ctx.HostScheduler.ShouldYield(_sliceStart, frameBudgetMs);
+
         // Parks the resume point for a phase that ran out of budget. Only ever called where the caller has
         // proven another iteration remains, so HasPendingWork never reports a resume that has nothing left.
         private void ParkIndexedResume(
@@ -904,7 +905,6 @@ namespace Velvet
             PendingIndexedState = new IndexedReconcileState(
                 inputs.Parent, inputs.OldNodes, inputs.NewNodes,
                 resumePhase, resumeIndex, inputs.OldOccupants, slotStart: inputs.SlotStart, slotLimit: inputs.SlotLimit);
-            _stopwatch!.Stop();
         }
 
         // Skipping a node the parent handed back by instance leaves every component in its subtree unreached, which
@@ -945,7 +945,7 @@ namespace Velvet
                 // no-change path.
                 if (ReferenceEquals(oldNodes[i], newNodes[i]) && SkipsIdentical(newNodes[i]))
                 {
-                    if (budgeted && _stopwatch!.Elapsed.TotalMilliseconds > frameBudgetMs)
+                    if (budgeted && SliceIsOver(frameBudgetMs))
                     {
                         ParkIndexedResume(in inputs, IndexedReconcilePhase.Common, resumeIndex: i + 1);
                         return false;
@@ -972,7 +972,7 @@ namespace Velvet
                     return true;
                 }
 
-                if (budgeted && _stopwatch!.Elapsed.TotalMilliseconds > frameBudgetMs)
+                if (budgeted && SliceIsOver(frameBudgetMs))
                 {
                     ParkIndexedResume(in inputs, IndexedReconcilePhase.Common, resumeIndex: i + 1);
                     return false;
@@ -1003,7 +1003,7 @@ namespace Velvet
                 }
                 _host.Remove(parent, old, turn: inputs.OldOccupants.TurnPlace);
 
-                if (budgeted && _stopwatch!.Elapsed.TotalMilliseconds > frameBudgetMs)
+                if (budgeted && SliceIsOver(frameBudgetMs))
                 {
                     var nextRemoveIndex = i + 1;
                     if (nextRemoveIndex < oldLength)
@@ -1042,7 +1042,7 @@ namespace Velvet
                 // appends rather than over-indexing — symmetric with the Common-phase create-on-missing guard.
                 _host.InsertAtSlot(parent, slotStart + i, newElement.AsInstance());
 
-                if (budgeted && _stopwatch!.Elapsed.TotalMilliseconds > frameBudgetMs)
+                if (budgeted && SliceIsOver(frameBudgetMs))
                 {
                     var nextAddIndex = i + 1;
                     if (nextAddIndex < newNodes.Length)
@@ -1487,8 +1487,7 @@ namespace Velvet
 
             if (frameBudgetMs > 0)
             {
-                _stopwatch ??= new Stopwatch();
-                _stopwatch.Restart();
+                _sliceStart = _ctx.HostScheduler.Now;
             }
 
             try
@@ -1847,13 +1846,10 @@ namespace Velvet
         private bool TryYield(KeyedReconcileState state, int nextResumeIndex, double frameBudgetMs)
         {
             if (frameBudgetMs <= 0) return false;
-            // Precondition: ReconcileKeyedFrom initialized _stopwatch when frameBudgetMs > 0.
-            // The early return above ensures we only reach this point with frameBudgetMs > 0, so it is non-null.
-            if (_stopwatch!.Elapsed.TotalMilliseconds <= frameBudgetMs) return false;
+            if (!SliceIsOver(frameBudgetMs)) return false;
             state.OldOccupants?.EnsureResolved();
             state.ResumeIndex = nextResumeIndex;
             PendingKeyedState = state;
-            _stopwatch.Stop();
             return true;
         }
 

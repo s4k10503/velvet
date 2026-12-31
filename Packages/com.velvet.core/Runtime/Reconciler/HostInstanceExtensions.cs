@@ -10,6 +10,7 @@ namespace Velvet
 
         internal static VisualElement Element(this HostInstance instance) => (VisualElement)instance.Value!;
 
-        internal static VisualElement? ElementOrNull(this HostInstance instance) => (VisualElement?)instance.Value;
+        // Null too on a host whose instances are no elements.
+        internal static VisualElement? ElementOrNull(this HostInstance instance) => instance.Value as VisualElement;
     }
 }

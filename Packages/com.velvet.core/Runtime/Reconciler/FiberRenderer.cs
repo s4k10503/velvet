@@ -61,13 +61,21 @@ namespace Velvet
         // Attaches the fiber to mountPoint and runs the initial render + layout effects.
         // fiber: Fiber to mount. Must not already be mounted.
         // mountPoint: VisualElement that hosts the rendered tree. Must not be null.
-        // sharedContext, onCaughtError, onUncaughtError, motionClock: see SetupMount.
+        // sharedContext: see SetupMount.
+        // onCaughtError, onUncaughtError, motionClock: read only where this mount makes the context.
         public static void Mount(
             ComponentFiber fiber, VisualElement mountPoint, ReconcilerContext? sharedContext = null,
             Action<Exception, ErrorInfo>? onCaughtError = null, MotionClock? motionClock = null,
             Action<Exception, ErrorInfo>? onUncaughtError = null)
         {
-            SetupMount(fiber, mountPoint.AsInstance(), sharedContext, onCaughtError, motionClock, onUncaughtError);
+            if (mountPoint == null) throw new ArgumentNullException(nameof(mountPoint));
+            var context = sharedContext ?? fiber.Parent?.Reconciler?.Context;
+            if (context != null) SetupMount(fiber, mountPoint.AsInstance(), context);
+            else
+            {
+                SetupRoot(fiber, callbacks => new UIToolkitHost((Reconciler)callbacks, mountPoint, motionClock),
+                    onCaughtError, onUncaughtError);
+            }
             RenderMounted(fiber);
         }
 
@@ -142,7 +150,7 @@ namespace Velvet
         // no Reconcile is issued from the fiber itself. The caller is responsible for placing the
         // output VEs into parent.children at slotStart.
         // sharedContext: see SetupMount.
-        public static void MountInline(ComponentFiber fiber, HostInstance parent, int slotStart, ReconcilerContext? sharedContext = null)
+        public static void MountInline(ComponentFiber fiber, HostInstance parent, int slotStart, ReconcilerContext sharedContext)
         {
             SetupMount(fiber, parent, sharedContext);
             fiber.IsInlineMounted = true;
@@ -266,53 +274,55 @@ namespace Velvet
         // ComponentNode's fiber.Parent stays null even though ComponentRegistry itself is unambiguously
         // running inside a real, non-orphaned context. Falling back to bootstrapping a fresh, unrelated
         // Reconciler+ReconcilerContext there silently detaches the fiber from the caller's registries /
-        // FiberStack / IsAborted flag. Left null only by V.Mount's direct root-fiber path,
-        // which has no context to join and must bootstrap its own (this fiber becomes the owner).
-        // onCaughtError, onUncaughtError and motionClock are written only onto a context this call bootstraps, before
-        // the render that follows it, since that first render can already throw into a boundary and start a mount enter.
-        internal static void SetupMount(
-            ComponentFiber fiber, HostInstance mountPoint, ReconcilerContext? sharedContext = null,
-            Action<Exception, ErrorInfo>? onCaughtError = null, MotionClock? motionClock = null,
-            Action<Exception, ErrorInfo>? onUncaughtError = null)
+        // FiberStack / IsAborted flag.
+        private static void SetupMount(ComponentFiber fiber, HostInstance mountPoint, ReconcilerContext sharedContext)
+        {
+            RefuseMounted(fiber);
+            if (mountPoint.IsNone) throw new ArgumentNullException(nameof(mountPoint));
+            Join(fiber, new Reconciler(sharedContext), mountPoint);
+            // A Reconciler built on its own has no container to read the theme from.
+            if (sharedContext.ThemeRoot == null && sharedContext.HostConfig is UIToolkitHost host)
+            {
+                host.ReadThemeFrom(mountPoint.Element());
+            }
+        }
+
+        // Mounts fiber as the root of a tree of its own, on the host makeHost builds.
+        // onCaughtError, onUncaughtError: written before the render that follows, since that first render can already
+        // throw into a boundary.
+        internal static void SetupRoot(ComponentFiber fiber, Func<IHostCallbacks, HostConfig> makeHost,
+            Action<Exception, ErrorInfo>? onCaughtError, Action<Exception, ErrorInfo>? onUncaughtError)
+        {
+            RefuseMounted(fiber);
+            var reconciler = new Reconciler(makeHost);
+            var context = reconciler.Context;
+            var container = context.HostConfig.Container;
+            Join(fiber, reconciler, container);
+            // The batch scheduler registers its single drain callback on a tree-stable anchor: the
+            // host's container. A descendant's MountPoint may detach from the panel (route change /
+            // conditional render) before the next frame, which would stop a scheduled item registered
+            // on it and strand still-mounted fibers that joined the same batch. The container
+            // outlives every descendant in the tree, so a callback registered on it always fires.
+            context.BatchScheduler.SetAnchor(container);
+            if (onCaughtError != null) context.OnCaughtError = onCaughtError;
+            if (onUncaughtError != null) context.OnUncaughtError = onUncaughtError;
+        }
+
+        private static void RefuseMounted(ComponentFiber fiber)
         {
             if (fiber.IsMounted)
             {
                 throw new InvalidOperationException(
                     "FiberRenderer: Fiber is already mounted. Call Unmount() first.");
             }
+        }
 
-            if (mountPoint.IsNone) throw new ArgumentNullException(nameof(mountPoint));
+        private static void Join(ComponentFiber fiber, Reconciler reconciler, HostInstance mountPoint)
+        {
             fiber.MountPoint = mountPoint;
-            // Inline-mounted descendants share the root's ReconcilerContext so registry lookups
-            // resolve to the same fiber instance regardless of which fiber's Reconciler is currently
-            // running. Wrapper-mounted fibers without a
-            // parent fiber (root mount path) bootstrap a fresh Reconciler that owns its ctx.
-            var parentCtx = sharedContext ?? fiber.Parent?.Reconciler?.Context;
-            fiber.Reconciler = parentCtx != null
-                ? new Reconciler(parentCtx)
-                : new Reconciler();
-            fiber.Reconciler.Owner = fiber;
+            fiber.Reconciler = reconciler;
+            reconciler.Owner = fiber;
             fiber.IsMounted = true;
-            if (fiber.Reconciler.Context.ThemeRoot == null)
-            {
-                fiber.Reconciler.Context.ThemeRoot = mountPoint.Element();
-                StyleThemeTokens.RegisterMount(mountPoint.Element(), fiber.Reconciler.Context);
-            }
-
-            // The batch scheduler registers its single drain callback on a tree-stable anchor: the
-            // root mount element. A descendant's MountPoint may detach from the panel (route change /
-            // conditional render) before the next frame, which would stop a scheduled item registered
-            // on it and strand still-mounted fibers that joined the same batch. The root mount element
-            // outlives every descendant in the tree, so a callback registered on it always fires.
-            if (parentCtx == null)
-            {
-                SharedRowContainers.NotePlacer(fiber.Reconciler.Context, mountPoint.Element());
-                fiber.Reconciler.Context.BatchScheduler.SetAnchor(mountPoint);
-                if (onCaughtError != null) fiber.Reconciler.Context.OnCaughtError = onCaughtError;
-                if (onUncaughtError != null) fiber.Reconciler.Context.OnUncaughtError = onUncaughtError;
-                if (motionClock != null) fiber.Reconciler.Context.StyleAnimationScheduler.MountOn(motionClock);
-            }
-
             // On the Unmount → Mount path that reuses the same fiber, clear IsDisposed so that setter closures
             // become active again (Mount after Dispose is unsupported: state such as LaneQueue is not restored).
             fiber.IsDisposed = false;
@@ -397,7 +407,7 @@ namespace Velvet
                 if (fiber.Parent == null)
                 {
                     var context = fiber.Reconciler!.Context;
-                    FiberNodePatcher.RestyleTreeAround(context, fiber.MountPoint.Element());
+                    if (fiber.MountPoint.ElementOrNull() is { } container) FiberNodePatcher.RestyleTreeAround(context, container);
                     // No commit follows the pass that takes a root down.
                     context.RunPendingCompletions();
                 }
@@ -1123,7 +1133,7 @@ namespace Velvet
             if (fiber.IsRendering)
             {
                 if (fiber.MountPoint.IsNone) return;
-                var host = HostSchedulers.For(fiber);
+                var host = fiber.Reconciler!.Context.HostScheduler;
                 host.Schedule(fiber.MountPoint, () => host.Run(fiber.MountPoint, fiber, NotifyAsyncResourceCompleted));
                 return;
             }

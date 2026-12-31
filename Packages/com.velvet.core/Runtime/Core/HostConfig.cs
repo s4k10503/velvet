@@ -1,11 +1,24 @@
 #nullable enable
+using System;
 
 namespace Velvet
 {
-    // What the render core asks of the host it renders into, one instance to a mounted tree. The UI Toolkit
-    // implementation is UIToolkitHost.
-    internal abstract class HostConfig
+    // What the render core asks of the host it renders into, one instance to a mounted tree, made by the mount from the
+    // core's IHostCallbacks. The UI Toolkit implementation is UIToolkitHost.
+    internal abstract class HostConfig : IDisposable
     {
+        // What the tree mounts into: the parent of its topmost rows, and what its scheduler callbacks are registered on.
+        // One instance for the life of the host.
+        internal abstract HostInstance Container { get; }
+
+        internal abstract IHostScheduler Scheduler { get; }
+
+        internal abstract IFrameClock FrameClock { get; }
+
+        // After the tree's last row has left and its cleanups have run, or where its first render threw and no handle
+        // to it was made.
+        public virtual void Dispose() { }
+
         // The children the host holds under parent, whoever put them there.
         internal abstract int RowCount(HostInstance parent);
 
@@ -78,7 +91,7 @@ namespace Velvet
     }
 
     // For a using statement. It keeps the host, since a render can dispose the fiber that leads to it.
-    internal readonly struct RenderBracket : System.IDisposable
+    internal readonly struct RenderBracket : IDisposable
     {
         private readonly HostConfig? _host;
 

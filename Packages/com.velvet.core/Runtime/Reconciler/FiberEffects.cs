@@ -681,7 +681,8 @@ namespace Velvet
         {
             if (fiber.PendingEffects == null || fiber.PendingEffects.Count == 0) return;
             if (fiber.EffectFlushScheduled) return;
-            if (fiber.MountPoint.IsNone) return;
+            // Only an unmounted fiber has no context.
+            if (fiber.MountPoint.IsNone || fiber.Reconciler?.Context is not { } context) return;
             fiber.EffectFlushScheduled = true;
             // Register the fiber into the context-level pending set and schedule a single tree-wide
             // drain (instead of one schedule.Execute(RunEffects) per fiber). The drain runs ALL
@@ -690,18 +691,6 @@ namespace Velvet
             // could only run a fiber's own cleanup+setup pair in scheduler order, never grouping
             // cleanups vs setups across fibers. Timing is unchanged: the drain still fires
             // asynchronously on the host scheduler (post-paint), not synchronously like layout effects.
-            var context = fiber.Reconciler?.Context;
-            if (context == null)
-            {
-                // No shared context (defensive): fall back to the standalone single-fiber drain.
-                // MUTANT_SURVIVES(equivalent, line removed): only an unmounted fiber reaches here, and none is mounted again.
-                // A fiber that has rendered loses its Reconciler only once Unmount has cleared IsMounted, and the runtime
-                // mounts a fiber only from the call that created it, so the RunEffects scheduled here returns at its
-                // IsMounted check; the flag the removal leaves set is read only above, and whichever way it reads,
-                // nothing it gates runs an effect of an unmounted fiber.
-                ScheduleStandaloneEffectRun(fiber.MountPoint, fiber);
-                return;
-            }
             if (context.PendingPassiveEffectFiberSet.Add(fiber))
             {
                 context.PendingPassiveEffectFibers.Add(fiber);
@@ -718,14 +707,6 @@ namespace Velvet
                 Context.PendingPassiveEffectFibers.Remove(Fiber);
                 Fiber.EffectFlushScheduled = false;
             }
-        }
-
-        // Kept out of ScheduleRunEffects, whose every call would otherwise build this closure
-        // (RenderCommitAllocationTests).
-        private static void ScheduleStandaloneEffectRun(HostInstance mountPoint, ComponentFiber fiber)
-        {
-            var host = HostSchedulers.For(fiber);
-            host.Schedule(mountPoint, () => host.Run(fiber.MountPoint, fiber, RunScheduledEffects));
         }
 
         private static void RunScheduledEffects(ComponentFiber fiber)
