@@ -53,7 +53,7 @@ namespace Velvet
     // Lifecycle mirrors StyleGapManipulator / StyleDivideManipulator: the reconciler attaches one per grid
     // container, keeps it in ReconcilerContext.GridManipulators, and removes it on cleanup / dispose.
     // UnregisterCallbacksFromTarget clears what it still owns, on the same terms the gap manipulator's
-    // header states — the two share ReconcilerContext.ChildBoxOwners, both writing a child's margins.
+    // header states — the two share StylingState.ChildBoxOwners, both writing a child's margins.
     // Like the gap manipulator it iterates FiberNodePatcher.GetChildContainer,
     // so the sizing lands on the reconciled content and never on a composite widget's internal hierarchy.
     //
@@ -72,7 +72,7 @@ namespace Velvet
 
         // Every child this manipulator has sized. A child reparented or removed out of the grid is offered
         // for release; whether it loses the width + margins is the claim's answer, not this list's — see
-        // ReconcilerContext.ChildBoxOwners.
+        // StylingState.ChildBoxOwners.
         private readonly List<VisualElement> _sized = new();
         // The children in flex order, refilled by each Apply.
         private readonly List<VisualElement> _flow = new();
@@ -226,7 +226,7 @@ namespace Velvet
                 StyleArbitraryValueResolver.Hold(child, HeldSlot.MarginTop, new StyleLength(top), rowGap);
                 StyleArbitraryValueResolver.Hold(child, HeldSlot.MarginRight, new StyleLength(right));
                 StyleArbitraryValueResolver.Hold(child, HeldSlot.MarginBottom, new StyleLength(bottom));
-                StyleChildOwnership.Claim(_ctx.ChildBoxOwners, child, this);
+                StyleChildOwnership.Claim(_ctx.Host.Styling.ChildBoxOwners, child, this);
                 _sized.Add(child);
                 logicalIndex++;
             }
@@ -279,12 +279,12 @@ namespace Velvet
             _sized.Clear();
         }
 
-        // The claim in ReconcilerContext.ChildBoxOwners decides this, not the tracked list, and every
+        // The claim in StylingState.ChildBoxOwners decides this, not the tracked list, and every
         // turn-off on a child that has LEFT the container goes through here. The one hand-back that lands on a
         // CURRENT child does not ask — Apply hands the width back while no row width has resolved yet.
         private void ReleaseChild(VisualElement child)
         {
-            if (StyleChildOwnership.TryRelease(_ctx.ChildBoxOwners, child, this))
+            if (StyleChildOwnership.TryRelease(_ctx.Host.Styling.ChildBoxOwners, child, this))
             {
                 ResetChild(child);
             }

@@ -92,7 +92,7 @@ namespace Velvet
         {
             if (s_liveScopes != 0)
             {
-                ctx.PointerEventsAnchors.Add(element);
+                ctx.Host.Styling.PointerEventsAnchors.Add(element);
             }
         }
 
@@ -120,11 +120,11 @@ namespace Velvet
         private static void WalkAll(ReconcilerContext ctx)
         {
             SyncAll(ctx);
-            foreach (var anchor in ctx.PointerEventsAnchors)
+            foreach (var anchor in ctx.Host.Styling.PointerEventsAnchors)
             {
                 SyncEnclosing(ctx, anchor);
             }
-            ctx.PointerEventsAnchors.Clear();
+            ctx.Host.Styling.PointerEventsAnchors.Clear();
         }
 
         internal static void SyncAll(ReconcilerContext ctx)

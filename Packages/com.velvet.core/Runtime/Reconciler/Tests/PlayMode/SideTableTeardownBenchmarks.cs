@@ -42,8 +42,8 @@ namespace Velvet.Tests.Performance
             _context.TextNodeElements[held] = true;
             _context.TextWhitespaceOwned[held] = true;
             _context.ChildVariantOwners[held] = null!;
-            _context.ChildBoxOwners[held] = null!;
-            _context.ChildDividerOwners[held] = null!;
+            _context.Host.Styling.ChildBoxOwners[held] = null!;
+            _context.Host.Styling.ChildDividerOwners[held] = null!;
             _context.VariantGateClasses[held] = null!;
             _context.StackingArrivals[held] = true;
             _context.StackingParents[held] = true;

@@ -151,7 +151,7 @@ namespace Velvet.Tests
         public void Given_AChildTwoContainersClaimInTurn_When_ItsClassesChange_Then_OnlyTheLaterOwnerReapplies()
         {
             // Arrange
-            var owners = new ReconcilerContext().ChildBoxOwners;
+            var owners = new ReconcilerContext().Host.Styling.ChildBoxOwners;
             var child = new VisualElement();
             var first = new CountingOwner();
             var second = new CountingOwner();
@@ -170,7 +170,7 @@ namespace Velvet.Tests
         public void Given_AChildItsOwnerReleased_When_ItsClassesChange_Then_TheFormerOwnerDoesNotReapply()
         {
             // Arrange
-            var owners = new ReconcilerContext().ChildBoxOwners;
+            var owners = new ReconcilerContext().Host.Styling.ChildBoxOwners;
             var child = new VisualElement();
             var owner = new CountingOwner();
             StyleChildOwnership.Claim(owners, child, owner);
@@ -188,7 +188,7 @@ namespace Velvet.Tests
         public void Given_AClaimedChild_When_AClassLeavesIt_Then_ItsOwnerReapplies()
         {
             // Arrange
-            var owners = new ReconcilerContext().ChildBoxOwners;
+            var owners = new ReconcilerContext().Host.Styling.ChildBoxOwners;
             var child = new VisualElement();
             child.AddToClassList("mr-2");
             var owner = new CountingOwner();
