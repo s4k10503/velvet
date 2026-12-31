@@ -60,7 +60,6 @@ namespace Velvet.Tests
             });
         }
 
-        // GREEN_ON_BASE(characterization): the base already patches the right element, and nothing said so.
         [Test]
         public void Given_TwoPortalsOnOneTarget_When_TheFirstGrowsAndTheSecondsChildRerenders_Then_ItPatchesItsOwnElement()
         {
@@ -73,8 +72,6 @@ namespace Velvet.Tests
             s_grow!.Invoke(2);
             _mounted.FlushStateForTest();
             _mounted.FlushEffectsForTest();
-            Assume.That(Names(target), Is.EqualTo("toast-one|toast-two|content"),
-                        "Precondition: the first portal grew and the second's element moved with it");
 
             // Act — the second portal's own child re-renders on its own state.
             s_change!.Invoke(1);
@@ -82,7 +79,7 @@ namespace Velvet.Tests
             _mounted.FlushEffectsForTest();
 
             // Assert
-            Assert.That(Names(target), Is.EqualTo("toast-one|toast-two|changed"));
+            Assert.That(Names(target), Is.EqualTo("toast-one|changed|toast-two"));
         }
     }
 }

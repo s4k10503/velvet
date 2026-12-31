@@ -214,7 +214,6 @@ namespace Velvet
                     // A row mounted into a wrapper of its own is the item node itself, with nothing around it to find.
                     var placed = registry.TryGetInlineKey(
                         child, out _, out _, out var detachedScope, out var detachedContainer);
-                    var (rootContainer, rootSlot) = DetachedRoot(ctx, detached.Host);
                     var detachedWalk = new SpineWalk
                     {
                         Ancestor = detached.Anchor,
@@ -228,8 +227,7 @@ namespace Velvet
                         Container = detachedContainer,
                         OwnOutput = null,
                         Claims = claims,
-                        RootContainer = rootContainer,
-                        RootSlot = rootSlot,
+                        RootContainer = DetachedRoot(ctx, detached.Host),
                         RootSlotUnknown = detached.RootProviderChildrenStartAtWalkRoot,
                         Trail = s_trail,
                         StampStandsIn = placed && stampHoldsThisEdge,
@@ -292,14 +290,10 @@ namespace Velvet
             if (stamp != null) PushStamp(walk.Stack, stamp, ref rawPushedKeys);
         }
 
-        // Where a detached host's children go: a list's rows into its own container, a Portal's into its range.
-        private static (HostInstance Container, int Slot) DetachedRoot(ReconcilerContext ctx, DetachedHost host)
-        {
-            if (!host.RowContainer.IsNone) return (host.RowContainer, 0);
-            return !host.Placeholder.IsNone && ctx.PortalState.TryGetValue(host.Placeholder, out var range)
-                ? (FiberNodePatcher.PortalContainerOf(range.Target.ElementOrNull()).AsInstance(), range.SlotStart)
-                : (default, 0);
-        }
+        // Where a detached host's children go: a list's rows into its own container, a Portal's into its own.
+        private static HostInstance DetachedRoot(ReconcilerContext ctx, DetachedHost host)
+            => !host.RowContainer.IsNone ? host.RowContainer
+                : !host.Placeholder.IsNone ? ctx.PortalState.GetValueOrDefault(host.Placeholder).Container.AsInstance() : default;
 
         // The stamp taken last on the way down to target, and how many edges above target its fiber sits.
         private static DetachedMountContext? NearestStamp(ComponentFiber target, out int depth)
@@ -588,7 +582,7 @@ namespace Velvet
                 }
                 var element = ElementPuttingChildrenIn(container);
                 var row = RowOf(walk.Context, element);
-                container = ChildListWrites.ParentOf(row.Element()).AsInstance();
+                container = ChildListWrites.ContainerOf(row.Element()).AsInstance();
                 if (!container.IsNone) trail.Way.Add((element, row, container));
             }
         }

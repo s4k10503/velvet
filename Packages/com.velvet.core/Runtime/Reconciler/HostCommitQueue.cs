@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Velvet
 {
-    // Ops for the writes a reconcile makes into a container: its child list, the rows each fiber and each Portal is
+    // Ops for the writes a reconcile makes into a container: its child list, the rows each fiber is
     // recorded at, a Suspense's hide and reveal, and the fibers it drops. ChildReconciler, GeneralPathReconciler,
     // ChildElementPlacement and NodePatchWalk call no child-list writer of their own (HostCommitRoutingTests), though a
     // method they call can. The inserts, the moves and the removals among them are recorded into a container the pass
@@ -32,6 +32,21 @@ namespace Velvet
         {
             using var queued = ChildListWrites.QueueWrite();
             ChildListWrites.InsertAtSlot(parent.Element(), slot, child.Element());
+        }
+
+        // Where the walk placed the rows of a container: which new or moved unit each stands in. The units of a walk are
+        // chained from the last it opened, so the outermost is written last.
+        internal void NoteUnits(List<(HostInstance element, bool isExisting)> newElements, PlacementUnit? lastUnit)
+        {
+            if (_ctx.PortalState.Count == 0) return;
+            for (var unit = lastUnit; unit != null; unit = unit.Earlier)
+            {
+                if (!unit.IsNew && !unit.IsMoved) continue;
+                for (var i = unit.FirstRow; i < unit.FirstRow + unit.Rows; i++)
+                {
+                    if (newElements[i].element.ElementOrNull() is { } row) _ctx.Pass.PlaceIn(row, unit);
+                }
+            }
         }
 
         // Takes element out of parent with everything it holds released (FiberElementCleaner). Nothing is done
@@ -67,14 +82,14 @@ namespace Velvet
             return owner ?? ChildListWrites.RemovalOwner ?? _ctx.FiberStack.Current;
         }
 
-        // Re-places the non-LIS elements so the slot range [slotStart, slotStart + count) ends up in
+        // Re-places the elements that do not stay so the slot range [slotStart, slotStart + count) ends up in
         // newElements order, walking RIGHT→LEFT and inserting each moved element immediately BEFORE the element
         // that newElements says is its right neighbour (newElements[i + 1], already placed by this point;
         // for the right-most element, the first sibling after the range). An absolute-index insert
-        // (parent.Insert(slotStart + i, e)) is only correct when the untouched LIS anchors already sit at their
-        // target slots; for a rotated list — where an anchor occupies the WRONG absolute slot — it drops a
+        // (parent.Insert(slotStart + i, e)) is only correct when the elements that stay already sit at their
+        // target slots; for a rotated list — where one occupies the WRONG absolute slot — it drops a
         // moved element at the wrong place and swaps a neighbouring pair. Anchoring on the actual neighbour
-        // element is order-faithful regardless of where the anchors physically are, so the element backing each
+        // element is order-faithful regardless of where those physically are, so the element backing each
         // key stays stable across renders — which a keyed AnimatePresence relies on (an exit animation is armed
         // against one element instance; churning the element under a ghost key strands its exit and leaks the
         // ghost).
@@ -88,18 +103,18 @@ namespace Velvet
         internal void Reorder(
             HostInstance parent,
             List<(HostInstance element, bool isExisting)> newElements,
-            HashSet<int> lisIndices,
+            HashSet<int> staying,
             int slotStart,
             List<GeneralPathReconciler.CommittedLeaf>? rows = null)
         {
             using var queued = ChildListWrites.QueueWrite();
-            ReorderRecorded(parent, newElements, lisIndices, slotStart, rows);
+            ReorderRecorded(parent, newElements, staying, slotStart, rows);
         }
 
         private void ReorderRecorded(
             HostInstance parent,
             List<(HostInstance element, bool isExisting)> newElements,
-            HashSet<int> lisIndices,
+            HashSet<int> staying,
             int slotStart,
             List<GeneralPathReconciler.CommittedLeaf>? rows)
         {
@@ -116,7 +131,7 @@ namespace Velvet
             var liveCount = 0;
             foreach (var (element, _) in newElements)
             {
-                if (!element.IsNone && ChildListWrites.ParentOf(element.Element()).AsInstance() == parent) liveCount++;
+                if (!element.IsNone && ChildListWrites.ContainerOf(element.Element()).AsInstance() == parent) liveCount++;
             }
             // The first element PAST this range, by logical slot: the anchor everything in the range is
             // inserted before. Converted, because a leading z-container or an invisible child inside the
@@ -130,13 +145,13 @@ namespace Velvet
 
             for (var i = newElements.Count - 1; i >= 0; i--)
             {
-                if (lisIndices.Contains(i)) continue;
+                if (staying.Contains(i)) continue;
 
                 var (element, isExisting) = newElements[i];
                 if (element.IsNone) continue;
                 using var moving = MoveScope(element, isExisting, rows, i);
                 RowKind? kind = null;
-                if (isExisting && ChildListWrites.ParentOf(element.Element()).AsInstance() == parent)
+                if (isExisting && ChildListWrites.ContainerOf(element.Element()).AsInstance() == parent)
                 {
                     var removeAt = ChildListWrites.PhysicalIndexOf(parent.Element(), element.Element());
                     if (removeAt >= 0)
@@ -155,9 +170,9 @@ namespace Velvet
                 // on malformed input (e.g. a duplicate key orphaned the neighbour). Appending to the absolute end
                 // would drop it past a following tenant's rows; fall back to the range's right boundary so it
                 // stays within this fiber's slot range.
-                if (!nextSibling.IsNone && ChildListWrites.ParentOf(nextSibling.Element()).AsInstance() != parent)
+                if (!nextSibling.IsNone && ChildListWrites.ContainerOf(nextSibling.Element()).AsInstance() != parent)
                 {
-                    nextSibling = !afterRangeAnchor.IsNone && ChildListWrites.ParentOf(afterRangeAnchor.Element()).AsInstance() == parent
+                    nextSibling = !afterRangeAnchor.IsNone && ChildListWrites.ContainerOf(afterRangeAnchor.Element()).AsInstance() == parent
                         ? afterRangeAnchor : default;
                 }
 
@@ -287,31 +302,9 @@ namespace Velvet
             fiber.MountSlotCount = count;
         }
 
-        // The starts a fiber's own render reconciles from, where other code moved them (FiberCommitWork).
-        internal void CatchUpWithTarget(ComponentFiber fiber) => FiberCommitWork.CatchUpWithTarget(_ctx, fiber);
-
-        internal void CatchUpBeforePatch(HostInstance placeholder, HostInstance target)
-            => FiberCommitWork.CatchUpBeforePatch(_ctx, placeholder, target);
-
-        // A change in the number of rows an inline fiber holds, and the slots it moves, or a change in which rows they are
-        // where their number stays (FiberCommitWork).
+        // A change in the number of rows an inline fiber holds, and the slots it moves (FiberCommitWork).
         internal void CloseRows(ComponentFiber fiber, in FiberCommitWork.RowCountWindow rows)
-        {
-            var delta = rows.UnshiftedChange;
-            FiberCommitWork.PropagateInlineSlotShift(fiber, delta, rows.PortalDrift);
-            if (delta == 0) rows.KeepPortalEnds(fiber);
-        }
-
-        // A change in the length of a Portal's range on target, and the ranges and fibers behind it.
-        internal void ShiftBehindPortalRange(HostInstance target, HostInstance placeholder, PortalSlotInfo changed, int delta)
-        {
-            PortalSlotTracker.ShiftRangesBehind(_ctx.PortalState.Stored, target, placeholder, changed, delta);
-            FiberCommitWork.ShiftTenantsAfterPortalRange(_ctx.ComponentRegistry, target, placeholder, changed, delta);
-        }
-
-        // A change in the number of target's own rows, which every range on target follows.
-        internal void FollowOwnRows(HostInstance target, int rowsBehindBefore)
-            => FiberCommitWork.FollowOwnRows(_ctx, target, rowsBehindBefore);
+            => FiberCommitWork.PropagateInlineSlotShift(fiber, rows.UnshiftedChange);
 
         // What one container's reconcile deletes, taken down before its removals (DeletionCommit): the fibers its
         // old side reached and its new side did not, whose disposal comes after them (DisposeOrphans), and the rows

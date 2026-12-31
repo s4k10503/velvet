@@ -971,6 +971,24 @@ namespace Velvet.Tests
             Assert.That(s_fallbackReading, Is.EqualTo("dark"));
         }
 
+        // GREEN_ON_BASE(characterization): SuspenseFallbackShownOnSpine climbing by ChildListWrites.ParentOf reddens it.
+        [Test]
+        public void Given_AFallbackShownInAPortal_When_AnElementsChildInItReRendersAlone_Then_ItReadsTheProviderInTheFallbackAsItIsNow()
+        {
+            // Arrange — the Provider changes value once the reader is mounted.
+            using var mounted = V.Mount(_root, V.Component(SuspenseInAPortalRender, key: "host"));
+            s_setHostValue.Invoke("second");
+            mounted.FlushStateForTest();
+            s_reading = null;
+
+            // Act
+            s_setReader.Invoke(1);
+            mounted.FlushStateForTest();
+
+            // Assert — null where the reader did not render.
+            Assert.That(s_reading, Is.EqualTo("second"));
+        }
+
         // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
         [Test]
         public void Given_ARowOfAMemoizedHost_When_ItMountsAPortalAfterTheProviderAboveTheHostChanged_Then_ThePortalsChildReadsTheNewValue()
@@ -1564,6 +1582,22 @@ namespace Velvet.Tests
             {
                 s_shell,
                 V.Div(key: "after", children: new VNode[] { V.Component(PendingForTheThirdRender, value, key: "read") }),
+            });
+        }
+
+        [Component(Compiler = false)]
+        private static VNode SuspenseInAPortalRender()
+        {
+            var (value, setValue) = Hooks.UseState("first");
+            s_setHostValue = setValue;
+            return V.Portal(s_portalTarget, new VNode[]
+            {
+                V.Suspense(
+                    fallback: V.Provider(s_theme, value, new VNode[]
+                    {
+                        V.Div(children: new VNode[] { V.Component(ReaderRender, key: "reader") }),
+                    }),
+                    children: new VNode[] { V.Component(PendingForTheThirdRender, "third", key: "read") }),
             });
         }
 

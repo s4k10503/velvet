@@ -466,28 +466,6 @@ namespace Velvet
             siblings.Add(fiber);
         }
 
-        // A Portal's children leave its staging container for the rows of its target that start at slotStart
-        // (ChildReconciler.PlacePortalMounts): what is registered under the one is registered under the other.
-        internal void Rehost(HostInstance staging, HostInstance target, int slotStart)
-        {
-            if (!_tenancies.Remove(staging, out var staged)) return;
-            if (!_tenancies.TryGetValue(target, out var tenancy))
-            {
-                _tenancies[target] = tenancy = new InlineTenancy(_ctx.Pass.Journal);
-            }
-            foreach (var fiber in staged.Fibers)
-            {
-                var key = _inlineFiberToKey[fiber];
-                _inlineInstances.Remove(key);
-                key.container = target;
-                _inlineInstances[key] = fiber;
-                _inlineFiberToKey[fiber] = key;
-                tenancy.Fibers.Add(fiber);
-                fiber.MountPoint = target;
-                fiber.MountSlotStart += slotStart;
-            }
-        }
-
         private void RetainExplicitPositionKey(object? positionKey)
         {
             if (positionKey is not ValueTuple<long, string> cacheKey)
@@ -820,7 +798,7 @@ namespace Velvet
             foreach (var entry in _inlineFiberToKey)
             {
                 var fiber = entry.Key;
-                if (!IsInsideAny(fiber.MountPoint, roots)) continue;
+                if (!IsInsideAny(fiber.MountHost, roots)) continue;
                 (into ??= new List<ComponentFiber>()).Add(fiber);
             }
             CollectWrapperFibersUnder(roots, ref into);
@@ -1037,12 +1015,10 @@ namespace Velvet
         // A fiber whose disposal has cleared its MountPoint sits under no element, so it is not selected.
         private void CollectFibersInSubtree(HostInstance element, ref List<ComponentFiber>? into)
         {
-            if (_tenancies.TryGetValue(element, out var tenancy))
+            CollectTenants(element, ref into);
+            for (var portal = _ctx.PortalState.FirstOn(element); portal != null; portal = portal.NextOnTarget)
             {
-                foreach (var fiber in tenancy.Fibers)
-                {
-                    if (fiber.MountPoint == element) (into ??= new List<ComponentFiber>()).Add(fiber);
-                }
+                CollectTenants(portal.AsInstance(), ref into);
             }
             if (_wrapperIndex.TryGetValue(element, out var wrapped) && wrapped.MountPoint == element)
             {
@@ -1056,11 +1032,19 @@ namespace Velvet
             }
         }
 
+        private void CollectTenants(HostInstance container, ref List<ComponentFiber>? into)
+        {
+            if (!_tenancies.TryGetValue(container, out var tenancy)) return;
+            foreach (var fiber in tenancy.Fibers)
+            {
+                if (fiber.MountPoint == container) (into ??= new List<ComponentFiber>()).Add(fiber);
+            }
+        }
+
         // The containment form above cannot express this selection: the fiber is a sibling of the elements
         // a portal teardown removes rather than a descendant of any of them, so the parent-walk steps
         // straight past it (ComponentFiber.OwningPortalPlaceholder owns why the fiber is stamped rather
-        // than located). Selecting by MountPoint alone would be wrong in the other direction — one target
-        // carries the ranges of several Portals plus whatever rendered the target itself.
+        // than located).
         // The selection DisposeInlineFibersOwnedByPortal disposes, appended to into, which the first match creates.
         internal void CollectInlineFibersOwnedByPortal(HostInstance placeholder, ref List<ComponentFiber>? into)
         {

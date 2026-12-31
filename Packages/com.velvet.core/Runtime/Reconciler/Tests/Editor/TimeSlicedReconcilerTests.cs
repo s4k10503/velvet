@@ -654,7 +654,7 @@ namespace Velvet.Tests
         [Test]
         public void Given_LargeReversedKeyedList_When_TimeSliced_Then_ProducesExactReversedOrder()
         {
-            // Arrange — at scale, a full reverse drives almost every element through the reorder walk (LIS size 1).
+            // Arrange — at scale, a full reverse drives almost every element through the reorder walk (one stays).
             const int n = 300;
             var oldChildren = BuildKeyedLabelArray(n, "item");
             var newChildren = ReversedKeyedLabelArray(n, "item");
