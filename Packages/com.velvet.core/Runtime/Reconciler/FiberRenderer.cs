@@ -1138,11 +1138,13 @@ namespace Velvet
             var held = fiber.Reconciler!.Context.HeldUpdates;
             var retriesATransition = held.TransitionWaitsForAReadOf(fiber);
             held.ReleaseSettled();
-            // The transition renders the value where it commits; a render here would show it ahead of that.
-            if (retriesATransition) return;
             var boundary = fiber.IsOffscreen
                 ? fiber.OffscreenUnder
                 : ComponentBoundarySearch.FindSuspenseBoundaryAbove(fiber);
+            // The transition renders the value where it commits; a render here would show it ahead of that. A Suspense
+            // on its fallback waits for the read whatever the transition does.
+            if (retriesATransition
+                && (boundary == null || !fiber.Reconciler!.Context.IsBoundaryShowingFallback(boundary))) return;
             if (boundary == null)
             {
                 // What React retries is the work that suspended on this read, released above; with none waiting on it,

@@ -587,8 +587,7 @@ namespace Velvet
                 ChildListWrites.UndoablePass?.UndoHide(new HiddenFiber(this, fiber, key));
                 RemoveFromOwningPortalIndex(fiber);
                 _inlineFiberToKey.Remove(fiber);
-                // A discard puts back what the pass hid before it disposes what the pass mounted under the same key.
-                if (_inlineInstances.TryGetValue(key, out var registered) && ReferenceEquals(registered, fiber)) _inlineInstances.Remove(key);
+                _inlineInstances.Remove(key);
                 ReleaseExplicitPositionKey(key.positionKey);
                 if (key.container != null && _tenancies.TryGetValue(key.container, out var tenancy))
                 {
@@ -612,7 +611,7 @@ namespace Velvet
             {
                 ChildListWrites.UndoablePass?.UndoHide(new HiddenFiber(this, fiber, info));
                 _wrapperFiberInfo.Remove(fiber);
-                if (_wrapperIndex.TryGetValue(info.wrapper, out var anchored) && ReferenceEquals(anchored, fiber)) _wrapperIndex.Remove(info.wrapper);
+                _wrapperIndex.Remove(info.wrapper);
             }
         }
 
