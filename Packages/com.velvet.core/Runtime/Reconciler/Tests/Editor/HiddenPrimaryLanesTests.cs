@@ -244,7 +244,7 @@ namespace Velvet.Tests
         }
 
         // GREEN_ON_BASE(characterization): the base renders hidden children for no update.
-        // GeneralPathReconciler.RendersOnBehindTheFallback taking a transition for another update reddens it.
+        // ReconcilerContext.SuspendedPrimaryHere answering SuspendedPrimary in a transition's render too reddens it.
         [Test]
         public void Given_ASuspenseHidingItsChildren_When_ATransitionUpdatesTheOneBehindTheReadThatWaits_Then_ThatOneIsNotRendered()
         {
@@ -266,6 +266,8 @@ namespace Velvet.Tests
             TestName = "Given_ASuspenseHidingItsChildren_When_TheirReadSettlesWithATransitionAboveTheComponentRenderingIt_Then_TheTransitionRendersFirst")]
         [TestCase(Holder.IsAboveAReaderToo, "heavy", "none,none a:p read:none",
             TestName = "Given_ASuspenseHidingItsChildren_When_TheirReadSettlesWithATransitionThatSuspendsBehindIt_Then_TheyAreShownWithoutTheTransition")]
+        [TestCase(Holder.IsAboveAReaderToo, "heavy Ta=q", "none,none a:p read:none",
+            TestName = "Given_ASuspenseHidingItsChildren_When_TheirReadSettlesWithATransitionThatSuspendsInAndBehindIt_Then_TheyAreShownWithoutTheTransition")]
         [TestCase(Holder.IsBeside, "ready1", "none,none a:p key:ready1",
             TestName = "Given_ASuspenseHidingItsChildren_When_TheirReadSettlesWithATransitionThatDoesNotReachIt_Then_TheyAreShown")]
         public void WhatATransitionBesideTheReadShows(Holder holder, string key, string shown)

@@ -171,6 +171,8 @@ namespace Velvet.Tests
             {
                 mounted.DrainForTest();
                 mounted.GetSchedulerForTest().DrainDelayedForTest();
+                // A transition past its slice budget waits for a panel to resume it, and holds the updates behind it.
+                FiberWorkLoop.CompleteParkedPass(mounted.Root.Reconciler?.Context);
             }
             return root.DisplayedLabelTexts("").Replace("none", "_");
         }

@@ -1,5 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
@@ -28,6 +30,7 @@ namespace Velvet.Tests
         private static StateUpdater<string> s_setKey;
         private static VelvetTaskCompletionSource<int> s_read = null!;
         private static VNode s_beside = null!;
+        private static VNode s_handedBack = null!;
 
         private VisualElement _root = null!;
 
@@ -72,11 +75,26 @@ namespace Velvet.Tests
         }
 
         [Component(Compiler = false)]
-        private static VNode HostHandingAMemoizedReaderBack()
+        private static VNode HostHandingANodeBack()
         {
             (_, s_setKey) = Hooks.UseState("");
-            return V.Div(children: new[] { s_readerEachTime });
+            return V.Div(children: new[] { s_handedBack });
         }
+
+        private static VNode ListOfReaders(params string[] keys)
+            => V.Div(children: new VNode[]
+            {
+                V.VirtualList(keys, key => key, 20f, key => V.Suspense(fallback: V.Div(), children: new VNode[]
+                {
+                    V.Component(Reader, key),
+                })),
+            });
+
+        // The viewport height a geometry pass would leave, which a mount off every panel measures none of.
+        private static void SeedViewport(MountedTree mounted)
+            => typeof(FiberVirtualListController)
+                .GetField("_viewportHeight", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .SetValue(mounted.Root.Reconciler.Context.VirtualListControllers.Values.Single(), 50f);
 
         private static void Show(MountedTree mounted, string key)
         {
@@ -104,18 +122,41 @@ namespace Velvet.Tests
         // GREEN_ON_BASE(characterization): the base keeps what any memo handed back may mount.
         // Returning false for a memo at or below the node skipped in CarriedReads.StandsUnder reddens it.
         [Test]
-        public void Given_AMemoizedReaderNeverShownInANodeHandedBack_When_TheHostRendersTwice_Then_ItIsReadOnce()
+        public void Given_AMemoizedReaderNeverShownInANodeHandedBack_When_ItsReadSettlesBehindAnotherRender_Then_ItIsShown()
         {
             // Arrange
-            using var mounted = V.Mount(_root, V.Component(HostHandingAMemoizedReaderBack));
+            s_handedBack = s_readerEachTime;
+            using var mounted = V.Mount(_root, V.Component(HostHandingANodeBack));
             mounted.DrainForTest();
             Show(mounted, "x");
 
             // Act
-            Show(mounted, "y");
+            s_read.TrySetResult(1);
+            mounted.DrainForTest();
 
             // Assert
-            Assert.That(string.Join(" ", s_started), Is.EqualTo("a"));
+            Assert.That(_root.DisplayedLabelTexts(" "), Is.EqualTo("a"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base keeps what any list handed back may mount.
+        // CarriedReads.HoldsList answering false reddens it.
+        [Test]
+        public void Given_AReaderNeverShownInAListHandedBack_When_ItsReadSettlesBehindAnotherRender_Then_ItIsShown()
+        {
+            // Arrange
+            s_handedBack = ListOfReaders();
+            using var mounted = V.Mount(_root, V.Component(HostHandingANodeBack));
+            SeedViewport(mounted);
+            s_handedBack = ListOfReaders("a");
+            Show(mounted, "w");
+            Show(mounted, "x");
+
+            // Act
+            s_read.TrySetResult(1);
+            mounted.DrainForTest();
+
+            // Assert
+            Assert.That(_root.DisplayedLabelTexts(" "), Is.EqualTo("a"));
         }
     }
 }
