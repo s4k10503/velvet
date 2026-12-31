@@ -2430,7 +2430,7 @@ namespace Velvet
             {
                 return;
             }
-            if (!FiberWorkLoop.IsRenderingTransitionUpdates)
+            if (!FiberWorkLoop.IsRenderingTransitionUpdates && !slot.ClearsWithTheHiddenChildren)
             {
                 FiberWorkLoop.RequestRenderOfTransition(fiber);
                 return;
@@ -3842,6 +3842,7 @@ namespace Velvet
         /// previously committed value and queues the new value as pending on the Transition lane.
         /// A render draining Transition-lane work: commits <paramref name="value"/> and returns it, whether or
         /// not it is the value last queued.
+        /// A render of a component a <c>V.Suspense</c> hides: as the first render.
         /// </returns>
         public static T UseDeferredValue<T>(T value)
             => UseDeferredValueCore(value, default!, hasInitialValue: false);
@@ -3849,12 +3850,12 @@ namespace Velvet
         /// <summary>
         /// Overload taking an <paramref name="initialValue"/>. On the initial render the
         /// hook returns <paramref name="initialValue"/> instead of <paramref name="value"/> and immediately
-        /// schedules a Transition-lane re-render that defers toward <paramref name="value"/>. Subsequent
+        /// schedules a Transition-lane re-render that defers toward <paramref name="value"/>. Later
         /// renders behave exactly like <see cref="UseDeferredValue{T}(T)"/>.
         /// </summary>
         /// <typeparam name="T">Type of the value being deferred.</typeparam>
         /// <param name="value">Latest value (provided by the caller).</param>
-        /// <param name="initialValue">Value returned on the initial render only.</param>
+        /// <param name="initialValue">Value returned on the initial render, unless that render commits a deferred value itself.</param>
         /// <returns>The initial render returns <paramref name="initialValue"/>; thereafter same as the single-arg overload.</returns>
         public static T UseDeferredValue<T>(T value, T initialValue)
             => UseDeferredValueCore(value, initialValue, hasInitialValue: true);
@@ -3868,21 +3869,9 @@ namespace Velvet
 
             if (index >= fiber.DeferredValueSlots.Count)
             {
-                if (hasInitialValue && !ObjectIs.AreEqual(initialValue, value))
-                {
-                    // The first render returns initialValue and schedules a Transition-lane render
-                    // that defers toward the real value. The current commit holds initialValue; the pending
-                    // value is the target.
-                    var seeded = new HookDeferredValueSlot<T> { Current = initialValue, Pending = value, HasPending = true };
-                    fiber.DeferredValueSlots.Add(seeded);
-                    RequestDeferredRender(fiber);
-                    return initialValue;
-                }
-
-                // First render without an initialValue (or initialValue equals value): commit value as-is.
-                var slot = new HookDeferredValueSlot<T> { Current = value };
+                var slot = new HookDeferredValueSlot<T>();
                 fiber.DeferredValueSlots.Add(slot);
-                return value;
+                return MountDeferredValue(fiber, slot, value, initialValue, hasInitialValue);
             }
 
             if (fiber.DeferredValueSlots[index] is not HookDeferredValueSlot<T> typed)
@@ -3890,6 +3879,9 @@ namespace Velvet
                 throw HookSlotTypeMismatch(fiber, "UseDeferredValue", fiber.DeferredValueSlots[index].GetType(),
                     $"HookDeferredValueSlot<{typeof(T).Name}>", index);
             }
+
+            // React takes the render that would show a hidden tree again for a mount of it, where the value differs.
+            if (fiber.IsOffscreen && !ObjectIs.AreEqual(typed.Current, value)) return MountDeferredValue(fiber, typed, value, initialValue, hasInitialValue);
 
             if (FiberWorkLoop.IsRenderingTransitionLane)
             {
@@ -3925,12 +3917,26 @@ namespace Velvet
             return typed.Current;
         }
 
-        // A render that is given up asks again when it is retried, so its request goes with it.
+        private static T MountDeferredValue<T>(
+            ComponentFiber fiber, HookDeferredValueSlot<T> slot, T value, T initialValue, bool hasInitialValue)
+        {
+            var defers = hasInitialValue && !ObjectIs.AreEqual(initialValue, value)
+                && !fiber.Reconciler!.Context.RendersDeferredWork;
+            slot.Current = defers ? initialValue : value;
+            slot.Pending = defers ? value : default;
+            slot.HasPending = defers;
+            if (defers) RequestDeferredRender(fiber);
+            return slot.Current;
+        }
+
+        // The request goes with a render that is given up. Where a Suspense gives it up, the count has that Suspense
+        // render its children in a transition (GeneralPathReconciler.OweARetry).
         private static void RequestDeferredRender(ComponentFiber fiber)
         {
+            FiberWorkLoop.DeferredRendersAsked++;
             var pending = fiber.LaneQueue.Contains(FiberUpdatePriority.Transition);
             var dirty = fiber.IsDirty;
-            FiberWorkLoop.RequestTransitionRerender(fiber);
+            FiberWorkLoop.RequestDeferredRender(fiber);
             if (!pending) WithdrawIfGivenUp(fiber, dirty);
         }
 
@@ -4004,6 +4010,10 @@ namespace Velvet
                 if (FiberWorkLoop.IsRenderingTransitionUpdates)
                 {
                     slot.DropUnownedEntries();
+                }
+                else
+                {
+                    slot.DropEntriesClearedWhileHidden();
                 }
             }
             else

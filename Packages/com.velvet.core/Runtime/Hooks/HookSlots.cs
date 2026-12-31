@@ -177,6 +177,8 @@ namespace Velvet
         // Null for an entry no transition owns (FiberWorkLoop.CurrentOptimisticOwner read null), which the
         // component's next render that takes up the updates of transitions drops.
         public HookTransitionSlot? Owner;
+        // For one disowned, where the update that clears its transition's flag stands (HookTransitionSlot.LeaveOwner).
+        public int ClearOrder = int.MaxValue;
         // An entry its transition settles before any render folded it is disowned rather than dropped, so the
         // render addOptimistic requested still shows it once.
         public bool Rendered;
@@ -201,7 +203,7 @@ namespace Velvet
             foreach (var entry in Entries)
             {
                 entry.Rendered = true;
-                if (drainingFiber != null && entry.Owner?.SettlesWithCommitOf(drainingFiber) == true)
+                if (entry.Owner?.ClearsIn(drainingFiber) == true)
                 {
                     continue;
                 }
@@ -214,6 +216,9 @@ namespace Velvet
         internal bool HasUnownedEntry => Entries.Exists(static entry => entry.Owner == null);
 
         internal void DropUnownedEntries() => Entries.RemoveAll(static entry => entry.Owner == null);
+
+        internal void DropEntriesClearedWhileHidden()
+            => Entries.RemoveAll(static entry => entry.Owner == null && FiberWorkLoop.HiddenChildrenTookUp(entry.ClearOrder));
 
         internal override void Retire(HookTransitionSlot owner)
         {
@@ -230,7 +235,7 @@ namespace Velvet
                 }
                 else
                 {
-                    entry.Owner = null;
+                    (entry.Owner, entry.ClearOrder) = (null, owner.ClearOrder);
                 }
             }
         }
@@ -427,6 +432,24 @@ namespace Velvet
         // transition, not a nested one, and owns its own pending flag.
         public int OwnerDepth;
         public bool HasActiveOwner => OwnerDepth > 0;
+
+        // The place of the update that clears the flag among the transitions' (FiberWorkLoop.TransitionUpdates).
+        internal int ClearOrder { get; private set; } = int.MaxValue;
+
+        internal void LeaveOwner()
+        {
+            OwnerDepth--;
+            if (!HasActiveOwner) ClearOrder = ++FiberWorkLoop.TransitionUpdates;
+        }
+
+        // Whether this render is an attempt at hidden children behind one that took up the clear.
+        internal bool ClearsWithTheHiddenChildren
+            => !HasActiveOwner && !IsAsyncInFlight && FiberWorkLoop.HiddenChildrenTookUp(ClearOrder);
+
+        // drainingFiber: see SettlesWithCommitOf, null outside a Transition-lane drain.
+        internal bool ClearsIn(ComponentFiber? drainingFiber)
+            => ClearsWithTheHiddenChildren || (drainingFiber != null && SettlesWithCommitOf(drainingFiber));
+
         // The fibers a write scheduled under THIS slot's open scope enrolled the Transition lane on, each
         // removed by the drain that commits it. Recorded per fiber rather than as a flag on this slot,
         // because the component owning the state a callback writes need not be the one the hook was
@@ -483,7 +506,8 @@ namespace Velvet
         {
             if (IsPending && !ShownCleared && !HasActiveOwner && !IsAsyncInFlight)
             {
-                if (FiberWorkLoop.IsRenderingTransitionUpdates && !HoldsAWriteForALaterRender()) ShownCleared = true;
+                if (ClearsWithTheHiddenChildren) ShownCleared = true;
+                else if (FiberWorkLoop.IsRenderingTransitionUpdates && !HoldsAWriteForALaterRender()) ShownCleared = true;
                 else FiberWorkLoop.RequestRenderOfTransition(DeclaringFiber);
             }
             LastRenderedPending = IsPending && !ShownCleared;
@@ -662,11 +686,14 @@ namespace Velvet
     {
         public abstract void Commit();
 
+        // Whether the render in progress would skip an update still queued here that asked for a render.
+        public abstract bool HoldsSkippedUpdate();
+
+        // Widens first and last, 0 where neither is known, to the Order of the transitions' updates still queued here.
+        public abstract void ReadQueuedTransitions(ref int first, ref int last);
+
         // A render that throws or suspends leaves what its last attempt wrote as it rendered, which no later one takes up.
         public abstract void DropRenderPhaseUpdates();
-
-        // Whether a render at lane would skip an update still queued here that asked for a render.
-        public abstract bool HoldsUpdateBeyond(FiberUpdatePriority lane);
 
         // Whether an update that asked for a render is still queued here.
         public abstract bool HoldsScheduledUpdate();
@@ -682,6 +709,8 @@ namespace Velvet
     {
         public TAction Action = default!;
         public FiberUpdatePriority Lane;
+        // Counts the updates made in transitions (FiberWorkLoop.TransitionUpdates); 0 for one made outside.
+        public int Order;
         public bool HasEagerState;
         public TState EagerState = default!;
         public bool Scheduled;
@@ -739,6 +768,7 @@ namespace Velvet
         internal bool Enqueue(TAction action, FiberUpdatePriority lane)
         {
             var update = new HookUpdate<TState, TAction> { Action = action, Lane = lane, Scheduled = true };
+            if (lane == FiberUpdatePriority.Transition) update.Order = ++FiberWorkLoop.TransitionUpdates;
             if (_computesAtTheCall && !HoldsScheduledUpdate())
             {
                 update.EagerState = Reducer(Value, action);
@@ -779,10 +809,11 @@ namespace Velvet
             var newBaseState = state;
             var leavesHeld = renderLane == FiberUpdatePriority.Transition && fiber.HoldsAnUrgentUpdate;
             List<HookUpdate<TState, TAction>>? newBaseQueue = null;
+            var awaitsActions = false;
             foreach (var update in _baseQueue)
             {
                 // A replayed update is in the state already, whatever its lane.
-                if (!FiberWorkLoop.TakesUp(renderLane, update.Lane)
+                if (!FiberWorkLoop.TakesUp(renderLane, update.Lane, update.Order)
                     || leavesHeld && !update.Replayed && update.Lane != FiberUpdatePriority.Transition)
                 {
                     if (newBaseQueue == null)
@@ -796,9 +827,11 @@ namespace Velvet
                     continue;
                 }
                 newBaseQueue?.Add(update.Rebased());
+                awaitsActions |= FiberWorkLoop.WasMadeDuringTheActions(update.Order);
                 state = update.HasEagerState ? update.EagerState : Reducer(state, update.Action);
             }
             if (newBaseQueue == null) newBaseState = state;
+            if (awaitsActions && !ObjectIs.AreEqual(Value, state)) FiberWorkLoop.SuspendOnTheActions(fiber);
 
             _nextValue = state;
             _nextBaseState = newBaseState;
@@ -864,17 +897,33 @@ namespace Velvet
             return false;
         }
 
-        public override bool HoldsUpdateBeyond(FiberUpdatePriority lane)
-            => AnyBeyond(_baseQueue, lane) || AnyBeyond(_pending, lane);
+        public override bool HoldsSkippedUpdate() => AnySkipped(_baseQueue) || AnySkipped(_pending);
 
-        private static bool AnyBeyond(List<HookUpdate<TState, TAction>>? updates, FiberUpdatePriority lane)
+        private static bool AnySkipped(List<HookUpdate<TState, TAction>>? updates)
         {
             if (updates == null) return false;
             foreach (var update in updates)
             {
-                if (update.Scheduled && !FiberWorkLoop.TakesUp(lane, update.Lane)) return true;
+                if (update.Scheduled && !FiberWorkLoop.TakesUp(FiberWorkLoop.RenderLane, update.Lane, update.Order)) return true;
             }
             return false;
+        }
+
+        public override void ReadQueuedTransitions(ref int first, ref int last)
+        {
+            ReadOrders(_baseQueue, ref first, ref last);
+            ReadOrders(_pending, ref first, ref last);
+        }
+
+        private static void ReadOrders(List<HookUpdate<TState, TAction>>? updates, ref int first, ref int last)
+        {
+            if (updates == null) return;
+            foreach (var update in updates)
+            {
+                if (!update.Scheduled || update.Order == 0) continue;
+                first = first == 0 ? update.Order : Math.Min(first, update.Order);
+                last = Math.Max(last, update.Order);
+            }
         }
     }
 

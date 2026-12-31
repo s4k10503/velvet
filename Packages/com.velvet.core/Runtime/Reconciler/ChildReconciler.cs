@@ -914,8 +914,12 @@ namespace Velvet
         // or of one around it, has changed value, it patches a node holding a Portal or a list too, whose capture
         // (DetachedHost.Capture) is taken only where a walk reaches it.
         private bool SkipsIdentical(VNode? node)
-            => !FiberPendingWork.MayHoldFiber(node)
-                || NothingOwedBelow() && !(_ctx.ContextValueChanged && DetachedHost.HeldIn(node));
+        {
+            if (!FiberPendingWork.MayHoldFiber(node)) return true;
+            if (!NothingOwedBelow() || (_ctx.ContextValueChanged && DetachedHost.HeldIn(node))) return false;
+            _ctx.CarriedReads.KeepSkipped(_ctx.FiberStack.Current, node);
+            return true;
+        }
 
         internal bool NothingOwedBelow()
             => _ctx.FiberStack.Current is not { PendingWorkBelow: true };

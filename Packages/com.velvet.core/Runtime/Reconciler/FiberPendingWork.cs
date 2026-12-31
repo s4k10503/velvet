@@ -46,6 +46,26 @@ namespace Velvet
             return false;
         }
 
+        // The transition work that the hidden fibers below root which have been shown hold and no render of them in rendered
+        // took up.
+        internal static (bool Held, bool IsAnUpdate) TakeHiddenTransitionBelow(ComponentFiber root, HiddenLanes rendered)
+        {
+            var held = false;
+            var node = root.PendingWorkBelow ? root.Child : null;
+            while (node != null)
+            {
+                if (node.IsOffscreen && node.HasCommitted && node.LaneQueue.Contains(FiberUpdatePriority.Transition))
+                {
+                    var isAnUpdate = node.Lanes!.TransitionIsAnUpdate;
+                    var isBeyond = isAnUpdate && (rendered.Transitions == 0 || node.QueuedTransitions().Last > rendered.Transitions);
+                    if (isBeyond) return (true, true);
+                    held |= !isAnUpdate && !rendered.DeferredWork;
+                }
+                node = node.PendingWorkBelow && node.Child != null ? node.Child : NextOutside(node, root);
+            }
+            return (held, false);
+        }
+
         // Descends only through marked fibers, so a clean subtree costs one read. When nothing is found, the marks
         // walked are stale and cleared.
         private static bool PendingAtOrBelow(ComponentFiber top)

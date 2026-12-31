@@ -206,7 +206,8 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("value:0"));
         }
 
-        // GREEN_ON_BASE(characterization): the base already reveals it; HeldUpdates.TransitionWaitsForAReadOf answering true whenever a transition waits for any read reddens it.
+        // GREEN_ON_BASE(characterization): the base reveals it ahead of the transition's tier. HeldUpdates.TransitionWaitsForAReadOf
+        // answering true whenever a transition waits for any read reddens it.
         [Test]
         public void Given_ATransitionGivenUpOnOneBoundarysRead_When_AnotherBoundarysReadResolves_Then_ThatBoundaryShowsItsContent()
         {
@@ -219,10 +220,33 @@ namespace Velvet.Tests
             // Act
             s_otherSource.TrySetResult(5);
             FlushTwice(mounted);
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
 
             // Assert — a host whose transition was not given up reads as no content, which the expected label is not in
             var shown = givenUp ? Texts() : "not given up";
             Assert.That(shown, Does.Contain("other:5"));
+        }
+
+        // GREEN_ON_BASE(characterization): the base renders the host's body for the transition as well.
+        // FiberRenderer.TakeSuspenseRetry and FiberWorkLoop.FlushFiber both taking the retry of another lane for the one
+        // they render redden it.
+        [Test]
+        public void Given_ATransitionGivenUpBesideABoundaryThatHasShownItsContentSince_When_TheTransitionsReadResolves_Then_ItsUpdateIsShown()
+        {
+            // Arrange
+            using var mounted = V.Mount(_root, V.Component(TwoBoundaryHostRender, key: "host"));
+            s_start.Invoke(() => s_setKey.Invoke(1));
+            FlushTwice(mounted);
+            s_otherSource.TrySetResult(5);
+            FlushTwice(mounted);
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
+
+            // Act
+            s_sources[0].TrySetResult(7);
+            FlushTwice(mounted);
+
+            // Assert
+            Assert.That(Texts(), Is.EqualTo("value:7|other:5"));
         }
 
         // GREEN_ON_BASE(characterization): the base already keeps the update; leaving the lanes of the given-up render out of HeldUpdates in FiberWorkLoop.RestoreLanes reddens it.

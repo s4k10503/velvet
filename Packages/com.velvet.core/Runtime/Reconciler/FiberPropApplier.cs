@@ -53,15 +53,24 @@ namespace Velvet
 
         private static readonly long s_hiddenPriority = StyleLayerPriority.ImportantOf(StyleLayerPriority.Base);
 
+        // Framer Motion gives an element with a whileTap a tabIndex of 0 where the caller declares none, and with it
+        // the focus that Enter needs to start the tap.
+        public static bool? FocusableOf(BaseElementNode node)
+            => node.Props?.Focusable ?? (TakesTap(node) ? true : null);
+
+        public static int? TabIndexOf(BaseElementNode node)
+            => node.Props?.TabIndex ?? (TakesTap(node) ? 0 : null);
+
+        private static bool TakesTap(BaseElementNode node) => !string.IsNullOrEmpty(node.WhileTapClass);
+
         // Unlike ApplyEnabled, a dropped Focusable cannot coalesce to a constant: what an absent prop has to
-        // restore is the element's own constructed value, which differs by
-        // type — FiberElementPoolReset.ResetCommonState writes one answer and every widget helper but the Label
-        // one overwrites it — and which no table can answer for a V.Custom<T> type. The element is asked instead
-        // of a table: the create path never writes an absent Focusable (FiberElementFactory.ApplyProps guards on
-        // HasValue), so the value standing here before the first declared write is that default. Recording it at
-        // the first declared write is what makes that ordering hold; recording later would capture a declared
-        // value as the default. Any other writer of a mounted element's focusable owes RecordFocusableDefault
-        // first, for the same reason.
+        // restore is the element's own constructed value, which differs by type —
+        // FiberElementPoolReset.ResetCommonState writes one answer and every widget helper but the Label one
+        // overwrites it — and which no table can answer for a V.Custom<T> type. The element is asked instead of a
+        // table: an absent Focusable with no record writes nothing, so the value standing here before the first
+        // declared write is that default. Recording it at the first declared write is what makes that ordering
+        // hold; recording later would capture a declared value as the default. Any other writer of a mounted
+        // element's focusable owes RecordFocusableDefault first, for the same reason.
         public static void ApplyFocusable(VisualElement element, bool? focusable)
         {
             if (focusable.HasValue)

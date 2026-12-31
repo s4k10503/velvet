@@ -163,6 +163,15 @@ namespace Velvet
             return null;
         }
 
+        // What node resolves to at each place that names it.
+        public IEnumerable<VNode> InnersOf(MemoNode node)
+        {
+            foreach (var entry in _cache.Values)
+            {
+                if (Names(entry, node)) yield return entry.Cached;
+            }
+        }
+
         private static bool Names(Entry entry, MemoNode node)
             => ReferenceEquals(entry.Node, node) || ReferenceEquals(entry.PreviousNode, node);
 

@@ -186,6 +186,8 @@ namespace Velvet.Tests
                 V.Suspense(fallback: V.Label(text: "loading"), children: new VNode[] { V.Component(Reader, key: "reader") },
                     key: "suspense"));
 
+        // GREEN_ON_BASE(characterization): the base renders the reader as its read settles, behind the same effects.
+        // CarriedReads.OnSettled not asking for the Suspense's retry reddens it.
         [Test]
         public void Given_AnEffectUpdatePendingBesideASuspendedRead_When_TheReadResolves_Then_TheEffectRunsBeforeTheReaderRendersAgain()
         {
@@ -199,6 +201,7 @@ namespace Velvet.Tests
 
             // Act
             s_read.TrySetResult("read");
+            mounted.GetSchedulerForTest().DrainImmediateForTest();
 
             // Assert
             Assert.That(log.ToString(), Is.EqualTo("eff-x:A eff:A render:reader"));

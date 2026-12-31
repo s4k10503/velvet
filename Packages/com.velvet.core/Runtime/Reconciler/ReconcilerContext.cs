@@ -2472,11 +2472,29 @@ namespace Velvet
 
         internal int SuspensePrimaryDepth => _suspensePrimaries.Count;
 
-        // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; boundary
-        // is the fiber rendering it.
-        internal void OpenSuspensePrimary(bool retains, ComponentFiber? boundary)
+        // How the render in progress takes a suspend, which React decides by lane: a transition stops at one.
+        internal SuspendedPrimary SuspendedPrimary { get; set; }
+
+        internal SuspendedPrimary SuspendedPrimaryHere
+            => FiberWorkLoop.IsRenderingTransitionLane ? SuspendedPrimary.Stops : SuspendedPrimary;
+
+        // The boundaries whose children are to render again behind the commit that shows their fallbacks
+        // (FiberWave.CommitDeferred).
+        internal readonly List<(ComponentFiber Boundary, OwedRetry Retry)> RetriesOwed = new();
+
+        // Whether UseDeferredValue takes the value itself where it mounts: in a deferred render, and in one of a tree a
+        // deferred render took up while it was hidden, but in no update's.
+        internal bool RendersDeferredWork
+            => SuspendedPrimary != SuspendedPrimary.StopsThenRendersOn
+                && (FiberWorkLoop.IsRenderingTransitionLane || FiberWorkLoop.HiddenLanes.DeferredWork);
+
+        // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; givesUp
+        // whether it can take the whole of an attempt back, which holding a suspend relies on; boundary is the fiber
+        // rendering it.
+        internal void OpenSuspensePrimary(bool retains, bool givesUp, ComponentFiber? boundary)
         {
-            _suspensePrimaries.Add(new SuspensePrimaryFrame(retains, boundary, SuspenseFallbackOwner));
+            var holds = givesUp && SuspendedPrimaryHere == SuspendedPrimary.RendersOn;
+            _suspensePrimaries.Add(new SuspensePrimaryFrame(retains, holds, boundary, SuspenseFallbackOwner));
             SuspenseFallbackOwner = null;
         }
 
@@ -2580,12 +2598,12 @@ namespace Velvet
 
         internal BoundaryRemounts Remounts { get; }
 
-        // Whether the innermost open primary takes a suspend where it is raised rather than at its own expansion,
-        // which it does only where it retains, so that the rest of that primary still renders.
+        // Whether the innermost open primary takes a suspend where it is raised rather than at its own expansion, so that
+        // the rest of that primary still renders.
         internal bool HoldSuspendInPrimary()
         {
             var last = _suspensePrimaries.Count - 1;
-            if (last < 0 || !_suspensePrimaries[last].Retains) return false;
+            if (last < 0 || !_suspensePrimaries[last].Holds) return false;
             MarkSuspensePrimarySuspended();
             return true;
         }
@@ -2596,16 +2614,22 @@ namespace Velvet
             SuspendDeclinedByRevealedBoundary = false;
         }
 
+        // The component of the innermost primary open on the walk.
+        internal ComponentFiber? OpenPrimaryBoundary => _suspensePrimaries.Count == 0 ? null : _suspensePrimaries[^1].Boundary;
+
         private sealed class SuspensePrimaryFrame
         {
-            internal SuspensePrimaryFrame(bool retains, ComponentFiber? boundary, ComponentFiber? enclosingFallbackOwner)
+            internal SuspensePrimaryFrame(
+                bool retains, bool holds, ComponentFiber? boundary, ComponentFiber? enclosingFallbackOwner)
             {
                 Retains = retains;
+                Holds = holds;
                 Boundary = boundary;
                 EnclosingFallbackOwner = enclosingFallbackOwner;
             }
 
             internal bool Retains { get; }
+            internal bool Holds { get; }
             internal ComponentFiber? Boundary { get; }
             internal ComponentFiber? EnclosingFallbackOwner { get; }
             internal bool Suspended { get; set; }
@@ -3576,6 +3600,8 @@ namespace Velvet
             // The children the hidden primary was committed from, where those of Node are what the attempt that suspended
             // rendered. Null where none is hidden.
             internal VNode?[]? Primary { get; init; }
+
+            internal HiddenLanes Lanes { get; init; }
         }
 
         internal readonly record struct BoundaryRecords(
