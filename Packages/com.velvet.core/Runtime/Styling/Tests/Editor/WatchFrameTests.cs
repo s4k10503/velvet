@@ -203,5 +203,70 @@ namespace Velvet.Tests
             // Assert
             Assert.That(repainted, Is.EqualTo(10));
         }
+
+        // GREEN_ON_BASE(characterization): the base checks the edge on every frame.
+        [TestCase("")]
+        [TestCase("transition-colors duration-1000 delay-1000")]
+        public void Given_ADashedDividerOnAPanelAtRest_When_CodeWritesItsEdgeColor_Then_ItIsMaskedInThatFrame(
+            string childClass)
+        {
+            // Arrange
+            _mounted = V.Mount(_sim.rootVisualElement, V.Div(className: "flex flex-row divide-x divide-dashed",
+                children: new VNode[]
+                {
+                    V.Div(name: "child", className: "w-[20px] h-[20px] " + childClass),
+                    V.Div(className: "w-[20px] h-[20px]"),
+                }));
+            Frames(10, 20);
+
+            // Act
+            Child.style.borderRightColor = Color.blue;
+            Frames(1, 20);
+
+            // Assert
+            Assert.That(SilhouetteFace.IsSentinel(Child.style.borderRightColor.value), Is.True);
+        }
+
+        private float FaceBackground
+            => _mounted.Root.Reconciler.Context.ShadowBindings[Child].Face.CurrentBg.r;
+
+        private void ChangeShadowedBackgroundAtRest()
+        {
+            const string className = "shadow-md transition-colors duration-1000 ease-linear ";
+            Mount(20, className + "bg-black", className + "bg-white");
+            Frames(10, 20);
+            s_setStep.Invoke(1);
+        }
+
+        // GREEN_ON_BASE(characterization): the base carries the colour by the time of its last frame, and has one on every
+        // frame.
+        [Test]
+        public void Given_AShadowedElementOnAPanelAtRest_When_ItsBackgroundTransitions_Then_TheRestIsNotPartOfTheTransition()
+        {
+            // Arrange
+            ChangeShadowedBackgroundAtRest();
+
+            // Act
+            Frames(3, 20);
+
+            // Assert
+            Assert.That(FaceBackground, Is.InRange(0.01f, 0.08f));
+        }
+
+        // GREEN_ON_BASE(characterization): the base carries the colour on every frame.
+        [Test]
+        public void Given_AStillPanel_When_AShadowedBackgroundTransitions_Then_ItMovesOnForTheTimeThatPasses()
+        {
+            // Arrange
+            ChangeShadowedBackgroundAtRest();
+            Frames(5, 20);
+            var before = FaceBackground;
+
+            // Act
+            Frames(10, 20);
+
+            // Assert
+            Assert.That(FaceBackground - before, Is.EqualTo(0.2f).Within(0.03f));
+        }
     }
 }

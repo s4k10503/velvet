@@ -33,6 +33,7 @@ namespace Velvet
         private IVisualElementScheduledItem? _item;
         private ValueAnimation<float>? _afterPass;
         private long _now;
+        private long _frameMs;
         private long _started;
 
         private PanelTicker(IPanel panel)
@@ -136,6 +137,7 @@ namespace Velvet
                 return;
             }
             _now = state.now;
+            _frameMs = state.deltaTime;
             Run(waitingForChange: false);
             _afterPass ??= _root.experimental.animation.Start(0f, 1f, int.MaxValue, (_, _) => RunWaiting()).KeepAlive();
             if (!_afterPass.isRunning)
@@ -157,7 +159,16 @@ namespace Velvet
                 _scaleMoves++;
             }
             Run(waitingForChange: true);
+            // A pass cut short before the ticker's item leaves the next run at the same time.
+            _frameMs = 0;
         }
+
+        // The panel's time at the ticker's last run, 0 before the first.
+        internal static long NowMs(IPanel panel) => s_tickers.TryGetValue(panel, out var ticker) ? ticker._now : 0;
+
+        // The time to carry a value over in a poll that waits for a change, which may have rested before this run.
+        internal static float FrameSec(IPanel panel)
+            => s_tickers.TryGetValue(panel, out var ticker) ? ticker._frameMs / 1000f : 0f;
 
         private void Run(bool waitingForChange)
         {

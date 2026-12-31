@@ -33,7 +33,7 @@ namespace Velvet.Tests
             ["Reconciler/FiberFontScope.cs"] = new[] { "one for a mounted tree, however many of its elements inherit a font" },
             ["Reconciler/FiberVirtualListController.cs"] = new[] { DrivesFrames },
             ["Styling/BorderPreflight.cs"] = new[] { WaitsOnAClock, "runs only while a side gives its colour up to a rule" },
-            ["Styling/DivideDashPainter.cs"] = new[] { DrivesFrames, OnePerPanel },
+            ["Styling/DivideDashPainter.cs"] = new[] { DrivesFrames },
             ["Styling/FirstStylePass.cs"] = new[] { WaitsOnAClock, WaitsOnAClock },
             ["Styling/LayoutIdLook.cs"] = new[] { DrivesFrames },
             ["Styling/LeadingLengthProbe.cs"] = new[] { "runs only for a line height in viewport units" },
@@ -47,7 +47,6 @@ namespace Velvet.Tests
             },
             ["Styling/RelationalTreeWatch.cs"] = new[] { OnePerPanel },
             ["Styling/SelectionTextOverlay.cs"] = new[] { "runs only while its input holds the focus" },
-            ["Styling/SilhouetteFace.cs"] = new[] { OnePerPanel },
             ["Styling/StyleAnimateDriver.cs"] = new[] { DrivesFrames },
             ["Styling/StyleAnimationScheduler.cs"] = new[]
             {
