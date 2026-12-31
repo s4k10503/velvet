@@ -197,9 +197,10 @@ namespace Velvet.Tests
             Assert.That(string.Join("\n", actual.Except(expected)), Is.Empty);
         }
 
-        private const string WithTwoStatesEach = @"i|a=p>Ta=none A=1 act>end|_,_/_/_>->=>_,_/_1/_>=>=>=>=>=>=
-i|a=p>TA=1 v=heavy act>end|_,_/_/_>->=>=>=>heavy,heavy/p1/_>=>=>=>=
-i|a=p>Ta=none v=heavy act>V=1>end|_,_/_/_>->heavy,ready0/_/_>heavy,ready01/_/_>=>=>heavy,heavy1/_/_>=>=>=>=";
+        private const string WithTwoStatesEach = @"i|a=p v=heavy>Ta=none act>end|_,_/_/_>->=>heavy,ready0/_/_>=>heavy,heavy/_/_>=>=>=>=
+i|a=p v=heavy>TA=1 act>end|_,_/_/_>->=>=>=>heavy,heavy/p1/_>=>=>=>=
+i|a=p>Ta=none A=1 act>end|_,_/_/_>->=>_,_/_1/_>=>=>=>=>=>=
+i|a=p>TA=1 V=1 act>end|_,_/_/_>->=>=>_,_1/p1/_>=>=>=>=>=";
 
         private const string WithoutActions = @"i|a=p>!p|_,_/_/_>->_,_/p/_>=>=>=>=>=>=
 n|a=p Tb=ready1>v=ready2>a=none|_,_/_/_>->=>ready2,ready2/_/ready1>=>=>=>=>=>=
