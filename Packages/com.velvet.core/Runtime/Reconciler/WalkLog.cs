@@ -193,11 +193,17 @@ namespace Velvet
         {
         }
 
+        // Called as the value at a key changes, the default standing for none, but for Drop and Clear.
+        protected virtual void ValueChanged(TValue before, TValue after)
+        {
+        }
+
         private void Put(TKey key, TValue value)
         {
-            var count = _map.Count;
+            var had = _map.TryGetValue(key, out var before);
             _map[key] = value;
-            if (_map.Count != count) Added(key);
+            ValueChanged(before!, value);
+            if (!had) Added(key);
         }
 
         public void Add(TKey key, TValue value)
@@ -223,6 +229,7 @@ namespace Velvet
             }
             Writing(key);
             _map.Remove(key, out value!);
+            ValueChanged(value, default!);
             Removed(key);
             _log?.Wrote(key);
             return true;
@@ -251,7 +258,11 @@ namespace Velvet
         void IWalkLogged<TKey, TValue>.Write(TKey key, bool has, TValue value)
         {
             if (has) Put(key, value);
-            else if (_map.Remove(key)) Removed(key);
+            else if (_map.Remove(key, out var before))
+            {
+                ValueChanged(before, default!);
+                Removed(key);
+            }
         }
 
         IEnumerable<TKey> IReadOnlyDictionary<TKey, TValue>.Keys => _map.Keys;

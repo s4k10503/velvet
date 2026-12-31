@@ -146,8 +146,7 @@ namespace Velvet
         // a `:last-child` selector matches. Null when container holds no declared child.
         internal static VisualElement? LastDeclaredChild(VisualElement container)
         {
-            var rendered = ChildListWrites.RenderedCount(container);
-            var last = rendered == 0 ? null : ChildListWrites.RowAt(container, rendered - 1);
+            var last = ChildListWrites.LastShownRow(container);
             if (last != null)
             {
                 return s_held.TryGetValue(last, out var held) && held.Role == Role.Slot && held.Partner != null
@@ -379,8 +378,8 @@ namespace Velvet
                 ctx.ZLayerPlaceholders.Remove(placeholder);
                 Release(placeholder);
                 Release(real);
+                ChildListWrites.PassPortalSlot(placeholder, real);
                 ChildListWrites.HierarchyRemove(parent, placeholder);
-                ctx.PortalState.Stored.RenameEnds(parent, placeholder, real);
                 MarkPending(ctx, parent);
                 return;
             }
@@ -627,6 +626,9 @@ namespace Velvet
             }
         }
 
+        internal static VisualElement SlotOccupantOf(VisualElement element)
+            => s_held.TryGetValue(element, out var held) && held.Slot is { } slot ? slot : element;
+
         // The placeholder standing at real's declared slot while it is relocated, placed or still queued; null while
         // real is in that slot itself.
         internal static VisualElement? PlaceholderOf(ReconcilerContext ctx, VisualElement real)
@@ -650,7 +652,7 @@ namespace Velvet
             ctx.ZLayerMembers[real] = new ZLayerMember(placeholder, parent, facts.Z, facts.Order);
             ChildListWrites.HierarchyInsert(parent, ChildListWrites.HierarchyIndexOf(parent, real), placeholder);
             ctx.NoteSlotOccupantChanged(real, placeholder);
-            ctx.PortalState.Stored.RenameEnds(parent, real, placeholder);
+            ChildListWrites.PassPortalSlot(real, placeholder);
             MarkPending(ctx, parent);
         }
 
@@ -662,7 +664,7 @@ namespace Velvet
             var parent = ChildListWrites.ParentOf(placeholder)!;
             Exchange(parent, placeholder, real);
             ctx.NoteSlotOccupantChanged(placeholder, real);
-            ctx.PortalState.Stored.RenameEnds(parent, placeholder, real);
+            ChildListWrites.PassPortalSlot(placeholder, real);
             Retire(ctx, placeholder);
             RetireAnchorOf(ctx, real);
             Release(real);
@@ -748,6 +750,7 @@ namespace Velvet
         // Toolkit applies to the layout list at the same index, so the list goes back to physical order first.
         internal static void NoteChildrenReconciled(ReconcilerContext ctx, VisualElement? parent)
         {
+            parent = ChildListWrites.HostOf(parent);
             if (parent == null)
             {
                 return;
@@ -1161,7 +1164,7 @@ namespace Velvet
                 Hold(placeholder, Role.Slot, entry.Real);
                 ctx.ZLayerPlaceholders[placeholder] = entry.Real;
                 ChildListWrites.HierarchyAdd(parent, placeholder);
-                ctx.PortalState.Stored.RenameEnds(parent, entry.Real, placeholder);
+                ChildListWrites.PassPortalSlot(entry.Real, placeholder);
                 entry.Slot = placeholder;
                 // MUTANT_SURVIVES(equivalent, literal): where SortToDesiredOrder then moves no child, the slots already stand in declared order, so FlowChildren, which each walker reads, gives the sequence the walkers last applied to.
                 changed = true;
@@ -1173,7 +1176,7 @@ namespace Velvet
                 Release(entry.Real);
                 ctx.ZLayerPlaceholders.Remove(entry.Slot);
                 ctx.ZLayerMembers.Remove(entry.Real);
-                ctx.PortalState.Stored.RenameEnds(parent, entry.Slot, entry.Real);
+                ChildListWrites.PassPortalSlot(entry.Slot, entry.Real);
                 entry.Slot = entry.Real;
                 changed = true;
             }

@@ -58,7 +58,7 @@ namespace Velvet
                     ReconcileUnderMotion(patch);
                     break;
                 case FiberNodePatcher.SelfPatchKind.Portal:
-                    ReconcilePortalRange(ref patch);
+                    ReconcilePortalRows(ref patch);
                     break;
                 case FiberNodePatcher.SelfPatchKind.Provider:
                     ReconcileUnderProvider(patch);
@@ -96,21 +96,8 @@ namespace Velvet
         private void ReconcileOwnRows(in FiberNodePatcher.SelfPatch patch)
         {
             var container = patch.Container!;
-            FiberCommitWork.OpenOwnRows(_ctx, container);
-            int? rowsBehindRanges;
             using var host = _ctx.OpenChildVariantHost(patch.HostsChildVariant);
-            try
-            {
-                _host.ReconcileChildren(container, patch.OldChildren, patch.NewChildren);
-            }
-            finally
-            {
-                rowsBehindRanges = FiberCommitWork.PopOwnRows(_ctx, container);
-            }
-            if (rowsBehindRanges != null)
-            {
-                _ctx.HostCommit.FollowOwnRows(container, rowsBehindRanges.Value);
-            }
+            _host.ReconcileChildren(container, patch.OldChildren, patch.NewChildren);
             _ctx.SyncRefCallback(patch.Self, ((BaseElementNode)patch.NewNode!).RefCallback);
         }
 
@@ -141,25 +128,25 @@ namespace Velvet
             }
         }
 
-        private void ReconcilePortalRange(ref FiberNodePatcher.SelfPatch patch)
+        private void ReconcilePortalRows(ref FiberNodePatcher.SelfPatch patch)
         {
             var placeholder = patch.Element;
-            var target = patch.Container!;
+            var container = patch.Container!;
             // Restored rather than cleared: a Portal declared inside another Portal's children patches from
             // within this call, and what the outer one mounts after that returns is still the outer one's.
             var enclosingPortal = _ctx.CurrentPortalPlaceholder;
             _ctx.CurrentPortalPlaceholder = placeholder;
             var around = _ctx.Pass.EnterPortal(placeholder);
             var enclosingChildScope = _ctx.EnterPortalChildKeyScope(placeholder);
-            _patcher.OpenPortalRange(ref patch);
+            _patcher.OpenPortalRows(ref patch);
             var detachedHost = DetachedHost.OfPlaceholder(placeholder, _ctx.FiberStack.Current);
             detachedHost.Capture(_ctx, patch.NewChildren);
             var enclosingFrame = _ctx.ComponentContextStack.EnterFrame(detachedHost);
             var mounted = false;
             try
             {
-                PointerEventsScope.NoteReconciledInto(_ctx, target);
-                _host.ReconcileChildren(target, patch.OldChildren, patch.NewChildren, slotStart: patch.SlotStart);
+                PointerEventsScope.NoteReconciledInto(_ctx, ChildListWrites.HostOf(container)!);
+                _host.ReconcileChildren(container, patch.OldChildren, patch.NewChildren);
                 mounted = true;
             }
             finally
@@ -168,7 +155,7 @@ namespace Velvet
                 _ctx.ExitPortalChildKeyScope(enclosingChildScope);
                 _ctx.CurrentPortalPlaceholder = enclosingPortal;
                 _ctx.Pass.Around = around;
-                _patcher.ClosePortalRange(ref patch, mounted);
+                _patcher.ClosePortalRows(ref patch, mounted);
             }
         }
 

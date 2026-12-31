@@ -6,7 +6,7 @@ namespace Velvet
     // The children of containers, each container read once while the cache is held, so a pass resolving many slots or
     // positions in one container reads it once rather than once per question. The slot-th entry of a container's list
     // is the child LogicalChildSlots.TryGetPhysical finds at that slot, and a child's index and slot are what
-    // VisualElement.IndexOf and LogicalChildSlots.ToLogical give for it. Every answer is the container as the cache
+    // VisualElement.IndexOf and ChildListWrites.ToLogical give for it. Every answer is the container as the cache
     // first read it: a change made to its children while the cache is held, by a callback the pass runs, is not seen.
     internal sealed class RenderedChildrenCache
     {
@@ -31,16 +31,18 @@ namespace Velvet
         {
             if (_of.TryGetValue(container, out var rendered)) return rendered;
             rendered = _spare.Count > 0 ? _spare.Pop() : new List<VisualElement>();
-            var count = ChildListWrites.ChildCount(container);
-            _read.Clear();
-            ChildListWrites.PhysicalRange(container, 0, count, _read);
+            var portal = container as PortalContainer;
+            if (portal != null) ChildListWrites.RowsOf(portal, _read);
+            else ChildListWrites.PhysicalRange(container, 0, ChildListWrites.ChildCount(container), _read);
             for (var i = 0; i < _read.Count; i++)
             {
                 var child = _read[i];
                 _positionOf[(container, child)] = (i, rendered.Count);
-                if (!LogicalChildSlots.IsInvisible(child)) rendered.Add(child);
+                if (portal != null
+                    || (!LogicalChildSlots.IsInvisible(child) && ChildListWrites.PortalOf(child) == null)) rendered.Add(child);
             }
             _of[container] = rendered;
+            _read.Clear();
             return rendered;
         }
 
@@ -51,7 +53,7 @@ namespace Velvet
             return _positionOf.TryGetValue((container, child), out var position) ? position.Index : -1;
         }
 
-        // LogicalChildSlots.ToLogical(container, container.IndexOf(child)): 0 where container does not list the child.
+        // ChildListWrites.ToLogical(container, container.IndexOf(child)): 0 where container does not list the child.
         internal int SlotIn(VisualElement container, VisualElement child)
         {
             Of(container);

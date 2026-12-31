@@ -155,9 +155,9 @@ namespace Velvet
         public Dictionary<TurnKey, TurnAnchor> RentAnchorTable() => _anchorTablePool.Rent();
         public void ReturnAnchorTable(Dictionary<TurnKey, TurnAnchor> table) => _anchorTablePool.Return(table);
 
-        private readonly ClearablePool<Dictionary<TurnKey, long>> _turnParentTablePool = new(t => t.Clear());
-        public Dictionary<TurnKey, long> RentTurnParentTable() => _turnParentTablePool.Rent();
-        public void ReturnTurnParentTable(Dictionary<TurnKey, long> table) => _turnParentTablePool.Return(table);
+        private readonly ClearablePool<Dictionary<TurnKey, GeneralPathReconciler.OldConstruct>> _turnParentTablePool = new(t => t.Clear());
+        public Dictionary<TurnKey, GeneralPathReconciler.OldConstruct> RentTurnParentTable() => _turnParentTablePool.Rent();
+        public void ReturnTurnParentTable(Dictionary<TurnKey, GeneralPathReconciler.OldConstruct> table) => _turnParentTablePool.Return(table);
 
         private readonly ClearablePool<Dictionary<TurnAnchor, DeletionCommit>> _groupTablePool = new(t => t.Clear());
         public Dictionary<TurnAnchor, DeletionCommit> RentGroupTable() => _groupTablePool.Rent();
@@ -257,7 +257,7 @@ namespace Velvet
 
         #endregion
 
-        #region LIS computation — List<int> / HashSet<int>
+        #region ChildElementPlacement — List<int> / HashSet<int>
 
         private readonly ClearablePool<List<int>> _intListPool = new(l => l.Clear());
         private readonly ClearablePool<HashSet<int>> _intSetPool = new(s => s.Clear());
@@ -283,7 +283,7 @@ namespace Velvet
 
         #endregion
 
-        #region LIS computation — Dictionary<VisualElement, int>
+        #region ChildElementPlacement — Dictionary<VisualElement, int>
 
         private readonly ClearablePool<Dictionary<VisualElement, int>> _elementIndexMapPool = new(m => m.Clear());
 

@@ -57,7 +57,7 @@ namespace Velvet
                 return;
             }
             var rows = new List<VisualElement?>();
-            ChildListWrites.Rows(content, 0, int.MaxValue, rows);
+            ChildListWrites.ShownRows(content, rows);
             foreach (var row in rows)
             {
                 if (row?.userData is ComponentFiber { Reconciler: { } reconciler })

@@ -246,6 +246,7 @@ namespace Velvet.Tests
             Assert.That(CountParticlePixels(), Is.GreaterThan(20));
         }
 
+        // GREEN_ON_BASE(characterization): the base also keeps the repaint tick of an element its reorder moves.
         [UnityTest]
         public IEnumerator Given_AKeyedReorder_When_TheElementMoves_Then_TheDrawnParticlesKeepMoving()
         {
@@ -259,9 +260,11 @@ namespace Velvet.Tests
             _mounted = V.Mount(_host.Root, V.Component(ReorderHost, key: "root"));
             yield return WaitRealtimeDraining(0.5, _host.TargetTexture);
             Assume.That(CountParticlePixels(), Is.GreaterThan(20), "Precondition: particles are visible");
-
-            // Act — swap the keyed siblings, then let the simulation advance.
             s_setFlag.Invoke(true);
+            yield return WaitRealtimeDraining(0.1, _host.TargetTexture);
+
+            // Act — swap the keyed siblings back, then let the simulation advance.
+            s_setFlag.Invoke(false);
             yield return WaitRealtimeDraining(0.3, _host.TargetTexture);
             var first = Snapshot();
             yield return WaitRealtimeDraining(0.4, _host.TargetTexture);
@@ -1433,9 +1436,7 @@ namespace Velvet.Tests
             s_setFlag = setSwapped;
             var particles = V.Particles(s_effect, key: "px", className: "w-[300px] h-[300px]");
             var spacer = V.Div(key: "sp", className: "w-[1px] h-[1px]");
-            // The keyed diff's LIS-based placement leaves whichever element is first in the OLD order
-            // as the anchor that is never actually detached — "particles" starts second and moves to
-            // first so this reorder genuinely detaches/re-attaches its repaint tick's host.
+            // Of two that swap, the one that was first is the one moved: the swap back moves "particles".
             return V.Div(className: "flex-col", children: swapped
                 ? new VNode[] { particles, spacer }
                 : new VNode[] { spacer, particles });

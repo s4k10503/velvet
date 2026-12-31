@@ -5,11 +5,9 @@ using UnityEngine.UIElements;
 
 namespace Velvet
 {
-    // Element placement for the keyed/general child-diff commit: given the committed new-element list,
-    // computes the Longest Increasing Subsequence of their post-removal DOM positions (the anchors that
-    // stay put) and has the non-anchor elements re-placed into new order with the minimum number of moves.
-    // Pulled out of ChildReconciler as its own collaborator — placement is a self-contained algorithm
-    // distinct from the diff that decides WHICH elements move.
+    // Element placement for the keyed/general child-diff commit: which of the committed elements React's placeChild leaves
+    // where they are, and the re-placing of the rest. Its own collaborator, distinct from the diff that decides what is
+    // committed.
     internal sealed class ChildElementPlacement
     {
         private readonly ReconcilerBufferPool _pool;
@@ -35,182 +33,135 @@ namespace Velvet
             internal int LogicalNewLen { get; init; }
         }
 
-        // Synchronous-path wrapper: rents the anchor set, computes the LIS anchors, re-places the
-        // non-anchor elements, then returns the set. Shared by the synchronous keyed and general
-        // commit paths. The time-sliced path cannot use this — it must keep lisIndices alive in
-        // KeyedReconcileState.LisIndices across a yield boundary between ComputeLis and Pass2Reorder —
-        // so it rents the set itself and calls ComputeLisAnchors directly. The reorder region begins where
-        // the LIS scan does, so PlacementRange.ScanStart serves both. Returns what ReorderToNewElementOrder does.
-        internal bool ComputeAnchorsAndReorder(
+        // The synchronous keyed and general commits. The time-sliced one keeps the set across the boundary between two of its
+        // phases (KeyedReconcileState.StayingIndices), so it calls the two steps itself. Returns what
+        // ReorderToNewElementOrder does.
+        internal bool Reorder(
             VisualElement? parent,
             List<(VisualElement? element, bool isExisting)> newElements,
             in PlacementRange range,
             List<GeneralPathReconciler.CommittedLeaf>? rows = null,
             PlacementUnit? lastUnit = null)
         {
-            var pool = _pool;
-            var lisIndices = pool.RentIntSet();
+            var staying = _pool.RentIntSet();
             try
             {
-                ComputeLisAnchors(parent, newElements, in range, lisIndices);
-                NoteMovedUnits(newElements, lisIndices, lastUnit);
-                return ReorderToNewElementOrder(parent, newElements, lisIndices, range.ScanStart, rows);
+                FindStaying(parent, newElements, in range, staying, rows, lastUnit);
+                _host.NoteUnits(newElements, lastUnit);
+                return ReorderToNewElementOrder(parent, newElements, staying, range.ScanStart, rows);
             }
             finally
             {
-                pool.ReturnIntSet(lisIndices);
+                _pool.ReturnIntSet(staying);
             }
         }
 
-        // A unit whose kept rows all move is one React moves whole; where one of them stays, the unit stays and what moves
-        // is inside it: whatever else stays lies wholly ahead of the unit's rows or behind them on both sides, so a longest
-        // subsequence that takes one of its rows can take every one still in order.
-        private static void NoteMovedUnits(
-            List<(VisualElement? element, bool isExisting)> newElements, HashSet<int> stays, PlacementUnit? lastUnit)
-        {
-            // Every row stays, as in ReorderToNewElementOrder.
-            if (stays.Count == newElements.Count) return;
-            for (var unit = lastUnit; unit != null; unit = unit.Earlier)
-            {
-                if (unit.IsNew) continue;
-                var end = Math.Min(unit.FirstRow + unit.Rows, newElements.Count);
-                for (var i = unit.FirstRow; i < end; i++)
-                {
-                    if (!newElements[i].isExisting) continue;
-                    unit.IsMoved = !stays.Contains(i);
-                    if (!unit.IsMoved) break;
-                }
-            }
-        }
-
-        // Shared patience-sort LIS over the post-removal DOM positions of the committed new elements,
-        // used by all three keyed-diff commit paths (synchronous keyed, time-sliced keyed, general
-        // live-context). Builds a slot-local DOM-position map over the scanned range,
-        // maps each isExisting new element to its current slot-local index (or -1 for a created /
-        // replaced orphan), then computes the LIS of that index sequence in O(N log N). LIS members
-        // are the anchors that stay put during ReorderToNewElementOrder, yielding the minimum number
-        // of DOM moves.
-        //
-        // The anchor set is written into the caller-owned lisIndices; the caller controls its
-        // lifetime (the time-sliced path keeps it in KeyedReconcileState.LisIndices across a yield
-        // boundary, the synchronous paths return it in their own try/finally). Every other scratch
-        // buffer is rented and returned within the call — domPosMap / domIndices / lisResult here,
-        // lisAncestors / pileTop in AccumulateLisAnchors — so the call allocates nothing in steady state.
-        //
-        // The scan's upper bound is derived here rather than by each caller, so the childCount clamp lives
-        // in one place (PlacementRange documents what the coordinates mean).
-        internal void ComputeLisAnchors(
+        // Adds to staying the index of each element that stays where it is. Every scratch buffer is rented and returned
+        // within the call.
+        internal void FindStaying(
             VisualElement? parent,
             List<(VisualElement? element, bool isExisting)> newElements,
             in PlacementRange range,
-            HashSet<int> lisIndices)
+            HashSet<int> staying,
+            List<GeneralPathReconciler.CommittedLeaf>? rows = null,
+            PlacementUnit? lastUnit = null)
         {
-            var slotStart = range.SlotStart;
-            var pool = _pool;
-            var domPosMap = pool.RentElementIndexMap();
-            var domIndices = pool.RentIntList();
-            // lisResult holds the minimum tail value of each patience-sort pile.
-            var lisResult = pool.RentIntList();
+            var places = _pool.RentIntList();
+            var starts = _pool.RentIntList();
             try
             {
-                // Slot-local position of each rendered child in the range, read from the row model: one read
-                // for the whole range rather than parent.IndexOf per element, which would be O(N^2). A child that holds no
-                // slot (a spacer, an overlay, a relocated element) is not among the rows, so it is never an anchor
-                // and never takes a position.
-                var rows = pool.RentRowRead();
-                try
-                {
-                    ChildListWrites.Rows(parent!, range.ScanStart, slotStart + Math.Max(range.OldLen, range.LogicalNewLen), rows);
-                    // MUTANT_SURVIVES(equivalent, arithmetic): each of the three callers sets ScanStart to SlotStart plus a count of zero or more, so the positions stay at or above zero either way; the sum moves every one of them by the same 2 * SlotStart, and what reads them afterwards compares their order and tests them against the -1 that marks an absent element.
-                    var logicalPos = range.ScanStart - slotStart;
-                    foreach (var child in rows)
-                    {
-                        domPosMap[child!] = logicalPos;
-                        logicalPos++;
-                    }
-                }
-                finally
-                {
-                    pool.ReturnRowRead(rows);
-                }
-
-                // Current position of each committed element, in new order.
-                //   isExisting=true  retained element → its post-removal slot-local index.
-                //   isExisting=false created/replaced orphan (parent == null) → -1 (always moved).
-                for (var i = 0; i < newElements.Count; i++)
-                {
-                    var (element, isExisting) = newElements[i];
-                    domIndices.Add(isExisting && element != null && domPosMap.TryGetValue(element, out var pos) ? pos : -1);
-                }
-
-                AccumulateLisAnchors(domIndices, lisResult, newElements.Count, lisIndices);
+                ReadPlaces(parent!, newElements, in range, places);
+                if (lastUnit != null) ReadPlacesByOldIndex(places, rows!, range.OldLen, starts);
+                StayInOrder(places, starts, staying, lastUnit);
             }
             finally
             {
-                pool.ReturnElementIndexMap(domPosMap);
-                pool.ReturnIntList(domIndices);
-                pool.ReturnIntList(lisResult);
+                _pool.ReturnIntList(starts);
+                _pool.ReturnIntList(places);
             }
         }
 
-        // Patience sort over domIndices, adding the LIS members to lisIndices. lisResult arrives empty and
-        // leaves holding the minimum tail value of each pile; the caller owns it because it also owns the
-        // rent/return of the buffers the position mapping needed.
-        //
-        // pileTop[k] is the index (into the new-element order) of the most recently placed element on pile
-        // k, which is what gives each element its predecessor in O(1) for the reverse reconstruction.
-        private void AccumulateLisAnchors(
-            List<int> domIndices, List<int> lisResult, int count, HashSet<int> lisIndices)
+        // The place each element holds in the container now that the removals are out, counted among the rows of the range
+        // and in new order; -1 for a created or replaced one.
+        private void ReadPlaces(VisualElement parent, List<(VisualElement? element, bool isExisting)> newElements,
+            in PlacementRange range, List<int> places)
         {
-            var pool = _pool;
-            var lisAncestors = pool.RentIntList();
-            var pileTop = pool.RentIntList();
+            var placeOf = _pool.RentElementIndexMap();
+            // One read for the whole range rather than an index lookup per element, which would be O(N^2). A child that holds
+            // no slot (a spacer, an overlay, a relocated element) is not among the rows, so it never takes a place.
+            var rows = _pool.RentRowRead();
             try
             {
-                for (var i = 0; i < count; i++)
+                ChildListWrites.Rows(parent, range.ScanStart, range.SlotStart + Math.Max(range.OldLen, range.LogicalNewLen), rows);
+                for (var i = 0; i < rows.Count; i++) placeOf[rows[i]!] = i;
+                foreach (var (element, isExisting) in newElements)
                 {
-                    lisAncestors.Add(-1);
-                    pileTop.Add(-1);
-                }
-
-                for (var i = 0; i < count; i++)
-                {
-                    var v = domIndices[i];
-                    if (v < 0) continue; // Created/replaced orphan: never an anchor.
-
-                    // Binary search for the first pile tail strictly greater than v.
-                    var lo = 0;
-                    var hi = lisResult.Count;
-                    while (lo < hi)
-                    {
-                        var mid = (lo + hi) >> 1;
-                        if (lisResult[mid] < v) lo = mid + 1; else hi = mid;
-                    }
-
-                    if (lo < lisResult.Count) lisResult[lo] = v; else lisResult.Add(v);
-                    lisAncestors[i] = lo > 0 ? pileTop[lo - 1] : -1;
-                    pileTop[lo] = i;
-                }
-
-                // Reconstruct the LIS in reverse from the tail to fix the anchor set.
-                if (lisResult.Count > 0)
-                {
-                    var cur = pileTop[lisResult.Count - 1];
-                    while (cur >= 0)
-                    {
-                        lisIndices.Add(cur);
-                        cur = lisAncestors[cur];
-                    }
+                    places.Add(isExisting && element != null && placeOf.TryGetValue(element, out var place) ? place : -1);
                 }
             }
             finally
             {
-                pool.ReturnIntList(lisAncestors);
-                pool.ReturnIntList(pileTop);
+                _pool.ReturnRowRead(rows);
+                _pool.ReturnElementIndexMap(placeOf);
             }
         }
 
-        // Re-places the non-LIS elements so the slot range from slotStart ends up in newElements order
+        // The place of the first row left at or behind each index of the old side; past every place where none is.
+        private static void ReadPlacesByOldIndex(
+            List<int> places, List<GeneralPathReconciler.CommittedLeaf> rows, int oldLen, List<int> starts)
+        {
+            for (var i = 0; i <= oldLen; i++) starts.Add(int.MaxValue);
+            for (var i = 0; i < places.Count; i++)
+            {
+                if (places[i] >= 0 && rows[i].OldIndex >= 0) starts[rows[i].OldIndex] = places[i];
+            }
+            for (var i = oldLen - 1; i >= 0; i--) starts[i] = Math.Min(starts[i], starts[i + 1]);
+        }
+
+        // React's placeChild: a kept child stays unless one ahead of it that stayed was behind it. A unit is one of its
+        // children whether or not it has rows, so a row can move past one that has none; and what a moved unit holds all
+        // stood ahead of the child that has it move, so asking it of every unit and row in turn moves that too. Units that
+        // start at one place, as those with no rows do, stand in the order the old side held them in.
+        private void StayInOrder(List<int> places, List<int> starts, HashSet<int> staying, PlacementUnit? lastUnit)
+        {
+            for (var unit = lastUnit; unit != null; unit = unit.Earlier) _units.Add(unit);
+            var next = _units.Count - 1;
+            var last = 0;
+            var lastOrder = -1;
+            for (var i = 0; i <= places.Count; i++)
+            {
+                for (; next >= 0 && _units[next].FirstRow <= i; next--)
+                {
+                    var unit = _units[next];
+                    var start = unit.IsNew ? -1 : StartOf(unit, places, starts);
+                    if (start < 0) continue;
+                    unit.IsMoved = start < last || (start == last && unit.OldOrder < lastOrder);
+                    if (unit.IsMoved) continue;
+                    last = start;
+                    lastOrder = unit.OldOrder;
+                }
+                if (i == places.Count || places[i] < last) continue;
+                staying.Add(i);
+                last = places[i] + 1;
+            }
+            _units.Clear();
+        }
+
+        private static int StartOf(PlacementUnit unit, List<int> places, List<int> starts)
+        {
+            var start = int.MaxValue;
+            var end = Math.Min(unit.FirstRow + unit.Rows, places.Count);
+            for (var i = unit.FirstRow; i < end; i++)
+            {
+                if (places[i] >= 0) start = Math.Min(start, places[i]);
+            }
+            if (start != int.MaxValue) return start;
+            return unit.OldFirstRow >= 0 && unit.OldFirstRow < starts.Count ? starts[unit.OldFirstRow] : -1;
+        }
+
+        private readonly List<PlacementUnit> _units = new();
+
+        // Re-places the elements that do not stay so the slot range from slotStart ends up in newElements order
         // (HostCommitQueue.Reorder). Shared by the synchronous paths (the general/presence FinalizeGeneralCommit and
         // the sync keyed reconcile) and by the time-sliced keyed Pass2Reorder, which runs it as one slice once its
         // linear/remove passes have time-sliced through the create/patch work.
@@ -219,16 +170,16 @@ namespace Velvet
         internal bool ReorderToNewElementOrder(
             VisualElement? parent,
             System.Collections.Generic.List<(VisualElement? element, bool isExisting)> newElements,
-            System.Collections.Generic.HashSet<int>? lisIndices,
+            System.Collections.Generic.HashSet<int>? staying,
             int slotStart,
             System.Collections.Generic.List<GeneralPathReconciler.CommittedLeaf>? rows = null)
         {
-            if (parent == null || lisIndices == null) return false;
-            // Every element is an anchor only when each was retained and already stands in new order, which is
+            if (parent == null || staying == null) return false;
+            // Every element stays only when each was retained and already stands in new order, which is
             // also what PlacesOutOfCreationOrder answers false for; nothing is moved below either.
-            if (lisIndices.Count == newElements.Count) return false;
+            if (staying.Count == newElements.Count) return false;
             var outOfCreationOrder = PlacesOutOfCreationOrder(parent, newElements);
-            _host.Reorder(parent, newElements, lisIndices, slotStart, rows);
+            _host.Reorder(parent, newElements, staying, slotStart, rows);
             return outOfCreationOrder;
         }
 

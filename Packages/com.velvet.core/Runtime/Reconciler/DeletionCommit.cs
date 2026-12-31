@@ -27,21 +27,18 @@ namespace Velvet
         private DeletionPlan _deletion = null!;
         private readonly HashSet<VisualElement> _portalsUnderRoots = new();
         // The roots in the order they were added, which CollectHeldFibers walks, the Portals it met in the order it met
-        // them, the range of those that sit under each root holding any, and the rows it read of one of them.
+        // them, and the range of those that sit under each root holding any.
         private readonly List<VisualElement> _rootsInOrder = new();
         private readonly List<VisualElement> _metPortals = new();
         private readonly Dictionary<VisualElement, (int First, int End)> _metUnder = new();
-        private readonly List<VisualElement?> _portalRowsRead = new();
-        // The rows of each Portal DetachPortals detached, from its first to its last, with the target they are rows of and
-        // the component whose output held the removed row the Portal sat in.
-        private readonly Dictionary<VisualElement, (VisualElement Target, List<VisualElement> Rows, ComponentFiber? Owner)>
+        private readonly List<VisualElement> _portalRowsRead = new();
+        // The rows of each Portal DetachPortals detached, from its first to its last, with the component whose output held the removed row the Portal sat in.
+        private readonly Dictionary<VisualElement, (List<VisualElement> Rows, ComponentFiber? Owner)>
             _portalRows = new();
         // Where DetachPortals detaches a Portal, the owner of each removed row and of each row it detached, the first named
         // for a row kept, so that finding a Portal's owner costs the elements above its placeholder rather than every row
         // named before it.
         private readonly Dictionary<VisualElement, ComponentFiber?> _rowOwners = new();
-        // The ranges DetachPortals takes out, under their target.
-        private readonly Dictionary<VisualElement, LeavingRanges> _leavingRanges = new();
         private readonly HashSet<ComponentFiber> _orphans = new();
         private readonly HashSet<ComponentFiber> _collected = new();
         private readonly List<ComponentFiber> _fibers = new();
@@ -114,26 +111,16 @@ namespace Velvet
         }
 
         // What CleanupPortal does to the model for each mounted Portal under a root, done where the deletion decides so a
-        // later row of the walk reads the slots the removal leaves: the entry leaves PortalState, the ranges and tenants
-        // behind its range move up, and its rows, which the plan holds for the cleanup of its placeholder, are recorded
-        // as removed by Queue behind the Teardown. The rows are read before any range moves.
+        // later row of the walk reads the slots the removal leaves: the entry leaves PortalState, and its
+        // rows, which the plan holds for the cleanup of its placeholder, are recorded as removed by Queue behind the
+        // Teardown.
         private void DetachPortals()
         {
             foreach (var placeholder in _portalsUnderRoots)
             {
-                if (!Ctx.PortalState.TryGetValue(placeholder, out var portal)) continue;
-                var target = portal.Target;
-                if (target == null) continue;
-                var rows = new List<VisualElement>(portal.SlotLength);
-                ChildListWrites.Rows(target, portal.SlotStart, portal.SlotStart + portal.SlotLength, rows!);
-                var recorded = Ctx.PortalState.Stored[placeholder];
-                // MUTANT_SURVIVES(equivalent, boundary): a range of no rows moves nothing.
-                if (recorded.SlotLength > 0)
-                {
-                    if (!_leavingRanges.TryGetValue(target, out var leaving)) _leavingRanges[target] = leaving = new();
-                    leaving.Record(recorded.SlotStart + recorded.SlotLength, recorded.SlotLength);
-                }
-                _deletion.Portals[placeholder] = new DeletionPlan.DetachedPortal(target, rows);
+                if (!Ctx.PortalState.TryGetValue(placeholder, out var portal) || portal.Container == null) continue;
+                _deletion.Portals[placeholder] = new DeletionPlan.DetachedPortal(
+                    ChildListWrites.HostOf(portal.Container)!, ChildListWrites.RowsOf(portal.Container));
             }
             // MUTANT_SURVIVES(equivalent, guard removed): with no Portal detached nothing looks an owner up in the table.
             if (_deletion.Portals.Count > 0)
@@ -142,25 +129,13 @@ namespace Velvet
             }
             foreach (var (placeholder, detached) in _deletion.Portals)
             {
-                // The range as recorded, not as its rows place it (PortalRangeTable): the rows of the ranges removed before
-                // this one are still in the model, and the shifts for them have moved the ranges behind.
-                var portal = Ctx.PortalState.Stored[placeholder];
                 Ctx.PortalState.Remove(placeholder);
-                if (_leavingRanges.TryGetValue(detached.Target, out var ranges))
-                {
-                    ranges.Remove(portal.SlotStart + portal.SlotLength, portal.SlotLength);
-                }
-                // MUTANT_SURVIVES(equivalent, boundary): a range of no rows leaves its target as it was, and
+                // MUTANT_SURVIVES(equivalent, boundary): a Portal of no rows leaves its target as it was, and
                 // re-deriving a tree no write changed leaves every match in it as it was.
-                if (portal.SlotLength > 0) FiberNodePatcher.RestyleTreeAround(Ctx, detached.Target);
-                PortalSlotTracker.ShiftRangesBehind(Ctx.PortalState.Stored, detached.Target, placeholder, portal, -portal.SlotLength);
+                if (detached.Rows.Count > 0) FiberNodePatcher.RestyleTreeAround(Ctx, detached.Target);
                 var owner = OwnerOfTheRemovedRowHolding(placeholder);
-                _portalRows[placeholder] = (detached.Target, detached.Rows, owner);
+                _portalRows[placeholder] = (detached.Rows, owner);
                 foreach (var row in detached.Rows) _rowOwners.TryAdd(row, owner);
-            }
-            foreach (var (target, leaving) in _leavingRanges)
-            {
-                FiberCommitWork.ShiftTenantsAfterLeavingRanges(Ctx.ComponentRegistry, target, leaving);
             }
         }
 
@@ -224,7 +199,7 @@ namespace Velvet
                     foreach (var row in portal.Rows)
                     {
                         RemovePortalRowsUnder(row);
-                        Ctx.HostCommit.RemoveRow(portal.Target, row, portal.Owner);
+                        if (ChildListWrites.ParentOf(row) is { } parent) Ctx.HostCommit.RemoveRow(parent, row, portal.Owner);
                     }
                 }
             }
@@ -445,7 +420,7 @@ namespace Velvet
         internal static List<ComponentFiber>? TakeDownLeaving(ReconcilerContext ctx, FiberElementCleaner cleaner,
             VisualElement element)
         {
-            var commit = Begin(ctx, cleaner, ChildListWrites.ParentOf(element), slotStart: 0, occupants: null);
+            var commit = Begin(ctx, cleaner, ChildListWrites.ContainerOf(element), slotStart: 0, occupants: null);
             try
             {
                 commit.PlanLeaving(element);
@@ -522,13 +497,9 @@ namespace Velvet
                     {
                         var placeholder = _metPortals[read];
                         Ctx.ComponentRegistry.CollectInlineFibersOwnedByPortal(placeholder, ref owned);
-                        if (!Ctx.PortalState.TryGetValue(placeholder, out var portal) || portal.Target == null) continue;
-                        // By slot rather than through a list of every row: a removal outside a deletion's plan makes a walk
-                        // for each element it takes down (TakeDownLeaving), and building the target's whole list for each
-                        // costs every row of every Portal sharing the target.
                         _portalRowsRead.Clear();
-                        ChildListWrites.Rows(portal.Target, portal.SlotStart, portal.SlotStart + portal.SlotLength, _portalRowsRead);
-                        foreach (var row in _portalRowsRead) AddRowAsRoot(row!);
+                        ChildListWrites.RowsOf(Ctx.PortalState.GetValueOrDefault(placeholder).Container, _portalRowsRead);
+                        foreach (var row in _portalRowsRead) AddRowAsRoot(row);
                     }
                 }
             }
@@ -673,7 +644,6 @@ namespace Velvet
             ClearAndTrim(_portalRowsRead);
             ClearAndTrim(_portalRows);
             ClearAndTrim(_rowOwners);
-            ClearAndTrim(_leavingRanges);
             ClearAndTrim(_orphans);
             ClearAndTrim(_collected);
             _fibers.Clear();

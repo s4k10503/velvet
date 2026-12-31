@@ -70,7 +70,7 @@ namespace Velvet
         Pass2Process,
         // Pass 2: removing unused old entries.
         Pass2Remove,
-        // Pass 2: re-placing elements after LIS computation.
+        // Pass 2: re-placing the elements that do not stay.
         Pass2Reorder,
         // All phases complete. Terminates the dispatch loop.
         Done,
@@ -78,7 +78,7 @@ namespace Velvet
 
     // Suspended state of keyed reconciliation.
     // The intermediate buffers used by Pass 2 (OldKeyMap / UsedKeys / ReplacedKeys / NewElements /
-    // OrphanedOldIndices / LisIndices) are rented from ReconcilerBufferPool and owned by this state,
+    // OrphanedOldIndices / StayingIndices) are rented from ReconcilerBufferPool and owned by this state,
     // retained while suspended. Returned to the Pool via
     // ChildReconciler.ReleaseKeyedBuffers on completion or when a new Reconcile begins.
     internal sealed class KeyedReconcileState
@@ -140,8 +140,8 @@ namespace Velvet
         public List<(VisualElement? element, bool isExisting)>? NewElements;
         // Set of DOM indices of old nodes orphaned by duplicate-key overwrites. Usually empty.
         public HashSet<int>? OrphanedOldIndices;
-        // Set of LIS anchor positions (in NewElements indices) computed by ComputeLis. Consulted in Reorder to skip anchors.
-        public HashSet<int>? LisIndices;
+        // The NewElements indices of the elements that stay where they are (ChildElementPlacement.FindStaying).
+        public HashSet<int>? StayingIndices;
 
         #endregion
     }

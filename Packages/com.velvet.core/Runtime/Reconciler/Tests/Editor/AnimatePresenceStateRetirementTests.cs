@@ -563,29 +563,40 @@ namespace Velvet.Tests
             Assert.That((recorded, ctx.PresenceStates.Count), Is.EqualTo((2, 1)));
         }
 
-        // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.
-        // Before that, as characterization: neither Portal closing touched the entry the two of them share.
-        // The sharing predates the retirement routes; what is pinned is that adding those left it alone.
+        [Test]
+        public void Given_TwoPortalsSharingOneContainer_When_EachHoldsAPresence_Then_EachPresenceHasAnEntryOfItsOwn()
+        {
+            // Arrange
+            using var store = new PresenceStore();
+            s_store = store;
+
+            // Act
+            using var mounted = V.Mount(_root, V.Component(SharedTargetPortalPairHost, key: "host"));
+
+            // Assert
+            Assert.That(mounted.Root.Reconciler.Context.PresenceStates.Count, Is.EqualTo(2));
+        }
+
+        // GREEN_ON_BASE(characterization): the base keeps the child too, in one entry for both Portals. Ending every
+        // presence where a Portal closes reddens it.
         [Test]
         public void Given_TwoPortalsSharingOneContainer_When_TheSecondCloses_Then_TheFirstKeepsItsCommittedChild()
         {
-            // Arrange — both Portals render into s_overlay, so their presences reach one entry.
+            // Arrange
             using var store = new PresenceStore();
             s_store = store;
             using var mounted = V.Mount(_root, V.Component(SharedTargetPortalPairHost, key: "host"));
             var ctx = mounted.Root.Reconciler.Context;
-            var shared = ctx.PresenceStates.Count;
 
             // Act — the second Portal closes, then the first is patched again on the pass after, which is
-            // the pass that reads whatever the close left of the entry.
+            // the pass that reads whatever the close left of its entry.
             store.Set(false, "a");
             ctx.BatchScheduler.DrainImmediateForTest();
             store.Touch();
             ctx.BatchScheduler.DrainImmediateForTest();
 
-            // Assert — that the two Portals really did reach ONE entry is folded in: two entries would
-            // leave the second's teardown nothing of the first's to take, and nothing would be measured.
-            Assert.That((shared, NamesOf(s_overlay)), Is.EqualTo((1, "item-a")));
+            // Assert
+            Assert.That(NamesOf(s_overlay), Is.EqualTo("item-a"));
         }
 
         // GREEN_ON_BASE(refactor): no line of this case changed; what aborts a pass in its file moved to AbortingElement.

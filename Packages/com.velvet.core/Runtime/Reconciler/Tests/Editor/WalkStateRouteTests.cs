@@ -31,9 +31,9 @@ namespace Velvet.Tests
             "AnchoredBindings", "FocusScopeBindings", "DeferredAutoFocus", "ChainedPlaceholders", "ChainedHostRoots",
             "AppendedPlaceholders", "AppendedHosts", "NavigatorScopes", "NavigatorPendingAttachHooks",
             "DndScopeBindings", "DraggableBindings", "DroppableBindings", "DragOverlayBindings", "NoDragElements",
-            "OwnRowFrames", "PendingZLayerRemovals", "PendingZLayerDeadReals", "PendingPoolReturns",
+            "PendingZLayerRemovals", "PendingZLayerDeadReals", "PendingPoolReturns",
             "RetiredWorldSpaceHosts", "ZLayerArrangeQueue", "LayerHosts", "WorldSpaceBindings",
-            "SamePanelPortalBridges", "_portalRowFamilies", "_portalRows", "_portalRowsLeft", "_portalRowRange",
+            "SamePanelPortalBridges", "_portalRowFamilies", "_portalRows", "_portalRowsLeft", "_portalRowsRead",
             "PendingPassiveCompletions", "PendingPassiveDeletions", "PassiveCleanupsHeldWhileHidden",
             "_refsDetachedWhileHidden", "ErrorsDuringRootDisposal", "VirtualListControllers", "CleanedElements",
         };
@@ -100,7 +100,7 @@ namespace Velvet.Tests
                 + "ElementSideTable, or name it above with why it needs neither");
         }
 
-        // GREEN_ON_BASE(characterization): this branch adds a name to a list this case does not read.
+        // GREEN_ON_BASE(characterization): the presence state keeps the base's fields here.
         // Adding a mutable field to ReconcilerContext.PresenceBoundaryState reddens it.
         [Test]
         public void Given_TheStateOfAPresence_When_ItsFieldsAreRead_Then_TheyAreTheOnesItsCheckpointPutsBack()
@@ -118,7 +118,7 @@ namespace Velvet.Tests
             }), "a field added here joins PresenceBoundaryState.Checkpoint, and then this list");
         }
 
-        // GREEN_ON_BASE(characterization): the name this branch adds is in a list this case does not read.
+        // GREEN_ON_BASE(characterization): the list controller keeps the base's fields here.
         // Adding a mutable field to FiberVirtualListController reddens it.
         [Test]
         public void Given_AVirtualListsController_When_ItsMutableFieldsAreRead_Then_TheyAreTheOnesItsCheckpointPutsBack()
@@ -146,7 +146,8 @@ namespace Velvet.Tests
             => typeof(IWalkLog).IsAssignableFrom(type) || typeof(IElementSideTable).IsAssignableFrom(type)
                 || IsA(type, typeof(WalkTable<,>)) || FieldsOf(type).Any(field => typeof(IWalkLog).IsAssignableFrom(field.FieldType));
 
-        private static bool IsA(Type type, Type open) => type.IsGenericType && type.GetGenericTypeDefinition() == open;
+        private static bool IsA(Type? type, Type open)
+            => type != null && (type.IsGenericType && type.GetGenericTypeDefinition() == open || IsA(type.BaseType, open));
 
         private static object CopiedBy(object copy)
             => copy.GetType().GetField("_live", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(copy);

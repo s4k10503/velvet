@@ -183,14 +183,16 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("render:W= ins-x:D lay-x:D"));
         }
 
-        // GREEN_ON_BASE(refactor): the base moves the later Portal's range where it decides too.
+        // GREEN_ON_BASE(refactor): the base takes the removed rows out of the row model where it decides too.
         [Test]
-        public void Given_ADeletedRowHoldingAPortalAheadOfAnotherOnTheTarget_When_ARowAfterBothRendersInThePass_Then_TheOthersRangeStartsWhereTheRemovalLeavesIt()
+        public void Given_ADeletedRowHoldingAPortalAheadOfAnotherOnTheTarget_When_ARowAfterBothRendersInThePass_Then_TheOthersRowStandsWhereTheRemovalLeavesIt()
         {
             // Arrange
             var log = new EventLog();
-            var ctx = Mounted(log, V.Component(PortalsOnOneTarget, new Target(new VisualElement())), new VisualElement());
-            s_read = () => ctx.PortalState.Stored.Values.Max(range => range.SlotStart).ToString();
+            var target = new VisualElement();
+            Mounted(log, V.Component(PortalsOnOneTarget, new Target(target)), new VisualElement());
+            var last = target.Children().Last();
+            s_read = () => ChildListWrites.PhysicalIndexOf(target, last).ToString();
 
             // Act
             log.Setter<bool>("Shown").Invoke(false);
@@ -200,14 +202,16 @@ namespace Velvet.Tests
             Assert.That(log.ToString(), Is.EqualTo("render:W=0"));
         }
 
-        // GREEN_ON_BASE(refactor): the base moves each range as the one before it leaves, with its rows gone.
+        // GREEN_ON_BASE(refactor): the base takes the rows of both out of the row model where it decides too.
         [Test]
-        public void Given_TwoPortalsInADeletedRowAheadOfAnotherOnTheTarget_When_ARowAfterAllRendersInThePass_Then_TheOthersRangeStartsWhereTheRemovalsLeaveIt()
+        public void Given_TwoPortalsInADeletedRowAheadOfAnotherOnTheTarget_When_ARowAfterAllRendersInThePass_Then_TheOthersRowStandsWhereTheRemovalsLeaveIt()
         {
             // Arrange
             var log = new EventLog();
-            var ctx = Mounted(log, V.Component(TwoPortalsAheadOfOne, new Target(new VisualElement())), new VisualElement());
-            s_read = () => ctx.PortalState.Stored.Values.Max(range => range.SlotStart).ToString();
+            var target = new VisualElement();
+            Mounted(log, V.Component(TwoPortalsAheadOfOne, new Target(target)), new VisualElement());
+            var last = target.Children().Last();
+            s_read = () => ChildListWrites.PhysicalIndexOf(target, last).ToString();
 
             // Act
             log.Setter<bool>("Shown").Invoke(false);

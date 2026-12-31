@@ -527,6 +527,8 @@ namespace Velvet
                 // Always clear the queue at top-level boundary so an aborted pass does not leak
                 // placeholders into the next reconcile.
                 _ctx.PendingPortalMounts.Clear();
+                // Not where a pass begins: the settles above record one ahead of the placement that reads the set.
+                _ctx.Pass.ForgetPlaced();
                 _ctx.PendingSettles.Clear();
                 _ctx.CleanedElements.Clear();
                 _ctx.CarriedReads.DisposeDropped();
@@ -809,7 +811,7 @@ namespace Velvet
         }
 
         // ChildReconciler.PlaceStagedAheadOf, for the pass that is applying (TurnPlacements).
-        internal void PlaceStagedAheadOf(PortalStaging staging, int end) => ChildPass.PlaceStagedAheadOf(staging, end);
+        internal void PlaceStagedAheadOf(PortalContainer staging, int end) => ChildPass.PlaceStagedAheadOf(staging, end);
 
         internal void PlaceAtTheEndOf(VisualElement placeholder) => ChildPass.PlaceAtTheEndOf(placeholder);
 

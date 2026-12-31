@@ -323,7 +323,7 @@ namespace Velvet
         {
             if (node is ComponentFiber fiber)
             {
-                return fiber.MountPoint is { } mount && _created.TryGetValue(mount, out var renderer)
+                return tree.RowParentOf(fiber) is { } mount && _created.TryGetValue(mount, out var renderer)
                     && ReferenceEquals(renderer, fiber.Parent)
                     ? mount
                     : fiber.Parent;
