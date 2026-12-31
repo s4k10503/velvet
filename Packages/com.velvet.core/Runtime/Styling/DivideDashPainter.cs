@@ -46,7 +46,7 @@ namespace Velvet
         public EaseFunction? Curve;
         public IVisualElementScheduledItem Tick = null!;
 
-        // The panel whose per-frame check holds this binding (DivideDashPainter.EnsureCheck).
+        // The panel whose poll holds this binding (DivideDashPainter.EnsureCheck).
         public IPanel? CheckedBy;
 
         // Whether a settling of the sibling overlay (FaceBorderOverlay) is waiting to run, and whether the binding
@@ -173,61 +173,40 @@ namespace Velvet
         internal static bool IsMask(StyleColor color)
             => color.keyword == StyleKeyword.Undefined && SilhouetteFace.IsSentinel(color.value);
 
-        private sealed class PanelCheck
-        {
-            public readonly System.Collections.Generic.List<DivideDashChildBinding> Bindings = new();
-            public IVisualElementScheduledItem Item = null!;
-            // The panel scheduler's time at the check's last run, which a dash transition is timed by: it stands in
-            // for a transition the child's own classes declare, which motion.md's Clocks section leaves on the panel's
-            // time on any MotionClock.
-            public long NowMs;
-        }
-
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IPanel, PanelCheck> s_checks = new();
-
-        // A write of other code over a mask is found by one check per panel, run each frame among the panel's
-        // scheduled items, so one made before it is masked before the edge paints
+        // A write of other code over a mask is found by one poll per panel, run after the frame's scheduled items, so one
+        // made before it is masked before the edge paints
         // (Given_ADashedDivideRow_When_TheChildsCodeWritesItsEdgeColor_Then_ItIsMaskedBeforeItPaints).
+        private static readonly PanelItems<DivideDashChildBinding> s_checks = new(Check);
+
         private static void EnsureCheck(DivideDashChildBinding binding, IPanel panel)
         {
-            if (!s_checks.TryGetValue(panel, out var check))
+            if (binding.CheckedBy == panel)
             {
-                var created = new PanelCheck();
-                created.Item = panel.visualTree.schedule.Execute((TimerState ts) =>
-                {
-                    created.NowMs = ts.now;
-                    Check(panel, created);
-                }).Every(0);
-                s_checks.Add(panel, created);
-                check = created;
+                return;
             }
-            if (binding.CheckedBy != panel)
-            {
-                Unregister(binding);
-                binding.CheckedBy = panel;
-                check.Bindings.Add(binding);
-            }
-            check.Item.Resume();
+            Unregister(binding);
+            binding.CheckedBy = panel;
+            s_checks.Add(panel, binding);
         }
 
         private static void Unregister(DivideDashChildBinding binding)
         {
-            if (binding.CheckedBy != null && s_checks.TryGetValue(binding.CheckedBy, out var check))
+            if (binding.CheckedBy != null)
             {
-                check.Bindings.Remove(binding);
+                s_checks.Remove(binding.CheckedBy, binding);
             }
             binding.CheckedBy = null;
         }
 
-        private static void Check(IPanel panel, PanelCheck check)
+        private static void Check(IPanel panel, PanelItems<DivideDashChildBinding>.OnPanel on)
         {
-            for (var i = check.Bindings.Count - 1; i >= 0; i--)
+            for (var i = on.Items.Count - 1; i >= 0; i--)
             {
-                var binding = check.Bindings[i];
+                var binding = on.Items[i];
                 if (binding.Child.panel != panel)
                 {
                     binding.CheckedBy = null;
-                    check.Bindings.RemoveAt(i);
+                    on.RemoveAt(i);
                     continue;
                 }
                 if (TakeOver(binding))
@@ -235,10 +214,6 @@ namespace Velvet
                     StyleArbitraryValueResolver.Mask(binding.Child, StyleDivideManipulator.ColorSlot(binding.Edge));
                     FaceBorderOverlay.RepaintWith(binding.Child);
                 }
-            }
-            if (check.Bindings.Count == 0)
-            {
-                check.Item.Pause();
             }
         }
 
@@ -395,7 +370,9 @@ namespace Velvet
         {
             EnsureCheck(binding, child.panel);
             TakeOver(binding);
-            var now = s_checks.TryGetValue(child.panel, out var check) ? check.NowMs / 1000.0 : 0.0;
+            // A dash transition stands in for one the child's own classes declare, which motion.md's Clocks section leaves
+            // on the panel's time on any MotionClock.
+            var now = PanelTicker.NowMs(child.panel) / 1000.0;
             binding.Color = Advance(binding, PaintColor(binding), now);
             // A child that clips its content cuts this dash at its padding box, which the divider's border band lies
             // outside (styling-variants.md's hidden-overflow table), and CSS clips neither, so such a child's dash

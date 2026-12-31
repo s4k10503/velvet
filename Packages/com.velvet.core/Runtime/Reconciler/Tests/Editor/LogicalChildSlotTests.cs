@@ -77,6 +77,8 @@ namespace Velvet.Tests
             Assert.That(LogicalChildSlots.ToPhysical(container, 1), Is.EqualTo(2));
         }
 
+        // GREEN_ON_BASE(refactor): only the class the conversion is called on changed.
+        // Counting the invisible child as a slot reddens it.
         [Test]
         public void Given_AnInvisibleChildBetweenTwoRendered_When_ConvertingItsPhysicalIndex_Then_ItReportsTheSlotItPrecedes()
         {
@@ -84,7 +86,7 @@ namespace Velvet.Tests
             var container = Container(Rendered("a"), Invisible(), Rendered("b"));
 
             // Assert — one rendered child precedes it, so it sits in front of slot 1.
-            Assert.That(LogicalChildSlots.ToLogical(container, 1), Is.EqualTo(1));
+            Assert.That(ChildListWrites.ToLogical(container, 1), Is.EqualTo(1));
         }
 
         [Test]
@@ -190,8 +192,8 @@ namespace Velvet.Tests
             // Reaches ChildElementPlacement, which four fast paths in ReconcileKeyedSync otherwise skip — a
             // plain append exits at the pure-append path and never gets there. REPLACING the last key does:
             // Pass 1 stops before the old list ends, and the trailing keys differ so the suffix trim yields
-            // nothing. The created row is the only new-side entry that maps to -1, which ComputeLisAnchors
-            // never makes an anchor, so it is the single entry that consults afterRangeAnchor — read
+            // nothing. The created row is the only new-side entry that maps to -1, which FindStaying
+            // never leaves in place, so it is the single entry that consults afterRangeAnchor — read
             // physically that anchor is the range's OWN last element, and the new row lands before it.
             using var scope = new ReconcilerScope();
             var before = new VNode[]
@@ -214,9 +216,8 @@ namespace Velvet.Tests
         [Test]
         public void Given_AMidListInvisibleChild_When_AChildIsAppendedOnTheGeneralPath_Then_ItLandsLast()
         {
-            // The general path has no fast paths at all — FinalizeGeneralCommit always ends in
-            // ComputeAnchorsAndReorder — so a plain append reaches the same anchor there. A single null child
-            // is enough to take that path, since RequiresInlineExpansion includes null.
+            // The general path has no fast paths at all, so a plain append reaches the same anchor there. A single
+            // null child is enough to take that path, since RequiresInlineExpansion includes null.
             using var scope = new ReconcilerScope();
             var before = new VNode?[] { null, V.Div(name: "a", key: "a"), V.Div(name: "b", key: "b") };
             scope.Reconciler.Reconcile(scope.Root, Array.Empty<VNode>(), before);

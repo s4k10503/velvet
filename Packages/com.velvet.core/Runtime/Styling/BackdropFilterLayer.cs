@@ -12,7 +12,6 @@ namespace Velvet
         public readonly BackdropFilterLayer Layer;
         public EventCallback<GeometryChangedEvent> OnGeometry = null!;
         public EventCallback<AttachToPanelEvent> OnAttach = null!;
-        public IVisualElementScheduledItem StateTick = null!;
         // Run once a transition to none has ended, by the applier that let the layer play it out.
         public Action? OnSettledToNone;
 
@@ -41,6 +40,7 @@ namespace Velvet
         private readonly VisualElement _element;
         private BackdropSpec _spec = BackdropSpec.None;
         private BackdropTransition? _transition;
+        private ElementPoll _poll = null!;
         // While a play's swap changes the element's classes (StyleSwapBatch), and the last value they declare.
         private bool _swapping;
         private BackdropSpec? _swapped;
@@ -67,8 +67,9 @@ namespace Velvet
             // A keyed move or a z-* relocation re-parents the element without moving its rect (RingOverlay.Attach).
             binding.OnAttach = _ => Place(element, binding);
             element.RegisterCallback(binding.OnAttach);
-            // Each frame, so an animated transform or opacity reaches the layer and a transition advances.
-            binding.StateTick = element.schedule.Execute(() => Tick(element, binding)).Every(StyleAnimateDriver.TickMs);
+            // So an animated transform or opacity reaches the layer, and a transition advances.
+            layer._poll = new ElementPoll(element, () => Tick(element, binding), everyMs: 0, onChange: true);
+            layer._poll.Start();
             layer.ChangeTo(spec);
             Place(element, binding);
             return binding;
@@ -97,7 +98,7 @@ namespace Velvet
         {
             element.UnregisterCallback(binding.OnGeometry);
             element.UnregisterCallback(binding.OnAttach);
-            binding.StateTick.Pause();
+            binding.Layer._poll.Stop();
             // The layer lives in the element's parent, so it does not leave with the element's own subtree.
             ChildListWrites.RemoveFromHierarchy(binding.Layer);
         }
@@ -158,6 +159,7 @@ namespace Velvet
             }
             next.DurationSec = duration;
             next.DelaySec = delay;
+            _poll.RunAgain();
             return next;
         }
 
@@ -241,6 +243,7 @@ namespace Velvet
             if (layer._transition != null)
             {
                 layer.MarkDirtyRepaint();
+                layer._poll.RunAgain();
                 if (layer._transition.Progress >= 1f)
                 {
                     layer._transition = null;

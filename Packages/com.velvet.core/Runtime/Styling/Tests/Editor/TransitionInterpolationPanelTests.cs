@@ -985,7 +985,7 @@ namespace Velvet.Tests
                 Is.EqualTo(Visibility.Visible));
         }
 
-        // Phase 1 fades the list in, phase 2 moves its last item to the front and phase 3 fades it out.
+        // Phase 1 fades the list in, phase 2 moves its first item to the end and phase 3 fades it out.
         [Component]
         private static VNode ReorderedScreen()
         {
@@ -993,7 +993,7 @@ namespace Velvet.Tests
             return V.Div(name: "list", className: (phase is 1 or 2 ? "transition-all visible " : "transition-all invisible ")
                 + OneSecond, children: phase < 2
                 ? new[] { ListItem("a"), ListItem("b"), ListItem("c") }
-                : new[] { ListItem("c"), ListItem("a"), ListItem("b") });
+                : new[] { ListItem("b"), ListItem("c"), ListItem("a") });
         }
 
         private static VNode ListItem(string key)
@@ -1005,15 +1005,16 @@ namespace Velvet.Tests
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
         }
 
+        // GREEN_ON_BASE(characterization): the base moves the first item too, and restarts its transition there.
         [Test]
         public void Given_AnItemMovedWhileItFadesIn_When_ItsListFadesOut_Then_ItRunsItsWholeDuration()
         {
-            // Arrange — the list fades in at 0s, its items with it; the last item is moved to the front at 0.2s, and the
+            // Arrange — the list fades in at 0s, its items with it; the first item is moved to the end at 0.2s, and the
             // list fades out at 0.5s.
             s_phase = new PhaseStore();
             _mounted = V.Mount(_window.rootVisualElement, V.Component(ReorderedScreen, key: "screen"));
             var list = Attached(_window.rootVisualElement.Q<VisualElement>("list"));
-            var moved = list.Q<VisualElement>("c");
+            var moved = list.Q<VisualElement>("a");
             ToPhase(1);
             RunFor(list, 0.1);
             RunFor(list, 0.1);

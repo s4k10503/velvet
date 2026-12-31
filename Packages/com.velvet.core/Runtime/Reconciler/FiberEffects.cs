@@ -1255,20 +1255,8 @@ namespace Velvet
         private static HostInstance PlaceElement(
             ReconcilerContext context, LogicalElementTree tree, in StagedDeletion deletion, ComponentFiber start)
         {
-            var element = deletion.Container;
+            var element = deletion.Container.Value is PortalContainer portal ? portal.Placeholder.AsInstance() : deletion.Container;
             if (element.IsNone || !start.IsMounted || start.MountPoint.IsNone) return default;
-            var placeholder = deletion.Portal;
-            if (!placeholder.IsNone && TargetOfPortal(context, placeholder) == element)
-            {
-                element = placeholder;
-            }
-            else
-            {
-                foreach (var portal in context.PortalState.Values)
-                {
-                    if (portal.Target == element) return default;
-                }
-            }
             var rowParent = tree.RowParentOf(start);
             if (element == rowParent) return default;
             for (var e = tree.ParentOf(element); !e.IsNone; e = tree.ParentOf(e))
@@ -1277,9 +1265,6 @@ namespace Velvet
             }
             return default;
         }
-
-        private static HostInstance TargetOfPortal(ReconcilerContext context, HostInstance placeholder)
-            => context.PortalState.TryGetValue(placeholder, out var portal) ? portal.Target : default;
 
         private static bool IsBelow(ComponentFiber fiber, ComponentFiber ancestor)
         {

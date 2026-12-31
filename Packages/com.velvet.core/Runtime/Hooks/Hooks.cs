@@ -1332,7 +1332,7 @@ namespace Velvet
             {
                 // Resolved inside the effect factory: MountPoint is unset while rendering and assigned
                 // by commit time, and this passive effect runs after the commit has painted.
-                var host = fiber.MountPoint;
+                var host = fiber.MountHost;
                 if (host.IsNone || fiber.Reconciler is not { } reconciler)
                 {
                     return null;

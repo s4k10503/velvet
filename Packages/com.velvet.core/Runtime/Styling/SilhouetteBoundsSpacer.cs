@@ -118,7 +118,7 @@ namespace Velvet
         private static bool IsAfterAllRenderedChildren(VisualElement caster, VisualElement spacer)
         {
             var idx = ChildListWrites.PhysicalIndexOf(caster, spacer);
-            return idx >= 0 && ChildListWrites.ToLogical(caster, idx + 1) == ChildListWrites.RenderedCount(caster);
+            return idx >= 0 && (ChildListWrites.LastShownRow(caster) is not { } last || ChildListWrites.PhysicalIndexOf(caster, last) < idx);
         }
 
         internal static void Remove(VisualElement caster, ref VisualElement? spacer)

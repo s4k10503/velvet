@@ -6,9 +6,9 @@ using Velvet.TestUtilities;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Specifies Portal ranges on a target that other code has put a row on: the ranges behind the rows move by them
-    /// once, after two components have caught up or after a Portal patch, and a time-sliced render parked across the
-    /// write resumes onto its own rows.
+    /// Specifies the rows of Portals on a target that other code has put a row on: a row a Portal gains afterwards stands
+    /// in its place, after two components have rendered again or after a Portal patch, and a time-sliced render parked
+    /// across the write resumes onto its own rows.
     /// </summary>
     [TestFixture]
     internal sealed class PortalOtherCodeRowCatchUpTests
@@ -81,7 +81,7 @@ namespace Velvet.Tests
             mounted.DrainForTest();
 
             // Assert
-            Assert.That(Names(), Is.EqualTo("other-code a0 a1 b0 b1 c d"));
+            Assert.That(Names(), Is.EqualTo("other-code a0 b0 d b1 a1 c"));
         }
 
         [Component]

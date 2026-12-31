@@ -25,7 +25,7 @@ namespace Velvet
         {
             try
             {
-                ctx.HostConfig.PrepareLayoutRead(fiber.MountPoint);
+                ctx.HostConfig.PrepareLayoutRead(fiber.MountHost);
             }
             catch (Exception exception)
             {

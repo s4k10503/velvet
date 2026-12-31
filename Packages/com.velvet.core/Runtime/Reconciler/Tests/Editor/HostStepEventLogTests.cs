@@ -116,7 +116,8 @@ namespace Velvet.Tests
         private static VNode RefPerCount()
         {
             var (count, _) = EventLog.UseState("Count", 0);
-            var attach = Hooks.UseCallback<Func<VisualElement, Action?>>(_ => null, count);
+            // Captures the count: without a capture every render would hand over one delegate.
+            var attach = Hooks.UseCallback<Func<VisualElement, Action?>>(_ => count < 0 ? () => { } : null, count);
             return V.Label(text: "count:" + count, refCallback: attach!);
         }
 
