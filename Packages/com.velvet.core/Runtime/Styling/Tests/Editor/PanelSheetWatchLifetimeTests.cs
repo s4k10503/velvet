@@ -76,7 +76,8 @@ namespace Velvet.Tests
             Assert.That(poll.Stopped, Is.True);
         }
 
-        // GREEN_ON_BASE(refactor): the base rests this poll too; only how the case reads it moved.
+        // GREEN_ON_BASE(characterization): the base's poll rests through these shorter ticks as well, its recheck coming
+        // later than this one's.
         [Test]
         public void Given_AMountedTree_When_TheStillPanelTicksOn_Then_ThePollDoesNotRunAgain()
         {
