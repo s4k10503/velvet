@@ -314,5 +314,25 @@ namespace Velvet.Tests
             // Assert
             Assert.That(string.Join("\n", HostWriters.Where(name => !called.Contains(name))), Is.Empty);
         }
+
+        // The one step announced ahead of EndRecordedPass. Moving a writer under it reddens this.
+        [Test]
+        public void Given_TheUIToolkitHost_When_TheCallsOfItsBeforeWritesBranchAreRead_Then_TheyOnlyHoldThePointerEventsWalk()
+        {
+            // Arrange
+            using var runtime = ModuleDefinition.ReadModule(typeof(V).Assembly.Location);
+            var steps = (Instruction[])MethodOf(runtime, typeof(UIToolkitHost), nameof(UIToolkitHost.At)).Body.Instructions
+                .Single(instruction => instruction.OpCode == OpCodes.Switch).Operand;
+
+            // Act
+            var called = new List<string>();
+            for (var at = steps[(int)HostStep.BeforeWrites]; at.OpCode.FlowControl is not (FlowControl.Branch or FlowControl.Return); at = at.Next)
+            {
+                if (at.Operand is MethodReference callee) called.Add(callee.Name);
+            }
+
+            // Assert
+            Assert.That(string.Join(" ", called), Is.EqualTo("get_PointerEventsWalkHeld set_PointerEventsWalkHeld"));
+        }
     }
 }

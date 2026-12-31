@@ -230,7 +230,7 @@ namespace Velvet.Tests
             // Arrange
             var log = new EventLog();
             var container = new VisualElement();
-            using var mounted = V.Mount(container, log.Provide(Caught(V.Component(Counter))));
+            using var mounted = V.Mount(container, log.Provide(Caught(V.Component(Counter))), CaughtErrors.Unlogged);
             mounted.DrainForTest();
             ContextOf(mounted).HostConfig = new LayoutFailingHost(ContextOf(mounted).HostConfig);
 
@@ -249,7 +249,7 @@ namespace Velvet.Tests
             // Arrange
             var log = new EventLog();
             var container = new VisualElement();
-            using var mounted = V.Mount(container, log.Provide(Caught(V.Component(RefPerCount))));
+            using var mounted = V.Mount(container, log.Provide(Caught(V.Component(RefPerCount))), CaughtErrors.Unlogged);
             mounted.DrainForTest();
             ContextOf(mounted).HostConfig = new LayoutFailingHost(ContextOf(mounted).HostConfig);
 

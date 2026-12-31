@@ -362,7 +362,7 @@ namespace Velvet.Tests
 
             // Act
             _mounted = V.Mount(root, V.ErrorBoundary(static error => V.Label(name: "caught", text: error.Message),
-                new VNode[] { V.Component(ThrowingStyleCallbackRender, key: "styled") }));
+                new VNode[] { V.Component(ThrowingStyleCallbackRender, key: "styled") }), CaughtErrors.Unlogged);
 
             // Assert
             Assert.That(root.Q<Label>("caught")?.text, Is.EqualTo("style callback"));
