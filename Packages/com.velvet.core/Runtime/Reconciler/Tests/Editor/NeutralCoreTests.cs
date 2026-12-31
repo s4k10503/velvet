@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using NUnit.Framework;
@@ -12,7 +13,7 @@ namespace Velvet.Tests
     /// <summary>
     /// Fails when a type declared under <c>Runtime/Core</c> names UI Toolkit: a type of its namespace, or a Velvet type
     /// that itself names one. What a type names is read from the compiled assembly: its bases, fields, signatures,
-    /// locals and instructions, and those of the types the compiler generated inside it.
+    /// attributes, locals and instructions, and those of the types the compiler generated inside it.
     /// </summary>
     [TestFixture]
     internal sealed class NeutralCoreTests
@@ -28,16 +29,17 @@ namespace Velvet.Tests
         public void TearDown() => _runtime.Dispose();
 
         [Test]
-        public void Given_TheSourcesOfTheCore_When_TheirTypesAreLookedUp_Then_EachSourceHasOneInTheAssembly()
+        public void Given_TheSourcesOfTheCore_When_TheTypesTheyDeclareAreLookedUp_Then_EachIsReadFromTheAssembly()
         {
             // Arrange
-            var compiled = _runtime.Types.Select(SourceName).ToHashSet();
+            var read = CoreTypes().Select(SourceName).ToHashSet();
 
             // Act
             var sources = CoreLayeringTests.Sources("Core").ToList();
-            var unread = sources
-                .Where(path => !CoreLayeringTests.TypesDeclaredBy(path).Any(compiled.Contains))
-                .Select(Path.GetFileName);
+            var unread = sources.SelectMany(path => CoreLayeringTests.TypesDeclaredBy(path)
+                .DefaultIfEmpty("no type")
+                .Where(name => !read.Contains(name))
+                .Select(name => $"{Path.GetFileName(path)}: {name}"));
 
             // Assert
             Assert.That(sources.Count == 0 ? "no sources" : string.Join("\n", unread), Is.Empty);
@@ -73,6 +75,19 @@ namespace Velvet.Tests
             Assert.That(string.Join("\n", offenders.Distinct()), Is.Empty);
         }
 
+        // What the compiler leaves no trace of in the assembly: a nameof, a constant, a using, a branch not compiled.
+        [Test]
+        public void Given_TheSourcesOfTheCore_When_TheirCodeIsRead_Then_NoneSpellsUIElements()
+        {
+            // Act
+            var offenders = CoreLayeringTests.Sources("Core")
+                .Where(path => Regex.IsMatch(CoreLayeringTests.Redacted(path), @"\bUIElements\b"))
+                .Select(Path.GetFileName);
+
+            // Assert
+            Assert.That(string.Join("\n", offenders), Is.Empty);
+        }
+
         private IEnumerable<TypeDefinition> CoreTypes()
         {
             var declared = CoreLayeringTests.Sources("Core").SelectMany(CoreLayeringTests.TypesDeclaredBy).ToHashSet();
@@ -102,7 +117,34 @@ namespace Velvet.Tests
                 .Append(type.BaseType)
                 .Concat(type.GenericParameters.SelectMany(parameter => parameter.Constraints).Select(c => c.ConstraintType))
                 .Concat(type.Fields.Select(field => field.FieldType))
-                .Concat(type.Methods.SelectMany(NamedByMethod));
+                .Concat(type.Methods.SelectMany(NamedByMethod))
+                .Concat(AttributedParts(type).SelectMany(part => part.CustomAttributes).SelectMany(NamedByAttribute));
+
+        private static IEnumerable<ICustomAttributeProvider> AttributedParts(TypeDefinition type)
+            => type.GenericParameters.Cast<ICustomAttributeProvider>()
+                .Append(type)
+                .Concat(type.Fields)
+                .Concat(type.Properties)
+                .Concat(type.Events)
+                .Concat(type.Methods)
+                .Concat(type.Methods.Select(method => method.MethodReturnType))
+                .Concat(type.Methods.SelectMany(method => method.Parameters))
+                .Concat(type.Methods.SelectMany(method => method.GenericParameters));
+
+        private static IEnumerable<TypeReference?> NamedByAttribute(CustomAttribute attribute)
+            => attribute.ConstructorArguments
+                .Concat(attribute.Fields.Concat(attribute.Properties).Select(named => named.Argument))
+                .SelectMany(NamedByArgument)
+                .Append(attribute.AttributeType);
+
+        private static IEnumerable<TypeReference?> NamedByArgument(CustomAttributeArgument argument)
+            => argument.Value switch
+            {
+                TypeReference type => new[] { argument.Type, type },
+                CustomAttributeArgument boxed => NamedByArgument(boxed),
+                CustomAttributeArgument[] elements => elements.SelectMany(NamedByArgument).Append(argument.Type),
+                _ => new[] { argument.Type },
+            };
 
         private static IEnumerable<TypeReference?> NamedByMethod(MethodDefinition method)
         {

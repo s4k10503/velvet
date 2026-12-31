@@ -28,10 +28,10 @@ namespace Velvet.Tests
             RegexOptions.Compiled | RegexOptions.Singleline);
 
         private static readonly Regex TypeDeclaration = new(
-            @"\b(?:class|struct|interface|enum|record)\s+(\w+)|\bdelegate\s+[^;(]*?\b(\w+)\s*\(",
+            @"\b(?:record\s+(?:class|struct)|class|struct|interface|enum|record)\s+@?(\w+)|\bdelegate\s+[^;(]*?\b(\w+)\s*(?:<[^;(]*>)?\s*\(",
             RegexOptions.Compiled);
 
-        private static string Redacted(string path)
+        internal static string Redacted(string path)
         {
             var source = File.ReadAllText(path);
             var blanked = new StringBuilder(source);
@@ -73,7 +73,7 @@ namespace Velvet.Tests
                 {
                     depth += source[from] == '{' ? 1 : source[from] == '}' ? -1 : 0;
                 }
-                if (depth == 1)
+                if (depth <= 1)
                 {
                     yield return declaration.Groups[1].Success ? declaration.Groups[1].Value : declaration.Groups[2].Value;
                 }
