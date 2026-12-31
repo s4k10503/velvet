@@ -197,11 +197,12 @@ namespace Velvet.Tests
                 "render:Host=1 render:A=1 load:A render:Bad=1 render:FB=1 load:FB render:B=1 load:B"));
         }
 
-        [Test]
-        public void Given_AnErrorBehindAComponentAnUpdateSuspendsWithNoSuspense_When_TheUpdateRenders_Then_TheBoundaryCatchesItAtOnce()
+        [TestCase(true, "caught:O:bad")]
+        [TestCase(false, "uncaught:bad")]
+        public void Given_AnErrorBehindAComponentAnUpdateSuspendsWithNoSuspense_When_TheUpdateRenders_Then_ItIsReportedAtOnce(bool boundary, string reported)
         {
             // Arrange
-            (s_suspense, s_throws, s_boundary) = (false, true, Boundary.AroundTheHost);
+            (s_suspense, s_throws, s_boundary) = (false, true, boundary ? Boundary.AroundTheHost : Boundary.None);
             using var mounted = Mount();
 
             // Act
@@ -210,7 +211,7 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(FromTheFirstRenderOfTheUpdate(), Is.EqualTo(
-                "render:Host=1 render:A=1 load:A render:Bad=1 caught:O:bad"));
+                "render:Host=1 render:A=1 load:A render:Bad=1 " + reported));
         }
     }
 }
