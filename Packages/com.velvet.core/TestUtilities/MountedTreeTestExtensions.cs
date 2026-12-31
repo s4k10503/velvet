@@ -38,17 +38,7 @@ namespace Velvet.TestUtilities
         {
             mounted.FlushEffectsForTest();
             FiberTreeTraversal.Visit(mounted.Root, s_flushState);
-            RenderTheReadsBehindTheTransitions(mounted);
             ConsumeRenderedImmediateEntries(mounted);
-        }
-
-        // As a drain of the delayed tier ends, once the walk above has rendered the transitions they waited for.
-        private static void RenderTheReadsBehindTheTransitions(MountedTree mounted)
-        {
-            var scheduler = mounted.Root.Reconciler?.Context.BatchScheduler;
-            if (scheduler is not { ReadsBehindTheTransitions: { Count: > 0 }, HasATransitionToRender: false }) return;
-            FiberWorkLoop.RetryTheReadsBehind(scheduler);
-            FiberTreeTraversal.Visit(mounted.Root, s_flushState);
         }
 
         /// <summary>

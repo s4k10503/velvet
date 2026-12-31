@@ -206,7 +206,8 @@ namespace Velvet.Tests
             Assert.That(Texts(), Is.EqualTo("value:0"));
         }
 
-        // GREEN_ON_BASE(characterization): the base already reveals it; HeldUpdates.TransitionWaitsForAReadOf answering true whenever a transition waits for any read reddens it.
+        // GREEN_ON_BASE(characterization): the base reveals it ahead of the transition's tier. HeldUpdates.TransitionWaitsForAReadOf
+        // answering true whenever a transition waits for any read reddens it.
         [Test]
         public void Given_ATransitionGivenUpOnOneBoundarysRead_When_AnotherBoundarysReadResolves_Then_ThatBoundaryShowsItsContent()
         {
@@ -219,6 +220,7 @@ namespace Velvet.Tests
             // Act
             s_otherSource.TrySetResult(5);
             FlushTwice(mounted);
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
 
             // Assert — a host whose transition was not given up reads as no content, which the expected label is not in
             var shown = givenUp ? Texts() : "not given up";
@@ -237,6 +239,7 @@ namespace Velvet.Tests
             FlushTwice(mounted);
             s_otherSource.TrySetResult(5);
             FlushTwice(mounted);
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
 
             // Act
             s_sources[0].TrySetResult(7);
