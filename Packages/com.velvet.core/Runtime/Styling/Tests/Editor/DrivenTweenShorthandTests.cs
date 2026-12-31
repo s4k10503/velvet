@@ -72,24 +72,26 @@ namespace Velvet.Tests
             }
             EditorPanelTestHelpers.ForcePanelUpdate(host.Panel);
 
-            // Act — every longhand changes, and the panel paints half a second in.
+            // Act — every longhand changes, and the panel paints a quarter of a second in.
             foreach (var (_, longhand, element) in cases)
             {
                 s_longhands[longhand].write(element.style, 1f);
             }
             EditorPanelTestHelpers.ForcePanelUpdate(host.Panel);
-            now += 0.5;
+            now += 0.25;
             EditorPanelTestHelpers.DriveAnimationsOnce(host.Panel);
             EditorPanelTestHelpers.ForcePanelUpdate(host.Panel);
 
-            // Assert — every one half way; a longhand the shorthand does not name lands at 1. The table's every
-            // longhand has an entry above, so none is left out of the cases.
+            // Assert — every one a quarter of the way, or where it was for a position, which the engine flips half way; a
+            // longhand the shorthand does not name lands at 1. The table's every longhand has an entry above, so none is
+            // left out of the cases.
             var fractions = cases.Select(c => s_longhands[c.longhand].read(c.element.resolvedStyle)).ToArray();
             var covered = DrivenTweenTiming.Shorthands.Values.All(set =>
                 Enum.GetValues(typeof(StyleLonghand)).Cast<StyleLonghand>()
                     .Where(set.Contains).All(s_longhands.ContainsKey));
             Assert.That(covered ? fractions : new[] { float.NaN },
-                Is.EqualTo(Enumerable.Repeat(0.5f, cases.Length).ToArray()).Within(0.01f));
+                Is.EqualTo(cases.Select(c => c.longhand
+                    is StyleLonghand.BackgroundPositionX or StyleLonghand.BackgroundPositionY ? 0f : 0.25f).ToArray()).Within(0.01f));
         }
     }
 }

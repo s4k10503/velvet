@@ -50,7 +50,7 @@ namespace Velvet
             => durationSec > 0f ? new MotionBesideCurve(durationSec, curve, null, create) : null;
 
         // Whether moved, of a swap between the two poses, holds a value UI Toolkit can transition and no driver reads.
-        // awaitsPanel: an element off a panel plays once it is on one, where an exit completes at once.
+        // awaitsPanel: the element is being mounted, and what its classes write is not known until it is on a panel.
         internal static bool Carries(VisualElement element, string[] fromClasses, string[] toClasses,
             StyleTransitionHold.Moved moved, bool awaitsPanel)
         {
