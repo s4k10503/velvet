@@ -579,7 +579,7 @@ namespace Velvet.Tests
             var element = new VisualElement();
             var plan = MotionSpringClassParser.Resolve(new[] { "opacity-0" }, new[] { "opacity-100" });
             var state = BezierTweenDriver.CreateTween(plan, new DrivenTweenTiming(0f, 0f, EasingMode.Linear, null));
-            state.SeekedToStart = true;
+            state.AtStart = true;
 
             // Act
             BezierTweenDriver.Step(element, state, 0f);

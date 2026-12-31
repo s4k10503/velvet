@@ -157,9 +157,9 @@ namespace Velvet
         // DurationSec is one pass; ElapsedSec counts from the play's start across every pass Repeat adds.
         public float DurationSec;
         public float ElapsedSec;
-        // Set by a seek to the start of the run, cleared by the next step: a channel of no duration then still shows
-        // its From where it would otherwise land, since the play has not advanced past its start.
-        public bool SeekedToStart;
+        // Set for a play waiting to start and by a seek to the start of the run, cleared by the next step: a channel of no
+        // duration then still shows its From where it would otherwise land.
+        public bool AtStart;
         public MotionRepeat Repeat;
 
         // Set for a Tween a mount's clock drives (StyleAnimationScheduler.StartDrivenTween): the easing its transition
@@ -385,7 +385,7 @@ namespace Velvet
                 state.ElapsedSec = nextSec > state.DelaySec
                     ? state.DelaySec + state.Repeat.Fold(nextSec - state.DelaySec, state.DurationSec)
                     : nextSec;
-                state.SeekedToStart = false;
+                state.AtStart = false;
             }
             ApplyEased(element, state);
             return state.ElapsedSec >= state.EndSec;
@@ -416,7 +416,7 @@ namespace Velvet
         public static bool SeekTo(VisualElement element, BezierTweenState state, float timeSec)
         {
             state.ElapsedSec = Mathf.Max(0f, timeSec);
-            state.SeekedToStart = timeSec <= 0f;
+            state.AtStart = timeSec <= 0f;
             ApplyEased(element, state);
             return state.ElapsedSec >= state.EndSec;
         }
@@ -930,7 +930,7 @@ namespace Velvet
             }
             if (state.DurationSec <= 0f)
             {
-                return state.SeekedToStart ? 0f : CubicBezierEvaluator.Evaluate(state.X1, state.Y1, state.X2, state.Y2, 1f);
+                return state.AtStart ? 0f : CubicBezierEvaluator.Evaluate(state.X1, state.Y1, state.X2, state.Y2, 1f);
             }
             if (activeSec >= state.Repeat.TotalSec(state.DurationSec))
             {
@@ -944,7 +944,7 @@ namespace Velvet
 
         private static float Progress(BezierTweenState state, float activeSec, float durationSec)
             => durationSec > 0f ? Mathf.Clamp01(activeSec / durationSec)
-                : (state.SeekedToStart ? activeSec > 0f : activeSec >= 0f) ? 1f : 0f;
+                : (state.AtStart ? activeSec > 0f : activeSec >= 0f) ? 1f : 0f;
 
         private static void ApplyEased(VisualElement element, BezierTweenState state)
         {

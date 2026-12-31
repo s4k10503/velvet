@@ -119,7 +119,7 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   starts none until the whole of it commits.
 - A removed child leaves on a render after the one that removed it, never in that render, as Framer's
   `AnimatePresence` drops a child only on the render its exit's completion asks for. A child with nothing to
-  animate — no `V.Motion`, or a `StyleTransitionConfig.None` or zero-duration exit — stays for the commit that
+  animate — no `V.Motion`, or a `StyleTransitionConfig.None` or zero-duration exit with no delay to wait — stays for the commit that
   removed it, and its exit completes in the passive-effect flush after that render, which runs after the layout
   effects of its commit: Framer completes a child holding no motion component from `PresenceChild`'s effect, and
   a motion component's exit with nothing to animate from that exit's promise. A removal that render never
@@ -133,7 +133,7 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   error boundary at or above the component rendering the presence, except where an exit played or the child
   whose exit completed last holds a `V.Motion`: Framer calls it from that exit's promise, so no boundary takes it
   and it is logged. The exits one render leaves with nothing to animate complete in Framer's order: a Motion whose
-  exit names no target, or one a zero-duration or `StyleTransitionConfig.None` exit reaches at once, completes
+  exit names no target, or one an exit of no duration and no delay reaches at once, completes
   from its promise, and a child holding no Motion from its effect. A removal from a discrete event (the Urgent
   lane) settles the effects first, as React flushes the passive effects of a synchronous commit before any promise
   reaction runs; any other removal settles the promises first. Tree order within each. Disposing the mounted tree
@@ -393,7 +393,9 @@ new StyleTransitionConfig
   such a spring until that exit has landed and removes it on the render after; Framer's
   `animateMotionValue` (motion-dom) resolves the exit of one with no delay in a microtask, without
   waiting for a frame, and of one with a delay once that delay has run. It repeats nothing. A `RepeatDelaySec` above 0 keeps it a spring, as Framer's
-  does. Outside these two cases a spring's play ends when its slowest channel's spring has run the
+  does. A `Tween` or a `Bezier` with a `DurationSec` of 0, `StyleTransitionConfig.None` among them, holds the pose it
+  starts from through the same delays and then lands, on every play: an enter, a label change, an exit and a `layoutId` move.
+  A `PropertyOverrides` entry of no duration waits the delay it names. Outside these two cases a spring's play ends when its slowest channel's spring has run the
   duration Framer measures for it (see *Repeating a play*), so a frame that arrives late moves the
   spring as far as the time it covers.
 - Springs drive mount enters, presence exits, and runtime `animate` label swaps alike.
@@ -839,7 +841,7 @@ V.Motion(layoutId: "card-3", className: expanded ? "absolute left-[0px] top-[0px
   (Framer's `transition.layout`). Its `Type` decides the curve as for a variant swap: a spring by
   `Stiffness` / `Damping` / `Mass`, a tween by `DurationSec` / `Easing` on that `EasingMode`'s curve
   ([Named eases](#named-eases)), a bezier by its control points, each after `DelaySec`, and a
-  zero duration lands the move at once. A Motion whose caller names no `transition`, `duration`,
+  zero duration lands the move as that delay ends. A Motion whose caller names no `transition`, `duration`,
   `easing` or `delay` moves on Framer's default layout transition, a 0.45 s tween eased by
   `cubic-bezier(0.4, 0, 0.1, 1)`. One given a `duration`, `easing` or `delay` and no `transition` moves on a tween
   of those, 0.3 s on an ease-out where they name neither: Framer's projection hands its transition on with a
@@ -1296,11 +1298,12 @@ Three consequences worth knowing:
   `duration` or an `easing` and no `transition`: a tween of what it names, on 0.3 s and an ease-out where it names
   neither, in place of the `Fade` preset a Motion with no variants takes. A value neither covers lands with
   the swap, as on any spring. Pass
-  `transition: StyleTransitionConfig.None` for an instant, non-animated swap — and because the
+  `transition: StyleTransitionConfig.None` for an instant, non-animated swap (behind a stagger the child is given, as
+  *Springs* says) — and because the
   node's config is only a default, `transition: StyleTransitionConfig.None` beside a timed exit pose
   means exactly that pose animates and the rest are instant. Whether a removal animates is
   decided by the same resolved config, so such an exit plays the pose despite the node's `None`. A label change into a `None` pose, or one whose bezier transition has zero
-  duration, while an earlier swap is still moving the Motion lands the properties that pose names
+  duration, with no delay to wait, while an earlier swap is still moving the Motion lands the properties that pose names
   within two frames, and leaves the rest moving. One exception: a value the pose repeats from a moving
   tween's target in another kind of spelling — a stylesheet class for an arbitrary value, such as
   `opacity-100` against `opacity-[1]` — finishes that tween.

@@ -30,6 +30,7 @@ namespace Velvet.Tests
         private static StyleTransitionConfig s_transition;
         private static Dictionary<string, MotionVariant> s_poses;
         private static string s_className;
+        private static MotionVariant s_parentThird;
         private static StateUpdater<bool> s_setShown;
         private static StateUpdater<string> s_setLabel;
 
@@ -45,6 +46,7 @@ namespace Velvet.Tests
             s_transition = s_linearSecond;
             s_poses = null;
             s_className = null;
+            s_parentThird = "";
         }
 
         public override void TearDown()
@@ -122,7 +124,7 @@ namespace Velvet.Tests
             };
             var parent = new Dictionary<string, MotionVariant>
             {
-                ["hidden"] = "", ["visible"] = "", ["third"] = "", ["fourth"] = "",
+                ["hidden"] = "", ["visible"] = "", ["third"] = s_parentThird, ["fourth"] = "",
             };
             return V.Motion(variants: parent, initial: initial, animate: label, transition: orchestration,
                 enterOnMount: initial != null,
@@ -743,6 +745,7 @@ namespace Velvet.Tests
                 ["hidden"] = "opacity-0 invisible", ["visible"] = "opacity-100",
                 ["third"] = new MotionVariant("opacity-50", StyleTransitionConfig.None),
             };
+            s_parentThird = new MotionVariant("", StyleTransitionConfig.None);
             Mount(Labelled);
             ForcePanelUpdate(Panel);
             Frame(FrameMs);
@@ -2891,6 +2894,54 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(midway + " then " + after.resolvedStyle.marginLeft, Is.EqualTo("16 then 0"));
+        }
+
+        // A play of no duration whose opacity waits the slot the play is handed, or an entry's own delay in its place.
+        private static StyleTransitionConfig NoDuration(TransitionType type, bool byEntry)
+            => new()
+            {
+                Type = type, DurationSec = 0f,
+                PropertyOverrides = byEntry
+                    ? new[] { new StylePropertyTransition("opacity", durationSec: 0f, easing: EasingMode.Linear, delaySec: 0.7f) }
+                    : null,
+            };
+
+        [Test]
+        public void Given_APlayOfNoDuration_When_ItsDelayRuns_Then_TheChildHoldsItsPoseAndLandsAsItEnds(
+            [Values] Play play, [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type, [Values] bool byEntry)
+        {
+            // Arrange — an exiting child that has left the tree has landed.
+            var element = Waiting(play, NoDuration(type, byEntry), "", "");
+            float Reached() => element.panel == null ? 1f : element.resolvedStyle.opacity;
+
+            // Act
+            Frame(300);
+            var before = Reached();
+            Frame(400);
+            Frame(2 * FrameMs);
+
+            // Assert
+            Assert.That(before + " then " + Reached(), Is.EqualTo("0 then 1"));
+        }
+
+        [Test]
+        public void Given_AMountEnterOfNoDurationWhoseWidthIsWrittenInline_When_ItsSlotRuns_Then_TheWidthLandsAsItEnds(
+            [Values(TransitionType.Tween, TransitionType.Bezier)] TransitionType type)
+        {
+            // Arrange
+            (s_transition, s_poses) = (NoDuration(type, byEntry: false), Poses("w-[20px]", "w-[120px]", ""));
+            Mount(Entering);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+
+            // Act
+            Frame(300);
+            var before = Second.resolvedStyle.width;
+            Frame(400);
+            Frame(2 * FrameMs);
+
+            // Assert
+            Assert.That(before + " then " + Second.resolvedStyle.width, Is.EqualTo("20 then 120"));
         }
 
         private static IDisposable DarkScope()

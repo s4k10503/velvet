@@ -1418,15 +1418,16 @@ namespace Velvet
 
         public static LayoutIdTiming From(StyleTransitionConfig? transition) => new(transition?.Layout ?? transition ?? s_default);
 
-        // False for a zero duration or a configuration the scheduler rejects, which lands the move at once.
+        // False for a zero duration with no delay or a configuration the scheduler rejects, which lands the move at once.
         // Asked once a move has settled rather than on every patch, since a rejected one warns.
         public bool Animates()
         {
             var t = _config;
+            if (t.IsInstant) return DelaySec > 0f;
             // Not a switch naming each type: its catch-all would have to throw, where LayoutIdProgress, Ease and
             // StyleAnimationScheduler time a type neither a spring nor a bezier as a tween.
             return t.Type == TransitionType.Spring
-                ? !t.SpringLandsAtOnce && StyleAnimationScheduler.ValidateSpringParameters(t.Stiffness, t.Damping, t.Mass)
+                ? StyleAnimationScheduler.ValidateSpringParameters(t.Stiffness, t.Damping, t.Mass)
                 : t.Type == TransitionType.Bezier
                     ? StyleAnimationScheduler.ValidateBezierParameters(t.BezierX1, t.BezierY1, t.BezierX2, t.BezierY2, t.DurationSec)
                     : StyleAnimationScheduler.ValidateDuration(t.DurationSec, null);
@@ -1478,7 +1479,7 @@ namespace Velvet
                     _timing.SpringSettleSec) / ProgressTravel;
                 return ended;
             }
-            var t = active / _timing.DurationSec;
+            var t = _timing.DurationSec > 0f ? active / _timing.DurationSec : active >= 0f ? 1f : 0f;
             Value = 1f - _timing.Ease(t);
             return t >= 1f;
         }

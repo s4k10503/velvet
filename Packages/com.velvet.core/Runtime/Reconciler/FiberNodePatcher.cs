@@ -919,8 +919,8 @@ namespace Velvet
             // node establishes below for its OWN children (see ResolveChildOrchestration): this node's own swap
             // does not start until extraDelaySec has elapsed, so a child frame it establishes must measure its
             // claims from that same origin, not from render-commit time as if this node's swap were immediate.
-            // Claimed before the class-driven sync, since whether an instant spring swap lands at once depends on
-            // it (StyleTransitionConfig.SpringLandsAtOnceAfter).
+            // Claimed before the class-driven sync, since whether an instant swap lands at once depends on
+            // it (StyleTransitionConfig.LandsAtOnceAfter).
             var extraDelay = default(OrchestrationStart);
             if (MotionVariantResolver.IsVariantChild(newNode) && ambientOrchestration != null)
             {
@@ -1287,9 +1287,9 @@ namespace Velvet
         // animate's inline-resolved tokens are held for the swap. Returns the play's onSwap, or null when the
         // enter holds nothing.
         internal Action? HoldInlineForEnter(VisualElement element, string[]? baseClasses, string[] fromVariantClasses,
-            StyleTransitionConfig transition)
+            StyleTransitionConfig transition, float additionalDelaySec)
         {
-            if (!StyleAnimationScheduler.RunsOnSwap(transition))
+            if (!StyleAnimationScheduler.RunsOnSwap(transition, additionalDelaySec))
             {
                 return null;
             }

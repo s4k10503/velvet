@@ -204,7 +204,7 @@ namespace Velvet
                 Shown = shown,
             };
 
-            if (DrivesTween(config.DurationSec))
+            if (DrivesTween(config.DurationSec) || LandsOnceWaited(in play, config.DurationSec))
             {
                 StartDrivenTween(in play, config.DurationSec, config.Easing, propertyOverrides: null,
                     removesToClasses: true);
@@ -236,7 +236,7 @@ namespace Velvet
             // A spring landing at once plays as the zero-duration tween its DurationSec already is. An instant one
             // with a delay still to wait plays as a spring that ends where it starts moving. Neither repeats
             // (PlayedRepeat).
-            var landsAtOnce = config.SpringLandsAtOnceAfter(waitSec + additionalDelaySec);
+            var landsAtOnce = config.LandsAtOnceAfter(waitSec + additionalDelaySec);
             PlayVariantEnter(element, fromClasses, toClasses, config.DurationSec, config.Easing, config.DelaySec,
                 onComplete, additionalDelaySec, config.PropertyOverrides,
                 landsAtOnce ? TransitionType.Tween : config.Type, config.Stiffness, config.Damping, config.Mass,
@@ -245,12 +245,10 @@ namespace Velvet
                 config.SpringDescription, config.PerValueDefaults, waitSec, fromShown);
         }
 
-        // additionalDelaySec, here and in LandsAtOnce: the stagger the caller hands the play, which an instant
-        // spring waits out before it lands.
-        internal static bool RunsOnSwap(StyleTransitionConfig config, float additionalDelaySec = 0f)
-            => (config.Type == TransitionType.Spring && !config.SpringLandsAtOnceAfter(additionalDelaySec))
-                || (config.Type == TransitionType.Bezier && config.DurationSec != 0f)
-                || TweensOnSwap(config) || EntriesAnimate(config);
+        // additionalDelaySec, here and in LandsAtOnce: the stagger the caller hands the play, which an instant one
+        // waits out before it lands.
+        internal static bool RunsOnSwap(StyleTransitionConfig config, float additionalDelaySec)
+            => !LandsAtOnce(config, additionalDelaySec);
 
         // A play whose own timing lands at once still runs a PropertyOverrides entry that animates its value, as
         // Framer runs each value on its own transition.
@@ -260,12 +258,23 @@ namespace Velvet
         internal static bool TweensOnSwap(StyleTransitionConfig config)
             => config.Type == TransitionType.Tween && IsPlayableDuration(config.DurationSec);
 
+        // Whether a classic enter on the config moves its classes, and so takes the place of an enter still pending.
+        internal static bool MovesClassicEnter(StyleTransitionConfig config, float additionalDelaySec)
+            => TweensOnSwap(config)
+                || (config.Type == TransitionType.Tween && config.IsInstant && config.DelaySec + additionalDelaySec > 0f
+                    && config.EnterFromClasses.Length + config.EnterToClasses.Length > 0);
+
+        // Whether a play of no duration still has a delay to wait before it lands, as Framer waits it: not one that moves
+        // no classes, which is no animation.
+        private static bool LandsOnceWaited(in VariantPlay play, float durationSec)
+            => durationSec == 0f && play.FromClasses.Length + play.ToClasses.Length > 0
+                && (play.DelaySec + play.AdditionalDelaySec > 0f || StylePropertyTransition.AnyWaits(play.PropertyOverrides));
+
         // A swap on such a config plays nothing: it lands the properties its pose names (LandNamedProperties) and
-        // moves no classes. A bezier's zero duration is its None, and a spring's (SpringLandsAtOnce).
+        // moves no classes.
         internal static bool LandsAtOnce(StyleTransitionConfig config, float additionalDelaySec = 0f)
-            => !EntriesAnimate(config) && (config.Type == TransitionType.Tween ? !IsPlayableDuration(config.DurationSec)
-                : config.Type == TransitionType.Bezier ? config.DurationSec == 0f
-                : config.SpringLandsAtOnceAfter(additionalDelaySec));
+            => !EntriesAnimate(config) && (config.IsInstant ? config.LandsAtOnceAfter(additionalDelaySec)
+                : config.Type == TransitionType.Tween && !IsPlayableDuration(config.DurationSec));
 
         // Whether a hold is still owed: by the pending enter's swap, or by the exit that cancelled that enter ahead of
         // the element's patch and lands the hold on its own transition.
@@ -332,7 +341,8 @@ namespace Velvet
                 return;
             }
 
-            if (type == TransitionType.Bezier && (durationSec != 0f || StylePropertyTransition.AnyAnimates(propertyOverrides)))
+            if (type == TransitionType.Bezier && (durationSec != 0f || StylePropertyTransition.AnyAnimates(propertyOverrides)
+                || LandsOnceWaited(in play, durationSec)))
             {
                 StartBezierVariant(FromPoseShown(in play), bezierX1, bezierY1, bezierX2, bezierY2, durationSec);
                 return;
@@ -852,7 +862,7 @@ namespace Velvet
             };
 
             // A spring landing at once takes the zero-duration path below.
-            if (config.Type == TransitionType.Spring && !config.SpringLandsAtOnceAfter(play.AdditionalDelaySec))
+            if (config.Type == TransitionType.Spring && !config.LandsAtOnceAfter(play.AdditionalDelaySec))
             {
                 // Deferred to attach when off-panel: a presence exit can start while its subtree is transiently
                 // detached by a keyed reorder (see the tween exit's own ScheduleOnHost below) and this exit must
@@ -1825,7 +1835,7 @@ namespace Velvet
             var timing = new DrivenTweenTiming(spec.DelaySec, spec.DurationSec, spec.Easing, spec.PropertyOverrides,
                 spec.OrchestrationSec);
             var state = BezierTweenDriver.CreateTween(plan, timing)!;
-            (state.ElapsedSec, state.SeekedToStart) = (-(timing.StartDelaySec + spec.DelayOffsetSec), true);
+            (state.ElapsedSec, state.AtStart) = (-(timing.StartDelaySec + spec.DelayOffsetSec), true);
             state.LeavesTransitions = true;
             var beside = new PendingAnimation { AnimatingElement = element, Bezier = state };
             AddRunning(element, beside);
@@ -2428,8 +2438,10 @@ namespace Velvet
             var overrides = play.PropertyOverrides;
             var delaySec = play.DelaySec;
             var orchestrationSec = play.OrchestrationSec;
-            // A play of no duration still runs the entries that animate their values; its own curve lands at once.
-            var curveSec = durationSec == 0f && StylePropertyTransition.AnyAnimates(overrides) ? 1f : durationSec;
+            // A play of no duration still runs the entries that animate their values and waits its delay; its own curve
+            // lands at once.
+            var plays = StylePropertyTransition.AnyAnimates(overrides) || LandsOnceWaited(in play, durationSec);
+            var curveSec = durationSec == 0f && plays ? 1f : durationSec;
             var valid = ValidateBezierParameters(x1, y1, x2, y2, curveSec);
             StartDriven(in play, play.FromClasses, play.ToClasses,
                 plan => valid
@@ -2465,12 +2477,13 @@ namespace Velvet
         // what BeyondTransitions gives. A Tween on a playback
         // or with passes to repeat has no transition to hand either: the transition runs on the panel's time, once.
         // Nor can it run a value on a spring or an arbitrary cubic-bezier, which an entry naming no timing takes, or
-        // animate an entry's value where the play's own duration of 0 lands the rest at once.
+        // animate an entry's value where the play's own duration of 0 lands the rest at once, nor land one behind a delay.
         private bool RunsDriven(in VariantPlay play, float durationSec)
             => DrivesTween(durationSec) || (!play.IsExit && TweenDrivesSkew(in play, durationSec))
                 || (IsPlayableDuration(durationSec) && (play.Playback != null || play.Repeat.Count > 0f))
                 || StylePropertyTransition.AnyUndefined(play.PropertyOverrides)
                 || (durationSec == 0f && StylePropertyTransition.AnyAnimates(play.PropertyOverrides))
+                || LandsOnceWaited(in play, durationSec)
                 || (play.IsExit && InsidePinnedGhost(play.Element));
 
         // An exit inside a pinned PopLayout ghost runs on the driver, whose inline values and recurring tick outlive the
@@ -2561,7 +2574,7 @@ namespace Velvet
             var timing = new DrivenTweenTiming(play.DelaySec, play.DurationSec, play.Easing, play.PropertyOverrides,
                 play.OrchestrationSec);
             var state = Skewing(BezierTweenDriver.CreateTween(plan, timing))!;
-            (state.ElapsedSec, state.SeekedToStart) = (-(timing.StartDelaySec + transitionOffsetSec), true);
+            (state.ElapsedSec, state.AtStart) = (-(timing.StartDelaySec + transitionOffsetSec), true);
             // What the transition's own list says, and DelayReversal gives back to it.
             state.DelayBaseSec += transitionOffsetSec + waitedDelaySec;
             state.LeavesTransitions = true;
@@ -2712,6 +2725,7 @@ namespace Velvet
                 if (next != null)
                 {
                     ContinueBezier(in started, next, context, drawn);
+                    next.AtStart = startDelaySec > 0f;
                 }
                 return next;
             }
