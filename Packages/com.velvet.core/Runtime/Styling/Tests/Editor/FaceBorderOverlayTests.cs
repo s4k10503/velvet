@@ -136,12 +136,12 @@ namespace Velvet.Tests
             var element = Settled(out _);
             using var other = new HeadlessEditorPanelHost();
             other.Root.Add(element);
+            ForcePanelUpdate(other.Panel);
             var panel = new PanelPollProbe(other.Panel);
             panel.Tick(passes: 5);
 
             // Act
             element.style.translate = new Translate(5f, 7f);
-            ForcePanelUpdate(other.Panel);
             panel.Tick(passes: 1);
 
             // Assert
