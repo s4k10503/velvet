@@ -163,7 +163,8 @@ namespace Velvet.Tests
 
             // Act
             s_setAbove.Invoke(1);
-            Render(mounted, givenUp);
+            s_setTree.Invoke(givenUp);
+            mounted.DrainForTest();
 
             // Assert
             Assert.That(RowsShown(), Is.EqualTo("r3 r4 r1 r10"));
