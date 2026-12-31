@@ -3517,6 +3517,8 @@ namespace Velvet
             in DescendantExitWalk walk)
         {
             if (_ctx.ZLayerPlaceholders.TryGetValue(element, out var real)) element = real;
+            // React unmounts the Motions a V.Activity hides from the variant tree above it.
+            if (_ctx.HoldsAnActivity && HiddenActivities.Hide(element.userData as ComponentFiber)) return 0;
             // The top of another presence child: an inner presence's, whose Motions are that presence's to exit.
             var owner = _ctx.PresenceChildRoots.GetValueOrDefault(element).Roots;
             if (owner != null && !ReferenceEquals(owner, walk.Roots))

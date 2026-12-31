@@ -97,11 +97,12 @@ namespace Velvet.Tests
         private void Drop() => _host.Root.Q<VisualElement>("item")!.SendPointerUpEvent(new Vector2(190, 20));
 
         [Test]
-        public void Given_ADroppableAnActivityHides_When_AnItemIsDroppedWhereItWas_Then_ThereIsNoTarget()
+        public void Given_ADroppableAnActivityHides_When_AnItemIsDroppedWhereItWasAheadOfALayout_Then_ThereIsNoTarget()
         {
             // Arrange
             Mount();
-            Set(s_hideSlot, true);
+            s_hideSlot.Invoke(true);
+            _mounted!.FlushStateForTest();
 
             // Act
             DragOverTheSlot();

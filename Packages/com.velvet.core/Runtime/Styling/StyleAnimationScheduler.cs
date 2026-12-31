@@ -3872,21 +3872,25 @@ namespace Velvet
             };
         }
 
-        // Ends the enter of element and what earlier plays left running, with no completion: the pose a later play goes on
+        // Ends the play of element and what earlier plays left running, with no completion: the pose a later play goes on
         // from, null where nothing ran, and what goes on drawing its paint layers until that play takes them over.
-        internal (string[]? From, List<IMotionPaintLease>? Paint) StopEnter(VisualElement element)
+        internal (string[]? From, List<IMotionPaintLease>? Paint) Stop(VisualElement element)
         {
             var pose = StoppedPose(element);
             var paint = TakePaint(element);
             CancelEnter(element, teardown: true);
+            CancelPending(_pendingExits, element, forTeardown: true);
             _interruptedEnters.Remove(element);
             StopKeeping(element);
             return (pose, paint);
         }
 
+        private PendingAnimation? Unfinished(VisualElement element)
+            => _pendingEnters.GetValueOrDefault(element) ?? _pendingExits.GetValueOrDefault(element);
+
         private string[]? StoppedPose(VisualElement element)
         {
-            var pending = _pendingEnters.GetValueOrDefault(element);
+            var pending = Unfinished(element);
             var runs = _runningOn.ContainsKey(element);
             if (pending == null && !runs) return null;
             var from = pending?.FromClasses ?? Array.Empty<string>();
@@ -3929,7 +3933,7 @@ namespace Velvet
         private List<IMotionPaintLease>? TakePaint(VisualElement element)
         {
             List<IMotionPaintLease>? taken = null;
-            if (_pendingEnters.TryGetValue(element, out var pending)) Take(pending);
+            if (Unfinished(element) is { } pending) Take(pending);
             foreach (var running in RunningOn(element)) Take(running);
             return taken;
 

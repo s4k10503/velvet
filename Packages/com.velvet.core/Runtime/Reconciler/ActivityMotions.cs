@@ -76,8 +76,12 @@ namespace Velvet
         {
             if (entry.Held) return;
             entry.Held = true;
-            (entry.Left, entry.Paint) = _ctx.StyleAnimationScheduler.StopEnter(element);
+            var exits = _ctx.StyleAnimationScheduler.IsExiting(element);
+            (entry.Left, entry.Paint) = _ctx.StyleAnimationScheduler.Stop(element);
             _patcher.LandInlineHold(element);
+            if (!exits || !_ctx.PresenceDescendantExitWaits.Remove(element, out var exit)) return;
+            _patcher.RestoreInlineAfterExit(element, _ctx.MotionNodes.GetValueOrDefault(element)?.ClassNames);
+            exit.TearDown(element);
         }
 
         // Ahead of the commit that hides element.

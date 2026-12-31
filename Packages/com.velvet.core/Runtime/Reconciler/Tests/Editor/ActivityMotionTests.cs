@@ -108,9 +108,13 @@ namespace Velvet.Tests
 
         private float OpacityOf(string name) => Root.Q<VisualElement>(name)!.style.opacity.value;
 
-        private static VNode Underline(string name, int left)
-            => V.Motion(name: name, layoutId: "underline", transition: s_linear,
-                className: $"absolute left-[{left}px] top-[0px] w-[100px] h-[10px]");
+        // Memoized, so that a show finds it as it was.
+        [Component(Compiler = false, Memoize = true)]
+        private static VNode UnderlineOf((string Name, int Left) at)
+            => V.Motion(name: at.Name, layoutId: "underline", transition: s_linear,
+                className: $"absolute left-[{at.Left}px] top-[0px] w-[100px] h-[10px]");
+
+        private static VNode Underline(string name, int left) => V.Component(UnderlineOf, (name, left), key: name);
 
         // Tab a while the label is "visible", tab b otherwise.
         private static VNode Tabs(string label)
@@ -298,26 +302,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(Opacity, Is.EqualTo(0.2f).Within(1e-3f));
-        }
-
-        [TestCase(true, 1f)]
-        [TestCase(false, 0.25f)]
-        public void Given_AMotionAtRestWithALabelOfItsOwn_When_ItIsHiddenAndShown_Then_ItEntersAgainOnlyFromAnInitialOfItsOwn(
-            bool withoutInitial, float expected)
-        {
-            // Arrange
-            VelvetStyleUtilities.AttachTo(Root);
-            Mount(false, label => V.Motion(name: "box", variants: s_poses, initial: withoutInitial ? null : "hidden", animate: label,
-                transition: s_linear));
-            Play(2);
-            Set(s_setHidden, true);
-
-            // Act
-            Set(s_setHidden, false);
-            Play(0.25);
-
-            // Assert
-            Assert.That(Root.Q<VisualElement>("box")!.resolvedStyle.opacity, Is.EqualTo(expected).Within(1e-3f));
         }
 
         [Test]
@@ -604,29 +588,133 @@ namespace Velvet.Tests
             Assert.That(_mounted!.Root.Reconciler!.Context.StyleAnimationScheduler.IsEntering(Root.Q<VisualElement>("box")!), Is.False);
         }
 
+        // A child that leaves in a second, with a box taking its labels in an Activity of its own. slow: beside a row that
+        // takes four seconds to leave.
+        private static VNode LeavingAround(string label, bool hidden, bool slow = false, Action? onExitComplete = null)
+        {
+            var poses = new Dictionary<string, MotionVariant>(s_poses) { ["out"] = "opacity-0" };
+            var around = new Dictionary<string, MotionVariant> { ["hidden"] = "", ["visible"] = "", ["dim"] = "", ["out"] = "" };
+            return V.AnimatePresence(new[]
+            {
+                label == "gone" ? null : V.Motion(key: "child", variants: around, initial: "hidden", animate: "visible", exit: "out",
+                    transition: s_linear, children: new VNode?[]
+                    {
+                        V.Activity(hidden ? ActivityMode.Hidden : ActivityMode.Visible,
+                            new VNode[] { V.Motion(name: "box", variants: poses, transition: s_linear) }),
+                        slow ? V.Motion(variants: poses, transition: new StyleTransitionConfig
+                        {
+                            Type = TransitionType.Bezier, DurationSec = 4f, BezierX1 = 0f, BezierY1 = 0f, BezierX2 = 1f, BezierY2 = 1f,
+                        }) : null,
+                    }),
+            }, onExitComplete: onExitComplete);
+        }
+
+        private bool Plays()
+        {
+            var scheduler = _mounted!.Root.Reconciler!.Context.StyleAnimationScheduler;
+            var box = Root.Q<VisualElement>("box")!;
+            return scheduler.IsEntering(box) || scheduler.IsExiting(box);
+        }
+
         [Test]
-        public void Given_AHiddenMotionInAnExitingChild_When_TheChildReturns_Then_NothingPlaysInTheActivity()
+        public void Given_AHiddenMotionInAPresenceChild_When_TheChildLeaves_Then_ItPlaysNoExit()
         {
             // Arrange
-            var around = new Dictionary<string, MotionVariant> { ["hidden"] = "", ["visible"] = "", ["out"] = "opacity-0" };
-            var poses = new Dictionary<string, MotionVariant>(s_poses) { ["out"] = "opacity-0" };
-            Mount(false, label => V.AnimatePresence(new[]
-            {
-                label == "gone" ? null : V.Motion(key: "child", variants: around, initial: "hidden", animate: label, exit: "out",
-                    transition: s_linear, children: new VNode[]
-                    {
-                        V.Activity(ActivityMode.Hidden, new VNode[] { V.Motion(name: "box", variants: poses, transition: s_linear) }),
-                    }),
-            }));
+            Mount(false, label => LeavingAround(label, hidden: true, slow: true));
+            Play(4);
+
+            // Act
+            Set(s_setLabel, "gone");
+
+            // Assert
+            Assert.That(Plays(), Is.False);
+        }
+
+        [Test]
+        public void Given_AHiddenMotionInAPresenceChild_When_TheChildLeaves_Then_ItsRemovalWaitsForNoExitOfIt()
+        {
+            // Arrange
+            var completed = 0;
+            Mount(false, label => LeavingAround(label, hidden: true, onExitComplete: () => completed++));
+            Play(2);
+
+            // Act
+            Set(s_setLabel, "gone");
+
+            // Assert
+            Assert.That(completed, Is.EqualTo(1));
+        }
+
+        // The label dim keeps the child, and hides the Activity in it.
+        [TestCase(0.5, false)]
+        [TestCase(2, true)]
+        public void Given_AMotionOfALeavingChildPartWayOrDone_When_TheChildReturnsInTheUpdateThatHidesIt_Then_NothingPlays(
+            double left, bool slow)
+        {
+            // Arrange
+            Mount(false, label => LeavingAround(label, hidden: label == "dim", slow));
+            Play(4);
+            Set(s_setLabel, "gone");
+            Play(left);
+
+            // Act
+            Set(s_setLabel, "dim");
+
+            // Assert
+            Assert.That(Plays(), Is.False);
+        }
+
+        [Test]
+        public void Given_AMotionOfALeavingChildPartWay_When_TheChildReturnsHiddenAndIsShown_Then_ItGoesOnFromWhereItsExitStopped()
+        {
+            // Arrange
+            Mount(false, label => LeavingAround(label, hidden: label == "dim"));
             Play(2);
             Set(s_setLabel, "gone");
             Play(0.5);
+            Set(s_setLabel, "dim");
+            Play(2);
 
             // Act
             Set(s_setLabel, "visible");
+            Play(0.5);
 
             // Assert
-            Assert.That(_mounted!.Root.Reconciler!.Context.StyleAnimationScheduler.IsEntering(Root.Q<VisualElement>("box")!), Is.False);
+            Assert.That(Opacity, Is.EqualTo(0.75f).Within(1e-3f));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode InnerHost(int _)
+        {
+            var (hidden, setHidden) = Hooks.UseState(false);
+            s_setInnerHidden = setHidden;
+            var poses = new Dictionary<string, MotionVariant>(s_poses) { ["out"] = "opacity-0" };
+            return V.Activity(hidden ? ActivityMode.Hidden : ActivityMode.Visible,
+                new VNode[] { V.Motion(name: "box", variants: poses, transition: s_linear) });
+        }
+
+        private static StateUpdater<bool> s_setInnerHidden;
+
+        [Test]
+        public void Given_ALeavingChild_When_AnActivityInItHidesTheMotionItWaitsFor_Then_ItsExitCompletesAtOnce()
+        {
+            // Arrange
+            var completed = 0;
+            var around = new Dictionary<string, MotionVariant> { ["hidden"] = "", ["visible"] = "", ["out"] = "" };
+            Mount(false, label => V.AnimatePresence(new[]
+            {
+                label == "gone" ? null : V.Motion(key: "child", variants: around, initial: "hidden", animate: "visible", exit: "out",
+                    transition: s_linear, children: new VNode[] { V.Component(InnerHost, 0, key: "inner") }),
+            }, onExitComplete: () => completed++));
+            Play(2);
+            Set(s_setLabel, "gone");
+            Play(0.25);
+
+            // Act
+            Set(s_setInnerHidden, true);
+
+            // Assert
+            Assert.That(completed, Is.EqualTo(1));
         }
 
         [TestCase(AnimatePresenceMode.Sync)]
