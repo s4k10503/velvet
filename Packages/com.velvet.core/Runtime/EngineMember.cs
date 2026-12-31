@@ -49,6 +49,13 @@ namespace Velvet
 
         internal static readonly EngineMember FocusPseudoState = Field(UIElements, PseudoStatesType, "Focus", PseudoStatesShape);
 
+        // DelegatedFocusRing, which replaces the panel's ring.
+        internal static readonly EngineMember FocusRing = Field(UIElements, FocusControllerType,
+            "<focusRing>k__BackingField", "UnityEngine.UIElements.IFocusRing");
+
+        internal static readonly EngineMember PendingFocusCount =
+            Field(UIElements, FocusControllerType, "m_PendingFocusCount", "System.Int32");
+
         // FiberElementCleaner.DetachBegan.
         private const string VisualElementFlagsShape = "enum:UnityEngine.UIElements.VisualElementFlags";
 
