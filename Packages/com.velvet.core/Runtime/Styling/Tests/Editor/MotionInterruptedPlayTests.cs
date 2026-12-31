@@ -2743,6 +2743,152 @@ namespace Velvet.Tests
                 change == Theme.Comes || type != TransitionType.Tween ? Is.GreaterThan(0.3f) : Is.LessThan(0.3f));
         }
 
+        public enum Mover { Tween, RepeatingTween, Spring, Bezier }
+
+        private static StyleTransitionConfig On(Mover mover, params StylePropertyTransition[] overrides)
+        {
+            var type = mover == Mover.RepeatingTween ? TransitionType.Tween : Enum.Parse<TransitionType>(mover.ToString());
+            return new StyleTransitionConfig
+            {
+                Type = type, DurationSec = 1f, Easing = EasingMode.Linear, BezierX2 = 1f, BezierY2 = 1f,
+                Repeat = mover == Mover.RepeatingTween ? 1f : 0f, PropertyOverrides = overrides.Length > 0 ? overrides : null,
+            };
+        }
+
+        // "gone" for an element out of the tree, without a box or unseen.
+        private static string Seen(VisualElement element)
+            => element.panel != null && element.resolvedStyle.display == DisplayStyle.Flex
+                && element.resolvedStyle.visibility == Visibility.Visible ? "shown" : "gone";
+
+        // Whether the child is part way in its opacity, or at the end of the play.
+        private static string Reach(VisualElement element)
+            => element.resolvedStyle.opacity is > 0.02f and < 0.98f ? " part way" : " at an end";
+
+        // The child under a play that takes it away, once its wait is over.
+        private VisualElement TakenAway(Play play, Mover mover, string by, params StylePropertyTransition[] overrides)
+        {
+            AttachSheet(".app-gone { display: none; } .app-unseen { visibility: hidden; }");
+            var transition = On(mover, overrides);
+            var element = Waiting(play, transition, "", by, transition);
+            Frame(400);
+            Frame(2 * FrameMs);
+            return element;
+        }
+
+        [Test]
+        public void Given_APoseThatTakesTheChildAway_When_ThePlayToItRuns_Then_TheChildGoesAtItsEnd([Values] Play play,
+            [Values] Mover mover, [Values("hidden", "invisible", "app-gone", "app-unseen")] string by)
+        {
+            // Arrange
+            var element = TakenAway(play, mover, by);
+
+            // Act
+            Frame(300);
+            var midway = Seen(element) + Reach(element);
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(midway + ", " + Seen(element), Is.EqualTo("shown part way, gone"));
+        }
+
+        [Test]
+        public void Given_ADurationOfItsOwnForTheBox_When_ThePlayToAPoseWithoutOneRuns_Then_TheChildGoesAtThatTime(
+            [Values] Play play, [Values(Mover.Tween, Mover.Bezier)] Mover mover)
+        {
+            // Arrange
+            var element = TakenAway(play, mover, "hidden",
+                new StylePropertyTransition("display", durationSec: 0.4f, easing: EasingMode.Linear),
+                new StylePropertyTransition("opacity", durationSec: 1f, easing: EasingMode.Linear));
+
+            // Act
+            Frame(200);
+            var before = Seen(element) + Reach(element);
+            Frame(400);
+
+            // Assert
+            Assert.That(before + ", " + Seen(element) + Reach(element), Is.EqualTo("shown part way, gone part way"));
+        }
+
+        [Test]
+        public void Given_APlayThatIsTakingTheChildAway_When_AnotherLabelWaitsItsDelay_Then_TheChildIsStillShown(
+            [Values] Mover mover, [Values("hidden", "invisible")] string by, [Values("", "hidden")] string next)
+        {
+            // Arrange
+            var element = TakenAway(Play.LabelChange, mover, by);
+            s_poses["third"] = "opacity-50 " + next;
+            Frame(300);
+
+            // Act
+            SetLabel("third");
+            Frame(200);
+
+            // Assert
+            Assert.That(Seen(element), Is.EqualTo("shown"));
+        }
+
+        [Test]
+        public void Given_APlayThatIsTakingTheChildAway_When_AnExitThatLeavesTheBoxAloneWaits_Then_TheChildIsStillShown(
+            [Values] Mover mover, [Values("hidden", "invisible")] string by)
+        {
+            // Arrange
+            var element = TakenAway(Play.Enter, mover, by);
+            s_poses["gone"] = new MotionVariant("translate-x-4", On(mover));
+            Frame(300);
+
+            // Act
+            Remove();
+            Frame(200);
+
+            // Assert
+            Assert.That(Seen(element), Is.EqualTo("shown"));
+        }
+
+        [Test]
+        public void Given_APlayThatIsTakingTheChildAway_When_ASuspenseHidesTheChild_Then_ItIsHidden([Values] Mover mover)
+        {
+            // Arrange
+            var element = TakenAway(Play.Enter, mover, "hidden");
+            Frame(300);
+            var midway = Seen(element);
+
+            // Act
+            SuspenseHiddenElements.Hide(element);
+            Frame(FrameMs);
+
+            // Assert
+            Assert.That(midway + ", " + Seen(element), Is.EqualTo("shown, gone"));
+        }
+
+        [Component(Compiler = false)]
+        private static VNode GappedRow()
+            => V.Div(className: "flex gap-4", children: new VNode[]
+            {
+                V.Motion(name: "b", variants: s_poses, initial: "hidden", animate: "visible", transition: s_transition),
+                V.Div(name: "after"),
+            });
+
+        [Test]
+        public void Given_AGappedRow_When_ItsFirstItemIsOnTheWayToNoBox_Then_TheGapGoesWithTheItem([Values] Mover mover)
+        {
+            // Arrange
+            (s_transition, s_poses) = (On(mover), Poses("opacity-0 w-10 h-10", "opacity-100 w-10 h-10 hidden", ""));
+            Mount(GappedRow);
+            ForcePanelUpdate(Panel);
+            Frame(FrameMs);
+            Frame(2 * FrameMs);
+            var after = _window.rootVisualElement.Q("after");
+
+            // Act
+            Frame(400);
+            var midway = after.resolvedStyle.marginLeft;
+            Frame(2000);
+            Frame(2000);
+
+            // Assert
+            Assert.That(midway + " then " + after.resolvedStyle.marginLeft, Is.EqualTo("16 then 0"));
+        }
+
         private static IDisposable DarkScope()
         {
             var before = VelvetTheme.IsDark;

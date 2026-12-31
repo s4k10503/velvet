@@ -17,6 +17,7 @@ namespace Velvet
         private static readonly PropertyInfo? s_rules = EngineMember.StyleSheetRules.ResolveProperty();
         private static readonly PropertyInfo? s_properties = EngineMember.StyleRuleProperties.ResolveProperty();
         private static readonly PropertyInfo? s_name = EngineMember.StylePropertyName.ResolveProperty();
+        private static readonly PropertyInfo? s_values = EngineMember.StylePropertyValues.ResolveProperty();
         private static readonly PropertyInfo? s_complex = EngineMember.StyleRuleComplexSelectors.ResolveProperty();
         private static readonly PropertyInfo? s_selectors = EngineMember.StyleComplexSelectorSelectors.ResolveProperty();
         private static readonly PropertyInfo? s_relationship = EngineMember.StyleSelectorPreviousRelationship.ResolveProperty();
@@ -42,16 +43,19 @@ namespace Velvet
 
         internal readonly struct Writes
         {
-            public Writes(StyleLonghandSet longhands, bool filter, bool variables)
-                => (Longhands, Filter, Variables) = (longhands, filter, variables);
+            public Writes(StyleLonghandSet longhands, bool filter, bool variables, StyleLonghandSet hides)
+                => (Longhands, Filter, Variables, Hides) = (longhands, filter, variables, hides);
 
             public readonly StyleLonghandSet Longhands;
             public readonly bool Filter;
             // Custom properties, whose readers are not known.
             public readonly bool Variables;
+            // Which of display and visibility it takes the element away with.
+            public readonly StyleLonghandSet Hides;
 
             public Writes And(Writes other)
-                => new(Longhands.Union(other.Longhands), Filter || other.Filter, Variables || other.Variables);
+                => new(Longhands.Union(other.Longhands), Filter || other.Filter, Variables || other.Variables,
+                    Hides.Union(other.Hides));
         }
 
         private sealed class Scan
@@ -131,7 +135,7 @@ namespace Velvet
             scan = new Scan { ContentHash = sheet.contentHash };
             foreach (var rule in Items(s_rules!, sheet))
             {
-                var writes = WritesOf(rule);
+                var writes = WritesOf(sheet, rule);
                 foreach (var complex in Items(s_complex!, rule))
                 {
                     if (SelectorOf(complex) is not { } selector) continue;
@@ -148,17 +152,22 @@ namespace Velvet
 
         private static Array Items(PropertyInfo of, object owner) => (Array?)of.GetValue(owner) ?? Array.Empty<object>();
 
-        private static Writes WritesOf(object rule)
+        private static Writes WritesOf(StyleSheet sheet, object rule)
         {
             var writes = default(Writes);
             foreach (var property in Items(s_properties!, rule))
             {
                 if (s_name!.GetValue(property) is not string name) continue;
-                writes = writes.And(new Writes(MotionNativeTransitionGuard.LonghandsNamed(name), name == "filter",
-                    name.StartsWith("--", StringComparison.Ordinal)));
+                var longhands = MotionNativeTransitionGuard.LonghandsNamed(name);
+                writes = writes.And(new Writes(longhands, name == "filter", name.StartsWith("--", StringComparison.Ordinal),
+                    Hides(sheet, property, name) ? longhands : StyleLonghandSet.Empty));
             }
             return writes;
         }
+
+        private static bool Hides(StyleSheet sheet, object property, string name)
+            => name is "display" or "visibility" && s_values?.GetValue(property) is Array handles
+                && StyleCustomProperties.Spell(sheet, handles)?.Trim() is "none" or "hidden";
 
         // Null for a selector under a pseudo-class but :root.
         private static List<Compound>? SelectorOf(object complex)

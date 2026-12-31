@@ -35,6 +35,13 @@ namespace Velvet
             s_hidden.Remove(element);
         }
 
+        // Gives element an inline display of its own, which one kept hidden has only once it is revealed.
+        internal static void Write(VisualElement element, StyleEnum<DisplayStyle> display)
+        {
+            if (s_hidden.TryGetValue(element, out var before)) before.Display = display;
+            else element.style.display = display;
+        }
+
         internal static bool IsHidden(VisualElement element) => s_hidden.TryGetValue(element, out _);
 
         // As the walk under way leaves it, which the commit has still to write.

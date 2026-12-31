@@ -800,7 +800,7 @@ namespace Velvet
             {
                 foreach (var length in next.Lengths)
                 {
-                    if (interrupted.LengthOf(length.Property, length.Unit) is { } drawn)
+                    if (!MotionShownToEnd.Keeps(length.Property) && interrupted.LengthOf(length.Property, length.Unit) is { } drawn)
                     {
                         Continue(next, length.Value, (drawn.Value, drawn.Velocity), fromDrawn && drawn.SameUnit, keepsRest);
                     }

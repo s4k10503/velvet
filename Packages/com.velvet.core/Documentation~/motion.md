@@ -251,7 +251,9 @@ is once the delay has passed or, where a `PropertyOverrides` entry names a short
 Motion, a keyword (`absolute`, `justify-end`, `overflow-hidden`, `italic`), a `z-*` and a `bg-[url]` are set as the play
 starts, ahead of the delay, and the play completes after it; one held back by a `BeforeChildren` or `AfterChildren`
 wait starts when that ends. A class of your own is set then only where its rules write
-nothing else. `invisible` and `hidden` wait with the values that animate. A class a pose shares with the Motion's own
+nothing else. `hidden` and `invisible`, and a class of your own that gives `display: none` or `visibility: hidden`, take
+the child away as the play ends, so that it animates out of sight, and a pose without them shows it as the play starts;
+an entry of `PropertyOverrides` for `display` or `visibility` times that on its own. A class a pose shares with the Motion's own
 `className` stays on the element when that pose is left, unless the next pose writes the same property.
 
 A negative `StyleTransitionConfig.DelaySec` starts the animation partway through its run. For

@@ -427,6 +427,7 @@ namespace Velvet
             // the caster's opacity. Released on completion / cancel.
             RingCoFadeCoordinator.BindRing(element, pending, 0f);
             _pendingEnters[element] = pending;
+            KeepShownInTheWait(in play, pending);
 
             // Schedules the deferred swap (and its own completion timeout) on a STABLE host (PanelHostContent.TreeOf), not the
             // entering element itself — mirrors PlayExit's identical ScheduleOnHost: a keyed reorder can
@@ -748,12 +749,15 @@ namespace Velvet
             PutTimingBack(pending);
             using (new StyleSwapBatch(element, Context))
             {
+                LetGoOfValues(element, pending);
+                KeepShownBeside(element, toClasses, pending.Spec!.Value);
                 TakeOff(element, pending.FromClasses, toClasses);
                 StyleAnimationClassUtils.AddClasses(element, toClasses, StyleLayerPriority.Animation, Context,
                     realiseInline: !variantMode);
                 pending.Hold?.EndAtSwap(host);
                 RunOnSwap(pending);
             }
+            ReassertRunning(element);
             // The CSS opacity transition is now firing — start sampling the caster's opacity each frame so its
             // ring band fades in lockstep with it.
             RingCoFadeCoordinator.StartRingCoFadeTick(pending);
@@ -941,6 +945,7 @@ namespace Velvet
             RingCoFadeCoordinator.BindRing(element, pending, RingStartOf(in play));
             _pendingExits[element] = pending;
             HoldValuesAfterThePass(element, pending);
+            KeepShownInTheWait(in play, pending);
             var started = play;
 
             // Schedule the exit's frame callbacks on a STABLE host (PanelHostContent.TreeOf), not on the exiting
@@ -1449,6 +1454,7 @@ namespace Velvet
             (pending.SwapsAtStart, pending.ShowsFromClasses, pending.Moved) = (true, true, moved);
             (pending.OnSwap, pending.WithheldClasses, pending.HeldValues) = (play.OnSwap, withheld.Classes, withheld.Values);
             HoldValuesAfterThePass(play.Element, pending);
+            KeepShownInTheWait(in play, pending);
             if (moved != null)
             {
                 pending.Hold = StyleTransitionHold.Begin(play.Element, moved.Without(driven), Context);
@@ -1785,6 +1791,39 @@ namespace Velvet
             var held = pending.HeldValues;
             pending.HeldValues = null;
             held?.Drop(this, element);
+            if (pending.KeptShown) MotionShownToEnd.LetGo(element);
+            pending.KeptShown = false;
+        }
+
+        // Keeps an element shown where the pose it waits at takes it away, as from an interrupted play that was to: a delay
+        // holds what is shown.
+        private static void KeepShownInTheWait(in VariantPlay play, PendingAnimation pending)
+        {
+            if ((play.FromShown || play.ReplacesEnter) && pending is { ShowsFromClasses: true, FromClasses: { } waited })
+            {
+                pending.KeptShown = MotionShownToEnd.Keep(play.Element, waited);
+            }
+        }
+
+        // UI Toolkit transitions no `display`, so a driver moves it under the transitions a swap to toClasses starts. An
+        // exit's is among what DriveBeside draws.
+        private void KeepShownBeside(VisualElement element, string[] toClasses, in TweenSpec spec)
+        {
+            var plan = new MotionSpringClassParser.SpringPlan();
+            MotionShownToEnd.Plan(element, toClasses, slot => DrivenByRunningPlay(element, slot), ref plan);
+            plan = MotionSpringClassParser.Keeping(plan, StyleArbitraryLonghands.Of(ArbitraryProperty.Display));
+            if (plan.IsEmpty)
+            {
+                return;
+            }
+            var timing = new DrivenTweenTiming(spec.DelaySec, spec.DurationSec, spec.Easing, spec.PropertyOverrides,
+                spec.OrchestrationSec);
+            var state = BezierTweenDriver.CreateTween(plan, timing)!;
+            (state.ElapsedSec, state.SeekedToStart) = (-(timing.StartDelaySec + spec.DelayOffsetSec), true);
+            state.LeavesTransitions = true;
+            var beside = new PendingAnimation { AnimatingElement = element, Bezier = state };
+            AddRunning(element, beside);
+            StartBezierTick(element, beside);
         }
 
         // Puts the values of a driven play back over what else was written to its slots.
@@ -2117,6 +2156,7 @@ namespace Velvet
         {
             var plan = MotionSpringClassParser.ResolveResting(fromClasses, toClasses, element.style.translate.value, slots);
             plan = StartFromHeld(element, plan, fromClasses, toClasses);
+            MotionShownToEnd.Plan(element, toClasses, slot => DrivenByRunningPlay(element, slot), ref plan);
             plan.Paint = paint;
             return plan;
         }
@@ -2451,9 +2491,10 @@ namespace Velvet
             return FiberPaintLeases.WithoutBlank(fromClasses, after.ToArray());
         }
 
-        // What of an exit UI Toolkit's transition cannot move, for the driver to: a skew angle and the scale and rotate it is
-        // composed into, an exit's own or that of an enter running on; a paint layer such an enter draws; and the translate
-        // or the scale the exit moves along one axis (axes) while the enter takes it along the other.
+        // What of an exit UI Toolkit's transition cannot move, for the driver to: the box it takes away; a skew
+        // angle and the scale and rotate it is composed into, an exit's own or that of an enter running on; a paint layer
+        // such an enter draws; and the translate or the scale the exit moves along one axis (axes) while the enter takes it
+        // along the other.
         private (StyleLonghandSet Longhands, MotionLoneAxes Axes, bool Paint) BeyondTransitions(in VariantPlay play,
             StyleTransitionHold.Moved? moved)
         {
@@ -2462,6 +2503,10 @@ namespace Velvet
             foreach (var (_, longhand) in axes.All())
             {
                 longhands = longhands.Union(StyleLonghandSet.Of(longhand));
+            }
+            if (MotionShownToEnd.TakesBoxAway(play.Element, play.ToClasses))
+            {
+                longhands = longhands.Union(StyleArbitraryLonghands.Of(ArbitraryProperty.Display));
             }
             var skews = TweenDrivesSkew(in play, play.DurationSec);
             var running = RunningOn(play.Element);
@@ -4769,6 +4814,8 @@ namespace Velvet
             public float HeldLeftMs;
             public string[]? WithheldClasses;
             public HeldPose? HeldValues;
+            // Whether the element is kept shown over a pose it waits at which takes it away.
+            public bool KeptShown;
             // SetAtOnceBehindTheWait's: what sets it on the panel's clock, or on a playback once the play's time there is
             // WaitedAtSec.
             public IVisualElementScheduledItem? WaitedItem;
