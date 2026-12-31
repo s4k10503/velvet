@@ -30,12 +30,17 @@ namespace Velvet.Tests
             s_showButton = default;
         }
 
-        [Test]
-        public void Given_APhysicalOnlyAncestorOfThePortalTarget_When_APointerDownReachesTheContent_Then_OnlyTheLogicalAncestorRunsItsBubbleHandler()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(false,
+            TestName = "Given_APhysicalOnlyAncestorOfThePortalTarget_When_APointerDownReachesTheContent_Then_OnlyTheLogicalAncestorRunsItsBubbleHandler")]
+        [TestCase(true,
+            TestName = "Given_APhysicalOnlyAncestorOfThePortalTarget_When_APointerDownReachesTheContent_Then_OnlyTheLogicalAncestorRunsItsCaptureHandler")]
+        public void Given_APhysicalOnlyAncestorOfThePortalTarget_When_APointerDownReachesTheContent_Then_OnlyTheLogicalAncestorRunsItsHandler(
+            bool capture)
         {
             // Arrange
             var content = MountHolderBesideCaller(
-                typeof(VisualElement), BindPointerDown("holder", false), typeof(VisualElement), BindPointerDown("caller", false));
+                typeof(VisualElement), BindPointerDown("holder", capture), typeof(VisualElement), BindPointerDown("caller", capture));
 
             // Act
             Dispatch(PointerDownEvent.GetPooled(), content);
@@ -44,40 +49,17 @@ namespace Velvet.Tests
             Assert.That(string.Join(",", s_log), Is.EqualTo("caller"));
         }
 
-        [Test]
-        public void Given_APhysicalOnlyAncestorOfThePortalTarget_When_APointerDownReachesTheContent_Then_OnlyTheLogicalAncestorRunsItsCaptureHandler()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(true,
+            TestName = "Given_APhysicalOnlyAncestorOfThePortalTarget_When_AWheelReachesTheContent_Then_OnlyTheLogicalAncestorRunsItsCaptureHandler")]
+        [TestCase(false,
+            TestName = "Given_APhysicalOnlyAncestorOfThePortalTarget_When_AWheelReachesTheContent_Then_OnlyTheLogicalAncestorRunsItsBubbleHandler")]
+        public void Given_APhysicalOnlyAncestorOfThePortalTarget_When_AWheelReachesTheContent_Then_OnlyTheLogicalAncestorRunsItsHandler(
+            bool capture)
         {
             // Arrange
             var content = MountHolderBesideCaller(
-                typeof(VisualElement), BindPointerDown("holder", true), typeof(VisualElement), BindPointerDown("caller", true));
-
-            // Act
-            Dispatch(PointerDownEvent.GetPooled(), content);
-
-            // Assert
-            Assert.That(string.Join(",", s_log), Is.EqualTo("caller"));
-        }
-
-        [Test]
-        public void Given_APhysicalOnlyAncestorOfThePortalTarget_When_AWheelReachesTheContent_Then_OnlyTheLogicalAncestorRunsItsCaptureHandler()
-        {
-            // Arrange
-            var content = MountHolderBesideCaller(
-                typeof(VisualElement), BindWheel("holder", true), typeof(VisualElement), BindWheel("caller", true));
-
-            // Act
-            Dispatch(WheelEvent.GetPooled(), content);
-
-            // Assert
-            Assert.That(string.Join(",", s_log), Is.EqualTo("caller"));
-        }
-
-        [Test]
-        public void Given_APhysicalOnlyAncestorOfThePortalTarget_When_AWheelReachesTheContent_Then_OnlyTheLogicalAncestorRunsItsBubbleHandler()
-        {
-            // Arrange
-            var content = MountHolderBesideCaller(
-                typeof(VisualElement), BindWheel("holder", false), typeof(VisualElement), BindWheel("caller", false));
+                typeof(VisualElement), BindWheel("holder", capture), typeof(VisualElement), BindWheel("caller", capture));
 
             // Act
             Dispatch(WheelEvent.GetPooled(), content);

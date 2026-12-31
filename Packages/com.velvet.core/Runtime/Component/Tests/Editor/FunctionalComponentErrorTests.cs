@@ -161,8 +161,13 @@ namespace Velvet.Tests
                 "The outer boundary captures the original child exception, not the inner fallback's exception");
         }
 
-        [Test]
-        public void Given_FallbackReceivesErrorInfo_When_ChildThrows_Then_ComponentStackListsThrowingFiberFirst()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("AlwaysThrowingChildRender", "The component stack lists the throwing fiber as its first line",
+            TestName = "Given_FallbackReceivesErrorInfo_When_ChildThrows_Then_ComponentStackListsThrowingFiberFirst")]
+        [TestCase("ErrorInfoCaptureEbRender", "The component stack walks up the parent chain to include the catching boundary",
+            TestName = "Given_FallbackReceivesErrorInfo_When_ChildThrows_Then_ComponentStackWalksUpToCatchingBoundary")]
+        public void Given_FallbackReceivesErrorInfo_When_ChildThrows_Then_TheComponentStackRunsFromTheThrowerToTheBoundary(
+            string component, string because)
         {
             // Arrange
             ResetErrorInfoCapture();
@@ -173,24 +178,8 @@ namespace Velvet.Tests
             Assume.That(s_errorInfoLastInfo, Is.Not.Null, "Precondition: the fallback captured an ErrorInfo");
 
             // Assert
-            Assert.That(s_errorInfoLastInfo.ComponentStack, Does.Contain("AlwaysThrowingChildRender"),
-                "The component stack lists the throwing fiber as its first line");
-        }
-
-        [Test]
-        public void Given_FallbackReceivesErrorInfo_When_ChildThrows_Then_ComponentStackWalksUpToCatchingBoundary()
-        {
-            // Arrange
-            ResetErrorInfoCapture();
-            LogAssert.Expect(LogType.Exception, new Regex("InvalidOperationException.*Child error"));
-
-            // Act
-            using var mounted = V.Mount(_root, V.Component(ErrorInfoCaptureEbRender, key: "info-eb"), CaughtErrors.Unlogged);
-            Assume.That(s_errorInfoLastInfo, Is.Not.Null, "Precondition: the fallback captured an ErrorInfo");
-
-            // Assert
-            Assert.That(s_errorInfoLastInfo.ComponentStack, Does.Contain("ErrorInfoCaptureEbRender"),
-                "The component stack walks up the parent chain to include the catching boundary");
+            Assert.That(s_errorInfoLastInfo.ComponentStack, Does.Contain(component),
+                because);
         }
 
         [Test]

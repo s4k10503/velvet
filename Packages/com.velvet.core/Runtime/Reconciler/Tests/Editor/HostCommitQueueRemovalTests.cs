@@ -47,30 +47,19 @@ namespace Velvet.Tests
             Assert.That(Names(parent), Is.EqualTo("a,c"));
         }
 
-        [Test]
-        public void Given_TheFirstChild_When_Removed_Then_ItIsTheOneThatLeaves()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(0, "b,c,d", TestName = "Given_TheFirstChild_When_Removed_Then_ItIsTheOneThatLeaves")]
+        [TestCase(3, "a,b,c", TestName = "Given_TheLastChild_When_Removed_Then_ItIsTheOneThatLeaves")]
+        public void Given_AChild_When_Removed_Then_ItIsTheOneThatLeaves(int index, string expected)
         {
             // Arrange
             var parent = ParentOf("a", "b", "c", "d");
 
             // Act
-            Host.Remove(parent, parent[0]);
+            Host.Remove(parent, parent[index]);
 
             // Assert
-            Assert.That(Names(parent), Is.EqualTo("b,c,d"));
-        }
-
-        [Test]
-        public void Given_TheLastChild_When_Removed_Then_ItIsTheOneThatLeaves()
-        {
-            // Arrange
-            var parent = ParentOf("a", "b", "c", "d");
-
-            // Act
-            Host.Remove(parent, parent[3]);
-
-            // Assert
-            Assert.That(Names(parent), Is.EqualTo("a,b,c"));
+            Assert.That(Names(parent), Is.EqualTo(expected));
         }
 
         [Test]

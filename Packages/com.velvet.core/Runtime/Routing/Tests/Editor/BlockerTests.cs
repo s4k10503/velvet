@@ -271,18 +271,20 @@ namespace Velvet.Tests
             Assert.That(result, Is.EqualTo(NavigationResult.Blocked));
         }
 
-        [Test]
-        public void Given_BlockingBlocker_When_Navigate_Then_CurrentLocationIsUnchanged()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(true, "/home", TestName = "Given_BlockingBlocker_When_Navigate_Then_CurrentLocationIsUnchanged")]
+        [TestCase(false, "/other", TestName = "Given_AllowingBlocker_When_Navigate_Then_CommitsTargetLocation")]
+        public void Given_ABlocker_When_Navigate_Then_TheLocationChangesOnlyWhereItAllows(bool blocks, string expected)
         {
             // Arrange
             var router = BuildRouter("/home", Route("home"), Route("other"));
-            router.RouteBlockerManager.Register(_ => true, new RouteBlockerState());
+            router.RouteBlockerManager.Register(_ => blocks, new RouteBlockerState());
 
             // Act
             router.NavigateSync("/other");
 
             // Assert
-            Assert.That(router.CurrentLocation.Path, Is.EqualTo("/home"));
+            Assert.That(router.CurrentLocation.Path, Is.EqualTo(expected));
         }
 
         [Test]
@@ -297,20 +299,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(result, Is.EqualTo(NavigationResult.Success));
-        }
-
-        [Test]
-        public void Given_AllowingBlocker_When_Navigate_Then_CommitsTargetLocation()
-        {
-            // Arrange
-            var router = BuildRouter("/home", Route("home"), Route("other"));
-            router.RouteBlockerManager.Register(_ => false, new RouteBlockerState());
-
-            // Act
-            router.NavigateSync("/other");
-
-            // Assert
-            Assert.That(router.CurrentLocation.Path, Is.EqualTo("/other"));
         }
 
         [Test]

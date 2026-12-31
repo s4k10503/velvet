@@ -92,13 +92,6 @@ namespace Velvet
                 }
                 FocusScopeDriver.FireDeferredAutoFocus(Ctx);
             }
-            foreach (var element in _hidden)
-            {
-                // UI Toolkit lets go of the focus of an element no longer displayed only at its next layout
-                // pass, which SuspenseHiddenFocusPanelTests pins; the commit that hides it lets go of it here.
-                var focused = element.focusController?.focusedElement as VisualElement;
-                if (SuspenseHiddenElements.IsAtOrUnderHidden(focused)) focused!.Blur();
-            }
             foreach (var (fiber, hidden) in _afterTheWalk)
             {
                 if (hidden) FiberEffects.HideLayoutEffects(fiber);
