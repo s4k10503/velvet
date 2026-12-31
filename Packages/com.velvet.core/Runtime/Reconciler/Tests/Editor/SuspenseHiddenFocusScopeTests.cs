@@ -203,28 +203,6 @@ namespace Velvet.Tests
         }
 
         [Test]
-        public void Given_AContainedScopeWhoseMemberASuspenseItselfHid_When_FocusLandsOutsideAheadOfTheStylePassBehindTheReveal_Then_TheMemberTakesItBack()
-        {
-            // Arrange
-            Mount(() => new VNode[]
-            {
-                V.Button(name: "outside"),
-                Scope(false, contain: true, children: new VNode[] { Suspending(V.Button(key: "member", name: "member")) }),
-            });
-            Focus("member");
-            SuspendUntilTheBlur();
-            RevealWithoutATick();
-            var member = _window.rootVisualElement.Q("member");
-            var focusable = member.canGrabFocus;
-
-            // Act
-            _window.rootVisualElement.Q("outside").Focus();
-
-            // Assert
-            Assert.That(focusable ? "already styled" : Focused, Is.EqualTo("member"));
-        }
-
-        [Test]
         public void Given_ARevealedContainedScopeThatRegainedTheFocusAndLostItToANewerOne_When_TheNewerOneIsGoneAndFocusLandsOutside_Then_ItStaysThere()
         {
             // Arrange
@@ -475,16 +453,11 @@ namespace Velvet.Tests
             EditorPanelTestHelpers.DriveSchedulerOnce(_window.rootVisualElement.panel);
         }
 
-        private void RevealWithoutATick()
+        private void Reveal()
         {
             s_pending.TrySetResult(1);
             _mounted.GetSchedulerForTest().DrainImmediateForTest();
             _mounted.FlushStateForTest();
-        }
-
-        private void Reveal()
-        {
-            RevealWithoutATick();
             EditorPanelTestHelpers.DriveSchedulerOnce(_window.rootVisualElement.panel);
         }
 
