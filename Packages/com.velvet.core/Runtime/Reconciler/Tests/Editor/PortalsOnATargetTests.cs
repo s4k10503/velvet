@@ -8,7 +8,8 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Specifies which Portals a target answers for as Portals leave it: the ones still on it, in the order they were
-    /// mounted, and none of another target's.
+    /// mounted, and none of another target's. A row that a Portal nested in others brings to the target
+    /// they all share is shown.
     /// </summary>
     [TestFixture]
     internal sealed class PortalsOnATargetTests
@@ -16,6 +17,7 @@ namespace Velvet.Tests
         private static VisualElement s_target = null!;
         private static VisualElement s_other = null!;
         private static StateUpdater<string> s_setPortals;
+        private static StateUpdater<int> s_setStep;
 
         [Component(Compiler = false)]
         private static VNode Host()
@@ -30,6 +32,26 @@ namespace Velvet.Tests
             }
             return V.Div(children: children.ToArray());
         }
+
+        [Component(Compiler = false)]
+        private static VNode NestsPortalsInTheirTarget()
+        {
+            var (step, setStep) = Hooks.UseState(0);
+            s_setStep = setStep;
+            return V.Div(name: "target", children: step switch
+            {
+                0 => new VNode[0],
+                1 => new[] { Portal("outer") },
+                2 => new[] { V.Label(key: "own", name: "own"), Portal("outer", Portal("inner", Portal("holder", Portal("empty")))) },
+                _ => new[]
+                {
+                    V.Label(key: "own", name: "own"),
+                    Portal("outer", Portal("inner", Portal("added", V.Label(name: "row")), Portal("holder", Portal("empty")))),
+                },
+            });
+        }
+
+        private static VNode Portal(string key, params VNode[] children) => V.Portal(s_target, key: key, children: children);
 
         [TestCase("bxc", "bc", TestName = "Given_ThreePortalsOnATarget_When_TheFirstIsRemoved_Then_TheTargetAnswersForTheOtherTwo")]
         [TestCase("axc", "ac", TestName = "Given_ThreePortalsOnATarget_When_TheOneBetweenIsRemoved_Then_TheTargetAnswersForTheOtherTwo")]
@@ -55,6 +77,30 @@ namespace Velvet.Tests
                 on += portal.Rows[0].name;
             }
             Assert.That(on, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Given_PortalsNestedInTheirTarget_When_AnUpdateAddsOneAheadOfAnotherThatHoldsAPortal_Then_ItsRowIsShown()
+        {
+            // Arrange
+            var root = new VisualElement();
+            using var mounted = V.Mount(root, V.Component(NestsPortalsInTheirTarget));
+            s_target = root.Q<VisualElement>("target");
+            ShowStep(mounted, 1);
+            ShowStep(mounted, 2);
+
+            // Act
+            ShowStep(mounted, 3);
+
+            // Assert
+            Assert.That(string.Join(" ", s_target.Query<Label>().ToList().ConvertAll(static row => row.name)), Is.EqualTo("own row"));
+        }
+
+        private static void ShowStep(MountedTree mounted, int step)
+        {
+            s_setStep.Invoke(step);
+            mounted.FlushStateForTest();
+            mounted.FlushEffectsForTest();
         }
     }
 }
