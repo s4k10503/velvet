@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using UnityEngine.UIElements;
 
@@ -887,6 +888,11 @@ namespace Velvet
         internal static void Suspend(ReconcilePass pass)
         {
             UnityEngine.Debug.Assert(ReferenceEquals(s_current, pass), "A pass that is not recording was suspended.");
+            foreach (var container in pass.PendingContainers.Keys)
+            {
+                if (container is PortalContainer || pass.LiveAtThePark.ContainsKey(container)) continue;
+                pass.LiveAtThePark.Add(container, container.hierarchy.Children().ToArray());
+            }
             pass.Recording = false;
             s_current = null;
         }
@@ -1411,6 +1417,7 @@ namespace Velvet
             pass.Shifted.Clear();
             pass.RemovalSkew = 0;
             pass.PlacedAhead.Clear();
+            pass.LiveAtThePark.Clear();
             pass.Turns.Clear();
             pass.LastObserver = null;
             pass.Anchors.Clear();
@@ -1820,7 +1827,10 @@ namespace Velvet
             try
             {
                 if (op.Kind == ReconcilePass.OpKind.RemoveChild) op.Child.RemoveFromHierarchy();
-                else if (op.Kind == ReconcilePass.OpKind.RemoveAt) op.Caller.RemoveAt(LiveIndex(pass, op));
+                else if (op.Kind == ReconcilePass.OpKind.RemoveAt)
+                {
+                    if (LiveIndex(pass, op) is >= 0 and var at) op.Caller.RemoveAt(at);
+                }
                 else if (op.ViaHierarchy) op.Container.hierarchy.Insert(index, op.Child);
                 else op.Caller.Insert(index, op.Child);
             }
@@ -2039,12 +2049,12 @@ namespace Velvet
         }
 
         // Searches for the row only in a container whose live list is not the one the index was recorded against
-        // (ReconcilePass.Shifted).
+        // (ReconcilePass.Shifted). Below zero where other code has taken the row out already.
         private static int LiveIndex(ReconcilePass pass, ReconcilePass.Op op)
         {
             if (op.Child == null || !pass.Shifted.Contains(op.Container)) return op.Index;
             var live = PlacementAnchors.IndexNear(op.Container.hierarchy, op.Index + pass.RemovalSkew, op.Child);
-            if (live < 0) return op.Index;
+            if (live < 0) return live;
             pass.RemovalSkew = live - op.Index;
             return live;
         }
@@ -2086,6 +2096,7 @@ namespace Velvet
             pass.ForgetLogs();
             try
             {
+                TakeInWhatChangedWhileParked(pass);
                 PortalRowOrder.Settle(pass);
                 Apply(pass);
             }
@@ -2094,6 +2105,39 @@ namespace Velvet
                 pass.Created.Clear();
                 pass.ReleaseAnchors();
                 s_current = null;
+            }
+        }
+
+        // Ahead of whatever reads the order the ops are to leave: PortalRowOrder, and the anchors of the inserts.
+        private static void TakeInWhatChangedWhileParked(ReconcilePass pass)
+        {
+            foreach (var (container, before) in pass.LiveAtThePark)
+            {
+                if (!pass.PendingContainers.ContainsKey(container) || container.hierarchy.Children().SequenceEqual(before)) continue;
+                pass.PlacedAhead.Add(container);
+                pass.Shifted.Add(container);
+                if (Peek(container) is { } rows) SeatRowsOfOtherCode(pass, container, rows);
+            }
+        }
+
+        // Puts each row of other code behind the live row ahead of it that the pass leaves where it is, and lets go of the
+        // rows other code took out.
+        private static void SeatRowsOfOtherCode(ReconcilePass pass, VisualElement container, ContainerRows rows)
+        {
+            NoteRowsOfOtherCode(container, rows, pass);
+            var held = new VisualElement[rows.TotalCount];
+            rows.CopyTo(held);
+            foreach (var row in held)
+            {
+                var isTakenOut = !ReferenceEquals(row.hierarchy.parent, container) && !pass.PendingParent.ContainsKey(row);
+                if (isTakenOut) LeavePortal(null, row);
+                if (isTakenOut || IsOfOtherCode(row)) rows.Remove(row);
+            }
+            var next = 0;
+            foreach (var child in container.hierarchy.Children())
+            {
+                if (IsOfOtherCode(child)) rows.Insert(next++, child, ClassifyIn(container, child));
+                else if (!pass.Placed.Contains(child) && rows.PhysicalIndexOf(child) is >= 0 and var at) next = at + 1;
             }
         }
 

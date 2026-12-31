@@ -404,7 +404,6 @@ namespace Velvet
             return rendered;
         }
 
-        // Sizes the first block for count children, so filling a model from a live list grows nothing.
         internal void CopyTo(HashSet<VisualElement> rows)
         {
             for (var b = 0; b < BlockCount; b++)
@@ -414,6 +413,7 @@ namespace Velvet
             }
         }
 
+        // Sizes the first block for count children, so filling a model from a live list grows nothing.
         internal void Reserve(int count)
         {
             if (_blocks == null) _first.Reserve(Math.Min(count, BlockMax + 1));
