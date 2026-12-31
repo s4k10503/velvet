@@ -28,7 +28,7 @@ namespace Velvet.Tests
 
         private static readonly Dictionary<string, VelvetTaskCompletionSource<int>> s_reads = new();
         private static readonly Dictionary<string, StateUpdater<string>> s_set = new();
-        private static VelvetTaskCompletionSource<int>? s_action;
+        private static readonly Queue<VelvetTaskCompletionSource<int>> s_actions = new();
         private static StateUpdater<int> s_host;
         private static TransitionStarter s_start;
         private static char s_mode;
@@ -46,7 +46,7 @@ namespace Velvet.Tests
         public void TearDown()
         {
             FiberStrictMode.Enabled = _strictMode;
-            EndTheAction();
+            while (s_actions.Count > 0) EndTheFirstAction();
         }
 
         // A key that starts with "ready", or is "none", is read at once.
@@ -116,17 +116,19 @@ namespace Velvet.Tests
         }
 
         // "a=q" sets a's key, "A=1" the mark shown behind it, "Ta=q" sets the key in a transition, "!q" settles that read,
-        // "host" renders the component of the Suspense, "act" starts an async action and "end" ends it.
+        // "host" renders the component of the Suspense, "act" starts an async action and "end" ends
+        // the first of those running.
         private static void Do(string part)
         {
             switch (part)
             {
                 case "act":
-                    s_action = new VelvetTaskCompletionSource<int>();
-                    s_start.Invoke(async () => { await s_action.Task; });
+                    var action = new VelvetTaskCompletionSource<int>();
+                    s_actions.Enqueue(action);
+                    s_start.Invoke(async () => { await action.Task; });
                     return;
                 case "end":
-                    EndTheAction();
+                    EndTheFirstAction();
                     return;
                 case "host":
                     s_host.Invoke(count => count + 1);
@@ -145,11 +147,7 @@ namespace Velvet.Tests
             else set.Invoke(assigned[1]);
         }
 
-        private static void EndTheAction()
-        {
-            s_action?.TrySetResult(1);
-            s_action = null;
-        }
+        private static void EndTheFirstAction() => s_actions.Dequeue().TrySetResult(1);
 
         private static string ShownAfterEach(char mode, string events)
         {
@@ -198,6 +196,7 @@ namespace Velvet.Tests
         }
 
         private const string WithTwoStatesEach = @"i|a=p v=heavy>Ta=none act>end|_,_/_/_>->=>heavy,ready0/_/_>=>heavy,heavy/_/_>=>=>=>=
+i|a=p v=heavy>Ta=none act>act>end>end|_,_/_/_>->=>=>=>heavy,ready0/_/_>=>heavy,heavy/_/_>=>=>=>=
 i|a=p v=heavy>TA=1 act>end|_,_/_/_>->=>=>=>heavy,heavy/p1/_>=>=>=>=
 i|a=p>Ta=none A=1 act>end|_,_/_/_>->=>_,_/_1/_>=>=>=>=>=>=
 i|a=p>TA=1 V=1 act>end|_,_/_/_>->=>=>_,_1/p1/_>=>=>=>=>=";
