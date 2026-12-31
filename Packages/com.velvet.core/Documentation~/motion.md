@@ -84,8 +84,9 @@ on any `motion.*` element). The element mounts showing `variants[initial]`, then
   between `animate` labels, the enter replayed for a child re-added mid-exit, and a `Tween` exit replacing an enter
   that has not finished start from the pose the element shows, on a driven clock too; a preset's exit-from classes
   are not applied. An exit replacing an unfinished enter holds the opacity, translate, scale, rotation, size, color,
-  filter and backdrop it changes where the enter had brought them until its stagger and delay have passed, and exits
-  from there; what it does not change runs on to where the enter was taking it, whichever transition type either has: on
+  filter and backdrop it names where the enter had brought them until its stagger and delay have passed, and exits
+  from there on its own timing, one it leaves where the enter was taking it included, which for a filter or a backdrop
+  only a `Tween` exit does; what it does not name runs on to where the enter was taking it, whichever transition type either has: on
   the enter's own timing, a paint layer and a skew among it. Where the enter was still waiting for its slot, what a
   driver runs goes on to wait that slot, and what UI Toolkit's transition runs starts from the moment of the exit. That
   holds value by value, so an exit that changes the left padding of a `p-16` leaves the other three sides to go on, one
@@ -119,7 +120,8 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   starts none until the whole of it commits.
 - A removed child leaves on a render after the one that removed it, never in that render, as Framer's
   `AnimatePresence` drops a child only on the render its exit's completion asks for. A child with nothing to
-  animate — no `V.Motion`, or a `StyleTransitionConfig.None` or zero-duration exit with no delay to wait — stays for the commit that
+  animate — no `V.Motion`, or a `StyleTransitionConfig.None` or zero-duration exit with no delay to wait,
+  or an `exit` pose whose values the child already rests at — stays for the commit that
   removed it, and its exit completes in the passive-effect flush after that render, which runs after the layout
   effects of its commit: Framer completes a child holding no motion component from `PresenceChild`'s effect, and
   a motion component's exit with nothing to animate from that exit's promise. A removal that render never
@@ -181,9 +183,11 @@ V.Div(name: "row", className: "flex flex-row gap-x-2", children: new VNode[]
   `transition:`, belong to the child's *anchor*: the child itself when it is a Motion, else the first
   Motion found through the `V.Provider`s, `V.Fragment`s and z-managed elements it wraps. A keyed
   `V.Fragment` child holds every element it places until its Motions' exits finish.
-- A classless `exit` pose is still a variant exit: the removal takes the resting pose's classes
-  off, on the timing that pose resolves; see *Transition semantics* below. An `exit` label naming no
-  pose plays the classic exit instead.
+- An `exit` pose moves the values it names. One it omits stays where the `animate` pose has it until the child is
+  unmounted, as in Framer, where `animate` stays active under `exit`: a width beside an exit's opacity, the right
+  padding of a `p-4` beside an exit's `pl-0`, a translate along x beside an exit's along y. A filter is one value. An `exit`
+  pose with no class animates nothing, so the child is unmounted at once, unless a Motion below it plays an exit of its
+  own. An `exit` label naming no pose plays the classic exit instead.
 - An `exit` on a Motion outside every `V.AnimatePresence` plays nothing, as in Framer.
 - A `mode:` naming no `AnimatePresenceMode` member is refused at construction: `V.AnimatePresence`
   throws `ArgumentOutOfRangeException`, naming the parameter.
