@@ -648,6 +648,8 @@ namespace Velvet.Tests
             Assert.That(Second.resolvedStyle.translate.x, Is.EqualTo(0f));
         }
 
+        // GREEN_ON_BASE(characterization): the base ends the skipped play whole. Have TakePoseWaitedAt keep the RestingClasses
+        // it drops and this reddens: the child goes to the skipped pose.
         [Test]
         public void Given_ADrivenLabelChangeNotSwappedYet_When_AnotherFollows_Then_ABracketValueOfTheSkippedPoseDoesNotShow(
             [Values(TransitionType.Spring, TransitionType.Bezier)] TransitionType skipped, [Values] Follower follower)
@@ -682,8 +684,6 @@ namespace Velvet.Tests
             Assert.That(translate.y > 0f ? translate.x : float.NaN, Is.EqualTo(0f));
         }
 
-        // GREEN_ON_BASE(characterization): the base gives the whole translate to the later change. Have TakePoseWaitedAt keep
-        // the RestingClasses it drops and this reddens: the child goes to the skipped pose along x.
         [Test]
         public void Given_ASkewedLabelChangeNotSwappedYet_When_OneNamingTheOtherAxisPlays_Then_TheSkippedPosesAxisStaysAtRest(
             [Values] Follower follower)
@@ -1696,6 +1696,8 @@ namespace Velvet.Tests
             => rotates ? 1f - (AuthoredTransform.Rotate(element).value.angle.ToDegrees() / 45f)
                 : 1.5f - AuthoredTransform.Scale(element).value.value.x;
 
+        // GREEN_ON_BASE(characterization): the base plays the whole of a skewing label on a driver, from the pose shown. Have
+        // PlayEnterInternal hand DriveBesideEnter the play as it came and this reddens: it starts from the skipped pose.
         [TestCase("scale-150", "scale-100", "scale-50 skew-x-6")]
         [TestCase("rotate-45", "", "skew-x-6")]
         public void Given_ALabelChangeNotSwappedYet_When_ASkewingOneFollows_Then_ItPlaysFromThePoseShown(
@@ -1720,6 +1722,8 @@ namespace Velvet.Tests
             Assert.That(Turned(Second, rotates: skipped == ""), Is.EqualTo(0.5f).Within(0.03f));
         }
 
+        // GREEN_ON_BASE(characterization): the base plays the whole of a skewing enter on a driver, which waits its slot. Drop
+        // CancelEnter's LetBesideWait and this reddens: the skew ends with the removal.
         [TestCase(300, 0.0f)]
         [TestCase(1000, 0.5f)]
         public void Given_ASkewedTweenEnterWaitingForItsSlot_When_AnExitWithoutTheSkewReplacesIt_Then_TheAngleWaitsOutTheSlot(
