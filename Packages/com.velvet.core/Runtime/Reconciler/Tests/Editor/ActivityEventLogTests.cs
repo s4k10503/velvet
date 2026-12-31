@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
@@ -474,6 +475,62 @@ namespace Velvet.Tests
 
             // Act
             Play(Hide);
+
+            // Assert
+            Assert.That(shown + ">" + target.DisplayedLabelTexts("|"), Is.EqualTo("row>"));
+        }
+
+        private static readonly Dictionary<string, MotionVariant> s_fade = new()
+        {
+            ["out"] = "opacity-0", ["in"] = "opacity-100",
+        };
+
+        private VNode Fading(StyleTransitionConfig transition, params VNode[] children)
+            => V.Motion(key: "row", variants: s_fade, initial: "out", animate: "in", exit: "out", transition: transition,
+                onEnterComplete: () => Note(() => "entered")(), children: children);
+
+        [Test]
+        public void Given_AMotionMountedHidden_When_ItIsShownAndHiddenAndShown_Then_ItEntersAtEachShow()
+        {
+            // Arrange
+            Mount(true, (hidden, _) => Activity(hidden, Fading(StyleTransitionConfig.None)));
+
+            // Act
+            Play(Show, Hide, Show);
+
+            // Assert
+            Assert.That(Log, Is.EqualTo(Steps("", "entered", "", "entered")));
+        }
+
+        [Test]
+        public void Given_APresenceChildLeaving_When_ItsActivityHides_Then_TheExitCompletesThere()
+        {
+            // Arrange
+            Mount(false, (hidden, v) => Activity(hidden, V.AnimatePresence(
+                children: new[] { v == 0 ? Fading(StyleTransition.Fade) : null },
+                onExitComplete: () => Note(() => "exited")())));
+
+            // Act
+            Play(Set("V", 1), Hide, Show);
+
+            // Assert
+            Assert.That(Log, Is.EqualTo(Steps("", "", "exited", "")));
+        }
+
+        // A decision: motion.dev 12.23 brings this child back at the show and keeps it.
+        [Test]
+        public void Given_APresenceChildRemovedWhileHidden_When_ItsActivityShows_Then_ItIsGoneWithoutAnExit()
+        {
+            // Arrange
+            var target = CreatePortalTarget();
+            Mount(false, (hidden, v) => Activity(hidden, V.Portal(target, new VNode[]
+            {
+                V.AnimatePresence(children: new[] { v == 0 ? Fading(StyleTransition.Fade, V.Label(text: "row")) : null }),
+            })));
+            var shown = target.DisplayedLabelTexts("|");
+
+            // Act
+            Play(Hide, Set("V", 1), Show);
 
             // Assert
             Assert.That(shown + ">" + target.DisplayedLabelTexts("|"), Is.EqualTo("row>"));

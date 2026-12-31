@@ -50,11 +50,10 @@ namespace Velvet.Tests
 
         protected static string Steps(params string[] steps) => string.Join("\n", steps);
 
-        // Stands for V.Activity, which does not exist yet: it hides nothing.
-        protected static VNode Activity(bool hidden, params VNode?[] children) => V.Fragment(children);
+        protected static VNode Activity(bool hidden, params VNode?[] children) => KeyedActivity(null, hidden, children);
 
-        protected static VNode KeyedActivity(string key, bool hidden, params VNode?[] children)
-            => V.Fragment(children, key: key);
+        protected static VNode KeyedActivity(string? key, bool hidden, params VNode?[] children)
+            => V.Activity(hidden ? ActivityMode.Hidden : ActivityMode.Visible, children, key);
 
         protected VisualElement CreatePortalTarget() => _renderer.CreatePortalTarget();
 
