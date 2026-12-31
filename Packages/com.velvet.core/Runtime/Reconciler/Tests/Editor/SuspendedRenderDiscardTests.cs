@@ -20,7 +20,7 @@ namespace Velvet.Tests
         // What the update itself and the wait it is put into move.
         internal static readonly string[] s_waiting =
         {
-            "HeldUpdates", "_carriedReads", "SuspendingReader", "SuspendingRead", "SuspendedInTransition", "SuspendedPass",
+            "HeldUpdates", "_carriedReads", "SuspendingReader", "SuspendingRead", "SuspendedLane", "SuspendedPass",
             "NextCaughtErrorSequence", "NextCaptureSequence", "_firstCatch", "_isDirty", "Queue",
             "LanesRequestedSinceReset", "TransitionPendingSince", "_immediateOrder", "_immediateSet", "_delayedOrder",
             "_delayedEntries", "_delayedDue", "_drainBuffer", "_walk", "_pending", "_baseQueue", "ImmediateIntake",

@@ -249,6 +249,7 @@
 [Velvet] field Velvet.FetchDirection.Backward: Velvet.FetchDirection
 [Velvet] field Velvet.FetchDirection.Forward: Velvet.FetchDirection
 [Velvet] field Velvet.FiberElementProps.Empty: Velvet.FiberElementProps
+[Velvet] field Velvet.FiberUpdatePriority.DeferredValue: Velvet.FiberUpdatePriority
 [Velvet] field Velvet.FiberUpdatePriority.Normal: Velvet.FiberUpdatePriority
 [Velvet] field Velvet.FiberUpdatePriority.Transition: Velvet.FiberUpdatePriority
 [Velvet] field Velvet.FiberUpdatePriority.Urgent: Velvet.FiberUpdatePriority

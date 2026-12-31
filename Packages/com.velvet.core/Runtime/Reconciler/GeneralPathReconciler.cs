@@ -2090,7 +2090,7 @@ namespace Velvet
             var lanes = FiberWorkLoop.HiddenLanes.Joined(primary.Waited.Lanes);
             return lanes.Joined(new HiddenLanes(
                 FiberWorkLoop.IsRenderingTransitionUpdates ? FiberWorkLoop.TransitionUpdates : 0,
-                FiberWorkLoop.RenderLane == FiberUpdatePriority.Deferred));
+                FiberWorkLoop.RenderLane == FiberUpdatePriority.DeferredValue));
         }
 
         // The Suspense a walk is expanding, and where the walk stood ahead of its children. FibersBefore is the pool's.
@@ -2166,11 +2166,11 @@ namespace Velvet
             var owed = _ctx.RetriesOwed;
             FiberWorkLoop.TakeTheReadBehindTheTransitions(boundary);
             var held = FiberPendingWork.TakeHiddenLanesBelow(boundary, LanesWith(in primary));
-            if (FiberWorkLoop.DeferredRendersAsked != primary.DeferredRendersAsked) held.Add(FiberUpdatePriority.Deferred);
+            if (FiberWorkLoop.DeferredRendersAsked != primary.DeferredRendersAsked) held.Add(FiberUpdatePriority.DeferredValue);
             stopped |= owed.Count > primary.RetriesOwed;
             owed.RemoveRange(primary.RetriesOwed, owed.Count - primary.RetriesOwed);
             if (held.Count == 0 && stopped && _ctx.SuspendedPrimaryHere == SuspendedPrimary.StopsThenRendersOn) held.Add(FiberUpdatePriority.Normal);
-            for (var lane = FiberUpdatePriority.Normal; lane <= FiberUpdatePriority.Deferred; lane++)
+            for (var lane = FiberUpdatePriority.Normal; lane <= FiberUpdatePriority.DeferredValue; lane++)
             {
                 if (!held.Contains(lane)) continue;
                 if (_ctx.DeferDrainLayoutEffects) owed.Add((boundary, lane));

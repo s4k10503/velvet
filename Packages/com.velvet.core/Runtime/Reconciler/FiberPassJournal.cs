@@ -86,8 +86,8 @@ namespace Velvet
         }
     }
 
-    // Since when a fiber's Transition and Deferred lanes have been pending, each since it was first queued.
-    internal readonly record struct PendingSince(long Transition, long Deferred)
+    // Since when a fiber's Transition and DeferredValue lanes have been pending, each since it was first queued.
+    internal readonly record struct PendingSince(long Transition, long DeferredValue)
     {
         internal static PendingSince Of(LaneState? lanes)
             => lanes == null ? default : new(lanes.TransitionPendingSince, lanes.DeferredPendingSince);
@@ -95,7 +95,7 @@ namespace Velvet
         internal void WriteTo(LaneState lanes)
         {
             if (Transition != 0) lanes.TransitionPendingSince = Transition;
-            if (Deferred != 0) lanes.DeferredPendingSince = Deferred;
+            if (DeferredValue != 0) lanes.DeferredPendingSince = DeferredValue;
         }
     }
 
@@ -250,7 +250,7 @@ namespace Velvet
             return _holding.Contains(fiber);
         }
 
-        // The Transition or Deferred lane whose work a render of the fiber that waits here took up, null where none did.
+        // The Transition or DeferredValue lane whose work a render of the fiber that waits here took up, null where none did.
         internal FiberUpdatePriority? BackgroundLaneOf(ComponentFiber fiber)
         {
             for (var i = 0; i < _hooks.Count; i++)
@@ -419,7 +419,7 @@ namespace Velvet
                 }
                 foreach (var (fiber, lanes) in _writes.Renders)
                 {
-                    var inTransition = lanes.Contains(FiberUpdatePriority.Transition) || lanes.Contains(FiberUpdatePriority.Deferred);
+                    var inTransition = lanes.Contains(FiberUpdatePriority.Transition) || lanes.Contains(FiberUpdatePriority.DeferredValue);
                     fiber.Reconciler?.Context.CarriedReads.DropUnclaimed(fiber, inTransition);
                     fiber.Reconciler?.Context.HeldUpdates.Settle(fiber, lanes);
                 }

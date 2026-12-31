@@ -46,7 +46,7 @@ namespace Velvet
             return false;
         }
 
-        // The Transition and Deferred lanes that the hidden fibers below root which have been shown hold and no render of
+        // The Transition and DeferredValue lanes that the hidden fibers below root which have been shown hold and no render of
         // them in rendered took up. An update that waits for the async actions in flight is left to them, whose end asks
         // for this render.
         internal static FiberLaneSet TakeHiddenLanesBelow(ComponentFiber root, HiddenLanes rendered)
@@ -58,7 +58,7 @@ namespace Velvet
                 if (node.IsOffscreen && node.HasCommitted)
                 {
                     var queued = node.LaneQueue;
-                    if (queued.Contains(FiberUpdatePriority.Deferred) && !rendered.DeferredWork) held.Add(FiberUpdatePriority.Deferred);
+                    if (queued.Contains(FiberUpdatePriority.DeferredValue) && !rendered.DeferredWork) held.Add(FiberUpdatePriority.DeferredValue);
                     if (queued.Contains(FiberUpdatePriority.Transition)
                         && (rendered.Transitions == 0 || node.QueuedTransitions().Last > rendered.Transitions))
                     {

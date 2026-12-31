@@ -210,7 +210,7 @@ namespace Velvet
         // has to be recorded as the render runs rather than derived from a before-image of the queue, because
         // a request that coalesces onto an already-pending lane leaves no trace in the mask — see
         // FiberLaneSet.RetainAll. A body scheduling during its own render is the reachable case
-        // (UseDeferredValue re-queues its Deferred lane on every render that is not the deferred commit),
+        // (UseDeferredValue re-queues its DeferredValue lane on every render that is not the deferred commit),
         // and losing it left a deferred value fed from a prop never committing at all.
         private static void SettleSubsumedFiber(ComponentFiber fiber)
         {

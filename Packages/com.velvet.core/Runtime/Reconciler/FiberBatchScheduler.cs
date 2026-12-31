@@ -800,7 +800,7 @@ namespace Velvet
             }
             var kept = 0;
             // React renders its transitions ahead of the deferred values, in a render and a commit of their own.
-            var lane = HasATransitionToRender ? FiberUpdatePriority.Transition : FiberUpdatePriority.Deferred;
+            var lane = HasATransitionToRender ? FiberUpdatePriority.Transition : FiberUpdatePriority.DeferredValue;
             var putOff = false;
             for (var i = 0; i < _delayedOrder.Count; i++)
             {
@@ -987,13 +987,14 @@ namespace Velvet
         }
 
         private static bool HoldsOnlyADeferredValue(ComponentFiber fiber)
-            => fiber.LaneQueue is { Count: > 0, Min: FiberUpdatePriority.Deferred };
+            => fiber.LaneQueue is { Count: > 0, Min: FiberUpdatePriority.DeferredValue };
 
         private static bool WaitsForTheOtherLane(ComponentFiber fiber, FiberUpdatePriority? delayedLane) => delayedLane switch
         {
             FiberUpdatePriority.Transition => HoldsOnlyADeferredValue(fiber),
-            FiberUpdatePriority.Deferred => HoldsOnlyDelayedTierLanes(fiber) && FiberWorkLoop.HasATransitionToRender(fiber),
-            _ => false,
+            FiberUpdatePriority.DeferredValue => HoldsOnlyDelayedTierLanes(fiber) && FiberWorkLoop.HasATransitionToRender(fiber),
+            null or FiberUpdatePriority.Urgent or FiberUpdatePriority.Normal => false,
+            _ => throw new ArgumentOutOfRangeException(nameof(delayedLane), delayedLane, null),
         };
 
         // React renders the updates one render takes in a single walk down the root's tree, so an ancestor renders

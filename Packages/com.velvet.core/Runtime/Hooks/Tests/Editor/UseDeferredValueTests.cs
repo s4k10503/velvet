@@ -408,7 +408,8 @@ namespace Velvet.Tests
             s_slicedFiber = null;
         }
 
-        [Component]
+        // A cached child the transition brings no new props keeps its deferred value for a render of its own.
+        [Component(Compiler = false)]
         private static VNode SlicedParentRender()
         {
             s_slicedFiber = FiberAmbientStack.Current;

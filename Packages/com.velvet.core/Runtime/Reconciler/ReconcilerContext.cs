@@ -1726,7 +1726,7 @@ namespace Velvet
         // deferred render took up while it was hidden, but in no update's.
         internal bool RendersDeferredWork
             => SuspendedPrimary != SuspendedPrimary.StopsThenRendersOn
-                && (FiberWorkLoop.RenderLane == FiberUpdatePriority.Deferred || FiberWorkLoop.HiddenLanes.DeferredWork);
+                && (FiberWorkLoop.RenderLane == FiberUpdatePriority.DeferredValue || FiberWorkLoop.HiddenLanes.DeferredWork);
 
         // Retains is whether the Suspense keeps the primary it had committed when that primary suspends again; givesUp
         // whether it can take the whole of an attempt back, which holding a suspend relies on; boundary is the fiber

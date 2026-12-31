@@ -291,7 +291,7 @@ namespace Velvet
         private static bool JoinsTheHiddenLanes(ComponentFiber fiber)
         {
             var hidden = FiberWorkLoop.HiddenLanes;
-            if (hidden.DeferredWork && fiber.LaneQueue.Contains(FiberUpdatePriority.Deferred)) return true;
+            if (hidden.DeferredWork && fiber.LaneQueue.Contains(FiberUpdatePriority.DeferredValue)) return true;
             return hidden.Transitions > 0 && fiber.LaneQueue.Contains(FiberUpdatePriority.Transition)
                 && fiber.QueuedTransitions().First <= hidden.Transitions;
         }

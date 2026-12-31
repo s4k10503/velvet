@@ -3828,7 +3828,7 @@ namespace Velvet
 
         /// <summary>
         /// Defers commits of <paramref name="value"/> changes
-        /// through the Deferred lane and returns the previous value during urgent re-renders.
+        /// through the DeferredValue lane and returns the previous value during urgent re-renders.
         /// Use this to deprioritize heavy re-render inputs such as search queries.
         /// </summary>
         /// <remarks>
@@ -3840,8 +3840,8 @@ namespace Velvet
         /// <returns>
         /// First render: returns <paramref name="value"/> as-is.
         /// A later render that takes up neither lane and carries a changed value: returns the
-        /// previously committed value and queues the new value as pending on the Deferred lane.
-        /// A render of the Transition or the Deferred lane: commits <paramref name="value"/> and returns it, whether or
+        /// previously committed value and queues the new value as pending on the DeferredValue lane.
+        /// A render of the Transition or the DeferredValue lane: commits <paramref name="value"/> and returns it, whether or
         /// not it is the value last queued.
         /// A render of a component a <c>V.Suspense</c> hides: as the first render.
         /// </returns>
@@ -3851,7 +3851,7 @@ namespace Velvet
         /// <summary>
         /// Overload taking an <paramref name="initialValue"/>. On the initial render the
         /// hook returns <paramref name="initialValue"/> instead of <paramref name="value"/> and immediately
-        /// schedules a Deferred-lane re-render that defers toward <paramref name="value"/>. Later
+        /// schedules a DeferredValue-lane re-render that defers toward <paramref name="value"/>. Later
         /// renders behave exactly like <see cref="UseDeferredValue{T}(T)"/>.
         /// </summary>
         /// <typeparam name="T">Type of the value being deferred.</typeparam>
@@ -3910,7 +3910,7 @@ namespace Velvet
                 return typed.Current;
             }
 
-            // Value change detected: store the new value as pending and queue a Deferred lane render.
+            // Value change detected: store the new value as pending and queue a DeferredValue lane render.
             typed.Pending = value;
             typed.HasPending = true;
             RequestDeferredRender(fiber);
@@ -3934,7 +3934,7 @@ namespace Velvet
         private static void RequestDeferredRender(ComponentFiber fiber)
         {
             FiberWorkLoop.DeferredRendersAsked++;
-            var pending = fiber.LaneQueue.Contains(FiberUpdatePriority.Deferred);
+            var pending = fiber.LaneQueue.Contains(FiberUpdatePriority.DeferredValue);
             var dirty = fiber.IsDirty;
             FiberWorkLoop.RequestDeferredRender(fiber);
             if (!pending) WithdrawIfGivenUp(fiber, dirty);
@@ -3944,7 +3944,7 @@ namespace Velvet
             => fiber.Reconciler!.Context.Pass.Journal.RecordBodyWrite(kept: null, givenUp: () =>
             {
                 if (fiber.Lanes == null) return;
-                fiber.Lanes.Queue.Remove(FiberUpdatePriority.Deferred);
+                fiber.Lanes.Queue.Remove(FiberUpdatePriority.DeferredValue);
                 if (fiber.LaneQueue.Count == 0) fiber.IsDirty = dirty;
             });
 

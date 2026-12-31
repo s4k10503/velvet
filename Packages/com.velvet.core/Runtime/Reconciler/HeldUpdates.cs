@@ -28,9 +28,10 @@ namespace Velvet
 
         private Waiting Of(FiberUpdatePriority lane) => lane switch
         {
-            FiberUpdatePriority.Deferred => _deferred,
+            FiberUpdatePriority.DeferredValue => _deferred,
             FiberUpdatePriority.Transition => _transition,
-            _ => _urgent,
+            FiberUpdatePriority.Urgent or FiberUpdatePriority.Normal => _urgent,
+            _ => throw new System.ArgumentOutOfRangeException(nameof(lane), lane, null),
         };
 
         // Whether the updates of one lane wait with the other's.
@@ -118,7 +119,7 @@ namespace Velvet
         internal void Settle(ComponentFiber fiber, FiberLaneSet rendered)
         {
             var transition = rendered.Contains(FiberUpdatePriority.Transition);
-            var deferred = rendered.Contains(FiberUpdatePriority.Deferred);
+            var deferred = rendered.Contains(FiberUpdatePriority.DeferredValue);
             Settle(_urgent, fiber, !transition && !deferred);
             Settle(_transition, fiber, transition);
             // A transition's render took the value itself.

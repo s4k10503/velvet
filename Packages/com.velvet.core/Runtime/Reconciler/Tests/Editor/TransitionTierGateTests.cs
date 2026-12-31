@@ -117,7 +117,9 @@ namespace Velvet.Tests
             QueueParentAndChild();
             s_renderLog.Clear();
 
-            // Act — the delayed drain commits the immediate tier's queue before its own
+            // Act — the first delayed drain commits the immediate tier's queue before its own, and leaves the deferred
+            // value to the next
+            mounted.GetSchedulerForTest().DrainDelayedForTest();
             mounted.GetSchedulerForTest().DrainDelayedForTest();
 
             // Assert

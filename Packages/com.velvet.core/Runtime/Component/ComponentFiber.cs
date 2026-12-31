@@ -28,7 +28,7 @@ namespace Velvet
 
     /// <summary>
     /// Bitmask over the four <see cref="FiberUpdatePriority"/> values, used as the per-fiber pending-lane
-    /// set. The priority space is fixed at exactly 4 members (Urgent=0 .. Deferred=3), and this type sits
+    /// set. The priority space is fixed at exactly 4 members (Urgent=0 .. DeferredValue=3), and this type sits
     /// on the scheduler's hottest path (<see cref="FiberWorkLoop.ScheduleRerender"/> /
     /// <see cref="FiberWorkLoop.FlushState"/> run on every hook-driven update), so membership is tracked with
     /// a single byte rather than a general-purpose ordered-set container: no per-enrollment node allocation,

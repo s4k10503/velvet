@@ -21,7 +21,7 @@ namespace Velvet
         // interrupted), initial mount, and nested host reconciles.
         internal const double FrameBudgetMs = 0;
 
-        // Frame budget (milliseconds) for time-sliced reconciliation on the Transition and Deferred lanes. Only
+        // Frame budget (milliseconds) for time-sliced reconciliation on the Transition and DeferredValue lanes. Only
         // the fast path (a flat list of host leaves in ReconcileIndexed / ReconcileKeyed) honors a
         // non-zero budget and can pause/resume; a tree containing components / Providers / Fragments / Suspense
         // / Memo takes the general path, which is a single synchronous live-context walk (yielding mid-walk
@@ -39,27 +39,28 @@ namespace Velvet
             var since = lane switch
             {
                 FiberUpdatePriority.Transition => fiber.Lanes?.TransitionPendingSince ?? 0,
-                FiberUpdatePriority.Deferred => fiber.Lanes?.DeferredPendingSince ?? 0,
-                _ => 0,
+                FiberUpdatePriority.DeferredValue => fiber.Lanes?.DeferredPendingSince ?? 0,
+                FiberUpdatePriority.Urgent or FiberUpdatePriority.Normal => 0,
+                _ => throw new System.ArgumentOutOfRangeException(nameof(lane), lane, null),
             };
             return since != 0
                 && System.Diagnostics.Stopwatch.GetTimestamp() - since
                     >= System.Diagnostics.Stopwatch.Frequency / 1000 * TransitionExpirationMs;
         }
 
-        // The highest-priority pending lane on the fiber (lowest enum value wins); Deferred when the
+        // The highest-priority pending lane on the fiber (lowest enum value wins); DeferredValue when the
         // lane queue is empty. Shared by ScheduleRerender's escalation check.
         internal static FiberUpdatePriority GetHighestPendingPriority(ComponentFiber fiber)
         {
             if (fiber.LaneQueue.Count == 0)
             {
-                return FiberUpdatePriority.Deferred;
+                return FiberUpdatePriority.DeferredValue;
             }
             return fiber.LaneQueue.Min;
         }
 
         // Whether priority flushes on the next-frame (immediate) tier rather than the
-        // delayed tier. Urgent and Normal flush on the immediate tier; Transition and Deferred on the delayed tier,
+        // delayed tier. Urgent and Normal flush on the immediate tier; Transition and DeferredValue on the delayed tier,
         // behind them. Single source of truth for tier membership, shared by the
         // already-dirty escalation in ScheduleRerender and the routing in ScheduleFlush.
         internal static bool SchedulesOnImmediateTier(FiberUpdatePriority priority)
@@ -75,14 +76,14 @@ namespace Velvet
         internal static FiberLaneSet RenderedBy(FiberUpdatePriority renderLane)
         {
             var rendered = default(FiberLaneSet);
-            for (var lane = FiberUpdatePriority.Urgent; lane <= FiberUpdatePriority.Deferred; lane++)
+            for (var lane = FiberUpdatePriority.Urgent; lane <= FiberUpdatePriority.DeferredValue; lane++)
             {
                 if (Renders(renderLane, lane)) rendered.Add(lane);
             }
             return rendered;
         }
 
-        // Frame budget for a flush of priority. Transition and Deferred slice against timeSlicedBudgetMs so a
+        // Frame budget for a flush of priority. Transition and DeferredValue slice against timeSlicedBudgetMs so a
         // large flat-list diff can pause/resume across frames; Urgent and Normal run synchronously
         // (user-input-driven updates are never interrupted). Only the reconciler fast path acts on
         // a non-zero budget — see TimeSlicedBudgetMs.

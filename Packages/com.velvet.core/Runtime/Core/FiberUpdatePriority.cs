@@ -2,7 +2,7 @@ namespace Velvet
 {
     /// <summary>
     /// Lane priority for a scheduled re-render. The lane is chosen from the scheduling context, not passed
-    /// as an argument. A <c>UseDeferredValue</c> derivation asks for the Deferred lane directly, and a
+    /// as an argument. A <c>UseDeferredValue</c> derivation asks for the DeferredValue lane directly, and a
     /// <c>StartTransition</c> call asks for the Urgent lane directly for the render that shows its
     /// <c>isPending</c>. A hook-driven state update is classified from its context, tested in this order:
     /// the Transition lane while a <c>StartTransition</c> callback is running and has not yet suspended, short of
@@ -42,6 +42,6 @@ namespace Velvet
         /// apart from the updates of transitions and behind those that can render. Scheduled, time-sliced and
         /// expired as <see cref="Transition"/> is.
         /// </summary>
-        Deferred = 3,
+        DeferredValue = 3,
     }
 }
