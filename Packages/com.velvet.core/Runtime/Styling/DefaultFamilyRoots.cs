@@ -21,7 +21,7 @@ namespace Velvet
     // (Overwritten); the value written here is taken back only while it is still the one written here.
     //
     // What decides all of this is read again at each hold, each release and each change to the registry, and, while a
-    // default family resolves, at each update of the element's panel after the stamp of its chain moves.
+    // default family resolves, at each run of the element's poll (PanelTicker) that finds the stamp of its chain moved.
     internal static class DefaultFamilyRoots
     {
         private sealed class Root
@@ -59,7 +59,13 @@ namespace Velvet
                 };
             }
 
-            public void StartPoll(IPanel panel) => Poll = PanelTicker.Start(panel, Tick, 0, onChange: true);
+            // Stopped first, since an element held while its ancestor is attaching is on the panel already, and is still
+            // to be told of it.
+            public void StartPoll(IPanel panel)
+            {
+                StopPoll();
+                Poll = PanelTicker.Start(panel, Tick, 0, onChange: true);
+            }
 
             public void StopPoll() => Poll?.Stop();
         }
@@ -131,18 +137,23 @@ namespace Velvet
             }
         }
 
-        // Every element a tree renders into is held here, so a panel with none held has no mount left for
-        // BorderPreflight to watch stylesheets for.
-        internal static void StopSheetWatchWithoutRoots(IPanel? panel)
-        {
-            if (panel == null) return;
+        private static readonly HashSet<IPanel?> s_panelsHeldOn = new();
 
+        // Every element a tree renders into is held here, so a panel with none held has nothing left for BorderPreflight
+        // to watch stylesheets for. Every watched panel is asked about rather than the disposed tree's, which its target
+        // may have left before the disposal and which is not the only one its portals reach.
+        internal static void StopSheetWatchesWithoutRoots()
+        {
             foreach (var root in s_held)
             {
-                if (!root.Released && root.Element.TryGetTarget(out var element) && element.panel == panel) return;
+                if (!root.Released && root.Element.TryGetTarget(out var element))
+                {
+                    s_panelsHeldOn.Add(element.panel);
+                }
             }
-
-            BorderPreflight.StopWatchingSheets(panel);
+            BorderPreflight.StopWatchingSheetsExceptOn(s_panelsHeldOn);
+            // Emptied so that no panel is kept alive from here.
+            s_panelsHeldOn.Clear();
         }
 
         private static FontAsset? DefaultAsset()
@@ -213,8 +224,8 @@ namespace Velvet
                 return;
             }
 
-            // MUTANT_SURVIVES(equivalent, line removed): with no stamp kept, each update decides again and writes what
-            // the last decision wrote; keeping it is what lets an update that moved nothing allocate nothing.
+            // MUTANT_SURVIVES(equivalent, line removed): with no stamp kept, each run decides again and writes what
+            // the last decision wrote; keeping it is what lets a run that finds nothing moved allocate nothing.
             root.Stamp = ChainStamp(element);
             Follow(element, root);
         }
@@ -303,7 +314,7 @@ namespace Velvet
         }
 
         // What the decision reads off the chain from element up: each element, its name, classes, stylesheets and
-        // matched rules, which a pseudo-state moves, and its inline font. Read on every update of the panel, so nothing
+        // matched rules, which a pseudo-state moves, and its inline font. Read at every run of the poll, so nothing
         // here allocates once each element of the chain and each of its stylesheets has been read before, where
         // StyleCascade.RulesHash reads through its compiled accessor.
         private static int ChainStamp(VisualElement element)

@@ -74,8 +74,8 @@ namespace Velvet
             }
         }
 
-        // Runs run on panel's scheduler at most once in everyMs, from its next pass on, until the poll is stopped. With
-        // onChange, only while the panel changes, and every RecheckMs besides.
+        // Runs run on panel's scheduler at most once in everyMs until the poll is stopped. With onChange,
+        // only while the panel changes, and every RecheckMs besides.
         internal static Poll Start(IPanel panel, Action run, long everyMs, bool onChange)
         {
             var ticker = s_tickers.GetValue(panel, static key => new PanelTicker(key));

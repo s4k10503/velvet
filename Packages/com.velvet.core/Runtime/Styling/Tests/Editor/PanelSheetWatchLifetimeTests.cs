@@ -8,7 +8,7 @@ namespace Velvet.Tests
 {
     /// <summary>
     /// Specifies how long a panel's stylesheet watch, which BorderPreflight keeps, watches the ancestors of what a
-    /// mount rendered, until the last mount on the panel is disposed, and that it rests while the panel is still.
+    /// mount rendered, until a disposal leaves nothing Velvet renders into on the panel, and that it rests while the panel is still.
     /// </summary>
     [TestFixture]
     internal sealed class PanelSheetWatchLifetimeTests
@@ -35,11 +35,11 @@ namespace Velvet.Tests
         }
 
         // Null before the panel has had a watch.
-        private object Watch()
+        private static object Watch(IPanel panel)
         {
             var table = typeof(BorderPreflight).GetField("s_sheetWatches", BindingFlags.NonPublic | BindingFlags.Static)
                 .GetValue(null);
-            var args = new object[] { _host.Panel, null };
+            var args = new object[] { panel, null };
             table.GetType().GetMethod("TryGetValue").Invoke(table, args);
             return args[1];
         }
@@ -60,20 +60,20 @@ namespace Velvet.Tests
                 .GetValue(poll);
 
         // -1 before the panel has had a watch.
-        private int AncestorsWatched() => Watch() is { } watch ? Read<ICollection>(watch, "Ancestors").Count : -1;
+        private static int AncestorsWatched(IPanel panel) => Watch(panel) is { } watch ? Read<ICollection>(watch, "Ancestors").Count : -1;
 
         [Test]
         public void Given_OneMountOnAPanel_When_ItIsDisposed_Then_NoAncestorIsWatched()
         {
             // Arrange
             var mounted = MountOnAnElementOfItsOwn();
-            var before = AncestorsWatched();
+            var before = AncestorsWatched(_host.Panel);
 
             // Act
             mounted.Dispose();
 
             // Assert
-            Assert.That(before > 0 ? AncestorsWatched() : (int?)null, Is.EqualTo(-1));
+            Assert.That(before > 0 ? AncestorsWatched(_host.Panel) : (int?)null, Is.EqualTo(-1));
         }
 
         [Test]
@@ -81,7 +81,7 @@ namespace Velvet.Tests
         {
             // Arrange
             var mounted = MountOnAnElementOfItsOwn();
-            var poll = Read<PanelTicker.Poll>(Watch(), "Poll");
+            var poll = Read<PanelTicker.Poll>(Watch(_host.Panel), "Poll");
 
             // Act
             mounted.Dispose();
@@ -95,7 +95,7 @@ namespace Velvet.Tests
         {
             // Arrange
             using var mounted = MountOnAnElementOfItsOwn();
-            var poll = Read<PanelTicker.Poll>(Watch(), "Poll");
+            var poll = Read<PanelTicker.Poll>(Watch(_host.Panel), "Poll");
             TickFiveTimes();
             var ranAt = RanAt(poll);
 
@@ -104,6 +104,55 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(RanAt(poll), Is.EqualTo(ranAt ?? -1));
+        }
+
+        [Test]
+        public void Given_AMountWhoseTargetLeftThePanel_When_ItIsDisposed_Then_NoAncestorIsWatchedThere()
+        {
+            // Arrange
+            var mounted = MountOnAnElementOfItsOwn();
+            var before = AncestorsWatched(_host.Panel);
+            _host.Root.Clear();
+
+            // Act
+            mounted.Dispose();
+
+            // Assert
+            Assert.That(before > 0 ? AncestorsWatched(_host.Panel) : (int?)null, Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void Given_AMountWithAPortalIntoAnotherPanel_When_ItIsDisposed_Then_NoAncestorIsWatchedThere()
+        {
+            // Arrange
+            using var other = new HeadlessEditorPanelHost();
+            var target = new VisualElement();
+            other.Root.Add(target);
+            var mounted = V.Mount(_host.Root,
+                V.Portal(target, new VNode[] { V.Div("flex", V.Label(className: "p-2", text: "row")) }));
+            var before = AncestorsWatched(other.Panel);
+
+            // Act
+            mounted.Dispose();
+
+            // Assert
+            Assert.That(before > 0 ? AncestorsWatched(other.Panel) : (int?)null, Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void Given_TwoMountsOnAPanel_When_BothAreDisposed_Then_NoAncestorIsWatched()
+        {
+            // Arrange
+            var first = MountOnAnElementOfItsOwn();
+            var second = MountOnAnElementOfItsOwn();
+            var before = AncestorsWatched(_host.Panel);
+
+            // Act
+            first.Dispose();
+            second.Dispose();
+
+            // Assert
+            Assert.That(before > 0 ? AncestorsWatched(_host.Panel) : (int?)null, Is.EqualTo(-1));
         }
 
         // GREEN_ON_BASE(characterization): the base watches the ancestors on past every mount's disposal.
@@ -118,7 +167,7 @@ namespace Velvet.Tests
             first.Dispose();
 
             // Assert
-            Assert.That(AncestorsWatched(), Is.GreaterThan(0));
+            Assert.That(AncestorsWatched(_host.Panel), Is.GreaterThan(0));
         }
     }
 }

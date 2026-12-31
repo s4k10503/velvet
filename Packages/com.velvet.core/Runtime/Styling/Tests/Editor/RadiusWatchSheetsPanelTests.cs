@@ -218,6 +218,62 @@ namespace Velvet.Tests
             Assert.That(watch != null && inner.styleSheets.Contains(watch), Is.True);
         }
 
+        // GREEN_ON_BASE(characterization): the base watches the target on past the first mount's disposal.
+        [Test]
+        public void Given_ATargetMountedOnAgainAfterADisposal_When_ItTakesASheetAndThePanelsWatchTicks_Then_ItHoldsTheWatchSheet()
+        {
+            // Arrange
+            var target = TargetInTheWindow();
+            MountBordered(target).Dispose();
+            _mounted = MountBordered(target);
+
+            // Act
+            var source = Load(OwnSheet);
+            target.styleSheets.Add(source);
+            TickSheetWatch(target.panel);
+
+            // Assert
+            var watch = RadiusWatchSheets.DerivedOf(source);
+            Assert.That(watch != null && target.styleSheets.Contains(watch), Is.True);
+        }
+
+        [Test]
+        public void Given_ATargetMountedOnAgainAfterTheWatchDroppedIt_When_ItTakesASheetAndThePanelsWatchTicks_Then_ItHoldsTheWatchSheet()
+        {
+            // Arrange
+            var target = TargetInTheWindow();
+            var first = MountBordered(target);
+            target.RemoveFromHierarchy();
+            TickSheetWatch(_window.rootVisualElement.panel);
+            first.Dispose();
+            _window.rootVisualElement.Add(target);
+            _mounted = MountBordered(target);
+
+            // Act
+            var source = Load(OwnSheet);
+            target.styleSheets.Add(source);
+            TickSheetWatch(target.panel);
+
+            // Assert
+            var watch = RadiusWatchSheets.DerivedOf(source);
+            Assert.That(watch != null && target.styleSheets.Contains(watch), Is.True);
+        }
+
+        private VisualElement TargetInTheWindow()
+        {
+            var target = new VisualElement();
+            _window.rootVisualElement.Add(target);
+            return target;
+        }
+
+        // A border width of its own keeps the element out of BorderPreflight, which would have the target watched too.
+        private static MountedTree MountBordered(VisualElement target)
+        {
+            var mounted = V.Mount(target, V.Div(className: "border-2 w-[100px] h-[40px]"));
+            ForcePanelUpdate(target.panel);
+            return mounted;
+        }
+
         [Test]
         public void Given_AnAttachedSourceEditedInPlace_When_ThePanelsWatchTicks_Then_ItsNewWatchSheetReplacesTheOld()
         {
