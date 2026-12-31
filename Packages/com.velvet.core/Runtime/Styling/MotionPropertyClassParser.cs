@@ -152,7 +152,8 @@ namespace Velvet
                 SpringAxis.Opacity => "opacity-[" + magnitude + "]",
                 SpringAxis.Scale => "scale-[" + magnitude + "]",
                 SpringAxis.Rotate => "rotate-[" + magnitude + "deg]",
-                _ => null,
+                SpringAxis.TranslateX or SpringAxis.TranslateY => null,
+                _ => throw new System.ArgumentOutOfRangeException(nameof(axis), axis, null),
             };
         }
 
