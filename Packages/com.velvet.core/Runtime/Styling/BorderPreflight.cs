@@ -531,8 +531,8 @@ namespace Velvet
                     }
                     StopWatchingSheets(panel);
                 }
-                // MUTANT_SURVIVES(equivalent, line removed): an entry kept names a panel with no watch, which the next
-                // disposal passes over.
+                // MUTANT_SURVIVES(equivalent, line removed): an entry kept has the next disposal ask about its panel once
+                // more, and the answer is the same for each entry a panel has.
                 s_watchedPanels.RemoveAt(i);
             }
         }
