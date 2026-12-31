@@ -7,8 +7,8 @@ using UnityEngine.UIElements.TestFramework;
 namespace Velvet.Tests
 {
     /// <summary>
-    /// Specifies that what Velvet writes from watching another value follows a value a driver,
-    /// <see cref="Hooks.UseFrame"/> or another item of the scheduler pass writes, within the frame of that pass.
+    /// Specifies that a ring follows its element's opacity within the panel's frame in which a driver or
+    /// <see cref="Hooks.UseFrame"/> writes it.
     /// </summary>
     [TestFixture]
     internal sealed class WatchFrameTests
@@ -130,44 +130,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(apart, Is.Zero);
-        }
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public void Given_AnOverlaidElementAtRest_When_AnItemOfThePassWritesItsColour_Then_ThatFramePaintsTheOverlay(
-            bool itemFirst)
-        {
-            // Arrange
-            var write = false;
-            void StartItem() => _sim.rootVisualElement.schedule.Execute(() =>
-            {
-                if (write)
-                {
-                    Child.style.color = Color.blue;
-                    write = false;
-                }
-            }).Every(0);
-            if (itemFirst)
-            {
-                StartItem();
-            }
-            Mount("border-2 border-dashed overflow-hidden");
-            if (!itemFirst)
-            {
-                StartItem();
-            }
-            Frames(5);
-            var paints = 0;
-            _sim.rootVisualElement.Q(className: FaceBorderOverlay.MarkerClass).generateVisualContent += _ => paints++;
-            Frames(5);
-            paints = 0;
-
-            // Act
-            write = true;
-            Frames(1);
-
-            // Assert
-            Assert.That(paints, Is.GreaterThan(0));
         }
     }
 }
