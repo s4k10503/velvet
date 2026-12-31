@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Velvet.TestUtilities;
 
@@ -153,6 +155,9 @@ namespace Velvet.Tests
         [Test]
         public void Given_ABoundaryThatShowsItsFallbackAheadOfAFragmentTurnedRound_When_TheTurnsInTheFragmentRun_Then_EachFindsTheRowsAheadOfItPlaced()
         {
+            // Arrange
+            LogAssert.Expect(LogType.Exception, "InvalidOperationException: thrown");
+
             // Act
             var log = LogOfTheUpdate(updated => new VNode[]
             {

@@ -819,7 +819,7 @@ namespace Velvet.Tests
             parent.Add(new VisualElement());
 
             // Act
-            LogicalChildSlots.ToLogical(parent, 0);
+            ChildListWrites.ToLogical(parent, 0);
 
             // Assert
             Assert.That(RowModelAccess.Peek(parent), Is.Null);

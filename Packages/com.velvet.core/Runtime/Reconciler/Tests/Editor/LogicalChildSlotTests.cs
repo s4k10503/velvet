@@ -95,7 +95,7 @@ namespace Velvet.Tests
             var container = ContainerOfRows(Rendered("a"), Invisible(), Rendered("b"));
 
             // Assert — one rendered child precedes it, so it sits in front of slot 1.
-            Assert.That(LogicalChildSlots.ToLogical(container, 1), Is.EqualTo(1));
+            Assert.That(ChildListWrites.ToLogical(container, 1), Is.EqualTo(1));
         }
 
         [Test]
