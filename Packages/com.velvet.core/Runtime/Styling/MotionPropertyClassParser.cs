@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using UnityEngine.UIElements;
 
 namespace Velvet
@@ -138,7 +137,7 @@ namespace Velvet
             if (StyleArbitraryValueResolver.TryReadStylesheetClass(core, out _, out var form)) return form;
             if (TryParse(core, out var style)) return IsColor(style.Property) ? core + "/100" : Bracketed(core, style);
             if (!MotionSpringClassParser.TryParseAxisValue(core, out var axis, out var value)) return null;
-            var magnitude = value.ToString("R", CultureInfo.InvariantCulture);
+            var magnitude = Number(value);
             return axis switch
             {
                 SpringAxis.Opacity => "opacity-[" + magnitude + "]",
@@ -148,11 +147,13 @@ namespace Velvet
             };
         }
 
+        private static string Number(float value) => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+
         private static string Bracketed(string core, ArbitraryStyle style)
         {
             var family = s_bareForms.TryGetValue(core, out var bare) ? bare : core.Substring(0, core.LastIndexOf('-') + 1);
             var unit = style.Unit == LengthUnit.Percent ? "%" : "px";
-            var spelled = family + "[" + style.Value.ToString("R", CultureInfo.InvariantCulture) + unit + "]";
+            var spelled = family + "[" + Number(style.Value) + unit + "]";
             return TryParse(spelled, out var read) && read.Property == style.Property ? spelled : null;
         }
 
