@@ -172,27 +172,18 @@ namespace Velvet.Tests
             Assert.That(x, Is.EqualTo(expected).Within(1e-3f));
         }
 
-        [Test]
-        public void Given_AnXTweenEasingInOutBack_When_AQuarterOfItsSecondPasses_Then_XIsWhereFramersBackInOutPutsItOnItsFirstHalf()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(0.25f, TestName = "Given_AnXTweenEasingInOutBack_When_AQuarterOfItsSecondPasses_Then_XIsWhereFramersBackInOutPutsItOnItsFirstHalf")]
+        [TestCase(0.75f,
+            TestName = "Given_AnXTweenEasingInOutBack_When_ThreeQuartersOfItsSecondPass_Then_XIsWhereFramersBackInOutPutsItOnItsSecondHalf")]
+        public void Given_AnXTweenEasingInOutBack_When_PartOfItsSecondPasses_Then_XIsWhereFramersBackInOutPutsIt(
+            float seconds)
         {
             // Arrange
-            var expected = 100f * FramerBackInOut(0.25f);
+            var expected = 100f * FramerBackInOut(seconds);
 
             // Act
-            var x = XAfterOneSecondTween(EasingMode.EaseInOutBack, 0.25f);
-
-            // Assert
-            Assert.That(x, Is.EqualTo(expected).Within(1e-3f));
-        }
-
-        [Test]
-        public void Given_AnXTweenEasingInOutBack_When_ThreeQuartersOfItsSecondPass_Then_XIsWhereFramersBackInOutPutsItOnItsSecondHalf()
-        {
-            // Arrange
-            var expected = 100f * FramerBackInOut(0.75f);
-
-            // Act
-            var x = XAfterOneSecondTween(EasingMode.EaseInOutBack, 0.75f);
+            var x = XAfterOneSecondTween(EasingMode.EaseInOutBack, seconds);
 
             // Assert
             Assert.That(x, Is.EqualTo(expected).Within(1e-3f));

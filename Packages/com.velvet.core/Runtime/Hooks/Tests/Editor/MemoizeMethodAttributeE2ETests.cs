@@ -43,40 +43,27 @@ namespace Velvet.Tests
             Assert.That(demo.Arity1ImplCallCount, Is.EqualTo(1));
         }
 
-        [Test]
-        public void Given_Arity1_When_ReconciledAgainWithSameArg_Then_ImplIsNotReinvoked()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("title", "title", 1, "Dependency-equal args are a cache hit, so the impl body is not re-invoked",
+            TestName = "Given_Arity1_When_ReconciledAgainWithSameArg_Then_ImplIsNotReinvoked")]
+        [TestCase("old", "new", 2, "A changed dependency is a cache miss, so the impl body rebuilds",
+            TestName = "Given_Arity1_When_ReconciledAgainWithChangedArg_Then_ImplIsReinvoked")]
+        public void Given_Arity1_When_ReconciledAgain_Then_ImplIsReinvokedOnlyForAChangedArg(
+            string firstArg, string nextArg, int calls, string because)
         {
             // Arrange
             var demo = new MemoizeMethodAttributeDemoComponent();
-            var tree1 = new VNode[] { demo.BuildArity1("title") };
+            var tree1 = new VNode[] { demo.BuildArity1(firstArg) };
             Reconciler.Reconcile(Root, Array.Empty<VNode>(), tree1);
             Assume.That(demo.Arity1ImplCallCount, Is.EqualTo(1), "Precondition: the first reconcile built once");
 
             // Act
-            var tree2 = new VNode[] { demo.BuildArity1("title") };
+            var tree2 = new VNode[] { demo.BuildArity1(nextArg) };
             Reconciler.Reconcile(Root, tree1, tree2);
 
             // Assert
-            Assert.That(demo.Arity1ImplCallCount, Is.EqualTo(1),
-                "Dependency-equal args are a cache hit, so the impl body is not re-invoked");
-        }
-
-        [Test]
-        public void Given_Arity1_When_ReconciledAgainWithChangedArg_Then_ImplIsReinvoked()
-        {
-            // Arrange
-            var demo = new MemoizeMethodAttributeDemoComponent();
-            var tree1 = new VNode[] { demo.BuildArity1("old") };
-            Reconciler.Reconcile(Root, Array.Empty<VNode>(), tree1);
-            Assume.That(demo.Arity1ImplCallCount, Is.EqualTo(1), "Precondition: the first reconcile built once");
-
-            // Act
-            var tree2 = new VNode[] { demo.BuildArity1("new") };
-            Reconciler.Reconcile(Root, tree1, tree2);
-
-            // Assert
-            Assert.That(demo.Arity1ImplCallCount, Is.EqualTo(2),
-                "A changed dependency is a cache miss, so the impl body rebuilds");
+            Assert.That(demo.Arity1ImplCallCount, Is.EqualTo(calls),
+                because);
         }
 
         [Test]

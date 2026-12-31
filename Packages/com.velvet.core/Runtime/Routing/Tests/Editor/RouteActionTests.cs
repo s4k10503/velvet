@@ -112,29 +112,17 @@ namespace Velvet.Tests
             Assert.That(router.CurrentActionData.GetValueOrDefault("0-0"), Is.EqualTo("POST lamp"));
         }
 
-        [Test]
-        public void Given_ActionData_When_TheNextNavigationCommits_Then_ItIsCleared()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("/other", TestName = "Given_ActionData_When_TheNextNavigationCommits_Then_ItIsCleared")]
+        [TestCase("/items#top", TestName = "Given_ActionData_When_ANavigationOnlyAddsAFragment_Then_ItIsCleared")]
+        public void Given_ActionData_When_TheLocationChanges_Then_ItIsCleared(string target)
         {
             // Arrange
             var router = ItemsRouter("/other", Created);
             Submit(router, "lamp", PostToItems);
 
             // Act
-            router.NavigateSync("/other");
-
-            // Assert
-            Assert.That(router.CurrentActionData, Is.Empty);
-        }
-
-        [Test]
-        public void Given_ActionData_When_ANavigationOnlyAddsAFragment_Then_ItIsCleared()
-        {
-            // Arrange
-            var router = ItemsRouter("/other", Created);
-            Submit(router, "lamp", PostToItems);
-
-            // Act
-            router.NavigateSync("/items#top");
+            router.NavigateSync(target);
 
             // Assert
             Assert.That(router.CurrentActionData, Is.Empty);
@@ -429,17 +417,23 @@ namespace Velvet.Tests
             Assert.That(router.CurrentLocation!.Hash, Is.EqualTo("#here"));
         }
 
-        [Test]
-        public void Given_AGetSubmissionOfAString_When_Submitted_Then_ItIsParsedAsAQueryStringTheWayUrlSearchParamsDoes()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("?a=b+c&d=%26&e", "/items?a=b+c&d=%26&e=",
+            TestName = "Given_AGetSubmissionOfAString_When_Submitted_Then_ItIsParsedAsAQueryStringTheWayUrlSearchParamsDoes")]
+        [TestCase("a=1&b=2&a=3", "/items?a=1&b=2&a=3",
+            TestName = "Given_AGetSubmissionOfAStringRepeatingAKey_When_Submitted_Then_TheQueryKeepsTheBodysOrder")]
+        [TestCase("=x", "/items?=x", TestName = "Given_AGetSubmissionOfAStringPairWithAnEmptyName_When_Submitted_Then_ThePairKeepsTheEmptyName")]
+        public void Given_AGetSubmissionOfAString_When_Submitted_Then_ItIsParsedAsUrlSearchParamsDoes(
+            string body, string expected)
         {
             // Arrange
             var router = ItemsRouter("/other", Created);
 
             // Act
-            Submit(router, "?a=b+c&d=%26&e", new SubmitOptions { Action = "/items" });
+            Submit(router, body, new SubmitOptions { Action = "/items" });
 
             // Assert
-            Assert.That(router.CurrentLocation!.Path, Is.EqualTo("/items?a=b+c&d=%26&e="));
+            Assert.That(router.CurrentLocation!.Path, Is.EqualTo(expected));
         }
 
         [Test]
@@ -454,19 +448,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(router.CurrentLocation!.Path, Is.EqualTo("/items?q=lamp"));
-        }
-
-        [Test]
-        public void Given_AGetSubmissionOfAStringRepeatingAKey_When_Submitted_Then_TheQueryKeepsTheBodysOrder()
-        {
-            // Arrange
-            var router = ItemsRouter("/other", Created);
-
-            // Act
-            Submit(router, "a=1&b=2&a=3", new SubmitOptions { Action = "/items" });
-
-            // Assert
-            Assert.That(router.CurrentLocation!.Path, Is.EqualTo("/items?a=1&b=2&a=3"));
         }
 
         [Test]
@@ -621,19 +602,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That(router.CurrentLocation!.Path, Is.EqualTo("/items?n=" + written));
-        }
-
-        [Test]
-        public void Given_AGetSubmissionOfAStringPairWithAnEmptyName_When_Submitted_Then_ThePairKeepsTheEmptyName()
-        {
-            // Arrange
-            var router = ItemsRouter("/other", Created);
-
-            // Act
-            Submit(router, "=x", new SubmitOptions { Action = "/items" });
-
-            // Assert
-            Assert.That(router.CurrentLocation!.Path, Is.EqualTo("/items?=x"));
         }
 
         [Test]
@@ -843,32 +811,21 @@ namespace Velvet.Tests
             return VelvetTask.FromResult<object>(name);
         };
 
-        [Test]
-        public void Given_AnIndexRouteWithAnAction_When_ItSubmitsWithoutNamingOne_Then_ItsOwnActionRuns()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase(1, "index", TestName = "Given_AnIndexRouteWithAnAction_When_ItSubmitsWithoutNamingOne_Then_ItsOwnActionRuns")]
+        [TestCase(0, "layout", TestName = "Given_ALayoutAboveAnIndexRoute_When_ItSubmitsWithoutNamingAnAction_Then_TheLayoutsActionRuns")]
+        public void Given_AnIndexRouteUnderALayout_When_OneSubmitsWithoutNamingAnAction_Then_ItsOwnActionRuns(
+            int baseRouteIndex, string expected)
         {
             // Arrange
             var router = IndexRouter("/");
 
             // Act
-            router.SubmitAsync(null, new SubmitOptions { Method = "post" }, baseRouteIndex: 1, default)
+            router.SubmitAsync(null, new SubmitOptions { Method = "post" }, baseRouteIndex: baseRouteIndex, default)
                 .GetAwaiter().GetResult();
 
             // Assert
-            Assert.That(string.Join(",", _log), Is.EqualTo("index"));
-        }
-
-        [Test]
-        public void Given_ALayoutAboveAnIndexRoute_When_ItSubmitsWithoutNamingAnAction_Then_TheLayoutsActionRuns()
-        {
-            // Arrange
-            var router = IndexRouter("/");
-
-            // Act
-            router.SubmitAsync(null, new SubmitOptions { Method = "post" }, baseRouteIndex: 0, default)
-                .GetAwaiter().GetResult();
-
-            // Assert
-            Assert.That(string.Join(",", _log), Is.EqualTo("layout"));
+            Assert.That(string.Join(",", _log), Is.EqualTo(expected));
         }
 
         [Test]
@@ -884,18 +841,22 @@ namespace Velvet.Tests
             Assert.That(router.CurrentActionData.GetValueOrDefault("0"), Is.EqualTo("root"));
         }
 
-        [Test]
-        public void Given_ASearchHoldingABareIndex_When_AnIndexRouteSubmitsWithoutNamingAnAction_Then_TheSearchIsKept()
+        // GREEN_ON_BASE(refactor): each row is a case the base runs as a method of its own.
+        [TestCase("/?index&index=5&flag", 1,
+            TestName = "Given_ASearchHoldingABareIndex_When_AnIndexRouteSubmitsWithoutNamingAnAction_Then_TheSearchIsKept")]
+        [TestCase("/?flag", 0, TestName = "Given_ASearchWithNoBareIndex_When_ALayoutSubmitsWithoutNamingAnAction_Then_TheSearchIsKeptAsWritten")]
+        public void Given_ASearch_When_ARouteSubmitsWithoutNamingAnAction_Then_TheSearchIsKept(
+            string location, int baseRouteIndex)
         {
             // Arrange
-            var router = IndexRouter("/?index&index=5&flag");
+            var router = IndexRouter(location);
 
             // Act
-            router.SubmitAsync(null, new SubmitOptions { Method = "post" }, baseRouteIndex: 1, default)
+            router.SubmitAsync(null, new SubmitOptions { Method = "post" }, baseRouteIndex: baseRouteIndex, default)
                 .GetAwaiter().GetResult();
 
             // Assert
-            Assert.That(router.CurrentLocation!.Path, Is.EqualTo("/?index&index=5&flag"));
+            Assert.That(router.CurrentLocation!.Path, Is.EqualTo(location));
         }
 
         [Test]
@@ -910,20 +871,6 @@ namespace Velvet.Tests
 
             // Assert
             Assert.That((router.CurrentLocation!.Path, string.Join(",", _log)), Is.EqualTo(("/?flag=&index=5", "layout")));
-        }
-
-        [Test]
-        public void Given_ASearchWithNoBareIndex_When_ALayoutSubmitsWithoutNamingAnAction_Then_TheSearchIsKeptAsWritten()
-        {
-            // Arrange
-            var router = IndexRouter("/?flag");
-
-            // Act
-            router.SubmitAsync(null, new SubmitOptions { Method = "post" }, baseRouteIndex: 0, default)
-                .GetAwaiter().GetResult();
-
-            // Assert
-            Assert.That(router.CurrentLocation!.Path, Is.EqualTo("/?flag"));
         }
 
         [TestCase(".")]
