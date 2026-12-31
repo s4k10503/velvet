@@ -86,18 +86,37 @@ namespace Velvet
         }
     }
 
-    // The work a fiber had waiting before a pass took it.
-    internal readonly record struct FiberLanesBefore(
-        FiberLaneSet Queue, bool IsDirty, long TransitionPendingSince, SuspenseRetry SuspenseRetry,
-        bool TransitionHoldsOnlyUpdates)
+    // What a fiber's LaneState says of its Transition lane.
+    internal readonly record struct TransitionBefore(long PendingSince, bool IsAnUpdate, bool HoldsOnlyUpdates)
     {
-        internal static FiberLanesBefore Of(ComponentFiber fiber) => new(
-            fiber.LaneQueue, fiber.IsDirty, fiber.Lanes?.TransitionPendingSince ?? 0, fiber.SuspenseRetry,
-            HoldsOnlyUpdates(fiber));
+        internal static TransitionBefore Of(LaneState? lanes)
+            => lanes == null ? new(PendingSince: 0, IsAnUpdate: false, HoldsOnlyUpdates: true)
+                : new(lanes.TransitionPendingSince, lanes.TransitionIsAnUpdate, OnlyUpdatesIn(lanes));
 
         // True of a fiber with no Transition lane queued as well.
-        internal static bool HoldsOnlyUpdates(ComponentFiber fiber)
-            => !fiber.LaneQueue.Contains(FiberUpdatePriority.Transition) || fiber.Lanes!.TransitionHoldsOnlyUpdates;
+        private static bool OnlyUpdatesIn(LaneState lanes)
+            => !lanes.Queue.Contains(FiberUpdatePriority.Transition) || lanes.TransitionHoldsOnlyUpdates;
+
+        // The transition has been pending since it was first queued.
+        internal TransitionBefore JoinedBy(TransitionBefore since)
+            => new(PendingSince, IsAnUpdate || since.IsAnUpdate, HoldsOnlyUpdates && since.HoldsOnlyUpdates);
+
+        internal void WriteTo(LaneState lanes)
+        {
+            lanes.TransitionIsAnUpdate = IsAnUpdate;
+            lanes.TransitionHoldsOnlyUpdates = HoldsOnlyUpdates;
+            if (PendingSince != 0) lanes.TransitionPendingSince = PendingSince;
+        }
+    }
+
+    // The work a fiber had waiting before a pass took it.
+    internal readonly record struct FiberLanesBefore(
+        FiberLaneSet Queue, bool IsDirty, TransitionBefore Transition, FiberLaneSet RetryLanes,
+        FiberLaneSet RetryBodyLanes, SuspendedPrimary RetriedPrimary)
+    {
+        internal static FiberLanesBefore Of(ComponentFiber fiber) => new(
+            fiber.LaneQueue, fiber.IsDirty, TransitionBefore.Of(fiber.Lanes), fiber.RetryLanes,
+            fiber.RetryBodyLanes, fiber.RetriedPrimary);
     }
 
     // An inline fiber a pass rendered in place, with what it held before the render.
@@ -180,8 +199,8 @@ namespace Velvet
 
         // Those since the innermost open span began (OpenSpan), or since the pass did.
         private Writes _writes = new();
-        // The fibers whose resources a hidden render replaced, which wait for the pass that shows the fiber.
-        private readonly HashSet<ComponentFiber> _replacedWhileHidden = new();
+        // The fibers holding resources a render replaced, which wait for the pass that shows the fiber.
+        private readonly HashSet<ComponentFiber> _holdingReplacedReads = new();
         // The first report of a catch a held journal can take back (ReconcilerContext.PendingCaughtErrorReports).
         private long _firstCatch;
         private ComponentFiber? _owner;
@@ -307,7 +326,7 @@ namespace Velvet
             return true;
         }
 
-        internal void ReplacedWhileHidden(ComponentFiber fiber) => _replacedWhileHidden.Add(fiber);
+        internal void LetReplacedReadsGoOnceShown(ComponentFiber fiber) => _holdingReplacedReads.Add(fiber);
 
         // Taken before a wave's render takes the lanes, which is ahead of the segment that render opens.
         internal void RecordLanes(ComponentFiber fiber) => RecordLanes(fiber, FiberLanesBefore.Of(fiber));
@@ -341,8 +360,8 @@ namespace Velvet
         {
             var lanes = default(FiberLaneSet);
             lanes.Add(FiberUpdatePriority.Normal);
-            _writes.Lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, TransitionPendingSince: 0, SuspenseRetry.None,
-                TransitionHoldsOnlyUpdates: true);
+            _writes.Lanes[fiber] = new FiberLanesBefore(lanes, IsDirty: false, new TransitionBefore(PendingSince: 0, IsAnUpdate: false, HoldsOnlyUpdates: true),
+                RetryLanes: default, RetryBodyLanes: default, SuspendedPrimary.StopsThenRendersOn);
         }
 
         // Taken ahead of what a render or a catch of a boundary writes of what it caught.
@@ -410,7 +429,7 @@ namespace Velvet
                     fiber.Reconciler?.Context.HeldUpdates.Settle(fiber, transition);
                 }
                 foreach (var (kept, _) in _writes.Body) kept?.Invoke();
-                _replacedWhileHidden.RemoveWhere(static fiber =>
+                _holdingReplacedReads.RemoveWhere(static fiber =>
                 {
                     if (!fiber.IsDisposed && fiber.IsOffscreen) return false;
                     fiber.DisposeReplacedAsync();
