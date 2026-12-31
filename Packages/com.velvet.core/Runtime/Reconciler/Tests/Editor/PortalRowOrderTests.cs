@@ -108,6 +108,9 @@ namespace Velvet.Tests
         [TestCase(Target.AnotherElement, "p1[r2 p3[r4]] | p1[r2 r5 p3[r4 r6]]", "r2 r4 r5 r6")]
         [TestCase(Target.AnotherElement, "p0[p1[r2] r3]", "r2 r3")]
         [TestCase(Target.AnotherElement, "r0 | r0 p1[f2[r3 p4[r5] r6]]", "r5 r3 r6")]
+        [TestCase(Target.TheContainer, "f0 c2 | c2 f0[r3 p4[r5]]", "r5 r3")]
+        [TestCase(Target.TheContainer, "c0 f2 | f2 c0[r3 p4[r5]]", "r5 r3")]
+        [TestCase(Target.TheContainer, "f0[f1 f2] | f0[f2 f1[r3 p4[r5]]]", "r5 r3")]
         [TestCase(Target.TheContainer,
             "r0 s1[p2[r3]] p4[r5] p6 | r0 s1[p2[r3 r7]] p4[r5] p6 | r0 s1[p2[r7 r3] x8] p4[r5] p6[r9] | r0 s1[p2[r7 r3] x8] p4[r8 r5] p6[r9]",
             "r0 r3 r8 r5 r7 r9")]

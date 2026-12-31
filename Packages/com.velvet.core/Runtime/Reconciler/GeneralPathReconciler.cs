@@ -143,8 +143,9 @@ namespace Velvet
                 => Apply = () => host.ApplyOffscreenChanges(display, changes);
         }
 
-        // A construct of the old side: the position of the one it sat in, and where its rows began among the old leaves.
-        internal readonly record struct OldConstruct(long Enclosing, int FirstRow);
+        // A construct of the old side, or a component, which has turn 0: the position of the construct it sat in, where its
+        // rows began among the old leaves, and its place among all of these, each ahead of what it holds.
+        internal readonly record struct OldConstruct(long Enclosing, int FirstRow, int Order);
 
         internal readonly record struct CommittedLeaf(int OldIndex, bool Linear, ChildKey Key);
 
@@ -936,7 +937,7 @@ namespace Velvet
             public List<ChildKey>? KeysOut;
             // The turn each leaf was emitted at (GeneralCommitState.OldTurns), on the same terms as OwnersOut.
             public List<long>? TurnsOut;
-            // The construct each construct of the old side sat in, and the position the walk is at, which it reads for that
+            // The constructs and components of the old side, and the position the walk is at, which it reads for them
             // (GeneralCommitState.OldTurnParents).
             public Dictionary<TurnKey, OldConstruct>? ParentsOut;
             public long CurrentTurn;
@@ -1231,16 +1232,21 @@ namespace Velvet
             if (turn == 0) return enclosing;
             if (!walk.IsNewSide)
             {
-                if (walk.ParentsOut != null) walk.ParentsOut[new TurnKey(_ctx.FiberStack.Current, turn)] = new OldConstruct(enclosing, walk.Result!.Count);
+                RecordOld(walk, new TurnKey(_ctx.FiberStack.Current, turn), enclosing);
             }
             else if (isConstruct && walk.Commit != null)
             {
                 var owner = _ctx.FiberStack.Current;
                 var wasThere = walk.Commit.OldTurnParents.TryGetValue(new TurnKey(owner, turn), out var old);
-                unit = OpenUnit(walk, owner, isConstruct: true, isNew: mounts && !wasThere, oldFirstRow: wasThere ? old.FirstRow : -1);
+                unit = OpenUnit(walk, owner, isConstruct: true, isNew: mounts && !wasThere, wasThere ? old : null);
                 RecordTurn(walk.Commit, owner, turn);
             }
             return enclosing;
+        }
+
+        private static void RecordOld(InlineWalk walk, TurnKey key, long enclosing)
+        {
+            if (walk.ParentsOut is { } olds) olds[key] = new OldConstruct(enclosing, walk.Result!.Count, olds.Count);
         }
 
         private void ExpandInlineNodes(
@@ -1474,6 +1480,7 @@ namespace Velvet
                 var fiber = _ctx.ComponentRegistry.TryGetFiberForInlineKey(_ctx.FiberStack.Current, slotKey, identity, portalScope, walk.Parent);
                 if (fiber != null)
                 {
+                    RecordOld(walk, new TurnKey(fiber, 0), walk.CurrentTurn);
                     // MUTANT_SURVIVES(equivalent, literal): the old-side walk carries no Commit, so the bracket is not recorded either way.
                     ExpandFiberPreviousTree(walk, fiber, component, position, nodeIndex, brackets: false);
                     // Post-order add: a directly-nested component must precede its
@@ -1727,7 +1734,7 @@ namespace Velvet
                 ExpandBracketedFiberTree(walk, fiber, fiber.PreviousTree, component, position, nodeIndex);
                 return;
             }
-            var unit = OpenUnit(walk, fiber, isConstruct: false, isNew: false, OldFirstRowOf(walk, fiber));
+            var unit = OpenUnit(walk, fiber, isConstruct: false, isNew: false, OldOf(walk, fiber));
             try
             {
                 ExpandFiberTree(walk, fiber, fiber.PreviousTree, component, position, nodeIndex);
@@ -1739,7 +1746,7 @@ namespace Velvet
         }
 
         // The rows of a container the pass creates are in it already, which leaves no turn in it anything to place.
-        private PlacementUnit? OpenUnit(InlineWalk walk, ComponentFiber? fiber, bool isConstruct, bool isNew, int oldFirstRow)
+        private PlacementUnit? OpenUnit(InlineWalk walk, ComponentFiber? fiber, bool isConstruct, bool isNew, OldConstruct? old)
         {
             if (walk.Commit is not { } commit || walk.Parent is not { } parent || !_ctx.WaveRecords || !ChildListWrites.IsRecording) return null;
             if (ChildListWrites.HostOf(parent) is { } host and not PortalContainer && ChildListWrites.IsCreatedByThePass(host)) return null;
@@ -1750,7 +1757,8 @@ namespace Velvet
             unit.Fiber = fiber;
             unit.IsNew = isNew;
             unit.IsConstruct = isConstruct;
-            unit.OldFirstRow = oldFirstRow;
+            unit.OldFirstRow = old?.FirstRow ?? -1;
+            unit.OldOrder = old?.Order ?? -1;
             unit.FirstRow = commit.NewElements.Count;
             unit.Behind = unit.FirstRow > 0 ? commit.NewElements[unit.FirstRow - 1].element : null;
             unit.Earlier = commit.LastUnit;
@@ -1759,8 +1767,8 @@ namespace Velvet
             return unit;
         }
 
-        private static int OldFirstRowOf(InlineWalk walk, ComponentFiber fiber)
-            => walk.Commit is { } commit ? fiber.MountSlotStart - commit.SlotStart : -1;
+        private static OldConstruct? OldOf(InlineWalk walk, ComponentFiber fiber)
+            => walk.Commit is { } commit && commit.OldTurnParents.TryGetValue(new TurnKey(fiber, 0), out var old) ? old : null;
 
         private void CloseUnit(InlineWalk walk, PlacementUnit? unit)
         {
@@ -1788,7 +1796,7 @@ namespace Velvet
                 ExpandFiberTree(walk, fiber, tree, component, position, nodeIndex);
                 return;
             }
-            var unit = OpenUnit(walk, fiber, isConstruct: false, isNew: !fiber.HasCommitted, OldFirstRowOf(walk, fiber));
+            var unit = OpenUnit(walk, fiber, isConstruct: false, isNew: !fiber.HasCommitted, OldOf(walk, fiber));
             try
             {
                 RecordTurn(walk.Commit, fiber, 0);
