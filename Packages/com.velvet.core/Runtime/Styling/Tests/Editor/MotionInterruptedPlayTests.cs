@@ -2595,6 +2595,8 @@ namespace Velvet.Tests
 
         public enum Interrupting { Exit, Label }
 
+        // GREEN_ON_BASE(characterization): the base leaves a waiting play as it is. Have ShowAtOnce end the transition of every
+        // longhand, those the interrupted play still has included, and the Tween rows redden: the value is let go.
         [Test]
         public void Given_AWaitHoldingAnInterruptedPlay_When_TheThemeChangesNoClassOfIt_Then_TheValueIsStillHeld(
             [Values] Interrupting by, [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type)
@@ -2622,6 +2624,8 @@ namespace Velvet.Tests
         }
 
         // As CSS transitions a value whose rule changes: from the one shown.
+        // GREEN_ON_BASE(characterization): the base's class takes its new meaning on the element's transitions. Have ShowAtOnce
+        // go on where the play shows its to-pose and this reddens: the colour is gone at once.
         [Test]
         public void Given_ATweenOnItsWayToAColour_When_TheThemeTakesTheColourAway_Then_ItGoesBackOnItsTransition()
         {
@@ -2676,6 +2680,8 @@ namespace Velvet.Tests
         }
 
         // A cancelled play holds what it moved at the start, over the classes of the pose it was to.
+        // GREEN_ON_BASE(characterization): the base has the element's own classes follow. Drop the rewrite and the AddClasses of
+        // FollowTheme and this reddens: the class is never written as what it means now.
         [Test]
         public void Given_APlayHeldWhereItStarted_When_TheThemeChanges_Then_ItsClassTakesTheNewMeaning(
             [Values(TransitionType.Tween, TransitionType.Spring, TransitionType.Bezier)] TransitionType type, [Values] Theme change)
